@@ -3,8 +3,15 @@ import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import type { CategoryFilter } from '@/i18n/translations';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { getAllFactsServer } from '@/lib/db';
-import { createDuelRoomDb } from '@/lib/dbActions';
-import { isDummyActorId, normalizeDuelCategory, toPublicScrollaRoom } from '@/lib/duelStore';
+import {
+  createScrollaRoomServer,
+  isDummyActorId,
+  normalizeDuelCategory,
+  normalizeRoomMode,
+  sanitizeArenaMaxPlayers,
+  sanitizeRoundSeconds,
+  toPublicScrollaRoom,
+} from '@/lib/duelStore';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
   enforceSameOrigin,
@@ -106,6 +113,9 @@ export async function POST(request: Request) {
     const hostId = typeof body.hostId === 'string' ? body.hostId.trim() : '';
     const hostName = typeof body.hostName === 'string' ? body.hostName.trim() : 'Kâşif';
     const hostEmoji = typeof body.hostEmoji === 'string' ? body.hostEmoji.trim() : '⚡';
+    const mode = normalizeRoomMode(body.mode);
+    const maxPlayers = sanitizeArenaMaxPlayers(mode, body.maxPlayers);
+    const roundSeconds = sanitizeRoundSeconds(body.roundSeconds);
     const category = normalizeDuelCategory(body.category);
     const rawCount = Number(body.questionCount || 5);
     const questionCount = [3, 5, 7, 10].includes(rawCount) ? rawCount : 5;
@@ -128,11 +138,14 @@ export async function POST(request: Request) {
     const facts = category === 'vocabulary' ? [] : await getAllFactsServer();
     const cardIds = pickDuelCardIds(facts, category, questionCount, explicitCardIds);
 
-    const { room, serverNow } = await createDuelRoomDb({
+    const { room, serverNow } = await createScrollaRoomServer({
       hostId,
       hostActorKey,
       hostName,
       hostEmoji,
+      mode,
+      maxPlayers,
+      roundSeconds,
       category,
       questionCount: cardIds.length || questionCount,
       cardIds,

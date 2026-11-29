@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Scrolly — New Tab</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="https://scrolly.live" target="_blank" rel="noopener noreferrer">
+          <span class="brand-badge" aria-hidden="true">S</span>
+          <span>Scrolly</span>
+        </a>
+        <div class="topbar-actions">
+          <div class="lang-toggle" role="group" aria-label="Language">
+            <button type="button" id="lang-tr" class="lang-btn is-active">TR</button>
+            <button type="button" id="lang-en" class="lang-btn">EN</button>
+          </div>
+          <a
+            id="open-scrolly-link"
+            class="open-link"
+            href="https://scrolly.live"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            scrolly.live →
+          </a>
+        </div>
+      </header>
+
+      <article class="card" aria-live="polite">
+        <div class="card-meta">
+          <span id="card-category" class="pill pill-pink">✨ Science</span>
+          <span id="card-source-hint" class="source-hint">Scrolly</span>
+        </div>
+
+        <h1 id="card-title" class="card-title">Loading discovery...</h1>
+        <p id="card-text" class="card-body"></p>
+
+        <section id="guess-box" class="guess-box">
+          <p id="guess-prompt" class="guess-prompt"></p>
+          <div id="slider-wrap" class="slider-wrap">
+            <div class="slider-readout">
+              <span id="slider-min">0</span>
+              <strong id="slider-current" class="slider-value">0</strong>
+              <span id="slider-max">100</span>
+            </div>
+            <input id="guess-slider" type="range" min="0" max="100" step="1" value="50" />
+          </div>
+          <div id="binary-wrap" class="binary-wrap" hidden></div>
+          <button type="button" id="lock-guess-btn" class="primary-btn">Tahmini Kilitle</button>
+        </section>
+
+        <section id="reveal-box" class="reveal-box" hidden>
+          <div class="reveal-head">
+            <span id="reveal-badge" class="pill pill-mint"></span>
+            <strong id="reveal-answer" class="reveal-answer"></strong>
+          </div>
+          <p id="reveal-detail" class="reveal-detail"></p>
+          <div class="reveal-links">
+            <a
+              id="card-source-link"
+              href="https://scrolly.live"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="secondary-link"
+            >
+              Kaynak
+            </a>
+            <a
+              id="card-detail-link"
+              href="https://scrolly.live"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="secondary-link"
+            >
+              Scrolly'de Aç →
+            </a>
+          </div>
+        </section>
+
+        <footer class="card-footer">
+          <button type="button" id="next-card-btn" class="secondary-btn">Sonraki Bilgi ↻</button>
+          <a
+            id="explore-all-link"
+            href="https://scrolly.live"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="cta-link"
+          >
+            Scrolly.live’da Keşfet →
+          </a>
+        </footer>
+      </article>
+    </main>
+    <script src="newtab.js"></script>
+  </body>
+</html>

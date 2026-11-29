@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Scrolly — Daily Micro-Discovery New Tab",
+  "version": "1.0.0",
+  "description": "Every new tab brings 1 verified micro-fact from Scrolly.live with an interactive Quick Guess slider.",
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://scrolly.live/*"
+  ]
+}

@@ -15,7 +15,11 @@ import type { FactCard } from '@/types/fact';
 import { motionVideoUrl, staticPosterUrl } from '@/utils/cardMediaUrl';
 import { getFactPrimarySlug, getFactUrl } from '@/utils/factsData';
 import { resolveFallbackVisualQuery } from '@/utils/topicMotif';
-import { canonicalFactShareUrl } from '@/utils/viralShare';
+import {
+  buildOgImagePath,
+  canonicalFactShareUrl,
+  shareOrDownloadOgStoryImage,
+} from '@/utils/viralShare';
 import {
   fetchProxiedMediaFile,
   type GeneratedCanvasAsset,
@@ -127,6 +131,8 @@ export default function StoryShareModal({
   const [copiedLink, setCopiedLink] = useState(false);
   const [downloadedFeedback, setDownloadedFeedback] = useState(false);
   const [downloadingGif, setDownloadingGif] = useState(false);
+  const [sharingOgStory, setSharingOgStory] = useState(false);
+  const [ogStoryStatusMsg, setOgStoryStatusMsg] = useState<string | null>(null);
   const [gifStatusMsg, setGifStatusMsg] = useState<string | null>(null);
   const [showQuickShareMenu, setShowQuickShareMenu] = useState(false);
 
@@ -248,6 +254,7 @@ export default function StoryShareModal({
       setAsset(null);
       setShowQuickShareMenu(false);
       setGifStatusMsg(null);
+      setOgStoryStatusMsg(null);
       return;
     }
 
@@ -255,6 +262,7 @@ export default function StoryShareModal({
     setGenerating(true);
     setShowQuickShareMenu(false);
     setGifStatusMsg(null);
+    setOgStoryStatusMsg(null);
 
     generateStoryCardImage(fact, lang)
       .then((res) => {
@@ -334,6 +342,51 @@ export default function StoryShareModal({
     if (!asset || !fact) return;
     onButtonPop();
     triggerDownload(asset.dataUrl, `scrolly-story-${getFactPrimarySlug(fact)}.png`);
+  };
+
+  const handleShareOrDownloadOgStory = async () => {
+    if (!fact || sharingOgStory) return;
+    onButtonPop();
+    setSharingOgStory(true);
+    setOgStoryStatusMsg(null);
+
+    const slug = getFactPrimarySlug(fact);
+    const isVocab = fact.sketchType === 'vocabulary';
+    const ogUrl = isVocab
+      ? buildOgImagePath({ kind: 'learn', pair: 'tr-en', slug: fact.id || slug, lang }, 'story')
+      : buildOgImagePath({ kind: 'fact', slug, lang }, 'story');
+    const { localized, shareUrl, shareText } = buildSharePayload(fact);
+
+    try {
+      const result = await shareOrDownloadOgStoryImage({
+        ogUrl,
+        filename: `scrolly-9-16-${slug}.png`,
+        title: localized.title,
+        text: shareText,
+        url: shareUrl,
+      });
+
+      if (result.method === 'shared') {
+        setOgStoryStatusMsg(
+          lang === 'tr' ? '9:16 Story paylaşıldı ✓' : '9:16 Story shared ✓',
+        );
+      } else if (result.method === 'downloaded') {
+        setDownloadedFeedback(true);
+        setTimeout(() => setDownloadedFeedback(false), 2400);
+        setShowQuickShareMenu(true);
+        setOgStoryStatusMsg(
+          lang === 'tr' ? '9:16 Story PNG olarak indirildi ✓' : '9:16 Story PNG downloaded ✓',
+        );
+      } else if (result.method === 'error') {
+        setOgStoryStatusMsg(
+          lang === 'tr'
+            ? '9:16 Story hazırlanırken hata oluştu.'
+            : 'Could not generate 9:16 Story PNG.',
+        );
+      }
+    } finally {
+      setSharingOgStory(false);
+    }
   };
 
   const handleShareOrDownloadAnimatedGif = async () => {
@@ -553,7 +606,38 @@ export default function StoryShareModal({
               </p>
             )}
 
+            {ogStoryStatusMsg && (
+              <p data-testid="story-og-status" className="cik-footnote mt-2 text-center text-cik-mint-text">
+                {ogStoryStatusMsg}
+              </p>
+            )}
+
             <div className="mt-4 flex flex-col gap-2">
+              <motion.button
+                type="button"
+                whileTap={reduced ? undefined : { scale: 0.96 }}
+                disabled={sharingOgStory}
+                aria-busy={sharingOgStory}
+                onClick={() => void handleShareOrDownloadOgStory()}
+                data-testid="story-og-share-btn"
+                className="cik-headline flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
+              >
+                {sharingOgStory ? (
+                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Share2 size={16} strokeWidth={2} aria-hidden="true" />
+                )}
+                <span>
+                  {sharingOgStory
+                    ? lang === 'tr'
+                      ? '9:16 Story hazırlanıyor...'
+                      : 'Preparing 9:16 Story...'
+                    : lang === 'tr'
+                      ? '9:16 Story Paylaş / İndir'
+                      : 'Share / Download 9:16 Story'}
+                </span>
+              </motion.button>
+
               <motion.button
                 type="button"
                 whileTap={reduced ? undefined : { scale: 0.96 }}
@@ -561,7 +645,7 @@ export default function StoryShareModal({
                 aria-busy={generating}
                 onClick={handleNativeShare}
                 data-testid="story-share-native-btn"
-                className="cik-headline flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
+                className="cik-footnote flex h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-pink px-4 text-cik-text disabled:opacity-60"
               >
                 {generating && !asset ? (
                   <Loader2 size={16} className="animate-spin" aria-hidden="true" />

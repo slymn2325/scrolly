@@ -99,6 +99,8 @@ export async function POST(request: Request) {
       sourceUrl: body.sourceUrl,
       language: body.language,
       theme: body.theme,
+      ctaConfig: body.ctaConfig,
+      brandTheme: body.brandTheme,
       cards: body.cards,
       isPublic: body.isPublic,
       allowEmbed: body.allowEmbed,

@@ -6,12 +6,16 @@ import { enforceSameOrigin, readJsonBodyWithLimit } from '@/lib/requestSecurity'
 import {
   buildStoryEmbedArtifacts,
   deleteStory,
+  getStoryAnalyticsMap,
   getStoryById,
   getStoryQuotaSummary,
   incrementStoryCompletions,
   isValidStoryId,
+  recordStoryEvent,
+  sanitizeStoryEventType,
   updateStory,
 } from '@/lib/stories';
+import { sanitizeDisplayText } from '@/lib/originPolicy';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,11 +75,25 @@ export async function GET(
           { status: 404, headers: NO_STORE_HEADERS }
         );
       }
-      return NextResponse.json({ ok: true, story }, { headers: NO_STORE_HEADERS });
+      const analyticsMap = await getStoryAnalyticsMap([story]);
+      return NextResponse.json(
+        { ok: true, story: { ...story, analytics: analyticsMap[story.id] } },
+        { headers: NO_STORE_HEADERS }
+      );
     }
     const publishedStory = viewDedupe.allowed
       ? (await getStoryById(id, { incrementViews: true, publicOnly: true })) ?? story
       : story;
+    if (urlIncludeAnalytics(request)) {
+      const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
+      if (sessionUser && sessionUser.id === publishedStory.ownerUserId) {
+        const analyticsMap = await getStoryAnalyticsMap([publishedStory]);
+        return NextResponse.json(
+          { ok: true, story: { ...publishedStory, analytics: analyticsMap[publishedStory.id] } },
+          { headers: NO_STORE_HEADERS }
+        );
+      }
+    }
     return NextResponse.json({ ok: true, story: publishedStory }, { headers: NO_STORE_HEADERS });
   } catch (err) {
     console.error('[GET /api/stories/[id]] Failed:', err);
@@ -86,9 +104,17 @@ export async function GET(
   }
 }
 
+function urlIncludeAnalytics(request: Request): boolean {
+  try {
+    return new URL(request.url).searchParams.get('includeAnalytics') === '1';
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Public iframe completion ping — intentionally exempt from same-origin enforcement
- * so 3rd-party `<iframe>` embeds can record story completions without 403 errors.
+ * Public iframe telemetry & completion ping — intentionally exempt from same-origin enforcement
+ * so 3rd-party `<iframe>` embeds can record story_events without 403 errors.
  */
 export async function POST(
   request: Request,
@@ -103,7 +129,7 @@ export async function POST(
   }
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`stories_complete:${ip}:${id.trim()}`, 6, 60_000);
+  const rl = checkRateLimit(`stories_event:${ip}:${id.trim()}`, 60, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -111,19 +137,70 @@ export async function POST(
     );
   }
 
+  const parsed = await readJsonBodyWithLimit<Record<string, unknown>>(request, 16 * 1024, {
+    allowEmpty: true,
+  });
+  const body = parsed.ok ? parsed.data : {};
+  const explicitEventType = sanitizeStoryEventType(body.eventType);
+  const slideIndex = Number(body.slideIndex ?? 0);
+  const deviceId = typeof body.deviceId === 'string' ? body.deviceId.trim().slice(0, 128) : null;
+
+  const rawMeta =
+    body.meta && typeof body.meta === 'object' && !Array.isArray(body.meta)
+      ? (body.meta as Record<string, unknown>)
+      : {};
+  const safeMeta: Record<string, unknown> = {};
+  if (typeof rawMeta.correct === 'boolean') safeMeta.correct = rawMeta.correct;
+  if (typeof rawMeta.ctaUrl === 'string') {
+    safeMeta.ctaUrl = sanitizeDisplayText(rawMeta.ctaUrl, 240);
+  }
+  if (typeof rawMeta.email === 'string') {
+    const cleanEmail = rawMeta.email.trim().toLowerCase().slice(0, 120);
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      safeMeta.subscriberDomain = cleanEmail.split('@')[1] || '';
+      safeMeta.subscribed = true;
+    }
+  }
+
   try {
-    const updated = await incrementStoryCompletions(id);
-    if (!updated) {
+    if (!explicitEventType) {
+      const recorded = await recordStoryEvent({
+        storyId: id,
+        deviceId,
+        slideIndex,
+        eventType: 'story_complete',
+        meta: safeMeta,
+      });
+      if (!recorded.ok) {
+        const updated = await incrementStoryCompletions(id);
+        if (!updated) {
+          return NextResponse.json(
+            { ok: false, error: 'not_found' },
+            { status: 404, headers: NO_STORE_HEADERS }
+          );
+        }
+      }
+      return NextResponse.json({ ok: true, eventType: 'story_complete' }, { headers: NO_STORE_HEADERS });
+    }
+
+    const recorded = await recordStoryEvent({
+      storyId: id,
+      deviceId,
+      slideIndex,
+      eventType: explicitEventType,
+      meta: safeMeta,
+    });
+    if (!recorded.ok) {
       return NextResponse.json(
         { ok: false, error: 'not_found' },
         { status: 404, headers: NO_STORE_HEADERS }
       );
     }
-    return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
+    return NextResponse.json({ ok: true, eventType: explicitEventType }, { headers: NO_STORE_HEADERS });
   } catch (err) {
     console.error('[POST /api/stories/[id]] Failed:', err);
     return NextResponse.json(
-      { ok: false, error: 'story_complete_failed' },
+      { ok: false, error: 'story_event_failed' },
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }
@@ -176,6 +253,8 @@ export async function PUT(
       sourceUrl: body.sourceUrl,
       language: body.language,
       theme: body.theme,
+      ctaConfig: body.ctaConfig,
+      brandTheme: body.brandTheme,
       cards: body.cards,
       isPublic: body.isPublic,
       allowEmbed: body.allowEmbed,

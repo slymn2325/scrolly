@@ -71,7 +71,15 @@ export async function POST(request: Request) {
   }
 
   const body = parsed.data;
-  const inputType = body.inputType === 'url' ? 'url' : body.inputType === 'text' ? 'text' : null;
+  const rawSourceUrl = typeof body.sourceUrl === 'string' ? body.sourceUrl.trim() : '';
+  const inputType =
+    body.inputType === 'url'
+      ? 'url'
+      : body.inputType === 'text'
+        ? 'text'
+        : rawSourceUrl
+          ? 'url'
+          : null;
   if (!inputType) {
     return NextResponse.json(
       { ok: false, error: 'invalid_input_type' },
@@ -79,7 +87,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const content = typeof body.content === 'string' ? body.content.trim() : '';
+  const content =
+    typeof body.content === 'string' && body.content.trim()
+      ? body.content.trim()
+      : rawSourceUrl;
   if (!content) {
     return NextResponse.json(
       { ok: false, error: 'empty_content' },

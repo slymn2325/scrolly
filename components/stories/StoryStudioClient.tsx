@@ -41,9 +41,12 @@ import {
   LANDING_DEMO_CARDS,
   STORY_ACCENT_PRESETS,
   STORY_GRADIENT_PRESETS,
+  type StoryBrandTheme,
   type StoryCardItem,
+  type StoryCtaConfig,
   type StoryFontStyle,
   type StoryLanguage,
+  type StoryMediaChoice,
   type StoryQuotaSummary,
   type StoryRecord,
   type StorySurfaceStyle,
@@ -119,6 +122,19 @@ export default function StoryStudioClient({
   );
   const [sourceUrl, setSourceUrl] = useState<string>('');
   const [theme, setTheme] = useState<StoryTheme>({ ...DEFAULT_STORY_THEME });
+  const [ctaConfig, setCtaConfig] = useState<StoryCtaConfig>({
+    enabled: false,
+    type: 'link',
+    label: initialLanguage === 'tr' ? 'Bültene Katıl' : 'Join Newsletter',
+    url: '',
+    placeholder: initialLanguage === 'tr' ? 'ornek@eposta.com' : 'you@example.com',
+    successMessage: initialLanguage === 'tr' ? 'Kaydın alındı!' : 'Thanks for subscribing!',
+  });
+  const [brandTheme, setBrandTheme] = useState<StoryBrandTheme>({
+    brandName: '',
+    logoUrl: '',
+    hideBranding: false,
+  });
   const [isPublic, setIsPublic] = useState<boolean>(true);
   const [allowEmbed, setAllowEmbed] = useState<boolean>(true);
   const [allowedDomainsInput, setAllowedDomainsInput] = useState<string>('');
@@ -138,6 +154,7 @@ export default function StoryStudioClient({
   const [gifQuery, setGifQuery] = useState<string>('space planet');
   const [gifResults, setGifResults] = useState<StudioGifChoice[]>([]);
   const [gifLoading, setGifLoading] = useState<boolean>(false);
+  const [matchingAlternatives, setMatchingAlternatives] = useState<boolean>(false);
 
   const [generating, setGenerating] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -275,6 +292,7 @@ export default function StoryStudioClient({
           title: string;
           sourceUrl: string | null;
           cards: StoryCardItem[];
+          ctaConfig?: StoryCtaConfig;
         };
       };
 
@@ -297,6 +315,9 @@ export default function StoryStudioClient({
       setTitle(data.draft.title);
       setSourceUrl(data.draft.sourceUrl || '');
       setCards(data.draft.cards);
+      if (data.draft.ctaConfig) {
+        setCtaConfig((prev) => ({ ...prev, ...data.draft!.ctaConfig }));
+      }
       setActivePreviewIndex(0);
       setPublishedResult(null);
       setStatusMsg(
@@ -348,6 +369,8 @@ export default function StoryStudioClient({
           sourceUrl: sourceUrl.trim() || null,
           language,
           theme,
+          ctaConfig,
+          brandTheme,
           cards,
           isPublic,
           allowEmbed,
@@ -412,6 +435,21 @@ export default function StoryStudioClient({
     setTitle(story.title);
     setSourceUrl(story.sourceUrl || '');
     setTheme({ ...DEFAULT_STORY_THEME, ...story.theme });
+    setCtaConfig({
+      enabled: false,
+      type: 'link',
+      label: story.language === 'tr' ? 'Bültene Katıl' : 'Join Newsletter',
+      url: '',
+      placeholder: story.language === 'tr' ? 'ornek@eposta.com' : 'you@example.com',
+      successMessage: story.language === 'tr' ? 'Kaydın alındı!' : 'Thanks for subscribing!',
+      ...(story.ctaConfig || {}),
+    });
+    setBrandTheme({
+      brandName: '',
+      logoUrl: '',
+      hideBranding: false,
+      ...(story.brandTheme || {}),
+    });
     setIsPublic(story.isPublic !== false);
     setAllowEmbed(story.allowEmbed !== false);
     setAllowedDomainsInput((story.allowedEmbedDomains || []).join(', '));
@@ -469,12 +507,130 @@ export default function StoryStudioClient({
     setPublishedResult(null);
     setTitle(isTr ? 'Yeni Etkileşimli Hikâye' : 'New Interactive Story');
     setSourceUrl('');
+    setCtaConfig({
+      enabled: false,
+      type: 'link',
+      label: isTr ? 'Bültene Katıl' : 'Join Newsletter',
+      url: '',
+      placeholder: isTr ? 'ornek@eposta.com' : 'you@example.com',
+      successMessage: isTr ? 'Kaydın alındı!' : 'Thanks for subscribing!',
+    });
+    setBrandTheme({ brandName: '', logoUrl: '', hideBranding: false });
     setIsPublic(true);
     setAllowEmbed(true);
     setAllowedDomainsInput('');
     setCards([makeEmptyCard(language, 0)]);
     setActivePreviewIndex(0);
     setInspectorTab('content');
+  };
+
+  const handleSelectAlternativeMedia = async () => {
+    if (!activeCard || matchingAlternatives) return;
+    setMatchingAlternatives(true);
+    setErrorMsg(null);
+    const searchQuery =
+      gifQuery.trim() ||
+      activeCard.headline.split(/\s+/).slice(0, 4).join(' ') ||
+      'science discovery';
+
+    const choices: StudioGifChoice[] = [];
+    const pushChoice = (url?: string, previewUrl?: string, titleText?: string) => {
+      if (!url || !/^https:\/\//i.test(url)) return;
+      if (choices.some((c) => c.url === url)) return;
+      choices.push({
+        id: `alt-${choices.length + 1}`,
+        url,
+        previewUrl: previewUrl || url,
+        title: titleText || `Alt #${choices.length + 1}`,
+      });
+    };
+
+    try {
+      const matchRes = await fetch('/api/media/match', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: searchQuery,
+          title: activeCard.headline,
+          body: activeCard.body,
+          language,
+        }),
+      }).catch(() => null);
+
+      if (matchRes && matchRes.ok) {
+        const matchData = (await matchRes.json()) as {
+          primary?: StoryMediaChoice | null;
+          alternatives?: StoryMediaChoice[];
+          candidates?: StoryMediaChoice[];
+        };
+        if (matchData.primary?.url) {
+          pushChoice(
+            matchData.primary.url,
+            matchData.primary.posterUrl,
+            matchData.primary.provider || 'Primary'
+          );
+        }
+        for (const alt of matchData.alternatives || matchData.candidates || []) {
+          pushChoice(alt.url, alt.posterUrl, alt.provider || 'Alternative');
+        }
+      }
+
+      if (choices.length === 0 && Array.isArray(activeCard.mediaAlternatives)) {
+        for (const alt of activeCard.mediaAlternatives) {
+          pushChoice(alt.url, alt.posterUrl, alt.provider || 'Preset');
+        }
+      }
+
+      if (choices.length < 2) {
+        const params = new URLSearchParams({
+          mode: 'studio',
+          query: searchQuery,
+          limit: '8',
+        });
+        const gifRes = await fetch(`/api/gif?${params.toString()}`, {
+          method: 'GET',
+          credentials: 'same-origin',
+        }).catch(() => null);
+        if (gifRes && gifRes.ok) {
+          const gifData = (await gifRes.json()) as { ok?: boolean; gifs?: StudioGifChoice[] };
+          if (gifData.ok && Array.isArray(gifData.gifs)) {
+            for (const g of gifData.gifs) {
+              pushChoice(g.url, g.previewUrl, g.title);
+            }
+          }
+        }
+      }
+
+      if (choices.length > 0) {
+        setGifResults(choices);
+        const currentIdx = choices.findIndex((c) => c.url === activeCard.mediaUrl);
+        const nextChoice = choices[(currentIdx + 1) % choices.length];
+        if (nextChoice) {
+          updateCard(activePreviewIndex, {
+            mediaUrl: nextChoice.url,
+            mediaAlternatives: choices.map((c) => ({
+              url: c.url,
+              posterUrl: c.previewUrl,
+            })),
+          });
+          setStatusMsg(
+            isTr
+              ? `${choices.length} alternatif medya bulundu — sıradaki uygulandı.`
+              : `Loaded ${choices.length} alternative media choices — applied next.`
+          );
+        }
+      } else {
+        setStatusMsg(
+          isTr
+            ? 'Alternatif medya bulunamadı; aşağıdan premium degrade seçebilirsin.'
+            : 'No extra media found; choose a gradient preset below.'
+        );
+      }
+      setInspectorTab('media');
+    } finally {
+      setMatchingAlternatives(false);
+    }
   };
 
   const updateCard = (index: number, patch: Partial<StoryCardItem>) => {
@@ -1005,6 +1161,8 @@ export default function StoryStudioClient({
                 sourceUrl={sourceUrl || null}
                 language={language}
                 theme={theme}
+                ctaConfig={ctaConfig}
+                brandTheme={brandTheme}
                 cards={cards}
                 activeCardIndex={activePreviewIndex}
                 onActiveCardChange={setActivePreviewIndex}
@@ -1141,13 +1299,76 @@ export default function StoryStudioClient({
                     <span className="cik-caption-1 block text-cik-text-2">
                       {isTr ? 'Kaynak Linki' : 'Source URL'}
                     </span>
-                    <input
-                      type="url"
-                      value={sourceUrl}
-                      onChange={(e) => setSourceUrl(e.target.value)}
-                      placeholder="https://..."
-                      className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
-                    />
+                    <div className="flex gap-1.5">
+                      <input
+                        type="url"
+                        value={sourceUrl}
+                        onChange={(e) => setSourceUrl(e.target.value)}
+                        placeholder="https://..."
+                        className="min-w-0 flex-1 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
+                      />
+                      {/^https?:\/\//i.test(sourceUrl.trim()) ? (
+                        <button
+                          type="button"
+                          disabled={generating || quota.aiMonthlyRemaining <= 0}
+                          onClick={async () => {
+                            setInputType('url');
+                            setInputContent(sourceUrl.trim());
+                            setGenerating(true);
+                            setErrorMsg(null);
+                            try {
+                              const res = await fetch('/api/stories/generate', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  inputType: 'url',
+                                  sourceUrl: sourceUrl.trim(),
+                                  content: sourceUrl.trim(),
+                                  language,
+                                  cardCount,
+                                }),
+                              });
+                              const data = (await res.json()) as {
+                                ok?: boolean;
+                                error?: string;
+                                mode?: 'llm' | 'structured_fallback';
+                                quota?: StoryQuotaSummary;
+                                draft?: {
+                                  title: string;
+                                  sourceUrl: string | null;
+                                  cards: StoryCardItem[];
+                                  ctaConfig?: StoryCtaConfig;
+                                };
+                              };
+                              if (data.quota) setQuota(data.quota);
+                              if (res.ok && data.ok && data.draft) {
+                                setEditingStoryId(null);
+                                setTitle(data.draft.title);
+                                setSourceUrl(data.draft.sourceUrl || sourceUrl.trim());
+                                setCards(data.draft.cards);
+                                if (data.draft.ctaConfig) {
+                                  setCtaConfig((prev) => ({ ...prev, ...data.draft!.ctaConfig }));
+                                }
+                                setActivePreviewIndex(0);
+                                setStatusMsg(
+                                  isTr
+                                    ? `${data.draft.cards.length} kart URL’den üretildi.`
+                                    : `Generated ${data.draft.cards.length} cards from URL.`
+                                );
+                              } else {
+                                setErrorMsg(data.error || 'generation_failed');
+                              }
+                            } finally {
+                              setGenerating(false);
+                            }
+                          }}
+                          className="shrink-0 rounded-xl bg-cik-pink px-2.5 py-2 text-[11px] font-extrabold text-cik-cta disabled:opacity-50"
+                        >
+                          {isTr ? '5–7 Kart' : '5–7 Cards'}
+                        </button>
+                      ) : null}
+                    </div>
                   </label>
                 </div>
 
@@ -1315,9 +1536,27 @@ export default function StoryStudioClient({
             {inspectorTab === 'media' && activeCard ? (
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <p className="cik-caption-1 text-cik-text-2">
-                    {isTr ? 'GIF Ara & Değiştir' : 'Search & Swap GIF'}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="cik-caption-1 text-cik-text-2">
+                      {isTr ? 'GIF / Video Ara & Değiştir' : 'Search & Swap GIF / Video'}
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="studio-alt-media-btn"
+                      disabled={matchingAlternatives}
+                      onClick={() => void handleSelectAlternativeMedia()}
+                      className="scrolly-tactile inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-pink px-2.5 py-1 text-[11px] font-extrabold text-cik-cta disabled:opacity-50"
+                    >
+                      {matchingAlternatives ? (
+                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Sparkles className="h-3 w-3" aria-hidden="true" />
+                      )}
+                      <span>
+                        {isTr ? 'Alternatif GIF/Video Seç' : 'Pick Alternative GIF/Video'}
+                      </span>
+                    </button>
+                  </div>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -1350,6 +1589,9 @@ export default function StoryStudioClient({
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     {gifResults.map((item) => {
                       const activeMedia = activeCard.mediaUrl === item.url;
+                      const isVideoPreview = /\.(mp4|webm|mov)(?:$|[?#])/i.test(
+                        item.previewUrl || item.url
+                      );
                       return (
                         <button
                           key={item.id}
@@ -1363,12 +1605,23 @@ export default function StoryStudioClient({
                               : 'border-cik-line hover:border-cik-cta/60'
                           }`}
                         >
-                          <img
-                            src={item.previewUrl || item.url}
-                            alt={item.title}
-                            loading="lazy"
-                            className="h-full w-full object-cover"
-                          />
+                          {isVideoPreview ? (
+                            <video
+                              src={item.url}
+                              muted
+                              loop
+                              autoPlay
+                              playsInline
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <img
+                              src={item.previewUrl || item.url}
+                              alt={item.title}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                          )}
                           <span className="absolute inset-x-0 bottom-0 truncate bg-cik-bg/85 px-2 py-1 text-[10px] font-bold text-cik-text backdrop-blur-sm">
                             {item.title}
                           </span>
@@ -1598,16 +1851,17 @@ export default function StoryStudioClient({
                   <div className="flex flex-wrap gap-2">
                     {STORY_ACCENT_PRESETS.map((preset) => {
                       const selected =
-                        theme.accent.toUpperCase() === preset.hex.toUpperCase();
+                        (brandTheme.accent || theme.accent).toUpperCase() === preset.hex.toUpperCase();
                       return (
                         <button
                           key={preset.id}
                           type="button"
                           aria-label={preset.label}
                           title={preset.label}
-                          onClick={() =>
-                            setTheme((prev) => ({ ...prev, accent: preset.hex }))
-                          }
+                          onClick={() => {
+                            setTheme((prev) => ({ ...prev, accent: preset.hex }));
+                            setBrandTheme((prev) => ({ ...prev, accent: preset.hex }));
+                          }}
                           style={{ backgroundColor: preset.hex }}
                           className={`h-8 w-8 rounded-pill border-2 transition ${
                             selected
@@ -1617,6 +1871,166 @@ export default function StoryStudioClient({
                         />
                       );
                     })}
+                  </div>
+                </div>
+
+                {/* Studio Pro: Final Slide CTA Config */}
+                <div className="space-y-3 border-t border-cik-line pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="cik-caption-1 text-cik-text-2">
+                      {isTr ? 'Son Slayt CTA (Studio Pro)' : 'Final Slide CTA (Studio Pro)'}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(ctaConfig.enabled)}
+                      data-testid="studio-pro-cta-toggle"
+                      onClick={() =>
+                        setCtaConfig((prev) => ({ ...prev, enabled: !prev.enabled }))
+                      }
+                      className={`rounded-pill px-3 py-1 text-[11px] font-extrabold transition ${
+                        ctaConfig.enabled
+                          ? 'bg-cik-mint text-cik-mint-text'
+                          : 'border border-cik-line bg-cik-surface text-cik-text-2'
+                      }`}
+                    >
+                      {ctaConfig.enabled
+                        ? isTr
+                          ? 'Açık'
+                          : 'Enabled'
+                        : isTr
+                          ? 'Kapalı'
+                          : 'Off'}
+                    </button>
+                  </div>
+
+                  {ctaConfig.enabled ? (
+                    <div className="space-y-2 rounded-2xl border border-cik-line bg-cik-surface-2 p-3">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setCtaConfig((prev) => ({ ...prev, type: 'link' }))}
+                          className={`rounded-xl border py-1.5 text-xs font-extrabold ${
+                            (ctaConfig.type ?? 'link') === 'link'
+                              ? 'border-cik-cta bg-cik-pink text-cik-cta'
+                              : 'border-cik-line bg-cik-surface text-cik-text-2'
+                          }`}
+                        >
+                          {isTr ? 'Link Butonu' : 'Link Button'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCtaConfig((prev) => ({ ...prev, type: 'newsletter' }))
+                          }
+                          className={`rounded-xl border py-1.5 text-xs font-extrabold ${
+                            ctaConfig.type === 'newsletter'
+                              ? 'border-cik-cta bg-cik-pink text-cik-cta'
+                              : 'border-cik-line bg-cik-surface text-cik-text-2'
+                          }`}
+                        >
+                          {isTr ? 'Bülten Kaydı' : 'Newsletter'}
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={ctaConfig.label || ''}
+                        onChange={(e) =>
+                          setCtaConfig((prev) => ({ ...prev, label: e.target.value }))
+                        }
+                        placeholder={
+                          ctaConfig.type === 'newsletter'
+                            ? isTr
+                              ? 'Abone Ol'
+                              : 'Subscribe'
+                            : isTr
+                              ? 'Kaynağı İncele'
+                              : 'Read Full Article'
+                        }
+                        className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
+                      />
+                      {ctaConfig.type === 'newsletter' ? (
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={ctaConfig.placeholder || ''}
+                          onChange={(e) =>
+                            setCtaConfig((prev) => ({ ...prev, placeholder: e.target.value }))
+                          }
+                          placeholder={isTr ? 'E-posta ipucu' : 'Email placeholder'}
+                          className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
+                        />
+                      ) : (
+                        <input
+                          type="url"
+                          value={ctaConfig.url || ''}
+                          onChange={(e) =>
+                            setCtaConfig((prev) => ({ ...prev, url: e.target.value }))
+                          }
+                          placeholder="https://..."
+                          className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
+                        />
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Studio Pro: White-Label Brand Theme */}
+                <div className="space-y-2.5 border-t border-cik-line pt-3">
+                  <span className="cik-caption-1 block text-cik-text-2">
+                    {isTr ? 'Marka & White-Label Tema' : 'Brand & White-Label Theme'}
+                  </span>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={brandTheme.brandName || ''}
+                      onChange={(e) =>
+                        setBrandTheme((prev) => ({ ...prev, brandName: e.target.value }))
+                      }
+                      placeholder={isTr ? 'Marka / Yayın Adı' : 'Brand / Publisher Name'}
+                      className="rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
+                    />
+                    <input
+                      type="url"
+                      value={brandTheme.logoUrl || ''}
+                      onChange={(e) =>
+                        setBrandTheme((prev) => ({ ...prev, logoUrl: e.target.value }))
+                      }
+                      placeholder={isTr ? 'Logo URL (https://...)' : 'Logo URL (https://...)'}
+                      className="rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-surface-2 px-3 py-2">
+                    <span className="text-xs font-bold text-cik-text">
+                      {isTr ? 'Scrolly.live alt bilgisini gizle' : 'Hide Scrolly.live footer'}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(brandTheme.hideBranding)}
+                      data-testid="studio-hide-branding-toggle"
+                      onClick={() =>
+                        setBrandTheme((prev) => ({
+                          ...prev,
+                          hideBranding: !prev.hideBranding,
+                        }))
+                      }
+                      className={`shrink-0 rounded-pill px-3 py-1 text-[11px] font-extrabold transition ${
+                        brandTheme.hideBranding
+                          ? 'bg-cik-mint text-cik-mint-text'
+                          : 'border border-cik-line bg-cik-surface text-cik-text-2'
+                      }`}
+                    >
+                      {brandTheme.hideBranding
+                        ? isTr
+                          ? 'White-Label'
+                          : 'Hidden'
+                        : isTr
+                          ? 'Görünür'
+                          : 'Visible'}
+                    </button>
                   </div>
                 </div>
 
@@ -1804,6 +2218,79 @@ export default function StoryStudioClient({
                               </span>
                             </div>
                           </div>
+
+                          {story.analytics ? (
+                            <div
+                              data-testid={`studio-analytics-${story.id}`}
+                              className="space-y-2 rounded-xl border border-cik-line bg-cik-surface p-2.5"
+                            >
+                              <div className="grid grid-cols-3 gap-1.5 text-center">
+                                <div className="rounded-lg bg-cik-surface-2 px-2 py-1">
+                                  <p className="text-[10px] font-bold text-cik-text-3">
+                                    {isTr ? 'Tahmin Katılım' : 'Guess Rate'}
+                                  </p>
+                                  <p className="font-mono text-xs font-black text-cik-cta">
+                                    %{story.analytics.guessParticipationRate}
+                                  </p>
+                                </div>
+                                <div className="rounded-lg bg-cik-surface-2 px-2 py-1">
+                                  <p className="text-[10px] font-bold text-cik-text-3">
+                                    {isTr ? 'CTA Tıklama' : 'CTA Click'}
+                                  </p>
+                                  <p className="font-mono text-xs font-black text-cik-mint-text">
+                                    %{story.analytics.ctaClickRate}
+                                  </p>
+                                </div>
+                                <div className="rounded-lg bg-cik-surface-2 px-2 py-1">
+                                  <p className="text-[10px] font-bold text-cik-text-3">
+                                    {isTr ? 'Abone / Tık' : 'Signups / Clicks'}
+                                  </p>
+                                  <p className="font-mono text-xs font-black text-cik-text">
+                                    {story.analytics.newsletterSignups}/{story.analytics.ctaClicks}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {story.analytics.slideDropoff.length > 0 ? (
+                                <div className="space-y-1">
+                                  <p className="text-[10px] font-extrabold text-cik-text-2">
+                                    {isTr ? 'Slayt Bazlı İlgi / Drop-off' : 'Per-Slide Drop-off'}
+                                  </p>
+                                  <div className="flex items-end gap-1">
+                                    {(() => {
+                                      const maxViews = Math.max(
+                                        1,
+                                        ...story.analytics.slideDropoff.map((s) => s.views)
+                                      );
+                                      return story.analytics.slideDropoff.map((slide) => {
+                                        const pct = Math.max(
+                                          12,
+                                          Math.round((slide.views / maxViews) * 100)
+                                        );
+                                        return (
+                                          <div
+                                            key={slide.slideIndex}
+                                            title={`#${slide.slideIndex + 1}: ${slide.views} views, ${slide.guesses} guesses`}
+                                            className="flex flex-1 flex-col items-center gap-0.5"
+                                          >
+                                            <div className="flex h-8 w-full items-end rounded bg-cik-surface-2 p-0.5">
+                                              <div
+                                                className="w-full rounded-sm bg-cik-cta"
+                                                style={{ height: `${pct}%` }}
+                                              />
+                                            </div>
+                                            <span className="font-mono text-[9px] font-bold text-cik-text-3">
+                                              {slide.slideIndex + 1}
+                                            </span>
+                                          </div>
+                                        );
+                                      });
+                                    })()}
+                                  </div>
+                                </div>
+                              ) : null}
+                            </div>
+                          ) : null}
 
                           <div className="flex flex-wrap gap-1.5">
                             <button
