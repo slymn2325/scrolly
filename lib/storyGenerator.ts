@@ -541,28 +541,41 @@ async function attachAutoMediaToCards(
       'science discovery cosmos';
 
     let mediaUrl = '';
+    const mediaAlternatives: Array<{ url: string; posterUrl?: string; provider?: string; type?: string }> = [];
 
     try {
       const direct = await resolveServerGifForQuery(rawQuery);
       if (direct?.gifUrl && !usedUrls.has(direct.gifUrl)) {
         mediaUrl = direct.gifUrl;
+        mediaAlternatives.push({
+          url: direct.gifUrl,
+          provider: direct.provider || 'giphy',
+          type: /\.mp4(?:\?|$)/i.test(direct.gifUrl) ? 'video' : 'gif',
+        });
       }
     } catch {
       // Ignore single-card GIF error and try studio visual fallback
     }
 
-    if (!mediaUrl) {
-      try {
-        const studioFallback = await searchStudioGifs(rawQuery, 8);
-        const uniqueCandidate = studioFallback.gifs.find(
-          (item) => item?.url && !usedUrls.has(item.url)
-        );
-        if (uniqueCandidate?.url) {
-          mediaUrl = uniqueCandidate.url;
+    try {
+      const studioFallback = await searchStudioGifs(rawQuery, 6);
+      for (const candidate of studioFallback.gifs) {
+        if (!candidate?.url) continue;
+        if (!mediaUrl && !usedUrls.has(candidate.url)) {
+          mediaUrl = candidate.url;
         }
-      } catch {
-        // Card falls back cleanly to curated gradient background
+        if (!mediaAlternatives.some((m) => m.url === candidate.url)) {
+          mediaAlternatives.push({
+            url: candidate.url,
+            ...(candidate.previewUrl ? { posterUrl: candidate.previewUrl } : {}),
+            provider: studioFallback.provider || 'giphy',
+            type: /\.mp4(?:\?|$)/i.test(candidate.url) ? 'video' : 'gif',
+          });
+        }
+        if (mediaAlternatives.length >= 4) break;
       }
+    } catch {
+      // Card falls back cleanly to curated gradient background
     }
 
     if (mediaUrl) {
@@ -574,6 +587,7 @@ async function attachAutoMediaToCards(
       mediaUrl,
       gradientId,
       quizEnabled: card.quizEnabled !== false,
+      ...(mediaAlternatives.length > 0 ? { mediaAlternatives } : {}),
     });
   }
 
@@ -618,6 +632,15 @@ export async function generateStoryDraft(input: {
     cardCount,
   });
 
+  const suggestedCta = sourceUrl
+    ? {
+        enabled: true,
+        type: 'link' as const,
+        label: language === 'tr' ? 'Kaynağın Tamamını Oku' : 'Read Full Source',
+        url: sourceUrl,
+      }
+    : undefined;
+
   if (llmResult && llmResult.cards.length > 0) {
     const sliced = llmResult.cards.slice(0, 7);
     const enrichedCards = await attachAutoMediaToCards(
@@ -632,6 +655,7 @@ export async function generateStoryDraft(input: {
         sourceUrl,
         language,
         cards: enrichedCards,
+        ...(suggestedCta ? { ctaConfig: suggestedCta } : {}),
       },
     };
   }
@@ -657,6 +681,7 @@ export async function generateStoryDraft(input: {
       sourceUrl,
       language,
       cards: enrichedFallback,
+      ...(suggestedCta ? { ctaConfig: suggestedCta } : {}),
     },
   };
 }

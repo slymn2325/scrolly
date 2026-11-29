@@ -4,9 +4,13 @@ import { sanitizeDisplayText } from '@/lib/originPolicy';
 import {
   DEFAULT_STORY_THEME,
   STORY_GRADIENT_PRESETS,
+  type StoryAnalyticsSummary,
+  type StoryBrandTheme,
   type StoryCardItem,
+  type StoryCtaConfig,
   type StoryFontStyle,
   type StoryLanguage,
+  type StoryMediaChoice,
   type StoryQuotaSummary,
   type StoryRecord,
   type StorySurfaceStyle,
@@ -56,9 +60,26 @@ export function sanitizeAllowedEmbedDomains(raw: unknown): string[] {
   return out;
 }
 
+export type StoryEventType =
+  | 'slide_view'
+  | 'guess_answer'
+  | 'cta_click'
+  | 'newsletter_signup'
+  | 'story_complete';
+
+export interface StoryMemoryEvent {
+  storyId: string;
+  deviceId: string | null;
+  slideIndex: number;
+  eventType: StoryEventType;
+  meta: Record<string, unknown>;
+  createdAt: string;
+}
+
 declare global {
   var __scrollyMemoryStories: Map<string, StoryRecord> | undefined;
   var __scrollyMemoryStoryUsage: Map<string, number> | undefined;
+  var __scrollyMemoryStoryEvents: StoryMemoryEvent[] | undefined;
 }
 
 function getMemoryStoriesMap(): Map<string, StoryRecord> {
@@ -73,6 +94,13 @@ function getMemoryStoryUsageMap(): Map<string, number> {
     globalThis.__scrollyMemoryStoryUsage = new Map<string, number>();
   }
   return globalThis.__scrollyMemoryStoryUsage;
+}
+
+function getMemoryStoryEventsList(): StoryMemoryEvent[] {
+  if (!globalThis.__scrollyMemoryStoryEvents) {
+    globalThis.__scrollyMemoryStoryEvents = [];
+  }
+  return globalThis.__scrollyMemoryStoryEvents;
 }
 
 export function getMaxDailyAiGenerations(): number {
@@ -158,6 +186,100 @@ export function sanitizeStoryTheme(raw: unknown): StoryTheme {
   return { mode, accent, surfaceStyle, overlayOpacity, textAlign, fontStyle };
 }
 
+export function sanitizeStoryCtaConfig(raw: unknown): StoryCtaConfig {
+  let candidate = raw;
+  if (typeof raw === 'string') {
+    try {
+      candidate = JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  }
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+    return {};
+  }
+  const obj = candidate as Record<string, unknown>;
+  const enabled = Boolean(obj.enabled);
+  const type = obj.type === 'newsletter' ? 'newsletter' : 'link';
+  const label = sanitizeDisplayText(obj.label, 80) || undefined;
+  const url = sanitizeStoryHttpUrl(obj.url) || undefined;
+  const placeholder = sanitizeDisplayText(obj.placeholder, 80) || undefined;
+  const successMessage = sanitizeDisplayText(obj.successMessage, 140) || undefined;
+  const description = sanitizeDisplayText(obj.description, 180) || undefined;
+
+  return {
+    enabled,
+    type,
+    ...(label ? { label } : {}),
+    ...(url ? { url } : {}),
+    ...(placeholder ? { placeholder } : {}),
+    ...(successMessage ? { successMessage } : {}),
+    ...(description ? { description } : {}),
+  };
+}
+
+function sanitizeBrandLogoUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim().slice(0, 800);
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !/[\s"'<>]/.test(trimmed)) {
+    return trimmed;
+  }
+  const httpsOnly = sanitizeStoryMediaUrl(trimmed);
+  return httpsOnly || undefined;
+}
+
+export function sanitizeStoryBrandTheme(raw: unknown): StoryBrandTheme {
+  let candidate = raw;
+  if (typeof raw === 'string') {
+    try {
+      candidate = JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  }
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+    return {};
+  }
+  const obj = candidate as Record<string, unknown>;
+  const accentRaw = typeof obj.accent === 'string' ? obj.accent.trim() : '';
+  const accent = HEX_COLOR_REGEX.test(accentRaw) ? accentRaw.toUpperCase() : undefined;
+  const logoUrl = sanitizeBrandLogoUrl(obj.logoUrl);
+  const brandName = sanitizeDisplayText(obj.brandName, 60) || undefined;
+  const hideBranding = Boolean(obj.hideBranding);
+
+  return {
+    ...(accent ? { accent } : {}),
+    ...(logoUrl ? { logoUrl } : {}),
+    ...(brandName ? { brandName } : {}),
+    ...(hideBranding ? { hideBranding: true } : {}),
+  };
+}
+
+function sanitizeCardMediaAlternatives(raw: unknown): StoryMediaChoice[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: StoryMediaChoice[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const url = sanitizeStoryMediaUrl(obj.url);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    const posterUrl = sanitizeStoryMediaUrl(obj.posterUrl);
+    const provider = sanitizeDisplayText(obj.provider, 32);
+    const type = sanitizeDisplayText(obj.type, 24);
+    out.push({
+      url,
+      ...(posterUrl ? { posterUrl } : {}),
+      ...(provider ? { provider } : {}),
+      ...(type ? { type } : {}),
+    });
+    if (out.length >= 6) break;
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 export function sanitizeStoryCards(raw: unknown, lang: StoryLanguage): StoryCardItem[] {
   let candidate = raw;
   if (typeof raw === 'string') {
@@ -228,6 +350,7 @@ export function sanitizeStoryCards(raw: unknown, lang: StoryLanguage): StoryCard
     const ctaLabel = sanitizeDisplayText(obj.ctaLabel, 60) || undefined;
     const sanitizedCtaUrl = sanitizeStoryHttpUrl(obj.ctaUrl);
     const ctaUrl = ctaLabel && sanitizedCtaUrl ? sanitizedCtaUrl : undefined;
+    const mediaAlternatives = sanitizeCardMediaAlternatives(obj.mediaAlternatives);
 
     seenIds.add(cardId);
     out.push({
@@ -243,6 +366,7 @@ export function sanitizeStoryCards(raw: unknown, lang: StoryLanguage): StoryCard
       quizEnabled,
       ...(ctaLabel ? { ctaLabel } : {}),
       ...(ctaUrl ? { ctaUrl } : {}),
+      ...(mediaAlternatives ? { mediaAlternatives } : {}),
     });
 
     if (out.length >= 12) break;
@@ -274,6 +398,8 @@ interface StoryDbRow {
   source_url: string | null;
   language: string | null;
   theme: unknown;
+  cta_config?: unknown;
+  brand_theme?: unknown;
   cards: unknown;
   is_public?: boolean | null;
   allow_embed?: boolean | null;
@@ -293,6 +419,8 @@ function rowToStoryRecord(row: StoryDbRow): StoryRecord {
     sourceUrl: sanitizeStoryHttpUrl(row.source_url),
     language,
     theme: sanitizeStoryTheme(row.theme),
+    ctaConfig: sanitizeStoryCtaConfig(row.cta_config),
+    brandTheme: sanitizeStoryBrandTheme(row.brand_theme),
     cards: sanitizeStoryCards(row.cards, language),
     isPublic: row.is_public !== false,
     allowEmbed: row.allow_embed !== false,
@@ -413,15 +541,20 @@ export async function listStoriesByOwner(ownerUserId: string): Promise<StoryReco
   if (!cleanOwner) return [];
 
   if (!hasDatabaseUrl()) {
-    return Array.from(getMemoryStoriesMap().values())
+    const owned = Array.from(getMemoryStoriesMap().values())
       .filter((s) => s.ownerUserId === cleanOwner)
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    const analyticsMap = await getStoryAnalyticsMap(owned);
+    return owned.map((story) => ({
+      ...story,
+      analytics: analyticsMap[story.id],
+    }));
   }
 
   await ensureSchema();
   const pool = getPool();
   const res = await pool.query<StoryDbRow>(
-    `SELECT id, owner_user_id, title, source_url, language, theme, cards,
+    `SELECT id, owner_user_id, title, source_url, language, theme, cta_config, brand_theme, cards,
             is_public, allow_embed, allowed_embed_domains,
             views_count, completions_count, created_at, updated_at
      FROM stories
@@ -430,7 +563,12 @@ export async function listStoriesByOwner(ownerUserId: string): Promise<StoryReco
      LIMIT 24`,
     [cleanOwner]
   );
-  return res.rows.map(rowToStoryRecord);
+  const stories = res.rows.map(rowToStoryRecord);
+  const analyticsMap = await getStoryAnalyticsMap(stories);
+  return stories.map((story) => ({
+    ...story,
+    analytics: analyticsMap[story.id],
+  }));
 }
 
 export async function createStory(input: {
@@ -439,6 +577,8 @@ export async function createStory(input: {
   sourceUrl?: unknown;
   language?: unknown;
   theme?: unknown;
+  ctaConfig?: unknown;
+  brandTheme?: unknown;
   cards?: unknown;
   isPublic?: unknown;
   allowEmbed?: unknown;
@@ -466,6 +606,8 @@ export async function createStory(input: {
 
   const sourceUrl = sanitizeStoryHttpUrl(input.sourceUrl);
   const theme = sanitizeStoryTheme(input.theme);
+  const ctaConfig = sanitizeStoryCtaConfig(input.ctaConfig);
+  const brandTheme = sanitizeStoryBrandTheme(input.brandTheme);
   const isPublic = input.isPublic === false ? false : true;
   const allowEmbed = input.allowEmbed === false ? false : true;
   const allowedEmbedDomains = sanitizeAllowedEmbedDomains(input.allowedEmbedDomains);
@@ -484,6 +626,8 @@ export async function createStory(input: {
       sourceUrl,
       language,
       theme,
+      ctaConfig,
+      brandTheme,
       cards,
       isPublic,
       allowEmbed,
@@ -504,12 +648,12 @@ export async function createStory(input: {
     const id = generateStoryId(8);
     const res = await pool.query<StoryDbRow>(
       `INSERT INTO stories (
-         id, owner_user_id, title, source_url, language, theme, cards,
+         id, owner_user_id, title, source_url, language, theme, cta_config, brand_theme, cards,
          is_public, allow_embed, allowed_embed_domains, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9, $10::jsonb, NOW())
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11, $12::jsonb, NOW())
        ON CONFLICT (id) DO NOTHING
-       RETURNING id, owner_user_id, title, source_url, language, theme, cards,
+       RETURNING id, owner_user_id, title, source_url, language, theme, cta_config, brand_theme, cards,
                  is_public, allow_embed, allowed_embed_domains,
                  views_count, completions_count, created_at, updated_at`,
       [
@@ -519,6 +663,8 @@ export async function createStory(input: {
         sourceUrl,
         language,
         JSON.stringify(theme),
+        JSON.stringify(ctaConfig),
+        JSON.stringify(brandTheme),
         JSON.stringify(cards),
         isPublic,
         allowEmbed,
@@ -542,6 +688,8 @@ export async function updateStory(
     sourceUrl?: unknown;
     language?: unknown;
     theme?: unknown;
+    ctaConfig?: unknown;
+    brandTheme?: unknown;
     cards?: unknown;
     isPublic?: unknown;
     allowEmbed?: unknown;
@@ -565,6 +713,8 @@ export async function updateStory(
   }
   const sourceUrl = sanitizeStoryHttpUrl(patch.sourceUrl);
   const theme = sanitizeStoryTheme(patch.theme);
+  const hasCtaPatch = patch.ctaConfig !== undefined;
+  const hasBrandPatch = patch.brandTheme !== undefined;
   const hasIsPublicPatch = typeof patch.isPublic === 'boolean';
   const hasAllowEmbedPatch = typeof patch.allowEmbed === 'boolean';
   const hasAllowedDomainsPatch = patch.allowedEmbedDomains !== undefined;
@@ -580,6 +730,10 @@ export async function updateStory(
       sourceUrl,
       language,
       theme,
+      ctaConfig: hasCtaPatch ? sanitizeStoryCtaConfig(patch.ctaConfig) : existing.ctaConfig ?? {},
+      brandTheme: hasBrandPatch
+        ? sanitizeStoryBrandTheme(patch.brandTheme)
+        : existing.brandTheme ?? {},
       cards,
       isPublic: hasIsPublicPatch ? Boolean(patch.isPublic) : existing.isPublic !== false,
       allowEmbed: hasAllowEmbedPatch ? Boolean(patch.allowEmbed) : existing.allowEmbed !== false,
@@ -596,11 +750,14 @@ export async function updateStory(
   const pool = getPool();
   const existingRes = await pool.query<{
     owner_user_id: string | null;
+    cta_config: unknown;
+    brand_theme: unknown;
     is_public: boolean | null;
     allow_embed: boolean | null;
     allowed_embed_domains: unknown;
   }>(
-    `SELECT owner_user_id, is_public, allow_embed, allowed_embed_domains FROM stories WHERE id = $1 LIMIT 1`,
+    `SELECT owner_user_id, cta_config, brand_theme, is_public, allow_embed, allowed_embed_domains
+     FROM stories WHERE id = $1 LIMIT 1`,
     [id]
   );
   if (existingRes.rowCount === 0) {
@@ -610,6 +767,12 @@ export async function updateStory(
     return { ok: false, error: 'forbidden' };
   }
 
+  const nextCtaConfig = hasCtaPatch
+    ? sanitizeStoryCtaConfig(patch.ctaConfig)
+    : sanitizeStoryCtaConfig(existingRes.rows[0].cta_config);
+  const nextBrandTheme = hasBrandPatch
+    ? sanitizeStoryBrandTheme(patch.brandTheme)
+    : sanitizeStoryBrandTheme(existingRes.rows[0].brand_theme);
   const nextIsPublic = hasIsPublicPatch
     ? Boolean(patch.isPublic)
     : existingRes.rows[0].is_public !== false;
@@ -626,13 +789,15 @@ export async function updateStory(
          source_url = $3,
          language = $4,
          theme = $5::jsonb,
+         cta_config = $11::jsonb,
+         brand_theme = $12::jsonb,
          cards = $6::jsonb,
          is_public = $8,
          allow_embed = $9,
          allowed_embed_domains = $10::jsonb,
          updated_at = NOW()
      WHERE id = $1 AND owner_user_id = $7
-     RETURNING id, owner_user_id, title, source_url, language, theme, cards,
+     RETURNING id, owner_user_id, title, source_url, language, theme, cta_config, brand_theme, cards,
                is_public, allow_embed, allowed_embed_domains,
                views_count, completions_count, created_at, updated_at`,
     [
@@ -646,6 +811,8 @@ export async function updateStory(
       nextIsPublic,
       nextAllowEmbed,
       JSON.stringify(nextAllowedDomains),
+      JSON.stringify(nextCtaConfig),
+      JSON.stringify(nextBrandTheme),
     ]
   );
   const row = res.rows[0];
@@ -711,10 +878,10 @@ export async function getStoryById(
     ? `UPDATE stories
        SET views_count = views_count + 1
        WHERE id = $1${publicClause}
-       RETURNING id, owner_user_id, title, source_url, language, theme, cards,
+       RETURNING id, owner_user_id, title, source_url, language, theme, cta_config, brand_theme, cards,
                  is_public, allow_embed, allowed_embed_domains,
                  views_count, completions_count, created_at, updated_at`
-    : `SELECT id, owner_user_id, title, source_url, language, theme, cards,
+    : `SELECT id, owner_user_id, title, source_url, language, theme, cta_config, brand_theme, cards,
               is_public, allow_embed, allowed_embed_domains,
               views_count, completions_count, created_at, updated_at
        FROM stories
@@ -815,4 +982,200 @@ export async function incrementStoryCompletions(rawId: string): Promise<boolean>
     [id]
   );
   return (res.rowCount ?? 0) > 0;
+}
+
+const VALID_STORY_EVENT_TYPES = new Set<StoryEventType>([
+  'slide_view',
+  'guess_answer',
+  'cta_click',
+  'newsletter_signup',
+  'story_complete',
+]);
+
+export function sanitizeStoryEventType(raw: unknown): StoryEventType | null {
+  const clean = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  return VALID_STORY_EVENT_TYPES.has(clean as StoryEventType)
+    ? (clean as StoryEventType)
+    : null;
+}
+
+export async function recordStoryEvent(input: {
+  storyId: string;
+  deviceId?: string | null;
+  slideIndex?: number;
+  eventType: StoryEventType;
+  meta?: Record<string, unknown>;
+}): Promise<{ ok: boolean }> {
+  const id = String(input.storyId || '').trim();
+  if (!isValidStoryId(id)) return { ok: false };
+
+  const slideIndex = Number.isFinite(Number(input.slideIndex))
+    ? Math.max(0, Math.min(20, Math.floor(Number(input.slideIndex))))
+    : 0;
+  const deviceId =
+    typeof input.deviceId === 'string' && input.deviceId.trim()
+      ? input.deviceId.trim().slice(0, 128)
+      : null;
+  const safeMeta =
+    input.meta && typeof input.meta === 'object' && !Array.isArray(input.meta)
+      ? input.meta
+      : {};
+
+  if (!hasDatabaseUrl()) {
+    const existing = getMemoryStoriesMap().get(id);
+    if (!existing || existing.isPublic === false) return { ok: false };
+    if (input.eventType === 'story_complete') {
+      existing.completionsCount += 1;
+    }
+    const list = getMemoryStoryEventsList();
+    list.push({
+      storyId: id,
+      deviceId,
+      slideIndex,
+      eventType: input.eventType,
+      meta: safeMeta,
+      createdAt: new Date().toISOString(),
+    });
+    if (list.length > 5000) {
+      list.splice(0, list.length - 5000);
+    }
+    return { ok: true };
+  }
+
+  await ensureSchema();
+  const pool = getPool();
+  const existsRes = await pool.query<{ id: string }>(
+    `SELECT id FROM stories WHERE id = $1 AND is_public = TRUE LIMIT 1`,
+    [id]
+  );
+  if ((existsRes.rowCount ?? 0) === 0) {
+    return { ok: false };
+  }
+
+  await pool.query(
+    `INSERT INTO story_events (story_id, device_id, slide_index, event_type, meta)
+     VALUES ($1, $2, $3, $4, $5::jsonb)`,
+    [id, deviceId, slideIndex, input.eventType, JSON.stringify(safeMeta)]
+  );
+
+  if (input.eventType === 'story_complete') {
+    await pool.query(
+      `UPDATE stories SET completions_count = completions_count + 1 WHERE id = $1`,
+      [id]
+    );
+  }
+
+  return { ok: true };
+}
+
+function buildEmptyAnalytics(cardCount: number): StoryAnalyticsSummary {
+  const count = Math.max(1, Math.min(12, cardCount));
+  return {
+    totalSlideViews: 0,
+    guessAttempts: 0,
+    guessParticipationRate: 0,
+    ctaClicks: 0,
+    ctaClickRate: 0,
+    newsletterSignups: 0,
+    slideDropoff: Array.from({ length: count }, (_, idx) => ({
+      slideIndex: idx,
+      views: 0,
+      guesses: 0,
+    })),
+  };
+}
+
+export async function getStoryAnalyticsMap(
+  stories: StoryRecord[]
+): Promise<Record<string, StoryAnalyticsSummary>> {
+  const out: Record<string, StoryAnalyticsSummary> = {};
+  if (stories.length === 0) return out;
+
+  const cardCountById = new Map<string, number>();
+  const viewsById = new Map<string, number>();
+  const storyIds: string[] = [];
+
+  for (const story of stories) {
+    storyIds.push(story.id);
+    cardCountById.set(story.id, Math.max(1, story.cards.length));
+    viewsById.set(story.id, Math.max(0, story.viewsCount));
+    out[story.id] = buildEmptyAnalytics(story.cards.length);
+  }
+
+  type AggRow = {
+    story_id: string;
+    event_type: string;
+    slide_index: number;
+    total: number;
+  };
+
+  let rows: AggRow[];
+
+  if (!hasDatabaseUrl()) {
+    const idSet = new Set(storyIds);
+    const counts = new Map<string, number>();
+    for (const ev of getMemoryStoryEventsList()) {
+      if (!idSet.has(ev.storyId)) continue;
+      const key = `${ev.storyId}::${ev.eventType}::${ev.slideIndex}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    rows = Array.from(counts.entries()).map(([key, total]) => {
+      const [story_id, event_type, slideStr] = key.split('::');
+      return { story_id, event_type, slide_index: Number(slideStr) || 0, total };
+    });
+  } else {
+    try {
+      await ensureSchema();
+      const pool = getPool();
+      const res = await pool.query<AggRow>(
+        `SELECT story_id, event_type, COALESCE(slide_index, 0) AS slide_index, COUNT(*)::INT AS total
+         FROM story_events
+         WHERE story_id = ANY($1::text[])
+         GROUP BY story_id, event_type, COALESCE(slide_index, 0)`,
+        [storyIds]
+      );
+      rows = res.rows;
+    } catch {
+      return out;
+    }
+  }
+
+  for (const row of rows) {
+    const summary = out[row.story_id];
+    if (!summary) continue;
+    const count = Math.max(0, Number(row.total) || 0);
+    const slideIdx = Math.max(0, Number(row.slide_index) || 0);
+
+    if (row.event_type === 'slide_view') {
+      summary.totalSlideViews += count;
+      if (slideIdx < summary.slideDropoff.length) {
+        summary.slideDropoff[slideIdx].views += count;
+      }
+    } else if (row.event_type === 'guess_answer') {
+      summary.guessAttempts += count;
+      if (slideIdx < summary.slideDropoff.length) {
+        summary.slideDropoff[slideIdx].guesses += count;
+      }
+    } else if (row.event_type === 'cta_click') {
+      summary.ctaClicks += count;
+    } else if (row.event_type === 'newsletter_signup') {
+      summary.newsletterSignups += count;
+      summary.ctaClicks += count;
+    }
+  }
+
+  for (const id of storyIds) {
+    const summary = out[id];
+    const deckViews = Math.max(viewsById.get(id) ?? 0, summary.slideDropoff[0]?.views ?? 0, 1);
+    summary.guessParticipationRate = Math.min(
+      100,
+      Math.round((summary.guessAttempts / Math.max(1, deckViews * Math.max(1, (cardCountById.get(id) ?? 1)))) * 100)
+    );
+    summary.ctaClickRate = Math.min(
+      100,
+      Math.round((summary.ctaClicks / deckViews) * 100)
+    );
+  }
+
+  return out;
 }

@@ -1,15 +1,20 @@
 import { NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
-import { getDuelRoomDb, mutateDuelRoomDb } from '@/lib/dbActions';
 import {
+  getArenaRoundRemainingSec,
+  getScrollaRoomServer,
   isDummyActorId,
   isShortRoomCode,
+  mutateScrollaRoomServer,
   normalizeRoomCode,
+  normalizeRoomMode,
   sanitizeAnswersArray,
+  sanitizeArenaMaxPlayers,
   sanitizeElapsedSec,
   sanitizePlayerEmoji,
   sanitizePlayerName,
   sanitizeReactionGifUrl,
+  sanitizeRoundSeconds,
   toPublicScrollaRoom,
 } from '@/lib/duelStore';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
@@ -60,7 +65,7 @@ function isActorKeyKicked(
 
 export async function GET(request: Request, context: RouteContext) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`duel_get:${ip}`, 120, 60_000);
+  const rl = checkRateLimit(`duel_get:${ip}`, 180, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -85,7 +90,7 @@ export async function GET(request: Request, context: RouteContext) {
   const cookieActorKey = rawCookieActor ? `a:${rawCookieActor}` : null;
 
   try {
-    const found = await getDuelRoomDb(code);
+    const found = await getScrollaRoomServer(code);
     if (!found) {
       return NextResponse.json(
         { ok: false, error: 'room_not_found' },
@@ -97,11 +102,13 @@ export async function GET(request: Request, context: RouteContext) {
       (playerId && found.room.kickedIds.includes(playerId)) ||
         isActorKeyKicked(found.room.kickedActorKeys, sessionActorKey, cookieActorKey)
     );
+    const serverNowMs = Date.parse(found.serverNow) || Date.now();
     return NextResponse.json(
       {
         ok: true,
         kicked,
         room: toPublicScrollaRoom(found.room),
+        roundRemainingSec: getArenaRoundRemainingSec(found.room, serverNowMs),
         serverNow: found.serverNow,
       },
       { headers: NO_STORE_HEADERS }
@@ -120,7 +127,7 @@ export async function POST(request: Request, context: RouteContext) {
   if (originErr) return originErr;
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`duel_action:${ip}`, 90, 60_000);
+  const rl = checkRateLimit(`duel_action:${ip}`, 120, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -137,7 +144,7 @@ export async function POST(request: Request, context: RouteContext) {
   }
   const code = normalizeRoomCode(rawCode);
 
-  const rlRoom = checkRateLimit(`duel_room_action:${ip}:${code}`, 30, 60_000);
+  const rlRoom = checkRateLimit(`duel_room_action:${ip}:${code}`, 60, 60_000);
   if (!rlRoom.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -174,7 +181,12 @@ export async function POST(request: Request, context: RouteContext) {
     const effectiveActorKey =
       sessionActorKey || cookieActorKey || (mintedActor ? `a:${mintedActor}` : '');
 
-    const result = await mutateDuelRoomDb(code, (room, nowIso) => {
+    const result = await mutateScrollaRoomServer(code, (room, nowIso) => {
+      const normalizedMode = normalizeRoomMode(room.mode);
+      const isArena = normalizedMode === 'arena';
+      const maxPlayers = sanitizeArenaMaxPlayers(normalizedMode, room.maxPlayers);
+      const roundSeconds = sanitizeRoundSeconds(room.roundSeconds);
+
       if (action === 'join') {
         if (
           room.kickedIds.includes(playerId) ||
@@ -205,7 +217,7 @@ export async function POST(request: Request, context: RouteContext) {
         if (room.status !== 'lobby') {
           return { next: room, errorStatus: 409, errorCode: 'match_already_started' };
         }
-        if (room.players.length >= 2) {
+        if (room.players.length >= maxPlayers) {
           return { next: room, errorStatus: 409, errorCode: 'room_full' };
         }
 
@@ -220,6 +232,7 @@ export async function POST(request: Request, context: RouteContext) {
           elapsedSec: null,
           answers: null,
           reactionGif: null,
+          lastAnsweredRound: null,
           actorKey: effectiveActorKey || undefined,
         });
         return { next: room };
@@ -241,9 +254,10 @@ export async function POST(request: Request, context: RouteContext) {
           return { next: room, errorStatus: 409, errorCode: 'match_already_started' };
         }
         self.ready = Boolean(body.ready);
-        if (!self.ready && room.status === 'countdown') {
+        if (!isArena && !self.ready && room.status === 'countdown') {
           room.status = 'lobby';
           room.startsAt = null;
+          room.currentRound = 0;
         }
         return { next: room };
       }
@@ -274,9 +288,10 @@ export async function POST(request: Request, context: RouteContext) {
             room.kickedActorKeys.push(target.actorKey);
           }
         }
-        if (room.status === 'countdown') {
+        if (room.status === 'countdown' && room.players.length < 2) {
           room.status = 'lobby';
           room.startsAt = null;
+          room.currentRound = 0;
         }
         return { next: room };
       }
@@ -288,13 +303,79 @@ export async function POST(request: Request, context: RouteContext) {
         if (room.players.length < 2) {
           return { next: room, errorStatus: 400, errorCode: 'waiting_for_opponent' };
         }
-        if (!room.players.every((p) => p.ready)) {
+        if (!isArena && !room.players.every((p) => p.ready)) {
           return { next: room, errorStatus: 400, errorCode: 'players_not_ready' };
         }
         if (room.status === 'lobby') {
           const baseNow = Date.parse(nowIso) || Date.now();
           room.status = 'countdown';
           room.startsAt = new Date(baseNow + 5000).toISOString();
+          room.currentRound = 1;
+        }
+        return { next: room };
+      }
+
+      if (action === 'round_answer') {
+        if (room.kickedIds.includes(playerId)) {
+          return { next: room, errorStatus: 403, errorCode: 'kicked_by_host' };
+        }
+        if (room.status === 'lobby') {
+          return { next: room, errorStatus: 409, errorCode: 'match_not_started' };
+        }
+        const activeRound = Math.max(1, Number(room.currentRound) || 1);
+        const rawRound = Number(body.roundIndex ?? activeRound);
+        const roundIndex = Number.isFinite(rawRound)
+          ? Math.max(1, Math.min(room.questionCount, Math.floor(rawRound)))
+          : activeRound;
+
+        if ((self.lastAnsweredRound ?? 0) >= roundIndex) {
+          return { next: room };
+        }
+
+        const isCorrect = Boolean(body.correct);
+        const nowMs = Date.parse(nowIso) || Date.now();
+        const remaining = getArenaRoundRemainingSec(room, nowMs);
+        const speedBonus = isCorrect ? Math.max(0, remaining) * 4 : 0;
+        const roundPoints = isCorrect ? 100 + speedBonus : 0;
+
+        const nextAnswers = Array.isArray(self.answers) ? [...self.answers] : [];
+        nextAnswers[roundIndex - 1] = isCorrect;
+
+        self.answers = nextAnswers;
+        self.lastAnsweredRound = roundIndex;
+        self.score = Math.min(10000, Math.max(0, (self.score ?? 0) + roundPoints));
+        const cleanElapsed = sanitizeElapsedSec(body.elapsedSec);
+        if (cleanElapsed !== null) {
+          self.elapsedSec = (self.elapsedSec ?? 0) + Math.min(roundSeconds, cleanElapsed);
+        }
+        if (roundIndex >= room.questionCount) {
+          self.finishedAt = nowIso;
+        }
+        room.status = 'started';
+        return { next: room };
+      }
+
+      if (action === 'next_round') {
+        if (room.hostId !== playerId) {
+          return { next: room, errorStatus: 403, errorCode: 'only_host_can_advance' };
+        }
+        if (room.status === 'lobby') {
+          return { next: room, errorStatus: 409, errorCode: 'match_not_started' };
+        }
+        const current = Math.max(1, Number(room.currentRound) || 1);
+        const nextRound = Math.min(room.questionCount + 1, current + 1);
+        room.status = 'started';
+        room.currentRound = nextRound;
+        room.startsAt = nowIso;
+        if (nextRound > room.questionCount) {
+          for (const p of room.players) {
+            if (!p.finishedAt) {
+              p.finishedAt = nowIso;
+            }
+            if (p.score === null) {
+              p.score = 0;
+            }
+          }
         }
         return { next: room };
       }
@@ -381,6 +462,7 @@ export async function POST(request: Request, context: RouteContext) {
         if (room.status === 'countdown' && room.players.length < 2) {
           room.status = 'lobby';
           room.startsAt = null;
+          room.currentRound = 0;
         }
         return { next: room };
       }
@@ -400,10 +482,12 @@ export async function POST(request: Request, context: RouteContext) {
       );
     }
 
+    const serverNowMs = Date.parse(result.serverNow) || Date.now();
     const response = NextResponse.json(
       {
         ok: true,
         room: toPublicScrollaRoom(result.room),
+        roundRemainingSec: getArenaRoundRemainingSec(result.room, serverNowMs),
         serverNow: result.serverNow,
       },
       { headers: NO_STORE_HEADERS }

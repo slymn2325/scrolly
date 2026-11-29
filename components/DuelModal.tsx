@@ -37,18 +37,25 @@ import {
   translations,
 } from '@/i18n/translations';
 import {
+  getArenaRoundRemainingSec,
+  getArenaStandings,
   isShortRoomCode,
   normalizeRoomCode,
+  normalizeRoomMode,
   type ScrollaPlayer,
   type ScrollaRoom,
+  type ScrollaRoomMode,
 } from '@/lib/duelStore';
 import { isGenericDefaultNickname } from '@/utils/userMemory';
-import { duelInviteUrl } from '@/utils/viralShare';
+import {
+  buildOgImagePath,
+  duelInviteUrl,
+  shareOrDownloadOgStoryImage,
+} from '@/utils/viralShare';
 import type { FactCard } from '@/types/fact';
 import type { DuelKind, DuelPayload } from '@/utils/duelCodec';
 import {
   completeScrollaRoom,
-  createScrollaRoom,
   DUEL_QUESTION_COUNTS,
   fetchScrollaRoom,
   getOrCreateScrollaPlayerId,
@@ -56,6 +63,7 @@ import {
   leaveScrollaRoom,
   pickDuelQuestionIds,
   resolveDuelPackItems,
+  resolveFactsByIds,
   sendScrollaReaction,
   setSelfScrollaReady,
   startScrollaRoom,
@@ -164,6 +172,78 @@ function createSimulatedBotPlayer(lang: Language): ScrollaPlayer {
 
 export { completeScrollaRoom };
 
+const ARENA_MAX_PRESETS = [10, 20, 30, 40] as const;
+const ARENA_ROUND_SEC_PRESETS = [10, 15, 20, 30] as const;
+
+async function postArenaRoomAction(
+  code: string,
+  payload: Record<string, unknown>
+): Promise<{ ok: boolean; room?: ScrollaRoom; serverNowMs?: number; error?: string }> {
+  const cleanCode = normalizeRoomCode(code);
+  if (cleanCode.length !== 6) {
+    return { ok: false, error: 'invalid_code' };
+  }
+  try {
+    const res = await fetch(`/api/duels/${encodeURIComponent(cleanCode)}`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = (await res.json()) as {
+      ok?: boolean;
+      room?: ScrollaRoom;
+      serverNow?: string;
+      error?: string;
+    };
+    const parsedNow = json.serverNow ? Date.parse(json.serverNow) : NaN;
+    return {
+      ok: Boolean(res.ok && json.ok && json.room),
+      room: json.room,
+      serverNowMs: Number.isFinite(parsedNow) ? parsedNow : Date.now(),
+      error: json.error,
+    };
+  } catch {
+    return { ok: false, error: 'network_error' };
+  }
+}
+
+async function createArenaAwareRoom(params: {
+  hostId: string;
+  hostName: string;
+  hostEmoji?: string;
+  mode: ScrollaRoomMode;
+  maxPlayers: number;
+  roundSeconds: number;
+  category: CategoryFilter;
+  questionCount: number;
+  cardIds?: string[];
+}): Promise<{ ok: boolean; room?: ScrollaRoom; serverNowMs?: number; error?: string }> {
+  try {
+    const res = await fetch('/api/duels', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const json = (await res.json()) as {
+      ok?: boolean;
+      room?: ScrollaRoom;
+      serverNow?: string;
+      error?: string;
+    };
+    const parsedNow = json.serverNow ? Date.parse(json.serverNow) : NaN;
+    return {
+      ok: Boolean(res.ok && json.ok && json.room),
+      room: json.room,
+      serverNowMs: Number.isFinite(parsedNow) ? parsedNow : Date.now(),
+      error: json.error,
+    };
+  } catch {
+    return { ok: false, error: 'network_error' };
+  }
+}
+
 export default function DuelModal({
   open,
   lang,
@@ -186,6 +266,9 @@ export default function DuelModal({
   const [category, setCategory] = useState<CategoryFilter>(
     (seedFact.category as CategoryFilter) || 'all'
   );
+  const [roomMode, setRoomMode] = useState<'1v1' | 'arena'>('1v1');
+  const [arenaMaxPlayers, setArenaMaxPlayers] = useState<number>(40);
+  const [arenaRoundSeconds, setArenaRoundSeconds] = useState<number>(20);
   const [questionCount, setQuestionCount] = useState<number>(5);
   const [joinCodeInput, setJoinCodeInput] = useState<string>('');
   const [phase, setPhase] = useState<DuelPhase>('setup');
@@ -200,6 +283,10 @@ export default function DuelModal({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
+  const [roundRemainingSec, setRoundRemainingSec] = useState<number>(20);
+  const [selectedArenaOption, setSelectedArenaOption] = useState<Record<number, number>>({});
+  const [sharingPodium, setSharingPodium] = useState(false);
+  const [podiumShareMsg, setPodiumShareMsg] = useState<string | null>(null);
   const [showReactionDrawer, setShowReactionDrawer] = useState(false);
   const [sendingReaction, setSendingReaction] = useState(false);
   const [topicMenuOpen, setTopicMenuOpen] = useState(false);
@@ -348,7 +435,7 @@ export default function DuelModal({
           );
         } else if (res.error === 'room_full') {
           setErrorMsg(
-            lang === 'tr' ? 'Bu Scrolla odası dolu (2/2).' : 'This Scrolla room is already full (2/2).'
+            lang === 'tr' ? 'Bu Scrolla odası kapasitesine ulaştı.' : 'This Scrolla room is already full.'
           );
         } else if (res.error === 'match_already_started') {
           setErrorMsg(
@@ -463,9 +550,12 @@ export default function DuelModal({
     if (incomingDuel && incomingDuel.cardIds.length > 0 && !room && autoJoinedCodeRef.current !== '__legacy__') {
       autoJoinedCodeRef.current = '__legacy__';
       // Legacy base64 share URL compatibility -> convert smoothly to a Scrolla server room
-      void createScrollaRoom({
+      void createArenaAwareRoom({
         hostId: myPlayerId,
         hostName: cleanNameRef.current,
+        mode: '1v1',
+        maxPlayers: 2,
+        roundSeconds: 20,
         category: (incomingDuel.category as CategoryFilter) || 'all',
         questionCount: incomingDuel.questionCount || incomingDuel.cardIds.length || 5,
         cardIds: incomingDuel.cardIds,
@@ -529,14 +619,20 @@ export default function DuelModal({
     };
   }, [open, phase, room?.code, botLocalRoom, myPlayerId, applyRoomSync, lang, onClearRoomCode]);
 
-  // Synchronized 5-second server-timestamp countdown (`startsAt = serverNow + 5000`)
+  // Synchronized 5-second server-timestamp countdown & live Arena round timer
   useEffect(() => {
     if (!open || phase !== 'lobby' || !activeRoom) {
       setCountdownSec(null);
       return;
     }
 
+    const activeIsArena = normalizeRoomMode(activeRoom.mode) === 'arena';
+
     const launchMatch = () => {
+      if (activeIsArena) {
+        // Arena runs live inside DuelModal (round-by-round + live podium)
+        return;
+      }
       if (matchLaunchedRef.current === activeRoom.code) return;
       matchLaunchedRef.current = activeRoom.code;
       clearPersistedDuelLobby();
@@ -568,6 +664,17 @@ export default function DuelModal({
 
     if (activeRoom.status === 'started') {
       setCountdownSec(0);
+      if (activeIsArena) {
+        const tickArenaTimer = () => {
+          const estimatedServerNow = botLocalRoom
+            ? Date.now()
+            : Date.now() + serverOffsetMsRef.current;
+          setRoundRemainingSec(getArenaRoundRemainingSec(activeRoom, estimatedServerNow));
+        };
+        tickArenaTimer();
+        const arenaTimer = window.setInterval(tickArenaTimer, 200);
+        return () => window.clearInterval(arenaTimer);
+      }
       launchMatch();
       return;
     }
@@ -590,7 +697,16 @@ export default function DuelModal({
       const remainingMs = targetMs - estimatedServerNow;
       if (remainingMs <= 0) {
         setCountdownSec(0);
-        launchMatch();
+        if (activeIsArena) {
+          setRoundRemainingSec(activeRoom.roundSeconds ?? 20);
+          setRoom((prev) =>
+            prev && prev.code === activeRoom.code && prev.status === 'countdown'
+              ? { ...prev, status: 'started', currentRound: Math.max(1, prev.currentRound ?? 1) }
+              : prev
+          );
+        } else {
+          launchMatch();
+        }
         return;
       }
       const nextSec = Math.min(5, Math.max(1, Math.ceil(remainingMs / 1000)));
@@ -600,7 +716,7 @@ export default function DuelModal({
     tick();
     const timer = window.setInterval(tick, 120);
     return () => window.clearInterval(timer);
-  }, [open, phase, activeRoom, botLocalRoom, myPlayerId, cleanName, onStartDuel]);
+  }, [open, phase, activeRoom, botLocalRoom, isBotPractice, room, myPlayerId, cleanName, onStartDuel]);
 
   const handleCreateRoom = async () => {
     onButtonPop();
@@ -647,9 +763,12 @@ export default function DuelModal({
     }
 
     setBusyAction('create');
-    const res = await createScrollaRoom({
+    const res = await createArenaAwareRoom({
       hostId: myPlayerId,
       hostName: cleanName,
+      mode: roomMode,
+      maxPlayers: roomMode === 'arena' ? arenaMaxPlayers : 2,
+      roundSeconds: arenaRoundSeconds,
       category,
       questionCount,
       cardIds: chosenCardIds.length >= 2 ? chosenCardIds : undefined,
@@ -797,7 +916,11 @@ export default function DuelModal({
           ? lang === 'tr'
             ? 'İki oyuncu da Hazır Ol basmalı.'
             : 'Both players must press Ready Up.'
-          : res.error
+          : res.error === 'waiting_for_opponent'
+            ? lang === 'tr'
+              ? 'Başlamak için en az 2 oyuncu katılmalı.'
+              : 'At least 2 players must join to start.'
+            : res.error
       );
     }
   };
@@ -864,6 +987,8 @@ export default function DuelModal({
     setBotLocalRoom(null);
     setIsBotPractice(false);
     setCountdownSec(null);
+    setSelectedArenaOption({});
+    setPodiumShareMsg(null);
     setShowReactionDrawer(false);
     setSendingReaction(false);
     autoJoinedCodeRef.current = null;
@@ -906,20 +1031,104 @@ export default function DuelModal({
   };
 
   const isHost = Boolean(activeRoom && activeRoom.hostId === myPlayerId);
-  const bothSeated = Boolean(activeRoom && activeRoom.players.length === 2);
+  const activeIsArena = Boolean(activeRoom && normalizeRoomMode(activeRoom.mode) === 'arena');
+  const effectiveMaxPlayers = activeRoom
+    ? activeRoom.maxPlayers ?? (activeIsArena ? 40 : 2)
+    : 2;
+  const effectiveRoundSeconds = activeRoom?.roundSeconds ?? 20;
+  const bothSeated = Boolean(activeRoom && activeRoom.players.length >= 2);
   const allReady = Boolean(
-    activeRoom && bothSeated && activeRoom.players.every((p) => p.ready)
+    activeRoom &&
+      bothSeated &&
+      (activeIsArena ? true : activeRoom.players.every((p) => p.ready))
   );
   const readyCount = activeRoom ? activeRoom.players.filter((p) => p.ready).length : 0;
   const packPreviewItems = useMemo(
     () => (activeRoom ? resolveDuelPackItems(allFacts, activeRoom.cardIds, lang) : []),
     [activeRoom, allFacts, lang]
   );
+  const arenaQuestions = useMemo(
+    () => (activeRoom ? resolveFactsByIds(allFacts, activeRoom.cardIds) : []),
+    [activeRoom, allFacts]
+  );
+  const arenaStandings = useMemo(
+    () => (activeRoom ? getArenaStandings(activeRoom) : []),
+    [activeRoom]
+  );
+
+  const handleArenaAnswer = async (roundIndex: number, optionIndex: number, correct: boolean) => {
+    if (!activeRoom || busyAction === 'arena-answer') return;
+    if (selectedArenaOption[roundIndex] !== undefined) return;
+    onButtonPop();
+    setSelectedArenaOption((prev) => ({ ...prev, [roundIndex]: optionIndex }));
+    const elapsedInRound = Math.max(1, effectiveRoundSeconds - roundRemainingSec);
+
+    if (!room || botLocalRoom) return;
+    setBusyAction('arena-answer');
+    const res = await postArenaRoomAction(activeRoom.code, {
+      action: 'round_answer',
+      playerId: myPlayerId,
+      roundIndex,
+      correct,
+      elapsedSec: elapsedInRound,
+    });
+    setBusyAction(null);
+    if (res.ok && res.room) {
+      applyRoomSync(res.room, res.serverNowMs, { fromMutation: true });
+    }
+  };
+
+  const handleArenaNextRound = async () => {
+    if (!activeRoom || !isHost || !room || busyAction === 'next-round') return;
+    onButtonPop();
+    mutationSeqRef.current += 1;
+    setBusyAction('next-round');
+    const res = await postArenaRoomAction(activeRoom.code, {
+      action: 'next_round',
+      playerId: myPlayerId,
+    });
+    setBusyAction(null);
+    if (res.ok && res.room) {
+      applyRoomSync(res.room, res.serverNowMs, { fromMutation: true });
+    }
+  };
+
+  const handleShareArenaPodium = async () => {
+    if (!activeRoom || sharingPodium) return;
+    onButtonPop();
+    setSharingPodium(true);
+    setPodiumShareMsg(null);
+    const ogUrl = buildOgImagePath(
+      {
+        kind: 'duel',
+        code: activeRoom.code,
+        mode: activeIsArena ? 'arena' : '1v1',
+        lang,
+      },
+      'story'
+    );
+    try {
+      const result = await shareOrDownloadOgStoryImage({
+        ogUrl,
+        filename: `scrolly-arena-${activeRoom.code}.png`,
+        title: activeIsArena ? 'Scrolla Arena Podium' : 'Scrolla Duel',
+        text: challengeText,
+        url: duelUrl || 'https://scrolly.live',
+      });
+      if (result.method === 'shared') {
+        setPodiumShareMsg(lang === 'tr' ? '9:16 Podyum paylaşıldı ✓' : '9:16 Podium shared ✓');
+      } else if (result.method === 'downloaded') {
+        setPodiumShareMsg(lang === 'tr' ? '9:16 Podyum indirildi ✓' : '9:16 Podium downloaded ✓');
+      }
+    } finally {
+      setSharingPodium(false);
+    }
+  };
 
   const challengeText = activeRoom
     ? lang === 'tr'
-      ? `⚔️ ${cleanName} seni Scrolla 1v1 arenasına çağırıyor! Oda Kodu: ${activeRoom.code} (${activeRoom.questionCount} soru)\n${duelUrl}`
-      : `⚔️ ${cleanName} challenged you to Scrolla 1v1 Arena! Room Code: ${activeRoom.code} (${activeRoom.questionCount} qs)\n${duelUrl}`
+      ? `⚔️ ${cleanName} seni ${activeIsArena ? `Scrolla Arena (${effectiveMaxPlayers} kişilik)` : 'Scrolla 1v1'} odasına çağırıyor! Oda Kodu: ${activeRoom.code} (${activeRoom.questionCount} soru)\n${duelUrl}`
+      : `⚔️ ${cleanName} challenged you to ${activeIsArena ? `Scrolla Arena (up to ${effectiveMaxPlayers} players)` : 'Scrolla 1v1'}! Room Code: ${activeRoom.code} (${activeRoom.questionCount} qs)\n${duelUrl}`
     : '';
 
   const reduced = useReducedMotion() === true;
@@ -1006,6 +1215,116 @@ export default function DuelModal({
               <div className="mt-4 flex flex-col gap-4">
                 <section className="space-y-4 rounded-cik-lg bg-cik-surface p-5 shadow-e1">
                 <h3 className="cik-title-3 text-cik-text">{t.duelCreateTitle}</h3>
+
+                {/* Room Mode Toggle: 1v1 Duel vs Scrolla Arena (3-40 Players) */}
+                <div>
+                  <p className="text-xs font-extrabold text-cik-text-2">
+                    {lang === 'tr' ? 'Oyun Modu' : 'Room Mode'}
+                  </p>
+                  <div data-testid="duel-mode-picker" className="mt-2 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-testid="duel-mode-1v1"
+                      onClick={() => {
+                        onButtonPop();
+                        setRoomMode('1v1');
+                      }}
+                      className={`flex min-h-11 flex-col items-start justify-center rounded-2xl border px-3 py-2 text-left transition ${
+                        roomMode === '1v1'
+                          ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-sticker'
+                          : 'border-cik-line bg-cik-bg-elevated text-cik-text'
+                      }`}
+                    >
+                      <span className="text-xs font-black">1v1 {lang === 'tr' ? 'Düello' : 'Duel'}</span>
+                      <span className={`text-[11px] font-semibold ${roomMode === '1v1' ? 'text-cik-on-cta/90' : 'text-cik-text-2'}`}>
+                        {lang === 'tr' ? '2 oyuncu · Birebir yarış' : '2 players · Head-to-head'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="duel-mode-arena"
+                      onClick={() => {
+                        onButtonPop();
+                        setRoomMode('arena');
+                      }}
+                      className={`flex min-h-11 flex-col items-start justify-center rounded-2xl border px-3 py-2 text-left transition ${
+                        roomMode === 'arena'
+                          ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-sticker'
+                          : 'border-cik-line bg-cik-bg-elevated text-cik-text'
+                      }`}
+                    >
+                      <span className="text-xs font-black">Scrolla Arena</span>
+                      <span className={`text-[11px] font-semibold ${roomMode === 'arena' ? 'text-cik-on-cta/90' : 'text-cik-text-2'}`}>
+                        {lang === 'tr' ? '3–40 oyuncu · Sınıf & Yayın' : '3–40 players · Classroom & Live'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {roomMode === 'arena' && (
+                  <div className="space-y-3 rounded-2xl border border-cik-line bg-cik-surface-2 p-3.5">
+                    <div>
+                      <div className="flex items-center justify-between text-xs font-extrabold text-cik-text-2">
+                        <span>{lang === 'tr' ? 'Maksimum Oyuncu (3–40)' : 'Max Players (3–40)'}</span>
+                        <span className="font-mono text-cik-cta">{arenaMaxPlayers}</span>
+                      </div>
+                      <div data-testid="arena-max-players" className="mt-2 grid grid-cols-4 gap-2">
+                        {ARENA_MAX_PRESETS.map((cap) => (
+                          <button
+                            key={cap}
+                            type="button"
+                            onClick={() => {
+                              onButtonPop();
+                              setArenaMaxPlayers(cap);
+                            }}
+                            className={`h-9 rounded-xl border text-xs font-bold transition ${
+                              arenaMaxPlayers === cap
+                                ? 'border-cik-cta bg-cik-cta text-cik-on-cta'
+                                : 'border-cik-line bg-cik-bg-elevated text-cik-text'
+                            }`}
+                          >
+                            {cap}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="range"
+                        min={3}
+                        max={40}
+                        value={arenaMaxPlayers}
+                        aria-label={lang === 'tr' ? 'Maksimum oyuncu sayısı' : 'Maximum players'}
+                        onChange={(e) => setArenaMaxPlayers(Number(e.target.value))}
+                        className="mt-2 w-full accent-cik-cta"
+                      />
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-extrabold text-cik-text-2">
+                        {lang === 'tr' ? 'Tur Süresi (Saniye)' : 'Seconds Per Round'}
+                      </p>
+                      <div data-testid="arena-round-seconds" className="mt-2 grid grid-cols-4 gap-2">
+                        {ARENA_ROUND_SEC_PRESETS.map((sec) => (
+                          <button
+                            key={sec}
+                            type="button"
+                            onClick={() => {
+                              onButtonPop();
+                              setArenaRoundSeconds(sec);
+                            }}
+                            className={`h-9 rounded-xl border text-xs font-bold transition ${
+                              arenaRoundSeconds === sec
+                                ? 'border-cik-cta bg-cik-cta text-cik-on-cta'
+                                : 'border-cik-line bg-cik-bg-elevated text-cik-text'
+                            }`}
+                          >
+                            {sec}s
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* Nickname */}
                 <div>
                   <label
@@ -1255,8 +1574,12 @@ export default function DuelModal({
                     </button>
                   </div>
                   <div className="text-right text-xs font-bold text-cik-text-2">
-                    <p>{activeRoom.questionCount} {lang === 'tr' ? 'soru' : 'qs'}</p>
+                    <p>
+                      {activeIsArena ? `Arena · ${activeRoom.players.length}/${effectiveMaxPlayers}` : '1v1'} ·{' '}
+                      {activeRoom.questionCount} {lang === 'tr' ? 'soru' : 'qs'}
+                    </p>
                     <p className="cik-caption-2 uppercase">
+                      {activeIsArena ? `${effectiveRoundSeconds}s/tur · ` : ''}
                       {activeRoom.category === 'all'
                         ? lang === 'tr'
                           ? 'Karma'
@@ -1305,8 +1628,233 @@ export default function DuelModal({
                   </motion.div>
                 )}
 
-                {/* Players list (2 slots max, ONLY own Ready button, Host kick on opponent) */}
-                <div data-testid="duel-lobby-players" className="space-y-2">
+                {/* Live Arena Match & Podium Stage (when mode === 'arena' && status === 'started') */}
+                {activeIsArena && activeRoom.status === 'started' ? (
+                  <div data-testid="arena-live-stage" className="space-y-3">
+                    {(() => {
+                      const activeRound = Math.max(1, Number(activeRoom.currentRound) || 1);
+                      const isFinished = activeRound > activeRoom.questionCount;
+                      const currentFact = arenaQuestions[activeRound - 1];
+                      const chosenOpt = selectedArenaOption[activeRound];
+                      const answeredThisRound = activeRoom.players.filter(
+                        (p) => (p.lastAnsweredRound ?? 0) >= activeRound
+                      ).length;
+
+                      return (
+                        <>
+                          {!isFinished && currentFact ? (
+                            <div className="space-y-3 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-e1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="rounded-pill bg-cik-pink px-3 py-1 text-xs font-black text-cik-cta">
+                                  {lang === 'tr'
+                                    ? `Tur ${activeRound} / ${activeRoom.questionCount}`
+                                    : `Round ${activeRound} / ${activeRoom.questionCount}`}
+                                </span>
+                                <span
+                                  data-testid="arena-round-timer"
+                                  className={`inline-flex items-center gap-1 rounded-pill px-3 py-1 font-mono text-xs font-black tabular-nums ${
+                                    roundRemainingSec <= 5
+                                      ? 'bg-cik-rose text-cik-rose-text'
+                                      : 'bg-cik-butter text-cik-butter-text'
+                                  }`}
+                                >
+                                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>{roundRemainingSec}s</span>
+                                </span>
+                              </div>
+
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-cik-surface-2">
+                                <div
+                                  className="h-full rounded-full bg-cik-cta transition-all duration-200"
+                                  style={{
+                                    width: `${Math.max(
+                                      0,
+                                      Math.min(100, (roundRemainingSec / effectiveRoundSeconds) * 100)
+                                    )}%`,
+                                  }}
+                                />
+                              </div>
+
+                              <p className="text-sm font-extrabold leading-snug text-cik-text">
+                                {currentFact[lang].quiz.question}
+                              </p>
+
+                              <div className="space-y-2">
+                                {currentFact[lang].quiz.options.map((opt, optIdx) => {
+                                  const isPicked = chosenOpt === optIdx;
+                                  const isCorrectOpt = currentFact[lang].quiz.correctIndex === optIdx;
+                                  const revealed = chosenOpt !== undefined || roundRemainingSec <= 0;
+                                  return (
+                                    <button
+                                      key={optIdx}
+                                      type="button"
+                                      disabled={revealed || busyAction === 'arena-answer'}
+                                      onClick={() =>
+                                        void handleArenaAnswer(activeRound, optIdx, isCorrectOpt)
+                                      }
+                                      className={`flex min-h-11 w-full items-center justify-between rounded-xl border px-3.5 py-2 text-left text-xs font-bold transition ${
+                                        revealed
+                                          ? isCorrectOpt
+                                            ? 'border-cik-mint-text bg-cik-mint text-cik-mint-text'
+                                            : isPicked
+                                              ? 'border-cik-rose-text bg-cik-rose text-cik-rose-text'
+                                              : 'border-cik-line bg-cik-surface-2 text-cik-text-2 opacity-70'
+                                          : 'border-cik-line bg-cik-bg-elevated text-cik-text hover:bg-cik-pink/40'
+                                      }`}
+                                    >
+                                      <span>{opt}</span>
+                                      {revealed && isCorrectOpt ? (
+                                        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                      ) : null}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 pt-1 text-[11px] font-bold text-cik-text-2">
+                                <span>
+                                  {lang === 'tr'
+                                    ? `Yanıtlayan: ${answeredThisRound}/${activeRoom.players.length}`
+                                    : `Answered: ${answeredThisRound}/${activeRoom.players.length}`}
+                                </span>
+                                {isHost ? (
+                                  <button
+                                    type="button"
+                                    disabled={busyAction === 'next-round'}
+                                    data-testid="arena-next-round-btn"
+                                    onClick={() => void handleArenaNextRound()}
+                                    className="rounded-pill bg-cik-cta px-3.5 py-1.5 text-xs font-black text-cik-on-cta shadow-sticker disabled:opacity-50"
+                                  >
+                                    {activeRound >= activeRoom.questionCount
+                                      ? lang === 'tr'
+                                        ? 'Final Podyumu →'
+                                        : 'Final Podium →'
+                                      : lang === 'tr'
+                                        ? 'Sonraki Tur →'
+                                        : 'Next Round →'}
+                                  </button>
+                                ) : null}
+                              </div>
+                            </div>
+                          ) : null}
+
+                          {/* Live Arena Podium UI */}
+                          <div
+                            data-testid="arena-podium"
+                            className="space-y-3 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-e1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <Crown className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                                <h3 className="text-sm font-black text-cik-text">
+                                  {isFinished
+                                    ? lang === 'tr'
+                                      ? 'Final Arena Podyumu'
+                                      : 'Final Arena Podium'
+                                    : lang === 'tr'
+                                      ? 'Canlı Podyum & Sıralama'
+                                      : 'Live Arena Podium'}
+                                </h3>
+                              </div>
+                              <span className="rounded-pill bg-cik-surface-2 px-2.5 py-1 font-mono text-[11px] font-bold text-cik-text-2">
+                                {arenaStandings.length}/{effectiveMaxPlayers}
+                              </span>
+                            </div>
+
+                            {arenaStandings.length > 0 ? (
+                              <div className="grid grid-cols-3 gap-2 pt-1">
+                                {[1, 0, 2].map((rankIdx) => {
+                                  const p = arenaStandings[rankIdx];
+                                  if (!p) {
+                                    return (
+                                      <div
+                                        key={rankIdx}
+                                        className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-cik-line bg-cik-surface-2 p-2.5 text-center opacity-60"
+                                      >
+                                        <span className="text-xs font-black text-cik-text-3">
+                                          #{rankIdx + 1}
+                                        </span>
+                                      </div>
+                                    );
+                                  }
+                                  const medal = rankIdx === 0 ? '🥇' : rankIdx === 1 ? '🥈' : '🥉';
+                                  return (
+                                    <div
+                                      key={p.id}
+                                      className={`flex flex-col items-center justify-center rounded-2xl border p-2.5 text-center ${
+                                        rankIdx === 0
+                                          ? 'border-cik-cta bg-cik-pink shadow-e1'
+                                          : 'border-cik-line bg-cik-bg-elevated'
+                                      }`}
+                                    >
+                                      <span className="text-lg">{medal}</span>
+                                      <span className="mt-1 max-w-full truncate text-xs font-black text-cik-text">
+                                        {p.name}
+                                      </span>
+                                      <span className="mt-0.5 font-mono text-xs font-extrabold text-cik-cta">
+                                        {p.score ?? 0} XP
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ) : null}
+
+                            <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                              {arenaStandings.map((p, idx) => (
+                                <div
+                                  key={p.id}
+                                  className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-bold ${
+                                    p.id === myPlayerId
+                                      ? 'border-cik-cta bg-cik-pink/50 text-cik-text'
+                                      : 'border-cik-line bg-cik-surface-2 text-cik-text-2'
+                                  }`}
+                                >
+                                  <span className="flex min-w-0 items-center gap-2">
+                                    <span className="w-5 font-mono text-cik-text-3">#{idx + 1}</span>
+                                    <span className="truncate text-cik-text">{p.name}</span>
+                                  </span>
+                                  <span className="font-mono font-black text-cik-cta">
+                                    {p.score ?? 0} XP
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+
+                            <button
+                              type="button"
+                              disabled={sharingPodium}
+                              data-testid="arena-share-podium-btn"
+                              onClick={() => void handleShareArenaPodium()}
+                              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-xs font-black text-cik-on-cta shadow-sticker disabled:opacity-60"
+                            >
+                              <Share2 className="h-4 w-4" aria-hidden="true" />
+                              <span>
+                                {sharingPodium
+                                  ? lang === 'tr'
+                                    ? '9:16 Podyum hazırlanıyor...'
+                                    : 'Preparing 9:16 Podium...'
+                                  : lang === 'tr'
+                                    ? '9:16 Podyum Story Paylaş / İndir'
+                                    : 'Share / Download 9:16 Podium'}
+                              </span>
+                            </button>
+                            {podiumShareMsg ? (
+                              <p className="text-center text-xs font-bold text-cik-mint-text">
+                                {podiumShareMsg}
+                              </p>
+                            ) : null}
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
+                ) : null}
+
+                {/* Players list (2 slots in 1v1, up to 40 in Arena) */}
+                {(!activeIsArena || activeRoom.status !== 'started') && (
+                  <>
+                <div data-testid="duel-lobby-players" className="max-h-72 space-y-2 overflow-y-auto pr-0.5">
                   {activeRoom.players.map((player) => {
                     const isMe = player.id === myPlayerId;
                     const playerIsHost = player.id === activeRoom.hostId;
@@ -1438,7 +1986,7 @@ export default function DuelModal({
                     );
                   })}
 
-                  {activeRoom.players.length < 2 && (
+                  {activeRoom.players.length < effectiveMaxPlayers && (
                     <div
                       data-testid="duel-waiting-slot"
                       className="space-y-2 rounded-2xl border border-dashed border-cik-line bg-cik-surface px-3.5 py-3 text-xs font-bold text-cik-text-2"
@@ -1447,13 +1995,17 @@ export default function DuelModal({
                         <span className="inline-flex items-center gap-2">
                           <Users className="h-4 w-4 text-violet-500 shrink-0" />
                           <span>
-                            {lang === 'tr'
-                              ? 'Rakip bekleniyor... Davet linkini veya oda kodunu paylaş'
-                              : 'Waiting for opponent... Share invite link or room code'}
+                            {activeIsArena
+                              ? lang === 'tr'
+                                ? `Sınıf & canlı yayın katılımcıları bekleniyor (3–${effectiveMaxPlayers})`
+                                : `Waiting for classroom & livestream players (3–${effectiveMaxPlayers})`
+                              : lang === 'tr'
+                                ? 'Rakip bekleniyor... Davet linkini veya oda kodunu paylaş'
+                                : 'Waiting for opponent... Share invite link or room code'}
                           </span>
                         </span>
                         <span className="font-mono cik-caption-2 font-black text-cik-text-2">
-                          1/2
+                          {activeRoom.players.length}/{effectiveMaxPlayers}
                         </span>
                       </div>
                     </div>
@@ -1464,9 +2016,13 @@ export default function DuelModal({
                   data-testid="duel-ready-status"
                   className="text-center text-xs font-extrabold text-cik-text-2"
                 >
-                  {lang === 'tr'
-                    ? `Hazır oyuncular: ${readyCount}/2`
-                    : `Players ready: ${readyCount}/2`}
+                  {activeIsArena
+                    ? lang === 'tr'
+                      ? `Katılımcılar: ${activeRoom.players.length}/${effectiveMaxPlayers} · Hazır: ${readyCount}`
+                      : `Players: ${activeRoom.players.length}/${effectiveMaxPlayers} · Ready: ${readyCount}`
+                    : lang === 'tr'
+                      ? `Hazır oyuncular: ${readyCount}/2`
+                      : `Players ready: ${readyCount}/2`}
                 </p>
 
                 {/* Collapsible GIPHY Reaction Drawer */}
@@ -1528,8 +2084,8 @@ export default function DuelModal({
                             : 'Start Game'
                           : !bothSeated
                             ? lang === 'tr'
-                              ? 'Rakip Katılması Bekleniyor'
-                              : 'Waiting for Opponent'
+                              ? 'Katılımcı Bekleniyor'
+                              : 'Waiting for Players'
                             : lang === 'tr'
                               ? 'İki Oyuncu da Hazır Olmalı'
                               : 'Both Players Must Be Ready'}
@@ -1564,6 +2120,8 @@ export default function DuelModal({
                       'Tap "Ready Up" to signal readiness'
                     )}
                   </div>
+                )}
+                  </>
                 )}
 
                 <div className="space-y-2.5 pt-1">

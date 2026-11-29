@@ -109,3 +109,131 @@ export function duelInviteTitle(name: string, lang: 'tr' | 'en'): string {
   }
   return clean ? `${clean} seni Scrolly düellosuna çağırdı` : 'Seni Scrolly düellosuna çağırdı';
 }
+
+export type OgStoryTarget =
+  | { kind: 'fact'; slug: string; lang?: string }
+  | { kind: 'learn'; pair: string; slug: string; lang?: string }
+  | {
+      kind: 'daily';
+      lang?: string;
+      date?: string;
+      puzzle?: number;
+      score?: number;
+      results?: string;
+      streak?: number;
+    }
+  | {
+      kind: 'duel';
+      code?: string;
+      mode?: '1v1' | 'arena' | 'duel';
+      lang?: string;
+      host?: string;
+      category?: string;
+      title?: string;
+      players?: number;
+      questions?: number;
+    };
+
+export function buildOgImagePath(
+  target: OgStoryTarget,
+  format: 'story' | 'card' = 'story'
+): string {
+  const params = new URLSearchParams();
+  if (format === 'story') {
+    params.set('format', 'story');
+  }
+
+  if (target.kind === 'fact') {
+    if (target.lang) params.set('lang', target.lang);
+    const qs = params.toString();
+    return `/api/og/fact/${encodeURIComponent(target.slug)}${qs ? `?${qs}` : ''}`;
+  }
+
+  if (target.kind === 'learn') {
+    if (target.lang) params.set('lang', target.lang);
+    const qs = params.toString();
+    return `/api/og/learn/${encodeURIComponent(target.pair)}/${encodeURIComponent(target.slug)}${qs ? `?${qs}` : ''}`;
+  }
+
+  if (target.kind === 'daily') {
+    if (target.lang) params.set('lang', target.lang);
+    if (target.date) params.set('date', target.date);
+    if (typeof target.puzzle === 'number') params.set('puzzle', String(target.puzzle));
+    if (typeof target.score === 'number') params.set('score', String(target.score));
+    if (target.results) params.set('results', target.results);
+    if (typeof target.streak === 'number') params.set('streak', String(target.streak));
+    const qs = params.toString();
+    return `/api/og/daily${qs ? `?${qs}` : ''}`;
+  }
+
+  if (target.code) params.set('code', target.code);
+  if (target.mode) params.set('mode', target.mode);
+  if (target.lang) params.set('lang', target.lang);
+  if (target.host) params.set('host', target.host);
+  if (target.category) params.set('category', target.category);
+  if (target.title) params.set('title', target.title);
+  if (typeof target.players === 'number') params.set('players', String(target.players));
+  if (typeof target.questions === 'number') params.set('questions', String(target.questions));
+  const qs = params.toString();
+  return `/api/og/duel${qs ? `?${qs}` : ''}`;
+}
+
+export async function shareOrDownloadOgStoryImage(options: {
+  ogUrl: string;
+  filename: string;
+  title: string;
+  text: string;
+  url: string;
+}): Promise<{ ok: boolean; method: 'shared' | 'downloaded' | 'aborted' | 'error' }> {
+  if (typeof window === 'undefined') {
+    return { ok: false, method: 'error' };
+  }
+
+  try {
+    const res = await fetch(options.ogUrl, { cache: 'no-store' });
+    if (!res.ok) {
+      return { ok: false, method: 'error' };
+    }
+    const blob = await res.blob();
+    const safeFilename = options.filename.endsWith('.png')
+      ? options.filename
+      : `${options.filename}.png`;
+    const file = new File([blob], safeFilename, { type: 'image/png' });
+
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.canShare === 'function' &&
+      typeof navigator.share === 'function' &&
+      navigator.canShare({ files: [file] })
+    ) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: options.title,
+          text: options.text,
+          url: options.url,
+        });
+        return { ok: true, method: 'shared' };
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return { ok: false, method: 'aborted' };
+        }
+      }
+    }
+
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = safeFilename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      return { ok: true, method: 'downloaded' };
+    } finally {
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+    }
+  } catch {
+    return { ok: false, method: 'error' };
+  }
+}

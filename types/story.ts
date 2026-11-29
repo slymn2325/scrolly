@@ -3,6 +3,40 @@ export type StoryThemeMode = 'dark' | 'light';
 export type StorySurfaceStyle = 'glass' | 'solid' | 'editorial';
 export type StoryTextAlign = 'left' | 'center';
 export type StoryFontStyle = 'modern' | 'editorial' | 'rounded';
+export type StoryCtaType = 'link' | 'newsletter';
+
+export interface StoryCtaConfig {
+  enabled?: boolean;
+  type?: StoryCtaType;
+  label?: string;
+  url?: string;
+  placeholder?: string;
+  successMessage?: string;
+  description?: string;
+}
+
+export interface StoryBrandTheme {
+  accent?: string;
+  logoUrl?: string;
+  brandName?: string;
+  hideBranding?: boolean;
+}
+
+export interface StorySlideDropoffItem {
+  slideIndex: number;
+  views: number;
+  guesses: number;
+}
+
+export interface StoryAnalyticsSummary {
+  totalSlideViews: number;
+  guessAttempts: number;
+  guessParticipationRate: number;
+  ctaClicks: number;
+  ctaClickRate: number;
+  newsletterSignups: number;
+  slideDropoff: StorySlideDropoffItem[];
+}
 
 export interface StoryTheme {
   mode: StoryThemeMode;
@@ -11,6 +45,13 @@ export interface StoryTheme {
   overlayOpacity?: number;
   textAlign?: StoryTextAlign;
   fontStyle?: StoryFontStyle;
+}
+
+export interface StoryMediaChoice {
+  url: string;
+  posterUrl?: string;
+  provider?: string;
+  type?: string;
 }
 
 export interface StoryCardItem {
@@ -26,6 +67,7 @@ export interface StoryCardItem {
   quizEnabled?: boolean;
   ctaLabel?: string;
   ctaUrl?: string;
+  mediaAlternatives?: StoryMediaChoice[];
 }
 
 export interface StoryRecord {
@@ -35,12 +77,15 @@ export interface StoryRecord {
   sourceUrl: string | null;
   language: StoryLanguage;
   theme: StoryTheme;
+  ctaConfig?: StoryCtaConfig;
+  brandTheme?: StoryBrandTheme;
   cards: StoryCardItem[];
   isPublic?: boolean;
   allowEmbed?: boolean;
   allowedEmbedDomains?: string[];
   viewsCount: number;
   completionsCount: number;
+  analytics?: StoryAnalyticsSummary;
   createdAt: string;
   updatedAt?: string;
 }
@@ -50,6 +95,7 @@ export interface StoryDraft {
   sourceUrl: string | null;
   language: StoryLanguage;
   cards: StoryCardItem[];
+  ctaConfig?: StoryCtaConfig;
 }
 
 export interface StoryQuotaSummary {

@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  Mail,
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
@@ -14,7 +15,9 @@ import GuessWidget from '@/components/GuessWidget';
 import type { GuessChallenge } from '@/types/fact';
 import {
   getStoryGradientCss,
+  type StoryBrandTheme,
   type StoryCardItem,
+  type StoryCtaConfig,
   type StoryLanguage,
   type StoryTheme,
 } from '@/types/story';
@@ -26,10 +29,17 @@ interface ScrollyStoryPlayerProps {
   sourceUrl?: string | null;
   language: StoryLanguage;
   theme: StoryTheme;
+  ctaConfig?: StoryCtaConfig;
+  brandTheme?: StoryBrandTheme;
   cards: StoryCardItem[];
   activeCardIndex?: number;
   onActiveCardChange?: (index: number) => void;
   onCompleteStory?: (correctCount: number, totalCount: number) => void;
+  onStoryEvent?: (payload: {
+    eventType: string;
+    slideIndex: number;
+    meta?: Record<string, unknown>;
+  }) => void;
   className?: string;
 }
 
@@ -39,14 +49,19 @@ export default function ScrollyStoryPlayer({
   sourceUrl,
   language,
   theme,
+  ctaConfig,
+  brandTheme,
   cards,
   activeCardIndex,
   onActiveCardChange,
   onCompleteStory,
+  onStoryEvent,
   className = '',
 }: ScrollyStoryPlayerProps) {
   const [internalIndex, setInternalIndex] = useState(0);
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [newsletterSubmitted, setNewsletterSubmitted] = useState(false);
   const [answersByCardId, setAnswersByCardId] = useState<
     Record<
       string,
@@ -61,6 +76,23 @@ export default function ScrollyStoryPlayer({
   const [failedMediaIds, setFailedMediaIds] = useState<Record<string, boolean>>({});
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const hasReportedCompletionRef = useRef(false);
+  const viewedSlidesRef = useRef<Set<number>>(new Set());
+
+  const emitStoryEvent = (
+    eventType: string,
+    slideIndex: number,
+    meta?: Record<string, unknown>
+  ) => {
+    onStoryEvent?.({ eventType, slideIndex, meta });
+    if (!storyId || storyId === 'preview') return;
+    void fetch(`/api/stories/${encodeURIComponent(storyId)}`, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventType, slideIndex, meta: meta ?? {} }),
+      keepalive: true,
+    }).catch(() => {});
+  };
 
   const controlled = typeof activeCardIndex === 'number';
   const currentIndex = Math.max(
@@ -72,12 +104,27 @@ export default function ScrollyStoryPlayer({
     setAnswersByCardId({});
     setFailedMediaIds({});
     setExpandedCardId(null);
+    setNewsletterEmail('');
+    setNewsletterSubmitted(false);
     hasReportedCompletionRef.current = false;
+    viewedSlidesRef.current = new Set();
   }, [storyId]);
 
   useEffect(() => {
     setExpandedCardId(null);
-  }, [currentIndex]);
+    if (cards.length > 0 && !viewedSlidesRef.current.has(currentIndex)) {
+      viewedSlidesRef.current.add(currentIndex);
+      if (storyId && storyId !== 'preview') {
+        void fetch(`/api/stories/${encodeURIComponent(storyId)}`, {
+          method: 'POST',
+          credentials: 'omit',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventType: 'slide_view', slideIndex: currentIndex }),
+          keepalive: true,
+        }).catch(() => {});
+      }
+    }
+  }, [currentIndex, cards.length, storyId]);
 
   const setActiveSlide = (nextIdx: number) => {
     const clamped = Math.max(0, Math.min(Math.max(0, cards.length - 1), nextIdx));
@@ -156,13 +203,25 @@ export default function ScrollyStoryPlayer({
         ? 'story-font-rounded'
         : 'story-font-modern';
 
+  const effectiveAccent = brandTheme?.accent || theme.accent;
+  const safeBrandLogoUrl =
+    brandTheme?.logoUrl &&
+    (brandTheme.logoUrl.startsWith('/') || Boolean(safeExternalHref(brandTheme.logoUrl)))
+      ? brandTheme.logoUrl
+      : undefined;
+  const safeFinalCtaUrl = safeExternalHref(ctaConfig?.url || undefined);
+  const finalCtaActive = Boolean(
+    ctaConfig?.enabled &&
+      (ctaConfig.type === 'newsletter' || (ctaConfig.label && safeFinalCtaUrl))
+  );
+
   return (
     <div
       data-testid="scrolly-story-player"
       data-story-mode={theme.mode}
       style={
         {
-          '--story-accent': theme.accent,
+          '--story-accent': effectiveAccent,
           '--story-overlay': String(overlayRatio),
         } as React.CSSProperties
       }
@@ -197,23 +256,33 @@ export default function ScrollyStoryPlayer({
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="cik-caption-1 truncate text-cik-text" title={title}>
-              {title || (language === 'tr' ? 'İnteraktif Hikâye' : 'Interactive Story')}
-            </p>
-            <p className="cik-caption-2 text-cik-text-2">
-              {cards.length > 0
-                ? `${currentIndex + 1} / ${cards.length}${
-                    quizCards.length > 0
-                      ? ` · ${answeredQuizCount}/${quizCards.length} ${
-                          language === 'tr' ? 'tahmin' : 'answered'
-                        }`
-                      : ''
-                  }`
-                : language === 'tr'
-                  ? 'Kart bekleniyor'
-                  : 'Waiting for cards'}
-            </p>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {safeBrandLogoUrl ? (
+              <img
+                src={safeBrandLogoUrl}
+                alt={brandTheme?.brandName || title}
+                className="h-7 w-7 shrink-0 rounded-lg border border-cik-line object-cover"
+              />
+            ) : null}
+            <div className="min-w-0 flex-1">
+              <p className="cik-caption-1 truncate text-cik-text" title={title}>
+                {brandTheme?.brandName ? `${brandTheme.brandName} · ` : ''}
+                {title || (language === 'tr' ? 'İnteraktif Hikâye' : 'Interactive Story')}
+              </p>
+              <p className="cik-caption-2 text-cik-text-2">
+                {cards.length > 0
+                  ? `${currentIndex + 1} / ${cards.length}${
+                      quizCards.length > 0
+                        ? ` · ${answeredQuizCount}/${quizCards.length} ${
+                            language === 'tr' ? 'tahmin' : 'answered'
+                          }`
+                        : ''
+                    }`
+                  : language === 'tr'
+                    ? 'Kart bekleniyor'
+                    : 'Waiting for cards'}
+              </p>
+            </div>
           </div>
 
           {safeStorySource ? (
@@ -433,11 +502,89 @@ export default function ScrollyStoryPlayer({
                                 href={safeCtaUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                onClick={() =>
+                                  emitStoryEvent('cta_click', idx, { ctaUrl: safeCtaUrl })
+                                }
                                 className="scrolly-tactile story-accent-bg inline-flex min-h-9 items-center gap-1.5 rounded-pill px-3.5 py-1.5 text-xs font-extrabold text-cik-on-cta shadow-e1"
                               >
                                 <span>{card.ctaLabel}</span>
                                 <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                               </a>
+                            </div>
+                          ) : null}
+
+                          {idx === cards.length - 1 && finalCtaActive ? (
+                            <div
+                              data-testid="story-final-cta"
+                              className="space-y-2 rounded-2xl border border-cik-line bg-cik-surface p-3 shadow-e1"
+                            >
+                              {ctaConfig?.description ? (
+                                <p className="text-[11px] font-bold text-cik-text-2">
+                                  {ctaConfig.description}
+                                </p>
+                              ) : null}
+                              {ctaConfig?.type === 'newsletter' ? (
+                                newsletterSubmitted ? (
+                                  <p className="flex items-center gap-1.5 text-xs font-extrabold text-cik-mint-text">
+                                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                    <span>
+                                      {ctaConfig.successMessage ||
+                                        (language === 'tr'
+                                          ? 'Bültene kaydın alındı!'
+                                          : 'Subscribed successfully!')}
+                                    </span>
+                                  </p>
+                                ) : (
+                                  <form
+                                    onSubmit={(e) => {
+                                      e.preventDefault();
+                                      if (!newsletterEmail.trim()) return;
+                                      setNewsletterSubmitted(true);
+                                      emitStoryEvent('newsletter_signup', idx, {
+                                        email: newsletterEmail.trim(),
+                                      });
+                                    }}
+                                    className="flex gap-1.5"
+                                  >
+                                    <input
+                                      type="email"
+                                      required
+                                      value={newsletterEmail}
+                                      onChange={(e) => setNewsletterEmail(e.target.value)}
+                                      placeholder={
+                                        ctaConfig.placeholder ||
+                                        (language === 'tr'
+                                          ? 'E-posta adresin...'
+                                          : 'Your email address...')
+                                      }
+                                      className="min-w-0 flex-1 rounded-pill border border-cik-line bg-cik-bg-elevated px-3 py-1.5 text-xs font-semibold text-cik-text"
+                                    />
+                                    <button
+                                      type="submit"
+                                      className="scrolly-tactile story-accent-bg inline-flex shrink-0 items-center gap-1 rounded-pill px-3 py-1.5 text-xs font-extrabold text-cik-on-cta"
+                                    >
+                                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                                      <span>
+                                        {ctaConfig.label ||
+                                          (language === 'tr' ? 'Abone Ol' : 'Subscribe')}
+                                      </span>
+                                    </button>
+                                  </form>
+                                )
+                              ) : safeFinalCtaUrl ? (
+                                <a
+                                  href={safeFinalCtaUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={() =>
+                                    emitStoryEvent('cta_click', idx, { ctaUrl: safeFinalCtaUrl })
+                                  }
+                                  className="scrolly-tactile story-accent-bg flex min-h-9 w-full items-center justify-center gap-1.5 rounded-pill px-4 py-2 text-xs font-extrabold text-cik-on-cta shadow-e1"
+                                >
+                                  <span>{ctaConfig?.label}</span>
+                                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                </a>
+                              ) : null}
                             </div>
                           ) : null}
 
@@ -470,6 +617,7 @@ export default function ScrollyStoryPlayer({
                                     correct: isAccurate,
                                   },
                                 }));
+                                emitStoryEvent('guess_answer', idx, { correct: isAccurate });
                               }}
                               onRequestFlip={() => {}}
                               onButtonPop={() => {}}
@@ -527,15 +675,21 @@ export default function ScrollyStoryPlayer({
           <span>{language === 'tr' ? 'Önceki' : 'Prev'}</span>
         </button>
 
-        <a
-          href="https://scrolly.live"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold tracking-tight text-cik-text-2 transition-colors hover:text-cik-cta"
-        >
-          <span className="truncate">Powered by Scrolly.live</span>
-          <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-        </a>
+        {brandTheme?.hideBranding ? (
+          <span className="truncate text-[11px] font-bold tracking-tight text-cik-text-2">
+            {brandTheme.brandName || ''}
+          </span>
+        ) : (
+          <a
+            href="https://scrolly.live"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold tracking-tight text-cik-text-2 transition-colors hover:text-cik-cta"
+          >
+            <span className="truncate">Powered by Scrolly.live</span>
+            <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+          </a>
+        )}
 
         {allCompleted && currentIndex >= cards.length - 1 ? (
           <button
