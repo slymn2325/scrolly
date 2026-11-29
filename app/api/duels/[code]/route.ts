@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
+import { getScrollaRoomServer, mutateScrollaRoomServer } from '@/lib/duelServer';
 import {
   getArenaRoundRemainingSec,
-  getScrollaRoomServer,
   isDummyActorId,
   isShortRoomCode,
-  mutateScrollaRoomServer,
   normalizeRoomCode,
   normalizeRoomMode,
   sanitizeAnswersArray,

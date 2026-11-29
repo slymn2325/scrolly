@@ -3,8 +3,8 @@ import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import type { CategoryFilter } from '@/i18n/translations';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { getAllFactsServer } from '@/lib/db';
+import { createScrollaRoomServer } from '@/lib/duelServer';
 import {
-  createScrollaRoomServer,
   isDummyActorId,
   normalizeDuelCategory,
   normalizeRoomMode,

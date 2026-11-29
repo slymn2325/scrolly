@@ -1,9 +1,9 @@
 import { ImageResponse } from 'next/og';
 import BrandLogo from '@/components/BrandLogo';
 import { getCategoryMeta } from '@/i18n/translations';
+import { getScrollaRoomServer } from '@/lib/duelServer';
 import {
   getArenaStandings,
-  getScrollaRoomServer,
   isShortRoomCode,
   normalizeRoomCode,
   normalizeRoomMode,

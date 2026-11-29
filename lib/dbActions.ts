@@ -1,8 +1,8 @@
 import type { CategoryFilter } from '@/i18n/translations';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getMemoryDuelMap } from '@/lib/duelServer';
 import {
   generateRoomCode,
-  getMemoryDuelMap,
   isDummyActorId,
   isShortRoomCode,
   normalizeDuelCategory,
