@@ -3,7 +3,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { buildIndexNowFactUrls, notifyIndexNow } from '../lib/indexNow.mjs';
-import { resolveCardMedia } from '../lib/resolveCardMedia.mjs';
 
 const { Pool } = pg;
 
@@ -11,140 +10,133 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
-const CATEGORIES = ['space', 'nature', 'human_body', 'history', 'science', 'records', 'statistics'];
+const ALL_CATEGORIES = [
+  'space',
+  'nature',
+  'human_body',
+  'history',
+  'science',
+  'records',
+  'statistics',
+  'psychology',
+  'tech_ai',
+  'economics',
+  'art_design',
+  'philosophy',
+  'food_science',
+  'geography',
+  'mythology',
+  'etymology',
+  'everyday_physics',
+];
+const VALID_CATEGORIES = new Set(ALL_CATEGORIES);
+
+const ENABLED_LANGS = [
+  { code: 'tr', englishName: 'Turkish', needsRomanization: false, examTags: ['TÖMER', 'YDS', 'B1', 'B2'] },
+  { code: 'en', englishName: 'English', needsRomanization: false, examTags: ['TOEFL', 'IELTS', 'B1', 'B2', 'C1'] },
+  { code: 'es', englishName: 'Spanish', needsRomanization: false, examTags: ['DELE', 'SIELE', 'B1', 'B2'] },
+  { code: 'de', englishName: 'German', needsRomanization: false, examTags: ['Goethe-Zertifikat', 'TestDaF', 'B1', 'B2'] },
+  { code: 'fr', englishName: 'French', needsRomanization: false, examTags: ['DELF', 'DALF', 'B1', 'B2'] },
+  { code: 'it', englishName: 'Italian', needsRomanization: false, examTags: ['CILS', 'CELI', 'B1', 'B2'] },
+  { code: 'pt', englishName: 'Portuguese', needsRomanization: false, examTags: ['CELPE-Bras', 'CAPLE', 'B1', 'B2'] },
+  { code: 'ja', englishName: 'Japanese', needsRomanization: true, examTags: ['JLPT N5', 'JLPT N4', 'JLPT N3', 'JLPT N2'] },
+  { code: 'ko', englishName: 'Korean', needsRomanization: true, examTags: ['TOPIK I', 'TOPIK II', 'TOPIK 3', 'TOPIK 4'] },
+  { code: 'ar', englishName: 'Arabic', needsRomanization: true, examTags: ['ALPT', 'ACTFL', 'CEFR B1', 'CEFR B2'] },
+  { code: 'ru', englishName: 'Russian', needsRomanization: true, examTags: ['TORFL I', 'TORFL II', 'B1', 'B2'] },
+  { code: 'zh', englishName: 'Chinese', needsRomanization: true, examTags: ['HSK 2', 'HSK 3', 'HSK 4', 'HSK 5'] },
+];
+const ENABLED_LANG_MAP = new Map(ENABLED_LANGS.map((l) => [l.code, l]));
+
+const PRIORITY_LANGUAGE_PAIRS = [
+  ['tr', 'en'],
+  ['en', 'es'],
+  ['es', 'en'],
+  ['de', 'en'],
+  ['fr', 'en'],
+  ['tr', 'de'],
+  ['tr', 'es'],
+  ['en', 'ja'],
+  ['en', 'ko'],
+  ['en', 'fr'],
+  ['en', 'de'],
+  ['en', 'it'],
+  ['en', 'pt'],
+  ['en', 'ar'],
+  ['en', 'ru'],
+  ['en', 'zh'],
+  ['tr', 'ja'],
+  ['tr', 'ko'],
+  ['tr', 'fr'],
+  ['tr', 'ar'],
+];
+
 const SKETCH_ID_PATTERN = /^(space|nature|human|history|science|weird|statistics)-(0[1-9]|10)$/;
 const SKETCH_TYPES = [
-  'statistics',
-  'probability',
-  'venus',
-  'orbit',
-  'magnetar',
-  'titan',
-  'footprint',
-  'moon',
-  'sun_mass',
-  'cold_weld',
-  'sagittarius',
-  'saturn',
-  'mars_sunset',
-  'mars',
-  'voyager',
-  'black_hole',
-  'blackhole',
-  'olympus_mons',
-  'iss',
-  'station',
-  'icefish',
-  'mycelium',
-  'wood_wide_web',
-  'shark',
-  'honeybee',
-  'bee',
-  'swift',
-  'koala',
-  'dolphin',
-  'otter',
-  'fungus',
-  'cactus',
-  'immortal_jellyfish',
-  'tardigrade',
-  'whale',
-  'bones',
-  'skeleton',
-  'brain',
-  'vessels',
-  'circulation',
-  'stomach',
-  'acid',
-  'cornea',
-  'dna',
-  'helix',
-  'tongue',
-  'heart',
-  'heartbeat',
-  'pulse',
-  'stapes',
-  'eye',
-  'vision',
-  'sweat',
-  'liver',
-  'cleopatra',
-  'oxford',
-  'war',
-  'hourglass',
-  'purple_snail',
-  'mammoth',
-  'pompeii',
-  'steam_turbine',
-  'knocker_upper',
-  'pineapple',
-  'piri_reis',
-  'compass',
-  'gobeklitepe',
-  'treaty',
-  'kadesh',
-  'viking',
-  'printing',
-  'triple_point',
-  'water',
-  'superfluid',
-  'helium',
-  'time_dilation',
-  'sonoluminescence',
-  'cloud',
-  'sound_water',
-  'rainbow',
-  'trees_stars',
-  'sun_photon',
-  'glass',
-  'lightning',
-  'plasma',
-  'atom',
-  'photon',
-  'prism',
-  'entanglement',
-  'protein',
-  'titin',
-  'pitch',
-  'wombat',
-  'mailbox',
-  'stubbs',
-  'norway',
-  'bromelain',
-  'duck',
-  'organ',
-  'cheese',
-  'antarctica',
-  'decibel',
-  'cards',
-  'chess',
+  'statistics', 'probability', 'venus', 'orbit', 'magnetar', 'titan', 'footprint', 'moon',
+  'sun_mass', 'cold_weld', 'sagittarius', 'saturn', 'mars_sunset', 'mars', 'voyager',
+  'black_hole', 'blackhole', 'olympus_mons', 'iss', 'station', 'icefish', 'mycelium',
+  'wood_wide_web', 'shark', 'honeybee', 'bee', 'swift', 'koala', 'dolphin', 'otter',
+  'fungus', 'cactus', 'immortal_jellyfish', 'tardigrade', 'whale', 'bones', 'skeleton',
+  'brain', 'vessels', 'circulation', 'stomach', 'acid', 'cornea', 'dna', 'helix',
+  'tongue', 'heart', 'heartbeat', 'pulse', 'stapes', 'eye', 'vision', 'sweat', 'liver',
+  'cleopatra', 'oxford', 'war', 'hourglass', 'purple_snail', 'mammoth', 'pompeii',
+  'steam_turbine', 'knocker_upper', 'pineapple', 'piri_reis', 'compass', 'gobeklitepe',
+  'treaty', 'kadesh', 'viking', 'printing', 'triple_point', 'water', 'superfluid',
+  'helium', 'time_dilation', 'sonoluminescence', 'cloud', 'sound_water', 'rainbow',
+  'trees_stars', 'sun_photon', 'glass', 'lightning', 'plasma', 'atom', 'photon', 'prism',
+  'entanglement', 'protein', 'titin', 'pitch', 'wombat', 'mailbox', 'stubbs', 'norway',
+  'bromelain', 'duck', 'organ', 'cheese', 'antarctica', 'decibel', 'cards', 'chess',
 ];
 const VALID_SKETCH_TYPES = new Set(SKETCH_TYPES);
 
-const CUSTOM_AI_MODELS_ENDPOINT = String(process.env.AI_MODELS_ENDPOINT || '').trim();
-// IMPORTANT: must be a Google Generative Language API model id (not a Cursor-internal name).
-// Root cause of silent cron failures: defaulting to `gemini-4-hydrogen` (not a Gemini API model).
-const DEFAULT_AI_MODEL_NAME =
-  String(process.env.AI_MODEL_NAME || 'gemini-3.8-flash').trim() || 'gemini-3.8-flash';
-const GEMINI_FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
-const GEMINI_THINKING_LEVEL = 'medium';
-const GEMINI_FETCH_TIMEOUT_MS = 180000;
-
 const CATEGORY_VISUAL_DEFAULTS = {
   space: { accentColor: '#7C3AED', iconName: 'Orbit', emoji: '🪐' },
-  nature: { accentColor: '#0D9488', iconName: 'Waves', emoji: '🧊' },
-  human_body: { accentColor: '#E11D48', iconName: 'Bone', emoji: '🦴' },
-  history: { accentColor: '#D97706', iconName: 'Landmark', emoji: '🏛️' },
-  science: { accentColor: '#0284C7', iconName: 'Zap', emoji: '⚡' },
+  nature: { accentColor: '#059669', iconName: 'Leaf', emoji: '🌿' },
+  human_body: { accentColor: '#E11D48', iconName: 'HeartPulse', emoji: '🫀' },
+  history: { accentColor: '#D97706', iconName: 'Hourglass', emoji: '🏛️' },
+  science: { accentColor: '#0284C7', iconName: 'Atom', emoji: '⚛️' },
   records: { accentColor: '#DB2777', iconName: 'Trophy', emoji: '🏆' },
-  statistics: { accentColor: '#6366F1', iconName: 'Percent', emoji: '📊' },
+  statistics: { accentColor: '#6366F1', iconName: 'BarChart3', emoji: '📊' },
+  psychology: { accentColor: '#8B5CF6', iconName: 'Brain', emoji: '🧠' },
+  tech_ai: { accentColor: '#0EA5E9', iconName: 'Zap', emoji: '🤖' },
+  economics: { accentColor: '#16A34A', iconName: 'TrendingUp', emoji: '📈' },
+  art_design: { accentColor: '#EC4899', iconName: 'Sparkles', emoji: '🎨' },
+  philosophy: { accentColor: '#7C3AED', iconName: 'Scale', emoji: '💭' },
+  food_science: { accentColor: '#EA580C', iconName: 'Utensils', emoji: '🧪' },
+  geography: { accentColor: '#0D9488', iconName: 'Globe', emoji: '🌍' },
+  mythology: { accentColor: '#B45309', iconName: 'Scroll', emoji: '⚡' },
+  etymology: { accentColor: '#4F46E5', iconName: 'Compass', emoji: '📜' },
+  everyday_physics: { accentColor: '#2563EB', iconName: 'FlaskConical', emoji: '⚙️' },
 };
+
+const HOURLY_FACTS_DEFAULT = 1;
+const HOURLY_FACTS_MAX = 4;
+const HOURLY_VOCAB_DEFAULT = 2;
+const HOURLY_VOCAB_MAX = 5;
+const MAX_DB_ROWS_DEFAULT = 8500;
+const DB_ROW_GUARD_THRESHOLD = 0.85;
+const MAX_RUN_DURATION_MS = 75_000;
+const SOURCE_VERIFY_TIMEOUT_MS = 5000;
+
+const CUSTOM_AI_MODELS_ENDPOINT = String(process.env.AI_MODELS_ENDPOINT || '').trim();
+const DEFAULT_AI_MODEL_NAME =
+  String(process.env.AI_MODEL_NAME || 'gemini-2.5-flash').trim() || 'gemini-2.5-flash';
+const GEMINI_FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'];
+const GEMINI_FETCH_TIMEOUT_MS = 35_000;
 
 const MAX_GIF_REQUESTS_PER_HOUR = 90;
 const GIF_QUOTA_WINDOW_MS = 60 * 60 * 1000;
-const GIF_FETCH_TIMEOUT_MS = 4000;
+const GIF_FETCH_TIMEOUT_MS = 4500;
+const PROVIDER_THROTTLE_MS = 650;
+const PROVIDER_HOURLY_LIMITS = {
+  giphy: 90,
+  pexels: 150,
+  pixabay: 90,
+  nasa: 200,
+};
+
 const BANNED_GIF_PATTERN =
-  /(?:^|[^a-z0-9])(meme|memes|reaction|reactions|funny|anime|text|quote|quotes|caption|lol|wtf|mrw|mfw|subtitles|sticker|stickers|gif\s*text|giphy\s*clips)(?:$|[^a-z0-9])/i;
+  /(?:^|[^a-z0-9])(meme|memes|reaction|reactions|funny|anime|text|quote|quotes|caption|captions|lol|wtf|mrw|mfw|subtitles|typography|wordart|word\s*art|sticker|stickers|gif\s*text|title\s*card|shrug|watermark)(?:$|[^a-z0-9])/i;
 const DISALLOWED_VIDEO_EXT_PATTERN = /\.(mp4|webm|mov|m4v)(?:$|[?#])/i;
 const GIF_STOP_WORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'of', 'in', 'on', 'at', 'to', 'for', 'from', 'by',
@@ -153,17 +145,125 @@ const GIF_STOP_WORDS = new Set([
   'how', 'why', 'what', 'when', 'where', 'have', 'has', 'had', 'actually', 'really',
 ]);
 const CATEGORY_GIF_FALLBACK_QUERY = {
-  space: 'planet cosmos',
-  nature: 'ocean wildlife',
-  human_body: 'human anatomy',
-  history: 'ancient monument',
-  science: 'physics experiment',
-  records: 'world record',
-  statistics: 'data chart',
+  space: 'planet cosmos nebula',
+  nature: 'ocean wildlife forest',
+  human_body: 'human brain heartbeat',
+  history: 'ancient monument ruins',
+  science: 'physics experiment laboratory',
+  records: 'extreme lightning storm',
+  statistics: 'city crowd data',
+  psychology: 'mind chess puzzle',
+  tech_ai: 'futuristic circuit robot',
+  economics: 'market skyline ship',
+  art_design: 'paint brush sculpture',
+  philosophy: 'library hourglass marble',
+  food_science: 'steam flame cooking',
+  geography: 'mountain volcano river',
+  mythology: 'temple thunder storm',
+  etymology: 'calligraphy book scroll',
+  everyday_physics: 'prism droplet motion',
 };
 
 const gifRequestTimestamps = [];
 const sessionGifQueryCache = new Map();
+const memoryProviderState = {};
+
+function clampInt(raw, fallback, min, max) {
+  const parsed = Number.parseInt(String(raw ?? ''), 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, parsed));
+}
+
+function sleep(ms) {
+  if (!ms || ms <= 0 || process.env.SCROLLY_NO_RETRY_DELAY === '1') {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function resolveSslConfig(connectionString) {
+  if (process.env.DATABASE_CA_CERT) {
+    return { rejectUnauthorized: true, ca: process.env.DATABASE_CA_CERT };
+  }
+  const lower = String(connectionString || '').toLowerCase();
+  const isLocalHost =
+    lower.includes('@localhost:') ||
+    lower.includes('@localhost/') ||
+    lower.includes('@127.0.0.1:') ||
+    lower.includes('@127.0.0.1/');
+  if (lower.includes('sslmode=disable') || (isLocalHost && !lower.includes('sslmode=require'))) {
+    return false;
+  }
+  return { rejectUnauthorized: false };
+}
+
+function readCliCountArg(argv = process.argv) {
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = String(argv[i] || '');
+    if (arg.startsWith('--count=')) {
+      return arg.slice('--count='.length).trim();
+    }
+    if (arg === '--count' && argv[i + 1]) {
+      return String(argv[i + 1]).trim();
+    }
+  }
+  return '';
+}
+
+export function resolveHourlyLimits(argv = process.argv, env = process.env) {
+  const cliCountRaw = readCliCountArg(argv);
+  const envTargetRaw = String(env?.TARGET_CARDS_PER_RUN || '').trim();
+  const envFactsRaw = String(env?.HOURLY_FACTS_LIMIT || '').trim();
+  const envVocabRaw = String(env?.HOURLY_VOCAB_LIMIT || '').trim();
+
+  const explicitTotalRaw = cliCountRaw || (!envFactsRaw && !envVocabRaw ? envTargetRaw : '');
+  if (explicitTotalRaw) {
+    const parsed = Number.parseInt(explicitTotalRaw, 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      const capped = Math.min(HOURLY_FACTS_MAX + HOURLY_VOCAB_MAX, Math.max(1, parsed));
+      const factsLimit =
+        capped === 1 ? 1 : Math.min(HOURLY_FACTS_MAX, Math.max(1, Math.round(capped * 0.35)));
+      const vocabLimit = Math.min(HOURLY_VOCAB_MAX, Math.max(0, capped - factsLimit));
+      return {
+        factsLimit,
+        vocabLimit,
+        totalLimit: factsLimit + vocabLimit,
+        source: cliCountRaw ? 'cli_count' : 'target_cards_env',
+      };
+    }
+  }
+
+  const factsLimit = clampInt(envFactsRaw, HOURLY_FACTS_DEFAULT, 0, HOURLY_FACTS_MAX);
+  const vocabLimit = clampInt(envVocabRaw, HOURLY_VOCAB_DEFAULT, 0, HOURLY_VOCAB_MAX);
+  return {
+    factsLimit,
+    vocabLimit,
+    totalLimit: factsLimit + vocabLimit,
+    source: 'hourly_env',
+  };
+}
+
+function resolveTargetCardsPerRun(argv = process.argv, env = process.env) {
+  return resolveHourlyLimits(argv, env).totalLimit;
+}
+
+function buildBatchPlan(targetTotal) {
+  const limits = resolveHourlyLimits([], { TARGET_CARDS_PER_RUN: String(targetTotal) });
+  if (limits.totalLimit <= 0) return [];
+  return [
+    {
+      batchNumber: 1,
+      batchSize: limits.totalLimit,
+      factsCount: limits.factsLimit,
+      vocabCount: limits.vocabLimit,
+      targetCategories: ALL_CATEGORIES.slice(0, Math.max(1, limits.factsLimit)),
+    },
+  ];
+}
+
+// =========================================================================
+// Legacy GIF Quota & Sanitization Helpers (exported for compatibility)
+// =========================================================================
 
 function pruneGifQuotaWindow(now = Date.now()) {
   const cutoff = now - GIF_QUOTA_WINDOW_MS;
@@ -189,9 +289,7 @@ function canConsumeGifQuota(now = Date.now()) {
 
 function consumeGifQuota(now = Date.now()) {
   pruneGifQuotaWindow(now);
-  if (gifRequestTimestamps.length >= MAX_GIF_REQUESTS_PER_HOUR) {
-    return false;
-  }
+  if (gifRequestTimestamps.length >= MAX_GIF_REQUESTS_PER_HOUR) return false;
   gifRequestTimestamps.push(now);
   return true;
 }
@@ -226,7 +324,6 @@ function extractCleanEnglishKeywords(rawText) {
 function mergeKeywordSources(sources, maxWords = 3, fallback = 'science discovery') {
   const combined = [];
   const seen = new Set();
-
   for (const tokens of sources) {
     for (const token of tokens) {
       if (!seen.has(token) && combined.length < maxWords) {
@@ -236,7 +333,6 @@ function mergeKeywordSources(sources, maxWords = 3, fallback = 'science discover
     }
     if (combined.length >= 2) break;
   }
-
   return combined.length > 0 ? combined.slice(0, maxWords).join(' ') : fallback;
 }
 
@@ -252,27 +348,16 @@ function buildGifSearchQuery({ visualQuery = '', titleEn = '', category = 'scien
   );
 }
 
-function buildVocabularyGifQuery({
-  gifQuery = '',
-  word = '',
-  exampleEn = '',
-  definitionEn = '',
-} = {}) {
+function buildVocabularyGifQuery({ gifQuery = '', word = '', exampleEn = '', definitionEn = '' } = {}) {
   const bare = String(word || '').trim().toLowerCase();
   const sceneWords = extractCleanEnglishKeywords(gifQuery).filter((token) => token !== bare);
   const merged = mergeKeywordSources(
-    [
-      sceneWords,
-      extractCleanEnglishKeywords(exampleEn),
-      extractCleanEnglishKeywords(definitionEn),
-    ],
+    [sceneWords, extractCleanEnglishKeywords(exampleEn), extractCleanEnglishKeywords(definitionEn)],
     4,
     'misty forest shadow'
   );
   const tokens = String(merged || '').split(/\s+/).filter(Boolean);
-  if (tokens.length < 2 || tokens.join(' ') === bare) {
-    return 'misty forest shadow';
-  }
+  if (tokens.length < 2 || tokens.join(' ') === bare) return 'misty forest shadow';
   return tokens.slice(0, 4).join(' ');
 }
 
@@ -280,40 +365,28 @@ function isCleanGifCandidateUrl(url, metaParts = []) {
   const cleanUrl = String(url || '').trim();
   if (!cleanUrl.startsWith('https://')) return false;
   if (DISALLOWED_VIDEO_EXT_PATTERN.test(cleanUrl)) return false;
-
   const combined = [cleanUrl, ...metaParts].filter(Boolean).join(' ').trim();
-  if (combined && BANNED_GIF_PATTERN.test(combined)) {
-    return false;
-  }
-  return true;
+  return !(combined && BANNED_GIF_PATTERN.test(combined));
 }
 
 function selectTopicRelevantCleanGif(candidates, gifQuery, category) {
   const queryWords = extractCleanEnglishKeywords(gifQuery);
   const categoryWords = extractCleanEnglishKeywords(CATEGORY_GIF_FALLBACK_QUERY[category] || '');
   const relevanceSet = new Set([...queryWords, ...categoryWords]);
-
   const cleanList = [];
+
   for (const candidate of candidates) {
     if (!candidate || !candidate.url || candidate.isSticker) continue;
     const metaParts = [candidate.title || '', candidate.slug || '', ...(candidate.tags || [])];
     if (!isCleanGifCandidateUrl(candidate.url, metaParts)) continue;
-    cleanList.push({
-      url: String(candidate.url).trim(),
-      metaText: metaParts.join(' ').toLowerCase(),
-    });
+    cleanList.push({ url: String(candidate.url).trim(), metaText: metaParts.join(' ').toLowerCase() });
   }
-
   if (cleanList.length === 0) return null;
 
   for (const item of cleanList) {
     const metaTokens = extractCleanEnglishKeywords(item.metaText);
-    if (metaTokens.some((tok) => relevanceSet.has(tok))) {
-      return item.url;
-    }
+    if (metaTokens.some((tok) => relevanceSet.has(tok))) return item.url;
   }
-
-  // Fallback to first safe non-meme image URL when upstream omits descriptive tags
   return cleanList[0].url;
 }
 
@@ -326,9 +399,7 @@ function pickGiphyCandidateUrl(row) {
   ];
   for (const candidate of urls) {
     const clean = String(candidate || '').trim();
-    if (clean.startsWith('https://') && !DISALLOWED_VIDEO_EXT_PATTERN.test(clean)) {
-      return clean;
-    }
+    if (clean.startsWith('https://') && !DISALLOWED_VIDEO_EXT_PATTERN.test(clean)) return clean;
   }
   return '';
 }
@@ -341,206 +412,462 @@ function pickTenorCandidateUrl(row) {
   ];
   for (const candidate of urls) {
     const clean = String(candidate || '').trim();
-    if (clean.startsWith('https://') && !DISALLOWED_VIDEO_EXT_PATTERN.test(clean)) {
-      return clean;
-    }
+    if (clean.startsWith('https://') && !DISALLOWED_VIDEO_EXT_PATTERN.test(clean)) return clean;
   }
   return '';
 }
 
-async function fetchGifCandidate(url, gifQuery, category, extractCandidates, providerLabel = 'gif') {
+async function fetchGifCandidate(url, gifQuery, category, extractCandidates, _providerLabel = 'gif') {
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(GIF_FETCH_TIMEOUT_MS),
       headers: { Accept: 'application/json' },
     });
-    if (res.status === 401 || res.status === 403) {
-      console.error(
-        `[generateFacts] ${providerLabel} HTTP ${res.status} (auth) query="${gifQuery}" data.length=0 — check API key`
-      );
-      return { gifUrl: null, rateLimited: false, status: res.status, dataLength: 0, emptyResult: true };
-    }
     if (res.status === 429) {
-      console.error(`[generateFacts] ${providerLabel} HTTP 429 (rate limit) query="${gifQuery}" data.length=0`);
       lockGifQuotaForWindow();
       return { gifUrl: null, rateLimited: true, status: 429, dataLength: 0, emptyResult: true };
     }
     if (!res.ok) {
-      console.error(`[generateFacts] ${providerLabel} HTTP ${res.status} query="${gifQuery}" data.length=0`);
       return { gifUrl: null, rateLimited: false, status: res.status, dataLength: 0, emptyResult: true };
     }
     const json = await res.json();
     const candidates = extractCandidates(json);
     const dataLength = Array.isArray(candidates) ? candidates.length : 0;
-    console.log(`[generateFacts] ${providerLabel} HTTP 200 query="${gifQuery}" data.length=${dataLength}`);
     const gifUrl = selectTopicRelevantCleanGif(candidates, gifQuery, category);
-    if (!gifUrl) {
-      console.log(
-        `[generateFacts] ${providerLabel} candidates rejected by clean/relevance filters query="${gifQuery}" data.length=${dataLength}`
-      );
-    }
-    return {
-      gifUrl,
-      rateLimited: false,
-      status: 200,
-      dataLength,
-      emptyResult: !gifUrl,
-    };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error(`[generateFacts] ${providerLabel} network/timeout query="${gifQuery}": ${msg}`);
+    return { gifUrl, rateLimited: false, status: 200, dataLength, emptyResult: !gifUrl };
+  } catch {
     return { gifUrl: null, rateLimited: false, status: 0, dataLength: 0, emptyResult: true };
   }
 }
 
-async function fetchGiphyCleanGif(gifQuery, category, apiKey) {
+// =========================================================================
+// 3-Layer Visual Media Matcher + Scheduler provider_state Persistence
+// =========================================================================
+
+export function buildVisualIntentQueriesMjs({
+  visualQuery = '',
+  gifQuery = '',
+  titleEn = '',
+  summaryEn = '',
+  category = 'science',
+  word = '',
+} = {}) {
+  const catFallback = CATEGORY_GIF_FALLBACK_QUERY[category] || 'science nature discovery';
+  const baseTokens = Array.from(
+    new Set([
+      ...extractCleanEnglishKeywords(visualQuery),
+      ...extractCleanEnglishKeywords(gifQuery),
+      ...extractCleanEnglishKeywords(titleEn),
+      ...extractCleanEnglishKeywords(summaryEn),
+    ])
+  );
+  const wordTok = extractCleanEnglishKeywords(word)[0];
+  const anchor = baseTokens.slice(0, 2).join(' ');
+
+  const emotionQuery =
+    baseTokens.length >= 2
+      ? `${baseTokens[0]} ${baseTokens[1]} mood`
+      : wordTok
+        ? `${wordTok} emotion scene`
+        : `${catFallback} wonder`;
+  const actionQuery = anchor ? `${anchor} motion` : wordTok ? `${wordTok} action` : catFallback;
+  const cinematicQuery =
+    baseTokens.length >= 2 ? baseTokens.slice(0, 3).join(' ') : anchor || catFallback;
+
+  return {
+    emotionQuery: extractCleanEnglishKeywords(emotionQuery).slice(0, 4).join(' ') || catFallback,
+    actionQuery: extractCleanEnglishKeywords(actionQuery).slice(0, 4).join(' ') || catFallback,
+    cinematicQuery: extractCleanEnglishKeywords(cinematicQuery).slice(0, 4).join(' ') || catFallback,
+  };
+}
+
+function extractMediaIdFromUrl(urlStr) {
+  const clean = String(urlStr || '').trim();
+  if (!clean) return null;
+  const giphy = /giphy\.com\/media\/(?:v\d+\.[^/]+\/)?([a-zA-Z0-9_-]{6,32})\//i.exec(clean);
+  if (giphy?.[1]) return `giphy:${giphy[1].toLowerCase()}`;
+  const pexels = /pexels\.com\/(?:video-files|videos|photos)\/(\d+)/i.exec(clean);
+  if (pexels?.[1]) return `pexels:${pexels[1]}`;
+  const pixabay = /pixabay\.com\/(?:videos|get)\/[^/]*?(\d{4,12})/i.exec(clean);
+  if (pixabay?.[1]) return `pixabay:${pixabay[1]}`;
+  const nasa = /images-assets\.nasa\.gov\/(?:image|video)\/([^/]+)\//i.exec(clean);
+  if (nasa?.[1]) return `nasa:${nasa[1].toLowerCase()}`;
+  return null;
+}
+
+async function loadRecentDbMediaSet(pool, limit = 150) {
+  const urls = new Set();
+  const ids = new Set();
+  if (!pool) return { urls, ids };
+  const addUrl = (u) => {
+    if (typeof u !== 'string') return;
+    const clean = u.trim();
+    if (!clean.startsWith('https://')) return;
+    urls.add(clean);
+    const id = extractMediaIdFromUrl(clean);
+    if (id) ids.add(id);
+  };
+  try {
+    const [factsRes, vocabRes] = await Promise.all([
+      pool.query(
+        `SELECT gif_url, poster_url FROM facts WHERE gif_url IS NOT NULL AND TRIM(gif_url) <> '' ORDER BY created_at DESC, id DESC LIMIT $1`,
+        [limit]
+      ),
+      pool.query(
+        `SELECT gif_url, media_mp4_url, poster_url FROM vocabulary_cards WHERE (gif_url IS NOT NULL AND TRIM(gif_url) <> '') OR (media_mp4_url IS NOT NULL AND TRIM(media_mp4_url) <> '') ORDER BY created_at DESC LIMIT $1`,
+        [limit]
+      ),
+    ]);
+    for (const r of factsRes.rows) {
+      addUrl(r.gif_url);
+      addUrl(r.poster_url);
+    }
+    for (const r of vocabRes.rows) {
+      addUrl(r.gif_url);
+      addUrl(r.media_mp4_url);
+      addUrl(r.poster_url);
+    }
+  } catch (err) {
+    console.warn('[generateFacts] loadRecentDbMediaSet skipped:', err instanceof Error ? err.message : err);
+  }
+  return { urls, ids };
+}
+
+function normalizeProviderEntry(raw, nowMs = Date.now()) {
+  const windowStartMs = raw?.windowStartIso ? Date.parse(raw.windowStartIso) : NaN;
+  const expired = !Number.isFinite(windowStartMs) || nowMs - windowStartMs >= GIF_QUOTA_WINDOW_MS;
+  const cooldownMs = raw?.cooldownUntilIso ? Date.parse(raw.cooldownUntilIso) : NaN;
+  const cooldownActive = Number.isFinite(cooldownMs) && cooldownMs > nowMs;
+  return {
+    windowStartIso: expired ? new Date(nowMs).toISOString() : new Date(windowStartMs).toISOString(),
+    requestsInWindow: expired ? 0 : Math.max(0, Math.floor(Number(raw?.requestsInWindow ?? 0))),
+    cooldownUntilIso: cooldownActive ? new Date(cooldownMs).toISOString() : null,
+    lastRequestAtMs: Math.max(0, Number(raw?.lastRequestAtMs ?? 0)),
+    lastStatus: typeof raw?.lastStatus === 'number' ? raw.lastStatus : null,
+    lastError: typeof raw?.lastError === 'string' ? raw.lastError : null,
+  };
+}
+
+async function reserveProviderSlotMjs(pool, provider, stateMap) {
+  const nowMs = Date.now();
+  const limit = PROVIDER_HOURLY_LIMITS[provider];
+  const entry = normalizeProviderEntry(stateMap[provider], nowMs);
+
+  if (entry.cooldownUntilIso && Date.parse(entry.cooldownUntilIso) > nowMs) {
+    return { ok: false, entry };
+  }
+  if (entry.requestsInWindow >= limit) {
+    entry.cooldownUntilIso = new Date(Date.parse(entry.windowStartIso) + GIF_QUOTA_WINDOW_MS).toISOString();
+    stateMap[provider] = entry;
+    await persistProviderStateMjs(pool, provider, entry);
+    return { ok: false, entry };
+  }
+
+  const elapsed = nowMs - entry.lastRequestAtMs;
+  if (entry.lastRequestAtMs > 0 && elapsed >= 0 && elapsed < PROVIDER_THROTTLE_MS) {
+    await sleep(PROVIDER_THROTTLE_MS - elapsed);
+  }
+
+  entry.requestsInWindow += 1;
+  entry.lastRequestAtMs = Date.now();
+  stateMap[provider] = entry;
+  await persistProviderStateMjs(pool, provider, entry);
+  return { ok: true, entry };
+}
+
+async function persistProviderStateMjs(pool, provider, entry) {
+  memoryProviderState[provider] = entry;
+  if (!pool) return;
+  try {
+    await pool.query(
+      `UPDATE scheduler_state
+       SET provider_state = COALESCE(provider_state, '{}'::jsonb) || jsonb_build_object($1::text, $2::jsonb),
+           updated_at = NOW()
+       WHERE id = 1`,
+      [provider, JSON.stringify(entry)]
+    );
+  } catch (err) {
+    console.warn(`[generateFacts] provider_state persist failed for ${provider}:`, err instanceof Error ? err.message : err);
+  }
+}
+
+async function queryGiphyMp4Candidates(query, layer) {
+  const apiKey = String(process.env.GIPHY_API_KEY || '').trim();
+  if (!apiKey) return { candidates: [], status: 0, rateLimited: false, authError: false };
   const params = new URLSearchParams({
     api_key: apiKey,
-    q: gifQuery,
-    limit: '8',
+    q: query,
+    limit: '10',
     offset: '0',
     rating: 'g',
     lang: 'en',
   });
-
-  return fetchGifCandidate(
-    `https://api.giphy.com/v1/gifs/search?${params.toString()}`,
-    gifQuery,
-    category,
-    (json) => {
-      const rows = Array.isArray(json?.data) ? json.data : [];
-      return rows.map((row) => ({
-        url: pickGiphyCandidateUrl(row),
-        title: row?.title || '',
-        slug: `${row?.slug || ''} ${row?.url || ''}`.trim(),
-        tags: Array.isArray(row?.tags) ? row.tags : [],
-        isSticker: Boolean(row?.is_sticker),
-      }));
-    },
-    'Giphy'
-  );
-}
-
-async function fetchTenorCleanGif(gifQuery, category, apiKey) {
-  const params = new URLSearchParams({
-    key: apiKey,
-    q: gifQuery,
-    limit: '8',
-    contentfilter: 'high',
-    media_filter: 'tinygif,mediumgif,gif',
-    locale: 'en_US',
+  const res = await fetch(`https://api.giphy.com/v1/gifs/search?${params.toString()}`, {
+    signal: AbortSignal.timeout(GIF_FETCH_TIMEOUT_MS),
+    headers: { Accept: 'application/json' },
   });
-
-  return fetchGifCandidate(
-    `https://tenor.googleapis.com/v2/search?${params.toString()}`,
-    gifQuery,
-    category,
-    (json) => {
-      const rows = Array.isArray(json?.results) ? json.results : [];
-      return rows.map((row) => ({
-        url: pickTenorCandidateUrl(row),
-        title: [row?.content_description, row?.title, row?.h1_title].filter(Boolean).join(' '),
-        slug: [row?.itemurl, row?.url].filter(Boolean).join(' '),
-        tags: Array.isArray(row?.tags) ? row.tags : [],
-        isSticker: Array.isArray(row?.flags) && row.flags.includes('sticker'),
-      }));
-    },
-    'Tenor'
-  );
+  if (res.status === 429) return { candidates: [], status: 429, rateLimited: true, authError: false };
+  if (res.status === 401 || res.status === 403) return { candidates: [], status: res.status, rateLimited: false, authError: true };
+  if (!res.ok) return { candidates: [], status: res.status, rateLimited: false, authError: false };
+  const json = await res.json();
+  const rows = Array.isArray(json?.data) ? json.data : [];
+  const candidates = [];
+  for (const row of rows) {
+    if (!row || row.is_sticker) continue;
+    const meta = [row.title || '', row.slug || '', row.url || '', ...(row.tags || [])].join(' ');
+    if (BANNED_GIF_PATTERN.test(meta)) continue;
+    const maxW = Math.max(
+      Number(row.images?.fixed_height?.width || 0),
+      Number(row.images?.downsized_small?.width || 0),
+      Number(row.images?.original?.width || 0)
+    );
+    if (maxW > 0 && maxW < 480) continue;
+    const mp4 =
+      row.images?.fixed_height?.mp4 ||
+      row.images?.downsized_small?.mp4 ||
+      row.images?.original?.mp4 ||
+      '';
+    const mp4Url = String(mp4).trim();
+    if (!mp4Url.startsWith('https://')) continue;
+    const posterRaw = row.images?.fixed_height_still?.url || row.images?.original_still?.url || '';
+    const posterUrl = String(posterRaw).trim().startsWith('https://') ? String(posterRaw).trim() : null;
+    candidates.push({
+      id: row.id ? `giphy:${String(row.id).toLowerCase()}` : extractMediaIdFromUrl(mp4Url) || `giphy:${candidates.length}`,
+      provider: 'giphy',
+      type: 'video',
+      url: mp4Url,
+      mp4Url,
+      posterUrl,
+      credit: 'GIPHY',
+      layer,
+      queryUsed: query,
+    });
+  }
+  return { candidates, status: 200, rateLimited: false, authError: false };
 }
 
-async function resolveServerGifForFact({
-  visualQuery = '',
-  titleEn = '',
-  category = 'science',
-  existingGifUrl = '',
-} = {}) {
+async function queryPexelsVideoCandidates(query, layer) {
+  const apiKey = String(process.env.PEXELS_API_KEY || '').trim();
+  if (!apiKey) return { candidates: [], status: 0, rateLimited: false, authError: false };
+  const params = new URLSearchParams({ query, per_page: '8', orientation: 'portrait', size: 'medium' });
+  const res = await fetch(`https://api.pexels.com/videos/search?${params.toString()}`, {
+    headers: { Authorization: apiKey, Accept: 'application/json' },
+    signal: AbortSignal.timeout(GIF_FETCH_TIMEOUT_MS),
+  });
+  if (res.status === 429) return { candidates: [], status: 429, rateLimited: true, authError: false };
+  if (res.status === 401 || res.status === 403) return { candidates: [], status: res.status, rateLimited: false, authError: true };
+  if (!res.ok) return { candidates: [], status: res.status, rateLimited: false, authError: false };
+  const json = await res.json();
+  const videos = Array.isArray(json?.videos) ? json.videos : [];
+  const candidates = [];
+  for (const video of videos) {
+    const files = (Array.isArray(video?.video_files) ? video.video_files : []).filter(
+      (f) => String(f?.link || '').startsWith('https://') && (f.file_type === 'video/mp4' || /\.mp4(\?|$)/i.test(f.link))
+    );
+    if (files.length === 0) continue;
+    files.sort((a, b) => {
+      const aP = Number(a.height || 0) >= Number(a.width || 0) ? 1 : 0;
+      const bP = Number(b.height || 0) >= Number(b.width || 0) ? 1 : 0;
+      if (aP !== bP) return bP - aP;
+      return Math.abs(720 - Number(a.width || 0)) - Math.abs(720 - Number(b.width || 0));
+    });
+    const chosen = files[0];
+    const w = Number(chosen.width || video.width || 0) || undefined;
+    const h = Number(chosen.height || video.height || 0) || undefined;
+    if (w && h && Math.max(w, h) < 480) continue;
+    const posterUrl = String(video?.image || '').startsWith('https://') ? video.image : null;
+    candidates.push({
+      id: video.id ? `pexels:${video.id}` : extractMediaIdFromUrl(chosen.link) || `pexels:${candidates.length}`,
+      provider: 'pexels',
+      type: 'video',
+      url: chosen.link,
+      mp4Url: chosen.link,
+      posterUrl,
+      width: w,
+      height: h,
+      aspectRatio: w && h ? (w / h <= 0.75 ? '9:16' : w / h <= 1.15 ? '1:1' : '16:9') : undefined,
+      credit: String(video?.user?.name || '').trim() || 'Pexels',
+      layer,
+      queryUsed: query,
+    });
+  }
+  return { candidates, status: 200, rateLimited: false, authError: false };
+}
+
+async function queryPixabayVideoCandidates(query, layer) {
+  const apiKey = String(process.env.PIXABAY_API_KEY || '').trim();
+  if (!apiKey) return { candidates: [], status: 0, rateLimited: false, authError: false };
+  const params = new URLSearchParams({ key: apiKey, q: query, per_page: '8', safesearch: 'true' });
+  const res = await fetch(`https://pixabay.com/api/videos/?${params.toString()}`, {
+    signal: AbortSignal.timeout(GIF_FETCH_TIMEOUT_MS),
+  });
+  if (res.status === 429) return { candidates: [], status: 429, rateLimited: true, authError: false };
+  if (res.status === 401 || res.status === 403) return { candidates: [], status: res.status, rateLimited: false, authError: true };
+  if (!res.ok) return { candidates: [], status: res.status, rateLimited: false, authError: false };
+  const json = await res.json();
+  const hits = Array.isArray(json?.hits) ? json.hits : [];
+  const candidates = [];
+  for (const hit of hits) {
+    const v = [hit?.videos?.medium, hit?.videos?.small, hit?.videos?.large].find(
+      (item) => item?.url && String(item.url).startsWith('https://')
+    );
+    if (!v) continue;
+    const w = Number(v.width || 0) || undefined;
+    const h = Number(v.height || 0) || undefined;
+    if (w && h && Math.max(w, h) < 480) continue;
+    const rawThumb = String(v.thumbnail || '').trim();
+    const posterUrl =
+      rawThumb.startsWith('https://') && rawThumb.includes('pixabay.com') ? rawThumb : null;
+    candidates.push({
+      id: hit.id ? `pixabay:${hit.id}` : extractMediaIdFromUrl(v.url) || `pixabay:${candidates.length}`,
+      provider: 'pixabay',
+      type: 'video',
+      url: v.url,
+      mp4Url: v.url,
+      posterUrl,
+      width: w,
+      height: h,
+      credit: String(hit.user || '').trim() || 'Pixabay',
+      layer,
+      queryUsed: query,
+    });
+  }
+  return { candidates, status: 200, rateLimited: false, authError: false };
+}
+
+async function queryNasaFallbackCandidates(query, layer) {
+  const params = new URLSearchParams({ q: query, media_type: 'image,video', page_size: '6' });
+  const res = await fetch(`https://images-api.nasa.gov/search?${params.toString()}`, {
+    signal: AbortSignal.timeout(GIF_FETCH_TIMEOUT_MS),
+    headers: { Accept: 'application/json' },
+  });
+  if (res.status === 429) return { candidates: [], status: 429, rateLimited: true, authError: false };
+  if (!res.ok) return { candidates: [], status: res.status, rateLimited: false, authError: false };
+  const json = await res.json();
+  const items = Array.isArray(json?.collection?.items) ? json.collection.items : [];
+  const candidates = [];
+  const qTokens = extractCleanEnglishKeywords(query);
+  for (const item of items.slice(0, 5)) {
+    const meta = item?.data?.[0];
+    const preview = item?.links?.find((l) => String(l?.href || '').startsWith('https://images-assets.nasa.gov/'))?.href;
+    if (!preview) continue;
+    const hay = `${meta?.title || ''} ${meta?.description || ''}`.toLowerCase();
+    if (qTokens.length > 0 && !qTokens.some((t) => hay.includes(t))) continue;
+    candidates.push({
+      id: meta?.nasa_id ? `nasa:${String(meta.nasa_id).toLowerCase()}` : `nasa:${candidates.length}`,
+      provider: 'nasa',
+      type: 'image',
+      url: preview,
+      posterUrl: preview,
+      credit: 'NASA Image & Video Library',
+      layer,
+      queryUsed: query,
+    });
+  }
+  return { candidates, status: 200, rateLimited: false, authError: false };
+}
+
+export async function matchMedia3LayerMjs(pool, input = {}) {
+  const queries = input.visualIntentQueries || buildVisualIntentQueriesMjs(input);
+  const recentMedia = await loadRecentDbMediaSet(pool, 150);
+  const stateMap = { ...memoryProviderState };
+  if (pool) {
+    try {
+      const res = await pool.query(`SELECT provider_state FROM scheduler_state WHERE id = 1 LIMIT 1`);
+      const raw = res.rows[0]?.provider_state;
+      if (raw && typeof raw === 'object') {
+        for (const p of ['giphy', 'pexels', 'pixabay', 'nasa']) {
+          if (raw[p]) stateMap[p] = normalizeProviderEntry(raw[p]);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const providers = [
+    { name: 'giphy', key: process.env.GIPHY_API_KEY, fn: queryGiphyMp4Candidates },
+    { name: 'pexels', key: process.env.PEXELS_API_KEY, fn: queryPexelsVideoCandidates },
+    { name: 'pixabay', key: process.env.PIXABAY_API_KEY, fn: queryPixabayVideoCandidates },
+    { name: 'nasa', key: 'public', fn: queryNasaFallbackCandidates },
+  ];
+
+  const layers = [
+    { layer: 'cinematic', query: queries.cinematicQuery },
+    { layer: 'action', query: queries.actionQuery },
+    { layer: 'emotion', query: queries.emotionQuery },
+  ];
+
+  const accepted = [];
+  const seenUrls = new Set(recentMedia.urls);
+  const seenIds = new Set(recentMedia.ids);
+
+  for (const prov of providers) {
+    if (accepted.length >= 4) break;
+    if (!String(prov.key || '').trim()) continue;
+    for (const l of layers.slice(0, prov.name === 'nasa' ? 1 : 2)) {
+      if (accepted.length >= 4) break;
+      const slot = await reserveProviderSlotMjs(pool, prov.name, stateMap);
+      if (!slot.ok) break;
+      try {
+        const res = await prov.fn(l.query, l.layer);
+        const entry = normalizeProviderEntry(stateMap[prov.name]);
+        entry.lastStatus = res.status;
+        if (res.rateLimited) {
+          entry.cooldownUntilIso = new Date(Date.now() + 20 * 60 * 1000).toISOString();
+          entry.requestsInWindow = PROVIDER_HOURLY_LIMITS[prov.name];
+        } else if (res.authError) {
+          entry.cooldownUntilIso = new Date(Date.now() + 45 * 60 * 1000).toISOString();
+        }
+        await persistProviderStateMjs(pool, prov.name, entry);
+
+        for (const c of res.candidates) {
+          if (!c.url || seenUrls.has(c.url) || seenIds.has(c.id)) continue;
+          seenUrls.add(c.url);
+          seenIds.add(c.id);
+          accepted.push(c);
+        }
+        if (res.rateLimited || res.authError) break;
+      } catch {
+        break;
+      }
+    }
+  }
+
+  return {
+    primary: accepted[0] ?? null,
+    alternatives: accepted.slice(1, 4),
+    queries,
+  };
+}
+
+async function resolveServerGifForFact({ visualQuery = '', titleEn = '', category = 'science', existingGifUrl = '' } = {}) {
   const gifQuery = buildGifSearchQuery({ visualQuery, titleEn, category });
   const existing = String(existingGifUrl || '').trim();
   if (existing.startsWith('https://')) {
     return { gifQuery, gifUrl: existing, source: 'existing', skippedReason: null, media: null };
   }
-
-  try {
-    const media = await resolveCardMedia({
-      query: gifQuery,
-      category,
-      slug: '',
-      isVocab: false,
-    });
-    if (media?.url) {
-      return { gifQuery, gifUrl: media.url, source: media.mediaSource || 'resolved', skippedReason: null, media };
-    }
-  } catch (err) {
-    console.warn('[generateFacts] resolveCardMedia:', err instanceof Error ? err.message : err);
-  }
-
-  const giphyKey = String(process.env.GIPHY_API_KEY || '').trim();
-  const tenorKey = String(process.env.TENOR_API_KEY || '').trim();
-  if (!giphyKey && !tenorKey) {
-    return { gifQuery, gifUrl: null, source: 'none', skippedReason: 'no_api_key' };
-  }
-
-  if (sessionGifQueryCache.has(gifQuery)) {
-    const cachedUrl = sessionGifQueryCache.get(gifQuery) || null;
+  const matched = await matchMedia3LayerMjs(null, { visualQuery, titleEn, category });
+  if (matched.primary?.url) {
     return {
       gifQuery,
-      gifUrl: cachedUrl,
-      source: cachedUrl ? 'cache' : 'none',
-      skippedReason: cachedUrl ? null : 'cached_miss',
+      gifUrl: matched.primary.url,
+      source: matched.primary.provider,
+      skippedReason: null,
+      media: {
+        url: matched.primary.url,
+        posterUrl: matched.primary.posterUrl || null,
+        mediaType: matched.primary.type,
+        mediaSource: matched.primary.provider,
+        mediaCredit: matched.primary.credit || null,
+      },
     };
   }
-
-  if (giphyKey) {
-    if (!consumeGifQuota()) {
-      return { gifQuery, gifUrl: null, source: 'none', skippedReason: 'quota_exhausted' };
-    }
-    const giphyRes = await fetchGiphyCleanGif(gifQuery, category, giphyKey);
-    if (giphyRes.rateLimited) {
-      return { gifQuery, gifUrl: null, source: 'none', skippedReason: 'rate_limited' };
-    }
-    if (giphyRes.gifUrl) {
-      sessionGifQueryCache.set(gifQuery, giphyRes.gifUrl);
-      return { gifQuery, gifUrl: giphyRes.gifUrl, source: 'giphy', skippedReason: null };
-    }
-  }
-
-  if (tenorKey) {
-    if (!consumeGifQuota()) {
-      return { gifQuery, gifUrl: null, source: 'none', skippedReason: 'quota_exhausted' };
-    }
-    const tenorRes = await fetchTenorCleanGif(gifQuery, category, tenorKey);
-    if (tenorRes.rateLimited) {
-      return { gifQuery, gifUrl: null, source: 'none', skippedReason: 'rate_limited' };
-    }
-    if (tenorRes.gifUrl) {
-      sessionGifQueryCache.set(gifQuery, tenorRes.gifUrl);
-      return { gifQuery, gifUrl: tenorRes.gifUrl, source: 'tenor', skippedReason: null };
-    }
-  }
-
-  sessionGifQueryCache.set(gifQuery, null);
-  return { gifQuery, gifUrl: null, source: 'none', skippedReason: 'no_clean_match' };
+  return { gifQuery, gifUrl: null, source: 'none', skippedReason: 'no_clean_match', media: null };
 }
 
-async function backfillMissingFactGifs(pool, { maxPerRun = 10 } = {}) {
-  const CIRCUIT_BREAKER = 3;
-  const REQUEST_GAP_MS = 350;
-  const giphyKey = String(process.env.GIPHY_API_KEY || '').trim();
-  const tenorKey = String(process.env.TENOR_API_KEY || '').trim();
-  if (!giphyKey && !tenorKey) {
-    return { attempted: 0, updated: 0, queryUpdated: 0, skippedReason: 'no_api_key' };
-  }
-
-  const quotaStatus = getHourlyGifQuotaStatus();
-  if (quotaStatus.remaining <= 0) {
-    return { attempted: 0, updated: 0, queryUpdated: 0, skippedReason: 'quota_exhausted' };
-  }
-
-  const limit = Math.max(1, Math.min(15, maxPerRun, quotaStatus.remaining));
-  console.log(
-    `[generateFacts] GIF backfill start: maxPerRun=${limit} quotaRemaining=${quotaStatus.remaining}/${quotaStatus.limit}`
-  );
+async function backfillMissingFactGifs(pool, { maxPerRun = 4 } = {}) {
+  const limit = Math.max(1, Math.min(8, maxPerRun));
   const pendingRes = await pool.query(
     `SELECT id, slug, category, title_en, visual_query, gif_query
      FROM facts
@@ -552,86 +879,227 @@ async function backfillMissingFactGifs(pool, { maxPerRun = 10 } = {}) {
 
   let attempted = 0;
   let updated = 0;
-  let queryUpdated = 0;
-  let stopReason = null;
-  let consecutiveMisses = 0;
-
   for (const row of pendingRes.rows) {
-    if (!canConsumeGifQuota()) {
-      stopReason = 'quota_exhausted';
-      break;
-    }
-
-    if (attempted > 0) {
-      await sleep(REQUEST_GAP_MS);
-    }
-
     attempted += 1;
-    const resolved = await resolveServerGifForFact({
+    const matched = await matchMedia3LayerMjs(pool, {
       visualQuery: row.gif_query || row.visual_query || '',
       titleEn: row.title_en || '',
       category: row.category || 'science',
     });
-
-    if (resolved.gifUrl) {
-      consecutiveMisses = 0;
+    if (matched.primary?.url) {
       await pool.query(
         `UPDATE facts
          SET gif_url = $2,
-             gif_query = COALESCE(NULLIF($3, ''), gif_query)
-         WHERE id = $1
-           AND (gif_url IS NULL OR TRIM(gif_url) = '')`,
-        [row.id, resolved.gifUrl, resolved.gifQuery]
+             poster_url = COALESCE(NULLIF($3, ''), poster_url),
+             media_type = COALESCE(NULLIF($4, ''), media_type),
+             media_source = COALESCE(NULLIF($5, ''), media_source),
+             media_credit = COALESCE(NULLIF($6, ''), media_credit),
+             media_alternatives = $7::jsonb
+         WHERE id = $1 AND (gif_url IS NULL OR TRIM(gif_url) = '')`,
+        [
+          row.id,
+          matched.primary.url,
+          matched.primary.posterUrl || '',
+          matched.primary.type || 'video',
+          matched.primary.provider || '',
+          matched.primary.credit || '',
+          JSON.stringify(matched.alternatives),
+        ]
       );
       updated += 1;
-    } else {
-      consecutiveMisses += 1;
-      if (!row.gif_query && resolved.gifQuery) {
-        await pool.query(
-          `UPDATE facts
-           SET gif_query = $2
-           WHERE id = $1
-             AND (gif_query IS NULL OR TRIM(gif_query) = '')`,
-          [row.id, resolved.gifQuery]
-        );
-        queryUpdated += 1;
-      }
-      console.log(
-        `[generateFacts] GIF miss ${consecutiveMisses}/${CIRCUIT_BREAKER} slug=${row.slug} reason=${resolved.skippedReason || 'unknown'}`
-      );
-    }
-
-    if (resolved.skippedReason === 'quota_exhausted' || resolved.skippedReason === 'rate_limited') {
-      stopReason = resolved.skippedReason;
-      break;
-    }
-
-    if (consecutiveMisses >= CIRCUIT_BREAKER) {
-      stopReason = 'circuit_open';
-      console.error(
-        `[generateFacts] Circuit breaker OPEN after ${consecutiveMisses} consecutive GIF misses — stopping backfill`
-      );
-      break;
     }
   }
-
-  console.log(
-    `[generateFacts] GIF backfill done: attempted=${attempted} updated=${updated} queryUpdated=${queryUpdated} stop=${stopReason || 'none'}`
-  );
-
-  return {
-    attempted,
-    updated,
-    queryUpdated,
-    skippedReason: stopReason,
-  };
+  return { attempted, updated, queryUpdated: 0, skippedReason: null };
 }
 
-async function loadSeedFactsFromDisk() {
-  const shardFiles = ['space.json', 'nature.json', 'human_body.json', 'history.json', 'science.json', 'records.json', 'statistics.json'];
-  const all = [];
+// =========================================================================
+// Normalized + Trigram Deduplication & Anti-Cliché & Live URL Check
+// =========================================================================
 
-  for (const file of shardFiles) {
+export const BANNED_CLICHE_PATTERNS = [
+  /(teaspoon|tea\s*spoon).{0,40}neutron\s*star/i,
+  /neutron\s*star.{0,40}(teaspoon|tea\s*spoon|billion\s*tons)/i,
+  /bir\s*çay\s*kaşığı.{0,30}nötron\s*yıldız/i,
+  /nötron\s*yıldız.{0,30}çay\s*kaşığı/i,
+  /(rains?|raining)\s*diamonds?.{0,35}(neptune|uranus)/i,
+  /(neptune|uranus).{0,35}diamonds?\s*rain/i,
+  /(neptün|uranüs).{0,35}elmas\s*yağmur/i,
+  /elmas\s*yağmur.{0,35}(neptün|uranüs)/i,
+  /flamingos?.{0,35}born\s*(grey|gray|white)/i,
+  /flamingolar?.{0,35}(gri|beyaz).{0,25}doğ/i,
+  /octopus(?:es)?\s*(?:have|with)\s*(?:3|three)\s*hearts/i,
+  /ahtapot(?:ların|lar)?\s*(?:3|üç)\s*kal[bp]/i,
+  /honey.{0,35}(never\s*spoils|never\s*goes\s*bad|still\s*edible|egyptian\s*tombs?)/i,
+  /(bal.{0,30}(asla\s*bozulmaz|bozulmayan|hala\s*yenebilir)|antik\s*mısır.{0,30}bal)/i,
+  /eiffel\s*tower.{0,40}(grows?|taller|expand).{0,30}summer/i,
+  /eyfel\s*kulesi.{0,40}(yaz.{0,20}uzar|uzar.{0,20}yaz|santimetre\s*uzar)/i,
+  /(strawberr(?:y|ies).{0,30}berr(?:y|ies).{0,35}banana|banana.{0,30}is\s*a\s*berry|banana.{0,35}radioactive)/i,
+  /(çilek.{0,30}meyve\s*değil.{0,35}muz|muz.{0,25}üzümsü|muz.{0,35}(radyoaktif|antimadde))/i,
+  /sharks?.{0,35}older\s*than.{0,30}(trees|saturn)/i,
+  /köpekbalık(?:ları|lar)?.{0,35}ağaçlardan.{0,25}yaşlı/i,
+];
+
+export function isBannedCliche(item) {
+  if (!item || typeof item !== 'object') return false;
+  const fieldsToScan = [
+    item.slug,
+    item.title_tr,
+    item.title_en,
+    item.summary_tr,
+    item.summary_en,
+    item.detail_tr,
+    item.detail_en,
+    item.tr?.title,
+    item.tr?.factText,
+    item.tr?.deepDiveDetail,
+    item.en?.title,
+    item.en?.factText,
+    item.en?.deepDiveDetail,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return BANNED_CLICHE_PATTERNS.some((pattern) => pattern.test(fieldsToScan));
+}
+
+export function normalizeDedupText(raw) {
+  return String(raw || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\p{L}\p{N}\s]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function computeTrigramSimilarity(aRaw, bRaw) {
+  const a = normalizeDedupText(aRaw);
+  const b = normalizeDedupText(bRaw);
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const grams = (str) => {
+    const padded = `  ${str} `;
+    const set = new Set();
+    for (let i = 0; i <= padded.length - 3; i += 1) set.add(padded.slice(i, i + 3));
+    return set;
+  };
+  const triA = grams(a);
+  const triB = grams(b);
+  let inter = 0;
+  for (const g of triA) {
+    if (triB.has(g)) inter += 1;
+  }
+  const union = triA.size + triB.size - inter;
+  return union > 0 ? inter / union : 0;
+}
+
+export function isNearDuplicateFact(candidate, baseline) {
+  const normEn = normalizeDedupText(candidate.title_en);
+  const normTr = normalizeDedupText(candidate.title_tr);
+  const normSumEn = normalizeDedupText(candidate.summary_en);
+  const normSumTr = normalizeDedupText(candidate.summary_tr);
+
+  for (const existingTitle of baseline.titles || []) {
+    const normEx = normalizeDedupText(existingTitle);
+    if (!normEx) continue;
+    if (normEx === normEn || normEx === normTr) return true;
+    if (normEn.length >= 12 && computeTrigramSimilarity(normEn, normEx) >= 0.58) return true;
+    if (normTr.length >= 12 && computeTrigramSimilarity(normTr, normEx) >= 0.58) return true;
+  }
+
+  for (const existingSum of baseline.summaries || []) {
+    const normEx = normalizeDedupText(existingSum);
+    if (!normEx || normEx.length < 24) continue;
+    if (normSumEn.length >= 24 && computeTrigramSimilarity(normSumEn, normEx) >= 0.68) return true;
+    if (normSumTr.length >= 24 && computeTrigramSimilarity(normSumTr, normEx) >= 0.68) return true;
+  }
+
+  return false;
+}
+
+function normalizeSlug(rawSlug, titleEn) {
+  const base = (rawSlug || titleEn || `fact-${Date.now()}`)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  return base || `scrolly-fact-${Date.now()}`;
+}
+
+function getGenerationToken() {
+  return String(
+    process.env.GEMINI_API_KEY || process.env.AI_API_KEY || process.env.OPENAI_API_KEY || ''
+  ).trim();
+}
+
+function isRootOrGenericUrl(urlStr) {
+  try {
+    const parsed = new URL(urlStr);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return true;
+    const cleanPath = parsed.pathname.replace(/\/+$/, '').toLowerCase();
+    return (
+      cleanPath === '' ||
+      cleanPath === '/en' ||
+      cleanPath === '/tr' ||
+      cleanPath === '/index.html' ||
+      cleanPath === '/index.php' ||
+      cleanPath === '/home' ||
+      cleanPath === '/home.html'
+    );
+  } catch {
+    return true;
+  }
+}
+
+export async function verifyPrimarySourceUrl(urlStr) {
+  if (isRootOrGenericUrl(urlStr)) {
+    return { ok: false, reason: 'root-or-invalid-url' };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SOURCE_VERIFY_TIMEOUT_MS);
+  const headers = {
+    'User-Agent': 'ScrollyFactVerifier/1.0 (+https://scrolly.live)',
+    Accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
+  };
+
+  try {
+    let res = await fetch(urlStr, {
+      method: 'HEAD',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers,
+    });
+    if (res.status === 405 || res.status === 403 || res.status === 501) {
+      res = await fetch(urlStr, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: controller.signal,
+        headers,
+      });
+    }
+    if (res.status >= 200 && res.status < 400) {
+      const finalUrl = String(res.url || urlStr).trim();
+      if (isRootOrGenericUrl(finalUrl)) {
+        return { ok: false, reason: 'root-or-invalid-url-after-redirect', status: res.status, finalUrl };
+      }
+      return { ok: true, status: res.status, finalUrl };
+    }
+    return { ok: false, reason: `http-${res.status}`, status: res.status };
+  } catch (err) {
+    return { ok: false, reason: err instanceof Error ? err.message : 'network-error' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// =========================================================================
+// Postgres Schema, Row Limit Guard & Least-Populated Round-Robin
+// =========================================================================
+
+async function loadSeedFactsFromDisk() {
+  const all = [];
+  for (const cat of ALL_CATEGORIES) {
+    const file = `${cat}.json`;
     const publicPath = path.join(ROOT_DIR, 'public', 'data', 'facts', file);
     const dataPath = path.join(ROOT_DIR, 'data', 'facts', file);
     let raw;
@@ -646,9 +1114,7 @@ async function loadSeedFactsFromDisk() {
     }
     if (!raw) continue;
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      all.push(...parsed);
-    }
+    if (Array.isArray(parsed)) all.push(...parsed);
   }
   return all;
 }
@@ -695,41 +1161,23 @@ async function ensureSchemaAndSeed(pool) {
       ADD COLUMN IF NOT EXISTS media_type TEXT DEFAULT 'gif',
       ADD COLUMN IF NOT EXISTS media_source TEXT,
       ADD COLUMN IF NOT EXISTS media_credit TEXT,
-      ADD COLUMN IF NOT EXISTS poster_url TEXT;
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS fact_events (
-      id BIGSERIAL PRIMARY KEY,
-      device_id TEXT NOT NULL,
-      fact_slug TEXT NOT NULL,
-      category TEXT NOT NULL,
-      event_type TEXT NOT NULL,
-      meta JSONB DEFAULT '{}'::jsonb,
-      created_at TIMESTAMPTZ DEFAULT NOW()
-    );
-  `);
-
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS idx_fact_events_slug_type
-      ON fact_events (fact_slug, event_type);
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS profiles (
-      device_id TEXT PRIMARY KEY,
-      username TEXT,
-      xp INT DEFAULT 0,
-      streak INT DEFAULT 0,
-      last_active_date DATE,
-      updated_at TIMESTAMPTZ DEFAULT NOW()
-    );
+      ADD COLUMN IF NOT EXISTS poster_url TEXT,
+      ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS card_type TEXT NOT NULL DEFAULT 'fact',
+      ADD COLUMN IF NOT EXISTS verification_status TEXT NOT NULL DEFAULT 'verified',
+      ADD COLUMN IF NOT EXISTS related_slugs TEXT[] DEFAULT '{}'::text[],
+      ADD COLUMN IF NOT EXISTS media_alternatives JSONB DEFAULT '[]'::jsonb,
+      ADD COLUMN IF NOT EXISTS visual_intent_queries JSONB DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS guess_histogram JSONB DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS myth_fact_payload JSONB,
+      ADD COLUMN IF NOT EXISTS timeline_payload JSONB,
+      ADD COLUMN IF NOT EXISTS series_slug TEXT;
   `);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS vocabulary_cards (
       id TEXT PRIMARY KEY,
-      word TEXT UNIQUE NOT NULL,
+      word TEXT NOT NULL,
       phonetic TEXT DEFAULT '',
       part_of_speech TEXT DEFAULT '',
       cefr_level TEXT DEFAULT 'B2',
@@ -742,6 +1190,17 @@ async function ensureSchemaAndSeed(pool) {
       correct_index INT NOT NULL DEFAULT 0,
       gif_url TEXT,
       gif_query TEXT,
+      target_lang TEXT NOT NULL DEFAULT 'en',
+      native_lang TEXT NOT NULL DEFAULT 'tr',
+      romanization TEXT,
+      exam_tags TEXT[] DEFAULT '{}'::text[],
+      nuance_native TEXT,
+      media_provider TEXT,
+      media_mp4_url TEXT,
+      media_poster_url TEXT,
+      media_aspect_ratio TEXT,
+      media_alternatives JSONB DEFAULT '[]'::jsonb,
+      visual_intent_queries JSONB DEFAULT '{}'::jsonb,
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
   `);
@@ -755,13 +1214,68 @@ async function ensureSchemaAndSeed(pool) {
       ADD COLUMN IF NOT EXISTS media_type TEXT DEFAULT 'gif',
       ADD COLUMN IF NOT EXISTS media_source TEXT,
       ADD COLUMN IF NOT EXISTS media_credit TEXT,
-      ADD COLUMN IF NOT EXISTS poster_url TEXT;
+      ADD COLUMN IF NOT EXISTS poster_url TEXT,
+      ADD COLUMN IF NOT EXISTS target_lang TEXT NOT NULL DEFAULT 'en',
+      ADD COLUMN IF NOT EXISTS native_lang TEXT NOT NULL DEFAULT 'tr',
+      ADD COLUMN IF NOT EXISTS romanization TEXT,
+      ADD COLUMN IF NOT EXISTS exam_tags TEXT[] DEFAULT '{}'::text[],
+      ADD COLUMN IF NOT EXISTS nuance_native TEXT,
+      ADD COLUMN IF NOT EXISTS media_provider TEXT,
+      ADD COLUMN IF NOT EXISTS media_mp4_url TEXT,
+      ADD COLUMN IF NOT EXISTS media_poster_url TEXT,
+      ADD COLUMN IF NOT EXISTS media_aspect_ratio TEXT,
+      ADD COLUMN IF NOT EXISTS media_alternatives JSONB DEFAULT '[]'::jsonb,
+      ADD COLUMN IF NOT EXISTS visual_intent_queries JSONB DEFAULT '{}'::jsonb;
   `);
 
   await pool.query(`
-    CREATE INDEX IF NOT EXISTS idx_vocabulary_cards_missing_gif
-      ON vocabulary_cards (created_at DESC)
-      WHERE gif_url IS NULL OR TRIM(gif_url) = '';
+    DO $$
+    DECLARE
+      con_name TEXT;
+      idx_name TEXT;
+    BEGIN
+      FOR con_name IN
+        SELECT c.conname
+        FROM pg_constraint c
+        JOIN pg_class t ON t.oid = c.conrelid
+        JOIN pg_namespace n ON n.oid = t.relnamespace
+        WHERE n.nspname = 'public'
+          AND t.relname = 'vocabulary_cards'
+          AND c.contype = 'u'
+          AND array_length(c.conkey, 1) = 1
+          AND EXISTS (
+            SELECT 1 FROM pg_attribute a
+            WHERE a.attrelid = t.oid AND a.attnum = c.conkey[1] AND a.attname = 'word'
+          )
+      LOOP
+        EXECUTE format('ALTER TABLE public.vocabulary_cards DROP CONSTRAINT IF EXISTS %I', con_name);
+      END LOOP;
+
+      FOR idx_name IN
+        SELECT i.relname
+        FROM pg_index ix
+        JOIN pg_class i ON i.oid = ix.indexrelid
+        JOIN pg_class t ON t.oid = ix.indrelid
+        JOIN pg_namespace n ON n.oid = t.relnamespace
+        WHERE n.nspname = 'public'
+          AND t.relname = 'vocabulary_cards'
+          AND ix.indisunique = TRUE
+          AND ix.indisprimary = FALSE
+          AND ix.indnatts = 1
+          AND EXISTS (
+            SELECT 1 FROM pg_attribute a
+            WHERE a.attrelid = t.oid AND a.attnum = ix.indkey[0] AND a.attname = 'word'
+          )
+          AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.oid)
+      LOOP
+        EXECUTE format('DROP INDEX IF EXISTS public.%I', idx_name);
+      END LOOP;
+    END $$;
+  `);
+
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_vocabulary_cards_word_pair
+      ON vocabulary_cards (word, target_lang, native_lang);
   `);
 
   await pool.query(`
@@ -774,68 +1288,29 @@ async function ensureSchemaAndSeed(pool) {
       is_matching_gifs BOOLEAN NOT NULL DEFAULT FALSE,
       card_lock_started_at TIMESTAMPTZ,
       gif_lock_started_at TIMESTAMPTZ,
+      provider_state JSONB DEFAULT '{}'::jsonb,
+      db_row_guard_paused BOOLEAN NOT NULL DEFAULT FALSE,
+      db_row_guard_notified_at TIMESTAMPTZ,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
 
   await pool.query(`
-    INSERT INTO scheduler_state (
-      id, gif_hour_window_start, gif_requests_in_window, is_generating_cards, is_matching_gifs
-    )
-    VALUES (1, NOW(), 0, FALSE, FALSE)
-    ON CONFLICT (id) DO NOTHING;
+    ALTER TABLE scheduler_state
+      ADD COLUMN IF NOT EXISTS provider_state JSONB DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS db_row_guard_paused BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS db_row_guard_notified_at TIMESTAMPTZ;
   `);
 
   await pool.query(`
-    CREATE OR REPLACE VIEW fact_engagement_summary AS
-    SELECT
-      f.id,
-      f.slug,
-      f.category,
-      f.title_tr,
-      f.title_en,
-      COALESCE(f.likes_count, 0) AS likes_count,
-      COUNT(e.id) FILTER (WHERE e.event_type = 'detail_open')::INT AS detail_opens,
-      COUNT(e.id) FILTER (WHERE e.event_type = 'quick_guess')::INT AS guess_attempts,
-      COALESCE(
-        ROUND(
-          AVG((e.meta->>'accuracy')::NUMERIC) FILTER (
-            WHERE e.event_type = 'quick_guess'
-              AND (e.meta ? 'accuracy')
-              AND (e.meta->>'accuracy') ~ '^[0-9]+(\\.[0-9]+)?$'
-          ),
-          2
-        ),
-        0
-      ) AS avg_accuracy,
-      COALESCE(
-        ROUND(
-          AVG((e.meta->>'dwell_sec')::NUMERIC) FILTER (
-            WHERE e.event_type = 'card_dwell'
-              AND (e.meta ? 'dwell_sec')
-              AND (e.meta->>'dwell_sec') ~ '^[0-9]+(\\.[0-9]+)?$'
-          ),
-          2
-        ),
-        0
-      ) AS avg_dwell_sec,
-      COUNT(e.id) FILTER (WHERE e.event_type = 'share')::INT AS shares_count,
-      f.created_at
-    FROM facts f
-    LEFT JOIN fact_events e ON e.fact_slug = f.slug
-    GROUP BY
-      f.id,
-      f.slug,
-      f.category,
-      f.title_tr,
-      f.title_en,
-      f.likes_count,
-      f.created_at;
+    INSERT INTO scheduler_state (
+      id, gif_hour_window_start, gif_requests_in_window, is_generating_cards, is_matching_gifs
+    ) VALUES (1, NOW(), 0, FALSE, FALSE)
+    ON CONFLICT (id) DO NOTHING;
   `);
 
   const countRes = await pool.query('SELECT COUNT(*)::INT AS count FROM facts');
-  const existingCount = countRes.rows[0]?.count ?? 0;
-  if (existingCount === 0) {
+  if ((countRes.rows[0]?.count ?? 0) === 0) {
     const seedFacts = await loadSeedFactsFromDisk();
     for (let idx = 0; idx < seedFacts.length; idx += 1) {
       const fact = seedFacts[idx];
@@ -845,38 +1320,21 @@ async function ensureSchemaAndSeed(pool) {
       const minVal = typeof guessEn?.min === 'number' ? guessEn.min : 0;
       const maxVal = typeof guessEn?.max === 'number' ? guessEn.max : 100;
       const answerVal =
-        typeof guessEn?.correctValue === 'number'
-          ? guessEn.correctValue
-          : guessEn?.type === 'binary'
-            ? 1
-            : 50;
-
-      const seedGifQuery = buildGifSearchQuery({
-        visualQuery: fact.visualQuery || '',
-        titleEn: fact.en?.title || '',
-        category: fact.category || 'science',
-      });
-      const rawSeedGifUrl = String(fact.gifUrl || '').trim();
-      const seedGifUrl =
-        rawSeedGifUrl.startsWith('https://') && !DISALLOWED_VIDEO_EXT_PATTERN.test(rawSeedGifUrl)
-          ? rawSeedGifUrl
-          : null;
-
+        typeof guessEn?.correctValue === 'number' ? guessEn.correctValue : guessEn?.type === 'binary' ? 1 : 50;
       await pool.query(
         `INSERT INTO facts (
           slug, category, title_tr, title_en, summary_tr, summary_en,
           detail_tr, detail_en, question_tr, question_en,
           unit_tr, unit_en, min_val, max_val, answer_val,
-          sketch_type, visual_query, gif_url, gif_query, quiz_tr, quiz_en,
+          sketch_type, visual_query, gif_query, quiz_tr, quiz_en,
           source_name, source_url, likes_count, created_at
         ) VALUES (
           $1, $2, $3, $4, $5, $6,
           $7, $8, $9, $10,
           $11, $12, $13, $14, $15,
-          $16, $17, $18, $19, $20::jsonb, $21::jsonb,
-          $22, $23, 0, NOW() - ($24 * INTERVAL '1 second')
-        )
-        ON CONFLICT (slug) DO NOTHING`,
+          $16, $17, $18, $19::jsonb, $20::jsonb,
+          $21, $22, 0, NOW() - ($23 * INTERVAL '1 second')
+        ) ON CONFLICT (slug) DO NOTHING`,
         [
           slug,
           fact.category,
@@ -895,8 +1353,7 @@ async function ensureSchemaAndSeed(pool) {
           answerVal,
           fact.id,
           fact.visualQuery || null,
-          seedGifUrl,
-          seedGifQuery || null,
+          fact.gifQuery || fact.visualQuery || null,
           fact.tr?.quiz ? JSON.stringify(fact.tr.quiz) : null,
           fact.en?.quiz ? JSON.stringify(fact.en.quiz) : null,
           fact.en?.sourceName || fact.sourceName || fact.en?.sourceHint || '',
@@ -909,73 +1366,152 @@ async function ensureSchemaAndSeed(pool) {
   }
 }
 
-export const BANNED_CLICHE_PATTERNS = [
-  // 1. Neutron star teaspoon weight
-  /(teaspoon|tea\s*spoon).{0,40}neutron\s*star/i,
-  /neutron\s*star.{0,40}(teaspoon|tea\s*spoon|billion\s*tons)/i,
-  /bir\s*çay\s*kaşığı.{0,30}nötron\s*yıldız/i,
-  /nötron\s*yıldız.{0,30}çay\s*kaşığı/i,
-  // 2. Diamond rain on Neptune / Uranus
-  /(rains?|raining)\s*diamonds?.{0,35}(neptune|uranus)/i,
-  /(neptune|uranus).{0,35}diamonds?\s*rain/i,
-  /(neptün|uranüs).{0,35}elmas\s*yağmur/i,
-  /elmas\s*yağmur.{0,35}(neptün|uranüs)/i,
-  // 3. Flamingos born grey
-  /flamingos?.{0,35}born\s*(grey|gray|white)/i,
-  /flamingolar?.{0,35}(gri|beyaz).{0,25}doğ/i,
-  // 4. Octopus 3 hearts
-  /octopus(?:es)?\s*(?:have|with)\s*(?:3|three)\s*hearts/i,
-  /ahtapot(?:ların|lar)?\s*(?:3|üç)\s*kal[bp]/i,
-  // 5. Honey never spoils / 3000-year-old Egyptian tomb honey
-  /honey.{0,35}(never\s*spoils|never\s*goes\s*bad|still\s*edible|egyptian\s*tombs?)/i,
-  /(bal.{0,30}(asla\s*bozulmaz|bozulmayan|hala\s*yenebilir)|antik\s*mısır.{0,30}bal)/i,
-  // 6. Eiffel Tower grows in summer
-  /eiffel\s*tower.{0,40}(grows?|taller|expand).{0,30}summer/i,
-  /eyfel\s*kulesi.{0,40}(yaz.{0,20}uzar|uzar.{0,20}yaz|santimetre\s*uzar)/i,
-  // 7. Bananas are berries / strawberries aren't berries / bananas are radioactive
-  /(strawberr(?:y|ies).{0,30}berr(?:y|ies).{0,35}banana|banana.{0,30}is\s*a\s*berry|banana.{0,35}radioactive)/i,
-  /(çilek.{0,30}meyve\s*değil.{0,35}muz|muz.{0,25}üzümsü|muz.{0,35}(radyoaktif|antimadde))/i,
-  // 8. Sharks older than trees
-  /sharks?.{0,35}older\s*than.{0,30}(trees|saturn)/i,
-  /köpekbalık(?:ları|lar)?.{0,35}ağaçlardan.{0,25}yaşlı/i,
-];
+export async function checkPostgresRowLimitGuard(pool) {
+  const maxDbRows = clampInt(process.env.MAX_DB_ROWS, MAX_DB_ROWS_DEFAULT, 100, 10_000_000);
+  const statRes = await pool.query(
+    `SELECT COALESCE(SUM(n_live_tup), 0)::BIGINT AS total_live_rows
+     FROM pg_stat_user_tables
+     WHERE schemaname = 'public'`
+  );
+  const totalLiveRows = Math.max(0, Number(statRes.rows[0]?.total_live_rows ?? 0));
+  const ratio = maxDbRows > 0 ? totalLiveRows / maxDbRows : 0;
 
-export function isBannedCliche(item) {
-  if (!item || typeof item !== 'object') return false;
-  const fieldsToScan = [
-    item.slug,
-    item.title_tr,
-    item.title_en,
-    item.summary_tr,
-    item.summary_en,
-    item.detail_tr,
-    item.detail_en,
-    item.tr?.title,
-    item.tr?.factText,
-    item.tr?.deepDiveDetail,
-    item.en?.title,
-    item.en?.factText,
-    item.en?.deepDiveDetail,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  if (ratio >= DB_ROW_GUARD_THRESHOLD) {
+    const stateRes = await pool.query(
+      `UPDATE scheduler_state
+       SET db_row_guard_paused = TRUE,
+           updated_at = NOW()
+       WHERE id = 1
+       RETURNING db_row_guard_notified_at`
+    );
+    const alreadyNotified = Boolean(stateRes.rows[0]?.db_row_guard_notified_at);
+    let alertSent = false;
+    const resendKey = String(process.env.RESEND_API_KEY || '').trim();
+    const toEmail = String(
+      process.env.CONTACT_RECEIVER_EMAIL || process.env.CONTACT_RECIPIENT_EMAIL || 'contact@scrolly.live'
+    ).trim();
+    const fromEmail = String(process.env.EMAIL_FROM || 'Scrolly <no-reply@scrolly.live>')
+      .trim()
+      .replace(/^["']|["']$/g, '');
 
-  return BANNED_CLICHE_PATTERNS.some((pattern) => pattern.test(fieldsToScan));
+    if (!alreadyNotified && resendKey && toEmail) {
+      const pct = (ratio * 100).toFixed(1);
+      try {
+        const res = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: fromEmail,
+            to: [toEmail],
+            subject: `[Scrolly Alert] Postgres Row Guard Paused (${pct}% of ${maxDbRows})`,
+            text: `Live rows: ${totalLiveRows} / ${maxDbRows} (${pct}%). Hourly generation paused.`,
+            html: `<p><strong>Scrolly Postgres Row Limit Safety Guard</strong> paused generation cleanly at <strong>${totalLiveRows} / ${maxDbRows} (${pct}%)</strong> live rows.</p>`,
+          }),
+          signal: AbortSignal.timeout(8000),
+        });
+        alertSent = res.ok;
+        if (alertSent) {
+          await pool.query(
+            `UPDATE scheduler_state SET db_row_guard_notified_at = NOW(), updated_at = NOW() WHERE id = 1 AND db_row_guard_notified_at IS NULL`
+          );
+        }
+      } catch (err) {
+        console.warn('[generateFacts] Resend row guard alert failed:', err instanceof Error ? err.message : err);
+      }
+    }
+
+    return { paused: true, totalLiveRows, maxDbRows, ratio, alertSent };
+  }
+
+  await pool.query(
+    `UPDATE scheduler_state
+     SET db_row_guard_paused = FALSE,
+         db_row_guard_notified_at = NULL,
+         updated_at = NOW()
+     WHERE id = 1 AND (db_row_guard_paused = TRUE OR db_row_guard_notified_at IS NOT NULL)`
+  );
+  return { paused: false, totalLiveRows, maxDbRows, ratio, alertSent: false };
 }
 
-function normalizeSlug(rawSlug, titleEn) {
-  const base = (rawSlug || titleEn || `fact-${Date.now()}`)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
-  return base || `scrolly-fact-${Date.now()}`;
+export async function selectLeastPopulatedCategories(pool, count) {
+  const safeCount = Math.max(0, Math.min(ALL_CATEGORIES.length, count));
+  if (safeCount === 0) return [];
+  const counts = new Map(ALL_CATEGORIES.map((c) => [c, 0]));
+  try {
+    const res = await pool.query(`SELECT category, COUNT(*)::INT AS count FROM facts GROUP BY category`);
+    for (const r of res.rows) {
+      if (VALID_CATEGORIES.has(r.category)) counts.set(r.category, Number(r.count ?? 0));
+    }
+  } catch {
+    // fallback to zero counts
+  }
+  const hourRotation = new Date().getUTCHours() % ALL_CATEGORIES.length;
+  const ranked = ALL_CATEGORIES.map((cat, idx) => ({
+    cat,
+    count: counts.get(cat) ?? 0,
+    tieOrder: (idx - hourRotation + ALL_CATEGORIES.length) % ALL_CATEGORIES.length,
+  }));
+  ranked.sort((a, b) => a.count - b.count || a.tieOrder - b.tieOrder);
+  return ranked.slice(0, safeCount).map((r) => r.cat);
 }
 
-function getGenerationToken() {
-  return String(
-    process.env.GEMINI_API_KEY || process.env.AI_API_KEY || process.env.OPENAI_API_KEY || ''
-  ).trim();
+export async function selectLeastPopulatedLanguagePairs(pool, count) {
+  const safeCount = Math.max(0, Math.min(8, count));
+  if (safeCount === 0) return [];
+
+  const catalog = [];
+  const seen = new Set();
+  for (const [nativeLang, targetLang] of PRIORITY_LANGUAGE_PAIRS) {
+    const key = `${nativeLang}->${targetLang}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      catalog.push({ nativeLang, targetLang });
+    }
+  }
+  for (const n of ENABLED_LANGS) {
+    for (const t of ENABLED_LANGS) {
+      if (n.code === t.code) continue;
+      const key = `${n.code}->${t.code}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        catalog.push({ nativeLang: n.code, targetLang: t.code });
+      }
+    }
+  }
+
+  const counts = new Map();
+  try {
+    const res = await pool.query(
+      `SELECT LOWER(COALESCE(native_lang, 'tr')) AS native_lang,
+              LOWER(COALESCE(target_lang, 'en')) AS target_lang,
+              COUNT(*)::INT AS count
+       FROM vocabulary_cards
+       GROUP BY 1, 2`
+    );
+    for (const r of res.rows) {
+      counts.set(`${r.native_lang}->${r.target_lang}`, Number(r.count ?? 0));
+    }
+  } catch {
+    // fallback to zero counts
+  }
+
+  const hourRotation = new Date().getUTCHours();
+  const ranked = catalog.map((pair, idx) => ({
+    ...pair,
+    count: counts.get(`${pair.nativeLang}->${pair.targetLang}`) ?? 0,
+    tieOrder: (idx + hourRotation) % catalog.length,
+  }));
+  ranked.sort((a, b) => a.count - b.count || a.tieOrder - b.tieOrder);
+
+  const cefrCycle = ['B1', 'B2', 'A2', 'C1'];
+  return ranked.slice(0, safeCount).map((p, idx) => ({
+    nativeLang: p.nativeLang,
+    targetLang: p.targetLang,
+    cefrLevel: cefrCycle[(hourRotation + idx) % cefrCycle.length],
+  }));
 }
 
 async function acquireCardGenerationLock(pool) {
@@ -989,163 +1525,42 @@ async function acquireCardGenerationLock(pool) {
          AND (
            is_generating_cards = FALSE
            OR card_lock_started_at IS NULL
-           OR card_lock_started_at <= NOW() - INTERVAL '20 minutes'
+           OR card_lock_started_at <= NOW() - INTERVAL '15 minutes'
          )
        RETURNING id`
     );
     return (res.rowCount ?? 0) > 0;
-  } catch (err) {
-    console.warn(
-      '[generateFacts] Card generation lock acquire failed (continuing unlocked):',
-      err instanceof Error ? err.message : err
-    );
-    return true;
-  }
-}
-
-async function releaseCardGenerationLock(pool) {
-  try {
-    await pool.query(
-      `UPDATE scheduler_state
-       SET is_generating_cards = FALSE,
-           card_lock_started_at = NULL,
-           updated_at = NOW()
-       WHERE id = 1`
-    );
-  } catch (err) {
-    console.warn(
-      '[generateFacts] Card generation lock release failed:',
-      err instanceof Error ? err.message : err
-    );
-  }
-}
-
-function isRootOrGenericUrl(urlStr) {
-  try {
-    const parsed = new URL(urlStr);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return true;
-    }
-    const cleanPath = parsed.pathname.replace(/\/+$/, '').toLowerCase();
-    if (
-      cleanPath === '' ||
-      cleanPath === '/en' ||
-      cleanPath === '/tr' ||
-      cleanPath === '/index.html' ||
-      cleanPath === '/index.php' ||
-      cleanPath === '/home' ||
-      cleanPath === '/home.html'
-    ) {
-      return true;
-    }
-    return false;
   } catch {
     return true;
   }
 }
 
-async function verifyPrimarySourceUrl(urlStr) {
-  if (isRootOrGenericUrl(urlStr)) {
-    return { ok: false, reason: 'root-or-invalid-url' };
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
-  const headers = {
-    'User-Agent': 'ScrollyFactVerifier/1.0 (+https://scrolly.live)',
-    Accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
-  };
-
+async function releaseCardGenerationLock(pool, markRun = false) {
   try {
-    let res = await fetch(urlStr, {
-      method: 'HEAD',
-      redirect: 'follow',
-      signal: controller.signal,
-      headers,
-    });
-    if (res.status === 405 || res.status === 403 || res.status === 501) {
-      res = await fetch(urlStr, {
-        method: 'GET',
-        redirect: 'follow',
-        signal: controller.signal,
-        headers,
-      });
-    }
-    // Accept 200–399 (redirects already followed). Reject 404/5xx/broken links.
-    if (res.status >= 200 && res.status < 400) {
-      const finalUrl = String(res.url || urlStr).trim();
-      if (isRootOrGenericUrl(finalUrl)) {
-        return { ok: false, reason: 'root-or-invalid-url-after-redirect', status: res.status, finalUrl };
-      }
-      return { ok: true, status: res.status, finalUrl };
-    }
-    return { ok: false, reason: `http-${res.status}`, status: res.status };
-  } catch (err) {
-    return {
-      ok: false,
-      reason: err instanceof Error ? err.message : 'network-error',
-    };
-  } finally {
-    clearTimeout(timer);
+    await pool.query(
+      `UPDATE scheduler_state
+       SET is_generating_cards = FALSE,
+           card_lock_started_at = NULL,
+           last_card_generation_at = CASE WHEN $1::boolean = TRUE THEN NOW() ELSE last_card_generation_at END,
+           updated_at = NOW()
+       WHERE id = 1`,
+      [markRun]
+    );
+  } catch {
+    // ignore release errors
   }
 }
 
-function extractGroundedWebUrls(candidate) {
-  const urls = [];
-  const meta = candidate?.groundingMetadata;
-  const chunks = Array.isArray(meta?.groundingChunks) ? meta.groundingChunks : [];
-  for (const chunk of chunks) {
-    const uri = chunk?.web?.uri || chunk?.web?.url;
-    if (typeof uri === 'string' && /^https?:\/\//i.test(uri.trim())) {
-      urls.push(uri.trim());
-    }
-  }
-  // Deduplicate while preserving order
-  return [...new Set(urls)];
-}
-
-function pickGroundedDeepLink(groundedUrls, preferredUrl = '') {
-  const preferred = String(preferredUrl || '').trim();
-  const candidates = [];
-  if (preferred) candidates.push(preferred);
-  for (const url of groundedUrls || []) {
-    if (!candidates.includes(url)) candidates.push(url);
-  }
-
-  for (const url of candidates) {
-    if (!/^https:\/\//i.test(url)) continue;
-    if (isRootOrGenericUrl(url)) continue;
-    return url;
-  }
-  return null;
-}
-
-function attachGroundedSourceUrl(fact, groundedUrls) {
-  if (!fact || typeof fact !== 'object') return fact;
-  const modelUrl = String(fact.source_url || '').trim();
-  const groundedPick = pickGroundedDeepLink(groundedUrls, modelUrl);
-  if (!groundedPick) {
-    return {
-      ...fact,
-      source_url: modelUrl,
-      _groundingAttached: false,
-      _groundingRejectedReason: 'no-deep-grounded-url',
-    };
-  }
-  return {
-    ...fact,
-    source_url: groundedPick,
-    _groundingAttached: groundedPick !== modelUrl || groundedUrls.includes(modelUrl),
-    _groundedFromSearch: groundedUrls.includes(groundedPick),
-  };
-}
+// =========================================================================
+// Validation, Prompting & Gemini Calls
+// =========================================================================
 
 async function validateGeneratedFact(item, existingSlugs, existingTitlesEn, options = {}) {
   const { skipUrlFetch = false } = options;
   if (!item || typeof item !== 'object') return null;
 
   const category = String(item.category || '').trim().toLowerCase();
-  if (!CATEGORIES.includes(category)) return null;
+  if (!VALID_CATEGORIES.has(category)) return null;
 
   const titleTr = String(item.title_tr || '').trim();
   const titleEn = String(item.title_en || '').trim();
@@ -1159,26 +1574,14 @@ async function validateGeneratedFact(item, existingSlugs, existingTitlesEn, opti
   const sourceUrl = String(item.source_url || '').trim();
 
   if (
-    !titleTr ||
-    !titleEn ||
-    !summaryTr ||
-    !summaryEn ||
-    !detailTr ||
-    !detailEn ||
-    !questionTr ||
-    !questionEn ||
-    !sourceName ||
-    !/^https:\/\/[^\s]+$/i.test(sourceUrl)
+    !titleTr || !titleEn || !summaryTr || !summaryEn ||
+    !detailTr || !detailEn || !questionTr || !questionEn ||
+    !sourceName || !/^https:\/\/[^\s]+$/i.test(sourceUrl)
   ) {
     return null;
   }
 
-  if (existingTitlesEn.has(titleEn.toLowerCase())) {
-    return null;
-  }
-
-  if (isBannedCliche(item)) {
-    console.warn(`[generateFacts] Rejected overused trivia cliché candidate: "${titleEn}"`);
+  if (existingTitlesEn.has(titleEn.toLowerCase()) || isBannedCliche(item)) {
     return null;
   }
 
@@ -1190,84 +1593,36 @@ async function validateGeneratedFact(item, existingSlugs, existingTitlesEn, opti
   const rawMin = Number(item.min_val);
   const rawMax = Number(item.max_val);
   const rawAnswer = Number(item.answer_val);
-  if (!Number.isFinite(rawMin) || !Number.isFinite(rawMax) || !Number.isFinite(rawAnswer)) {
-    return null;
-  }
-
+  if (!Number.isFinite(rawMin) || !Number.isFinite(rawMax) || !Number.isFinite(rawAnswer)) return null;
   const minVal = Math.min(rawMin, rawMax);
   const maxVal = rawMax <= minVal ? minVal + 10 : rawMax;
   const answerVal = Math.min(maxVal, Math.max(minVal, rawAnswer));
 
   const sketchTypeRaw = String(item.sketch_type || '').trim().toLowerCase();
-  if (!VALID_SKETCH_TYPES.has(sketchTypeRaw) && !SKETCH_ID_PATTERN.test(sketchTypeRaw)) {
-    console.warn(
-      `[generateFacts] Rejected candidate "${titleEn}" due to invalid sketch_type "${sketchTypeRaw}".`
-    );
-    return null;
-  }
+  const sketchType =
+    VALID_SKETCH_TYPES.has(sketchTypeRaw) || SKETCH_ID_PATTERN.test(sketchTypeRaw)
+      ? sketchTypeRaw
+      : 'atom';
 
-  // Ban homepage / root URLs; require a live deep article/research link (200–399).
-  if (isRootOrGenericUrl(sourceUrl)) {
-    console.warn(
-      `[generateFacts] Rejected candidate "${titleEn}" — homepage/root source_url banned: ${sourceUrl}`
-    );
-    return null;
-  }
-
+  if (isRootOrGenericUrl(sourceUrl)) return null;
   const sourceCheck = skipUrlFetch
-    ? { ok: true, reason: 'skipped-fetch', finalUrl: sourceUrl }
+    ? { ok: true, finalUrl: sourceUrl }
     : await verifyPrimarySourceUrl(sourceUrl);
-  if (!sourceCheck.ok) {
-    console.warn(
-      `[generateFacts] Rejected candidate "${titleEn}" due to unverified primary source URL (${sourceCheck.reason}): ${sourceUrl}`
-    );
-    return null;
-  }
+  if (!sourceCheck.ok) return null;
 
   const verifiedSourceUrl = String(sourceCheck.finalUrl || sourceUrl).trim();
-  if (isRootOrGenericUrl(verifiedSourceUrl)) {
-    console.warn(
-      `[generateFacts] Rejected candidate "${titleEn}" — final URL after redirect is homepage: ${verifiedSourceUrl}`
-    );
-    return null;
-  }
+  if (isRootOrGenericUrl(verifiedSourceUrl)) return null;
 
-  const BANNED_VISUAL_WORDS = new Set([
-    'meme',
-    'memes',
-    'reaction',
-    'reactions',
-    'funny',
-    'anime',
-    'text',
-    'quote',
-    'quotes',
-    'caption',
-    'lol',
-    'wtf',
-    'mrw',
-    'mfw',
-    'subtitles',
-  ]);
-  const visualTokens = String(item.visualQuery || item.visual_query || '')
-    .toLowerCase()
-    .replace(/[^\x20-\x7E]/g, ' ')
-    .replace(/[^a-z0-9\s-]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w && !BANNED_VISUAL_WORDS.has(w))
-    .slice(0, 3);
-  const fallbackTokens = titleEn
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 4 && !BANNED_VISUAL_WORDS.has(w))
-    .slice(0, 3);
-  const visualQuery =
-    visualTokens.length >= 2
-      ? visualTokens.join(' ')
-      : fallbackTokens.length >= 2
-        ? fallbackTokens.join(' ')
-        : 'science discovery animation';
+  const rawVisuals = item.visualIntentQueries && typeof item.visualIntentQueries === 'object'
+    ? item.visualIntentQueries
+    : {};
+  const visualIntentQueries = buildVisualIntentQueriesMjs({
+    visualQuery: rawVisuals.cinematicQuery || item.visualQuery || item.visual_query || '',
+    gifQuery: rawVisuals.actionQuery || '',
+    titleEn,
+    summaryEn,
+    category,
+  });
 
   const normalizeQuizObj = (qObj, fallbackExplanation) => {
     if (
@@ -1279,15 +1634,12 @@ async function validateGeneratedFact(item, existingSlugs, existingTitlesEn, opti
       qObj.options.length === 3 &&
       (qObj.correctIndex === 0 || qObj.correctIndex === 1 || qObj.correctIndex === 2)
     ) {
-      const options = qObj.options.map((o) => String(o).trim());
-      const uniqueCount = new Set(options.map((o) => o.toLowerCase())).size;
-      const allPureNumbers = options.every((o) => /^[\d.,%+\-\s]+$/.test(o));
-      if (uniqueCount !== 3 || options.some((o) => !o) || allPureNumbers) {
-        return null;
-      }
+      const opts = qObj.options.map((o) => String(o).trim());
+      if (new Set(opts.map((o) => o.toLowerCase())).size !== 3 || opts.some((o) => !o)) return null;
+      if (opts.every((o) => /^[\d.,%+\-\s]+$/.test(o))) return null;
       return {
         question: qObj.question.trim(),
-        options,
+        options: opts,
         correctIndex: qObj.correctIndex,
         explanation: String(qObj.explanation || '').trim() || fallbackExplanation,
       };
@@ -1311,257 +1663,156 @@ async function validateGeneratedFact(item, existingSlugs, existingTitlesEn, opti
     min_val: minVal,
     max_val: maxVal,
     answer_val: answerVal,
-    sketch_type: sketchTypeRaw,
-    visual_query: visualQuery,
+    sketch_type: sketchType,
+    visual_query: visualIntentQueries.cinematicQuery,
+    visual_intent_queries: visualIntentQueries,
     quiz_tr: normalizeQuizObj(item.quiz_tr, detailTr),
     quiz_en: normalizeQuizObj(item.quiz_en, detailEn),
     source_name: sourceName,
     source_url: verifiedSourceUrl,
+    verification_status: 'verified',
   };
 }
 
-function buildPrompts(existingTitlesEn, topEngaged, batchOptions = {}) {
-  const factsCount = Math.max(1, Number(batchOptions.factsCount) || 5);
-  const vocabCount = Math.max(0, Number.isFinite(Number(batchOptions.vocabCount)) ? Number(batchOptions.vocabCount) : 2);
-  const targetCategories =
-    Array.isArray(batchOptions.targetCategories) && batchOptions.targetCategories.length > 0
-      ? batchOptions.targetCategories
-      : CATEGORIES;
-  const recentTitlesSample = Array.from(existingTitlesEn).slice(-120);
-  const existingVocabSample = Array.from(batchOptions.existingVocabWords || []).slice(-120);
-  const engagementContext =
-    topEngaged.length > 0
-      ? topEngaged
-          .map(
-            (r, idx) =>
-              `${idx + 1}. [${r.category}] "${r.title_en}" (likes=${r.likes_count}, avg_dwell_sec=${r.avg_dwell_sec}, detail_opens=${r.detail_opens})`
-          )
-          .join('\n')
-      : 'No prior telemetry events yet—aim for crisp, astonishing, verified scientific hooks.';
-
-  const systemPrompt = `You are the chief scientific editor for Scrolly (scrolly.live), a bilingual (Turkish & English) micro-learning discovery feed.
-Generate strictly valid JSON matching the exact schema requested. Every fact MUST be scientifically true, verifiable, fascinating, and cite a REAL, permanent, deep primary source URL starting with https:// taken from Google Search grounding results when available (specific NASA/ESA/NOAA article URL, NIH/PubMed paper, Nature/Science DOI, Smithsonian/UNESCO/Guinness specific entry page, or university press release — NEVER invent URLs and NEVER use a root homepage like https://www.nasa.gov/ or https://www.nature.com/).
-
-STRICT ANTI-CLICHÉ BAN LIST — NEVER generate or paraphrase these overused internet trivia tropes:
-1. A teaspoon of neutron star weighing billions of tons
-2. Diamond rain on Neptune or Uranus
-3. Flamingos being born grey/white
-4. Octopuses having 3 hearts
-5. Honey never spoiling / 3,000-year-old edible honey from Egyptian tombs
-6. The Eiffel Tower growing taller in summer due to thermal expansion
-7. Bananas being botanical berries / strawberries not being berries / bananas being radioactive
-8. Sharks being older than trees or Saturn's rings
-
-Instead, write fresh, counter-intuitive, peer-reviewed scientific mechanisms and little-known empirical discoveries.`;
-
-  const vocabBlock =
-    vocabCount > 0
-      ? `
-
-ALSO include a second key \`"vocabulary"\` with exactly ${vocabCount} brand-new B1–C2 English vocabulary learning card${vocabCount === 1 ? '' : 's'} (no duplicates of common A1 words or these existing words: ${existingVocabSample.join(', ') || 'none'}). Each vocabulary item MUST have:
-- "word": English lemma (lowercase unless proper noun)
-- "phonetic": real IPA in slashes (e.g. "/rɪˈzɪl.i.ənt/") — NEVER fake placeholders
-- "partOfSpeech": one of "isim" | "sıfat" | "fiil" | "zarf" | "edat"
-- "cefrLevel": one of "B1" | "B2" | "C1" | "C2" | "B2/C1"
-- "synonyms": array of 2 concise accurate English synonyms (e.g. ["adaptable", "tough"])
-- "meaningTr": concise Turkish meaning
-- "definitionEn": one clear English definition sentence
-- "exampleEn": natural English example sentence that CONTAINS the word
-- "exampleTr": Turkish translation of that example
-- "quizOptions": array of exactly 3 Turkish meaning options
-- "correctIndex": 0 | 1 | 2 matching the correct Turkish meaning in quizOptions
-- "gifQuery" (mediaQuery): a 2–4 word concrete cinematic scene, NEVER the bare word (elusive -> "misty forest shadow", not "elusive"). English only, no meme/reaction/anime words`
-      : `\n\nInclude \`"vocabulary": []\` (0 vocabulary items in this batch).`;
-
-  const userPrompt = `Create exactly ${factsCount} brand-new bilingual (TR & EN) micro-fact card${factsCount === 1 ? '' : 's'} distributed across ALL 7 categories in balanced rotation (${targetCategories.join(', ')} — cover every listed category before repeating any).
-
-Top-performing cards based on real user engagement (use their pacing/wonder style as inspiration, but choose fresh topics — zero clichés from the ban list):
-${engagementContext}
-
-Forbidden existing topics (DO NOT duplicate or paraphrase these titles):
-${recentTitlesSample.join(' | ')}
-
-Available visual sketch themes for \`sketch_type\` (you MUST pick one exact value from this list):
-${SKETCH_TYPES.join(', ')}
-
-Return a JSON object with a key \`"facts"\` containing an array of exactly ${factsCount} items, each with EXACTLY these keys:
-- "slug": lowercase ASCII kebab-case slug derived from English title (e.g. "europas-subsurface-ocean")
-- "category": one of "space" | "nature" | "human_body" | "history" | "science" | "records" | "statistics"
-- "visual_query": strictly 2-3 concrete English words depicting the real physical/natural/historical/statistical subject for GIF & media lookup (e.g. "swift bird sky", "colorful space nebula", "probability dice roll") — NEVER a full sentence and NEVER meme/reaction/funny/anime/text/quote words
-- "title_tr": punchy Turkish headline (max 90 chars)
-- "title_en": punchy English headline (max 90 chars)
-- "summary_tr": 1-2 engaging Turkish sentences explaining the hook (max 220 chars)
-- "summary_en": 1-2 engaging English sentences explaining the hook (max 220 chars)
-- "detail_tr": deeper Turkish scientific/historical mechanism (2-3 sentences, max 420 chars)
-- "detail_en": deeper English scientific/historical mechanism (2-3 sentences, max 420 chars)
-- "question_tr": interactive numerical estimation prompt in Turkish ending in "?"
-- "question_en": interactive numerical estimation prompt in English ending in "?"
-- "unit_tr": short Turkish unit string (e.g. "km", "°C", "yıl", "%", "m", or "")
-- "unit_en": short English unit string (e.g. "km", "°C", "years", "%", "m", or "")
-- "min_val": realistic minimum slider integer/number strictly less than max_val
-- "max_val": realistic maximum slider integer/number strictly greater than min_val
-- "answer_val": exact verified numerical answer between min_val and max_val
-- "quiz_tr": { "question": fascinating conceptual WHY/HOW/MECHANISM question in Turkish (NEVER a +/-30% number-guessing clone of the slider!), "options": [3 short distinct conceptual strings, never plain numbers], "correctIndex": 0|1|2 (vary evenly across 0, 1, 2 across items!), "explanation": "concise TR scientific takeaway" }
-- "quiz_en": { "question": fascinating conceptual WHY/HOW/MECHANISM question in English (NEVER a +/-30% number-guessing clone!), "options": [3 short distinct conceptual strings, never plain numbers], "correctIndex": 0|1|2 (vary evenly across 0, 1, 2 across items!), "explanation": "concise EN scientific takeaway" }
-- "sketch_type": exact matching value from the \`sketch_type\` list above
-- "source_name": authoritative institution or journal name
-- "source_url": real, live deep https:// article/DOI verification URL (never a root domain homepage)${vocabBlock}`;
-
-  return { systemPrompt, userPrompt };
-}
-
-function slugifyVocabWord(word) {
-  return String(word || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-}
-
-const VALID_CEFR_LEVELS = new Set(['A2', 'B1', 'B2', 'C1', 'C2', 'B1/B2', 'B2/C1']);
-
-function validateVocabularyCard(raw, existingWords) {
+function validateVocabularyCard(raw, existingWords, pairMeta = { nativeLang: 'tr', targetLang: 'en' }) {
   if (!raw || typeof raw !== 'object') return null;
   const word = String(raw.word || '').trim();
   const phonetic = String(raw.phonetic || '').trim();
   const partOfSpeech = String(raw.partOfSpeech || '').trim();
-  const meaningTr = String(raw.meaningTr || '').trim();
-  const definitionEn = String(raw.definitionEn || '').trim();
-  const exampleEn = String(raw.exampleEn || '').trim();
-  const exampleTr = String(raw.exampleTr || '').trim();
+  const meaningTr = String(raw.meaningTr || raw.meaningNative || '').trim();
+  const definitionEn = String(raw.definitionEn || raw.definitionTarget || '').trim();
+  const exampleEn = String(raw.exampleEn || raw.exampleTarget || '').trim();
+  const exampleTr = String(raw.exampleTr || raw.exampleNative || '').trim();
   const quizOptions = Array.isArray(raw.quizOptions)
-    ? raw.quizOptions.map((o) => String(o || '').trim()).filter(Boolean).slice(0, 3)
+    ? raw.quizOptions.map((o) => String(o || '').trim()).filter(Boolean).slice(0, 4)
     : [];
   const correctIndex = Number(raw.correctIndex);
 
-  if (!word || word.length < 3) return null;
-  if (existingWords.has(word.toLowerCase())) return null;
-  if (!phonetic.startsWith('/') || !phonetic.endsWith('/') || phonetic.includes('…') || phonetic.includes('mart')) {
-    return null;
-  }
+  if (!word || word.length < 2 || existingWords.has(word.toLowerCase())) return null;
+  if (!phonetic.startsWith('/') || !phonetic.endsWith('/') || phonetic.includes('…')) return null;
+
+  const targetLang = String(raw.targetLang || pairMeta.targetLang || 'en').trim().toLowerCase();
+  const nativeLang = String(raw.nativeLang || pairMeta.nativeLang || 'tr').trim().toLowerCase();
+  const targetInfo = ENABLED_LANG_MAP.get(targetLang);
+  const romanization = typeof raw.romanization === 'string' ? raw.romanization.trim() : '';
+  if (targetInfo?.needsRomanization && !romanization) return null;
+
   if (!['isim', 'sıfat', 'fiil', 'zarf', 'edat'].includes(partOfSpeech)) return null;
   if (!meaningTr || !definitionEn || !exampleEn || !exampleTr) return null;
-  const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  if (!new RegExp(`\\b${escapedWord}\\b`, 'i').test(exampleEn)) {
+  if ((quizOptions.length !== 3 && quizOptions.length !== 4) || new Set(quizOptions.map((o) => o.toLowerCase())).size !== quizOptions.length) {
     return null;
   }
-  if (quizOptions.length !== 3) return null;
-  if (![0, 1, 2].includes(correctIndex)) return null;
+  if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= quizOptions.length) {
+    return null;
+  }
 
-  const rawCefr = String(raw.cefrLevel || '').trim().toUpperCase();
-  const cefrLevel = VALID_CEFR_LEVELS.has(rawCefr) ? rawCefr : 'B2';
+  const rawCefr = String(raw.cefrLevel || 'B2').trim().toUpperCase();
+  const cefrLevel = /^(A1|A2|B1|B2|C1|C2|B1\/B2|B2\/C1)$/.test(rawCefr) ? rawCefr : 'B2';
 
-  const seenSynonyms = new Set([word.toLowerCase()]);
+  const seenSyns = new Set([word.toLowerCase()]);
   const synonyms = [];
   if (Array.isArray(raw.synonyms)) {
-    for (const entry of raw.synonyms) {
-      const cleaned = String(entry || '')
-        .replace(/[^a-zA-Z\s-]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .toLowerCase();
-      if (cleaned.length >= 2 && !seenSynonyms.has(cleaned)) {
-        seenSynonyms.add(cleaned);
+    for (const s of raw.synonyms) {
+      const cleaned = String(s || '').trim().slice(0, 40);
+      if (cleaned && !seenSyns.has(cleaned.toLowerCase())) {
+        seenSyns.add(cleaned.toLowerCase());
         synonyms.push(cleaned);
         if (synonyms.length >= 3) break;
       }
     }
   }
 
-  const gifQuery = buildVocabularyGifQuery({
-    gifQuery: raw.gifQuery || '',
-    word,
-    exampleEn,
-    definitionEn,
+  const examTags = Array.isArray(raw.examTags) && raw.examTags.length > 0
+    ? raw.examTags.map((t) => String(t || '').trim()).filter(Boolean).slice(0, 4)
+    : (targetInfo?.examTags || ['B1', 'B2']).slice(0, 2);
+
+  const rawVisuals = raw.visualIntentQueries && typeof raw.visualIntentQueries === 'object'
+    ? raw.visualIntentQueries
+    : {};
+  const visualIntentQueries = buildVisualIntentQueriesMjs({
+    gifQuery: rawVisuals.actionQuery || raw.gifQuery || '',
+    visualQuery: rawVisuals.cinematicQuery || '',
+    summaryEn: definitionEn,
+    word: targetLang === 'en' ? word : '',
   });
-  const rawGifUrl = String(raw.gifUrl || '').trim();
-  const gifUrl =
-    rawGifUrl.startsWith('https://') && !DISALLOWED_VIDEO_EXT_PATTERN.test(rawGifUrl)
-      ? rawGifUrl
-      : '';
+
+  const slugWord = word
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 36) || 'word';
 
   return {
-    id: `vocab-gen-${slugifyVocabWord(word)}-${Date.now().toString(36)}`,
+    id: `vocab-${targetLang}-${nativeLang}-${slugWord}-${Date.now().toString(36).slice(-5)}`,
     category: 'vocabulary',
     word,
     phonetic,
     partOfSpeech,
     cefrLevel,
     synonyms,
+    targetLang,
+    nativeLang,
+    romanization: romanization || null,
+    examTags,
+    nuanceNative: String(raw.nuanceNative || meaningTr).trim(),
     meaningTr,
     definitionEn,
     exampleEn,
     exampleTr,
-    quizOptions: /** @type {[string, string, string]} */ ([quizOptions[0], quizOptions[1], quizOptions[2]]),
-    correctIndex: /** @type {0|1|2} */ (correctIndex),
-    gifQuery,
-    ...(gifUrl ? { gifUrl } : {}),
+    quizOptions,
+    correctIndex,
+    gifQuery: visualIntentQueries.actionQuery,
+    visualIntentQueries,
+    gifUrl: String(raw.gifUrl || '').startsWith('https://') ? raw.gifUrl : '',
   };
 }
 
-async function appendGeneratedVocabulary(cards) {
-  if (!cards.length) return 0;
-  const target = path.join(ROOT_DIR, 'data', 'vocabularyGenerated.json');
-  let existing = [];
-  try {
-    const raw = await fs.readFile(target, 'utf8');
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) existing = parsed;
-  } catch {
-    existing = [];
-  }
-  const seen = new Set(
-    existing
-      .map((item) => String(item?.word || '').toLowerCase())
-      .filter(Boolean)
-  );
-  let added = 0;
-  for (const card of cards) {
-    const key = card.word.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    existing.push(card);
-    added += 1;
-  }
-  await fs.writeFile(target, `${JSON.stringify(existing, null, 2)}\n`, 'utf8');
-  return added;
-}
+function buildPrompts(existingTitlesEn, topEngaged, batchOptions = {}) {
+  const factsCount = Math.max(0, Number(batchOptions.factsCount ?? 1));
+  const vocabCount = Math.max(0, Number(batchOptions.vocabCount ?? 2));
+  const targetCategories =
+    Array.isArray(batchOptions.targetCategories) && batchOptions.targetCategories.length > 0
+      ? batchOptions.targetCategories
+      : ['science'];
+  const targetPairs = Array.isArray(batchOptions.targetPairs) ? batchOptions.targetPairs : [];
+  const recentTitlesSample = Array.from(existingTitlesEn).slice(-80);
+  const existingVocabSample = Array.from(batchOptions.existingVocabWords || []).slice(-80);
 
-function sleep(ms) {
-  if (!ms || ms <= 0 || process.env.SCROLLY_NO_RETRY_DELAY === '1') {
-    return Promise.resolve();
-  }
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+  const systemPrompt = `You are the chief scientific & linguistic editor for Scrolly (scrolly.live).
+Generate strictly valid JSON matching the exact schema requested.
+Every fact MUST be verifiable and cite a REAL deep primary https:// URL (NEVER a root homepage).
+STRICT ANTI-CLICHÉ BAN LIST: neutron star teaspoon, Neptune/Uranus diamond rain, grey flamingos, octopus 3 hearts, Egyptian tomb honey, Eiffel Tower summer growth, banana berries/radioactivity, sharks older than trees.`;
 
-function stripJsonCodeFences(rawText) {
-  return String(rawText || '')
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim();
+  const vocabBlock =
+    vocabCount > 0
+      ? `\n\nInclude "vocabulary" array with ${vocabCount} card(s) for these exact language pairs: ${JSON.stringify(targetPairs)}.
+Existing words to avoid: ${existingVocabSample.join(', ') || 'none'}.
+Each vocabulary item MUST have:
+- "targetLang", "nativeLang", "cefrLevel", "word", "phonetic" (IPA in /.../), "romanization" (required if ja/ko/ar/ru/zh, else null), "partOfSpeech" ("isim"|"sıfat"|"fiil"|"zarf"|"edat"), "synonyms" (array of 2), "examTags" (array of 1-3), "nuanceNative" (1 line in nativeLang), "meaningTr" (meaning in nativeLang), "definitionEn" (definition in targetLang), "exampleEn" (sentence in targetLang containing word), "exampleTr" (translation in nativeLang), "quizOptions" (3-4 options in nativeLang), "correctIndex" (0-based), "visualIntentQueries": { "emotionQuery", "actionQuery", "cinematicQuery" } (concrete English words only).`
+      : `\n\nInclude "vocabulary": [].`;
+
+  const factsBlock =
+    factsCount > 0
+      ? `Create ${factsCount} bilingual (TR & EN) micro-fact card(s) for categories: ${targetCategories.join(', ')}.
+Avoid existing titles: ${recentTitlesSample.join(' | ') || 'none'}.
+Return "facts" array where each item has: slug, category, title_tr, title_en, summary_tr, summary_en, detail_tr, detail_en, question_tr, question_en, unit_tr, unit_en, min_val, max_val, answer_val, sketch_type, visual_query, visualIntentQueries: { emotionQuery, actionQuery, cinematicQuery }, quiz_tr, quiz_en, source_name, source_url (deep https:// URL).`
+      : `Include "facts": [].`;
+
+  const userPrompt = `${factsBlock}${vocabBlock}`;
+  return { systemPrompt, userPrompt };
 }
 
 function extractJsonCandidate(rawText) {
   const input = String(rawText || '').trim();
   if (!input) return null;
-
-  const stripped = stripJsonCodeFences(input);
+  const stripped = input.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
   try {
     return JSON.parse(stripped);
   } catch {
-    // Fall through to scan fenced blocks or embedded object boundaries
+    // fallback scan
   }
-
-  const fenceRegex = /```(?:json)?\s*([\s\S]*?)\s*```/gi;
-  let match;
-  while ((match = fenceRegex.exec(input)) !== null) {
-    try {
-      return JSON.parse(match[1].trim());
-    } catch {
-      // Keep scanning other fenced blocks
-    }
-  }
-
   const firstBrace = input.indexOf('{');
   const lastBrace = input.lastIndexOf('}');
   if (firstBrace !== -1 && lastBrace > firstBrace) {
@@ -1571,237 +1822,59 @@ function extractJsonCandidate(rawText) {
       return null;
     }
   }
-
   return null;
 }
 
-function ensureQuizTriplet(quizObj, fallbackQuestion, correctAnswerText, altOne, altTwo, fallbackExplanation) {
-  if (
-    quizObj &&
-    typeof quizObj === 'object' &&
-    typeof quizObj.question === 'string' &&
-    Array.isArray(quizObj.options) &&
-    quizObj.options.length === 3 &&
-    [0, 1, 2].includes(quizObj.correctIndex)
-  ) {
-    return quizObj;
-  }
-  return {
-    question: fallbackQuestion,
-    options: [correctAnswerText, altOne, altTwo],
-    correctIndex: 0,
-    explanation: fallbackExplanation,
-  };
-}
-
-function toFactCardSchema(clean, idx = 0) {
-  const meta = CATEGORY_VISUAL_DEFAULTS[clean.category] ?? CATEGORY_VISUAL_DEFAULTS.science;
-  const createdMs = Date.now() + idx;
-  const slugPart = String(clean.slug || `fact-${createdMs}`).slice(0, 44);
-  const id = `gen-${slugPart}`;
-  const isIntScale =
-    Number.isInteger(clean.min_val) &&
-    Number.isInteger(clean.max_val) &&
-    Number.isInteger(clean.answer_val);
-
-  const buildGuess = (prompt, unit) => ({
-    type: 'slider',
-    prompt,
-    min: clean.min_val,
-    max: clean.max_val,
-    step: isIntScale ? 1 : 0.1,
-    unit: unit || '',
-    correctValue: clean.answer_val,
-  });
-
-  return {
-    id,
-    slug: clean.slug,
-    category: clean.category,
-    accentColor: meta.accentColor,
-    iconName: meta.iconName,
-    emoji: meta.emoji,
-    sketchType: clean.sketch_type,
-    visualQuery: clean.visual_query,
-    gifQuery:
-      clean.gif_query ||
-      buildGifSearchQuery({
-        visualQuery: clean.visual_query,
-        titleEn: clean.title_en,
-        category: clean.category,
-      }),
-    ...(clean.gif_url ? { gifUrl: clean.gif_url } : {}),
-    readingTimeSec: 18,
-    sourceName: clean.source_name,
-    sourceUrl: clean.source_url,
-    createdAt: new Date(createdMs).toISOString(),
-    tr: {
-      slug: clean.slug,
-      title: clean.title_tr,
-      factText: clean.summary_tr,
-      deepDiveDetail: clean.detail_tr,
-      sourceHint: clean.source_name,
-      sourceName: clean.source_name,
-      sourceUrl: clean.source_url,
-      quiz: ensureQuizTriplet(
-        clean.quiz_tr,
-        clean.question_tr,
-        clean.title_tr,
-        clean.summary_tr,
-        clean.source_name,
-        clean.detail_tr
-      ),
-      guessChallenge: buildGuess(clean.question_tr, clean.unit_tr),
-    },
-    en: {
-      slug: clean.slug,
-      title: clean.title_en,
-      factText: clean.summary_en,
-      deepDiveDetail: clean.detail_en,
-      sourceHint: clean.source_name,
-      sourceName: clean.source_name,
-      sourceUrl: clean.source_url,
-      quiz: ensureQuizTriplet(
-        clean.quiz_en,
-        clean.question_en,
-        clean.title_en,
-        clean.summary_en,
-        clean.source_name,
-        clean.detail_en
-      ),
-      guessChallenge: buildGuess(clean.question_en, clean.unit_en),
-    },
-  };
-}
-
-async function loadExistingGeneratedFacts() {
-  const target = path.join(ROOT_DIR, 'data', 'factsGenerated.json');
-  try {
-    const raw = await fs.readFile(target, 'utf8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-async function appendGeneratedFacts(cleanFacts, seedSlugs = new Set(), seedIds = new Set()) {
-  if (!cleanFacts.length) return 0;
-  const target = path.join(ROOT_DIR, 'data', 'factsGenerated.json');
-  const existing = await loadExistingGeneratedFacts();
-
-  const seenSlugs = new Set(seedSlugs);
-  const seenIds = new Set(seedIds);
-  for (const item of existing) {
-    if (item?.id) seenIds.add(String(item.id));
-    for (const candidateSlug of [item?.slug, item?.tr?.slug, item?.en?.slug]) {
-      if (candidateSlug) seenSlugs.add(String(candidateSlug));
+function extractGroundedWebUrls(candidate) {
+  const chunks = Array.isArray(candidate?.groundingMetadata?.groundingChunks)
+    ? candidate.groundingMetadata.groundingChunks
+    : [];
+  const urls = [];
+  for (const c of chunks) {
+    const uri = c?.web?.uri || c?.web?.url;
+    if (typeof uri === 'string' && /^https:\/\//i.test(uri.trim()) && !isRootOrGenericUrl(uri.trim())) {
+      if (!urls.includes(uri.trim())) urls.push(uri.trim());
     }
   }
-
-  let added = 0;
-  for (let i = 0; i < cleanFacts.length; i += 1) {
-    const card = toFactCardSchema(cleanFacts[i], i);
-    if (seenSlugs.has(card.slug) || seenIds.has(card.id)) {
-      continue;
-    }
-    seenSlugs.add(card.slug);
-    seenIds.add(card.id);
-    existing.push(card);
-    added += 1;
-  }
-
-  await fs.writeFile(target, `${JSON.stringify(existing, null, 2)}\n`, 'utf8');
-  return added;
+  return urls;
 }
 
-async function requestNativeGemini({ modelName, token, systemPrompt, userPrompt }) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(token)}`;
-  const buildBody = ({ includeThinkingLevel, includeGoogleSearch, jsonMime }) => {
-    const generationConfig = {
-      temperature: 0.7,
-      maxOutputTokens: 32768,
-    };
-    if (jsonMime) {
-      generationConfig.responseMimeType = 'application/json';
-    }
-    if (includeThinkingLevel) {
-      // Prefer thinkingLevel (not legacy thinkingBudget) for Gemini 3.x.
-      // Keep medium/low — high thinking burns the HTTP timeout on multi-card batches.
-      generationConfig.thinkingConfig = { thinkingLevel: GEMINI_THINKING_LEVEL };
-    }
+async function requestNativeGemini({ modelName, token, systemPrompt, userPrompt, useSearch }) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
+  const postOnce = async (withSearch, withJsonMime) => {
+    const generationConfig = { temperature: 0.65, maxOutputTokens: 16384 };
+    if (withJsonMime) generationConfig.responseMimeType = 'application/json';
     const body = {
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
       generationConfig,
     };
-    if (includeGoogleSearch) {
-      // Grounding with Google Search — source URLs must come from groundingMetadata.
-      body.tools = [{ google_search: {} }];
-    }
-    return body;
-  };
-
-  const postOnce = async (opts) => {
+    if (withSearch) body.tools = [{ google_search: {} }];
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
+        'x-goog-api-key': token,
       },
       signal: AbortSignal.timeout(GEMINI_FETCH_TIMEOUT_MS),
-      body: JSON.stringify(buildBody(opts)),
+      body: JSON.stringify(body),
     });
     const rawText = (await response.text()).trim();
     return { response, rawText };
   };
 
-  console.log(
-    `[generateFacts] Gemini request start model=${modelName} googleSearch=true thinkingLevel=${GEMINI_THINKING_LEVEL} timeoutMs=${GEMINI_FETCH_TIMEOUT_MS} jsonMime=false`
-  );
-
-  // Primary path: googleSearch grounding + thinkingLevel medium (no legacy thinkingBudget).
-  let { response, rawText } = await postOnce({
-    includeThinkingLevel: true,
-    includeGoogleSearch: true,
-    jsonMime: false,
-  });
-
-  // Tool / schema rejections → retry without search but keep thinking + JSON mime.
-  if (
-    !response.ok &&
-    /google_search|googleSearch|tools|Tool/i.test(rawText)
-  ) {
-    console.warn(
-      `[generateFacts] Gemini google_search rejected (HTTP ${response.status}); retrying JSON-only mode with thinkingLevel=${GEMINI_THINKING_LEVEL}`
-    );
-    ({ response, rawText } = await postOnce({
-      includeThinkingLevel: true,
-      includeGoogleSearch: false,
-      jsonMime: true,
-    }));
-  } else if (
-    response.status === 400 &&
-    /thinkingLevel|thinking_config|thinkingConfig|thinkingBudget/i.test(rawText)
-  ) {
-    console.warn(
-      `[generateFacts] thinkingLevel rejected (HTTP ${response.status}); retrying googleSearch without thinkingConfig`
-    );
-    ({ response, rawText } = await postOnce({
-      includeThinkingLevel: false,
-      includeGoogleSearch: true,
-      jsonMime: false,
-    }));
+  let { response, rawText } = await postOnce(Boolean(useSearch), !useSearch);
+  if (!response.ok && useSearch && /google_search|tools|Tool/i.test(rawText)) {
+    ({ response, rawText } = await postOnce(false, true));
   }
 
-  // If grounded text didn't parse as JSON, one JSON-mime retry (still with search when possible).
   let data;
   try {
     data = rawText ? JSON.parse(rawText) : null;
   } catch {
     data = null;
   }
-
   let candidate = data?.candidates?.[0];
   let contentText = (candidate?.content?.parts || [])
     .filter((p) => !p.thought && typeof p.text === 'string')
@@ -1811,14 +1884,7 @@ async function requestNativeGemini({ modelName, token, systemPrompt, userPrompt 
   let parsedPayload = extractJsonCandidate(contentText);
 
   if (response.ok && !parsedPayload) {
-    console.warn(
-      `[generateFacts] Gemini response JSON parse miss; retrying with responseMimeType=json + thinkingLevel=${GEMINI_THINKING_LEVEL} (model=${modelName})`
-    );
-    ({ response, rawText } = await postOnce({
-      includeThinkingLevel: true,
-      includeGoogleSearch: true,
-      jsonMime: true,
-    }));
+    ({ response, rawText } = await postOnce(false, true));
     try {
       data = rawText ? JSON.parse(rawText) : null;
     } catch {
@@ -1833,37 +1899,12 @@ async function requestNativeGemini({ modelName, token, systemPrompt, userPrompt 
     parsedPayload = extractJsonCandidate(contentText);
   }
 
-  const finishReason = candidate?.finishReason || data?.error?.status || 'unknown';
-  const usageMetadata = data?.usageMetadata || null;
-  const groundedUrls = extractGroundedWebUrls(candidate);
-
-  console.log(
-    `[generateFacts] Gemini response model=${modelName} http=${response.status} ok=${response.ok} finishReason=${finishReason} groundedUrls=${groundedUrls.length} parsedFacts=${Array.isArray(parsedPayload?.facts) ? parsedPayload.facts.length : 0}`
-  );
-  if (!response.ok) {
-    console.error(
-      `[generateFacts] Gemini error body snippet: ${rawText.slice(0, 400)}`
-    );
-  }
-  if (groundedUrls.length > 0) {
-    console.log(
-      `[generateFacts] Grounding sample URLs: ${groundedUrls.slice(0, 5).join(' | ')}`
-    );
-  } else if (response.ok) {
-    console.warn(
-      '[generateFacts] No groundingMetadata URLs returned — deep-link validator will reject homepage/guessed sources'
-    );
-  }
-
   return {
     ok: response.ok,
     status: response.status,
-    finishReason,
-    usageMetadata,
     rawText,
-    contentText,
     parsedPayload,
-    groundedUrls,
+    groundedUrls: extractGroundedWebUrls(candidate),
   };
 }
 
@@ -1875,260 +1916,215 @@ async function requestOpenAICompat({ endpoint, modelName, token, systemPrompt, u
       Accept: 'application/json',
       'Content-Type': 'application/json',
     },
-    signal: AbortSignal.timeout(60000),
+    signal: AbortSignal.timeout(GEMINI_FETCH_TIMEOUT_MS),
     body: JSON.stringify({
       model: modelName,
       response_format: { type: 'json_object' },
-      temperature: 0.7,
-      max_tokens: 32768,
-      reasoning_effort: 'low',
+      temperature: 0.65,
+      max_tokens: 16384,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
       ],
     }),
   });
-
   const rawText = (await response.text()).trim();
-  let data;
-  try {
-    data = rawText ? JSON.parse(rawText) : null;
-  } catch {
-    data = null;
-  }
-
-  const choice = data?.choices?.[0];
-  const finishReason = choice?.finish_reason || data?.error?.code || 'unknown';
-  const usageMetadata = data?.usage || null;
-  const contentText = String(choice?.message?.content || '').trim();
-  const reasoningText = String(choice?.message?.reasoning_content || '').trim();
-
-  let parsedPayload = contentText ? extractJsonCandidate(contentText) : null;
-  if (!parsedPayload && reasoningText) {
-    parsedPayload = extractJsonCandidate(reasoningText);
-  }
-
+  const data = rawText ? JSON.parse(rawText) : null;
+  const contentText = String(data?.choices?.[0]?.message?.content || '').trim();
   return {
     ok: response.ok,
     status: response.status,
-    finishReason,
-    usageMetadata,
     rawText,
-    contentText: contentText || reasoningText,
-    parsedPayload,
+    parsedPayload: extractJsonCandidate(contentText),
     groundedUrls: [],
   };
 }
 
 async function fetchGeneratedFactsFromModel(existingTitlesEn, topEngaged, batchOptions = {}) {
   const token = getGenerationToken();
+  if (!token) throw new Error('Missing GEMINI_API_KEY, AI_API_KEY, or OPENAI_API_KEY.');
 
-  if (!token) {
-    throw new Error(
-      'Missing GEMINI_API_KEY, AI_API_KEY, or OPENAI_API_KEY environment variable.'
-    );
-  }
-
-  const factsTarget = Math.max(1, Number(batchOptions.factsCount) || 5);
-  const vocabTarget = Math.max(
-    0,
-    Number.isFinite(Number(batchOptions.vocabCount)) ? Number(batchOptions.vocabCount) : 2
-  );
-  const { systemPrompt, userPrompt } = buildPrompts(existingTitlesEn, topEngaged, {
-    ...batchOptions,
-    factsCount: factsTarget,
-    vocabCount: vocabTarget,
-  });
+  const { systemPrompt, userPrompt } = buildPrompts(existingTitlesEn, topEngaged, batchOptions);
   const customEndpoint = String(process.env.AI_MODELS_ENDPOINT || CUSTOM_AI_MODELS_ENDPOINT).trim();
-  const preferredModel =
-    String(process.env.AI_MODEL_NAME || DEFAULT_AI_MODEL_NAME).trim() || DEFAULT_AI_MODEL_NAME;
-  // Strip Cursor-internal model aliases that are not valid Gemini API ids.
+  const preferredModel = String(process.env.AI_MODEL_NAME || DEFAULT_AI_MODEL_NAME).trim() || DEFAULT_AI_MODEL_NAME;
   const sanitizedPreferred =
     /hydrogen|carbon|composer|cursor/i.test(preferredModel) && !/^gemini-\d/i.test(preferredModel)
       ? DEFAULT_AI_MODEL_NAME
       : preferredModel;
-  if (sanitizedPreferred !== preferredModel) {
-    console.warn(
-      `[generateFacts] AI_MODEL_NAME="${preferredModel}" is not a Gemini API model id; using ${sanitizedPreferred}`
-    );
-  }
-  const useCustomOpenAIEndpoint = Boolean(customEndpoint);
-  const modelCandidates = Array.from(
-    new Set([sanitizedPreferred, ...GEMINI_FALLBACK_MODELS].filter(Boolean))
-  );
-  console.log(
-    `[generateFacts] Model candidates: ${modelCandidates.join(' → ')} (customEndpoint=${useCustomOpenAIEndpoint})`
-  );
-  const maxAttempts = 3;
-  const failures = [];
+  const modelCandidates = Array.from(new Set([sanitizedPreferred, ...GEMINI_FALLBACK_MODELS].filter(Boolean)));
+  const useSearch = Number(batchOptions.factsCount ?? 0) > 0;
 
+  let lastError = 'unknown failure';
   for (const modelName of modelCandidates) {
-    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
       try {
-        const result = useCustomOpenAIEndpoint
-          ? await requestOpenAICompat({
-              endpoint: customEndpoint,
-              modelName,
-              token,
-              systemPrompt,
-              userPrompt,
-            })
-          : await requestNativeGemini({
-              modelName,
-              token,
-              systemPrompt,
-              userPrompt,
-            });
+        const res = customEndpoint
+          ? await requestOpenAICompat({ endpoint: customEndpoint, modelName, token, systemPrompt, userPrompt })
+          : await requestNativeGemini({ modelName, token, systemPrompt, userPrompt, useSearch });
 
-        const payload = result.parsedPayload;
-        const factsArr = Array.isArray(payload?.facts) ? payload.facts : [];
-        const vocabArr = Array.isArray(payload?.vocabulary) ? payload.vocabulary : [];
-        const groundedUrls = Array.isArray(result.groundedUrls) ? result.groundedUrls : [];
-
-        if (result.ok && factsArr.length > 0) {
-          if (factsArr.length < factsTarget || vocabArr.length < vocabTarget) {
-            console.warn(
-              `[generateFacts] Partial counts from ${modelName} (attempt ${attempt}/${maxAttempts}): facts=${factsArr.length}/${factsTarget}, vocabulary=${vocabArr.length}/${vocabTarget}, finishReason=${result.finishReason}, groundedUrls=${groundedUrls.length}, usageMetadata=${JSON.stringify(result.usageMetadata)}`
-            );
-            if (factsArr.length < factsTarget && attempt < maxAttempts) {
-              await sleep(1000 * 2 ** (attempt - 1));
-              continue;
-            }
-          }
-
-          const factsWithGrounding = factsArr.slice(0, factsTarget).map((fact) => {
-            const attached = attachGroundedSourceUrl(fact, groundedUrls);
-            if (attached?._groundingRejectedReason) {
-              console.warn(
-                `[generateFacts] Fact "${fact?.title_en || fact?.slug}" has no deep grounded URL yet (model_url=${fact?.source_url || 'none'})`
-              );
-            } else if (attached?._groundedFromSearch) {
-              console.log(
-                `[generateFacts] Attached grounded source_url for "${fact?.title_en || fact?.slug}": ${attached.source_url}`
-              );
-            }
-            return attached;
+        if (res.ok && res.parsedPayload) {
+          const factsArr = Array.isArray(res.parsedPayload.facts) ? res.parsedPayload.facts : [];
+          const vocabArr = Array.isArray(res.parsedPayload.vocabulary) ? res.parsedPayload.vocabulary : [];
+          const groundedUrls = res.groundedUrls || [];
+          const factsWithGrounding = factsArr.map((f) => {
+            if (!f || typeof f !== 'object') return f;
+            const url = String(f.source_url || '').trim();
+            if (url && !isRootOrGenericUrl(url)) return f;
+            return groundedUrls[0] ? { ...f, source_url: groundedUrls[0] } : f;
           });
-
           return {
             model: modelName,
             facts: factsWithGrounding,
-            vocabulary: vocabTarget > 0 ? vocabArr.slice(0, vocabTarget) : [],
+            vocabulary: vocabArr,
             groundedUrls,
           };
         }
-
-        const diag = `model=${modelName} attempt=${attempt}/${maxAttempts} status=${result.status} finishReason=${result.finishReason} usageMetadata=${JSON.stringify(result.usageMetadata)} snippet=${result.rawText.slice(0, 220)}`;
-        console.warn(`[generateFacts] Empty/invalid AI response: ${diag}`);
-        failures.push(diag);
+        lastError = `model=${modelName} status=${res.status}`;
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        const diag = `model=${modelName} attempt=${attempt}/${maxAttempts} error=${msg}`;
-        console.warn(`[generateFacts] Request error: ${diag}`);
-        failures.push(diag);
+        lastError = err instanceof Error ? err.message : String(err);
       }
-
-      if (attempt < maxAttempts) {
-        await sleep(1000 * 2 ** (attempt - 1));
-      }
+      if (attempt < 2) await sleep(600 * attempt);
     }
   }
+  throw new Error(`Model generation failed: ${lastError}`);
+}
 
-  throw new Error(
-    `All model attempts failed across [${modelCandidates.join(', ')}]: ${failures[failures.length - 1] || 'unknown failure'}`
-  );
+function toFactCardSchema(clean, idx = 0) {
+  const meta = CATEGORY_VISUAL_DEFAULTS[clean.category] ?? CATEGORY_VISUAL_DEFAULTS.science;
+  const createdMs = Date.now() + idx;
+  const id = `gen-${String(clean.slug || `fact-${createdMs}`).slice(0, 44)}`;
+  const buildGuess = (prompt, unit) => ({
+    type: 'slider',
+    prompt,
+    min: clean.min_val,
+    max: clean.max_val,
+    step: Number.isInteger(clean.min_val) && Number.isInteger(clean.max_val) && Number.isInteger(clean.answer_val) ? 1 : 0.1,
+    unit: unit || '',
+    correctValue: clean.answer_val,
+  });
+
+  return {
+    id,
+    slug: clean.slug,
+    category: clean.category,
+    accentColor: meta.accentColor,
+    iconName: meta.iconName,
+    emoji: meta.emoji,
+    sketchType: clean.sketch_type,
+    visualQuery: clean.visual_query,
+    gifQuery: clean.visual_intent_queries?.actionQuery || clean.visual_query,
+    ...(clean.gif_url ? { gifUrl: clean.gif_url } : {}),
+    readingTimeSec: 18,
+    sourceName: clean.source_name,
+    sourceUrl: clean.source_url,
+    createdAt: new Date(createdMs).toISOString(),
+    tr: {
+      slug: clean.slug,
+      title: clean.title_tr,
+      factText: clean.summary_tr,
+      deepDiveDetail: clean.detail_tr,
+      sourceHint: clean.source_name,
+      sourceName: clean.source_name,
+      sourceUrl: clean.source_url,
+      quiz: clean.quiz_tr || {
+        question: clean.question_tr,
+        options: [clean.title_tr, clean.summary_tr, clean.source_name],
+        correctIndex: 0,
+        explanation: clean.detail_tr,
+      },
+      guessChallenge: buildGuess(clean.question_tr, clean.unit_tr),
+    },
+    en: {
+      slug: clean.slug,
+      title: clean.title_en,
+      factText: clean.summary_en,
+      deepDiveDetail: clean.detail_en,
+      sourceHint: clean.source_name,
+      sourceName: clean.source_name,
+      sourceUrl: clean.source_url,
+      quiz: clean.quiz_en || {
+        question: clean.question_en,
+        options: [clean.title_en, clean.summary_en, clean.source_name],
+        correctIndex: 0,
+        explanation: clean.detail_en,
+      },
+      guessChallenge: buildGuess(clean.question_en, clean.unit_en),
+    },
+  };
+}
+
+async function appendGeneratedFacts(cleanFacts, seedSlugs = new Set(), seedIds = new Set()) {
+  if (!cleanFacts.length) return 0;
+  const target = path.join(ROOT_DIR, 'data', 'factsGenerated.json');
+  let existing = [];
+  try {
+    const raw = await fs.readFile(target, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) existing = parsed;
+  } catch {
+    existing = [];
+  }
+  const seenSlugs = new Set(seedSlugs);
+  const seenIds = new Set(seedIds);
+  let added = 0;
+  for (let i = 0; i < cleanFacts.length; i += 1) {
+    const card = toFactCardSchema(cleanFacts[i], i);
+    if (seenSlugs.has(card.slug) || seenIds.has(card.id)) continue;
+    seenSlugs.add(card.slug);
+    seenIds.add(card.id);
+    existing.push(card);
+    added += 1;
+  }
+  await fs.writeFile(target, `${JSON.stringify(existing, null, 2)}\n`, 'utf8');
+  return added;
 }
 
 async function loadLocalBaselineState() {
   const seedFacts = await loadSeedFactsFromDisk();
-  const generatedFacts = await loadExistingGeneratedFacts();
-
   const existingSlugs = new Set();
   const existingIds = new Set();
+  const existingTitles = [];
+  const existingSummaries = [];
   const existingTitlesEn = new Set();
 
-  for (const item of [...seedFacts, ...generatedFacts]) {
+  for (const item of seedFacts) {
     if (item?.id) existingIds.add(String(item.id));
     for (const s of [item?.slug, item?.tr?.slug, item?.en?.slug]) {
       if (s) existingSlugs.add(String(s));
     }
-    const titleEn = String(item?.en?.title || item?.title_en || '').trim().toLowerCase();
-    if (titleEn) existingTitlesEn.add(titleEn);
+    if (item?.en?.title) {
+      existingTitles.push(item.en.title);
+      existingTitlesEn.add(item.en.title.trim().toLowerCase());
+    }
+    if (item?.tr?.title) existingTitles.push(item.tr.title);
+    if (item?.en?.factText) existingSummaries.push(item.en.factText);
+    if (item?.tr?.factText) existingSummaries.push(item.tr.factText);
   }
 
-  let seedVocabWords = new Set();
+  const seedVocabWords = new Set();
   try {
     const seedRaw = await fs.readFile(path.join(ROOT_DIR, 'data', 'vocabularyFacts.ts'), 'utf8');
-    const wordMatches = seedRaw.matchAll(/word:\s*'([^']+)'/g);
-    for (const match of wordMatches) {
+    for (const match of seedRaw.matchAll(/word:\s*'([^']+)'/g)) {
       seedVocabWords.add(match[1].toLowerCase());
     }
   } catch {
-    seedVocabWords = new Set();
-  }
-  try {
-    const genRaw = await fs.readFile(path.join(ROOT_DIR, 'data', 'vocabularyGenerated.json'), 'utf8');
-    const genParsed = JSON.parse(genRaw);
-    if (Array.isArray(genParsed)) {
-      for (const item of genParsed) {
-        if (item?.word) seedVocabWords.add(String(item.word).toLowerCase());
-      }
-    }
-  } catch {
-    // ignore missing generated file
+    // ignore
   }
 
-  return { seedFacts, generatedFacts, existingSlugs, existingIds, existingTitlesEn, seedVocabWords };
+  return {
+    seedFacts,
+    existingSlugs,
+    existingIds,
+    existingTitles,
+    existingSummaries,
+    existingTitlesEn,
+    seedVocabWords,
+  };
 }
 
-function resolveTargetCardsPerRun(argv = process.argv, env = process.env) {
-  let rawCount = env?.TARGET_CARDS_PER_RUN;
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = String(argv[i] || '');
-    if (arg.startsWith('--count=')) {
-      rawCount = arg.slice('--count='.length);
-      break;
-    }
-    if (arg === '--count' && argv[i + 1]) {
-      rawCount = argv[i + 1];
-      break;
-    }
-  }
-  const parsed = Number.parseInt(String(rawCount ?? '8'), 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) return 8;
-  return Math.min(10, Math.max(1, parsed));
-}
-
-function buildBatchPlan(targetTotal) {
-  // Keep Gemini payloads small (2–3 cards) so thinking + grounding finish inside the HTTP timeout.
-  const BATCH_SIZE = 3;
-  const plan = [];
-  let remaining = Math.min(100, Math.max(1, Number(targetTotal) || 25));
-  let batchIndex = 0;
-
-  while (remaining > 0) {
-    const batchSize = Math.min(BATCH_SIZE, remaining);
-    const vocabCount = batchSize >= 2 ? Math.max(1, Math.round(batchSize * 0.2)) : 0;
-    const factsCount = batchSize - vocabCount;
-    const startOffset = (batchIndex * 3) % CATEGORIES.length;
-    const targetCategories = [];
-    for (let i = 0; i < Math.min(factsCount, CATEGORIES.length); i += 1) {
-      targetCategories.push(CATEGORIES[(startOffset + i) % CATEGORIES.length]);
-    }
-
-    plan.push({
-      batchNumber: batchIndex + 1,
-      batchSize,
-      factsCount,
-      vocabCount,
-      targetCategories,
-    });
-    remaining -= batchSize;
-    batchIndex += 1;
-  }
-
-  return plan;
-}
+// =========================================================================
+// Offline Dry-Run & Production Main
+// =========================================================================
 
 async function runDryRun() {
   const baseline = await loadLocalBaselineState();
@@ -2138,24 +2134,19 @@ async function runDryRun() {
     throw new Error('Dry-run failed: no seed facts loaded from public/data/facts/*.json');
   }
 
-  for (const card of baseline.seedFacts) {
-    const vqWords = String(card.visualQuery || '').trim().split(/\s+/).filter(Boolean);
-    if (vqWords.length < 2 || vqWords.length > 3) {
-      throw new Error(`Dry-run failed: invalid visualQuery "${card.visualQuery}" on ${card.id}`);
-    }
-    if (!card.tr?.quiz || card.tr.quiz.options?.length !== 3 || !card.en?.quiz || card.en.quiz.options?.length !== 3) {
-      throw new Error(`Dry-run failed: missing bilingual quiz on ${card.id}`);
-    }
+  const shardCats = new Set(baseline.seedFacts.map((f) => f.category));
+  if (shardCats.size < ALL_CATEGORIES.length) {
+    throw new Error(`Dry-run failed: expected ${ALL_CATEGORIES.length} seed categories, got ${shardCats.size}`);
   }
 
   const reservoirSample = selectAutonomousSixFacts(new Set(), new Set(), []);
-  if (reservoirSample.length !== CATEGORIES.length) {
-    throw new Error(`Dry-run failed: expected ${CATEGORIES.length} reservoir sample categories, got ${reservoirSample.length}`);
+  if (reservoirSample.length === 0) {
+    throw new Error('Dry-run failed: empty reservoir sample');
   }
 
-  const validatedSampleCards = [];
   const tempSlugs = new Set();
   const tempTitles = new Set();
+  const validatedSampleCards = [];
   for (const candidate of reservoirSample) {
     const clean = await validateGeneratedFact(candidate, tempSlugs, tempTitles, { skipUrlFetch: true });
     if (!clean) {
@@ -2166,100 +2157,92 @@ async function runDryRun() {
     validatedSampleCards.push(toFactCardSchema(clean));
   }
 
-  const targetTotal = resolveTargetCardsPerRun();
-  const plan = buildBatchPlan(targetTotal);
+  // Verify trigram similarity deduplication
+  const simSame = computeTrigramSimilarity(
+    'Olympus Mons on Mars Towers Nearly Three Times Higher Than Everest',
+    'Olympus Mons on Mars Rises Almost Three Times Higher Than Everest'
+  );
+  const simDiff = computeTrigramSimilarity(
+    'Olympus Mons on Mars Towers Nearly Three Times Higher Than Everest',
+    'Quantum Entanglement Across Kilometers of Optical Fiber'
+  );
+  if (simSame < 0.58 || simDiff >= 0.58) {
+    throw new Error(`Dry-run failed: trigram dedup calibration unexpected (same=${simSame}, diff=${simDiff})`);
+  }
+
+  // Verify multilingual language card validation (non-Latin romanization + examTags)
+  const vocabJa = validateVocabularyCard(
+    {
+      word: '木漏れ日',
+      phonetic: '/komorebi/',
+      romanization: 'komorebi',
+      partOfSpeech: 'isim',
+      cefrLevel: 'B2',
+      targetLang: 'ja',
+      nativeLang: 'es',
+      synonyms: ['陽光'],
+      examTags: ['JLPT N2'],
+      nuanceNative: 'Describe la luz del sol filtrándose entre las hojas.',
+      meaningTr: 'luz del sol entre las hojas',
+      definitionEn: '太陽光が木々の葉の間から差し込む様子。',
+      exampleEn: '森の中で美しい木漏れ日を見た。',
+      exampleTr: 'Vi una hermosa luz filtrada entre los árboles del bosque.',
+      quizOptions: ['luz del sol entre las hojas', 'lluvia nocturna', 'niebla marina', 'viento frío'],
+      correctIndex: 0,
+    },
+    new Set(),
+    { nativeLang: 'es', targetLang: 'ja' }
+  );
+  if (!vocabJa || vocabJa.romanization !== 'komorebi' || vocabJa.targetLang !== 'ja' || vocabJa.nativeLang !== 'es') {
+    throw new Error('Dry-run failed: multilingual language card validation rejected valid es->ja sample');
+  }
+
+  const limits = resolveHourlyLimits();
   const prompts = buildPrompts(baseline.existingTitlesEn, [], {
-    factsCount: plan[0]?.factsCount || 8,
-    vocabCount: plan[0]?.vocabCount || 2,
-    targetCategories: plan[0]?.targetCategories || CATEGORIES,
+    factsCount: limits.factsLimit,
+    vocabCount: limits.vocabLimit,
+    targetCategories: ALL_CATEGORIES.slice(0, Math.max(1, limits.factsLimit)),
+    targetPairs: [{ nativeLang: 'tr', targetLang: 'en', cefrLevel: 'B2' }],
     existingVocabWords: baseline.seedVocabWords,
   });
   if (!prompts.systemPrompt || !prompts.userPrompt) {
     throw new Error('Dry-run failed: empty prompt template');
   }
 
-  const vocabTest = validateVocabularyCard(
-    {
-      word: 'ephemeral',
-      phonetic: '/ɪˈfɛm.ər.əl/',
-      partOfSpeech: 'sıfat',
-      meaningTr: 'kısa ömürlü, geçici',
-      definitionEn: 'Lasting for a very short period of time.',
-      exampleEn: 'Cherry blossoms offer an ephemeral spectacle each spring.',
-      exampleTr: 'Kiraz çiçekleri her bahar kısa ömürlü bir şölen sunar.',
-      quizOptions: ['kısa ömürlü, geçici', 'sonsuz, kalıcı', 'ağır, dayanıklı'],
-      correctIndex: 0,
-    },
-    new Set()
-  );
-  if (!vocabTest || !vocabTest.cefrLevel || !Array.isArray(vocabTest.synonyms) || !vocabTest.gifQuery) {
-    throw new Error('Dry-run failed: validateVocabularyCard rejected valid sample');
-  }
-
+  const rowGuardThreshold = Math.floor(MAX_DB_ROWS_DEFAULT * DB_ROW_GUARD_THRESHOLD);
   console.log(
-    `[generateFacts] Dry-run OK: seedFacts=${baseline.seedFacts.length}, reservoirTotal=${VERIFIED_FACT_RESERVOIR.length}, validatedSample=${validatedSampleCards.length}, vocabWordsTracked=${baseline.seedVocabWords.size}, targetTotal=${targetTotal}, batches=${plan.length}`
+    `[generateFacts] Dry-run OK: categories=${shardCats.size}/${ALL_CATEGORIES.length}, seedFacts=${baseline.seedFacts.length}, reservoirTotal=${VERIFIED_FACT_RESERVOIR.length}, validatedSample=${validatedSampleCards.length}, hourlyLimits=${limits.factsLimit}f+${limits.vocabLimit}v, rowGuard85%=${rowGuardThreshold}/${MAX_DB_ROWS_DEFAULT}, trigramSim=${simSame.toFixed(2)}`
   );
 }
 
 async function main() {
-  const cronTriggered = Boolean(
-    process.env.DYNO || process.env.HEROKU_APP_NAME || process.env.SCHEDULER_JOB || process.argv.includes('--cron')
-  );
-  const geminiKeySet = Boolean(
-    process.env.GEMINI_API_KEY?.trim() || process.env.AI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim()
-  );
-  const preferredModel =
-    String(process.env.AI_MODEL_NAME || DEFAULT_AI_MODEL_NAME).trim() || DEFAULT_AI_MODEL_NAME;
+  const runStartedAt = Date.now();
+  const dryRun = process.argv.includes('--dry-run');
+  const geminiKeySet = Boolean(getGenerationToken());
 
   console.log(
-    `[generateFacts] start at ${new Date().toISOString()} cronTriggered=${cronTriggered} dryRun=${process.argv.includes('--dry-run')}`
+    `[generateFacts] start at ${new Date().toISOString()} dryRun=${dryRun} model=${DEFAULT_AI_MODEL_NAME}`
   );
-  console.log(
-    `[generateFacts] Gemini/AI key=${geminiKeySet ? 'set' : 'MISSING'} model=${preferredModel} (default=${DEFAULT_AI_MODEL_NAME}) endpoint=${process.env.AI_MODELS_ENDPOINT ? 'custom' : 'native-gemini+google_search'} GIPHY=${process.env.GIPHY_API_KEY ? 'set' : 'MISSING'} DATABASE_URL=${process.env.DATABASE_URL ? 'set' : 'MISSING'}`
-  );
-  if (!geminiKeySet && !process.argv.includes('--dry-run')) {
-    console.error(
-      '[generateFacts] Gemini will not produce cards: set GEMINI_API_KEY (or AI_API_KEY). Heroku Scheduler should run `npm run generate-facts` with those config vars.'
-    );
-  }
 
-  if (process.argv.includes('--dry-run')) {
+  if (dryRun) {
     await runDryRun();
     console.log(`[generateFacts] finish dry-run ok at ${new Date().toISOString()}`);
     return;
   }
 
   if (!process.env.DATABASE_URL) {
-    console.error(
-      '[generateFacts] Fatal: DATABASE_URL is required in Postgres-first mode (pass --dry-run for offline schema verification).'
-    );
+    console.error('[generateFacts] Fatal: DATABASE_URL is required in production mode.');
     process.exit(1);
   }
-
   if (!geminiKeySet) {
-    console.error(
-      '[generateFacts] Fatal: missing GEMINI_API_KEY/AI_API_KEY — cron cannot generate new cards.'
-    );
+    console.error('[generateFacts] Fatal: missing GEMINI_API_KEY/AI_API_KEY.');
     process.exit(1);
   }
 
-  const writeLocalJson = process.argv.includes('--local-json');
-  const targetTotal = resolveTargetCardsPerRun();
-  const batchPlan = buildBatchPlan(targetTotal);
-  console.log(
-    `[generateFacts] production run: targetCards=${targetTotal} batches=${batchPlan.length} (Scheduler entry: npm run generate-facts)`
-  );
-
-  const baseline = await loadLocalBaselineState();
-  const { existingSlugs, existingIds, existingTitlesEn, seedVocabWords } = baseline;
-  const seedSlugs = new Set(existingSlugs);
-  const seedIds = new Set(existingIds);
-
+  const limits = resolveHourlyLimits();
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: process.env.DATABASE_CA_CERT
-      ? { rejectUnauthorized: true, ca: process.env.DATABASE_CA_CERT }
-      : { rejectUnauthorized: false },
+    ssl: resolveSslConfig(process.env.DATABASE_URL),
     max: 2,
     idleTimeoutMillis: 15_000,
     connectionTimeoutMillis: 10_000,
@@ -2267,333 +2250,242 @@ async function main() {
   });
 
   let lockHeld = false;
+  let insertedAny = false;
   try {
     await ensureSchemaAndSeed(pool);
 
+    const rowGuard = await checkPostgresRowLimitGuard(pool);
+    console.log(
+      `[generateFacts] Postgres row guard: liveRows=${rowGuard.totalLiveRows}/${rowGuard.maxDbRows} (${(rowGuard.ratio * 100).toFixed(1)}%) paused=${rowGuard.paused}`
+    );
+    if (rowGuard.paused) {
+      console.warn(
+        `[generateFacts] Pausing generation cleanly — live rows reached >= 85% threshold (alertSent=${rowGuard.alertSent}).`
+      );
+      return;
+    }
+
     lockHeld = await acquireCardGenerationLock(pool);
     if (!lockHeld) {
-      const busyErr = new Error(
-        'another card-generation run holds is_generating_cards lock (or lock busy). Scheduler will retry next hour.'
-      );
-      console.error(`[generateFacts] Aborting: ${busyErr.message}`);
-      throw busyErr;
-    }
-    console.log('[generateFacts] Acquired is_generating_cards scheduler lock');
-
-    const existingRes = await pool.query('SELECT slug, title_en FROM facts');
-    for (const r of existingRes.rows) {
-      if (r.slug) existingSlugs.add(String(r.slug));
-      const t = String(r.title_en || '').trim().toLowerCase();
-      if (t) existingTitlesEn.add(t);
+      console.log('[generateFacts] Another run holds is_generating_cards lock; exiting cleanly.');
+      return;
     }
 
-    const existingVocabRes = await pool.query('SELECT word FROM vocabulary_cards');
+    const baseline = await loadLocalBaselineState();
+    const [existingFactsRes, existingVocabRes, topRes, targetCategories, targetPairs] = await Promise.all([
+      pool.query('SELECT slug, title_en, title_tr, summary_en, summary_tr FROM facts'),
+      pool.query(`SELECT word, LOWER(COALESCE(target_lang, 'en')) AS target_lang, LOWER(COALESCE(native_lang, 'tr')) AS native_lang FROM vocabulary_cards`),
+      pool
+        .query(`SELECT category, title_en, likes_count, avg_dwell_sec, detail_opens FROM fact_engagement_summary ORDER BY likes_count DESC LIMIT 5`)
+        .catch(() => ({ rows: [] })),
+      selectLeastPopulatedCategories(pool, limits.factsLimit),
+      selectLeastPopulatedLanguagePairs(pool, limits.vocabLimit),
+    ]);
+
+    for (const r of existingFactsRes.rows) {
+      if (r.slug) baseline.existingSlugs.add(String(r.slug));
+      if (r.title_en) {
+        baseline.existingTitles.push(r.title_en);
+        baseline.existingTitlesEn.add(String(r.title_en).trim().toLowerCase());
+      }
+      if (r.title_tr) baseline.existingTitles.push(r.title_tr);
+      if (r.summary_en) baseline.existingSummaries.push(r.summary_en);
+      if (r.summary_tr) baseline.existingSummaries.push(r.summary_tr);
+    }
+
+    const existingByPair = new Map();
     for (const r of existingVocabRes.rows) {
-      if (r.word) seedVocabWords.add(String(r.word).trim().toLowerCase());
+      if (!r.word) continue;
+      baseline.seedVocabWords.add(String(r.word).trim().toLowerCase());
+      const pairKey = `${r.native_lang}->${r.target_lang}`;
+      if (!existingByPair.has(pairKey)) existingByPair.set(pairKey, new Set());
+      existingByPair.get(pairKey).add(String(r.word).trim().toLowerCase());
     }
 
-    const topRes = await pool.query(`
-      SELECT slug, category, title_en, likes_count, detail_opens, guess_attempts, avg_accuracy, avg_dwell_sec, shares_count
-      FROM fact_engagement_summary
-      ORDER BY likes_count DESC, avg_dwell_sec DESC, detail_opens DESC
-      LIMIT 5
-    `);
-    const topEngaged = topRes.rows;
+    if (Date.now() - runStartedAt >= MAX_RUN_DURATION_MS) {
+      console.warn('[generateFacts] Runtime budget reached before model call; exiting cleanly.');
+      return;
+    }
 
-    console.log(
-      `[generateFacts] Postgres connected: existingFacts=${existingSlugs.size}, existingVocab=${seedVocabWords.size}, targetCards=${targetTotal}, batches=${batchPlan.length}, localJson=${writeLocalJson}`
-    );
+    const modelPayload = await fetchGeneratedFactsFromModel(baseline.existingTitlesEn, topRes.rows, {
+      factsCount: limits.factsLimit,
+      vocabCount: limits.vocabLimit,
+      targetCategories,
+      targetPairs,
+      existingVocabWords: baseline.seedVocabWords,
+    });
 
-    const insertedFactsSummary = [];
-    const insertedVocabSummary = [];
-    let totalGeneratedFacts = 0;
-    let totalGeneratedVocab = 0;
-    let lastModelUsed = DEFAULT_AI_MODEL_NAME;
+    const insertedFactSlugs = [];
+    let insertedVocabCount = 0;
 
-    for (let i = 0; i < batchPlan.length; i += 1) {
-      const batch = batchPlan[i];
-      console.log(
-        `[generateFacts] Batch ${batch.batchNumber}/${batchPlan.length}: requesting ${batch.factsCount} facts + ${batch.vocabCount} vocab across [${batch.targetCategories.join(', ')}]...`
-      );
+    for (const candidate of modelPayload.facts.slice(0, limits.factsLimit)) {
+      if (Date.now() - runStartedAt >= MAX_RUN_DURATION_MS) break;
+      const clean = await validateGeneratedFact(candidate, baseline.existingSlugs, baseline.existingTitlesEn);
+      if (!clean) continue;
 
-      let modelPayload;
-      try {
-        modelPayload = await fetchGeneratedFactsFromModel(existingTitlesEn, topEngaged, {
-          factsCount: batch.factsCount,
-          vocabCount: batch.vocabCount,
-          targetCategories: batch.targetCategories,
-          existingVocabWords: seedVocabWords,
-        });
-      } catch (batchErr) {
-        console.warn(
-          `[generateFacts] Batch ${batch.batchNumber}/${batchPlan.length} generation failed:`,
-          batchErr instanceof Error ? batchErr.message : String(batchErr)
-        );
-        if (insertedFactsSummary.length + insertedVocabSummary.length === 0 && i === batchPlan.length - 1) {
-          throw batchErr;
-        }
-        if (i < batchPlan.length - 1) {
-          await sleep(2000);
-        }
+      if (isNearDuplicateFact(clean, { titles: baseline.existingTitles, summaries: baseline.existingSummaries })) {
+        console.warn(`[generateFacts] Trigram dedup rejected near-duplicate "${clean.title_en}"`);
         continue;
       }
 
-      lastModelUsed = modelPayload.model;
-      const rawGenerated = modelPayload.facts;
-      totalGeneratedFacts += rawGenerated.length;
-      totalGeneratedVocab += modelPayload.vocabulary.length;
+      const media = await matchMedia3LayerMjs(pool, {
+        visualIntentQueries: clean.visual_intent_queries,
+        titleEn: clean.title_en,
+        summaryEn: clean.summary_en,
+        category: clean.category,
+      });
 
-      const validCandidates = [];
-      const tempSlugs = new Set(existingSlugs);
-      const tempTitles = new Set(existingTitlesEn);
-
-      for (const candidate of rawGenerated) {
-        const clean = await validateGeneratedFact(candidate, tempSlugs, tempTitles);
-        if (!clean) {
-          console.warn('[generateFacts] Skipped invalid or duplicate candidate:', candidate?.title_en || candidate?.slug);
-          continue;
-        }
-        tempSlugs.add(clean.slug);
-        tempTitles.add(clean.title_en.toLowerCase());
-        validCandidates.push(clean);
-      }
-
-      const validVocab = [];
-      for (const candidate of modelPayload.vocabulary) {
-        const cleanVocab = validateVocabularyCard(candidate, seedVocabWords);
-        if (!cleanVocab) {
-          console.warn('[generateFacts] Skipped invalid/duplicate vocabulary candidate:', candidate?.word);
-          continue;
-        }
-        seedVocabWords.add(cleanVocab.word.toLowerCase());
-        validVocab.push(cleanVocab);
-      }
-
-      // Immediate Postgres persistence for this batch so subsequent batches dedup accurately
-      for (const clean of validCandidates.slice(0, batch.factsCount)) {
-        const gifResolved = await resolveServerGifForFact({
-          visualQuery: clean.visual_query || '',
-          titleEn: clean.title_en || '',
-          category: clean.category || 'science',
-          existingGifUrl: clean.gif_url || '',
-        });
-        clean.gif_url = gifResolved.gifUrl;
-        clean.gif_query = gifResolved.gifQuery;
-
-        const insertRes = await pool.query(
-          `INSERT INTO facts (
-            slug, category, title_tr, title_en, summary_tr, summary_en,
-            detail_tr, detail_en, question_tr, question_en,
-            unit_tr, unit_en, min_val, max_val, answer_val,
-            sketch_type, visual_query, gif_url, gif_query, quiz_tr, quiz_en,
-            source_name, source_url, likes_count
-          ) VALUES (
-            $1, $2, $3, $4, $5, $6,
-            $7, $8, $9, $10,
-            $11, $12, $13, $14, $15,
-            $16, $17, $18, $19, $20::jsonb, $21::jsonb,
-            $22, $23, 0
-          )
-          ON CONFLICT (slug) DO NOTHING
-          RETURNING id, slug, category`,
-          [
-            clean.slug,
-            clean.category,
-            clean.title_tr,
-            clean.title_en,
-            clean.summary_tr,
-            clean.summary_en,
-            clean.detail_tr,
-            clean.detail_en,
-            clean.question_tr,
-            clean.question_en,
-            clean.unit_tr,
-            clean.unit_en,
-            clean.min_val,
-            clean.max_val,
-            clean.answer_val,
-            clean.sketch_type,
-            clean.visual_query || null,
-            clean.gif_url || null,
-            clean.gif_query || null,
-            clean.quiz_tr ? JSON.stringify(clean.quiz_tr) : null,
-            clean.quiz_en ? JSON.stringify(clean.quiz_en) : null,
-            clean.source_name,
-            clean.source_url,
-          ]
-        );
-
-        existingSlugs.add(clean.slug);
-        existingTitlesEn.add(clean.title_en.toLowerCase());
-        if (insertRes.rows[0]) {
-          if (gifResolved.media?.url) {
-            await pool.query(
-              `UPDATE facts
-               SET media_type = $2, media_source = $3, media_credit = $4, poster_url = $5
-               WHERE slug = $1`,
-              [
-                clean.slug,
-                gifResolved.media.mediaType || 'gif',
-                gifResolved.media.mediaSource || null,
-                gifResolved.media.mediaCredit || null,
-                gifResolved.media.posterUrl || null,
-              ]
-            );
-          }
-          console.log(
-            `[generateFacts] DB write OK fact id=${insertRes.rows[0].id} slug=${clean.slug} source_url=${clean.source_url}`
-          );
-          insertedFactsSummary.push({
-            id: insertRes.rows[0].id,
-            category: clean.category,
-            slug: clean.slug,
-            title_tr: clean.title_tr,
-            sketch: clean.sketch_type,
-            gifResolved: Boolean(clean.gif_url),
-            source: clean.source_name,
-          });
-        } else {
-          console.log(
-            `[generateFacts] DB write skipped (duplicate slug) slug=${clean.slug}`
-          );
-        }
-      }
-
-      for (const vocab of validVocab.slice(0, batch.vocabCount)) {
-        const vocabGifResolved = await resolveCardMedia({
-          query: vocab.gifQuery || '',
-          category: 'vocabulary',
-          slug: vocab.id,
-          isVocab: true,
-        }).then((media) => ({
-          gifQuery: vocab.gifQuery,
-          gifUrl: media?.url || null,
-          media,
-        })).catch(() => ({ gifQuery: vocab.gifQuery, gifUrl: null, media: null }));
-        vocab.gifQuery = vocab.gifQuery || vocabGifResolved.gifQuery;
-        if (vocabGifResolved.gifUrl) {
-          vocab.gifUrl = vocabGifResolved.gifUrl;
-        }
-
-        const insertVocabRes = await pool.query(
-          `INSERT INTO vocabulary_cards (
-            id, word, phonetic, part_of_speech, cefr_level, synonyms,
-            meaning_tr, definition_en, example_en, example_tr,
-            quiz_options, correct_index, gif_query, gif_url
-          ) VALUES (
-            $1, $2, $3, $4, $5, $6::jsonb,
-            $7, $8, $9, $10,
-            $11::jsonb, $12, $13, $14
-          )
-          ON CONFLICT (word) DO NOTHING
-          RETURNING id, word`,
-          [
-            vocab.id,
-            vocab.word,
-            vocab.phonetic,
-            vocab.partOfSpeech,
-            vocab.cefrLevel || 'B2',
-            JSON.stringify(Array.isArray(vocab.synonyms) ? vocab.synonyms : []),
-            vocab.meaningTr,
-            vocab.definitionEn,
-            vocab.exampleEn,
-            vocab.exampleTr,
-            JSON.stringify(vocab.quizOptions),
-            vocab.correctIndex,
-            vocab.gifQuery || null,
-            vocab.gifUrl || null,
-          ]
-        );
-
-        seedVocabWords.add(vocab.word.toLowerCase());
-        if (insertVocabRes.rows[0]) {
-          if (vocabGifResolved.media?.url) {
-            await pool.query(
-              `UPDATE vocabulary_cards
-               SET gif_url = $2, media_type = $3, media_source = $4, media_credit = $5, poster_url = $6
-               WHERE id = $1`,
-              [
-                vocab.id,
-                vocabGifResolved.media.url,
-                vocabGifResolved.media.mediaType || 'gif',
-                vocabGifResolved.media.mediaSource || null,
-                vocabGifResolved.media.mediaCredit || null,
-                vocabGifResolved.media.posterUrl || null,
-              ]
-            );
-          }
-          insertedVocabSummary.push({
-            id: insertVocabRes.rows[0].id,
-            word: vocab.word,
-            pos: vocab.partOfSpeech,
-            cefr: vocab.cefrLevel || 'B2',
-            meaningTr: vocab.meaningTr,
-          });
-        }
-      }
-
-      if (writeLocalJson) {
-        await appendGeneratedFacts(validCandidates.slice(0, batch.factsCount), seedSlugs, seedIds);
-        await appendGeneratedVocabulary(validVocab.slice(0, batch.vocabCount));
-      }
-
-      console.log(
-        `[generateFacts] Batch ${batch.batchNumber}/${batchPlan.length} committed to Postgres: factsInsertedTotal=${insertedFactsSummary.length}, vocabInsertedTotal=${insertedVocabSummary.length}`
+      const primary = media.primary;
+      const insRes = await pool.query(
+        `INSERT INTO facts (
+          slug, category, title_tr, title_en, summary_tr, summary_en,
+          detail_tr, detail_en, question_tr, question_en,
+          unit_tr, unit_en, min_val, max_val, answer_val,
+          sketch_type, visual_query, gif_url, gif_query,
+          media_type, media_source, media_credit, poster_url,
+          quiz_tr, quiz_en, source_name, source_url, likes_count,
+          card_type, verification_status, media_alternatives, visual_intent_queries
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6,
+          $7, $8, $9, $10,
+          $11, $12, $13, $14, $15,
+          $16, $17, $18, $19,
+          $20, $21, $22, $23,
+          $24::jsonb, $25::jsonb, $26, $27, 0,
+          'fact', 'verified', $28::jsonb, $29::jsonb
+        )
+        ON CONFLICT (slug) DO NOTHING
+        RETURNING id, slug`,
+        [
+          clean.slug,
+          clean.category,
+          clean.title_tr,
+          clean.title_en,
+          clean.summary_tr,
+          clean.summary_en,
+          clean.detail_tr,
+          clean.detail_en,
+          clean.question_tr,
+          clean.question_en,
+          clean.unit_tr,
+          clean.unit_en,
+          clean.min_val,
+          clean.max_val,
+          clean.answer_val,
+          clean.sketch_type,
+          clean.visual_query,
+          primary?.url || null,
+          clean.visual_intent_queries.actionQuery,
+          primary?.type || 'gif',
+          primary?.provider || null,
+          primary?.credit || null,
+          primary?.posterUrl || null,
+          clean.quiz_tr ? JSON.stringify(clean.quiz_tr) : null,
+          clean.quiz_en ? JSON.stringify(clean.quiz_en) : null,
+          clean.source_name,
+          clean.source_url,
+          JSON.stringify(media.alternatives),
+          JSON.stringify(clean.visual_intent_queries),
+        ]
       );
 
-      if (i < batchPlan.length - 1) {
-        await sleep(2000);
+      if (insRes.rows[0]) {
+        insertedAny = true;
+        insertedFactSlugs.push(clean.slug);
+        baseline.existingSlugs.add(clean.slug);
+        baseline.existingTitles.push(clean.title_en, clean.title_tr);
+        baseline.existingSummaries.push(clean.summary_en, clean.summary_tr);
       }
     }
 
-    if (insertedFactsSummary.length + insertedVocabSummary.length === 0) {
-      throw new Error('Zero verified facts or vocabulary cards were inserted into Postgres.');
-    }
+    for (let i = 0; i < modelPayload.vocabulary.slice(0, limits.vocabLimit).length; i += 1) {
+      if (Date.now() - runStartedAt >= MAX_RUN_DURATION_MS) break;
+      const rawVocab = modelPayload.vocabulary[i];
+      const pair = targetPairs[i] || { nativeLang: 'tr', targetLang: 'en' };
+      const pairKey = `${String(rawVocab?.nativeLang || pair.nativeLang).toLowerCase()}->${String(rawVocab?.targetLang || pair.targetLang).toLowerCase()}`;
+      const existingPairSet = existingByPair.get(pairKey) || new Set();
 
-    let backfillStats = { attempted: 0, updated: 0, queryUpdated: 0, skippedReason: null };
-    try {
-      backfillStats = await backfillMissingFactGifs(pool, { maxPerRun: 10 });
-    } catch (backfillErr) {
-      console.warn(
-        '[generateFacts] GIF backfill pass skipped due to error:',
-        backfillErr instanceof Error ? backfillErr.message : String(backfillErr)
+      const vocab = validateVocabularyCard(rawVocab, existingPairSet, pair);
+      if (!vocab) continue;
+
+      const media = await matchMedia3LayerMjs(pool, {
+        visualIntentQueries: vocab.visualIntentQueries,
+        summaryEn: vocab.definitionEn,
+        word: vocab.targetLang === 'en' ? vocab.word : '',
+      });
+      const primary = media.primary;
+
+      const insVocab = await pool.query(
+        `INSERT INTO vocabulary_cards (
+          id, word, phonetic, part_of_speech, cefr_level, synonyms,
+          meaning_tr, definition_en, example_en, example_tr,
+          quiz_options, correct_index, gif_query, gif_url,
+          media_type, media_source, media_credit, poster_url,
+          target_lang, native_lang, romanization, exam_tags, nuance_native,
+          media_provider, media_mp4_url, media_poster_url, media_aspect_ratio,
+          media_alternatives, visual_intent_queries
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6::jsonb,
+          $7, $8, $9, $10,
+          $11::jsonb, $12, $13, $14,
+          $15, $16, $17, $18,
+          $19, $20, $21, $22::text[], $23,
+          $24, $25, $26, $27,
+          $28::jsonb, $29::jsonb
+        )
+        ON CONFLICT (word, target_lang, native_lang) DO NOTHING
+        RETURNING id`,
+        [
+          vocab.id,
+          vocab.word,
+          vocab.phonetic,
+          vocab.partOfSpeech,
+          vocab.cefrLevel,
+          JSON.stringify(vocab.synonyms),
+          vocab.meaningTr,
+          vocab.definitionEn,
+          vocab.exampleEn,
+          vocab.exampleTr,
+          JSON.stringify(vocab.quizOptions),
+          vocab.correctIndex,
+          vocab.gifQuery,
+          primary?.url || null,
+          primary?.type || 'gif',
+          primary?.provider || null,
+          primary?.credit || null,
+          primary?.posterUrl || null,
+          vocab.targetLang,
+          vocab.nativeLang,
+          vocab.romanization,
+          vocab.examTags,
+          vocab.nuanceNative,
+          primary?.provider || null,
+          primary?.mp4Url || (primary?.type === 'video' ? primary.url : null),
+          primary?.posterUrl || null,
+          primary?.aspectRatio || null,
+          JSON.stringify(media.alternatives),
+          JSON.stringify(vocab.visualIntentQueries),
+        ]
       );
+
+      if (insVocab.rows[0]) {
+        insertedAny = true;
+        insertedVocabCount += 1;
+        existingPairSet.add(vocab.word.toLowerCase());
+        existingByPair.set(pairKey, existingPairSet);
+      }
     }
 
-    const quotaAfterRun = getHourlyGifQuotaStatus();
+    if (insertedFactSlugs.length > 0) {
+      await notifyIndexNow(buildIndexNowFactUrls(insertedFactSlugs)).catch(() => {});
+    }
 
-    console.log(`\n=== Scrolly ${lastModelUsed} Postgres Batch Generation Summary ===`);
     console.log(
-      `Facts generated: ${totalGeneratedFacts} | Inserted into Postgres: ${insertedFactsSummary.length} | Vocab generated: ${totalGeneratedVocab} | Inserted into Postgres: ${insertedVocabSummary.length} | GIF backfill updated=${backfillStats.updated}/${backfillStats.attempted} (queries=${backfillStats.queryUpdated}, skipped=${backfillStats.skippedReason || 'none'}) | Hourly GIF quota used=${quotaAfterRun.used}/${quotaAfterRun.limit}`
+      `[generateFacts] Hourly run complete in ${Date.now() - runStartedAt}ms: model=${modelPayload.model}, insertedFacts=${insertedFactSlugs.length}, insertedVocab=${insertedVocabCount}`
     );
-    if (insertedFactsSummary.length > 0) {
-      console.table(insertedFactsSummary.slice(0, 20));
-      const newFactUrls = buildIndexNowFactUrls(
-        insertedFactsSummary.map((item) => item.slug).filter(Boolean)
-      );
-      const indexNowResult = await notifyIndexNow(newFactUrls);
-      if (indexNowResult.skipped) {
-        console.log(
-          `[generateFacts] IndexNow skipped (${indexNowResult.reason || 'unconfigured'}) for ${newFactUrls.length} URLs`
-        );
-      } else if (indexNowResult.ok) {
-        console.log(
-          `[generateFacts] IndexNow notified HTTP ${indexNowResult.status} for ${indexNowResult.submittedCount} URLs`
-        );
-      } else {
-        console.warn(
-          `[generateFacts] IndexNow notification non-fatal failure: ${indexNowResult.reason || 'unknown'}`
-        );
-      }
-    }
-    if (insertedVocabSummary.length > 0) {
-      console.table(insertedVocabSummary.slice(0, 10));
-    }
-    console.log(`[generateFacts] finish ok at ${new Date().toISOString()}`);
   } finally {
     if (lockHeld) {
-      await releaseCardGenerationLock(pool);
-      console.log('[generateFacts] Released is_generating_cards scheduler lock');
+      await releaseCardGenerationLock(pool, insertedAny);
     }
     await pool.end().catch(() => {});
   }
