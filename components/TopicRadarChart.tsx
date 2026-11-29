@@ -1,14 +1,15 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Compass, Target } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Compass, Sparkles, Target } from 'lucide-react';
 import {
   type CategoryId,
   getCategoryMeta,
   type Language,
   translations,
 } from '@/i18n/translations';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { FactCard } from '@/types/fact';
 import { UI_ICON_PATHS } from '@/utils/icons8Assets';
 import {
@@ -25,7 +26,7 @@ interface TopicRadarChartProps {
   onButtonPop: () => void;
 }
 
-const RADAR_AXES: CategoryId[] = [
+const DEFAULT_CORE_AXES: CategoryId[] = [
   'space',
   'nature',
   'science',
@@ -35,7 +36,27 @@ const RADAR_AXES: CategoryId[] = [
   'human_body',
 ];
 
-const SHORT_TABLE_LABELS: Record<CategoryId, Record<Language, string>> = {
+const ALL_CATEGORY_ORDER: CategoryId[] = [
+  'space',
+  'nature',
+  'science',
+  'statistics',
+  'history',
+  'records',
+  'human_body',
+  'psychology',
+  'tech_ai',
+  'economics',
+  'art_design',
+  'philosophy',
+  'food_science',
+  'geography',
+  'mythology',
+  'etymology',
+  'everyday_physics',
+];
+
+const SHORT_TABLE_LABELS: Record<CategoryId, { tr: string; en: string }> = {
   space: { tr: 'Uzay', en: 'Space' },
   nature: { tr: 'Doğa', en: 'Nature' },
   science: { tr: 'Bilim', en: 'Sci' },
@@ -75,109 +96,39 @@ const COMMUNITY_TARGET_ACCURACY: Record<CategoryId, number> = {
   everyday_physics: 67,
 };
 
-const SVG_WIDTH = 380;
-const SVG_HEIGHT = 312;
-const CENTER_X = 190;
-const CENTER_Y = 144;
-const RADAR_RADIUS = 68;
+const SVG_WIDTH = 420;
+const SVG_HEIGHT = 338;
+const CENTER_X = 210;
+const CENTER_Y = 169;
+const RADAR_RADIUS = 92;
 const GRID_LEVELS = [20, 40, 60, 80, 100] as const;
 
-interface LabelPlacement {
-  className: string;
-  style: React.CSSProperties;
-}
-
-const AXIS_LABEL_PLACEMENTS: Record<CategoryId, LabelPlacement> = {
-  space: {
-    className: '-translate-x-1/2 -translate-y-1/2 justify-center',
-    style: { left: '50%', top: '8.5%' },
-  },
-  nature: {
-    className: '-translate-y-1/2 justify-start',
-    style: { left: '64%', top: '27.5%' },
-  },
-  science: {
-    className: '-translate-y-1/2 justify-start',
-    style: { left: '66%', top: '55.5%' },
-  },
-  statistics: {
-    className: '-translate-y-1/2 justify-start',
-    style: { left: '56%', top: '83.5%' },
-  },
-  history: {
-    className: '-translate-y-1/2 justify-end',
-    style: { right: '56%', top: '83.5%' },
-  },
-  records: {
-    className: '-translate-y-1/2 justify-end',
-    style: { right: '66%', top: '55.5%' },
-  },
-  human_body: {
-    className: '-translate-y-1/2 justify-end',
-    style: { right: '64%', top: '27.5%' },
-  },
-  psychology: {
-    className: '-translate-x-1/2 -translate-y-1/2 justify-center',
-    style: { left: '50%', top: '8.5%' },
-  },
-  tech_ai: {
-    className: '-translate-y-1/2 justify-start',
-    style: { left: '64%', top: '27.5%' },
-  },
-  economics: {
-    className: '-translate-y-1/2 justify-start',
-    style: { left: '66%', top: '55.5%' },
-  },
-  art_design: {
-    className: '-translate-y-1/2 justify-start',
-    style: { left: '56%', top: '83.5%' },
-  },
-  philosophy: {
-    className: '-translate-y-1/2 justify-end',
-    style: { right: '56%', top: '83.5%' },
-  },
-  food_science: {
-    className: '-translate-y-1/2 justify-end',
-    style: { right: '66%', top: '55.5%' },
-  },
-  geography: {
-    className: '-translate-y-1/2 justify-end',
-    style: { right: '64%', top: '27.5%' },
-  },
-  mythology: {
-    className: '-translate-y-1/2 justify-end',
-    style: { right: '56%', top: '83.5%' },
-  },
-  etymology: {
-    className: '-translate-y-1/2 justify-end',
-    style: { right: '66%', top: '55.5%' },
-  },
-  everyday_physics: {
-    className: '-translate-y-1/2 justify-start',
-    style: { left: '66%', top: '55.5%' },
-  },
-};
-
-function getAxisPoint(index: number, pct: number): { x: number; y: number } {
-  const angleStep = 360 / RADAR_AXES.length;
+function polarCoords(
+  index: number,
+  totalAxes: number,
+  radius: number
+): { x: number; y: number; angleRad: number } {
+  const safeTotal = Math.max(3, totalAxes);
+  const angleStep = 360 / safeTotal;
   const angleDeg = -90 + index * angleStep;
   const angleRad = (angleDeg * Math.PI) / 180;
-  const normalizedRadius = Math.max(0.05, Math.min(1, pct / 100)) * RADAR_RADIUS;
   return {
-    x: Number((Math.cos(angleRad) * normalizedRadius).toFixed(2)),
-    y: Number((Math.sin(angleRad) * normalizedRadius).toFixed(2)),
+    x: Number((Math.cos(angleRad) * radius).toFixed(2)),
+    y: Number((Math.sin(angleRad) * radius).toFixed(2)),
+    angleRad,
   };
 }
 
-function getRingPoint(index: number, levelPct: number): { x: number; y: number } {
-  const angleStep = 360 / RADAR_AXES.length;
-  const angleDeg = -90 + index * angleStep;
-  const angleRad = (angleDeg * Math.PI) / 180;
+function getAxisPoint(index: number, totalAxes: number, pct: number): { x: number; y: number } {
+  const normalizedRadius = Math.max(0.06, Math.min(1, pct / 100)) * RADAR_RADIUS;
+  const { x, y } = polarCoords(index, totalAxes, normalizedRadius);
+  return { x, y };
+}
+
+function getRingPoint(index: number, totalAxes: number, levelPct: number): { x: number; y: number } {
   const r = (levelPct / 100) * RADAR_RADIUS;
-  return {
-    x: Number((Math.cos(angleRad) * r).toFixed(2)),
-    y: Number((Math.sin(angleRad) * r).toFixed(2)),
-  };
+  const { x, y } = polarCoords(index, totalAxes, r);
+  return { x, y };
 }
 
 interface AxisStat {
@@ -192,6 +143,54 @@ interface AxisStat {
   hasBadge: boolean;
 }
 
+interface RadarCopy {
+  intuitionTitle: string;
+  intuitionSubtitle: string;
+  calibratedGuesses: (count: number) => string;
+  noGuessesYet: string;
+  tierSharp: string;
+  tierCalibrated: string;
+  tierWarming: string;
+  tierReady: string;
+  modeActive: string;
+  modeAll: string;
+  attemptsShort: (count: number) => string;
+  tooltipHint: string;
+}
+
+function getRadarCopy(code: EnabledLanguageCode): RadarCopy {
+  if (code === 'tr') {
+    return {
+      intuitionTitle: 'Sayısal Sezgi Skoru',
+      intuitionSubtitle: 'Tüm tahmin kategorilerindeki ağırlıklı kalibrasyon ortalaman',
+      calibratedGuesses: (count) => `${count} tahmin kalibre edildi`,
+      noGuessesYet: 'Henüz tahmin kilitlenmedi · Topluluk hedefi gösteriliyor',
+      tierSharp: 'Keskin Sezgi',
+      tierCalibrated: 'İyi Kalibre',
+      tierWarming: 'Kalibre Oluyor',
+      tierReady: 'Keşfe Hazır',
+      modeActive: 'Aktif',
+      modeAll: 'Tümü (17)',
+      attemptsShort: (count) => `${count} tahmin`,
+      tooltipHint: 'Detay için bir kategoriye dokun veya üzerine gel',
+    };
+  }
+  return {
+    intuitionTitle: 'Numerical Intuition Score',
+    intuitionSubtitle: 'Weighted calibration accuracy across all guess categories',
+    calibratedGuesses: (count) => `${count} calibrated guesses`,
+    noGuessesYet: 'No guesses locked yet · Showing community targets',
+    tierSharp: 'Sharp Intuition',
+    tierCalibrated: 'Well Calibrated',
+    tierWarming: 'Calibrating',
+    tierReady: 'Ready to Calibrate',
+    modeActive: 'Active',
+    modeAll: 'All (17)',
+    attemptsShort: (count) => `${count} guesses`,
+    tooltipHint: 'Hover or tap any category node for details',
+  };
+}
+
 export default function TopicRadarChart({
   lang,
   memory,
@@ -199,20 +198,19 @@ export default function TopicRadarChart({
   onExploreCategory,
   onButtonPop,
 }: TopicRadarChartProps) {
-  const t = translations[lang];
+  const safeLang: Language = lang === 'en' ? 'en' : 'tr';
+  const langCode = normalizeEnabledLanguage(lang) ?? safeLang;
+  const t = translations[safeLang];
+  const radarCopy = getRadarCopy(langCode);
+  const reduced = useReducedMotion() === true;
 
-  const defaultCategory = useMemo<CategoryId>(() => {
-    const top = getTopCategory(memory.categoryWeights);
-    return top && RADAR_AXES.includes(top) ? top : 'space';
-  }, [memory.categoryWeights]);
-
-  const [selectedId, setSelectedId] = useState<CategoryId>(defaultCategory);
+  const [showAllCategories, setShowAllCategories] = useState(false);
 
   const statsByCategory = useMemo(() => {
     const normalizedAccuracy = normalizeCategoryAccuracy(memory.categoryAccuracy);
     const map = {} as Record<CategoryId, AxisStat>;
 
-    for (const catId of Object.keys(COMMUNITY_TARGET_ACCURACY) as CategoryId[]) {
+    for (const catId of ALL_CATEGORY_ORDER) {
       const factsInCat = allFacts.filter((f) => f.category === catId);
       const total = Math.max(1, factsInCat.length);
       const seen = factsInCat.filter((f) => memory.seenIds.includes(f.id)).length;
@@ -241,95 +239,289 @@ export default function TopicRadarChart({
     return map;
   }, [allFacts, memory.badges, memory.categoryAccuracy, memory.favoriteIds, memory.seenIds]);
 
-  const { avgDiscoveryPct, avgAccuracyPct, hasAnyPersonalAccuracy } = useMemo(() => {
+  const activeAxes = useMemo<CategoryId[]>(() => {
+    if (showAllCategories) {
+      return [...ALL_CATEGORY_ORDER];
+    }
+
+    const chosen: CategoryId[] = [];
+    const seenSet = new Set<CategoryId>();
+
+    // 1. Always include categories with active personal guesses in categoryAccuracy
+    const accuracyActive = ALL_CATEGORY_ORDER.filter(
+      (catId) => statsByCategory[catId].hasPersonalAccuracy
+    ).sort(
+      (a, b) =>
+        statsByCategory[b].accuracyAttempts - statsByCategory[a].accuracyAttempts ||
+        statsByCategory[b].accuracyDisplayPct - statsByCategory[a].accuracyDisplayPct
+    );
+    for (const catId of accuracyActive) {
+      if (!seenSet.has(catId)) {
+        chosen.push(catId);
+        seenSet.add(catId);
+      }
+    }
+
+    // 2. Include categories with seen cards or affinity weights
+    const discoveryActive = ALL_CATEGORY_ORDER.filter(
+      (catId) =>
+        !seenSet.has(catId) &&
+        (statsByCategory[catId].seen > 0 || (memory.categoryWeights[catId] ?? 0) > 0)
+    ).sort(
+      (a, b) =>
+        (memory.categoryWeights[b] ?? 0) +
+        statsByCategory[b].seen -
+        ((memory.categoryWeights[a] ?? 0) + statsByCategory[a].seen)
+    );
+    for (const catId of discoveryActive) {
+      if (chosen.length >= 12) break;
+      chosen.push(catId);
+      seenSet.add(catId);
+    }
+
+    // 3. Pad up to 7 core axes so polygon always looks balanced
+    for (const catId of DEFAULT_CORE_AXES) {
+      if (chosen.length >= 7) break;
+      if (!seenSet.has(catId)) {
+        chosen.push(catId);
+        seenSet.add(catId);
+      }
+    }
+
+    return chosen;
+  }, [memory.categoryWeights, showAllCategories, statsByCategory]);
+
+  const defaultCategory = useMemo<CategoryId>(() => {
+    const top = getTopCategory(memory.categoryWeights);
+    if (top && activeAxes.includes(top)) return top;
+    return activeAxes[0] ?? 'space';
+  }, [activeAxes, memory.categoryWeights]);
+
+  const [selectedId, setSelectedId] = useState<CategoryId>(defaultCategory);
+  const [hoveredId, setHoveredId] = useState<CategoryId | null>(null);
+
+  const effectiveSelectedId = activeAxes.includes(selectedId) ? selectedId : activeAxes[0] ?? 'space';
+  const tooltipCatId = hoveredId && activeAxes.includes(hoveredId) ? hoveredId : null;
+
+  const {
+    avgDiscoveryPct,
+    avgAccuracyPct,
+    hasAnyPersonalAccuracy,
+    intuitionScore,
+    totalAccuracyAttempts,
+  } = useMemo(() => {
     let discSum = 0;
     let accSum = 0;
-    let anyPersonal = false;
+    let weightedAccSum = 0;
+    let totalAttempts = 0;
+    const normalizedAcc = normalizeCategoryAccuracy(memory.categoryAccuracy);
 
-    for (const catId of RADAR_AXES) {
+    for (const catId of ALL_CATEGORY_ORDER) {
+      const stat = normalizedAcc[catId];
+      if (stat && stat.attempts > 0) {
+        totalAttempts += stat.attempts;
+        weightedAccSum += stat.totalPct;
+      }
+    }
+
+    for (const catId of activeAxes) {
       const s = statsByCategory[catId];
       discSum += s.discoveryPct;
       accSum += s.accuracyDisplayPct;
-      if (s.hasPersonalAccuracy) anyPersonal = true;
     }
 
+    const hasPersonal = totalAttempts > 0;
+    const score = hasPersonal
+      ? Math.min(100, Math.max(0, Math.round(weightedAccSum / totalAttempts)))
+      : 0;
+
     return {
-      avgDiscoveryPct: Math.round(discSum / RADAR_AXES.length),
-      avgAccuracyPct: Math.round(accSum / RADAR_AXES.length),
-      hasAnyPersonalAccuracy: anyPersonal,
+      avgDiscoveryPct: Math.round(discSum / Math.max(1, activeAxes.length)),
+      avgAccuracyPct: Math.round(accSum / Math.max(1, activeAxes.length)),
+      hasAnyPersonalAccuracy: hasPersonal,
+      intuitionScore: score,
+      totalAccuracyAttempts: totalAttempts,
     };
-  }, [statsByCategory]);
+  }, [activeAxes, memory.categoryAccuracy, statsByCategory]);
 
   const blueVertices = useMemo(
-    () => RADAR_AXES.map((catId, idx) => getAxisPoint(idx, statsByCategory[catId].discoveryPct)),
-    [statsByCategory]
+    () =>
+      activeAxes.map((catId, idx) =>
+        getAxisPoint(idx, activeAxes.length, statsByCategory[catId].discoveryPct)
+      ),
+    [activeAxes, statsByCategory]
   );
 
   const pinkVertices = useMemo(
     () =>
-      RADAR_AXES.map((catId, idx) =>
-        getAxisPoint(idx, statsByCategory[catId].accuracyDisplayPct)
+      activeAxes.map((catId, idx) =>
+        getAxisPoint(idx, activeAxes.length, statsByCategory[catId].accuracyDisplayPct)
       ),
-    [statsByCategory]
+    [activeAxes, statsByCategory]
   );
 
   const bluePolygonPoints = blueVertices.map((p) => `${p.x},${p.y}`).join(' ');
   const pinkPolygonPoints = pinkVertices.map((p) => `${p.x},${p.y}`).join(' ');
 
-  const selectedMeta = getCategoryMeta(selectedId);
-  const selectedStats = statsByCategory[selectedId];
+  const selectedMeta = getCategoryMeta(effectiveSelectedId);
+  const selectedStats = statsByCategory[effectiveSelectedId];
+  const tooltipMeta = tooltipCatId ? getCategoryMeta(tooltipCatId) : null;
+  const tooltipStats = tooltipCatId ? statsByCategory[tooltipCatId] : null;
 
   const handleSelectAxis = (catId: CategoryId) => {
     onButtonPop();
     setSelectedId(catId);
+    setHoveredId(catId);
   };
 
   const formattedDiscoverySummary =
-    lang === 'tr'
+    safeLang === 'tr'
       ? `${selectedStats.seen}/${selectedStats.total} ${t.constellationSeenLabel} • %${selectedStats.discoveryPct}`
       : `${selectedStats.seen}/${selectedStats.total} ${t.constellationSeenLabel} • ${selectedStats.discoveryPct}%`;
 
   const formattedAccuracySummary =
-    lang === 'tr'
+    safeLang === 'tr'
       ? `${selectedStats.hasPersonalAccuracy ? t.radarPersonalAccuracyBadge : t.radarTargetBadge}: %${selectedStats.accuracyDisplayPct}`
       : `${selectedStats.hasPersonalAccuracy ? t.radarPersonalAccuracyBadge : t.radarTargetBadge}: ${selectedStats.accuracyDisplayPct}%`;
 
+  const gaugeRadius = 24;
+  const gaugeCircumference = 2 * Math.PI * gaugeRadius;
+  const gaugeProgress = hasAnyPersonalAccuracy
+    ? Math.max(0.05, Math.min(1, intuitionScore / 100))
+    : 0.12;
+  const gaugeOffset = gaugeCircumference * (1 - gaugeProgress);
+
+  const tierBadge = !hasAnyPersonalAccuracy
+    ? { label: radarCopy.tierReady, cls: 'bg-cik-surface-2 text-cik-text-2' }
+    : intuitionScore >= 85
+      ? { label: radarCopy.tierSharp, cls: 'bg-cik-mint text-cik-mint-text' }
+      : intuitionScore >= 65
+        ? { label: radarCopy.tierCalibrated, cls: 'bg-cik-butter text-cik-butter-text' }
+        : { label: radarCopy.tierWarming, cls: 'bg-cik-pink text-cik-text' };
+
+  const activeCategoryCount = useMemo(
+    () => ALL_CATEGORY_ORDER.filter((id) => statsByCategory[id].hasPersonalAccuracy).length,
+    [statsByCategory]
+  );
+
   return (
     <div data-testid="topic-constellation" className="space-y-3 overflow-x-hidden">
-      <div>
-        <h3 className="cik-headline flex items-center gap-2 text-cik-text">
-          <Target className="h-5 w-5 text-cik-cta" />
-          <span>{t.constellationTitle}</span>
-        </h3>
-        <p className="cik-footnote mt-1 text-cik-text-2">
-          {t.constellationSubtitle}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="cik-headline flex items-center gap-2 text-cik-text">
+            <Target className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+            <span>{t.constellationTitle}</span>
+          </h3>
+          <p className="cik-footnote mt-1 text-cik-text-2">{t.constellationSubtitle}</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            onButtonPop();
+            setShowAllCategories((prev) => !prev);
+          }}
+          data-testid="radar-axis-mode-toggle"
+          className="cik-caption-1 inline-flex min-h-9 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-cik-text-2 transition hover:border-cik-cta hover:text-cik-text"
+        >
+          <span>
+            {showAllCategories
+              ? `${radarCopy.modeActive} (${Math.max(7, activeCategoryCount)})`
+              : radarCopy.modeAll}
+          </span>
+        </button>
       </div>
 
-      {/* DataMB Style Card: Percentile Comparison Header + 7-Axis Radar SVG */}
+      {/* Overall Numerical Intuition Score Gauge & Badge */}
+      <div
+        data-testid="intuition-score-gauge"
+        className="flex items-center justify-between gap-3 rounded-cik-lg border border-cik-line bg-cik-surface p-4 shadow-e1"
+      >
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div className="relative flex h-16 w-16 shrink-0 items-center justify-center">
+            <svg viewBox="0 0 60 60" className="h-16 w-16 -rotate-90" aria-hidden="true">
+              <circle
+                cx={30}
+                cy={30}
+                r={gaugeRadius}
+                fill="none"
+                stroke="var(--cik-line)"
+                strokeWidth={5.5}
+              />
+              <motion.circle
+                cx={30}
+                cy={30}
+                r={gaugeRadius}
+                fill="none"
+                stroke={hasAnyPersonalAccuracy ? 'var(--cik-cta)' : 'var(--cik-text-3)'}
+                strokeWidth={5.5}
+                strokeLinecap="round"
+                strokeDasharray={gaugeCircumference}
+                initial={false}
+                animate={{ strokeDashoffset: gaugeOffset }}
+                transition={{ duration: reduced ? 0.1 : 0.45, ease: 'easeOut' }}
+              />
+            </svg>
+            <span
+              data-testid="intuition-score-value"
+              className="cik-title-3 cik-tabular absolute text-cik-text"
+            >
+              {hasAnyPersonalAccuracy ? (safeLang === 'tr' ? `%${intuitionScore}` : `${intuitionScore}%`) : '--'}
+            </span>
+          </div>
+
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="cik-headline text-cik-text">{radarCopy.intuitionTitle}</span>
+              <span
+                data-testid="intuition-tier-badge"
+                className={`cik-caption-2 inline-flex items-center gap-1 rounded-pill px-2.5 py-0.5 ${tierBadge.cls}`}
+              >
+                <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>{tierBadge.label}</span>
+              </span>
+            </div>
+            <p className="cik-caption-1 mt-1 text-cik-text-2">
+              {hasAnyPersonalAccuracy
+                ? radarCopy.calibratedGuesses(totalAccuracyAttempts)
+                : radarCopy.noGuessesYet}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* DataMB Style Card: Percentile Comparison Header + Dynamic N-Axis Curiosity Radar SVG */}
       <div className="overflow-x-hidden rounded-sticker border border-cik-line bg-cik-surface p-4 shadow-e1">
-        {/* 1. Compact DataMB Comparison Row (scrollable horizontally on mobile) */}
+        {/* 1. Compact DataMB Comparison Row */}
         <div
           data-testid="radar-percentile-table"
           className="w-full overflow-x-auto overscroll-x-contain touch-pan-x rounded-cik-lg border border-cik-line bg-cik-surface-2 px-2 py-2.5"
         >
-          <div className="grid min-w-[460px] grid-cols-[minmax(76px,1.1fr)_repeat(7,minmax(44px,1fr))_minmax(44px,0.8fr)] items-center gap-1 text-center">
+          <div
+            className="grid items-center gap-1 text-center"
+            style={{
+              minWidth: `${Math.max(460, 120 + activeAxes.length * 52)}px`,
+              gridTemplateColumns: `minmax(76px,1.1fr) repeat(${activeAxes.length},minmax(44px,1fr)) minmax(44px,0.8fr)`,
+            }}
+          >
             {/* Header Row */}
             <div className="cik-caption-2 pl-1 text-left text-cik-text-3">
               {hasAnyPersonalAccuracy ? 'LIVE' : 'DATA'}
             </div>
-            {RADAR_AXES.map((catId) => {
+            {activeAxes.map((catId) => {
               const meta = getCategoryMeta(catId);
-              const isSelected = selectedId === catId;
+              const isSelected = effectiveSelectedId === catId;
               return (
                 <button
                   key={`hdr-${catId}`}
                   type="button"
                   onClick={() => handleSelectAxis(catId)}
+                  onMouseEnter={() => setHoveredId(catId)}
+                  onMouseLeave={() => setHoveredId(null)}
                   data-testid={`radar-table-col-${catId}`}
-                  aria-label={meta.label[lang]}
-                  className={`cik-caption-2 flex min-h-11 flex-col items-center justify-center rounded-cik-sm px-1 py-1 ${
-                    isSelected ? 'bg-cik-pink text-cik-text' : 'text-cik-text-2'
+                  aria-label={meta.label[langCode] ?? meta.label[safeLang]}
+                  className={`cik-caption-2 flex min-h-11 flex-col items-center justify-center rounded-cik-sm px-1 py-1 transition-colors ${
+                    isSelected ? 'bg-cik-pink text-cik-text' : 'text-cik-text-2 hover:bg-cik-surface'
                   }`}
                 >
                   <img
@@ -339,28 +531,21 @@ export default function TopicRadarChart({
                     className="h-3.5 w-3.5 object-contain"
                   />
                   <span className="cik-caption-2 mt-1 leading-none">
-                    {SHORT_TABLE_LABELS[catId][lang]}
+                    {SHORT_TABLE_LABELS[catId][safeLang]}
                   </span>
                 </button>
               );
             })}
-            <div className="cik-caption-2 text-cik-text-2">
-              {t.radarAvgCol}
-            </div>
+            <div className="cik-caption-2 text-cik-text-2">{t.radarAvgCol}</div>
 
-            {/* Row 1: Blue Dot — Discovery % */}
+            {/* Row 1: Discovery % */}
             <div className="flex items-center gap-1 pl-1 pt-1.5 text-left">
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 shrink-0 rounded-full bg-cik-cta"
-              />
-              <span className="cik-caption-2 leading-tight text-cik-text">
-                {t.radarDiscoveryRow}
-              </span>
+              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-cik-cta" />
+              <span className="cik-caption-2 leading-tight text-cik-text">{t.radarDiscoveryRow}</span>
             </div>
-            {RADAR_AXES.map((catId) => {
+            {activeAxes.map((catId) => {
               const stat = statsByCategory[catId];
-              const isSelected = selectedId === catId;
+              const isSelected = effectiveSelectedId === catId;
               return (
                 <button
                   key={`disc-${catId}`}
@@ -374,23 +559,16 @@ export default function TopicRadarChart({
                 </button>
               );
             })}
-            <div className="cik-caption-2 mt-2 tabular-nums text-cik-cta">
-              {avgDiscoveryPct}%
-            </div>
+            <div className="cik-caption-2 mt-2 tabular-nums text-cik-cta">{avgDiscoveryPct}%</div>
 
-            {/* Row 2: Pink Dot — Accuracy / Community Target % */}
+            {/* Row 2: Accuracy / Community Target % */}
             <div className="flex items-center gap-1 pl-1 pt-1 text-left">
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 shrink-0 rounded-full bg-cik-berry"
-              />
-              <span className="cik-caption-2 leading-tight text-cik-text-2">
-                {t.radarAccuracyRow}
-              </span>
+              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-cik-berry" />
+              <span className="cik-caption-2 leading-tight text-cik-text-2">{t.radarAccuracyRow}</span>
             </div>
-            {RADAR_AXES.map((catId) => {
+            {activeAxes.map((catId) => {
               const stat = statsByCategory[catId];
-              const isSelected = selectedId === catId;
+              const isSelected = effectiveSelectedId === catId;
               return (
                 <button
                   key={`acc-${catId}`}
@@ -404,196 +582,272 @@ export default function TopicRadarChart({
                 </button>
               );
             })}
-            <div className="cik-caption-2 mt-1 tabular-nums text-cik-cta">
-              {avgAccuracyPct}%
-            </div>
+            <div className="cik-caption-2 mt-1 tabular-nums text-cik-cta">{avgAccuracyPct}%</div>
           </div>
         </div>
 
-        {/* 2. Interactive 7-Axis Heptagon SVG Radar */}
-        <div className="mt-2 mb-6 w-full overflow-x-auto overscroll-x-contain">
-        <div
-          data-testid="topic-radar-svg-wrap"
-          className="relative mx-auto aspect-[380/312] w-full min-w-[290px] max-w-[min(100%,440px)] overflow-visible pb-3"
-        >
-          <svg
-            viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
-            className="block h-auto w-full max-w-full"
-            role="img"
-            aria-label={t.constellationTitle}
-          >
-            <g transform={`translate(${CENTER_X}, ${CENTER_Y})`}>
-              {/* 5 Concentric Heptagonal Rings (20%, 40%, 60%, 80%, 100%) */}
-              {GRID_LEVELS.map((level) => {
-                const ringPts = RADAR_AXES.map((_, idx) => getRingPoint(idx, level))
-                  .map((p) => `${p.x},${p.y}`)
-                  .join(' ');
-                return (
-                  <polygon
-                    key={`ring-${level}`}
-                    points={ringPts}
-                    fill="none"
-                    stroke="var(--cik-line)"
-                    strokeWidth={1}
-                  />
-                );
-              })}
-
-              {/* 7 Radial Axis Lines */}
-              {RADAR_AXES.map((catId, idx) => {
-                const end = getRingPoint(idx, 100);
-                const isSelected = selectedId === catId;
-                return (
-                  <line
-                    key={`axis-line-${catId}`}
-                    x1={0}
-                    y1={0}
-                    x2={end.x}
-                    y2={end.y}
-                    stroke={isSelected ? 'var(--cik-cta)' : 'var(--cik-line)'}
-                    strokeWidth={isSelected ? 1.75 : 1}
-                  />
-                );
-              })}
-
-              {/* Ring Percentage Ticks along Top Axis */}
-              {GRID_LEVELS.map((level) => {
-                const pos = getRingPoint(0, level);
-                return (
-                  <text
-                    key={`tick-${level}`}
-                    x={pos.x + 3.5}
-                    y={pos.y + 3}
-                    fontSize={11}
-                    fontWeight={700}
-                    fill="var(--cik-text-3)"
-                    className="pointer-events-none select-none"
-                  >
-                    {level}
-                  </text>
-                );
-              })}
-
-              {/* Animated Dual-Layer Polygons + Data Vertices */}
-              <motion.g
-                initial={{ scale: 0.14, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-              >
-                {/* Layer 2 (Pink): Guess & Quiz Accuracy / Community Target */}
-                <motion.polygon
-                  initial={false}
-                  animate={{ points: pinkPolygonPoints }}
-                  transition={{ type: 'spring', stiffness: 200, damping: 22 }}
-                  fill="color-mix(in srgb, var(--cik-berry) 28%, transparent)"
-                  stroke="var(--cik-berry)"
-                  strokeWidth={2}
-                  strokeLinejoin="round"
-                />
-
-                {/* Layer 1 (Blue): User Discovery Ratio */}
-                <motion.polygon
-                  initial={false}
-                  animate={{ points: bluePolygonPoints }}
-                  transition={{ type: 'spring', stiffness: 200, damping: 22 }}
-                  fill="color-mix(in srgb, var(--cik-cta) 24%, transparent)"
-                  stroke="var(--cik-cta)"
-                  strokeWidth={2.5}
-                  strokeLinejoin="round"
-                />
-
-                {/* Pink Data Points */}
-                {RADAR_AXES.map((catId, idx) => {
-                  const pt = pinkVertices[idx];
-                  const isSelected = selectedId === catId;
-                  return (
-                    <motion.circle
-                      key={`pink-pt-${catId}`}
-                      initial={false}
-                      animate={{ cx: pt.x, cy: pt.y }}
-                      transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-                      r={isSelected ? 4.8 : 4}
-                      fill="var(--cik-berry)"
-                      stroke="var(--cik-sticker-rim)"
-                      strokeWidth={1.2}
-                      className="cursor-pointer"
-                      onClick={() => handleSelectAxis(catId)}
-                    />
-                  );
-                })}
-
-                {/* Blue Data Points + Active Ring + Touch Hit Target */}
-                {RADAR_AXES.map((catId, idx) => {
-                  const pt = blueVertices[idx];
-                  const isSelected = selectedId === catId;
-                  return (
-                    <g
-                      key={`blue-pt-group-${catId}`}
-                      className="cursor-pointer"
-                      onClick={() => handleSelectAxis(catId)}
-                    >
-                      {isSelected && (
-                        <motion.circle
-                          initial={false}
-                          animate={{ cx: pt.x, cy: pt.y }}
-                          transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-                          r={8.5}
-                          fill="color-mix(in srgb, var(--cik-cta) 24%, transparent)"
-                          stroke="var(--cik-cta)"
-                          strokeWidth={1.5}
-                        />
-                      )}
-                      <motion.circle
-                        initial={false}
-                        animate={{ cx: pt.x, cy: pt.y }}
-                        transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-                        r={isSelected ? 5.5 : 4.5}
-                        fill="var(--cik-cta)"
-                        stroke="var(--cik-sticker-rim)"
-                        strokeWidth={1.4}
-                      />
-                      <circle cx={pt.x} cy={pt.y} r={14} fill="transparent" />
-                    </g>
-                  );
-                })}
-              </motion.g>
-            </g>
-          </svg>
-
-          {/* 7 Interactive Vertex Category Pills */}
-          {RADAR_AXES.map((catId) => {
-            const meta = getCategoryMeta(catId);
-            const placement = AXIS_LABEL_PLACEMENTS[catId];
-            const isSelected = selectedId === catId;
-
-            return (
-              <motion.button
-                key={`axis-pill-${catId}`}
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                onClick={() => handleSelectAxis(catId)}
-                data-testid={`constellation-node-${catId}`}
-                aria-label={meta.label[lang]}
-                style={placement.style}
-                className={`cik-caption-2 absolute flex max-w-[6.75rem] items-center gap-1 rounded-pill border px-1.5 py-1 text-[10px] leading-tight ${placement.className} ${
-                  isSelected
-                    ? 'border-cik-berry bg-cik-pink text-cik-text'
-                    : 'border-cik-line bg-cik-surface text-cik-text-2'
-                }`}
+        {/* 2. Interactive Dynamic N-Axis Curiosity Radar SVG */}
+        <div className="relative mt-2 mb-3 w-full">
+          {/* Hover / Tap Tooltip Pill */}
+          <div className="mb-1 flex min-h-8 items-center justify-center">
+            {tooltipMeta && tooltipStats ? (
+              <div
+                role="status"
+                data-testid="radar-hover-tooltip"
+                className="cik-caption-1 inline-flex flex-wrap items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-bg-elevated px-3 py-1 text-cik-text shadow-e1"
               >
                 <img
-                  src={meta.iconPath}
+                  src={tooltipMeta.iconPath}
                   alt=""
                   aria-hidden="true"
                   className="h-3.5 w-3.5 shrink-0 object-contain"
                 />
-                <span className="whitespace-normal break-words text-center">
-                  {meta.label[lang]}
+                <span className="font-bold">
+                  {tooltipMeta.label[langCode] ?? tooltipMeta.label[safeLang]}
                 </span>
-              </motion.button>
-            );
-          })}
-        </div>
+                <span className="text-cik-cta cik-tabular">
+                  {t.constellationSeenLabel} {tooltipStats.discoveryPct}%
+                </span>
+                <span className="text-cik-text-2 cik-tabular">
+                  •{' '}
+                  {safeLang === 'tr'
+                    ? `%${tooltipStats.accuracyDisplayPct}`
+                    : `${tooltipStats.accuracyDisplayPct}%`}
+                  {tooltipStats.hasPersonalAccuracy
+                    ? ` (${radarCopy.attemptsShort(tooltipStats.accuracyAttempts)})`
+                    : ''}
+                </span>
+              </div>
+            ) : (
+              <span className="cik-caption-2 text-cik-text-3">{radarCopy.tooltipHint}</span>
+            )}
+          </div>
+
+          <div className="w-full overflow-x-auto overscroll-x-contain">
+            <div
+              data-testid="topic-radar-svg-wrap"
+              className="relative mx-auto aspect-[420/338] w-full min-w-[290px] max-w-[min(100%,460px)] overflow-visible pb-2"
+            >
+              <svg
+                viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
+                className="block h-auto w-full max-w-full"
+                role="img"
+                aria-label={t.constellationTitle}
+              >
+                <g transform={`translate(${CENTER_X}, ${CENTER_Y})`}>
+                  {/* Concentric Rings */}
+                  {GRID_LEVELS.map((level) => {
+                    const ringPts = activeAxes
+                      .map((_, idx) => getRingPoint(idx, activeAxes.length, level))
+                      .map((p) => `${p.x},${p.y}`)
+                      .join(' ');
+                    return (
+                      <polygon
+                        key={`ring-${level}`}
+                        points={ringPts}
+                        fill="none"
+                        stroke="var(--cik-line)"
+                        strokeWidth={1}
+                      />
+                    );
+                  })}
+
+                  {/* Radial Axis Lines */}
+                  {activeAxes.map((catId, idx) => {
+                    const end = getRingPoint(idx, activeAxes.length, 100);
+                    const isSelected = effectiveSelectedId === catId;
+                    return (
+                      <line
+                        key={`axis-line-${catId}`}
+                        x1={0}
+                        y1={0}
+                        x2={end.x}
+                        y2={end.y}
+                        stroke={isSelected ? 'var(--cik-cta)' : 'var(--cik-line)'}
+                        strokeWidth={isSelected ? 1.75 : 1}
+                      />
+                    );
+                  })}
+
+                  {/* Ring Percentage Ticks along Top Axis */}
+                  {GRID_LEVELS.map((level) => {
+                    const pos = getRingPoint(0, activeAxes.length, level);
+                    return (
+                      <text
+                        key={`tick-${level}`}
+                        x={pos.x + 3.5}
+                        y={pos.y + 3}
+                        fontSize={10}
+                        fontWeight={700}
+                        fill="var(--cik-text-3)"
+                        className="pointer-events-none select-none"
+                      >
+                        {level}
+                      </text>
+                    );
+                  })}
+
+                  {/* Animated Dual-Layer Polygons + Data Vertices */}
+                  <motion.g
+                    initial={reduced ? { opacity: 0 } : { scale: 0.14, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={
+                      reduced
+                        ? { duration: 0.15 }
+                        : { type: 'spring', stiffness: 220, damping: 22 }
+                    }
+                  >
+                    {/* Accuracy Layer (Berry) */}
+                    <motion.polygon
+                      initial={false}
+                      animate={{ points: pinkPolygonPoints }}
+                      transition={
+                        reduced
+                          ? { duration: 0.1 }
+                          : { type: 'spring', stiffness: 200, damping: 22 }
+                      }
+                      fill="color-mix(in srgb, var(--cik-berry) 28%, transparent)"
+                      stroke="var(--cik-berry)"
+                      strokeWidth={2}
+                      strokeLinejoin="round"
+                    />
+
+                    {/* Discovery Layer (CTA) */}
+                    <motion.polygon
+                      initial={false}
+                      animate={{ points: bluePolygonPoints }}
+                      transition={
+                        reduced
+                          ? { duration: 0.1 }
+                          : { type: 'spring', stiffness: 200, damping: 22 }
+                      }
+                      fill="color-mix(in srgb, var(--cik-cta) 24%, transparent)"
+                      stroke="var(--cik-cta)"
+                      strokeWidth={2.5}
+                      strokeLinejoin="round"
+                    />
+
+                    {/* Accuracy Data Points */}
+                    {activeAxes.map((catId, idx) => {
+                      const pt = pinkVertices[idx];
+                      const isSelected = effectiveSelectedId === catId;
+                      return (
+                        <motion.circle
+                          key={`pink-pt-${catId}`}
+                          initial={false}
+                          animate={{ cx: pt.x, cy: pt.y }}
+                          transition={
+                            reduced
+                              ? { duration: 0.1 }
+                              : { type: 'spring', stiffness: 220, damping: 22 }
+                          }
+                          r={isSelected ? 4.8 : 4}
+                          fill="var(--cik-berry)"
+                          stroke="var(--cik-sticker-rim)"
+                          strokeWidth={1.2}
+                          className="cursor-pointer"
+                          onMouseEnter={() => setHoveredId(catId)}
+                          onMouseLeave={() => setHoveredId(null)}
+                          onClick={() => handleSelectAxis(catId)}
+                        />
+                      );
+                    })}
+
+                    {/* Discovery Data Points + Active Ring + Touch Hit Target */}
+                    {activeAxes.map((catId, idx) => {
+                      const pt = blueVertices[idx];
+                      const isSelected = effectiveSelectedId === catId;
+                      return (
+                        <g
+                          key={`blue-pt-group-${catId}`}
+                          className="cursor-pointer"
+                          onMouseEnter={() => setHoveredId(catId)}
+                          onMouseLeave={() => setHoveredId(null)}
+                          onClick={() => handleSelectAxis(catId)}
+                        >
+                          {isSelected && (
+                            <motion.circle
+                              initial={false}
+                              animate={{ cx: pt.x, cy: pt.y }}
+                              transition={
+                                reduced
+                                  ? { duration: 0.1 }
+                                  : { type: 'spring', stiffness: 220, damping: 22 }
+                              }
+                              r={8.5}
+                              fill="color-mix(in srgb, var(--cik-cta) 24%, transparent)"
+                              stroke="var(--cik-cta)"
+                              strokeWidth={1.5}
+                            />
+                          )}
+                          <motion.circle
+                            initial={false}
+                            animate={{ cx: pt.x, cy: pt.y }}
+                            transition={
+                              reduced
+                                ? { duration: 0.1 }
+                                : { type: 'spring', stiffness: 220, damping: 22 }
+                            }
+                            r={isSelected ? 5.5 : 4.5}
+                            fill="var(--cik-cta)"
+                            stroke="var(--cik-sticker-rim)"
+                            strokeWidth={1.4}
+                          />
+                          <circle cx={pt.x} cy={pt.y} r={14} fill="transparent" />
+                        </g>
+                      );
+                    })}
+                  </motion.g>
+                </g>
+              </svg>
+
+              {/* Dynamic Interactive Category Vertex Pills */}
+              {activeAxes.map((catId, idx) => {
+                const meta = getCategoryMeta(catId);
+                const isSelected = effectiveSelectedId === catId;
+                const labelRadius = activeAxes.length > 10 ? RADAR_RADIUS + 39 : RADAR_RADIUS + 34;
+                const { x, y } = polarCoords(idx, activeAxes.length, labelRadius);
+                const leftPct = Math.max(8, Math.min(92, ((CENTER_X + x) / SVG_WIDTH) * 100));
+                const topPct = Math.max(6, Math.min(94, ((CENTER_Y + y) / SVG_HEIGHT) * 100));
+                const shortText =
+                  activeAxes.length > 9
+                    ? SHORT_TABLE_LABELS[catId][safeLang]
+                    : meta.label[langCode] ?? meta.label[safeLang];
+
+                return (
+                  <motion.button
+                    key={`axis-pill-${catId}`}
+                    type="button"
+                    whileTap={reduced ? undefined : { scale: 0.94 }}
+                    onMouseEnter={() => setHoveredId(catId)}
+                    onMouseLeave={() => setHoveredId(null)}
+                    onFocus={() => setHoveredId(catId)}
+                    onBlur={() => setHoveredId(null)}
+                    onClick={() => handleSelectAxis(catId)}
+                    data-testid={`constellation-node-${catId}`}
+                    aria-label={meta.label[langCode] ?? meta.label[safeLang]}
+                    style={{
+                      left: `${leftPct.toFixed(2)}%`,
+                      top: `${topPct.toFixed(2)}%`,
+                    }}
+                    className={`cik-caption-2 absolute -translate-x-1/2 -translate-y-1/2 flex max-w-[6.25rem] items-center gap-1 rounded-pill border px-1.5 py-0.5 text-[10px] leading-tight shadow-e1 transition-colors ${
+                      isSelected
+                        ? 'z-10 border-cik-berry bg-cik-pink text-cik-text'
+                        : 'border-cik-line bg-cik-surface text-cik-text-2 hover:border-cik-cta'
+                    }`}
+                  >
+                    <img
+                      src={meta.iconPath}
+                      alt=""
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 shrink-0 object-contain"
+                    />
+                    <span className="truncate">{shortText}</span>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -610,7 +864,7 @@ export default function TopicRadarChart({
               aria-hidden="true"
               className="h-5 w-5 shrink-0 object-contain"
             />
-            <span>{selectedMeta.label[lang]}</span>
+            <span>{selectedMeta.label[langCode] ?? selectedMeta.label[safeLang]}</span>
             {selectedStats.hasBadge && (
               <span className="cik-caption-2 inline-flex items-center gap-1 rounded-pill bg-cik-butter px-2 py-1 text-cik-butter-text">
                 <img
@@ -619,13 +873,13 @@ export default function TopicRadarChart({
                   aria-hidden="true"
                   className="h-3 w-3 object-contain"
                 />
-                <span>{selectedMeta.badge[lang]}</span>
+                <span>{selectedMeta.badge[langCode] ?? selectedMeta.badge[safeLang]}</span>
               </span>
             )}
           </div>
           <div className="cik-caption-2 mt-1 flex flex-wrap items-center gap-3 text-cik-text-2">
             <span className="inline-flex items-center gap-1 text-cik-text">
-              <Compass className="h-3 w-3 shrink-0" />
+              <Compass className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>{formattedDiscoverySummary}</span>
             </span>
             <span className="inline-flex items-center gap-1 text-cik-text-2">
@@ -637,10 +891,10 @@ export default function TopicRadarChart({
 
         <motion.button
           type="button"
-          whileTap={{ scale: 0.94 }}
+          whileTap={reduced ? undefined : { scale: 0.94 }}
           onClick={() => {
             onButtonPop();
-            onExploreCategory(selectedId);
+            onExploreCategory(effectiveSelectedId);
           }}
           data-testid="constellation-jump-btn"
           className="cik-footnote inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta sm:w-auto"
