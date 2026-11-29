@@ -1,0 +1,215 @@
+[
+  {
+    "id": "everyday_physics-01",
+    "category": "everyday_physics",
+    "accentColor": "#3b82f6",
+    "iconName": "FlaskConical",
+    "emoji": "💧",
+    "readingTimeSec": 26,
+    "visualQuery": "water droplets sizzling floating hot skillet pan",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Wikipedia / Leidenfrost Effect",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Leidenfrost_effect",
+    "tr": {
+      "title": "Kızgın Tavada Kaynamak Yerine Dans Eden Su Damlası",
+      "slug": "kizgin-tavada-kaynamak-yerine-dans-eden-su-damlasi",
+      "factText": "Bir tava suyun kaynama noktasının çok üzerine çıktığında, üzerine düşen su damlası hemen buharlaşmak yerine kendi buhar yastığı üzerinde kayarak dans eder.",
+      "deepDiveDetail": "Alman hekim Johann Gottlob Leidenfrost tarafından 1756'da tanımlanan bu etkide damlanın alt yüzeyi anında ince bir buhar tabakasına dönüşür. Buhar, ısıyı metalden çok daha kötü ilettiği için damlayı tavadan yalıtır ve damlanın ömrünü şaşırtıcı biçimde uzatır.",
+      "sourceHint": "Johann Gottlob Leidenfrost (1756)",
+      "sourceName": "Wikipedia / Leidenfrost Effect",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Leidenfrost_effect",
+      "tag": "Isı Transferi",
+      "quiz": {
+        "question": "Leidenfrost sıcaklığının üzerindeki bir tavada su damlasının daha geç buharlaşmasını sağlayan fiziksel etken nedir?",
+        "options": [
+          "Damlanın altında oluşan yalıtkan buhar yastığının ısı iletimini yavaşlatması",
+          "Su moleküllerinin yüksek sıcaklıkta aniden katılaşması",
+          "Metal tavanın suyla temas ettiğinde soğuk elektrik üretmesi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Sıvının altında sıkışan ince gaz tabakası ısı yalıtkanı gibi davranır ve sıvıyı tavadan havada tutarak doğrudan teması keser."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Johann Gottlob Leidenfrost bu buhar yastığı olayını hangi yılda yayımladı?",
+        "min": 1650,
+        "max": 1900,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1756
+      }
+    },
+    "en": {
+      "title": "Why Water Droplets Dance on an Extra-Hot Pan",
+      "slug": "why-water-droplets-dance-on-an-extra-hot-pan",
+      "factText": "Drop water onto a skillet well above boiling temperature and instead of flashing away instantly, the beads hover and glide across the metal.",
+      "deepDiveDetail": "Described by Johann Gottlob Leidenfrost in 1756, extreme heat instantaneously vaporizes the bottom film of each droplet into a pressurized cushion of steam. Because vapor conducts heat far worse than liquid water, that hovering gas barrier insulates the bead and slows total evaporation.",
+      "sourceHint": "Johann Gottlob Leidenfrost (1756)",
+      "sourceName": "Wikipedia / Leidenfrost Effect",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Leidenfrost_effect",
+      "tag": "Heat Transfer",
+      "quiz": {
+        "question": "Why does a water bead actually survive longer above the Leidenfrost threshold than just above boiling?",
+        "options": [
+          "An insulating steam cushion lifts the droplet off the hot metal",
+          "Hot pans magnetize water molecules into dense spheres",
+          "Boiling water absorbs heat backward from room air"
+        ],
+        "correctIndex": 0,
+        "explanation": "Trapped steam conducts heat poorly and physically separates the liquid droplet from direct contact with the searing pan."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In what year did Johann Gottlob Leidenfrost publish his observations of hovering droplets?",
+        "min": 1650,
+        "max": 1900,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1756
+      }
+    }
+  },
+  {
+    "id": "everyday_physics-02",
+    "category": "everyday_physics",
+    "accentColor": "#3b82f6",
+    "iconName": "FlaskConical",
+    "emoji": "🧊",
+    "readingTimeSec": 27,
+    "visualQuery": "ice cubes steam freezing thermodynamic experiment",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Wikipedia / Mpemba Effect",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Mpemba_effect",
+    "tr": {
+      "title": "Sıcak Suyun Soğuk Sudan Daha Hızlı Donabildiği Anlar",
+      "slug": "sicak-suyun-soguk-sudan-daha-hizli-donabildigi-anlar",
+      "factText": "Belirli deney koşullarında başlangıçta sıcak olan su, aynı hacimdeki daha serin suya göre daha kısa sürede donma noktasına ulaşabilir.",
+      "deepDiveDetail": "Tanzanyalı öğrenci Erasto Mpemba'nın dondurma karışımı hazırlarken fark edip fizikçi Denis Osborne ile 1969'da yayımladığı bu olguya Mpemba etkisi denir. Kütle kaybı, konveksiyon akımları, çözünmüş gazlar ve süper soğuma farkları sıcak numunelerin donma başlangıcını öne çekebilir.",
+      "sourceHint": "Erasto Mpemba & Denis Osborne (1969)",
+      "sourceName": "Wikipedia / Mpemba Effect",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Mpemba_effect",
+      "tag": "Termodinamik",
+      "quiz": {
+        "question": "Erasto Mpemba bu termodinamik garipliği dersliğinde ne hazırlarken gözlemledi?",
+        "options": [
+          "Süt ve şekerli dondurma karışımını dondurucuya koyarken",
+          "Kaya tuzunu ocakta eritirken",
+          "Buharlı lokomotif kazanlarını temizlerken"
+        ],
+        "correctIndex": 0,
+        "explanation": "Mpemba, karışımını soğutmayı beklemeden sıcak biçimde dondurucuya koyduğunda arkadaşlarının soğutulmuş kaplarından önce donduğunu gördü."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Erasto Mpemba ve Denis Osborne bu olguyu bilimsel makale olarak hangi yılda yayımladı?",
+        "min": 1920,
+        "max": 2010,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1969
+      }
+    },
+    "en": {
+      "title": "When Hot Water Freezes Faster Than Cold Water",
+      "slug": "when-hot-water-freezes-faster-than-cold-water",
+      "factText": "Under certain experimental setups, initially hot water can begin freezing sooner than an equal sample that started cooler.",
+      "deepDiveDetail": "Published in 1969 by Tanzanian student Erasto Mpemba and physicist Denis Osborne after Mpemba noticed warm ice-cream mix freezing ahead of chilled batches, the Mpemba effect remains intensely studied. Convection currents, evaporation, dissolved gases, and supercooling thresholds can tip freezing times.",
+      "sourceHint": "Erasto Mpemba & Denis Osborne (1969)",
+      "sourceName": "Wikipedia / Mpemba Effect",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Mpemba_effect",
+      "tag": "Thermodynamics",
+      "quiz": {
+        "question": "What everyday kitchen chore led Tanzanian student Erasto Mpemba to spot this effect?",
+        "options": [
+          "Freezing warm ice-cream mix at school",
+          "Boiling salted pasta water outdoors",
+          "Pressing ice blocks inside an aluminum mold"
+        ],
+        "correctIndex": 0,
+        "explanation": "Putting hot milk-and-sugar mix straight into the school freezer unexpectedly solidified before classmates' pre-cooled trays."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In what year did Mpemba and Osborne publish their classic freezing study?",
+        "min": 1920,
+        "max": 2010,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1969
+      }
+    }
+  },
+  {
+    "id": "everyday_physics-03",
+    "category": "everyday_physics",
+    "accentColor": "#3b82f6",
+    "iconName": "FlaskConical",
+    "emoji": "🔦",
+    "readingTimeSec": 26,
+    "visualQuery": "fiber optic light laser refraction glass prism",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Wikipedia / Optics",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Total_internal_reflection",
+    "tr": {
+      "title": "Fiber Optik Kabloların Işığı Ayna Olmadan Hapsetmesi",
+      "slug": "fiber-optik-kablolarin-isigi-ayna-olmadan-hapsetmesi",
+      "factText": "Işık cam gibi yoğun bir ortamdan havaya yeterince yatık bir açıyla çarptığında dışarı çıkmak yerine yüzde yüz içeride yansıyarak zikzak çizer.",
+      "deepDiveDetail": "Tam iç yansıma adı verilen bu olayda kırılma indisi yaklaşık 1,50 olan camdan havaya geçmeye çalışan ışık için kritik açı 41,8 derece (yaklaşık 42°) civarındadır. Bu eşik aşıldığında ışın hiç ayna kaplaması olmadan fiber kablolar boyunca kilometrelerce taşınır.",
+      "sourceHint": "Optik — Tam İç Yansıma ve Kritik Açı",
+      "sourceName": "Wikipedia / Optics",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Total_internal_reflection",
+      "tag": "Optik Fizik",
+      "quiz": {
+        "question": "Tam iç yansıma olayının gerçekleşebilmesi için ışığın ilerleme yönü nasıl olmalıdır?",
+        "options": [
+          "Kırılma indisi yüksek ortamdan düşük ortama kritik açının üzerinde gelmelidir",
+          "Havadan suya tamamen dik açıyla girmelidir",
+          "Mutlaka gümüş kaplı metal bir aynaya çarpmalıdır"
+        ],
+        "correctIndex": 0,
+        "explanation": "Snell yasasına göre ışık yalnızca daha yoğun ortamdan daha az yoğun ortama geçerken dışarı çıkamayacak kritik açıyı aşabilir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Standart camdan (n ≈ 1,50) havaya çıkan ışıkta tam iç yansımanın başladığı kritik açı yaklaşık kaç derecedir?",
+        "min": 10,
+        "max": 85,
+        "step": 1,
+        "unit": "°",
+        "correctValue": 42
+      }
+    },
+    "en": {
+      "title": "How Glass Fibers Trap Light Without Mirrors",
+      "slug": "how-glass-fibers-trap-light-without-mirrors",
+      "factText": "When light inside dense glass hits an air boundary past a shallow critical angle, none escapes—every ray bounces back inside with total reflection.",
+      "deepDiveDetail": "Known as total internal reflection, this optical threshold sits near 41.8 degrees (about 42°) for ordinary glass with a refractive index around 1.50 against air. Fiber-optic internet cables rely on this mirrorless bounce to carry laser pulses across oceans.",
+      "sourceHint": "Optics — Total Internal Reflection",
+      "sourceName": "Wikipedia / Optics",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Total_internal_reflection",
+      "tag": "Optics",
+      "quiz": {
+        "question": "What condition must light satisfy to undergo total internal reflection?",
+        "options": [
+          "Travel from a higher-index medium toward a lower-index boundary past the critical angle",
+          "Strike a boundary from air into water strictly head-on",
+          "Bounce off metallic silver coating embedded in silica"
+        ],
+        "correctIndex": 0,
+        "explanation": "Light can only trap itself through Snell's law when exiting a slower, optically denser medium into a faster medium beyond the critical angle."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Roughly how many degrees is the glass-to-air critical angle (n ≈ 1.50) where total internal reflection begins?",
+        "min": 10,
+        "max": 85,
+        "step": 1,
+        "unit": "°",
+        "correctValue": 42
+      }
+    }
+  }
+]

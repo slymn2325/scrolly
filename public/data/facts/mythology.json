@@ -1,0 +1,215 @@
+[
+  {
+    "id": "mythology-01",
+    "category": "mythology",
+    "accentColor": "#eab308",
+    "iconName": "Scroll",
+    "emoji": "🏺",
+    "readingTimeSec": 27,
+    "visualQuery": "mesopotamian cuneiform clay tablet museum relief",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Wikipedia / Mesopotamian Literature",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Epic_of_Gilgamesh",
+    "tr": {
+      "title": "Dünyanın En Eski Büyük Destanı: Gılgamış Tabletleri",
+      "slug": "dunyanin-en-eski-buyuk-destani-gilgamis-tabletleri",
+      "factText": "Mezopotamya'nın standart Babil Gılgamış Destanı, Uruk Kralı Gılgamış'ın ölümsüzlük arayışını çivi yazılı kil tabletler dizisinde anlatır.",
+      "deepDiveDetail": "Ninova'daki Asurbanipal Kütüphanesi kalıntılarından büyük ölçüde yeniden derlenen standart Akadca versiyon on iki tabletten oluşur. On birinci tablet, kahramanın ölümsüzlük sırrını öğrenmek için ziyaret ettiği Utnapiştim'in ağzından kadim tufan anlatısını aktarır.",
+      "sourceHint": "Standart Babil Gılgamış Destanı",
+      "sourceName": "Wikipedia / Mesopotamian Literature",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Epic_of_Gilgamesh",
+      "tag": "Mezopotamya Mitolojisi",
+      "quiz": {
+        "question": "Gılgamış Destanı'nın on dokuzuncu yüzyılda arkeologları şaşırtan en çarpıcı anlatı paralelliği hangisiydi?",
+        "options": [
+          "On birinci tablette yer alan dev tufan ve gemi inşa hikâyesi",
+          "Truva atının ahşap planlarının çizili olması",
+          "Güneş merkezli gezegen yörüngelerinin hesaplanması"
+        ],
+        "correctIndex": 0,
+        "explanation": "George Smith 1872'de Asurbanipal tabletlerini okurken Utnapiştim'in tufan öyküsünün sonraki Akdeniz anlatılarıyla büyük benzerlik taşıdığını fark etti."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Standart Babil versiyonunda Gılgamış Destanı toplam kaç çivi yazılı kil tabletten oluşur?",
+        "min": 3,
+        "max": 24,
+        "step": 1,
+        "unit": "tablet",
+        "correctValue": 12
+      }
+    },
+    "en": {
+      "title": "Twelve Clay Tablets of the Epic of Gilgamesh",
+      "slug": "twelve-clay-tablets-of-the-epic-of-gilgamesh",
+      "factText": "One of the earliest surviving works of literature, the Standard Babylonian Epic of Gilgamesh chronicles a Mesopotamian king's quest for immortality across cuneiform tablets.",
+      "deepDiveDetail": "Reconstructed largely from fragments in King Ashurbanipal's library at Nineveh, the standard Akkadian edition spans twelve numbered tablets. Its eleventh tablet preserves Utnapishtim's account of a world-spanning flood sent by the gods.",
+      "sourceHint": "Standard Babylonian Epic of Gilgamesh",
+      "sourceName": "Wikipedia / Mesopotamian Literature",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Epic_of_Gilgamesh",
+      "tag": "Mesopotamian Myth",
+      "quiz": {
+        "question": "Why did the eleventh tablet of Gilgamesh cause a sensation when deciphered in 1872?",
+        "options": [
+          "It preserved an ancient flood and ark story pre-dating classical texts",
+          "It contained architectural blueprints for the Hanging Gardens",
+          "It recorded Greek alphabet vowels in cuneiform clay"
+        ],
+        "correctIndex": 0,
+        "explanation": "Assyriologist George Smith recognized a detailed Mesopotamian flood myth involving a wooden boat, birds sent out to spot dry land, and mountain grounding."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "How many clay tablets make up the Standard Babylonian version of the Epic of Gilgamesh?",
+        "min": 3,
+        "max": 24,
+        "step": 1,
+        "unit": "tablets",
+        "correctValue": 12
+      }
+    }
+  },
+  {
+    "id": "mythology-02",
+    "category": "mythology",
+    "accentColor": "#eab308",
+    "iconName": "Scroll",
+    "emoji": "🦁",
+    "readingTimeSec": 25,
+    "visualQuery": "classical greek marble sculpture hero lion",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Wikipedia / Classical Mythology",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Labours_of_Hercules",
+    "tr": {
+      "title": "Herakles'in On İki Görevi Nasıl On İkiye Çıktı?",
+      "slug": "heraklesin-on-iki-gorevi-nasil-on-ikiye-cikti",
+      "factText": "Yunan mitolojisinde Herakles'e başlangıçta yalnızca on görev verilmişti; ancak ikisi teknik gerekçelerle sayılmayınca toplam görev sayısı on ikiye çıktı.",
+      "deepDiveDetail": "Miken Kralı Eurystheus, Lerna Hidrası'nı öldürürken yeğeni İolaos'tan yardım aldığı ve Augias'ın ahırlarını temizlerken ücret istediği için iki görevi geçersiz saydı. Böylece Hesperidler'in altın elmaları ve yeraltı köpeği Kerberos görevleri eklenerek meşhur döngü tamamlandı.",
+      "sourceHint": "Klasik Yunan Mitolojisi — Herakles Döngüsü",
+      "sourceName": "Wikipedia / Classical Mythology",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Labours_of_Hercules",
+      "tag": "Yunan Mitolojisi",
+      "quiz": {
+        "question": "Kral Eurystheus, Herakles'in Lerna Hidrası ve Augias ahırları başarılarını neden geçersiz saydı?",
+        "options": [
+          "Birinde dışarıdan yardım aldığı, diğerinde ise karşılık olarak ücret talep ettiği için",
+          "Her iki görevi de gece yarısı karanlığında tamamladığı için",
+          "Tanrıçaların bu iki canavarı önceden affettiği için"
+        ],
+        "correctIndex": 0,
+        "explanation": "Mitolojik anlatıya göre kural ihlali gerekçesiyle iki iş sayılmayınca Herakles fazladan iki uzak yolculuğa gönderildi."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Eurystheus başlangıçta on görev verdikten sonra iki görevi geçersiz sayınca toplam kaç görev tamamlandı?",
+        "min": 4,
+        "max": 20,
+        "step": 1,
+        "unit": "görev",
+        "correctValue": 12
+      }
+    },
+    "en": {
+      "title": "Why Ten Labours of Heracles Became Twelve",
+      "slug": "why-ten-labours-of-heracles-became-twelve",
+      "factText": "In Greek myth, King Eurystheus originally assigned Heracles only ten penances—then disqualified two on technicalities to extend the ordeal.",
+      "deepDiveDetail": "Eurystheus refused to count the Lernaean Hydra because Heracles's nephew Iolaus helped cauterize its necks, and rejected cleansing the Augean stables because Heracles asked for payment. Fetching the golden apples of the Hesperides and capturing Cerberus rounded the cycle out to twelve.",
+      "sourceHint": "Classical Greek Mythology",
+      "sourceName": "Wikipedia / Classical Mythology",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Labours_of_Hercules",
+      "tag": "Greek Mythology",
+      "quiz": {
+        "question": "Why were the Lernaean Hydra and Augean stables struck from Heracles's initial ten-task tally?",
+        "options": [
+          "He accepted help against the Hydra and sought pay for the stables",
+          "He finished both tasks before winter ended",
+          "Athena completed both trials in his place"
+        ],
+        "correctIndex": 0,
+        "explanation": "King Eurystheus cited external aid and attempted wages as rule violations, adding two final quests to reach twelve labours."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "After two labours were disqualified, how many total trials did Heracles complete?",
+        "min": 4,
+        "max": 20,
+        "step": 1,
+        "unit": "labours",
+        "correctValue": 12
+      }
+    }
+  },
+  {
+    "id": "mythology-03",
+    "category": "mythology",
+    "accentColor": "#eab308",
+    "iconName": "Scroll",
+    "emoji": "🌳",
+    "readingTimeSec": 26,
+    "visualQuery": "ancient giant cosmic ash tree roots misty nordic",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Wikipedia / Norse Cosmology",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Norse_cosmology",
+    "tr": {
+      "title": "Dünya Ağacı Yggdrasil'in Bağladığı Dokuz Diyar",
+      "slug": "dunya-agaci-yggdrasilin-bagladigi-dokuz-diyar",
+      "factText": "İskandinav kozmolojisinde kutsal dişbudak ağacı Yggdrasil, tanrılardan devlere ve ölüler diyarına dek dokuz ayrı âlemi kökleri ve dallarıyla birbirine bağlar.",
+      "deepDiveDetail": "Manzum Edda metinlerinde anılan Asgard, Midgard ve Jotunheim gibi diyarlar bu dev kozmik ağacın çevresinde konumlanır. Köklerinin altında bilgelik pınarı Urdarbrunnr akarken, ağacın tepesi ve dipleri arasındaki mesajları sincap Ratatoskr taşır.",
+      "sourceHint": "İskandinav Kozmolojisi — Edda Geleneği",
+      "sourceName": "Wikipedia / Norse Cosmology",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Norse_cosmology",
+      "tag": "İskandinav Mitolojisi",
+      "quiz": {
+        "question": "İskandinav mitolojisinde Yggdrasil ağacının evren kurgusundaki temel rolü nedir?",
+        "options": [
+          "Tanrıların, insanların ve diğer varlıkların diyarlarını birbirine bağlayan kozmik eksen olmak",
+          "Yalnızca Ragnarök sonrasında dikilen tek bir meyve ağacı olmak",
+          "Viking denizcilerinin yön bulmak için yaktığı deniz feneri olmak"
+        ],
+        "correctIndex": 0,
+        "explanation": "Kozmik dişbudak Yggdrasil, köklerinden dallarına uzanan katmanlı yapısıyla tüm İskandinav evreninin merkez eksenidir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "İskandinav mitolojisinde Yggdrasil'in etrafında yer alan kozmik diyar sayısı kaçtır?",
+        "min": 3,
+        "max": 18,
+        "step": 1,
+        "unit": "diyar",
+        "correctValue": 9
+      }
+    },
+    "en": {
+      "title": "The Cosmic Ash Tree Linking Nine Norse Worlds",
+      "slug": "the-cosmic-ash-tree-linking-nine-norse-worlds",
+      "factText": "In Old Norse cosmology, the immense ash tree Yggdrasil serves as the cosmic axis connecting gods, humans, giants, and the underworld across nine realms.",
+      "deepDiveDetail": "Preserved across the Poetic and Prose Eddas, realms including Asgard, Midgard, and Jotunheim sit along Yggdrasil's roots and branches. Sacred springs pool beneath its roots while the squirrel Ratatoskr scurries up and down its trunk carrying barbs between top and bottom.",
+      "sourceHint": "Norse Cosmology — Poetic & Prose Edda",
+      "sourceName": "Wikipedia / Norse Cosmology",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Norse_cosmology",
+      "tag": "Norse Mythology",
+      "quiz": {
+        "question": "What cosmological role does the giant ash tree Yggdrasil play in Old Norse tradition?",
+        "options": [
+          "A central world axis binding the realms of gods, mortals, and giants",
+          "A seasonal festival tree planted once every nine winters",
+          "The wooden hull used to build Odin's ocean longship"
+        ],
+        "correctIndex": 0,
+        "explanation": "Yggdrasil anchors the entire mythic geography, uniting upper heavens, human Midgard, and subterranean realms along one living trunk."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "How many distinct worlds or realms are traditionally counted in Norse cosmology?",
+        "min": 3,
+        "max": 18,
+        "step": 1,
+        "unit": "worlds",
+        "correctValue": 9
+      }
+    }
+  }
+]

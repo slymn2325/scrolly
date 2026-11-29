@@ -1,0 +1,215 @@
+[
+  {
+    "id": "etymology-01",
+    "category": "etymology",
+    "accentColor": "#f43f5e",
+    "iconName": "Compass",
+    "emoji": "🪨",
+    "readingTimeSec": 27,
+    "visualQuery": "rosetta stone ancient egyptian hieroglyphs carving",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Wikipedia / Rosetta Stone",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Rosetta_Stone",
+    "tr": {
+      "title": "Hiyerogliflerin Kilidini Açan Üç Yazılı Taş",
+      "slug": "hiyerogliflerin-kilidini-acan-uc-yazili-tas",
+      "factText": "Nil Deltası'ndaki Reşit kalesinin surlarında bulunan Rosetta Taşı, aynı kraliyet fermanını üç farklı yazıyla taşıdığı için Mısır hiyerogliflerinin çözümünü sağladı.",
+      "deepDiveDetail": "MÖ 196'da V. Ptolemaios adına kazınan bazalt benzeri granodiyorit stelin üst kısmında Mısır hiyeroglifleri, ortasında günlük Demotik yazı, altında ise Antik Yunanca yer alıyordu. Temmuz 1799'da Fransız askerlerince keşfedilen taş, Champollion'un fonetik ses işaretlerini doğrulamasına zemin hazırladı.",
+      "sourceHint": "Rosetta Taşı (Keşif: Temmuz 1799)",
+      "sourceName": "Wikipedia / Rosetta Stone",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Rosetta_Stone",
+      "tag": "Yazı Tarihi",
+      "quiz": {
+        "question": "Rosetta Taşı'nın dilbilimciler için Antik Mısır yazısını çözmede eşsiz bir anahtar olmasının nedeni neydi?",
+        "options": [
+          "Aynı metni okunabilen Antik Yunanca ile iki Mısır yazısında paralel sunması",
+          "Taşın arkasında eksiksiz bir Mısır-Fransızca sözlük kazılı olması",
+          "Hiyerogliflerin tamamen Latince alfabeyle yazılmış olması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Yunanca bölümdeki kraliyet özel adları diğer iki yazıyla eşleştirilince hiyerogliflerin yalnızca sembol değil ses de kodladığı anlaşıldı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Rosetta Taşı Mısır'ın Reşit (Rosetta) kasabasında hangi yılda gün yüzüne çıkarıldı?",
+        "min": 1700,
+        "max": 1900,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1799
+      }
+    },
+    "en": {
+      "title": "The Three-Script Decree That Unlocked Hieroglyphs",
+      "slug": "the-three-script-decree-that-unlocked-hieroglyphs",
+      "factText": "Unearthed from a fortress wall in the Nile Delta, the Rosetta Stone repeated one ancient decree in three scripts—providing the missing key to Egyptian hieroglyphs.",
+      "deepDiveDetail": "Carved during the Hellenistic era in Egypt, the stone pairs Ancient Greek at the bottom with Egyptian hieroglyphs and everyday Demotic script above. Discovered in July 1799 near Rashid (Rosetta), its parallel royal names allowed Jean-François Champollion to crack phonetic hieroglyphic reading.",
+      "sourceHint": "Rosetta Stone Discovery (1799)",
+      "sourceName": "Wikipedia / Rosetta Stone",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Rosetta_Stone",
+      "tag": "Writing History",
+      "quiz": {
+        "question": "What made the Rosetta Stone a breakthrough tool for deciphering Egyptian hieroglyphs?",
+        "options": [
+          "It placed readable Ancient Greek alongside two Egyptian scripts for the same text",
+          "It listed a phonetic pronunciation chart invented by Greek scribes",
+          "It was written in alphabetic Phoenician script on the reverse side"
+        ],
+        "correctIndex": 0,
+        "explanation": "Comparing readable Greek proper names against framed royal cartouches proved hieroglyphs recorded spoken consonant sounds as well as ideas."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In what year was the Rosetta Stone discovered near Rashid in the Nile Delta?",
+        "min": 1700,
+        "max": 1900,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1799
+      }
+    }
+  },
+  {
+    "id": "etymology-02",
+    "category": "etymology",
+    "accentColor": "#f43f5e",
+    "iconName": "Compass",
+    "emoji": "🗣️",
+    "readingTimeSec": 26,
+    "visualQuery": "abstract spiky and rounded shapes acoustic waves",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Wikipedia / Sound Symbolism",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Bouba/kiki_effect",
+    "tr": {
+      "title": "İnsan Beyni Neden Sivri Şekle 'Kiki', Yuvarlağa 'Bouba' Der?",
+      "slug": "insan-beyni-neden-sivri-sekle-kiki-yuvarlaga-bouba-der",
+      "factText": "Farklı ana dilleri konuşan insanlar, hiç bilmedikleri uydurma 'bouba' ve 'kiki' kelimelerini neredeyse her zaman sırasıyla yuvarlak ve sivri şekillerle eşleştirir.",
+      "deepDiveDetail": "Psikolog Wolfgang Köhler'in 1929'da 'maluma' ve 'takete' sözcükleriyle gösterdiği ses sembolizmi, 2001'de Ramachandran ve Hubbard'ın 'bouba/kiki' deneyiyle yeniden ünlendi. Seslerin dudak hareketleri ve akustik keskinliği, kelimelerin tamamen rastgele olmadığı durumları ortaya koyar.",
+      "sourceHint": "Wolfgang Köhler (1929) & Ramachandran–Hubbard (2001)",
+      "sourceName": "Wikipedia / Sound Symbolism",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Bouba/kiki_effect",
+      "tag": "Ses Sembolizmi",
+      "quiz": {
+        "question": "Bouba/Kiki etkisi dilbilimdeki hangi klasik varsayıma ilginç bir istisna getirir?",
+        "options": [
+          "Konuşma sesleri ile anlam arasındaki ilişkinin her zaman bütünüyle keyfi olduğu görüşüne",
+          "Tüm insan dillerinin tek bir alfabeden türediği iddiasına",
+          "Çocukların beş yaşına kadar sıfat öğrenemediği tezine"
+        ],
+        "correctIndex": 0,
+        "explanation": "Kelimelerin çoğu keyfi olsa da bouba/kiki deneyi seslerin akustik yapısıyla görsel biçimler arasında kültürlerarası çapraz algı bağları olduğunu gösterir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Wolfgang Köhler ilk 'maluma/takete' şekil-ses deneyini 'Gestalt Psychology' kitabında hangi yılda yayımladı?",
+        "min": 1890,
+        "max": 2010,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1929
+      }
+    },
+    "en": {
+      "title": "Why Brains Across Cultures Call Spiky Shapes 'Kiki'",
+      "slug": "why-brains-across-cultures-call-spiky-shapes-kiki",
+      "factText": "Across wildly different native languages, most people instinctively match the nonsense word 'bouba' with rounded blobs and 'kiki' with jagged stars.",
+      "deepDiveDetail": "First introduced by psychologist Wolfgang Köhler in 1929 using 'maluma' and 'takete' and popularized in 2001 as 'bouba' and 'kiki', this sound-symbolism pattern holds across literacy levels. Sharp stop consonants mirror sharp visual corners, whereas rounded vowels match smooth curves.",
+      "sourceHint": "Wolfgang Köhler (1929) — Gestalt Psychology",
+      "sourceName": "Wikipedia / Sound Symbolism",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Bouba/kiki_effect",
+      "tag": "Sound Symbolism",
+      "quiz": {
+        "question": "Which classic linguistic idea does the bouba/kiki effect partially challenge?",
+        "options": [
+          "That spoken word sounds bear zero natural connection to shape or meaning",
+          "That vowels carry vocal cord vibration while consonants never do",
+          "That infants cannot hear consonant contrasts before age three"
+        ],
+        "correctIndex": 0,
+        "explanation": "While vocabulary is mostly arbitrary, cross-sensory sound symbolism links acoustic sharpness and mouth shape directly to visual contours."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In what year did Wolfgang Köhler publish the original takete/maluma shape experiment?",
+        "min": 1890,
+        "max": 2010,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1929
+      }
+    }
+  },
+  {
+    "id": "etymology-03",
+    "category": "etymology",
+    "accentColor": "#f43f5e",
+    "iconName": "Compass",
+    "emoji": "🎭",
+    "readingTimeSec": 26,
+    "visualQuery": "bilingual dictionary pages translation books",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Wikipedia / False Friend",
+    "sourceUrl": "https://en.wikipedia.org/wiki/False_friend",
+    "tr": {
+      "title": "Dil Öğrenenlerin En Tatlı Tuzağı: Yalancı Eşdeğerler",
+      "slug": "dil-ogrenenlerin-en-tatli-tuzagi-yalanci-esdegerler",
+      "factText": "İki dilde yazılışı aynı veya çok benzer olmasına rağmen bambaşka anlamlar taşıyan sözcüklere dilbilimde 'yalancı arkadaş' (false friend) denir.",
+      "deepDiveDetail": "Örneğin İngilizcede 'hediye' anlamına gelen 'gift', Almancada 'zehir' demektir; İspanyolca 'embarazada' kelimesi ise 'utanmış' değil 'hamile' anlamına gelir. Kavram, 1928'de yayımlanan Fransızca 'Les Faux Amis' kitabıyla literatüre yerleşti.",
+      "sourceHint": "Koessler & Derocquigny, Les Faux Amis (1928)",
+      "sourceName": "Wikipedia / False Friend",
+      "sourceUrl": "https://en.wikipedia.org/wiki/False_friend",
+      "tag": "Anlambilim",
+      "quiz": {
+        "question": "İki dildeki aynı kökten gelen iki sözcük yüzyıllar içinde nasıl 'yalancı arkadaş' hâline gelir?",
+        "options": [
+          "Ortak kökten çıktıktan sonra her dilde bağımsız anlam kaymaları yaşamasıyla",
+          "Sözlük yazarlarının kelimeleri kasten ters yazmasıyla",
+          "İki dilin hiçbir ortak ses bulundurmamasıyla"
+        ],
+        "correctIndex": 0,
+        "explanation": "Ortak Latin veya Cermen kökenden doğan kelimeler (örneğin İngilizce demand vs Fransızca demander 'sormak') farklı dillerde ayrı yönlere evrilir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "'False friends' terimini doğuran Fransızca 'Les Faux Amis' kitabı hangi yılda yayımlandı?",
+        "min": 1880,
+        "max": 1990,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1928
+      }
+    },
+    "en": {
+      "title": "False Friends: Identical Words With Opposite Traps",
+      "slug": "false-friends-identical-words-with-opposite-traps",
+      "factText": "Pairs of words across two languages that look nearly identical yet mean totally different things are known in linguistics as 'false friends'.",
+      "deepDiveDetail": "English 'gift' translates as 'present', yet German 'Gift' means 'poison'; similarly, Spanish 'embarazada' means 'pregnant' rather than 'embarrassed', and French 'demander' means 'to ask'. Linguists popularized the term after the 1928 French book 'Les Faux Amis'.",
+      "sourceHint": "Les Faux Amis (1928)",
+      "sourceName": "Wikipedia / False Friend",
+      "sourceUrl": "https://en.wikipedia.org/wiki/False_friend",
+      "tag": "Semantics",
+      "quiz": {
+        "question": "How do related words in neighboring languages turn into deceptive 'false friends'?",
+        "options": [
+          "Shared ancestor words drift in different directions over centuries",
+          "Translators legally trademark meanings per country",
+          "Borrowed words lose all pronunciation similarities immediately"
+        ],
+        "correctIndex": 0,
+        "explanation": "Even when two words share one Latin or Germanic ancestor, historical semantic shifts inside each speech community split their everyday meanings."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In what year was the French book 'Les Faux Amis' published, coining the term?",
+        "min": 1880,
+        "max": 1990,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1928
+      }
+    }
+  }
+]

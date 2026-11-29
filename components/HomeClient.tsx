@@ -476,6 +476,10 @@ function normalizeCategoryParam(raw: string | null): CategoryFilter | null {
   if (!raw) return null;
   const clean = raw.trim().toLowerCase();
   if (clean === 'human-body') return 'human_body';
+  if (clean === 'tech-ai') return 'tech_ai';
+  if (clean === 'art-design') return 'art_design';
+  if (clean === 'food-science') return 'food_science';
+  if (clean === 'everyday-physics') return 'everyday_physics';
   if (clean === 'weird_records' || clean === 'weird-records') return 'records';
   if (clean === 'istatistik') return 'statistics';
   if (
@@ -487,7 +491,17 @@ function normalizeCategoryParam(raw: string | null): CategoryFilter | null {
     clean === 'history' ||
     clean === 'science' ||
     clean === 'records' ||
-    clean === 'statistics'
+    clean === 'statistics' ||
+    clean === 'psychology' ||
+    clean === 'tech_ai' ||
+    clean === 'economics' ||
+    clean === 'art_design' ||
+    clean === 'philosophy' ||
+    clean === 'food_science' ||
+    clean === 'geography' ||
+    clean === 'mythology' ||
+    clean === 'etymology' ||
+    clean === 'everyday_physics'
   ) {
     return clean;
   }

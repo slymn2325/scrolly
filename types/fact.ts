@@ -5,7 +5,53 @@ export type CategoryId =
   | 'history'
   | 'science'
   | 'records'
-  | 'statistics';
+  | 'statistics'
+  | 'psychology'
+  | 'tech_ai'
+  | 'economics'
+  | 'art_design'
+  | 'philosophy'
+  | 'food_science'
+  | 'geography'
+  | 'mythology'
+  | 'etymology'
+  | 'everyday_physics';
+
+export type FactCardType = 'fact' | 'myth_buster' | 'timeline' | 'comparison' | (string & {});
+
+export type FactVerificationStatus = 'verified' | 'pending' | 'disputed' | (string & {});
+
+export interface MediaAlternative {
+  provider?: string;
+  type?: string;
+  url: string;
+  posterUrl?: string;
+  width?: number;
+  height?: number;
+  aspectRatio?: string;
+  credit?: string;
+}
+
+export interface MythFactPayload {
+  claim: string;
+  verdict: 'myth' | 'fact' | 'nuanced' | (string & {});
+  explanation?: string;
+  [key: string]: unknown;
+}
+
+export interface TimelineEventItem {
+  year: string;
+  title: string;
+  detail?: string;
+  [key: string]: unknown;
+}
+
+export interface GuessHistogramBucket {
+  bucketIndex: number;
+  bucketMin?: number | null;
+  bucketMax?: number | null;
+  count: number;
+}
 
 export interface GuessChallenge {
   type: 'slider' | 'binary';
@@ -62,4 +108,14 @@ export interface FactCard {
   sourceUrl?: string;
   tr: LocalizedContent;
   en: LocalizedContent;
+  translations?: Partial<Record<string, Partial<LocalizedContent>>>;
+  relatedSlugs?: string[];
+  guessHistogram?: Record<string, number> | GuessHistogramBucket[];
+  cardType?: FactCardType;
+  mythFact?: MythFactPayload | Record<string, unknown>;
+  timelineEvents?: TimelineEventItem[];
+  seriesSlug?: string;
+  mediaAlternatives?: MediaAlternative[];
+  visualIntentQueries?: Record<string, string>;
+  verificationStatus?: FactVerificationStatus;
 }

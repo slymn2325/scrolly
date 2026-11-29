@@ -1,0 +1,215 @@
+[
+  {
+    "id": "geography-01",
+    "category": "geography",
+    "accentColor": "#0ea5e9",
+    "iconName": "Globe",
+    "emoji": "🌊",
+    "readingTimeSec": 25,
+    "visualQuery": "deep ocean bathymetry underwater trench pacific",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "NOAA National Ocean Service",
+    "sourceUrl": "https://oceanservice.noaa.gov/facts/oceandepth.html",
+    "tr": {
+      "title": "Dünya Okyanuslarının Şaşırtıcı Ortalama Derinliği",
+      "slug": "dunya-okyanuslarinin-sasirtici-ortalama-derinligi",
+      "factText": "Dünya okyanuslarının ortalama derinliği, pek çok sıradağın yüksekliğinden bile daha derine inerek üç buçuk kilometrenin üzerine çıkar.",
+      "deepDiveDetail": "NOAA verilerine göre küresel okyanusların ortalama derinliği yaklaşık 3.682 metredir. Batı Pasifik'teki Mariana Çukuru içinde yer alan ve ilk kez 1875'te HMS Challenger tarafından ölçülen Challenger Çukuru ise yaklaşık 10.935 metreyle en derin noktayı oluşturur.",
+      "sourceHint": "NOAA National Ocean Service — Ocean Depth",
+      "sourceName": "NOAA National Ocean Service",
+      "sourceUrl": "https://oceanservice.noaa.gov/facts/oceandepth.html",
+      "tag": "Oşinografi",
+      "quiz": {
+        "question": "Okyanus tabanının ortalama derinliğini kıta sahanlıklarına göre bu kadar yüksek kılan ana jeolojik yapı nedir?",
+        "options": [
+          "Kıtalardan çok daha yoğun ve ince okyanusal kabuğun derin abisal ovalar oluşturması",
+          "Kutuplardaki buzulların suyu tamamen kıyıya itmesi",
+          "Tüm okyanus tabanının tek bir dev volkanik krater olması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Bazalt ağırlıklı okyanusal kabuk kıta kabuğundan daha yoğundur ve manto üzerinde daha alçak seviyede dengelenerek kilometrelerce derinlikte ovalar yaratır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "NOAA verilerine göre Dünya okyanuslarının ortalama derinliği yaklaşık kaç metredir?",
+        "min": 500,
+        "max": 7000,
+        "step": 1,
+        "unit": "m",
+        "correctValue": 3682
+      }
+    },
+    "en": {
+      "title": "Just How Deep the Average Ocean Actually Runs",
+      "slug": "just-how-deep-the-average-ocean-actually-runs",
+      "factText": "Earth's oceans average more than three and a half kilometers deep—far deeper than most continental mountain ranges stand tall.",
+      "deepDiveDetail": "According to NOAA measurements, the average ocean depth is roughly 3,682 meters (12,080 feet). Its deepest known trench floor, Challenger Deep in the western Pacific's Mariana Trench first sounded by HMS Challenger in 1875, plunges down to approximately 10,935 meters.",
+      "sourceHint": "NOAA National Ocean Service",
+      "sourceName": "NOAA National Ocean Service",
+      "sourceUrl": "https://oceanservice.noaa.gov/facts/oceandepth.html",
+      "tag": "Oceanography",
+      "quiz": {
+        "question": "Why does most of the seafloor sit several kilometers lower than continental landmasses?",
+        "options": [
+          "Dense basaltic oceanic crust rides lower on Earth's mantle than granitic continents",
+          "Ocean tides carve away continental rock at uniform rates worldwide",
+          "Underwater trenches cover over eighty percent of the Pacific"
+        ],
+        "correctIndex": 0,
+        "explanation": "Thin, dense oceanic crust settles much lower under gravity than thicker, more buoyant continental crust, creating vast deep-sea abyssal plains."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "According to NOAA, roughly how deep in meters is Earth's ocean on average?",
+        "min": 500,
+        "max": 7000,
+        "step": 1,
+        "unit": "m",
+        "correctValue": 3682
+      }
+    }
+  },
+  {
+    "id": "geography-02",
+    "category": "geography",
+    "accentColor": "#0ea5e9",
+    "iconName": "Globe",
+    "emoji": "🧭",
+    "readingTimeSec": 26,
+    "visualQuery": "remote south pacific open ocean horizon waves",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "NOAA National Ocean Service",
+    "sourceUrl": "https://oceanservice.noaa.gov/facts/nemo.html",
+    "tr": {
+      "title": "Dünyada Karadan En Uzak Nokta: Nemo Noktası",
+      "slug": "dunyada-karadan-en-uzak-nokta-nemo-noktasi",
+      "factText": "Güney Pasifik'teki Nemo Noktası, gezegen üzerinde her yöndeki en yakın kara parçasına iki bin altı yüz kilometreden fazla uzaklıkta bulunur.",
+      "deepDiveDetail": "Jules Verne'in Kaptan Nemo karakterinden adını alan bu okyanusal erişilmezlik kutbu, 48°52.6′ güney enlemi ile 123°23.6′ batı boylamında yer alır. En yakın üç kara noktası—Ducie Adası, Motu Nui ve Antarktika kıyısındaki Maher Adası—buradan yaklaşık 2.688 kilometre uzaktadır.",
+      "sourceHint": "NOAA National Ocean Service — Point Nemo",
+      "sourceName": "NOAA National Ocean Service",
+      "sourceUrl": "https://oceanservice.noaa.gov/facts/nemo.html",
+      "tag": "Fiziki Coğrafya",
+      "quiz": {
+        "question": "Nemo Noktası coğrafyacılar tarafından hangi ölçütle tanımlanır?",
+        "options": [
+          "Okyanus üzerinde tüm kara parçalarına en uzak erişilmezlik kutbu olmasıyla",
+          "Ekvator ile Başlangıç Meridyeni'nin tam kesişim noktası olmasıyla",
+          "Dünya üzerindeki en şiddetli sürekli kasırga merkezi olmasıyla"
+        ],
+        "correctIndex": 0,
+        "explanation": "Okyanusal erişilmezlik kutbu olarak hesaplanan Nemo Noktası, kuzeyde Ducie, kuzeydoğuda Motu Nui ve güneyde Maher adalarına eşit uzaklıktadır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Nemo Noktası'ndan en yakın kara parçasına olan uzaklık yaklaşık kaç kilometredir?",
+        "min": 500,
+        "max": 5000,
+        "step": 1,
+        "unit": "km",
+        "correctValue": 2688
+      }
+    },
+    "en": {
+      "title": "Point Nemo: Earth's Loneliest Patch of Ocean",
+      "slug": "point-nemo-earths-loneliest-patch-of-ocean",
+      "factText": "Deep in the South Pacific, Point Nemo sits farther from any coastline or island than anywhere else on the planet.",
+      "deepDiveDetail": "Named after Jules Verne's Captain Nemo, this oceanic pole of inaccessibility lies at 48°52.6′S, 123°23.6′W. Its three closest specks of land—Ducie Island, Motu Nui, and Maher Island off Antarctica—are each about 2,688 kilometers away.",
+      "sourceHint": "NOAA National Ocean Service",
+      "sourceName": "NOAA National Ocean Service",
+      "sourceUrl": "https://oceanservice.noaa.gov/facts/nemo.html",
+      "tag": "Physical Geography",
+      "quiz": {
+        "question": "What geographic distinction defines Point Nemo in the South Pacific?",
+        "options": [
+          "It is the ocean point farthest from every piece of dry land",
+          "It marks the deepest seafloor trench on Earth",
+          "It sits directly over the South Magnetic Pole"
+        ],
+        "correctIndex": 0,
+        "explanation": "Point Nemo is equidistant from the three closest uninhabited islands across a massive land-free circle of open Pacific water."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "About how many kilometers separate Point Nemo from the nearest speck of land?",
+        "min": 500,
+        "max": 5000,
+        "step": 1,
+        "unit": "km",
+        "correctValue": 2688
+      }
+    }
+  },
+  {
+    "id": "geography-03",
+    "category": "geography",
+    "accentColor": "#0ea5e9",
+    "iconName": "Globe",
+    "emoji": "🗺️",
+    "readingTimeSec": 26,
+    "visualQuery": "political map border enclaves mountains europe",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Wikipedia / Political Geography",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Enclave_and_exclave",
+    "tr": {
+      "title": "Tek Bir Ülkenin İçine Hapsolmuş Üç Egemen Devlet",
+      "slug": "tek-bir-ulkenin-icine-hapsolmus-uc-egemen-devlet",
+      "factText": "Dünya haritasında kara sınırları baştan sona yalnızca tek bir komşu ülkeyle çevrili gerçek anklav niteliğinde sadece üç egemen devlet bulunur.",
+      "deepDiveDetail": "Güney Afrika Cumhuriyeti'nin tamamen çevrelediği Lesotho ile İtalya toprakları içinde yer alan San Marino ve Vatikan, tam devlet düzeyindeki gerçek anklavlardır. Buna karşılık Azerbaycan'a bağlı Nahçıvan, ana topraklardan ayrı olsa da birden fazla ülkeye komşu olduğu için anklav değil eksklav örneğidir.",
+      "sourceHint": "Siyasi Coğrafya — Anklav ve Eksklav Sınıflandırması",
+      "sourceName": "Wikipedia / Political Geography",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Enclave_and_exclave",
+      "tag": "Siyasi Coğrafya",
+      "quiz": {
+        "question": "Bir bölgenin teknik olarak 'eksklav' sayılması ama 'anklav' sayılmaması ne zaman gerçekleşir?",
+        "options": [
+          "Ana ülkeden ayrı olup birden fazla komşu devletle ya da açık denizle sınırı olduğunda",
+          "Deniz kıyısında büyük bir serbest ticaret limanına sahip olduğunda",
+          "Resmi para birimi olarak komşusunun parasını kullandığında"
+        ],
+        "correctIndex": 0,
+        "explanation": "Anklav olmak için toprakların tamamen tek bir yabancı devletle çevrili olması gerekir; birden çok devlete komşu ayrık toprak yalnızca eksklavdır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Dünyada sınırları tamamen tek bir başka ülkeyle çevrili (gerçek anklav) kaç egemen devlet vardır?",
+        "min": 1,
+        "max": 15,
+        "step": 1,
+        "unit": "devlet",
+        "correctValue": 3
+      }
+    },
+    "en": {
+      "title": "Only Three Sovereign Nations Are True Enclaves",
+      "slug": "only-three-sovereign-nations-are-true-enclaves",
+      "factText": "Across the entire globe, only three independent countries are completely surrounded by the territory of a single neighboring nation.",
+      "deepDiveDetail": "Lesotho (surrounded by South Africa) alongside San Marino and Vatican City (both enclaved within Italy) are the world's only true national enclaves. Separate regions that border multiple nations or open ocean—such as Nakhchivan or Alaska—qualify as exclaves without being enclaves.",
+      "sourceHint": "Political Geography — Enclaves & Exclaves",
+      "sourceName": "Wikipedia / Political Geography",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Enclave_and_exclave",
+      "tag": "Political Geography",
+      "quiz": {
+        "question": "When is a detached national territory an exclave without being a true enclave?",
+        "options": [
+          "When it borders more than one foreign country or the open sea",
+          "When it lies entirely inside a single neighboring country's borders",
+          "When it shares an international airport with its capital"
+        ],
+        "correctIndex": 0,
+        "explanation": "An enclave must be fully enclosed by one foreign state; touching multiple neighbors or a coastline prevents total enclosure."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "How many independent sovereign states are completely surrounded by just one other country?",
+        "min": 1,
+        "max": 15,
+        "step": 1,
+        "unit": "states",
+        "correctValue": 3
+      }
+    }
+  }
+]

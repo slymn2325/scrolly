@@ -1,161 +1,63 @@
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { CategoryId } from '@/types/fact';
+import {
+  CATEGORIES,
+  CATEGORY_DESCRIPTIONS,
+  CATEGORY_SELECTOR_OPTIONS,
+  getCategoriesBySuperGroup,
+  getCategoryMeta,
+  getSuperGroupMeta,
+  normalizeCategoryFilterId,
+  SUPER_GROUPS,
+  VOCABULARY_META,
+  type CategoryFilter,
+  type CategoryMeta,
+  type CategorySuperGroupId,
+  type CategorySuperGroupMeta,
+} from '@/i18n/categoryCatalog';
 
 export type Language = 'tr' | 'en';
-export type { CategoryId };
-export type CategoryFilter = 'all' | CategoryId | 'vocabulary';
+export type AppLocale = EnabledLanguageCode;
+export type {
+  CategoryFilter,
+  CategoryId,
+  CategoryMeta,
+  CategorySuperGroupId,
+  CategorySuperGroupMeta,
+};
 
-export interface CategoryMeta {
-  id: CategoryFilter;
-  emoji: string;
-  iconPath: string;
-  label: Record<Language, string>;
-  badge: Record<Language, string>;
-  bgClass: string;
-  cardBg: string;
-  borderClass: string;
-  pillBg: string;
-  accentText: string;
-  accentBg: string;
-  ringClass: string;
-}
-
-export const CATEGORIES: CategoryMeta[] = [
-  {
-    id: 'all',
-    emoji: '✨',
-    iconPath: '/assets/fluent/sparkles.png',
-    label: { tr: 'Tümü', en: 'All' },
-    badge: { tr: 'Merak Ustası', en: 'Curiosity Master' },
-    bgClass: 'bg-amber-50',
-    cardBg: '#FFFBF0',
-    borderClass: 'border-amber-200',
-    pillBg: 'bg-amber-100',
-    accentText: 'text-amber-700',
-    accentBg: 'bg-amber-500',
-    ringClass: 'ring-amber-300',
-  },
-  {
-    id: 'space',
-    emoji: '🪐',
-    iconPath: '/assets/fluent/ringed-planet.png',
-    label: { tr: 'Uzay', en: 'Space' },
-    badge: { tr: 'Uzay Kaşifi', en: 'Space Explorer' },
-    bgClass: 'bg-[#EFEAFF]',
-    cardBg: '#F6F3FF',
-    borderClass: 'border-violet-200',
-    pillBg: 'bg-violet-100',
-    accentText: 'text-violet-700',
-    accentBg: 'bg-violet-600',
-    ringClass: 'ring-violet-300',
-  },
-  {
-    id: 'nature',
-    emoji: '🌿',
-    iconPath: '/assets/fluent/herb.png',
-    label: { tr: 'Doğa', en: 'Nature' },
-    badge: { tr: 'Doğa Dedektifi', en: 'Nature Detective' },
-    bgClass: 'bg-[#E6FAF5]',
-    cardBg: '#F2FCF9',
-    borderClass: 'border-teal-200',
-    pillBg: 'bg-teal-100',
-    accentText: 'text-teal-700',
-    accentBg: 'bg-teal-600',
-    ringClass: 'ring-teal-300',
-  },
-  {
-    id: 'human_body',
-    emoji: '🧬',
-    iconPath: '/assets/fluent/dna.png',
-    label: { tr: 'İnsan Vücudu', en: 'Human Body' },
-    badge: { tr: 'Biyoloji Uzmanı', en: 'Bio Master' },
-    bgClass: 'bg-[#FFEAE5]',
-    cardBg: '#FFF5F2',
-    borderClass: 'border-rose-200',
-    pillBg: 'bg-rose-100',
-    accentText: 'text-rose-700',
-    accentBg: 'bg-rose-600',
-    ringClass: 'ring-rose-300',
-  },
-  {
-    id: 'history',
-    emoji: '🏛️',
-    iconPath: '/assets/fluent/classical-building.png',
-    label: { tr: 'Tarih', en: 'History' },
-    badge: { tr: 'Zaman Yolcusu', en: 'Time Traveler' },
-    bgClass: 'bg-[#FEF6D8]',
-    cardBg: '#FFFBEF',
-    borderClass: 'border-amber-200',
-    pillBg: 'bg-amber-100',
-    accentText: 'text-amber-800',
-    accentBg: 'bg-amber-500',
-    ringClass: 'ring-amber-300',
-  },
-  {
-    id: 'science',
-    emoji: '⚛️',
-    iconPath: '/assets/fluent/atom-symbol.png',
-    label: { tr: 'Bilim', en: 'Science' },
-    badge: { tr: 'Bilim Bilgesi', en: 'Science Sage' },
-    bgClass: 'bg-[#E5F6FF]',
-    cardBg: '#F2FAFF',
-    borderClass: 'border-sky-200',
-    pillBg: 'bg-sky-100',
-    accentText: 'text-sky-700',
-    accentBg: 'bg-sky-600',
-    ringClass: 'ring-sky-300',
-  },
-  {
-    id: 'records',
-    emoji: '🏆',
-    iconPath: '/assets/fluent/trophy.png',
-    label: { tr: 'Garip Rekorlar', en: 'Weird Records' },
-    badge: { tr: 'Tuhaf Bilgiler Avcısı', en: 'Oddity Hunter' },
-    bgClass: 'bg-[#FCE8F3]',
-    cardBg: '#FEF4FA',
-    borderClass: 'border-pink-200',
-    pillBg: 'bg-pink-100',
-    accentText: 'text-pink-700',
-    accentBg: 'bg-pink-600',
-    ringClass: 'ring-pink-300',
-  },
-  {
-    id: 'statistics',
-    emoji: '📊',
-    iconPath: '/assets/fluent/bar-chart.png',
-    label: { tr: 'İstatistik', en: 'Statistics' },
-    badge: { tr: 'Veri Kahini', en: 'Data Oracle' },
-    bgClass: 'bg-[#E8EBFF]',
-    cardBg: '#F4F6FF',
-    borderClass: 'border-indigo-200',
-    pillBg: 'bg-indigo-100',
-    accentText: 'text-indigo-700',
-    accentBg: 'bg-indigo-600',
-    ringClass: 'ring-indigo-300',
-  },
-];
-
-export const VOCABULARY_META: CategoryMeta = {
-  ...CATEGORIES[0],
-  id: 'vocabulary',
-  label: { tr: 'Dil Öğrenme', en: 'Language Learning' },
-  emoji: '🌐',
-  iconPath: '/assets/fluent/books.png',
-  accentText: 'text-indigo-700 dark:text-indigo-300',
-  accentBg: 'bg-indigo-500',
-  bgClass: 'bg-indigo-50 dark:bg-indigo-950/60',
-  borderClass: 'border-indigo-300 dark:border-indigo-500/40',
-  ringClass: 'ring-indigo-400/50',
+export {
+  CATEGORIES,
+  CATEGORY_DESCRIPTIONS,
+  CATEGORY_SELECTOR_OPTIONS,
+  getCategoriesBySuperGroup,
+  getCategoryMeta,
+  getSuperGroupMeta,
+  normalizeCategoryFilterId,
+  SUPER_GROUPS,
+  VOCABULARY_META,
 };
 
 /** @deprecated Use VOCABULARY_META */
 export const LANGUAGE_LAB_META = VOCABULARY_META;
 
-/** Order: Tümü, Dil Öğrenme, then science categories */
-export const CATEGORY_SELECTOR_OPTIONS: CategoryMeta[] = [
-  CATEGORIES[0],
-  VOCABULARY_META,
-  ...CATEGORIES.slice(1),
-];
+export function getCategoryLabel(id: CategoryFilter | string, lang: string = 'en'): string {
+  const code = normalizeEnabledLanguage(lang) ?? 'en';
+  const meta = getCategoryMeta(id);
+  return meta.label[code] ?? meta.label.en;
+}
+
+export function getCategoryDescription(id: CategoryFilter | string, lang: string = 'en'): string {
+  const code = normalizeEnabledLanguage(lang) ?? 'en';
+  const meta = getCategoryMeta(id);
+  return meta.description[code] ?? meta.description.en;
+}
+
+export function getCategoryBadge(id: CategoryFilter | string, lang: string = 'en'): string {
+  const code = normalizeEnabledLanguage(lang) ?? 'en';
+  const meta = getCategoryMeta(id);
+  return meta.badge[code] ?? meta.badge.en;
+}
 
 export const FEED_EXPERIENCE_COPY = {
   tr: {
@@ -203,21 +105,6 @@ export const FEED_EXPERIENCE_COPY = {
     guessSliderAriaLabel: 'Estimate range slider',
   },
 } as const;
-
-export function getCategoryMeta(id: CategoryFilter | string): CategoryMeta {
-  const normalized =
-    id === 'weird_records'
-      ? 'records'
-      : id === 'language_lab'
-        ? 'vocabulary'
-        : id === 'istatistik'
-          ? 'statistics'
-          : id;
-  if (normalized === 'vocabulary') {
-    return VOCABULARY_META;
-  }
-  return CATEGORIES.find((c) => c.id === normalized) ?? CATEGORIES[0];
-}
 
 export const translations = {
   tr: {

@@ -162,7 +162,9 @@ const BODY_HISTORY_SKETCH_IDS = new Set([
 
 function normalizeNeutralCategory(category: CategoryId | string): string {
   if (category === 'weird_records' || category === 'records') return 'neutral-records';
-  if (category === 'statistics' || category === 'istatistik') return 'neutral-statistics';
+  if (category === 'statistics' || category === 'istatistik' || category === 'economics') {
+    return 'neutral-statistics';
+  }
   if (
     category === 'space' ||
     category === 'nature' ||
@@ -171,6 +173,11 @@ function normalizeNeutralCategory(category: CategoryId | string): string {
     category === 'science'
   ) {
     return `neutral-${category}`;
+  }
+  if (category === 'geography') return 'neutral-nature';
+  if (category === 'psychology') return 'neutral-human_body';
+  if (category === 'mythology' || category === 'philosophy' || category === 'etymology' || category === 'art_design') {
+    return 'neutral-history';
   }
   return 'neutral-science';
 }

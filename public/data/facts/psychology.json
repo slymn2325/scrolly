@@ -1,0 +1,215 @@
+[
+  {
+    "id": "psychology-01",
+    "category": "psychology",
+    "accentColor": "#8b5cf6",
+    "iconName": "Brain",
+    "emoji": "🧠",
+    "readingTimeSec": 26,
+    "visualQuery": "working memory cognitive brain network",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Psychological Review / Wikipedia",
+    "sourceUrl": "https://en.wikipedia.org/wiki/The_Magical_Number_Seven,_Plus_or_Minus_Two",
+    "tr": {
+      "title": "Kısa Süreli Belleğin Sihirli Sınırı",
+      "slug": "kisa-sureli-bellegin-sihirli-siniri",
+      "factText": "İnsanların anlık çalışma belleği, bilgiyi anlamlı gruplara bölmeden ortalama yedi artı eksi iki bağımsız öğeyi aynı anda tutabilir.",
+      "deepDiveDetail": "Psikolog George A. Miller, 1956 tarihli klasik makalesinde belleğin tek tek harfler yerine 'parçalama' (chunking) adı verilen anlamlı kümelerle çalıştığını gösterdi. Örneğin on altı rakamlık bir diziyi dört tarih ya da alan koduna bölerek hatırlamak, mutlak bellek sınırını aşmadan kapasiteyi katlar.",
+      "sourceHint": "George A. Miller, Psychological Review (1956)",
+      "sourceName": "Psychological Review / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/The_Magical_Number_Seven,_Plus_or_Minus_Two",
+      "tag": "Bilişsel Psikoloji",
+      "quiz": {
+        "question": "Telefon numaralarının üçerli ve ikişerli gruplara ayrılarak kolay hatırlanması hangi bilişsel stratejiye dayanır?",
+        "options": [
+          "Parçalama (chunking)",
+          "Algısal körlük",
+          "Klasik koşullanma"
+        ],
+        "correctIndex": 0,
+        "explanation": "Parçalama stratejisi, çok sayıda küçük birimi az sayıda anlamlı kümeye dönüştürerek çalışma belleğinin öğe sınırını verimli kullanır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Miller'ın klasik kuralına göre çalışma belleğinin merkezindeki 'sihirli sayı' kaçtır?",
+        "min": 2,
+        "max": 15,
+        "step": 1,
+        "unit": "öğe",
+        "correctValue": 7
+      }
+    },
+    "en": {
+      "title": "Working Memory's Magical Limit",
+      "slug": "working-memorys-magical-limit",
+      "factText": "Without grouping items into familiar patterns, human immediate working memory typically holds around seven plus or minus two independent pieces of information.",
+      "deepDiveDetail": "In his landmark 1956 paper, cognitive psychologist George A. Miller showed that memory capacity depends less on raw bits and more on 'chunking' details into meaningful units. Grouping a long string of digits into familiar years or area codes lets the brain recall far more individual characters inside the same cognitive slot budget.",
+      "sourceHint": "George A. Miller, Psychological Review (1956)",
+      "sourceName": "Psychological Review / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/The_Magical_Number_Seven,_Plus_or_Minus_Two",
+      "tag": "Cognitive Psychology",
+      "quiz": {
+        "question": "Which mental strategy makes phone numbers much easier to recall when broken into hyphenated blocks?",
+        "options": [
+          "Chunking into meaningful units",
+          "Sensory adaptation",
+          "Implicit priming"
+        ],
+        "correctIndex": 0,
+        "explanation": "Chunking compresses multiple individual digits into a few recognizable blocks so working memory tracks patterns instead of isolated numbers."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "What central 'magical number' of items did Miller propose for immediate memory?",
+        "min": 2,
+        "max": 15,
+        "step": 1,
+        "unit": "items",
+        "correctValue": 7
+      }
+    }
+  },
+  {
+    "id": "psychology-02",
+    "category": "psychology",
+    "accentColor": "#8b5cf6",
+    "iconName": "Brain",
+    "emoji": "📝",
+    "readingTimeSec": 27,
+    "visualQuery": "unfinished checklist cafe waiter notebook",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Psychologische Forschung / Wikipedia",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Zeigarnik_effect",
+    "tr": {
+      "title": "Yarım Kalan İşler Neden Aklımızdan Çıkmaz",
+      "slug": "yarim-kalan-isler-neden-aklimizdan-cikmaz",
+      "factText": "İnsan zihni, yarıda kesilen veya tamamlanmamış görevleri bitirilmiş olanlara kıyasla çok daha canlı biçimde hatırlar.",
+      "deepDiveDetail": "Psikolog Bluma Zeigarnik, bir kafede garsonların yalnızca henüz ödenmemiş siparişleri kusursuz hatırladığını gözlemleyen danışmanı Kurt Lewin'in ardından bu etkiyi 1927 yılında laboratuvarda test etti. Devam eden görev zihinde açık bir bilişsel gerilim bıraktığından, iş tamamlandığı anda o geçici bellek kaydı hızla silinir.",
+      "sourceHint": "Bluma Zeigarnik, Berlin Psikoloji Enstitüsü (1927)",
+      "sourceName": "Psychologische Forschung / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Zeigarnik_effect",
+      "tag": "Bellek Etkisi",
+      "quiz": {
+        "question": "Zeigarnik etkisine göre tamamlanmamış bir görevin zihinde daha canlı kalmasının temel nedeni nedir?",
+        "options": [
+          "Açık kalan hedefin zihinsel gerilimi sürdürmesi",
+          "Kas hafızasının uyku sırasında devreye girmesi",
+          "Uzun süreli belleğin yalnızca görsel veri saklaması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Tamamlanmamış bir görev zihinsel bir kapanma yaşamadığı için bellek izini aktif tutan bilişsel gerilim devam eder."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Bluma Zeigarnik bu ünlü bellek deneyini hangi yılda yayımladı?",
+        "min": 1890,
+        "max": 1990,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1927
+      }
+    },
+    "en": {
+      "title": "Why Unfinished Tasks Stay On Your Mind",
+      "slug": "why-unfinished-tasks-stay-on-your-mind",
+      "factText": "People remember interrupted or unfinished tasks noticeably better than tasks they have already completed from start to finish.",
+      "deepDiveDetail": "Inspired by Kurt Lewin's observation that cafe waiters recalled unpaid bills clearly until the tab was settled, psychologist Bluma Zeigarnik tested this pattern in controlled experiments published in 1927. An ongoing task maintains mild cognitive tension that keeps its details accessible until closure releases that mental bookmark.",
+      "sourceHint": "Bluma Zeigarnik, University of Berlin (1927)",
+      "sourceName": "Psychologische Forschung / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Zeigarnik_effect",
+      "tag": "Memory Bias",
+      "quiz": {
+        "question": "According to the Zeigarnik effect, why does an interrupted chore linger in memory?",
+        "options": [
+          "Unresolved goal tension keeps the task active in awareness",
+          "Completed actions immediately erase long-term episodic memory",
+          "Visual cues disappear whenever a task finishes"
+        ],
+        "correctIndex": 0,
+        "explanation": "An unfinished goal leaves task-specific mental tension active, whereas finishing the job lets the brain close and clear the reminder."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In what year did Bluma Zeigarnik publish her landmark paper on interrupted tasks?",
+        "min": 1890,
+        "max": 1990,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1927
+      }
+    }
+  },
+  {
+    "id": "psychology-03",
+    "category": "psychology",
+    "accentColor": "#8b5cf6",
+    "iconName": "Brain",
+    "emoji": "🎨",
+    "readingTimeSec": 26,
+    "visualQuery": "color word perception optical interference",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Journal of Experimental Psychology / Wikipedia",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Stroop_effect",
+    "tr": {
+      "title": "Otomatik Okumanın Renk Algısını Yavaşlatması",
+      "slug": "otomatik-okumanin-renk-algisini-yavaslatmasi",
+      "factText": "Mavi mürekkeple yazılmış 'KIRMIZI' kelimesinin yazı rengini söylemek, uyumlu bir renge kıyasla beyni belirgin biçimde yavaşlatır.",
+      "deepDiveDetail": "John Ridley Stroop'un 1935 yılında tanımladığı bu müdahale olgusu, deneyimli okurlarda kelime tanımanın neredeyse istemsiz gerçekleştiğini gösterir. Mürekkep rengini adlandırmak bilinçli dikkat gerektirirken otomatik okuma refleksi araya girerek tepki süresini uzatır ve hata oranını artırır.",
+      "sourceHint": "John Ridley Stroop, Journal of Experimental Psychology (1935)",
+      "sourceName": "Journal of Experimental Psychology / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Stroop_effect",
+      "tag": "Dikkat Kontrolü",
+      "quiz": {
+        "question": "Stroop testinde mürekkep rengi ile kelime anlamı çeliştiğinde tepki süresinin uzaması neyi gösterir?",
+        "options": [
+          "Otomatik okumanın bilinçli renk adlandırmasından daha hızlı devreye girdiğini",
+          "İnsan gözünün mavi ve kırmızı dalga boylarını aynı anda seçemediğini",
+          "Kelime anlamının yalnızca sesli okunduğunda işlendiğini"
+        ],
+        "correctIndex": 0,
+        "explanation": "Yetişkin okurlarda kelime okuma süreci otomatikleşmiştir; bu nedenle anlamı bastırıp yalnızca mürekkep rengini seçmek ekstra yürütücü kontrol gerektirir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Stroop müdahale etkisi psikoloji literatürüne ilk kez hangi yılda girdi?",
+        "min": 1890,
+        "max": 1990,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1935
+      }
+    },
+    "en": {
+      "title": "Why Word Reading Outraces Color Naming",
+      "slug": "why-word-reading-outraces-color-naming",
+      "factText": "Naming the ink color of a mismatched word—such as the word 'RED' printed in blue ink—takes measurably longer than naming matching colors.",
+      "deepDiveDetail": "Documented by John Ridley Stroop in 1935, this interference effect reveals that fluent word recognition runs nearly automatically in literate brains. Suppressing the reflex to read the word while selecting the ink color forces the brain's executive attention system to resolve competing signals.",
+      "sourceHint": "John Ridley Stroop (1935)",
+      "sourceName": "Journal of Experimental Psychology / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Stroop_effect",
+      "tag": "Selective Attention",
+      "quiz": {
+        "question": "What does delayed color naming in a mismatched Stroop trial demonstrate?",
+        "options": [
+          "Habitual word reading interferes with deliberate color identification",
+          "Retinal cones lose sensitivity to blue ink near black backgrounds",
+          "Verbal memory shuts off during visual color perception"
+        ],
+        "correctIndex": 0,
+        "explanation": "Fluent reading is so automatic that cognitive control must actively inhibit the written meaning before reporting the ink color."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In what year was John Ridley Stroop's classic interference study published?",
+        "min": 1890,
+        "max": 1990,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1935
+      }
+    }
+  }
+]

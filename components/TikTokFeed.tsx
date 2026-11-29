@@ -7,15 +7,25 @@ import {
   Atom,
   BarChart3,
   BookOpen,
+  Brain,
   Check,
   ChevronDown,
+  Compass,
+  Cpu,
   Dna,
   Globe,
   Landmark,
+  Languages,
   Leaf,
   Orbit,
+  Palette,
+  Scale,
+  Scroll,
   Sparkles,
+  TrendingUp,
   Trophy,
+  Utensils,
+  Zap,
 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import Skeleton from '@/components/cikartma/Skeleton';
@@ -49,6 +59,16 @@ const CATEGORY_ICON_CONFIG: Record<
   science: { Icon: Atom, colorClass: 'text-sky-500' },
   records: { Icon: Trophy, colorClass: 'text-pink-500' },
   statistics: { Icon: BarChart3, colorClass: 'text-indigo-600' },
+  psychology: { Icon: Brain, colorClass: 'text-violet-600' },
+  tech_ai: { Icon: Cpu, colorClass: 'text-sky-600' },
+  economics: { Icon: TrendingUp, colorClass: 'text-emerald-600' },
+  art_design: { Icon: Palette, colorClass: 'text-pink-600' },
+  philosophy: { Icon: Scale, colorClass: 'text-purple-600' },
+  food_science: { Icon: Utensils, colorClass: 'text-orange-600' },
+  geography: { Icon: Compass, colorClass: 'text-teal-600' },
+  mythology: { Icon: Scroll, colorClass: 'text-amber-700' },
+  etymology: { Icon: Languages, colorClass: 'text-indigo-600' },
+  everyday_physics: { Icon: Zap, colorClass: 'text-blue-600' },
 };
 
 function CategoryIcon({

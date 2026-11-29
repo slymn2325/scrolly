@@ -1,0 +1,215 @@
+[
+  {
+    "id": "economics-01",
+    "category": "economics",
+    "accentColor": "#10b981",
+    "iconName": "TrendingUp",
+    "emoji": "🏦",
+    "readingTimeSec": 27,
+    "visualQuery": "global central bank gold monetary summit",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Federal Reserve History",
+    "sourceUrl": "https://www.federalreservehistory.org/essays/bretton-woods-created",
+    "tr": {
+      "title": "Modern Küresel Finans Mimarisinin Doğduğu Zirve",
+      "slug": "modern-kuresel-finans-mimarisinin-dogdugu-zirve",
+      "factText": "1944 Bretton Woods Konferansı, savaş sonrası para kurlarını sabitlemek ve IMF ile Dünya Bankası'nı kurmak için Müttefik delegeleri bir araya getirdi.",
+      "deepDiveDetail": "New Hampshire'daki Bretton Woods kasabasında üç hafta süren görüşmelerde ülkeler paralarını ons başına 35 dolardan altına dönüştürülebilir ABD dolarına endeksledi. Sistem 1971'de altın konvertibilitesinin sona ermesine dek küresel ticaretin omurgasını oluşturdu.",
+      "sourceHint": "Federal Reserve History, Bretton Woods (1944)",
+      "sourceName": "Federal Reserve History",
+      "sourceUrl": "https://www.federalreservehistory.org/essays/bretton-woods-created",
+      "tag": "Makroekonomi",
+      "quiz": {
+        "question": "Bretton Woods sisteminde ülkelerin para birimlerini dolara endekslemesinin temel amacı neydi?",
+        "options": [
+          "Rekabetçi devalüasyonları önleyip öngörülebilir uluslararası ticaret sağlamak",
+          "Ülkeler arasındaki tüm gümrük vergilerini sıfırlamak",
+          "Kağıt para basımını dünya genelinde yasaklamak"
+        ],
+        "correctIndex": 0,
+        "explanation": "1930'lardaki kur savaşlarının tekrarlanmasını önlemek için sabit ama gerektiğinde ayarlanabilir bir kur çıpası kuruldu."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "1944 Bretton Woods Konferansı'na kaç Müttefik ülke delegasyon gönderdi?",
+        "min": 10,
+        "max": 100,
+        "step": 1,
+        "unit": "ülke",
+        "correctValue": 44
+      }
+    },
+    "en": {
+      "title": "The Summit That Rebuilt Global Money",
+      "slug": "the-summit-that-rebuilt-global-money",
+      "factText": "At the 1944 Bretton Woods Conference, Allied delegates designed the post-war monetary order, creating both the IMF and the World Bank.",
+      "deepDiveDetail": "Convening in rural New Hampshire for three weeks in July 1944, negotiators pegged member currencies to the US dollar, which was backed by gold at $35 per ounce. That adjustable fixed-rate framework anchored global trade until gold convertibility ended in 1971.",
+      "sourceHint": "Federal Reserve History Essay",
+      "sourceName": "Federal Reserve History",
+      "sourceUrl": "https://www.federalreservehistory.org/essays/bretton-woods-created",
+      "tag": "Macroeconomics",
+      "quiz": {
+        "question": "Why did Bretton Woods delegates link currencies to a gold-backed dollar anchor?",
+        "options": [
+          "To prevent destabilizing currency wars and stabilize international trade",
+          "To replace central banks with private gold coins",
+          "To eliminate cross-border tariffs immediately"
+        ],
+        "correctIndex": 0,
+        "explanation": "After 1930s competitive devaluations damaged trade, delegates wanted predictable exchange rates backed by emergency IMF credit."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "How many Allied nations sent delegates to the 1944 Bretton Woods Conference?",
+        "min": 10,
+        "max": 100,
+        "step": 1,
+        "unit": "nations",
+        "correctValue": 44
+      }
+    }
+  },
+  {
+    "id": "economics-02",
+    "category": "economics",
+    "accentColor": "#10b981",
+    "iconName": "TrendingUp",
+    "emoji": "♟️",
+    "readingTimeSec": 26,
+    "visualQuery": "chess board game theory strategy equilibrium",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Nobel Prize Foundation",
+    "sourceUrl": "https://www.nobelprize.org/prizes/economic-sciences/1994/summary/",
+    "tr": {
+      "title": "İncecik Bir Doktora Tezinden Nobel'e Uzanan Denge",
+      "slug": "incecik-bir-doktora-tezinden-nobele-uzanan-denge",
+      "factText": "Oyun kuramının temel taşı olan Nash dengesi, hiçbir oyuncunun tek başına hamle değiştirerek kazancını artıramadığı stratejik durağanlık noktasını tanımlar.",
+      "deepDiveDetail": "Matematikçi John Forbes Nash Jr., 1950 yılında Princeton Üniversitesi'ne sunduğu kısa doktora tezinde bu genel denge kavramını formüle etti. Rekabetçi ihalelerden merkez bankası politikalarına uzanan model, Nash'e 1994 Nobel Ekonomi Ödülü'nü getirdi.",
+      "sourceHint": "Nobel Ekonomi Ödülü Özeti (1994)",
+      "sourceName": "Nobel Prize Foundation",
+      "sourceUrl": "https://www.nobelprize.org/prizes/economic-sciences/1994/summary/",
+      "tag": "Oyun Kuramı",
+      "quiz": {
+        "question": "Bir oyunda stratejilerin Nash dengesinde olması ne anlama gelir?",
+        "options": [
+          "Diğerleri aynı kalırken hiçbir oyuncunun hamle değiştirme teşviki kalmaması",
+          "Tüm oyuncuların mutlaka mümkün olan en yüksek toplam kâra ulaşması",
+          "Rakiplerin her tur rastgele seçim yapmaya zorlanması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Nash dengesi en iyi ortak sonucu garanti etmez; ancak tek taraflı sapmanın hiçbir oyuncuya avantaj sağlamadığı durağan noktayı gösterir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "John Nash'in oyun kuramını dönüştüren 1950 tarihli doktora tezi yalnızca kaç sayfaydı?",
+        "min": 10,
+        "max": 200,
+        "step": 1,
+        "unit": "sayfa",
+        "correctValue": 27
+      }
+    },
+    "en": {
+      "title": "Game Theory Inside a Slim PhD Thesis",
+      "slug": "game-theory-inside-a-slim-phd-thesis",
+      "factText": "A Nash equilibrium marks a strategic stalemate where no player can improve their payoff by changing strategy alone while others hold steady.",
+      "deepDiveDetail": "John Forbes Nash Jr. proved the existence of equilibrium points in non-cooperative games inside his famously concise 1950 Princeton doctoral dissertation. His framework reshaped auction design, antitrust economics, and evolutionary biology, earning him the 1994 Nobel Memorial Prize in Economic Sciences.",
+      "sourceHint": "The Nobel Prize in Economic Sciences 1994",
+      "sourceName": "Nobel Prize Foundation",
+      "sourceUrl": "https://www.nobelprize.org/prizes/economic-sciences/1994/summary/",
+      "tag": "Game Theory",
+      "quiz": {
+        "question": "What defines a Nash equilibrium among competing decision makers?",
+        "options": [
+          "No player can gain by unilaterally switching their own move",
+          "Every participant earns an equal payout regardless of choice",
+          "Cooperation always yields a worse payoff than defection"
+        ],
+        "correctIndex": 0,
+        "explanation": "At a Nash equilibrium, each player's strategy is already a best response to everyone else's choice, even when joint cooperation would pay better."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "How many pages long was John Nash's landmark 1950 doctoral dissertation?",
+        "min": 10,
+        "max": 200,
+        "step": 1,
+        "unit": "pages",
+        "correctValue": 27
+      }
+    }
+  },
+  {
+    "id": "economics-03",
+    "category": "economics",
+    "accentColor": "#10b981",
+    "iconName": "TrendingUp",
+    "emoji": "📊",
+    "readingTimeSec": 25,
+    "visualQuery": "pareto distribution curve wealth inequality chart",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Wikipedia / Vilfredo Pareto (1896)",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Pareto_principle",
+    "tr": {
+      "title": "İtalyan Bahçelerinden Doğan 80/20 Kuralı",
+      "slug": "italyan-bahcelerinden-dogan-80-20-kurali",
+      "factText": "İktisatçı Vilfredo Pareto'nun toprak dağılımı gözlemi, sonuçların büyük bölümünün neden çok az sayıda etkenden kaynaklandığını anlatan 80/20 kuralına ilham verdi.",
+      "deepDiveDetail": "Pareto 1896'da İtalya'daki toprak mülkiyetini incelerken mülklerin ezici payının nüfusun beşte birinde toplandığını kaydetti. Aynı güç yasası örüntüsü daha sonra yazılım hatalarından müşteri satışlarına kadar pek çok alanda gözlendi.",
+      "sourceHint": "Vilfredo Pareto, Cours d'économie politique (1896)",
+      "sourceName": "Wikipedia / Vilfredo Pareto (1896)",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Pareto_principle",
+      "tag": "Güç Yasaları",
+      "quiz": {
+        "question": "Pareto ilkesinin (80/20 kuralı) yazılım ve ürün yönetimindeki pratik sonucu nedir?",
+        "options": [
+          "Az sayıdaki kritik kök nedenin toplam sorun veya değerin büyük payını üretmesi",
+          "Her zaman tüm kullanıcıların yalnızca yüzde 20'sinin ürünü açması",
+          "Gelirin her yıl tam olarak eşit paylaştırılması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Güç yasası dağılımlarında çıktının büyük bölümü az sayıdaki yüksek etkili etmende yoğunlaşır; bu da önceliklendirmeyi kritik kılar."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Pareto'nun 1896 gözlemine göre İtalya'daki toprakların yaklaşık yüzde kaçı nüfusun %20'sine aitti?",
+        "min": 20,
+        "max": 99,
+        "step": 1,
+        "unit": "%",
+        "correctValue": 80
+      }
+    },
+    "en": {
+      "title": "The 80/20 Rule Born From Land Records",
+      "slug": "the-80-20-rule-born-from-land-records",
+      "factText": "Economist Vilfredo Pareto's 1896 study of Italian property ownership revealed a lopsided power law that later became the famous 80/20 rule.",
+      "deepDiveDetail": "Pareto noticed that roughly one-fifth of Italy's population owned the overwhelming majority of the nation's land, and similar ratios appeared across other European tax records. Decades later, quality engineers adopted his curve to describe why a small fraction of causes drives most defects or revenue.",
+      "sourceHint": "Vilfredo Pareto (1896)",
+      "sourceName": "Wikipedia / Vilfredo Pareto (1896)",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Pareto_principle",
+      "tag": "Power Laws",
+      "quiz": {
+        "question": "What does the Pareto principle highlight for economists and product teams?",
+        "options": [
+          "A small minority of inputs frequently generates most of the observed impact",
+          "Outcomes always split strictly into fifty-fifty averages",
+          "Every company must spend exactly twenty percent on marketing"
+        ],
+        "correctIndex": 0,
+        "explanation": "Power-law distributions concentrate outsized results in a small vital few causes rather than spreading evenly across all inputs."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Roughly what percentage of Italian land did Pareto find was owned by 20% of the population?",
+        "min": 20,
+        "max": 99,
+        "step": 1,
+        "unit": "%",
+        "correctValue": 80
+      }
+    }
+  }
+]

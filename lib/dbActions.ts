@@ -92,6 +92,16 @@ const VALID_CATEGORY_IDS = new Set<CategoryId>([
   'science',
   'records',
   'statistics',
+  'psychology',
+  'tech_ai',
+  'economics',
+  'art_design',
+  'philosophy',
+  'food_science',
+  'geography',
+  'mythology',
+  'etymology',
+  'everyday_physics',
 ]);
 
 declare global {
@@ -238,8 +248,12 @@ export function sanitizeHandle(raw: unknown): string {
 
 function sanitizeCategoryKey(rawKey: string): CategoryId | 'vocabulary' | null {
   const clean = rawKey.trim().toLowerCase();
-  if (clean === 'weird_records') return 'records';
+  if (clean === 'weird_records' || clean === 'weird-records') return 'records';
   if (clean === 'human-body') return 'human_body';
+  if (clean === 'tech-ai') return 'tech_ai';
+  if (clean === 'art-design') return 'art_design';
+  if (clean === 'food-science') return 'food_science';
+  if (clean === 'everyday-physics') return 'everyday_physics';
   if (clean === 'istatistik') return 'statistics';
   if (clean === 'vocabulary') return 'vocabulary';
   return VALID_CATEGORY_IDS.has(clean as CategoryId) ? (clean as CategoryId) : null;

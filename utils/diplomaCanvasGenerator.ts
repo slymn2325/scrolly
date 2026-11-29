@@ -12,6 +12,16 @@ const CATEGORY_ACCENT_HEX: Record<CategoryId, string> = {
   science: '#0EA5E9',
   records: '#EC4899',
   statistics: '#6366F1',
+  psychology: '#8B5CF6',
+  tech_ai: '#0EA5E9',
+  economics: '#16A34A',
+  art_design: '#EC4899',
+  philosophy: '#7C3AED',
+  food_science: '#EA580C',
+  geography: '#0D9488',
+  mythology: '#B45309',
+  etymology: '#4F46E5',
+  everyday_physics: '#2563EB',
 };
 
 const SOYULAN_S_PATH =
@@ -269,7 +279,10 @@ export async function generateDiplomaCertificateImage(
   });
 
   // Mini Category Mastery Strip / Constellation Summary
-  const nodeSpacing = 200;
+  const maxStripWidth = WIDTH - 260;
+  const nodeSpacing = Math.min(200, Math.floor(maxStripWidth / Math.max(1, categoryList.length - 1)));
+  const nodeRadius = categoryList.length > 10 ? 24 : 36;
+  const iconDrawSize = categoryList.length > 10 ? 30 : 46;
   const nodesStartX = WIDTH / 2 - ((categoryList.length - 1) * nodeSpacing) / 2;
   const nodesY = 824;
 
@@ -292,7 +305,7 @@ export async function generateDiplomaCertificateImage(
 
     ctx.fillStyle = isLit ? CATEGORY_ACCENT_HEX[catId] : '#E2E8F0';
     ctx.beginPath();
-    ctx.arc(cx, nodesY, 36, 0, Math.PI * 2);
+    ctx.arc(cx, nodesY, nodeRadius, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = '#FFFFFF';
@@ -302,17 +315,17 @@ export async function generateDiplomaCertificateImage(
     if (catImg) {
       ctx.save();
       if (!isLit) ctx.globalAlpha = 0.55;
-      ctx.drawImage(catImg, cx - 23, nodesY - 23, 46, 46);
+      ctx.drawImage(catImg, cx - iconDrawSize / 2, nodesY - iconDrawSize / 2, iconDrawSize, iconDrawSize);
       ctx.restore();
     } else {
-      ctx.font = '32px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif';
+      ctx.font = `${categoryList.length > 10 ? 22 : 32}px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif`;
       ctx.fillStyle = '#1E1B4B';
       ctx.fillText(meta.emoji, cx, nodesY + 2);
     }
 
-    ctx.font = '700 18px system-ui, -apple-system, Segoe UI, sans-serif';
+    ctx.font = `700 ${categoryList.length > 10 ? 15 : 18}px system-ui, -apple-system, Segoe UI, sans-serif`;
     ctx.fillStyle = '#334155';
-    ctx.fillText(`${seenInCat}/${factsInCat.length}`, cx, nodesY + 62);
+    ctx.fillText(`${seenInCat}/${factsInCat.length}`, cx, nodesY + nodeRadius + 24);
   });
 
   // Footer Stamp & Date

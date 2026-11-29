@@ -1,12 +1,42 @@
 import type { Metadata } from 'next';
-import type { Language } from '@/i18n/translations';
+import {
+  CATEGORY_DESCRIPTIONS,
+  getCategoriesBySuperGroup,
+  getCategoryDescription,
+  getCategoryLabel,
+  getSuperGroupMeta,
+  SUPER_GROUPS,
+  type CategoryFilter,
+  type CategorySuperGroupId,
+  type Language,
+} from '@/i18n/translations';
+import type { EnabledLanguageCode } from '@/lib/languages';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
+import type { CategoryId } from '@/types/fact';
 import { fitDocumentTitle } from '@/utils/factSeo';
 import { buildCategoryHref } from '@/utils/factsData';
 
 export const CATEGORY_PAGE_SIZE = 12;
 
 export const HOMEPAGE_COPY_UPDATED = new Date('2026-11-17T00:00:00.000Z');
+
+export {
+  CATEGORY_DESCRIPTIONS,
+  getCategoriesBySuperGroup,
+  getCategoryDescription,
+  getCategoryLabel,
+  getSuperGroupMeta,
+  SUPER_GROUPS,
+  type CategoryFilter,
+  type CategorySuperGroupId,
+};
+
+export function getCategoryLocalizedDescription(
+  categoryId: CategoryId,
+  lang: EnabledLanguageCode | Language | string
+): string {
+  return getCategoryDescription(categoryId, lang);
+}
 
 export function parseCategoryPage(raw: string | string[] | undefined): number | null {
   if (raw === undefined) return 1;
@@ -22,12 +52,21 @@ export function categoryPageCount(total: number): number {
   return Math.ceil(total / CATEGORY_PAGE_SIZE);
 }
 
-export function categoryPagePath(slug: string, lang: Language, page: number): string {
-  const base = buildCategoryHref(slug, lang);
+export function categoryPagePath(
+  slug: string,
+  lang: Language | EnabledLanguageCode,
+  page: number
+): string {
+  const canonicalLang: Language = lang === 'tr' ? 'tr' : 'en';
+  const base = buildCategoryHref(slug, canonicalLang);
   return page > 1 ? `${base}?page=${page}` : base;
 }
 
-export function categoryPageUrl(slug: string, lang: Language, page: number): string {
+export function categoryPageUrl(
+  slug: string,
+  lang: Language | EnabledLanguageCode,
+  page: number
+): string {
   return `https://scrolly.live${categoryPagePath(slug, lang, page)}`;
 }
 

@@ -20,13 +20,27 @@ const VALID_CATEGORIES = new Set<CategoryId>([
   'science',
   'records',
   'statistics',
+  'psychology',
+  'tech_ai',
+  'economics',
+  'art_design',
+  'philosophy',
+  'food_science',
+  'geography',
+  'mythology',
+  'etymology',
+  'everyday_physics',
 ]);
 
 function normalizeCategoryParam(raw: string | null): CategoryId | null {
   if (!raw) return null;
   const cleaned = raw.trim().toLowerCase();
-  if (cleaned === 'weird_records') return 'records';
+  if (cleaned === 'weird_records' || cleaned === 'weird-records') return 'records';
   if (cleaned === 'human-body') return 'human_body';
+  if (cleaned === 'tech-ai') return 'tech_ai';
+  if (cleaned === 'art-design') return 'art_design';
+  if (cleaned === 'food-science') return 'food_science';
+  if (cleaned === 'everyday-physics') return 'everyday_physics';
   if (cleaned === 'istatistik') return 'statistics';
   if (VALID_CATEGORIES.has(cleaned as CategoryId)) {
     return cleaned as CategoryId;

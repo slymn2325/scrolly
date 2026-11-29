@@ -1,0 +1,215 @@
+[
+  {
+    "id": "art_design-01",
+    "category": "art_design",
+    "accentColor": "#ec4899",
+    "iconName": "Sparkles",
+    "emoji": "📐",
+    "readingTimeSec": 26,
+    "visualQuery": "architectural drafting grid paper proportions",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "ISO 216 Standard / Wikipedia",
+    "sourceUrl": "https://en.wikipedia.org/wiki/ISO_216",
+    "tr": {
+      "title": "A4 Kağıdın İkiye Katlandıkça Bozulmayan Oranı",
+      "slug": "a4-kagidin-ikiye-katlandikca-bozulmayan-orani",
+      "factText": "ISO 216 kâğıt boyutları, uzun kenarın kısa kenara oranı karekök 2 olacak biçimde tasarlandığından her ikiye kesimde aynı en-boy oranını korur.",
+      "deepDiveDetail": "1922'de Alman DIN 476 standardıyla sistemleştirilen A serisinin başlangıç noktası tam 1 metrekare alanlı A0 tabakasıdır. Bu geometrik oran sayesinde A4 bir sayfa ikiye bölünüp A5 yapıldığında veya büyütülüp A3 basıldığında tasarım mizanpajı kırpılmadan ölçeklenir.",
+      "sourceHint": "ISO 216 Kâğıt Boyutları Standardı",
+      "sourceName": "ISO 216 Standard / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/ISO_216",
+      "tag": "Tipografi ve Mizanpaj",
+      "quiz": {
+        "question": "A4 kağıdını ortadan katlayıp A5 elde ettiğinizde kenar oranının değişmemesi hangi matematiksel orana bağlıdır?",
+        "options": [
+          "İkinin kareköküne (yaklaşık 1,414 : 1)",
+          "Tam 2 : 1 oranına",
+          "Pi sayısına (3,141 : 1)"
+        ],
+        "correctIndex": 0,
+        "explanation": "Kısa kenar x, uzun kenar x√2 olduğunda kâğıt ikiye bölünürse yeni oran x / (x√2 / 2) = √2 olur ve şekil benzerliği korunur."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Bir metrekarelik bir A0 tabakasından kesintisiz kaç adet A4 sayfası çıkar?",
+        "min": 2,
+        "max": 32,
+        "step": 1,
+        "unit": "sayfa",
+        "correctValue": 16
+      }
+    },
+    "en": {
+      "title": "Why Folding A4 Never Distorts Its Proportions",
+      "slug": "why-folding-a4-never-distorts-its-proportions",
+      "factText": "ISO 216 A-series sheets use a square-root-of-two aspect ratio so cutting any sheet in half preserves the exact same shape.",
+      "deepDiveDetail": "Originating as Germany's DIN 476 standard in 1922, the A series starts from A0—a rectangle spanning exactly one square meter. Because its sides maintain a 1:1.414 ratio, printers can enlarge an A4 brochure to A3 or halve it to A5 with zero awkward margins or cropping.",
+      "sourceHint": "ISO 216 International Paper Standard",
+      "sourceName": "ISO 216 Standard / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/ISO_216",
+      "tag": "Print Design",
+      "quiz": {
+        "question": "Which mathematical aspect ratio allows every halved A-series sheet to match the shape of the sheet before it?",
+        "options": [
+          "Square root of 2 to 1",
+          "Exact 2 to 1",
+          "4 to 3 screen ratio"
+        ],
+        "correctIndex": 0,
+        "explanation": "Dividing the longer side (x * sqrt(2)) in half yields a new longer side of x and shorter side of x / sqrt(2), leaving the ratio unchanged."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "How many standard A4 sheets equal the area of a single A0 poster sheet?",
+        "min": 2,
+        "max": 32,
+        "step": 1,
+        "unit": "sheets",
+        "correctValue": 16
+      }
+    }
+  },
+  {
+    "id": "art_design-02",
+    "category": "art_design",
+    "accentColor": "#ec4899",
+    "iconName": "Sparkles",
+    "emoji": "🏛️",
+    "readingTimeSec": 26,
+    "visualQuery": "bauhaus geometric architecture glass facade",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Bauhaus History / Wikipedia",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Bauhaus",
+    "tr": {
+      "title": "Endüstri Tasarımını Baştan Yazan Okul: Bauhaus",
+      "slug": "endustri-tasarimini-bastan-yazan-okul-bauhaus",
+      "factText": "Walter Gropius'un Weimar'da kurduğu Bauhaus okulu, güzel sanatlarla zanaatı ve seri üretimi birleştirerek modern mimari ile grafiği şekillendirdi.",
+      "deepDiveDetail": "Yalnızca on dört yıl açık kalmasına rağmen Bauhaus; çelik boru sandalyelerden geometrik sans-serif yazı tiplerine ve cam cepheli yapılara kadar günlük tasarım dilini kökten değiştirdi. Okul, süslemenin yerine işlevi ve dürüst malzeme kullanımını merkeze aldı.",
+      "sourceHint": "Walter Gropius, Weimar Bauhaus Manifestosu",
+      "sourceName": "Bauhaus History / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Bauhaus",
+      "tag": "Tasarım Tarihi",
+      "quiz": {
+        "question": "Bauhaus hareketinin tasarım eğitiminde yıkmaya çalıştığı en belirgin ayrım neydi?",
+        "options": [
+          "Yüksek güzel sanatlar ile uygulamalı zanaat arasındaki hiyerarşi",
+          "Renkli baskı ile siyah-beyaz fotoğraf arasındaki teknik fark",
+          "Taş binalarla ahşap heykeller arasındaki boyut sınırı"
+        ],
+        "correctIndex": 0,
+        "explanation": "Gropius, sanatçı ve zanaatkâr ayrımını kaldırarak işlevsel ve herkes için üretilebilir günlük nesneler tasarlamayı hedefledi."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Walter Gropius ünlü Bauhaus okulunu Weimar'da hangi yılda kurdu?",
+        "min": 1890,
+        "max": 1960,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1919
+      }
+    },
+    "en": {
+      "title": "How Bauhaus Unified Craft and Modern Industry",
+      "slug": "how-bauhaus-unified-craft-and-modern-industry",
+      "factText": "Founded by Walter Gropius in Weimar, the Bauhaus school fused fine art, workshop craft, and industrial manufacturing into modern design.",
+      "deepDiveDetail": "Although open for only fourteen years before closing in 1933, Bauhaus workshops pioneered tubular steel chairs, geometric typography, and glass curtain-wall architecture. Its curriculum argued that everyday mass-produced objects deserved the same visual rigor as gallery sculpture.",
+      "sourceHint": "Weimar Bauhaus Manifesto (1919)",
+      "sourceName": "Bauhaus History / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Bauhaus",
+      "tag": "Design History",
+      "quiz": {
+        "question": "What traditional boundary did the original Bauhaus curriculum explicitly set out to erase?",
+        "options": [
+          "The divide between elite fine art and practical workshop craft",
+          "The distinction between interior lighting and daylight",
+          "The difference between written prose and musical notation"
+        ],
+        "correctIndex": 0,
+        "explanation": "Bauhaus teachers trained students across carpentry, metalwork, weaving, and typography so industrial products achieved clean functional beauty."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In what year did Walter Gropius establish the Bauhaus school in Weimar?",
+        "min": 1890,
+        "max": 1960,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1919
+      }
+    }
+  },
+  {
+    "id": "art_design-03",
+    "category": "art_design",
+    "accentColor": "#ec4899",
+    "iconName": "Sparkles",
+    "emoji": "🌈",
+    "readingTimeSec": 26,
+    "visualQuery": "prism rainbow spectrum color wheel pigment",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Opticks (1704) / Wikipedia",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Color_wheel",
+    "tr": {
+      "title": "Newton'ın Renk Çemberindeki Müzik Uyum Arayışı",
+      "slug": "newtonin-renk-cemberindeki-muzik-uyum-arayisi",
+      "factText": "Isaac Newton ilk dairesel renk çemberini çizerken sürekli ışık tayfını müzikteki yedi notayla uyumlu olacak şekilde yedi ana renge böldü.",
+      "deepDiveDetail": "1704 yılında yayımladığı 'Opticks' eserinde Newton, prizmadan kırılan beyaz ışığın uçlarını birleştirerek bugünkü renk teorisinin temelini attı. Gökkuşağı tayfında turuncu ile çivit rengini ayrıca tanımlaması, yedi basamaklı diyatonik müzik gamıyla simetri kurma isteğinden geliyordu.",
+      "sourceHint": "Isaac Newton, Opticks (1704)",
+      "sourceName": "Opticks (1704) / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Color_wheel",
+      "tag": "Renk Kuramı",
+      "quiz": {
+        "question": "Newton'ın renk çemberini tam yedi dilime bölmesinin ardındaki kültürel veya bilimsel ilham neydi?",
+        "options": [
+          "Yedi notalı müzik gamıyla görsel bir paralellik kurmak",
+          "İnsan retinasında tam yedi ayrı koni hücresi türü bulunması",
+          "On sekizinci yüzyılda yalnızca yedi boya pigmentinin bilinmesi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Işık tayfı aslında süreklidir; Newton diyatonik müzik gamındaki yedi aralığa denk düşecek biçimde çivit ve turuncuyu ekledi."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Newton 1704 tarihli renk çemberini müzik notalarına benzeterek kaç renge ayırdı?",
+        "min": 3,
+        "max": 15,
+        "step": 1,
+        "unit": "renk",
+        "correctValue": 7
+      }
+    },
+    "en": {
+      "title": "Why Newton Put Seven Hues on the Color Wheel",
+      "slug": "why-newton-put-seven-hues-on-the-color-wheel",
+      "factText": "When Isaac Newton curved the rainbow spectrum into the first color wheel, he deliberately carved it into seven bands to echo the seven notes of a musical scale.",
+      "deepDiveDetail": "Published in his 1704 treatise 'Opticks', Newton's wheel showed that bending prism colors into a closed loop could predict pigment and light mixtures. Because light shifts continuously without hard borders, adding orange and indigo matched classical musical intervals rather than fixed physical thresholds.",
+      "sourceHint": "Isaac Newton, Opticks (1704)",
+      "sourceName": "Opticks (1704) / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Color_wheel",
+      "tag": "Color Theory",
+      "quiz": {
+        "question": "What inspired Newton to divide his continuous light spectrum into exactly seven named colors?",
+        "options": [
+          "An analogy to the seven notes of a musical scale",
+          "Seven distinct types of color cone cells inside the human eye",
+          "Only seven mineral pigments existed in seventeenth-century Europe"
+        ],
+        "correctIndex": 0,
+        "explanation": "Because spectral wavelengths change continuously, Newton included orange and indigo to align optical harmony with musical octaves."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "How many color segments did Newton place on his 1704 Opticks color circle?",
+        "min": 3,
+        "max": 15,
+        "step": 1,
+        "unit": "colors",
+        "correctValue": 7
+      }
+    }
+  }
+]

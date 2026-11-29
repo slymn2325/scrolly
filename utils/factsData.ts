@@ -57,6 +57,16 @@ export const ROUND_ROBIN_CATEGORY_ORDER: CategoryId[] = [
   'science',
   'records',
   'statistics',
+  'psychology',
+  'tech_ai',
+  'economics',
+  'art_design',
+  'philosophy',
+  'food_science',
+  'geography',
+  'mythology',
+  'etymology',
+  'everyday_physics',
 ];
 
 /**
@@ -110,6 +120,16 @@ export const CATEGORY_ROUTE_SLUGS = [
   'human-body',
   'records',
   'statistics',
+  'psychology',
+  'tech-ai',
+  'economics',
+  'art-design',
+  'philosophy',
+  'food-science',
+  'geography',
+  'mythology',
+  'etymology',
+  'everyday-physics',
 ] as const;
 
 export type CategoryRouteSlug = (typeof CATEGORY_ROUTE_SLUGS)[number];
@@ -135,24 +155,68 @@ export function categoryRouteSlugToId(routeSlug: string): CategoryId | null {
     case 'statistics':
     case 'istatistik':
       return 'statistics';
+    case 'psychology':
+      return 'psychology';
+    case 'tech-ai':
+    case 'tech_ai':
+      return 'tech_ai';
+    case 'economics':
+      return 'economics';
+    case 'art-design':
+    case 'art_design':
+      return 'art_design';
+    case 'philosophy':
+      return 'philosophy';
+    case 'food-science':
+    case 'food_science':
+      return 'food_science';
+    case 'geography':
+      return 'geography';
+    case 'mythology':
+      return 'mythology';
+    case 'etymology':
+      return 'etymology';
+    case 'everyday-physics':
+    case 'everyday_physics':
+      return 'everyday_physics';
     default:
       return null;
   }
 }
 
 export function categoryIdToRouteSlug(category: CategoryId | string): CategoryRouteSlug {
-  if (category === 'human_body' || category === 'human-body') return 'human-body';
-  if (
-    category === 'space' ||
-    category === 'nature' ||
-    category === 'science' ||
-    category === 'history' ||
-    category === 'records' ||
-    category === 'statistics'
-  ) {
-    return category;
+  switch (category) {
+    case 'human_body':
+    case 'human-body':
+      return 'human-body';
+    case 'tech_ai':
+    case 'tech-ai':
+      return 'tech-ai';
+    case 'art_design':
+    case 'art-design':
+      return 'art-design';
+    case 'food_science':
+    case 'food-science':
+      return 'food-science';
+    case 'everyday_physics':
+    case 'everyday-physics':
+      return 'everyday-physics';
+    case 'space':
+    case 'nature':
+    case 'science':
+    case 'history':
+    case 'records':
+    case 'statistics':
+    case 'psychology':
+    case 'economics':
+    case 'philosophy':
+    case 'geography':
+    case 'mythology':
+    case 'etymology':
+      return category;
+    default:
+      return 'science';
   }
-  return 'science';
 }
 
 export function getFactPrimarySlug(fact: FactCard): string {

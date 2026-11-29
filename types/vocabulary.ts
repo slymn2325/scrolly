@@ -1,3 +1,5 @@
+import type { MediaAlternative } from '@/types/fact';
+
 export type VocabPartOfSpeech = 'isim' | 'sıfat' | 'fiil' | 'zarf' | 'edat';
 
 export interface VocabularyCard {
@@ -12,7 +14,7 @@ export interface VocabularyCard {
   definitionEn: string;
   exampleEn: string;
   exampleTr: string;
-  /** 3–4 Turkish meaning choices; UI must never clip the 3rd/4th option. */
+  /** 3–4 native-language meaning choices; UI must never clip the 3rd/4th option. */
   quizOptions: [string, string, string] | [string, string, string, string];
   correctIndex: 0 | 1 | 2 | 3;
   gifUrl?: string;
@@ -21,6 +23,17 @@ export interface VocabularyCard {
   mediaSource?: string;
   mediaCredit?: string;
   posterUrl?: string;
+  targetLang?: string;
+  nativeLang?: string;
+  romanization?: string;
+  examTags?: string[];
+  nuanceNative?: string;
+  mediaProvider?: string;
+  mediaMp4Url?: string;
+  mediaPosterUrl?: string;
+  mediaAspectRatio?: string;
+  mediaAlternatives?: MediaAlternative[];
+  visualIntentQueries?: Record<string, string>;
 }
 
 export interface SavedVocabularyEntry {
@@ -34,5 +47,8 @@ export interface SavedVocabularyEntry {
   synonyms?: string[];
   exampleEn: string;
   exampleTr: string;
+  targetLang?: string;
+  nativeLang?: string;
+  romanization?: string;
   savedAt: string;
 }

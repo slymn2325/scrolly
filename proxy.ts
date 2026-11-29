@@ -1,22 +1,30 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import { ENABLED_LANG_CODES } from '@/lib/languages';
 import {
   LANG_COOKIE_NAME,
-  detectInitialLocaleFromHeaders,
+  UI_LANG_COOKIE_NAME,
+  LANG_COOKIE_MAX_AGE,
+  detectAppLocaleFromHeadersAsync,
   isSearchOrAiBot,
-  normalizeLocale,
-  type SupportedLocale,
+  normalizeAppLocale,
+  type AppLocale,
 } from '@/lib/locale';
 import { sanitizeInternalRedirectPath, verifySameOriginRequest } from '@/lib/originPolicy';
 import { buildEmbedContentSecurityPolicy, getStoryEmbedPolicy } from '@/lib/stories';
 import { looksLikeIpaPhonetic } from '@/utils/phoneticDisplay';
 
-function languageForRequest(request: NextRequest): SupportedLocale | null {
-  const { pathname } = request.nextUrl;
-  if (pathname === '/en' || pathname.startsWith('/en/')) return 'en';
-  const raw = request.nextUrl.searchParams.get('lang');
-  if (raw === 'en' || raw === 'tr') return raw;
+function urlPrefixLanguageForRequest(pathname: string): AppLocale | null {
+  for (const code of ENABLED_LANG_CODES) {
+    if (pathname === `/${code}` || pathname.startsWith(`/${code}/`)) {
+      return code;
+    }
+  }
   return null;
+}
+
+function queryLanguageForRequest(request: NextRequest): AppLocale | null {
+  return normalizeAppLocale(request.nextUrl.searchParams.get('lang'));
 }
 
 /** `?lang=en` on a path that already has an English URL becomes that URL. */
@@ -65,6 +73,24 @@ export function isSingleSegmentIpaPath(pathname: string): boolean {
 const PUBLIC_STORY_COMPLETE_POST_RE = /^\/api\/stories\/[a-zA-Z0-9_-]{4,40}$/u;
 const EMBED_STORY_PATH_RE = /^\/embed\/([^/]+)$/u;
 
+function setUiLangCookie(
+  response: NextResponse,
+  request: NextRequest,
+  lang: AppLocale
+): void {
+  const currentUiCookie = normalizeAppLocale(request.cookies.get(UI_LANG_COOKIE_NAME)?.value);
+  if (currentUiCookie === lang) return;
+  response.cookies.set({
+    name: UI_LANG_COOKIE_NAME,
+    value: lang,
+    path: '/',
+    maxAge: LANG_COOKIE_MAX_AGE,
+    sameSite: 'lax',
+    httpOnly: false,
+    secure: request.nextUrl.protocol === 'https:',
+  });
+}
+
 export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith('/api/')) {
     const isIframeCompletionPost =
@@ -97,42 +123,63 @@ export async function proxy(request: NextRequest) {
   if (redirected) return redirected;
 
   const { pathname } = request.nextUrl;
-  const urlLang = languageForRequest(request);
-  const cookieLang = normalizeLocale(request.cookies.get(LANG_COOKIE_NAME)?.value);
+  const urlPrefixLang = urlPrefixLanguageForRequest(pathname);
+  const queryLang = queryLanguageForRequest(request);
+  const explicitUrlLang = urlPrefixLang ?? queryLang;
+  const cookieLang =
+    normalizeAppLocale(request.cookies.get(UI_LANG_COOKIE_NAME)?.value) ??
+    normalizeAppLocale(request.cookies.get(LANG_COOKIE_NAME)?.value);
   const isBot = isSearchOrAiBot(request.headers.get('user-agent'));
+  const isTurkishCanonicalPath =
+    pathname === '/' || pathname.startsWith('/fact/') || pathname.startsWith('/category/');
+
+  const detectedLang: AppLocale = isBot
+    ? explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : cookieLang ?? 'tr')
+    : explicitUrlLang ?? cookieLang ?? (await detectAppLocaleFromHeadersAsync(request.headers));
 
   if (
     pathname === '/' &&
-    urlLang === null &&
+    explicitUrlLang === null &&
     !isBot &&
     (request.method === 'GET' || request.method === 'HEAD')
   ) {
-    const targetLang = cookieLang ?? detectInitialLocaleFromHeaders(request.headers);
-    if (targetLang === 'en') {
+    if (detectedLang === 'en') {
       const dest = request.nextUrl.clone();
       dest.pathname = '/en';
-      return NextResponse.redirect(dest, {
+      const redirectResponse = NextResponse.redirect(dest, {
         status: 307,
         headers: {
           'Cache-Control': 'private, no-store, max-age=0',
-          Vary: 'Cookie, CF-IPCountry, Accept-Language',
+          Vary: 'Cookie, CF-IPCountry, X-Country-Code, X-Vercel-IP-Country, Accept-Language',
+          'x-detected-lang': detectedLang,
+          'x-scrolly-lang': detectedLang,
         },
       });
+      setUiLangCookie(redirectResponse, request, detectedLang);
+      return redirectResponse;
     }
   }
 
-  const isTurkishCanonicalPath =
-    pathname === '/' || pathname.startsWith('/fact/') || pathname.startsWith('/category/');
-  const lang: SupportedLocale =
-    urlLang ??
-    (isTurkishCanonicalPath
+  const isCanonicalFactOrCategory =
+    pathname.startsWith('/fact/') || pathname.startsWith('/category/');
+  const scrollyLang: AppLocale = isBot
+    ? explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : cookieLang ?? 'tr')
+    : isCanonicalFactOrCategory && explicitUrlLang === null
       ? 'tr'
-      : cookieLang ?? (!isBot ? detectInitialLocaleFromHeaders(request.headers) : 'tr'));
+      : detectedLang;
 
   const requestHeaders = new Headers(request.headers);
-  requestHeaders.set('x-scrolly-lang', lang);
+  requestHeaders.set('x-detected-lang', detectedLang);
+  requestHeaders.set('x-scrolly-lang', scrollyLang);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
-  response.headers.set('Content-Language', lang);
+  response.headers.set('x-detected-lang', detectedLang);
+  response.headers.set('x-scrolly-lang', scrollyLang);
+  response.headers.set('Content-Language', scrollyLang);
+
+  if (!isBot) {
+    setUiLangCookie(response, request, detectedLang);
+  }
+
   if (isPrivateDuelPath(pathname)) {
     response.headers.set('X-Robots-Tag', 'noindex, follow');
   }

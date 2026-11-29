@@ -37,6 +37,16 @@ const VALID_FACT_CATEGORIES: ReadonlySet<CategoryId> = new Set<CategoryId>([
   'science',
   'records',
   'statistics',
+  'psychology',
+  'tech_ai',
+  'economics',
+  'art_design',
+  'philosophy',
+  'food_science',
+  'geography',
+  'mythology',
+  'etymology',
+  'everyday_physics',
 ]);
 
 declare global {

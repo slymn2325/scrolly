@@ -245,15 +245,28 @@ export function resolveTopicMotif(input: {
     case 'nature':
       return 'forest';
     case 'human_body':
+    case 'psychology':
       return 'anatomy';
     case 'history':
+    case 'mythology':
       return 'astrolabe';
     case 'science':
+    case 'food_science':
+    case 'everyday_physics':
       return 'molecule';
     case 'records':
+    case 'tech_ai':
       return 'lightning';
     case 'statistics':
+    case 'economics':
       return 'statistics';
+    case 'geography':
+      return 'map_borders';
+    case 'art_design':
+      return 'crystal';
+    case 'philosophy':
+    case 'etymology':
+      return 'typographic';
     default:
       return 'generic';
   }
@@ -280,6 +293,16 @@ const CATEGORY_VISUAL_FALLBACKS: Record<string, string> = {
   science: 'physics chemistry lab',
   records: 'world record extreme',
   statistics: 'data visualization graph',
+  psychology: 'human brain thoughts',
+  tech_ai: 'technology circuit neural network',
+  economics: 'financial market chart',
+  art_design: 'abstract art studio',
+  philosophy: 'classical sculpture library',
+  food_science: 'culinary cooking chemistry',
+  geography: 'earth mountain ocean',
+  mythology: 'ancient temple mythology',
+  etymology: 'vintage dictionary manuscript',
+  everyday_physics: 'water wave physics',
 };
 
 const BANNED_VISUAL_WORDS = new Set([

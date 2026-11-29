@@ -158,6 +158,16 @@ export function createEmptyWeights(): CategoryWeightsMap {
     science: 0,
     records: 0,
     statistics: 0,
+    psychology: 0,
+    tech_ai: 0,
+    economics: 0,
+    art_design: 0,
+    philosophy: 0,
+    food_science: 0,
+    geography: 0,
+    mythology: 0,
+    etymology: 0,
+    everyday_physics: 0,
     vocabulary: 0,
   };
 }
@@ -171,16 +181,37 @@ export function createEmptyCategoryAccuracy(): Record<CategoryId, CategoryAccura
     science: { attempts: 0, totalPct: 0 },
     records: { attempts: 0, totalPct: 0 },
     statistics: { attempts: 0, totalPct: 0 },
+    psychology: { attempts: 0, totalPct: 0 },
+    tech_ai: { attempts: 0, totalPct: 0 },
+    economics: { attempts: 0, totalPct: 0 },
+    art_design: { attempts: 0, totalPct: 0 },
+    philosophy: { attempts: 0, totalPct: 0 },
+    food_science: { attempts: 0, totalPct: 0 },
+    geography: { attempts: 0, totalPct: 0 },
+    mythology: { attempts: 0, totalPct: 0 },
+    etymology: { attempts: 0, totalPct: 0 },
+    everyday_physics: { attempts: 0, totalPct: 0 },
   };
 }
 
 function normalizeCategoryKey(rawCategory?: string): CategoryId | null {
+  const clean = (rawCategory || '').trim().toLowerCase();
   const normalized =
-    rawCategory === 'weird_records'
+    clean === 'weird_records' || clean === 'weird-records'
       ? 'records'
-      : rawCategory === 'istatistik'
+      : clean === 'istatistik'
         ? 'statistics'
-        : rawCategory;
+        : clean === 'human-body'
+          ? 'human_body'
+          : clean === 'tech-ai'
+            ? 'tech_ai'
+            : clean === 'art-design'
+              ? 'art_design'
+              : clean === 'food-science'
+                ? 'food_science'
+                : clean === 'everyday-physics'
+                  ? 'everyday_physics'
+                  : clean;
   if (
     normalized === 'space' ||
     normalized === 'nature' ||
@@ -188,7 +219,17 @@ function normalizeCategoryKey(rawCategory?: string): CategoryId | null {
     normalized === 'history' ||
     normalized === 'science' ||
     normalized === 'records' ||
-    normalized === 'statistics'
+    normalized === 'statistics' ||
+    normalized === 'psychology' ||
+    normalized === 'tech_ai' ||
+    normalized === 'economics' ||
+    normalized === 'art_design' ||
+    normalized === 'philosophy' ||
+    normalized === 'food_science' ||
+    normalized === 'geography' ||
+    normalized === 'mythology' ||
+    normalized === 'etymology' ||
+    normalized === 'everyday_physics'
   ) {
     return normalized;
   }

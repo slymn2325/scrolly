@@ -5,7 +5,17 @@ import { Pool } from 'pg';
 import type { Language } from '@/i18n/translations';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { formatValueWithUnit } from '@/lib/formatUnit';
-import type { CategoryId, FactCard, FactQuizContent, GuessChallenge } from '@/types/fact';
+import type {
+  CategoryId,
+  FactCard,
+  FactCardType,
+  FactQuizContent,
+  FactVerificationStatus,
+  GuessChallenge,
+  MediaAlternative,
+  MythFactPayload,
+  TimelineEventItem,
+} from '@/types/fact';
 import type { VocabPartOfSpeech, VocabularyCard } from '@/types/vocabulary';
 import { enrichFactWithGuessChallenge, getFactPrimarySlug, isRetiredDuplicateFact } from '@/utils/factsData';
 import { getAllFacts, LEGACY_SLUG_TO_FACT_ID } from '@/utils/factsServerData';
@@ -41,6 +51,16 @@ export interface DbFactRow {
   source_url: string | null;
   likes_count: number | null;
   created_at: Date | string | null;
+  translations?: unknown;
+  card_type?: string | null;
+  verification_status?: string | null;
+  related_slugs?: string[] | null;
+  media_alternatives?: unknown;
+  visual_intent_queries?: unknown;
+  guess_histogram?: unknown;
+  myth_fact_payload?: unknown;
+  timeline_payload?: unknown;
+  series_slug?: string | null;
 }
 
 const VALID_CATEGORIES = new Set<CategoryId>([
@@ -51,6 +71,16 @@ const VALID_CATEGORIES = new Set<CategoryId>([
   'science',
   'records',
   'statistics',
+  'psychology',
+  'tech_ai',
+  'economics',
+  'art_design',
+  'philosophy',
+  'food_science',
+  'geography',
+  'mythology',
+  'etymology',
+  'everyday_physics',
 ]);
 
 const CATEGORY_VISUAL_DEFAULTS: Record<
@@ -105,6 +135,76 @@ const CATEGORY_VISUAL_DEFAULTS: Record<
     emoji: '📊',
     tagTr: 'İstatistik & Olasılık',
     tagEn: 'Statistics & Odds',
+  },
+  psychology: {
+    accentColor: '#8B5CF6',
+    iconName: 'Brain',
+    emoji: '🧠',
+    tagTr: 'Psikoloji & Zihin',
+    tagEn: 'Psychology & Mind',
+  },
+  tech_ai: {
+    accentColor: '#0EA5E9',
+    iconName: 'Zap',
+    emoji: '🤖',
+    tagTr: 'Teknoloji & YZ',
+    tagEn: 'Tech & AI',
+  },
+  economics: {
+    accentColor: '#16A34A',
+    iconName: 'TrendingUp',
+    emoji: '📈',
+    tagTr: 'Ekonomi & Piyasalar',
+    tagEn: 'Economics & Markets',
+  },
+  art_design: {
+    accentColor: '#EC4899',
+    iconName: 'Sparkles',
+    emoji: '🎨',
+    tagTr: 'Sanat & Tasarım',
+    tagEn: 'Art & Design',
+  },
+  philosophy: {
+    accentColor: '#7C3AED',
+    iconName: 'Scale',
+    emoji: '💭',
+    tagTr: 'Felsefe & Mantık',
+    tagEn: 'Philosophy & Logic',
+  },
+  food_science: {
+    accentColor: '#EA580C',
+    iconName: 'Utensils',
+    emoji: '🧪',
+    tagTr: 'Gıda Bilimi',
+    tagEn: 'Food Science',
+  },
+  geography: {
+    accentColor: '#0D9488',
+    iconName: 'Globe',
+    emoji: '🌍',
+    tagTr: 'Coğrafya & Dünya',
+    tagEn: 'Geography & Earth',
+  },
+  mythology: {
+    accentColor: '#B45309',
+    iconName: 'Scroll',
+    emoji: '⚡',
+    tagTr: 'Mitoloji & Kültür',
+    tagEn: 'Mythology & Lore',
+  },
+  etymology: {
+    accentColor: '#4F46E5',
+    iconName: 'Compass',
+    emoji: '📜',
+    tagTr: 'Etimoloji & Dil',
+    tagEn: 'Etymology & Words',
+  },
+  everyday_physics: {
+    accentColor: '#2563EB',
+    iconName: 'FlaskConical',
+    emoji: '⚙️',
+    tagTr: 'Gündelik Fizik',
+    tagEn: 'Everyday Physics',
   },
 };
 
@@ -224,6 +324,16 @@ const FACT_SHARD_FILES = [
   'science.json',
   'records.json',
   'statistics.json',
+  'psychology.json',
+  'tech_ai.json',
+  'economics.json',
+  'art_design.json',
+  'philosophy.json',
+  'food_science.json',
+  'geography.json',
+  'mythology.json',
+  'etymology.json',
+  'everyday_physics.json',
 ] as const;
 
 function readFactJsonArraySafe(filePath: string): FactCard[] {
@@ -349,13 +459,17 @@ async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
         detail_tr, detail_en, question_tr, question_en,
         unit_tr, unit_en, min_val, max_val, answer_val,
         sketch_type, visual_query, gif_url, gif_query, quiz_tr, quiz_en,
-        source_name, source_url, likes_count, created_at
+        source_name, source_url, likes_count, created_at,
+        translations, card_type, verification_status, related_slugs,
+        media_alternatives, visual_intent_queries, series_slug, myth_fact_payload, timeline_payload
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10,
         $11, $12, $13, $14, $15,
         $16, $17, $18, $19, $20::jsonb, $21::jsonb,
-        $22, $23, 0, COALESCE($25::timestamptz, NOW() - ($24 * INTERVAL '1 second'))
+        $22, $23, 0, COALESCE($25::timestamptz, NOW() - ($24 * INTERVAL '1 second')),
+        $26::jsonb, $27, $28, $29::text[],
+        $30::jsonb, $31::jsonb, $32, $33::jsonb, $34::jsonb
       )
       ON CONFLICT (slug) DO UPDATE SET
         category = EXCLUDED.category,
@@ -363,7 +477,10 @@ async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
         gif_url = COALESCE(facts.gif_url, EXCLUDED.gif_url),
         gif_query = COALESCE(facts.gif_query, EXCLUDED.gif_query),
         quiz_tr = COALESCE(EXCLUDED.quiz_tr, facts.quiz_tr),
-        quiz_en = COALESCE(EXCLUDED.quiz_en, facts.quiz_en)`,
+        quiz_en = COALESCE(EXCLUDED.quiz_en, facts.quiz_en),
+        translations = COALESCE(NULLIF(facts.translations, '{}'::jsonb), EXCLUDED.translations),
+        card_type = COALESCE(NULLIF(TRIM(facts.card_type), ''), EXCLUDED.card_type),
+        verification_status = COALESCE(NULLIF(TRIM(facts.verification_status), ''), EXCLUDED.verification_status)`,
       [
         slug,
         fact.category,
@@ -390,6 +507,15 @@ async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
         fact.en.sourceUrl || fact.sourceUrl || '',
         idx + 1,
         createdIso,
+        JSON.stringify(fact.translations ?? {}),
+        fact.cardType || 'fact',
+        fact.verificationStatus || 'verified',
+        Array.isArray(fact.relatedSlugs) ? fact.relatedSlugs : [],
+        JSON.stringify(Array.isArray(fact.mediaAlternatives) ? fact.mediaAlternatives : []),
+        JSON.stringify(fact.visualIntentQueries ?? {}),
+        fact.seriesSlug || null,
+        fact.mythFact ? JSON.stringify(fact.mythFact) : null,
+        fact.timelineEvents ? JSON.stringify(fact.timelineEvents) : null,
       ]
     );
   }
@@ -409,6 +535,14 @@ export async function ensureSchema(): Promise<void> {
       try {
         await lockClient.query('SELECT pg_advisory_lock($1)', [SCHEMA_MIGRATION_LOCK_KEY]);
         lockAcquired = true;
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS ui_translations (
+          lang TEXT PRIMARY KEY,
+          strings JSONB NOT NULL,
+          updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `);
 
       await pool.query(`
         CREATE TABLE IF NOT EXISTS facts (
@@ -451,6 +585,28 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS media_source TEXT;`);
       await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS media_credit TEXT;`);
       await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS poster_url TEXT;`);
+      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;`);
+      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS card_type TEXT NOT NULL DEFAULT 'fact';`);
+      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS verification_status TEXT NOT NULL DEFAULT 'verified';`);
+      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS related_slugs TEXT[] DEFAULT '{}'::text[];`);
+      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS media_alternatives JSONB DEFAULT '[]'::jsonb;`);
+      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS visual_intent_queries JSONB DEFAULT '{}'::jsonb;`);
+      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS guess_histogram JSONB DEFAULT '{}'::jsonb;`);
+      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS myth_fact_payload JSONB;`);
+      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS timeline_payload JSONB;`);
+      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS series_slug TEXT;`);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS fact_guess_buckets (
+          fact_slug TEXT NOT NULL,
+          bucket_index INT NOT NULL,
+          bucket_min NUMERIC,
+          bucket_max NUMERIC,
+          count INT NOT NULL DEFAULT 0,
+          updated_at TIMESTAMPTZ DEFAULT NOW(),
+          PRIMARY KEY (fact_slug, bucket_index)
+        );
+      `);
 
       await pool.query(`
         CREATE TABLE IF NOT EXISTS fact_events (
@@ -628,8 +784,34 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS category_weights JSONB DEFAULT '{}'::jsonb;`);
       await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS category_accuracy JSONB DEFAULT '{}'::jsonb;`);
       await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS badges JSONB DEFAULT '[]'::jsonb;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS ui_lang TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS native_lang TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS learning_langs TEXT[] DEFAULT '{"en"}';`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS active_target_lang TEXT DEFAULT 'en';`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_digest_opt_in BOOLEAN DEFAULT FALSE;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_digest_last_sent_at TIMESTAMPTZ;`);
       await pool.query(`ALTER TABLE profiles ALTER COLUMN streak SET DEFAULT 0;`);
       await pool.query(`ALTER TABLE profiles ALTER COLUMN username SET DEFAULT '';`);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS user_srs_queue (
+          id BIGSERIAL PRIMARY KEY,
+          device_id TEXT NOT NULL,
+          item_type TEXT NOT NULL,
+          item_id TEXT NOT NULL,
+          ease_factor NUMERIC NOT NULL DEFAULT 2.5,
+          interval_days INT NOT NULL DEFAULT 1,
+          repetitions INT NOT NULL DEFAULT 0,
+          next_review_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          last_reviewed_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          UNIQUE (device_id, item_type, item_id)
+        );
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_user_srs_queue_due
+          ON user_srs_queue (device_id, next_review_at);
+      `);
 
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_facts_category
@@ -738,11 +920,14 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS kicked_actor_keys JSONB DEFAULT '[]'::jsonb;`);
       await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS starts_at TIMESTAMPTZ;`);
       await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();`);
+      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS round_seconds INT DEFAULT 20;`);
+      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS current_round INT DEFAULT 0;`);
+      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS max_players INT DEFAULT 40;`);
 
       await pool.query(`
         CREATE TABLE IF NOT EXISTS vocabulary_cards (
           id TEXT PRIMARY KEY,
-          word TEXT UNIQUE NOT NULL,
+          word TEXT NOT NULL,
           phonetic TEXT DEFAULT '',
           part_of_speech TEXT DEFAULT '',
           cefr_level TEXT DEFAULT 'B2',
@@ -755,6 +940,17 @@ export async function ensureSchema(): Promise<void> {
           correct_index INT NOT NULL DEFAULT 0,
           gif_url TEXT,
           gif_query TEXT,
+          target_lang TEXT NOT NULL DEFAULT 'en',
+          native_lang TEXT NOT NULL DEFAULT 'tr',
+          romanization TEXT,
+          exam_tags TEXT[] DEFAULT '{}'::text[],
+          nuance_native TEXT,
+          media_provider TEXT,
+          media_mp4_url TEXT,
+          media_poster_url TEXT,
+          media_aspect_ratio TEXT,
+          media_alternatives JSONB DEFAULT '[]'::jsonb,
+          visual_intent_queries JSONB DEFAULT '{}'::jsonb,
           created_at TIMESTAMPTZ DEFAULT NOW()
         );
       `);
@@ -767,6 +963,81 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_source TEXT;`);
       await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_credit TEXT;`);
       await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS poster_url TEXT;`);
+      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS target_lang TEXT NOT NULL DEFAULT 'en';`);
+      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS native_lang TEXT NOT NULL DEFAULT 'tr';`);
+      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS romanization TEXT;`);
+      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS exam_tags TEXT[] DEFAULT '{}'::text[];`);
+      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS nuance_native TEXT;`);
+      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_provider TEXT;`);
+      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_mp4_url TEXT;`);
+      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_poster_url TEXT;`);
+      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_aspect_ratio TEXT;`);
+      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_alternatives JSONB DEFAULT '[]'::jsonb;`);
+      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS visual_intent_queries JSONB DEFAULT '{}'::jsonb;`);
+
+      await pool.query(`
+        DO $$
+        DECLARE
+          con_name TEXT;
+          idx_name TEXT;
+        BEGIN
+          FOR con_name IN
+            SELECT c.conname
+            FROM pg_constraint c
+            JOIN pg_class t ON t.oid = c.conrelid
+            JOIN pg_namespace n ON n.oid = t.relnamespace
+            WHERE n.nspname = 'public'
+              AND t.relname = 'vocabulary_cards'
+              AND c.contype = 'u'
+              AND array_length(c.conkey, 1) = 1
+              AND EXISTS (
+                SELECT 1
+                FROM pg_attribute a
+                WHERE a.attrelid = t.oid
+                  AND a.attnum = c.conkey[1]
+                  AND a.attname = 'word'
+              )
+          LOOP
+            EXECUTE format('ALTER TABLE public.vocabulary_cards DROP CONSTRAINT IF EXISTS %I', con_name);
+          END LOOP;
+
+          FOR idx_name IN
+            SELECT i.relname
+            FROM pg_index ix
+            JOIN pg_class i ON i.oid = ix.indexrelid
+            JOIN pg_class t ON t.oid = ix.indrelid
+            JOIN pg_namespace n ON n.oid = t.relnamespace
+            WHERE n.nspname = 'public'
+              AND t.relname = 'vocabulary_cards'
+              AND ix.indisunique = TRUE
+              AND ix.indisprimary = FALSE
+              AND ix.indnatts = 1
+              AND EXISTS (
+                SELECT 1
+                FROM pg_attribute a
+                WHERE a.attrelid = t.oid
+                  AND a.attnum = ix.indkey[0]
+                  AND a.attname = 'word'
+              )
+              AND NOT EXISTS (
+                SELECT 1
+                FROM pg_constraint c
+                WHERE c.conindid = i.oid
+              )
+          LOOP
+            EXECUTE format('DROP INDEX IF EXISTS public.%I', idx_name);
+          END LOOP;
+        END $$;
+      `);
+
+      await pool.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_vocabulary_cards_word_pair
+          ON vocabulary_cards (word, target_lang, native_lang);
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_vocabulary_cards_lang_pair_cefr
+          ON vocabulary_cards (target_lang, native_lang, cefr_level, created_at DESC);
+      `);
 
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_vocabulary_cards_created
@@ -811,9 +1082,15 @@ export async function ensureSchema(): Promise<void> {
           is_matching_gifs BOOLEAN NOT NULL DEFAULT FALSE,
           card_lock_started_at TIMESTAMPTZ,
           gif_lock_started_at TIMESTAMPTZ,
+          provider_state JSONB DEFAULT '{}'::jsonb,
+          db_row_guard_paused BOOLEAN NOT NULL DEFAULT FALSE,
+          db_row_guard_notified_at TIMESTAMPTZ,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `);
+      await pool.query(`ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS provider_state JSONB DEFAULT '{}'::jsonb;`);
+      await pool.query(`ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS db_row_guard_paused BOOLEAN NOT NULL DEFAULT FALSE;`);
+      await pool.query(`ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS db_row_guard_notified_at TIMESTAMPTZ;`);
 
       await pool.query(`
         INSERT INTO scheduler_state (
@@ -931,6 +1208,9 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(
         `ALTER TABLE stories ADD COLUMN IF NOT EXISTS allowed_embed_domains JSONB NOT NULL DEFAULT '[]'::jsonb;`
       );
+      await pool.query(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS cta_config JSONB DEFAULT '{}'::jsonb;`);
+      await pool.query(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS brand_theme JSONB DEFAULT '{}'::jsonb;`);
+      await pool.query(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS source_url TEXT;`);
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_stories_created_at
           ON stories (created_at DESC);
@@ -946,6 +1226,21 @@ export async function ensureSchema(): Promise<void> {
           count INT NOT NULL DEFAULT 0,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS story_events (
+          id BIGSERIAL PRIMARY KEY,
+          story_id TEXT NOT NULL,
+          device_id TEXT,
+          slide_index INT DEFAULT 0,
+          event_type TEXT NOT NULL,
+          meta JSONB DEFAULT '{}'::jsonb,
+          created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_story_events_story_created
+          ON story_events (story_id, created_at DESC);
       `);
 
       // Auto-recover crashed dyno locks left behind after unexpected restarts
@@ -1157,6 +1452,66 @@ const CONCEPT_DECOYS_TR: Record<CategoryId, [string, string, string, string]> = 
     'Hesaplama tüm alt grupların her yıl birebir aynı doğrusal hızla büyüdüğünü varsayar.',
     'Karşılaştırma 2020 öncesi tüm tarihsel baz ölçümleri bilerek veri setinden çıkarır.',
   ],
+  psychology: [
+    'Bu bilişsel önyargı yalnızca uyku yoksunluğu altındaki katılımcılarda ortaya çıkar.',
+    'İlgili davranışsal etki bireylerin eğitim düzeyi arttıkça tamamen sıfırlanır.',
+    'Deneyler karar verme hızı arttıkça insanların istatistiksel hatalarının tamamen yok olduğunu gösterir.',
+    'Bu zihinsel mekanizma yalnızca ergenlik öncesinde aktiftir ve yetişkinlikte kaybolur.',
+  ],
+  tech_ai: [
+    'Bu algoritma eğitim verisi olmadan yalnızca donanım saat frekansını artırarak doğruluk kazanır.',
+    'Mimari tüm hesaplamaları ağ bağlantısı kesilmeden tek bitlik tam sayılarla yürütür.',
+    'Bu yöntem yalnızca klasik vakum tüplü bilgisayarlarda çalışacak biçimde tasarlanmıştır.',
+    'Söz konusu sistem verileri sıkıştırırken tüm istatistiksel olasılık dağılımlarını sıfırlar.',
+  ],
+  economics: [
+    'Bu piyasa etkisi yalnızca altın standardının yürürlükte olduğu dönemlerde geçerliydi.',
+    'Model tüketicilerin ve üreticilerin fiyat değişikliklerine her koşulda sıfır tepki verdiğini varsayar.',
+    'Teşvik yapısı enflasyon oranı ne olursa olsun reel getirinin sabit kaldığını kabul eder.',
+    'Bu iktisadi kural yalnızca merkez bankası faizlerinin negatif olduğu yıllarda işler.',
+  ],
+  art_design: [
+    'Bu görsel teknik yalnızca 20. yüzyılda dijital ekranların icadından sonra geliştirildi.',
+    'Söz konusu pigmentler doğal minerallerden değil, yalnızca sentetik plastiklerden elde edilirdi.',
+    'Oran sistemi perspektif kuralları olmadan yalnızca tek renkli eskizlerde uygulanmıştır.',
+    'Bu tasarım ilkesi göz hareketlerini yönlendirmek yerine tüm kontrastı bilerek yok eder.',
+  ],
+  philosophy: [
+    'Bu felsefi argüman gözlemlenebilir deneysel verilerin tamamını mantıksal olarak geçersiz sayar.',
+    'İlgili düşünce deneyi yalnızca matematiksel aksiyomların sonsuz tekrarından oluşur.',
+    'Bu etik ilke eylemlerin sonuçlarından ziyade yalnızca bireysel servete odaklanır.',
+    'Antik metinlerde bu kavram dil bilgisi kurallarını çürütmek için alaycı biçimde kullanılmıştır.',
+  ],
+  food_science: [
+    'Bu kimyasal tepkime yalnızca dondurucu sıcaklıklarda ve oksijensiz vakumda gerçekleşir.',
+    'Söz konusu aroma bileşiği ısı uygulanmadan yalnızca tuz kristallerinin erimesiyle oluşur.',
+    'Bu süreçte gıdadaki protein yapısı değişmez, yalnızca suyun yoğunluğu iki katına çıkar.',
+    'İlgili fermantasyon tepkimesi herhangi bir mikroorganizma veya enzim olmadan kendiliğinden başlar.',
+  ],
+  geography: [
+    'Bu coğrafi oluşum tektonik hareketlerden değil, yalnızca son yüzyıldaki barajlardan kaynaklanır.',
+    'İlgili akıntı veya sınır hattı mevsimsel rüzgârlara bağlı olarak her hafta yön değiştirir.',
+    'Bu yeryüzü şekli yalnızca ekvator çizgisinin sıfır rakımlı adalarında görülebilir.',
+    'Uydu ölçümleri bu bölgenin ortalama yüksekliğinin deniz seviyesinin tam iki katı altında olduğunu gösterir.',
+  ],
+  mythology: [
+    'Bu anlatı yalnızca 18. yüzyıl Avrupa romantik edebiyatında sonradan uydurulmuştur.',
+    'Söz konusu figür antik kaynaklarda hiç geçmez, yalnızca modern sinemada ortaya çıkmıştır.',
+    'Arkeolojik yazıtlar bu efsanenin yalnızca tek bir adadaki denizcilerce bilindiğini gösterir.',
+    'Bu mitolojik motif tarım takvimiyle değil, yalnızca pusula ticaretinin başlamasıyla doğmuştur.',
+  ],
+  etymology: [
+    'Bu sözcük 1950 sonrasında bir marka adından türetilerek sözlüklere girmiştir.',
+    'Köken araştırmaları bu kelimenin herhangi bir ses değişimine uğramadan birebir korunduğunu gösterir.',
+    'Bu terim yalnızca bilimsel kısaltmaların baş harflerinin birleştirilmesiyle oluşturulmuştur.',
+    'Yazılı belgeler bu kelimenin eski dönemlerde tam tersi bir anlam taşıdığını kesinlikle reddeder.',
+  ],
+  everyday_physics: [
+    'Bu gündelik fizik olgusu yalnızca yerçekimsiz uzay istasyonu ortamında gözlemlenebilir.',
+    'Söz konusu etki sıcaklık farkından değil, yalnızca ortam ışığının renginden kaynaklanır.',
+    'Bu mekanizma sürtünme kuvvetinin tamamen sıfıra düştüğü durumlarda ortaya çıkar.',
+    'Olay yalnızca ses hızının üzerindeki akış rejimlerinde ölçülebilen nadir bir sapmadır.',
+  ],
 };
 
 const CONCEPT_DECOYS_EN: Record<CategoryId, [string, string, string, string]> = {
@@ -1202,6 +1557,66 @@ const CONCEPT_DECOYS_EN: Record<CategoryId, [string, string, string, string]> = 
     'The model assumes every demographic subgroup shifts at an identical linear rate.',
     'All baseline records prior to 2020 were excluded from the longitudinal series.',
   ],
+  psychology: [
+    'This cognitive bias only emerges in participants experiencing severe sleep deprivation.',
+    'Controlled studies show formal statistical training completely eliminates the effect.',
+    'Decision speed reliably improves as people ignore baseline probability estimates.',
+    'The mechanism operates solely in childhood and disappears permanently in adulthood.',
+  ],
+  tech_ai: [
+    'The algorithm achieves higher accuracy solely by raising processor clock speeds without data.',
+    'The architecture computes all predictions using single-bit integers with zero weights.',
+    'This design was originally engineered exclusively for analog vacuum-tube computers.',
+    'Compression relies on discarding probability distributions before encoding.',
+  ],
+  economics: [
+    'This market dynamic applied only while currencies were strictly tied to gold reserves.',
+    'The model assumes consumers and firms show zero elasticity to price signals.',
+    'Real purchasing power stays constant regardless of monetary inflation rates.',
+    'This economic relationship holds exclusively during periods of negative interest rates.',
+  ],
+  art_design: [
+    'This visual technique was invented strictly after 20th-century backlit displays arrived.',
+    'Historical artisans synthesized these pigments solely from petroleum-based plastics.',
+    'The proportional system was used only in monochrome sketches without perspective.',
+    'The layout intentionally removes contrast rather than guiding viewer eye tracking.',
+  ],
+  philosophy: [
+    'The philosophical argument rejects all empirical observation as logically impossible.',
+    'This thought experiment consists merely of repeating identical mathematical axioms.',
+    'The ethical framework evaluates actions solely by material wealth accumulation.',
+    'Ancient commentators introduced the paradox only as satire on grammar rules.',
+  ],
+  food_science: [
+    'This culinary reaction occurs strictly below freezing inside oxygen-free vacuum chambers.',
+    'The flavor compound forms without heat simply from dissolving pure table salt.',
+    'Protein bonds remain untouched while liquid water doubles in density.',
+    'Fermentation proceeds spontaneously without any microbes or enzymatic activity.',
+  ],
+  geography: [
+    'This landform resulted solely from 20th-century dam construction rather than tectonics.',
+    'The current or boundary reverses direction every week with local wind shifts.',
+    'Such geographic features exist exclusively on zero-elevation equatorial atolls.',
+    'Satellite altimetry places the region well below mean sea level.',
+  ],
+  mythology: [
+    'This narrative was invented in 18th-century European romantic fiction.',
+    'The figure never appears in ancient sources and originated in modern cinema.',
+    'Surviving inscriptions restrict the myth strictly to a single isolated island.',
+    'The motif emerged only after magnetic compass trade routes opened.',
+  ],
+  etymology: [
+    'The word entered dictionaries after 1950 solely as a commercial trademark.',
+    'Linguistic records show the term preserved its exact pronunciation without sound shifts.',
+    'The expression formed strictly as an acronym from scientific laboratory labels.',
+    'Earliest manuscripts confirm the root never carried any concrete physical meaning.',
+  ],
+  everyday_physics: [
+    'This everyday effect is observable only aboard microgravity orbital stations.',
+    'The phenomenon depends solely on ambient light color rather than thermal gradients.',
+    'This mechanism only occurs when surface friction drops strictly to zero.',
+    'The behavior appears exclusively in rare supersonic wind-tunnel regimes.',
+  ],
 };
 
 function compactInsightSentence(text: string, maxLen = 112): string {
@@ -1240,6 +1655,16 @@ function deriveFallbackVisualQuery(row: DbFactRow): string | undefined {
     science: 'physics laboratory atom',
     records: 'extreme earth lightning',
     statistics: 'global population city',
+    psychology: 'human brain mind',
+    tech_ai: 'neural network technology',
+    economics: 'stock chart economy',
+    art_design: 'abstract painting architecture',
+    philosophy: 'classical sculpture library',
+    food_science: 'cooking chemistry kitchen',
+    geography: 'earth mountains ocean',
+    mythology: 'ancient temple mythology',
+    etymology: 'ancient manuscript dictionary',
+    everyday_physics: 'water droplets physics',
   };
   return catFallback[row.category] || 'science discovery';
 }
@@ -1370,6 +1795,71 @@ function sanitizeHttpsMediaUrl(url?: string | null): string | undefined {
   return clean;
 }
 
+function parseJsonValue(raw: unknown): unknown {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
+  }
+  return raw ?? null;
+}
+
+function parseOptionalRecord(raw: unknown): Record<string, unknown> | undefined {
+  const parsed = parseJsonValue(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+  const entries = Object.entries(parsed as Record<string, unknown>);
+  return entries.length > 0 ? (parsed as Record<string, unknown>) : undefined;
+}
+
+function parseStringRecord(raw: unknown): Record<string, string> | undefined {
+  const rec = parseOptionalRecord(raw);
+  if (!rec) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(rec)) {
+    if (typeof v === 'string' && v.trim()) {
+      out[k] = v.trim();
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function parseMediaAlternatives(raw: unknown): MediaAlternative[] | undefined {
+  const parsed = parseJsonValue(raw);
+  if (!Array.isArray(parsed)) return undefined;
+  const out: MediaAlternative[] = [];
+  for (const item of parsed) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Partial<MediaAlternative>;
+    const url = sanitizeHttpsMediaUrl(obj.url);
+    if (!url) continue;
+    const posterUrl = sanitizeHttpsMediaUrl(obj.posterUrl);
+    out.push({
+      url,
+      ...(obj.provider ? { provider: String(obj.provider) } : {}),
+      ...(obj.type ? { type: String(obj.type) } : {}),
+      ...(posterUrl ? { posterUrl } : {}),
+      ...(typeof obj.width === 'number' ? { width: obj.width } : {}),
+      ...(typeof obj.height === 'number' ? { height: obj.height } : {}),
+      ...(obj.aspectRatio ? { aspectRatio: String(obj.aspectRatio) } : {}),
+      ...(obj.credit ? { credit: String(obj.credit) } : {}),
+    });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function parseStringArray(raw: unknown): string[] | undefined {
+  const parsed = parseJsonValue(raw);
+  if (!Array.isArray(parsed)) return undefined;
+  const out = parsed
+    .map((item) => (typeof item === 'string' ? item.trim() : ''))
+    .filter(Boolean);
+  return out.length > 0 ? out : undefined;
+}
+
 export function mapDbRowToFactCard(row: DbFactRow, preloadedSeedFacts?: FactCard[]): FactCard {
   const staticFacts = preloadedSeedFacts ?? loadSeedFactsFromDisk();
   const staticMatch = staticFacts.find(
@@ -1391,6 +1881,27 @@ export function mapDbRowToFactCard(row: DbFactRow, preloadedSeedFacts?: FactCard
   const safeSourceName = row.source_name?.trim() || undefined;
   const safeGifUrl = sanitizeHttpsMediaUrl(row.gif_url);
   const safePosterUrl = sanitizeHttpsMediaUrl(row.poster_url);
+  const dbTranslations = parseOptionalRecord(row.translations) as
+    | FactCard['translations']
+    | undefined;
+  const dbRelatedSlugs = parseStringArray(row.related_slugs);
+  const dbMediaAlts = parseMediaAlternatives(row.media_alternatives);
+  const dbVisualIntentQueries = parseStringRecord(row.visual_intent_queries);
+  const dbGuessHistogram = parseOptionalRecord(row.guess_histogram) as
+    | Record<string, number>
+    | undefined;
+  const dbMythFact = parseOptionalRecord(row.myth_fact_payload) as
+    | MythFactPayload
+    | undefined;
+  const dbTimeline = parseJsonValue(row.timeline_payload);
+  const parsedTimeline = Array.isArray(dbTimeline)
+    ? (dbTimeline as TimelineEventItem[])
+    : undefined;
+  const cardType = row.card_type?.trim() as FactCardType | undefined;
+  const verificationStatus = row.verification_status?.trim() as
+    | FactVerificationStatus
+    | undefined;
+  const seriesSlug = row.series_slug?.trim() || undefined;
 
   if (staticMatch) {
     return {
@@ -1408,6 +1919,41 @@ export function mapDbRowToFactCard(row: DbFactRow, preloadedSeedFacts?: FactCard
       createdAt,
       sourceName: safeSourceName || staticMatch.sourceName,
       sourceUrl: safeSourceUrl || staticMatch.sourceUrl,
+      ...(dbTranslations || staticMatch.translations
+        ? { translations: { ...staticMatch.translations, ...dbTranslations } }
+        : {}),
+      ...(dbRelatedSlugs || staticMatch.relatedSlugs
+        ? { relatedSlugs: dbRelatedSlugs ?? staticMatch.relatedSlugs }
+        : {}),
+      ...(dbMediaAlts || staticMatch.mediaAlternatives
+        ? { mediaAlternatives: dbMediaAlts ?? staticMatch.mediaAlternatives }
+        : {}),
+      ...(dbVisualIntentQueries || staticMatch.visualIntentQueries
+        ? {
+            visualIntentQueries: {
+              ...staticMatch.visualIntentQueries,
+              ...dbVisualIntentQueries,
+            },
+          }
+        : {}),
+      ...(dbGuessHistogram || staticMatch.guessHistogram
+        ? { guessHistogram: dbGuessHistogram ?? staticMatch.guessHistogram }
+        : {}),
+      ...(cardType || staticMatch.cardType
+        ? { cardType: cardType || staticMatch.cardType }
+        : {}),
+      ...(verificationStatus || staticMatch.verificationStatus
+        ? { verificationStatus: verificationStatus || staticMatch.verificationStatus }
+        : {}),
+      ...(dbMythFact || staticMatch.mythFact
+        ? { mythFact: dbMythFact ?? staticMatch.mythFact }
+        : {}),
+      ...(parsedTimeline || staticMatch.timelineEvents
+        ? { timelineEvents: parsedTimeline ?? staticMatch.timelineEvents }
+        : {}),
+      ...(seriesSlug || staticMatch.seriesSlug
+        ? { seriesSlug: seriesSlug || staticMatch.seriesSlug }
+        : {}),
       tr: {
         ...staticMatch.tr,
         quiz: parseStoredQuiz(row.quiz_tr) || staticMatch.tr.quiz,
@@ -1488,6 +2034,16 @@ export function mapDbRowToFactCard(row: DbFactRow, preloadedSeedFacts?: FactCard
     readingTimeSec: 20,
     sourceName: resolvedSourceName,
     sourceUrl: safeSourceUrl,
+    ...(dbTranslations ? { translations: dbTranslations } : {}),
+    ...(dbRelatedSlugs ? { relatedSlugs: dbRelatedSlugs } : {}),
+    ...(dbMediaAlts ? { mediaAlternatives: dbMediaAlts } : {}),
+    ...(dbVisualIntentQueries ? { visualIntentQueries: dbVisualIntentQueries } : {}),
+    ...(dbGuessHistogram ? { guessHistogram: dbGuessHistogram } : {}),
+    ...(cardType ? { cardType } : {}),
+    ...(verificationStatus ? { verificationStatus } : {}),
+    ...(dbMythFact ? { mythFact: dbMythFact } : {}),
+    ...(parsedTimeline ? { timelineEvents: parsedTimeline } : {}),
+    ...(seriesSlug ? { seriesSlug } : {}),
     tr: {
       slug: row.slug,
       title: titleTr,
@@ -1669,6 +2225,17 @@ interface DbVocabularyRow {
   media_credit?: string | null;
   poster_url?: string | null;
   gif_query: string | null;
+  target_lang?: string | null;
+  native_lang?: string | null;
+  romanization?: string | null;
+  exam_tags?: string[] | null;
+  nuance_native?: string | null;
+  media_provider?: string | null;
+  media_mp4_url?: string | null;
+  media_poster_url?: string | null;
+  media_aspect_ratio?: string | null;
+  media_alternatives?: unknown;
+  visual_intent_queries?: unknown;
   created_at: Date | string | null;
 }
 
@@ -1759,9 +2326,11 @@ async function seedInitialVocabularyIfMissing(pool: Pool): Promise<void> {
     missing_v2_fields: number;
   }>(
     `SELECT
-       COUNT(*) FILTER (WHERE LOWER(word) = ANY($1::text[]))::INT AS seeded_count,
+       COUNT(*) FILTER (WHERE LOWER(word) = ANY($1::text[]) AND target_lang = 'en' AND native_lang = 'tr')::INT AS seeded_count,
        COUNT(*) FILTER (
          WHERE LOWER(word) = ANY($1::text[])
+           AND target_lang = 'en'
+           AND native_lang = 'tr'
            AND (
              cefr_level IS NULL
              OR TRIM(cefr_level) = ''
@@ -1785,13 +2354,15 @@ async function seedInitialVocabularyIfMissing(pool: Pool): Promise<void> {
       `INSERT INTO vocabulary_cards (
         id, word, phonetic, part_of_speech, cefr_level, synonyms,
         meaning_tr, definition_en, example_en, example_tr,
-        quiz_options, correct_index, gif_url, gif_query
+        quiz_options, correct_index, gif_url, gif_query,
+        target_lang, native_lang, romanization, exam_tags, nuance_native
       ) VALUES (
         $1, $2, $3, $4, $5, $6::jsonb,
         $7, $8, $9, $10,
-        $11::jsonb, $12, $13, $14
+        $11::jsonb, $12, $13, $14,
+        $15, $16, $17, $18::text[], $19
       )
-      ON CONFLICT (word) DO UPDATE SET
+      ON CONFLICT (word, target_lang, native_lang) DO UPDATE SET
         cefr_level = COALESCE(NULLIF(TRIM(vocabulary_cards.cefr_level), ''), EXCLUDED.cefr_level),
         synonyms = CASE
           WHEN vocabulary_cards.synonyms IS NULL OR vocabulary_cards.synonyms = '[]'::jsonb
@@ -1815,6 +2386,11 @@ async function seedInitialVocabularyIfMissing(pool: Pool): Promise<void> {
         card.correctIndex,
         card.gifUrl || null,
         card.gifQuery || null,
+        card.targetLang || 'en',
+        card.nativeLang || 'tr',
+        card.romanization || null,
+        Array.isArray(card.examTags) ? card.examTags : [],
+        card.nuanceNative || null,
       ]
     );
   }
@@ -1834,6 +2410,11 @@ export function mapDbVocabularyRow(row: DbVocabularyRow): VocabularyCard | null 
   const gifUrl = sanitizeHttpsMediaUrl(row.gif_url);
   const posterUrl = sanitizeHttpsMediaUrl(row.poster_url);
   const gifQuery = typeof row.gif_query === 'string' && row.gif_query.trim() ? row.gif_query.trim() : undefined;
+  const mediaMp4Url = sanitizeHttpsMediaUrl(row.media_mp4_url);
+  const mediaPosterUrl = sanitizeHttpsMediaUrl(row.media_poster_url);
+  const examTags = parseStringArray(row.exam_tags);
+  const mediaAlternatives = parseMediaAlternatives(row.media_alternatives);
+  const visualIntentQueries = parseStringRecord(row.visual_intent_queries);
 
   return {
     id: String(row.id || `vocab-db-${word.toLowerCase()}`).trim(),
@@ -1855,6 +2436,17 @@ export function mapDbVocabularyRow(row: DbVocabularyRow): VocabularyCard | null 
     ...(row.media_source?.trim() ? { mediaSource: row.media_source.trim() } : {}),
     ...(row.media_credit?.trim() ? { mediaCredit: row.media_credit.trim() } : {}),
     ...(posterUrl ? { posterUrl } : {}),
+    ...(row.target_lang?.trim() ? { targetLang: row.target_lang.trim() } : {}),
+    ...(row.native_lang?.trim() ? { nativeLang: row.native_lang.trim() } : {}),
+    ...(row.romanization?.trim() ? { romanization: row.romanization.trim() } : {}),
+    ...(examTags ? { examTags } : {}),
+    ...(row.nuance_native?.trim() ? { nuanceNative: row.nuance_native.trim() } : {}),
+    ...(row.media_provider?.trim() ? { mediaProvider: row.media_provider.trim() } : {}),
+    ...(mediaMp4Url ? { mediaMp4Url } : {}),
+    ...(mediaPosterUrl ? { mediaPosterUrl } : {}),
+    ...(row.media_aspect_ratio?.trim() ? { mediaAspectRatio: row.media_aspect_ratio.trim() } : {}),
+    ...(mediaAlternatives ? { mediaAlternatives } : {}),
+    ...(visualIntentQueries ? { visualIntentQueries } : {}),
   };
 }
 
@@ -1881,8 +2473,9 @@ export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabular
     const merged: VocabularyCard[] = [];
     for (const rawCard of [...primary, ...staticCards]) {
       const wordKey = rawCard.word.trim().toLowerCase();
-      if (!wordKey || seenWords.has(wordKey) || seenIds.has(rawCard.id)) continue;
-      seenWords.add(wordKey);
+      const pairKey = `${wordKey}::${(rawCard.targetLang || 'en').toLowerCase()}::${(rawCard.nativeLang || 'tr').toLowerCase()}`;
+      if (!wordKey || seenWords.has(pairKey) || seenIds.has(rawCard.id)) continue;
+      seenWords.add(pairKey);
       seenIds.add(rawCard.id);
 
       const staticMatch = staticByWord.get(wordKey);
@@ -1919,7 +2512,10 @@ export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabular
       `SELECT id, word, phonetic, part_of_speech, cefr_level, synonyms,
               meaning_tr, definition_en, example_en, example_tr,
               quiz_options, correct_index, gif_url, gif_query,
-              media_type, media_source, media_credit, poster_url, created_at
+              media_type, media_source, media_credit, poster_url,
+              target_lang, native_lang, romanization, exam_tags, nuance_native,
+              media_provider, media_mp4_url, media_poster_url, media_aspect_ratio,
+              media_alternatives, visual_intent_queries, created_at
        FROM vocabulary_cards
        ORDER BY created_at DESC, word ASC
        LIMIT 1000`
@@ -2214,4 +2810,410 @@ export const getFactBySlugServer = cache(
     return legacyId ? allFacts.find((item) => item.id === legacyId) : undefined;
   }
 );
+
+// =========================================================================
+// Wave 1 Typed DB Helpers (`ui_translations`, `facts.translations`,
+// filtered `vocabulary_cards`, `user_srs_queue`, `fact_guess_buckets`)
+// =========================================================================
+
+export async function getUiTranslationsServer(
+  lang: string
+): Promise<Record<string, string> | null> {
+  const cleanLang = lang.trim().toLowerCase();
+  if (!cleanLang || !hasDatabaseUrl()) return null;
+  try {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      await ensureSchema();
+    }
+    const pool = getPool();
+    const res = await pool.query<{ strings: unknown }>(
+      'SELECT strings FROM ui_translations WHERE lang = $1 LIMIT 1',
+      [cleanLang]
+    );
+    const row = res.rows[0];
+    return row ? parseStringRecord(row.strings) ?? null : null;
+  } catch (err) {
+    console.warn(`[lib/db] getUiTranslationsServer failed for ${cleanLang}:`, err);
+    return null;
+  }
+}
+
+export async function upsertUiTranslationsServer(
+  lang: string,
+  strings: Record<string, string>
+): Promise<boolean> {
+  const cleanLang = lang.trim().toLowerCase();
+  if (!cleanLang || !hasDatabaseUrl()) return false;
+  try {
+    await ensureSchema();
+    const pool = getPool();
+    await pool.query(
+      `INSERT INTO ui_translations (lang, strings, updated_at)
+       VALUES ($1, $2::jsonb, NOW())
+       ON CONFLICT (lang) DO UPDATE SET
+         strings = EXCLUDED.strings,
+         updated_at = NOW()`,
+      [cleanLang, JSON.stringify(strings)]
+    );
+    return true;
+  } catch (err) {
+    console.warn(`[lib/db] upsertUiTranslationsServer failed for ${cleanLang}:`, err);
+    return false;
+  }
+}
+
+export async function getFactTranslationsServer(
+  slug: string
+): Promise<Record<string, unknown> | null> {
+  const cleanSlug = slug.trim();
+  if (!cleanSlug || !hasDatabaseUrl()) return null;
+  try {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      await ensureSchema();
+    }
+    const pool = getPool();
+    const res = await pool.query<{ translations: unknown }>(
+      'SELECT translations FROM facts WHERE slug = $1 LIMIT 1',
+      [cleanSlug]
+    );
+    return res.rows[0] ? parseOptionalRecord(res.rows[0].translations) ?? null : null;
+  } catch (err) {
+    console.warn(`[lib/db] getFactTranslationsServer failed for ${cleanSlug}:`, err);
+    return null;
+  }
+}
+
+export async function upsertFactTranslationsServer(
+  slug: string,
+  translations: Record<string, unknown>
+): Promise<boolean> {
+  const cleanSlug = slug.trim();
+  if (!cleanSlug || !hasDatabaseUrl()) return false;
+  try {
+    await ensureSchema();
+    const pool = getPool();
+    const res = await pool.query(
+      `UPDATE facts
+       SET translations = COALESCE(facts.translations, '{}'::jsonb) || $2::jsonb
+       WHERE slug = $1`,
+      [cleanSlug, JSON.stringify(translations)]
+    );
+    return (res.rowCount ?? 0) > 0;
+  } catch (err) {
+    console.warn(`[lib/db] upsertFactTranslationsServer failed for ${cleanSlug}:`, err);
+    return false;
+  }
+}
+
+export interface VocabularyFilterOptions {
+  nativeLang?: string;
+  targetLang?: string;
+  cefrLevel?: string;
+  limit?: number;
+}
+
+export async function getVocabularyCardsFilteredServer(
+  options: VocabularyFilterOptions = {}
+): Promise<ServerVocabularyFetchResult> {
+  const nativeLang = options.nativeLang?.trim().toLowerCase() || undefined;
+  const targetLang = options.targetLang?.trim().toLowerCase() || undefined;
+  const cefrLevel = options.cefrLevel?.trim().toUpperCase() || undefined;
+  const limit =
+    typeof options.limit === 'number' && options.limit > 0
+      ? Math.min(1000, Math.floor(options.limit))
+      : 500;
+
+  const filterLocal = (cards: VocabularyCard[]): VocabularyCard[] =>
+    cards
+      .filter((card) => {
+        const cardTarget = (card.targetLang || 'en').toLowerCase();
+        const cardNative = (card.nativeLang || 'tr').toLowerCase();
+        if (targetLang && cardTarget !== targetLang) return false;
+        if (nativeLang && cardNative !== nativeLang) return false;
+        if (cefrLevel && cefrLevel !== 'ALL') {
+          const tokens = (card.cefrLevel || 'B2').toUpperCase().split(/[^A-Z0-9]+/);
+          if (!tokens.includes(cefrLevel)) return false;
+        }
+        return true;
+      })
+      .slice(0, limit);
+
+  if (!hasDatabaseUrl()) {
+    return { source: 'local', vocabulary: filterLocal(getVocabularyFacts()) };
+  }
+
+  try {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      await ensureSchema();
+    }
+    const pool = getPool();
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+    if (targetLang) {
+      params.push(targetLang);
+      clauses.push(`LOWER(COALESCE(target_lang, 'en')) = $${params.length}`);
+    }
+    if (nativeLang) {
+      params.push(nativeLang);
+      clauses.push(`LOWER(COALESCE(native_lang, 'tr')) = $${params.length}`);
+    }
+    if (cefrLevel && cefrLevel !== 'ALL') {
+      params.push(`%${cefrLevel}%`);
+      clauses.push(`UPPER(COALESCE(cefr_level, 'B2')) LIKE $${params.length}`);
+    }
+    params.push(limit);
+    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const res = await pool.query<DbVocabularyRow>(
+      `SELECT id, word, phonetic, part_of_speech, cefr_level, synonyms,
+              meaning_tr, definition_en, example_en, example_tr,
+              quiz_options, correct_index, gif_url, gif_query,
+              media_type, media_source, media_credit, poster_url,
+              target_lang, native_lang, romanization, exam_tags, nuance_native,
+              media_provider, media_mp4_url, media_poster_url, media_aspect_ratio,
+              media_alternatives, visual_intent_queries, created_at
+       FROM vocabulary_cards
+       ${whereSql}
+       ORDER BY created_at DESC, word ASC
+       LIMIT $${params.length}`,
+      params
+    );
+
+    const dbCards = res.rows
+      .map(mapDbVocabularyRow)
+      .filter((card): card is VocabularyCard => card !== null);
+    if (dbCards.length > 0) {
+      return { source: 'postgres', vocabulary: dbCards };
+    }
+    return { source: 'postgres', vocabulary: filterLocal(getVocabularyFacts()) };
+  } catch (err) {
+    console.warn('[lib/db] getVocabularyCardsFilteredServer fallback to local:', err);
+    return { source: 'local', vocabulary: filterLocal(getVocabularyFacts()) };
+  }
+}
+
+export interface SrsQueueItem {
+  id: number;
+  deviceId: string;
+  itemType: string;
+  itemId: string;
+  easeFactor: number;
+  intervalDays: number;
+  repetitions: number;
+  nextReviewAt: string;
+  lastReviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface UpsertSrsReviewInput {
+  deviceId: string;
+  itemType: string;
+  itemId: string;
+  quality: number; // 0..5 SM-2 recall quality
+}
+
+interface DbSrsRow {
+  id: number;
+  device_id: string;
+  item_type: string;
+  item_id: string;
+  ease_factor: string | number;
+  interval_days: number;
+  repetitions: number;
+  next_review_at: Date | string;
+  last_reviewed_at: Date | string | null;
+  created_at: Date | string;
+}
+
+function mapDbSrsRow(row: DbSrsRow): SrsQueueItem {
+  return {
+    id: Number(row.id),
+    deviceId: row.device_id,
+    itemType: row.item_type,
+    itemId: row.item_id,
+    easeFactor: Number(row.ease_factor ?? 2.5),
+    intervalDays: Number(row.interval_days ?? 1),
+    repetitions: Number(row.repetitions ?? 0),
+    nextReviewAt: parseTimestamp(row.next_review_at).toISOString(),
+    lastReviewedAt: row.last_reviewed_at ? parseTimestamp(row.last_reviewed_at).toISOString() : null,
+    createdAt: parseTimestamp(row.created_at).toISOString(),
+  };
+}
+
+export async function getDueSrsItemsServer(
+  deviceId: string,
+  options: { itemType?: string; limit?: number; includeFuture?: boolean } = {}
+): Promise<SrsQueueItem[]> {
+  const cleanDevice = deviceId.trim();
+  if (!cleanDevice || !hasDatabaseUrl()) return [];
+  const limit =
+    typeof options.limit === 'number' && options.limit > 0
+      ? Math.min(200, Math.floor(options.limit))
+      : 40;
+  try {
+    await ensureSchema();
+    const pool = getPool();
+    const params: unknown[] = [cleanDevice];
+    const clauses: string[] = ['device_id = $1'];
+    if (options.itemType?.trim()) {
+      params.push(options.itemType.trim());
+      clauses.push(`item_type = $${params.length}`);
+    }
+    if (!options.includeFuture) {
+      clauses.push('next_review_at <= NOW()');
+    }
+    params.push(limit);
+    const res = await pool.query<DbSrsRow>(
+      `SELECT * FROM user_srs_queue
+       WHERE ${clauses.join(' AND ')}
+       ORDER BY next_review_at ASC
+       LIMIT $${params.length}`,
+      params
+    );
+    return res.rows.map(mapDbSrsRow);
+  } catch (err) {
+    console.warn('[lib/db] getDueSrsItemsServer failed:', err);
+    return [];
+  }
+}
+
+export async function upsertSrsReviewServer(
+  input: UpsertSrsReviewInput
+): Promise<SrsQueueItem | null> {
+  const deviceId = input.deviceId.trim();
+  const itemType = input.itemType.trim() || 'vocabulary';
+  const itemId = input.itemId.trim();
+  if (!deviceId || !itemId || !hasDatabaseUrl()) return null;
+
+  const q = Math.max(0, Math.min(5, Math.round(input.quality)));
+  try {
+    await ensureSchema();
+    const pool = getPool();
+    const existingRes = await pool.query<DbSrsRow>(
+      `SELECT * FROM user_srs_queue
+       WHERE device_id = $1 AND item_type = $2 AND item_id = $3
+       LIMIT 1`,
+      [deviceId, itemType, itemId]
+    );
+    const existing = existingRes.rows[0];
+    let ef = existing ? Number(existing.ease_factor ?? 2.5) : 2.5;
+    let reps = existing ? Number(existing.repetitions ?? 0) : 0;
+    let interval = existing ? Number(existing.interval_days ?? 1) : 1;
+
+    if (q < 3) {
+      reps = 0;
+      interval = 1;
+    } else {
+      if (reps === 0) interval = 1;
+      else if (reps === 1) interval = 6;
+      else interval = Math.max(1, Math.round(interval * ef));
+      reps += 1;
+    }
+    ef = Math.max(1.3, Number((ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))).toFixed(2)));
+    const nextReviewAt = new Date(Date.now() + interval * 24 * 60 * 60 * 1000).toISOString();
+
+    const res = await pool.query<DbSrsRow>(
+      `INSERT INTO user_srs_queue (
+         device_id, item_type, item_id, ease_factor, interval_days,
+         repetitions, next_review_at, last_reviewed_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, NOW())
+       ON CONFLICT (device_id, item_type, item_id) DO UPDATE SET
+         ease_factor = EXCLUDED.ease_factor,
+         interval_days = EXCLUDED.interval_days,
+         repetitions = EXCLUDED.repetitions,
+         next_review_at = EXCLUDED.next_review_at,
+         last_reviewed_at = NOW()
+       RETURNING *`,
+      [deviceId, itemType, itemId, ef, interval, reps, nextReviewAt]
+    );
+    return res.rows[0] ? mapDbSrsRow(res.rows[0]) : null;
+  } catch (err) {
+    console.warn('[lib/db] upsertSrsReviewServer failed:', err);
+    return null;
+  }
+}
+
+export interface FactGuessBucket {
+  factSlug: string;
+  bucketIndex: number;
+  bucketMin: number | null;
+  bucketMax: number | null;
+  count: number;
+  updatedAt: string;
+}
+
+export interface IncrementGuessBucketInput {
+  factSlug: string;
+  bucketIndex: number;
+  bucketMin?: number | null;
+  bucketMax?: number | null;
+}
+
+interface DbGuessBucketRow {
+  fact_slug: string;
+  bucket_index: number;
+  bucket_min: string | number | null;
+  bucket_max: string | number | null;
+  count: number;
+  updated_at: Date | string;
+}
+
+function mapDbGuessBucketRow(row: DbGuessBucketRow): FactGuessBucket {
+  return {
+    factSlug: row.fact_slug,
+    bucketIndex: Number(row.bucket_index),
+    bucketMin: row.bucket_min !== null && row.bucket_min !== undefined ? Number(row.bucket_min) : null,
+    bucketMax: row.bucket_max !== null && row.bucket_max !== undefined ? Number(row.bucket_max) : null,
+    count: Number(row.count ?? 0),
+    updatedAt: parseTimestamp(row.updated_at).toISOString(),
+  };
+}
+
+export async function getFactGuessHistogramServer(
+  factSlug: string
+): Promise<FactGuessBucket[]> {
+  const cleanSlug = factSlug.trim();
+  if (!cleanSlug || !hasDatabaseUrl()) return [];
+  try {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      await ensureSchema();
+    }
+    const pool = getPool();
+    const res = await pool.query<DbGuessBucketRow>(
+      `SELECT * FROM fact_guess_buckets
+       WHERE fact_slug = $1
+       ORDER BY bucket_index ASC`,
+      [cleanSlug]
+    );
+    return res.rows.map(mapDbGuessBucketRow);
+  } catch (err) {
+    console.warn(`[lib/db] getFactGuessHistogramServer failed for ${cleanSlug}:`, err);
+    return [];
+  }
+}
+
+export async function incrementFactGuessBucketServer(
+  input: IncrementGuessBucketInput
+): Promise<FactGuessBucket[]> {
+  const cleanSlug = input.factSlug.trim();
+  const bucketIndex = Math.max(0, Math.floor(input.bucketIndex));
+  if (!cleanSlug || !hasDatabaseUrl()) return [];
+  try {
+    await ensureSchema();
+    const pool = getPool();
+    await pool.query(
+      `INSERT INTO fact_guess_buckets (fact_slug, bucket_index, bucket_min, bucket_max, count, updated_at)
+       VALUES ($1, $2, $3, $4, 1, NOW())
+       ON CONFLICT (fact_slug, bucket_index) DO UPDATE SET
+         bucket_min = COALESCE(EXCLUDED.bucket_min, fact_guess_buckets.bucket_min),
+         bucket_max = COALESCE(EXCLUDED.bucket_max, fact_guess_buckets.bucket_max),
+         count = fact_guess_buckets.count + 1,
+         updated_at = NOW()`,
+      [cleanSlug, bucketIndex, input.bucketMin ?? null, input.bucketMax ?? null]
+    );
+    return getFactGuessHistogramServer(cleanSlug);
+  } catch (err) {
+    console.warn(`[lib/db] incrementFactGuessBucketServer failed for ${cleanSlug}:`, err);
+    return [];
+  }
+}
 

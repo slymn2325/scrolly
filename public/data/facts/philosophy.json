@@ -1,0 +1,215 @@
+[
+  {
+    "id": "philosophy-01",
+    "category": "philosophy",
+    "accentColor": "#a855f7",
+    "iconName": "Scale",
+    "emoji": "⚖️",
+    "readingTimeSec": 28,
+    "visualQuery": "scales of justice marble statue balanced beam",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Stanford Encyclopedia of Philosophy",
+    "sourceUrl": "https://plato.stanford.edu/entries/original-position/",
+    "tr": {
+      "title": "Adaleti Ölçen Düşünce Deneyi: Bilgisizlik Peçesi",
+      "slug": "adaleti-olcen-dusunce-deneyi-bilgisizlik-pecesi",
+      "factText": "Filozof John Rawls, toplum kurallarını zengin mi yoksul mu doğacağımızı bilmeden tasarlasaydık en savunmasız olanı da koruyacağımızı savundu.",
+      "deepDiveDetail": "'Bir Adalet Teorisi' (1971) adlı eserinde Rawls, 'bilgisizlik peçesi' (veil of ignorance) adını verdiği başlangıç durumunu önerdi. Kişi cinsiyetini, sınıfını ya da yeteneklerini bilmediğinde, şanssız konuma düşme olasılığına karşı temel hakları ve fırsat eşitliğini güvence altına alan ilkeleri seçer.",
+      "sourceHint": "Stanford Encyclopedia of Philosophy, Original Position",
+      "sourceName": "Stanford Encyclopedia of Philosophy",
+      "sourceUrl": "https://plato.stanford.edu/entries/original-position/",
+      "tag": "Siyaset Felsefesi",
+      "quiz": {
+        "question": "Rawls'un 'bilgisizlik peçesi' düşüncesi karar vericilerden neyi geçici olarak unutmalarını ister?",
+        "options": [
+          "Toplum içindeki kendi sınıflarını, servetlerini ve kişisel yeteneklerini",
+          "Mantık kurallarını ve temel matematik bilgisini",
+          "İnsanların yiyecek ve barınmaya ihtiyaç duyduğunu"
+        ],
+        "correctIndex": 0,
+        "explanation": "Kişisel ayrıcalık ve konum bilgisini gizlemek, bireylerin kuralları kendi çıkarlarına göre bükmesini engelleyerek tarafsızlığı sağlar."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "John Rawls'un bilgisizlik peçesini tanıttığı 'Bir Adalet Teorisi' eseri hangi yılda yayımlandı?",
+        "min": 1920,
+        "max": 2010,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1971
+      }
+    },
+    "en": {
+      "title": "Designing Justice Behind a Veil of Ignorance",
+      "slug": "designing-justice-behind-a-veil-of-ignorance",
+      "factText": "Philosopher John Rawls proposed choosing society's rules without knowing your own wealth, talents, or social rank so fairness replaces self-interest.",
+      "deepDiveDetail": "In his 1971 book 'A Theory of Justice', Rawls placed hypothetical lawgivers behind a 'veil of ignorance' in an original position. Because anyone could wake up disadvantaged once the veil lifts, rational choosers protect basic liberties and structure inequalities to benefit the least advantaged.",
+      "sourceHint": "Stanford Encyclopedia of Philosophy",
+      "sourceName": "Stanford Encyclopedia of Philosophy",
+      "sourceUrl": "https://plato.stanford.edu/entries/original-position/",
+      "tag": "Political Philosophy",
+      "quiz": {
+        "question": "What does Rawls's veil of ignorance conceal from people selecting social principles?",
+        "options": [
+          "Their personal class, wealth, abilities, and social identity",
+          "General facts about economics and human psychology",
+          "Whether the society needs laws at all"
+        ],
+        "correctIndex": 0,
+        "explanation": "Hiding personal advantage prevents bias while keeping general knowledge of society intact so rules remain fair for every position."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In what year did John Rawls publish 'A Theory of Justice'?",
+        "min": 1920,
+        "max": 2010,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1971
+      }
+    }
+  },
+  {
+    "id": "philosophy-02",
+    "category": "philosophy",
+    "accentColor": "#a855f7",
+    "iconName": "Scale",
+    "emoji": "⛵",
+    "readingTimeSec": 27,
+    "visualQuery": "ancient wooden ship timber planks harbor",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Plutarch / Wikipedia",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Ship_of_Theseus",
+    "tr": {
+      "title": "Tüm Parçaları Değişen Gemi Hâlâ Aynı Gemi midir?",
+      "slug": "tum-parcalari-degisen-gemi-hala-ayni-gemi-midir",
+      "factText": "Theseus'un Gemisi paradoksu, çürüyen her tahtası zamanla yenisiyle değiştirilen bir geminin özdeşliğini koruyup korumadığını sorgular.",
+      "deepDiveDetail": "Antik tarihçi Plutarkhos'un aktardığı bu kimlik problemi, 17. yüzyılda Thomas Hobbes'un eklediği soruyla daha da keskinleşti: Sökülen eski tahtalar saklanıp onlardan ikinci bir gemi kurulursa, asıl Theseus Gemisi denizdeki yenilenmiş tekne midir yoksa eski parçalardan toplanan mı?",
+      "sourceHint": "Plutarkhos & Thomas Hobbes, Kimlik Paradoksu",
+      "sourceName": "Plutarch / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Ship_of_Theseus",
+      "tag": "Metafizik",
+      "quiz": {
+        "question": "Thomas Hobbes'un Theseus'un Gemisi bilmecesine eklediği ikinci gemi sorusu tartışmayı neden zorlaştırır?",
+        "options": [
+          "Hem tarihsel sürekliliğin hem de özgün malzemenin iki ayrı nesneye bölünmesi nedeniyle",
+          "Ahşap tahtaların deniz suyunda hiç aşınmadığı için",
+          "Gemilerin hiçbir zaman tamir edilmemesi gerektiğini kanıtladığı için"
+        ],
+        "correctIndex": 0,
+        "explanation": "Süreklilik ilkesi yenilenmiş gemiyi işaret ederken malzeme özdeşliği eski parçalardan kurulan gemiyi öne çıkarır ve iki sezgi çatışır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Klasik paradoks senaryosunda orijinal geminin tahtalarının yüzde kaçı yenilenmiş olur?",
+        "min": 10,
+        "max": 100,
+        "step": 5,
+        "unit": "%",
+        "correctValue": 100
+      }
+    },
+    "en": {
+      "title": "If Every Plank Changes, Is It Still the Same Ship?",
+      "slug": "if-every-plank-changes-is-it-still-the-same-ship",
+      "factText": "The Ship of Theseus paradox asks whether a wooden vessel remains the same object once every rotting plank has been replaced one by one.",
+      "deepDiveDetail": "Recorded by Plutarch in ancient Athens, the puzzle deepened when philosopher Thomas Hobbes asked what happens if someone collects all the discarded planks and reassembles a second vessel. Continuous form favors the repaired ship at sea, while original matter favors the reassembled one.",
+      "sourceHint": "Plutarch, Life of Theseus",
+      "sourceName": "Plutarch / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Ship_of_Theseus",
+      "tag": "Metaphysics",
+      "quiz": {
+        "question": "Why did Thomas Hobbes's reassembled-planks twist sharpen the Ship of Theseus puzzle?",
+        "options": [
+          "Form continuity and material continuity point to two competing ships",
+          "Wooden ships cannot float after one plank is removed",
+          "Identical blueprints always belong to one legal owner"
+        ],
+        "correctIndex": 0,
+        "explanation": "One ship inherits an unbroken history of repairs while the second holds every original piece of wood, splitting our intuitions about identity."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In the complete Ship of Theseus scenario, what percentage of original planks end up replaced?",
+        "min": 10,
+        "max": 100,
+        "step": 5,
+        "unit": "%",
+        "correctValue": 100
+      }
+    }
+  },
+  {
+    "id": "philosophy-03",
+    "category": "philosophy",
+    "accentColor": "#a855f7",
+    "iconName": "Scale",
+    "emoji": "🕯️",
+    "readingTimeSec": 26,
+    "visualQuery": "antique candlelight manuscript philosophical study",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Stanford Encyclopedia of Philosophy",
+    "sourceUrl": "https://plato.stanford.edu/entries/descartes-epistemology/",
+    "tr": {
+      "title": "Şüpheyle Kurulan İlk Kesinlik: Düşünüyorum",
+      "slug": "supheyle-kurulan-ilk-kesinlik-dusunuyorum",
+      "factText": "René Descartes, yanılma payı taşıyan tüm duyusal inançları yöntemli biçimde askıya alarak şüphe edilemeyecek tek zemini aradı.",
+      "deepDiveDetail": "Descartes 1641 tarihli 'İlk Felsefe Üzerine Meditasyonlar' eserinde duyuların, rüyaların ve hatta matematiksel yargıların aldatıcı olabileceğini varsayar. Ancak şüphe eden bir özne varsa o öznenin tam o anda düşünüyor ve var oluyor olması mantıksal bir zorunluluktur.",
+      "sourceHint": "Descartes, Meditasyonlar (1641)",
+      "sourceName": "Stanford Encyclopedia of Philosophy",
+      "sourceUrl": "https://plato.stanford.edu/entries/descartes-epistemology/",
+      "tag": "Bilgi Kuramı",
+      "quiz": {
+        "question": "Descartes'ın 'yöntemli şüphe' aracının nihai hedefi neydi?",
+        "options": [
+          "Sarsılmaz ve kuşkudan arınmış ilk bilgi temelini bulmak",
+          "Her türlü bilimsel ölçümün tamamen imkânsız olduğunu göstermek",
+          "İnsanların rüya ile uyanıklığı hiç ayırt edemediğini savunmak"
+        ],
+        "correctIndex": 0,
+        "explanation": "Descartes kuşkuyu bilgiyi yıkmak için değil, en dayanıklı temel taşı ortaya çıkarana dek geçici varsayımları elemek için kullandı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Descartes ünlü 'İlk Felsefe Üzerine Meditasyonlar' eserini hangi yılda yayımladı?",
+        "min": 1550,
+        "max": 1800,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1641
+      }
+    },
+    "en": {
+      "title": "Using Radical Doubt to Find One Certainty",
+      "slug": "using-radical-doubt-to-find-one-certainty",
+      "factText": "René Descartes systematically doubted every sensory impression that could ever mislead him in order to uncover one foundation beyond doubt.",
+      "deepDiveDetail": "In his 1641 'Meditations on First Philosophy', Descartes imagined dreams or a deceiver undermining perceptions of the external world. Yet even if he is deceived about everything outside, the very act of doubting proves a thinking mind exists.",
+      "sourceHint": "Descartes, Meditations on First Philosophy (1641)",
+      "sourceName": "Stanford Encyclopedia of Philosophy",
+      "sourceUrl": "https://plato.stanford.edu/entries/descartes-epistemology/",
+      "tag": "Epistemology",
+      "quiz": {
+        "question": "What was Descartes's goal when applying his method of hyperbolic doubt?",
+        "options": [
+          "To sweep away shaky assumptions and locate an unshakeable starting point",
+          "To prove that logic and mathematics contain no valid truths",
+          "To argue that human senses always outperform rational reflection"
+        ],
+        "correctIndex": 0,
+        "explanation": "Methodical doubt functioned as a filter: setting aside anything fallible left the certainty of the thinking self as a foundation."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In what year did Descartes publish 'Meditations on First Philosophy'?",
+        "min": 1550,
+        "max": 1800,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1641
+      }
+    }
+  }
+]

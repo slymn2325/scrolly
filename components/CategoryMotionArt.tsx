@@ -3,6 +3,7 @@
 import React, { useRef } from 'react';
 import { motion, useInView, useReducedMotion } from 'framer-motion';
 import FullBleedReelsCanvas from '@/components/FullBleedReelsCanvas';
+import type { EnabledLanguageCode } from '@/lib/languages';
 import type { CategoryId } from '@/types/fact';
 import { CATEGORY_ILLUSTRATION_MAP, CATEGORY_SUB_ICON_MAP } from '@/utils/icons8Assets';
 
@@ -13,7 +14,7 @@ interface CategoryMotionArtProps {
   accentColor: string;
   iconName: string;
   emoji?: string;
-  lang?: 'tr' | 'en';
+  lang?: EnabledLanguageCode | 'tr' | 'en';
   variant?: 'hero' | 'compact';
   isFirstCard?: boolean;
   isActive?: boolean;
@@ -100,6 +101,89 @@ function CategoryBackdropSvg({ category, accentColor }: { category: CategoryId; 
           <rect x="189" y="142" width="22" height="110" rx="3" fill={accentColor} fillOpacity="0.26" strokeOpacity="0.5" />
           <rect x="230" y="180" width="22" height="72" rx="3" fill={accentColor} fillOpacity="0.22" strokeOpacity="0.45" />
           <rect x="270" y="218" width="22" height="34" rx="3" fill={accentColor} fillOpacity="0.18" strokeOpacity="0.4" />
+        </g>
+      )}
+      {category === 'psychology' && (
+        <g stroke={accentColor} fill="none">
+          <circle cx="170" cy="182" r="46" strokeOpacity="0.48" strokeWidth="1.5" />
+          <circle cx="230" cy="182" r="46" strokeOpacity="0.48" strokeWidth="1.5" />
+          <path d="M136 182 Q200 132 264 182 Q200 232 136 182 Z" fill={accentColor} fillOpacity="0.14" strokeOpacity="0.55" strokeWidth="1.4" />
+          <circle cx="200" cy="182" r="8" fill={accentColor} fillOpacity="0.45" stroke="none" />
+        </g>
+      )}
+      {category === 'tech_ai' && (
+        <g stroke={accentColor} fill="none">
+          <rect x="142" y="138" width="116" height="116" rx="14" fill={accentColor} fillOpacity="0.12" strokeOpacity="0.52" strokeWidth="1.5" />
+          <circle cx="166" cy="166" r="6" fill={accentColor} fillOpacity="0.55" />
+          <circle cx="234" cy="166" r="6" fill={accentColor} fillOpacity="0.55" />
+          <circle cx="200" cy="196" r="10" strokeOpacity="0.65" strokeWidth="1.5" />
+          <circle cx="166" cy="226" r="6" fill={accentColor} fillOpacity="0.55" />
+          <circle cx="234" cy="226" r="6" fill={accentColor} fillOpacity="0.55" />
+          <line x1="166" y1="166" x2="200" y2="196" strokeOpacity="0.42" strokeWidth="1.2" />
+          <line x1="234" y1="166" x2="200" y2="196" strokeOpacity="0.42" strokeWidth="1.2" />
+          <line x1="166" y1="226" x2="200" y2="196" strokeOpacity="0.42" strokeWidth="1.2" />
+          <line x1="234" y1="226" x2="200" y2="196" strokeOpacity="0.42" strokeWidth="1.2" />
+        </g>
+      )}
+      {category === 'economics' && (
+        <g stroke={accentColor} fill="none">
+          <polyline points="68,248 134,210 182,226 248,144 332,126" strokeOpacity="0.65" strokeWidth="2.2" />
+          <line x1="68" y1="256" x2="332" y2="256" strokeOpacity="0.35" strokeWidth="1.2" />
+          <circle cx="248" cy="144" r="6" fill={accentColor} fillOpacity="0.6" />
+          <circle cx="332" cy="126" r="7" fill={accentColor} fillOpacity="0.65" />
+        </g>
+      )}
+      {category === 'art_design' && (
+        <g stroke={accentColor} fill="none">
+          <rect x="116" y="132" width="168" height="104" rx="4" strokeOpacity="0.48" strokeWidth="1.4" />
+          <line x1="220" y1="132" x2="220" y2="236" strokeOpacity="0.38" strokeWidth="1.2" />
+          <path d="M116 236 A104 104 0 0 1 220 132" strokeOpacity="0.55" strokeWidth="1.6" />
+          <circle cx="252" cy="168" r="24" fill={accentColor} fillOpacity="0.16" strokeOpacity="0.5" strokeWidth="1.4" />
+        </g>
+      )}
+      {category === 'philosophy' && (
+        <g stroke={accentColor} fill="none">
+          <polygon points="200,110 278,244 122,244" fill={accentColor} fillOpacity="0.12" strokeOpacity="0.5" strokeWidth="1.5" />
+          <circle cx="200" cy="196" r="36" strokeOpacity="0.52" strokeWidth="1.4" />
+          <line x1="200" y1="110" x2="200" y2="244" strokeOpacity="0.32" strokeDasharray="4 4" />
+        </g>
+      )}
+      {category === 'food_science' && (
+        <g stroke={accentColor} fill="none">
+          <polygon points="200,126 246,152 246,204 200,230 154,204 154,152" fill={accentColor} fillOpacity="0.14" strokeOpacity="0.52" strokeWidth="1.5" />
+          <circle cx="200" cy="178" r="22" strokeOpacity="0.45" strokeWidth="1.3" strokeDasharray="3 4" />
+          <circle cx="268" cy="140" r="8" fill={accentColor} fillOpacity="0.28" strokeOpacity="0.5" />
+        </g>
+      )}
+      {category === 'geography' && (
+        <g stroke={accentColor} fill="none">
+          <circle cx="200" cy="190" r="76" fill={accentColor} fillOpacity="0.1" strokeOpacity="0.52" strokeWidth="1.5" />
+          <ellipse cx="200" cy="190" rx="36" ry="76" strokeOpacity="0.38" strokeWidth="1.2" />
+          <line x1="124" y1="190" x2="276" y2="190" strokeOpacity="0.4" strokeWidth="1.2" />
+          <path d="M136 154 Q200 172 264 154" strokeOpacity="0.35" strokeWidth="1.2" />
+          <path d="M136 226 Q200 208 264 226" strokeOpacity="0.35" strokeWidth="1.2" />
+        </g>
+      )}
+      {category === 'mythology' && (
+        <g stroke={accentColor} fill="none">
+          <polygon points="200,112 222,168 282,168 234,204 252,260 200,226 148,260 166,204 118,168 178,168" fill={accentColor} fillOpacity="0.14" strokeOpacity="0.52" strokeWidth="1.4" />
+          <circle cx="200" cy="192" r="24" strokeOpacity="0.45" strokeWidth="1.2" />
+        </g>
+      )}
+      {category === 'etymology' && (
+        <g stroke={accentColor} fill="none">
+          <path d="M200 248 L200 168 M200 198 L142 152 M200 198 L258 152 M142 152 L116 126 M258 152 L284 126" strokeOpacity="0.55" strokeWidth="1.6" />
+          <circle cx="200" cy="248" r="10" fill={accentColor} fillOpacity="0.25" strokeOpacity="0.55" />
+          <circle cx="116" cy="126" r="8" fill={accentColor} fillOpacity="0.2" strokeOpacity="0.5" />
+          <circle cx="284" cy="126" r="8" fill={accentColor} fillOpacity="0.2" strokeOpacity="0.5" />
+        </g>
+      )}
+      {category === 'everyday_physics' && (
+        <g stroke={accentColor} fill="none">
+          <circle cx="164" cy="192" r="34" strokeOpacity="0.5" strokeWidth="1.6" />
+          <circle cx="236" cy="192" r="34" strokeOpacity="0.5" strokeWidth="1.6" />
+          <path d="M90 144 Q145 192 200 144 T310 144" strokeOpacity="0.45" strokeWidth="1.5" />
+          <line x1="198" y1="192" x2="202" y2="192" strokeOpacity="0.6" strokeWidth="3" />
         </g>
       )}
     </svg>
@@ -212,7 +296,7 @@ export default function CategoryMotionArt({
         category={category}
         accentColor={accentColor}
         isActive={isActive}
-        lang={lang}
+        lang={lang === 'en' ? 'en' : 'tr'}
         onInteract={onButtonPop}
         topicText={topicText}
         sketchType={sketchType}

@@ -16,7 +16,11 @@ import {
 } from 'lucide-react';
 import HtmlLangSync from '@/components/HtmlLangSync';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
-import { type CategoryId, getCategoryMeta, type Language } from '@/i18n/translations';
+import {
+  CATEGORY_DESCRIPTIONS,
+  getCategoryMeta,
+  type Language,
+} from '@/i18n/translations';
 import { CATEGORY_PAGE_SIZE, categoryPagePath, categoryPageUrl } from '@/lib/categoryPages';
 import { getAllFactsServer } from '@/lib/db';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
@@ -32,37 +36,6 @@ import {
   isRetiredDuplicateFact,
 } from '@/utils/factsData';
 import { CATEGORY_ILLUSTRATION_MAP, CATEGORY_SUB_ICON_MAP } from '@/utils/fluentAssets';
-
-const CATEGORY_DESCRIPTIONS: Record<CategoryId, { tr: string; en: string }> = {
-  space: {
-    tr: 'Kara deliklerden ötegezegenlere ve zaman genişlemesine kadar birincil kaynaklı uzay bilgi kartlarını keşfet, Hızlı Tahmin ve quizlerle bilgini sına.',
-    en: 'Explore primary-source verified astronomy discoveries from black holes and exoplanets to time dilation with Quick Guess sliders and instant quizzes.',
-  },
-  nature: {
-    tr: 'Biyolüminesans canlılardan kadim orman ekosistemlerine kadar doğanın hayatta kalma stratejilerini doğrulanmış bilgi kartları ve quizlerle keşfet.',
-    en: 'Discover remarkable survival strategies across bioluminescent oceans, wildlife, and ancient forests with primary-source fact cards and quick quizzes.',
-  },
-  human_body: {
-    tr: 'Nörobilimden kalp fizyolojisine, duyusal algıdan uyku biyolojisine kadar insan vücudunun sırlarını bilimsel kaynaklı kartlar ve quizlerle keşfet.',
-    en: 'Uncover the hidden architecture of the human body across neuroscience, cardiology, senses, and sleep biology through verified fact cards and quizzes.',
-  },
-  history: {
-    tr: 'Unutulmuş uygarlıklardan beklenmedik icatlara ve antik mühendislik harikalarına uzanan belgelenmiş tarihsel gerçekleri kartlar ve quizlerle incele.',
-    en: 'Explore verified historical milestones spanning forgotten civilizations, surprising inventions, and ancient engineering with fact cards and quizzes.',
-  },
-  science: {
-    tr: 'Kuantum tünellemeden termodinamiğe, kimyasal reaksiyonlardan fizik kanunlarına kadar hakemli kaynaklara dayalı bilim kartlarını ve quizleri keşfet.',
-    en: 'Browse peer-reviewed micro-lessons across quantum tunneling, thermodynamics, chemistry, and materials science with Quick Guess sliders and quizzes.',
-  },
-  records: {
-    tr: 'Doğanın ve bilimin sınırlarını zorlayan, Guinness ve akademik kayıtlarla belgelenmiş en sıra dışı dünya rekorlarını bilgi kartları ve quizlerle keşfet.',
-    en: 'Explore verified Guinness and scientific extremes that push the boundaries of physics, biology, and human ingenuity with fact cards and quick quizzes.',
-  },
-  statistics: {
-    tr: 'Olasılık paradokslarından veri yanılsamalarına, Bayes teoreminden hayatta kalma önyargısına kadar zihin açan istatistik kartlarını ve quizleri çöz.',
-    en: 'Explore mind-bending probability paradoxes, survivorship bias, Bayes theorem, and data-backed statistical truths with interactive cards and quizzes.',
-  },
-};
 
 function selectCategoryTitle(label: string, lang: Language, pageLabel: string): string {
   const candidates =
@@ -270,7 +243,7 @@ export default async function CategoryArchiveView({
             </div>
           </div>
 
-          {/* 7-Category Navigation Strip */}
+          {/* 17-Category Navigation Strip */}
           <nav
             aria-label={lang === 'tr' ? 'Kategoriler' : 'Categories'}
             className="mx-auto flex max-w-[42.5rem] items-center gap-2 overflow-x-auto px-4 pb-3 no-scrollbar"

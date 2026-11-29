@@ -15,6 +15,16 @@ export const CATEGORY_ILLUSTRATION_MAP: Record<CategoryId, string> = {
   science: '/assets/fluent/atom-symbol.png',
   records: '/assets/fluent/trophy.png',
   statistics: '/assets/fluent/bar-chart.png',
+  psychology: '/assets/fluent/brain.png',
+  tech_ai: '/assets/fluent/laptop.png',
+  economics: '/assets/fluent/chart-increasing.png',
+  art_design: '/assets/fluent/sparkles.png',
+  philosophy: '/assets/fluent/thinking-face.png',
+  food_science: '/assets/fluent/alembic.png',
+  geography: '/assets/fluent/globe-meridians.png',
+  mythology: '/assets/fluent/scroll.png',
+  etymology: '/assets/fluent/open-book.png',
+  everyday_physics: '/assets/fluent/high-voltage.png',
 };
 
 export const CATEGORY_SUB_ICON_MAP: Record<CategoryId, string> = {
@@ -25,6 +35,16 @@ export const CATEGORY_SUB_ICON_MAP: Record<CategoryId, string> = {
   science: '/assets/fluent/test-tube.png',
   records: '/assets/fluent/1st-place-medal.png',
   statistics: '/assets/fluent/chart-increasing.png',
+  psychology: '/assets/fluent/thinking-face.png',
+  tech_ai: '/assets/fluent/wireless.png',
+  economics: '/assets/fluent/newspaper.png',
+  art_design: '/assets/fluent/glowing-star.png',
+  philosophy: '/assets/fluent/open-book.png',
+  food_science: '/assets/fluent/microbe.png',
+  geography: '/assets/fluent/compass.png',
+  mythology: '/assets/fluent/star.png',
+  etymology: '/assets/fluent/bookmark-tabs.png',
+  everyday_physics: '/assets/fluent/magnifying-glass.png',
 };
 
 export const DOCK_ICON_MAP: Record<DockTabId, string> = {

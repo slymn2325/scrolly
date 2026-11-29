@@ -43,6 +43,16 @@ const SHORT_TABLE_LABELS: Record<CategoryId, Record<Language, string>> = {
   history: { tr: 'Tarih', en: 'Hist' },
   records: { tr: 'Rekor', en: 'Recs' },
   human_body: { tr: 'Vücut', en: 'Body' },
+  psychology: { tr: 'Psiko.', en: 'Psych' },
+  tech_ai: { tr: 'YZ', en: 'AI' },
+  economics: { tr: 'Ekono.', en: 'Econ' },
+  art_design: { tr: 'Sanat', en: 'Art' },
+  philosophy: { tr: 'Felsefe', en: 'Phil' },
+  food_science: { tr: 'Gıda', en: 'Food' },
+  geography: { tr: 'Coğr.', en: 'Geo' },
+  mythology: { tr: 'Mit.', en: 'Myth' },
+  etymology: { tr: 'Etim.', en: 'Etym' },
+  everyday_physics: { tr: 'Fizik', en: 'Phys' },
 };
 
 const COMMUNITY_TARGET_ACCURACY: Record<CategoryId, number> = {
@@ -53,6 +63,16 @@ const COMMUNITY_TARGET_ACCURACY: Record<CategoryId, number> = {
   history: 70,
   records: 66,
   human_body: 72,
+  psychology: 69,
+  tech_ai: 67,
+  economics: 63,
+  art_design: 71,
+  philosophy: 65,
+  food_science: 73,
+  geography: 70,
+  mythology: 68,
+  etymology: 64,
+  everyday_physics: 67,
 };
 
 const SVG_WIDTH = 380;
@@ -95,6 +115,46 @@ const AXIS_LABEL_PLACEMENTS: Record<CategoryId, LabelPlacement> = {
   human_body: {
     className: '-translate-y-1/2 justify-end',
     style: { right: '64%', top: '27.5%' },
+  },
+  psychology: {
+    className: '-translate-x-1/2 -translate-y-1/2 justify-center',
+    style: { left: '50%', top: '8.5%' },
+  },
+  tech_ai: {
+    className: '-translate-y-1/2 justify-start',
+    style: { left: '64%', top: '27.5%' },
+  },
+  economics: {
+    className: '-translate-y-1/2 justify-start',
+    style: { left: '66%', top: '55.5%' },
+  },
+  art_design: {
+    className: '-translate-y-1/2 justify-start',
+    style: { left: '56%', top: '83.5%' },
+  },
+  philosophy: {
+    className: '-translate-y-1/2 justify-end',
+    style: { right: '56%', top: '83.5%' },
+  },
+  food_science: {
+    className: '-translate-y-1/2 justify-end',
+    style: { right: '66%', top: '55.5%' },
+  },
+  geography: {
+    className: '-translate-y-1/2 justify-end',
+    style: { right: '64%', top: '27.5%' },
+  },
+  mythology: {
+    className: '-translate-y-1/2 justify-end',
+    style: { right: '56%', top: '83.5%' },
+  },
+  etymology: {
+    className: '-translate-y-1/2 justify-end',
+    style: { right: '66%', top: '55.5%' },
+  },
+  everyday_physics: {
+    className: '-translate-y-1/2 justify-start',
+    style: { left: '66%', top: '55.5%' },
   },
 };
 
@@ -142,7 +202,8 @@ export default function TopicRadarChart({
   const t = translations[lang];
 
   const defaultCategory = useMemo<CategoryId>(() => {
-    return getTopCategory(memory.categoryWeights) ?? 'space';
+    const top = getTopCategory(memory.categoryWeights);
+    return top && RADAR_AXES.includes(top) ? top : 'space';
   }, [memory.categoryWeights]);
 
   const [selectedId, setSelectedId] = useState<CategoryId>(defaultCategory);
@@ -151,7 +212,7 @@ export default function TopicRadarChart({
     const normalizedAccuracy = normalizeCategoryAccuracy(memory.categoryAccuracy);
     const map = {} as Record<CategoryId, AxisStat>;
 
-    for (const catId of RADAR_AXES) {
+    for (const catId of Object.keys(COMMUNITY_TARGET_ACCURACY) as CategoryId[]) {
       const factsInCat = allFacts.filter((f) => f.category === catId);
       const total = Math.max(1, factsInCat.length);
       const seen = factsInCat.filter((f) => memory.seenIds.includes(f.id)).length;

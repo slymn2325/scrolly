@@ -6,6 +6,16 @@ import historyFacts from '@/public/data/facts/history.json';
 import scienceFacts from '@/public/data/facts/science.json';
 import recordsFacts from '@/public/data/facts/records.json';
 import statisticsFacts from '@/public/data/facts/statistics.json';
+import psychologyFacts from '@/public/data/facts/psychology.json';
+import techAiFacts from '@/public/data/facts/tech_ai.json';
+import economicsFacts from '@/public/data/facts/economics.json';
+import artDesignFacts from '@/public/data/facts/art_design.json';
+import philosophyFacts from '@/public/data/facts/philosophy.json';
+import foodScienceFacts from '@/public/data/facts/food_science.json';
+import geographyFacts from '@/public/data/facts/geography.json';
+import mythologyFacts from '@/public/data/facts/mythology.json';
+import etymologyFacts from '@/public/data/facts/etymology.json';
+import everydayPhysicsFacts from '@/public/data/facts/everyday_physics.json';
 import type { CategoryId, FactCard } from '@/types/fact';
 import {
   enrichFactWithGuessChallenge,
@@ -14,20 +24,36 @@ import {
   isRetiredDuplicateFact,
 } from '@/utils/factsData';
 
+const VALID_FACT_CATEGORIES = new Set<CategoryId>([
+  'space',
+  'nature',
+  'human_body',
+  'history',
+  'science',
+  'records',
+  'statistics',
+  'psychology',
+  'tech_ai',
+  'economics',
+  'art_design',
+  'philosophy',
+  'food_science',
+  'geography',
+  'mythology',
+  'etymology',
+  'everyday_physics',
+]);
+
 function normalizeFactCategory(rawCategory: unknown): CategoryId {
   const clean = typeof rawCategory === 'string' ? rawCategory.trim().toLowerCase() : '';
   if (clean === 'weird_records') return 'records';
   if (clean === 'istatistik') return 'statistics';
-  if (
-    clean === 'space' ||
-    clean === 'nature' ||
-    clean === 'human_body' ||
-    clean === 'history' ||
-    clean === 'science' ||
-    clean === 'records' ||
-    clean === 'statistics'
-  ) {
-    return clean;
+  if (clean === 'tech-ai' || clean === 'ai') return 'tech_ai';
+  if (clean === 'art-design') return 'art_design';
+  if (clean === 'food-science') return 'food_science';
+  if (clean === 'everyday-physics') return 'everyday_physics';
+  if (VALID_FACT_CATEGORIES.has(clean as CategoryId)) {
+    return clean as CategoryId;
   }
   return 'science';
 }
@@ -40,6 +66,16 @@ const BASE_SHARDED: Record<CategoryId, FactCard[]> = {
   science: (scienceFacts as FactCard[]).map(enrichFactWithGuessChallenge),
   records: (recordsFacts as FactCard[]).map(enrichFactWithGuessChallenge),
   statistics: (statisticsFacts as FactCard[]).map(enrichFactWithGuessChallenge),
+  psychology: (psychologyFacts as FactCard[]).map(enrichFactWithGuessChallenge),
+  tech_ai: (techAiFacts as FactCard[]).map(enrichFactWithGuessChallenge),
+  economics: (economicsFacts as FactCard[]).map(enrichFactWithGuessChallenge),
+  art_design: (artDesignFacts as FactCard[]).map(enrichFactWithGuessChallenge),
+  philosophy: (philosophyFacts as FactCard[]).map(enrichFactWithGuessChallenge),
+  food_science: (foodScienceFacts as FactCard[]).map(enrichFactWithGuessChallenge),
+  geography: (geographyFacts as FactCard[]).map(enrichFactWithGuessChallenge),
+  mythology: (mythologyFacts as FactCard[]).map(enrichFactWithGuessChallenge),
+  etymology: (etymologyFacts as FactCard[]).map(enrichFactWithGuessChallenge),
+  everyday_physics: (everydayPhysicsFacts as FactCard[]).map(enrichFactWithGuessChallenge),
 };
 
 const SHARDED_BY_CATEGORY: Record<CategoryId, FactCard[]> = {
@@ -50,6 +86,16 @@ const SHARDED_BY_CATEGORY: Record<CategoryId, FactCard[]> = {
   science: [...BASE_SHARDED.science],
   records: [...BASE_SHARDED.records],
   statistics: [...BASE_SHARDED.statistics],
+  psychology: [...BASE_SHARDED.psychology],
+  tech_ai: [...BASE_SHARDED.tech_ai],
+  economics: [...BASE_SHARDED.economics],
+  art_design: [...BASE_SHARDED.art_design],
+  philosophy: [...BASE_SHARDED.philosophy],
+  food_science: [...BASE_SHARDED.food_science],
+  geography: [...BASE_SHARDED.geography],
+  mythology: [...BASE_SHARDED.mythology],
+  etymology: [...BASE_SHARDED.etymology],
+  everyday_physics: [...BASE_SHARDED.everyday_physics],
 };
 
 const seenFactKeys = new Set<string>();
@@ -122,6 +168,16 @@ const ALL_FACTS: FactCard[] = interleaveFactsByCategory([
   ...SHARDED_BY_CATEGORY.science,
   ...SHARDED_BY_CATEGORY.records,
   ...SHARDED_BY_CATEGORY.statistics,
+  ...SHARDED_BY_CATEGORY.psychology,
+  ...SHARDED_BY_CATEGORY.tech_ai,
+  ...SHARDED_BY_CATEGORY.economics,
+  ...SHARDED_BY_CATEGORY.art_design,
+  ...SHARDED_BY_CATEGORY.philosophy,
+  ...SHARDED_BY_CATEGORY.food_science,
+  ...SHARDED_BY_CATEGORY.geography,
+  ...SHARDED_BY_CATEGORY.mythology,
+  ...SHARDED_BY_CATEGORY.etymology,
+  ...SHARDED_BY_CATEGORY.everyday_physics,
 ]).filter((fact) => !isRetiredDuplicateFact(fact));
 
 export function getAllFacts(): FactCard[] {

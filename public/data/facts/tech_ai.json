@@ -1,0 +1,215 @@
+[
+  {
+    "id": "tech_ai-01",
+    "category": "tech_ai",
+    "accentColor": "#06b6d4",
+    "iconName": "Zap",
+    "emoji": "🤖",
+    "readingTimeSec": 28,
+    "visualQuery": "neural network attention matrix glowing nodes",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "arXiv / NeurIPS 2017",
+    "sourceUrl": "https://arxiv.org/abs/1706.03762",
+    "tr": {
+      "title": "Modern Yapay Zekâyı Doğuran Öz-Dikkat Mimarisi",
+      "slug": "modern-yapay-zekayi-doguran-oz-dikkat-mimarisi",
+      "factText": "Büyük dil modellerinin temelini atan Transformer mimarisi, cümledeki tüm kelimeleri sırayla değil aynı anda paralel olarak işlemek üzere tasarlandı.",
+      "deepDiveDetail": "2017 tarihli 'Attention Is All You Need' makalesinde araştırmacılar, önceki yinelemeli ağların adım adım darboğazını çoklu başlık öz-dikkat (multi-head self-attention) mekanizmasıyla ortadan kaldırdı. Temel modelde paralel sekiz dikkat başlığı, aynı cümle içindeki farklı dilbilgisel ve anlamsal bağları eşzamanlı izledi.",
+      "sourceHint": "Vaswani et al., arXiv:1706.03762 (2017)",
+      "sourceName": "arXiv / NeurIPS 2017",
+      "sourceUrl": "https://arxiv.org/abs/1706.03762",
+      "tag": "Yapay Zekâ",
+      "quiz": {
+        "question": "Transformer mimarisinin yinelemeli ağlara (RNN) göre eğitimi hızlandıran temel yapısal farkı nedir?",
+        "options": [
+          "Dizideki tokenleri öz-dikkat ile paralel işlemesi",
+          "Kelimeleri yalnızca sabit sözlük sırasıyla ezberlemesi",
+          "Eğitim sırasında tüm ağırlıkları sıfırda tutması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Öz-dikkat mekanizması her kelimenin diğer tüm kelimelerle ilişkisini aynı anda hesaplayarak GPU paralelliğinden yararlanır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Orijinal temel Transformer modelinin her katmanında kaç paralel dikkat başlığı (attention head) kullanıldı?",
+        "min": 2,
+        "max": 32,
+        "step": 1,
+        "unit": "başlık",
+        "correctValue": 8
+      }
+    },
+    "en": {
+      "title": "Self-Attention Architecture Behind Modern AI",
+      "slug": "self-attention-architecture-behind-modern-ai",
+      "factText": "The Transformer neural architecture replaced step-by-step sequence reading with parallel self-attention across every token at once.",
+      "deepDiveDetail": "In the 2017 paper 'Attention Is All You Need', eight researchers eliminated recurrent bottlenecks so long-range relationships between distant words could be computed directly. Its base configuration used eight parallel attention heads per layer, allowing the model to track syntax and meaning simultaneously.",
+      "sourceHint": "Vaswani et al., arXiv:1706.03762 (2017)",
+      "sourceName": "arXiv / NeurIPS 2017",
+      "sourceUrl": "https://arxiv.org/abs/1706.03762",
+      "tag": "AI Architecture",
+      "quiz": {
+        "question": "Why could Transformers scale training far faster than classic recurrent networks?",
+        "options": [
+          "Self-attention processes sequence positions in parallel",
+          "Transformers discard positional context from sentences",
+          "Recurrent networks cannot represent floating-point vectors"
+        ],
+        "correctIndex": 0,
+        "explanation": "Computing pairwise attention across all tokens at once removes sequential step dependencies and matches modern parallel accelerators."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "How many parallel attention heads were used per layer in the original base Transformer?",
+        "min": 2,
+        "max": 32,
+        "step": 1,
+        "unit": "heads",
+        "correctValue": 8
+      }
+    }
+  },
+  {
+    "id": "tech_ai-02",
+    "category": "tech_ai",
+    "accentColor": "#06b6d4",
+    "iconName": "Zap",
+    "emoji": "🔌",
+    "readingTimeSec": 27,
+    "visualQuery": "semiconductor microchip silicon circuit macro",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Nobel Prize Foundation",
+    "sourceUrl": "https://www.nobelprize.org/prizes/physics/1956/summary/",
+    "tr": {
+      "title": "Vakum Tüplerinden Silikon Çağına Geçiş",
+      "slug": "vakum-tuplerinden-silikon-cagina-gecis",
+      "factText": "İlk pratik transistör, cam vakum tüplerinin aksine sinyali katı hal yarı iletken içinde yükselterek modern mikroçiplerin yolunu açtı.",
+      "deepDiveDetail": "Bell Laboratuvarları'nda John Bardeen, Walter Brattain ve William Shockley tarafından geliştirilen transistör, kırılgan ve çok ısınan ampullerin yerini aldı. Üçlü, yarı iletken araştırmaları ve transistör etkisinin keşfi nedeniyle 1956 Nobel Fizik Ödülü'ne layık görüldü.",
+      "sourceHint": "Nobel Fizik Ödülü Özeti (1956)",
+      "sourceName": "Nobel Prize Foundation",
+      "sourceUrl": "https://www.nobelprize.org/prizes/physics/1956/summary/",
+      "tag": "Donanım Tarihi",
+      "quiz": {
+        "question": "Transistörlerin eski vakum tüplerine kıyasla bilgisayar devrimini mümkün kılan temel üstünlüğü neydi?",
+        "options": [
+          "Çok daha küçük, dayanıklı ve az enerji tüketen katı hal anahtarlama sağlaması",
+          "Elektrik yerine yalnızca ışık dalgalarıyla veri taşıması",
+          "Çalışmak için sürekli sıvı helyum soğutması gerektirmesi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Katı hal yarı iletken yapı, ısıyı ve arıza oranını dramatik biçimde düşürerek milyarlarca anahtarın tek yongaya sığmasını sağladı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Bell Laboratuvarları ekibi ilk nokta temaslı transistörü hangi yılda başarıyla çalıştırdı?",
+        "min": 1920,
+        "max": 1980,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1947
+      }
+    },
+    "en": {
+      "title": "From Glass Vacuum Tubes to Solid-State Logic",
+      "slug": "from-glass-vacuum-tubes-to-solid-state-logic",
+      "factText": "Unlike fragile vacuum tubes, the first transistor amplified electrical signals inside solid semiconductor material—unlocking miniature microchips.",
+      "deepDiveDetail": "Created at Bell Labs in December 1947 by John Bardeen, Walter Brattain, and William Shockley, the solid-state switch eliminated glowing filaments that constantly burned out. Their discovery of the transistor effect earned the 1956 Nobel Prize in Physics and enabled billions of switches per wafer.",
+      "sourceHint": "The Nobel Prize in Physics 1956",
+      "sourceName": "Nobel Prize Foundation",
+      "sourceUrl": "https://www.nobelprize.org/prizes/physics/1956/summary/",
+      "tag": "Computing History",
+      "quiz": {
+        "question": "What key engineering advantage let transistors replace vacuum tubes in early computers?",
+        "options": [
+          "Compact solid-state switching with far lower heat and power draw",
+          "Mechanical relays spun by compressed air inside silicon",
+          "Zero electrical resistance at room temperature"
+        ],
+        "correctIndex": 0,
+        "explanation": "Removing fragile heated glass filaments allowed electronic switches to shrink dramatically and scale onto integrated circuits."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year was the first working point-contact transistor demonstrated at Bell Labs?",
+        "min": 1920,
+        "max": 1980,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1947
+      }
+    }
+  },
+  {
+    "id": "tech_ai-03",
+    "category": "tech_ai",
+    "accentColor": "#06b6d4",
+    "iconName": "Zap",
+    "emoji": "📡",
+    "readingTimeSec": 26,
+    "visualQuery": "binary code fiber optic communication wave",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Bell System Technical Journal / Wikipedia",
+    "sourceUrl": "https://en.wikipedia.org/wiki/A_Mathematical_Theory_of_Communication",
+    "tr": {
+      "title": "Bilginin Matematiksel Birimi Olarak 'Bit'",
+      "slug": "bilginin-matematiksel-birimi-olarak-bit",
+      "factText": "İletişim kuramının kurucusu Claude Shannon, metin, ses ve görüntünün tek bir temel birim olan ikili basamak ('bit') cinsinden ölçülebileceğini kanıtladı.",
+      "deepDiveDetail": "Shannon, 'A Mathematical Theory of Communication' başlıklı öncü çalışmasında gürültülü bir kanalda dahi kanal kapasitesi aşılmadığı sürece hatasız veri aktarımının mümkün olduğunu gösterdi. Bu teorem veri sıkıştırma ve hata düzeltme kodlarının temelini oluşturdu.",
+      "sourceHint": "Claude E. Shannon, Bell System Technical Journal (1948)",
+      "sourceName": "Bell System Technical Journal / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/A_Mathematical_Theory_of_Communication",
+      "tag": "Bilgi Kuramı",
+      "quiz": {
+        "question": "Shannon'ın kanal kodlama teoremi dijital ağlar açısından hangi kritik sonucu ortaya koydu?",
+        "options": [
+          "Gürültülü hatlarda bile hata düzeltme kodlarıyla neredeyse sıfır hatalı iletim mümkündür",
+          "Kablolu iletişimde veri sıkıştırması her zaman bilgi kaybına yol açar",
+          "İkili sistem yalnızca metin verileri için kullanılabilir"
+        ],
+        "correctIndex": 0,
+        "explanation": "Kanal kapasitesi sınırının altında kalındığı sürece akıllı kodlama yöntemleriyle gürültünün yol açtığı hatalar giderilebilir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Claude Shannon bilgi kuramını kuran bu makaleyi hangi yılda yayımladı?",
+        "min": 1910,
+        "max": 1990,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1948
+      }
+    },
+    "en": {
+      "title": "Measuring All Information in Binary Bits",
+      "slug": "measuring-all-information-in-binary-bits",
+      "factText": "Information theorist Claude Shannon proved that text, sound, and video can all be measured in one universal unit—the binary digit, or 'bit'.",
+      "deepDiveDetail": "In 'A Mathematical Theory of Communication', Shannon formalized data entropy and demonstrated that even noisy channels can transmit data virtually error-free as long as transmission rates stay below channel capacity. Every modern compression format and cellular error-correcting code builds on that theorem.",
+      "sourceHint": "Claude E. Shannon (1948)",
+      "sourceName": "Bell System Technical Journal / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/A_Mathematical_Theory_of_Communication",
+      "tag": "Information Theory",
+      "quiz": {
+        "question": "What crucial guarantee did Shannon's noisy-channel coding theorem establish?",
+        "options": [
+          "Error-correcting codes can achieve near-errorless transfer below channel capacity",
+          "Noise makes reliable digital communication mathematically impossible",
+          "Audio waveforms cannot be quantized into binary digits"
+        ],
+        "correctIndex": 0,
+        "explanation": "By adding structured redundancy below the channel capacity limit, receivers can detect and repair transmission noise."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In what year did Shannon publish 'A Mathematical Theory of Communication'?",
+        "min": 1910,
+        "max": 1990,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1948
+      }
+    }
+  }
+]

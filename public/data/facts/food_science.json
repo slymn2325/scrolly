@@ -1,0 +1,215 @@
+[
+  {
+    "id": "food_science-01",
+    "category": "food_science",
+    "accentColor": "#f97316",
+    "iconName": "Utensils",
+    "emoji": "🥖",
+    "readingTimeSec": 26,
+    "visualQuery": "crusty sourdough bread baking golden brown crust",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Wikipedia / Louis-Camille Maillard",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Maillard_reaction",
+    "tr": {
+      "title": "Kızarmış Ekmeğe Aromasını Veren Kimyasal Dans",
+      "slug": "kizarmis-ekmege-aromasini-veren-kimyasal-dans",
+      "factText": "Kahve çekirdeklerinin kavrulmasından ekmek kabuğunun kızarmasına kadar yüzlerce lezzet molekülü, şekerlerle amino asitlerin yüksek ısıda tepkimeye girmesiyle doğar.",
+      "deepDiveDetail": "Fransız kimyager Louis-Camille Maillard tarafından 1912'de tanımlanan Maillard tepkimesi, yaklaşık 140 ila 165 °C aralığında hız kazanır. Yalnızca şekerlerin erimesiyle oluşan karamelizasyondan farklı olarak protein yapı taşları da sürece katıldığı için kavruk ve kompleks aromalar ortaya çıkar.",
+      "sourceHint": "Louis-Camille Maillard (1912)",
+      "sourceName": "Wikipedia / Louis-Camille Maillard",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Maillard_reaction",
+      "tag": "Mutfak Kimyası",
+      "quiz": {
+        "question": "Maillard tepkimesini klasik şeker karamelizasyonundan ayıran temel kimyasal fark nedir?",
+        "options": [
+          "Tepkimeye indirgen şekerlerle birlikte amino asitlerin de girmesi",
+          "Sadece su kaynamasının altındaki sıcaklıklarda gerçekleşmesi",
+          "Tuzun mutlaka katalizör olarak eklenmesini gerektirmesi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Karamelizasyon yalnızca şekerlerin ısıl parçalanmasıdır; Maillard tepkimesinde ise şekerler ve proteinlerdeki amino asitler birleşir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Maillard kızarma tepkimesi gıdalarda yaklaşık kaç santigrat derece civarında hızla belirginleşir?",
+        "min": 80,
+        "max": 240,
+        "step": 5,
+        "unit": "°C",
+        "correctValue": 140
+      }
+    },
+    "en": {
+      "title": "The Chemistry Behind Golden Crusts and Roasted Coffee",
+      "slug": "the-chemistry-behind-golden-crusts-and-roasted-coffee",
+      "factText": "The savory aroma of seared meat, toasted bread crust, and roasted coffee comes from amino acids reacting with reducing sugars under high heat.",
+      "deepDiveDetail": "Described by French chemist Louis-Camille Maillard in 1912, non-enzymatic Maillard browning accelerates rapidly between roughly 140 and 165 °C (280–330 °F). Unlike pure sugar caramelization, involving amino acids creates hundreds of nutty, roasted flavor compounds.",
+      "sourceHint": "Louis-Camille Maillard (1912)",
+      "sourceName": "Wikipedia / Louis-Camille Maillard",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Maillard_reaction",
+      "tag": "Food Chemistry",
+      "quiz": {
+        "question": "How does the Maillard reaction differ chemically from plain caramelization?",
+        "options": [
+          "Amino acids react alongside sugars rather than heating sugar alone",
+          "It happens rapidly below freezing temperatures",
+          "It requires live yeast fermentation during baking"
+        ],
+        "correctIndex": 0,
+        "explanation": "Caramelization breaks down sugars by themselves, whereas the Maillard reaction pairs amino groups with reducing sugars to multiply flavor compounds."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Around what temperature in Celsius does the Maillard browning reaction start speeding up rapidly?",
+        "min": 80,
+        "max": 240,
+        "step": 5,
+        "unit": "°C",
+        "correctValue": 140
+      }
+    }
+  },
+  {
+    "id": "food_science-02",
+    "category": "food_science",
+    "accentColor": "#f97316",
+    "iconName": "Utensils",
+    "emoji": "🌶️",
+    "readingTimeSec": 26,
+    "visualQuery": "red chili pepper spice molecular heat",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Nobel Prize Foundation",
+    "sourceUrl": "https://www.nobelprize.org/prizes/medicine/2021/press-release/",
+    "tr": {
+      "title": "Acı Biberin Beyni 'Yanıyoruz' Diye Kandırması",
+      "slug": "aci-biberin-beyni-yaniyoruz-diye-kandirmasi",
+      "factText": "Acı biberdeki kapsaisin molekülü ağız ısısını fiziksel olarak yükseltmez; bunun yerine sinir uçlarındaki sıcaklık reseptörlerini doğrudan açarak yanma hissi yaratır.",
+      "deepDiveDetail": "David Julius ve ekibi kapsaisin kullanarak normalde yakıcı sıcaklıkları algılayan TRPV1 iyon kanalını keşfetti. Beyin aynı reseptörden gelen kimyasal ve ısıl sinyali ayırt edemediği için acı yemek yerken terleme refleksi devreye girer; bu keşif Ardem Patapoutian ile birlikte 2021 Nobel Tıp Ödülü'nü getirdi.",
+      "sourceHint": "Nobel Fizyoloji veya Tıp Ödülü (2021)",
+      "sourceName": "Nobel Prize Foundation",
+      "sourceUrl": "https://www.nobelprize.org/prizes/medicine/2021/press-release/",
+      "tag": "Duyusal Biyoloji",
+      "quiz": {
+        "question": "Çok acı bir biber yediğinizde terlemenizin ve yanma hissetmenizin gerçek biyolojik nedeni nedir?",
+        "options": [
+          "Kapsaisinin yüksek ısıyı algılayan TRPV1 reseptörünü kimyasal olarak tetiklemesi",
+          "Biberin dil dokusunda gerçek kimyasal yanık oluşturması",
+          "Tükürüğün acı moleküllerle karşılaşınca kaynamaya başlaması"
+        ],
+        "correctIndex": 0,
+        "explanation": "TRPV1 kanalı hem yüksek ısıyla hem kapsaisinle açıldığı için sinir sistemi beyne gerçek bir sıcaklık artışı varmış gibi sinyal iletir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Kapsaisin ve sıcaklık algısı keşifleriyle David Julius ile Ardem Patapoutian Nobel Tıp Ödülü'nü hangi yılda aldı?",
+        "min": 1995,
+        "max": 2026,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 2021
+      }
+    },
+    "en": {
+      "title": "How Chili Peppers Trick Your Heat Receptors",
+      "slug": "how-chili-peppers-trick-your-heat-receptors",
+      "factText": "Capsaicin in chili peppers does not actually heat your mouth; instead, it binds directly to heat-sensing ion channels and triggers a false thermal alarm.",
+      "deepDiveDetail": "By testing nerve cells with capsaicin, David Julius identified TRPV1—a molecular gate normally opened by painful heat. Because the brain reads the same nerve signal either way, spicy food sparks sweating and flushing; the receptor discoveries earned Julius and Ardem Patapoutian the 2021 Nobel Prize.",
+      "sourceHint": "The Nobel Prize in Physiology or Medicine 2021",
+      "sourceName": "Nobel Prize Foundation",
+      "sourceUrl": "https://www.nobelprize.org/prizes/medicine/2021/press-release/",
+      "tag": "Sensory Science",
+      "quiz": {
+        "question": "Why does spicy capsaicin feel physically hot even at room temperature?",
+        "options": [
+          "It activates the same TRPV1 nerve receptors tuned to painful heat",
+          "It raises oral temperature through an exothermic reaction",
+          "It dissolves tongue enamel upon contact with saliva"
+        ],
+        "correctIndex": 0,
+        "explanation": "TRPV1 channels open for both high temperatures and capsaicin molecules, sending identical pain-and-heat signals to the brain."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In what year was the Nobel Prize awarded for discovering temperature and capsaicin receptors?",
+        "min": 1995,
+        "max": 2026,
+        "step": 1,
+        "unit": "",
+        "correctValue": 2021
+      }
+    }
+  },
+  {
+    "id": "food_science-03",
+    "category": "food_science",
+    "accentColor": "#f97316",
+    "iconName": "Utensils",
+    "emoji": "🍜",
+    "readingTimeSec": 26,
+    "visualQuery": "kombu kelp broth ramen culinary umami",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Wikipedia / Kikunae Ikeda",
+    "sourceUrl": "https://en.wikipedia.org/wiki/Umami",
+    "tr": {
+      "title": "Deniz Yosunundan Çıkan Beşinci Temel Tat: Umami",
+      "slug": "deniz-yosunundan-cikan-besinci-temel-tat-umami",
+      "factText": "Tatlı, ekşi, tuzlu ve acının dışındaki beşinci temel tat umami, ilk kez geleneksel Japon kombu suyundaki glutamik asit incelenerek bilimsel olarak tanımlandı.",
+      "deepDiveDetail": "Tokyo Üniversitesi'nden kimyager Kikunae Ikeda, dashi suyuna derin dolgunluğunu veren molekülün L-glutamat olduğunu saptadı ve 1909'da ilk ticari umami çeşnisi olan monosodyum glutamatı (MSG) üreten Ajinomoto şirketini kurdu. Dil üzerindeki özgül umami reseptörleri ise 2000 yılında doğrulandı.",
+      "sourceHint": "Kikunae Ikeda, Tokyo Üniversitesi (1908–1909)",
+      "sourceName": "Wikipedia / Kikunae Ikeda",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Umami",
+      "tag": "Tat Bilimi",
+      "quiz": {
+        "question": "Olgun domates, parmesan peyniri ve kombu suyunun ortak umami lezzetini yaratan temel bileşen grubu nedir?",
+        "options": [
+          "Serbest glutamat gibi amino asitler",
+          "Meyve asitleri ve etil alkol",
+          "İnce kristal yapılı sofra tuzu"
+        ],
+        "correctIndex": 0,
+        "explanation": "Umami reseptörleri özellikle olgunlaşma, fermantasyon veya pişirme ile serbest kalan glutamat amino asidine duyarlıdır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Kikunae Ikeda dünyanın ilk umami çeşnisini pazarlayan şirketi hangi yılda kurdu?",
+        "min": 1870,
+        "max": 2010,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1909
+      }
+    },
+    "en": {
+      "title": "Finding the Fifth Taste Inside Kelp Broth",
+      "slug": "finding-the-fifth-taste-inside-kelp-broth",
+      "factText": "Beyond sweet, sour, salty, and bitter lies umami—the savory fifth basic taste first isolated from Japanese kombu seaweed broth.",
+      "deepDiveDetail": "Chemist Kikunae Ikeda linked dashi broth's rich savoriness to glutamic acid and co-founded Ajinomoto in 1909 to produce the first crystallized umami seasoning, MSG. Scientists later confirmed dedicated umami taste receptors on the human tongue in 2000.",
+      "sourceHint": "Kikunae Ikeda, University of Tokyo",
+      "sourceName": "Wikipedia / Kikunae Ikeda",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Umami",
+      "tag": "Taste Science",
+      "quiz": {
+        "question": "Which naturally occurring compound drives the savory umami flavor in aged cheese, ripe tomatoes, and seaweed broth?",
+        "options": [
+          "Free glutamate amino acids",
+          "Volatile citrus esters",
+          "Refined cane sucrose"
+        ],
+        "correctIndex": 0,
+        "explanation": "Cooking, ripening, and fermentation break proteins down into free L-glutamate, which binds directly to specialized umami taste receptors."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In what year was Ajinomoto founded to market the first crystallized umami seasoning?",
+        "min": 1870,
+        "max": 2010,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1909
+      }
+    }
+  }
+]
