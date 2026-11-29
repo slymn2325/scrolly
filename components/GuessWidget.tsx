@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, HelpCircle, RotateCw, Sparkles, Target } from 'lucide-react';
+import GuessBellCurve, { type GuessDistributionPayload } from '@/components/GuessBellCurve';
 import { FEED_EXPERIENCE_COPY, type Language, translations } from '@/i18n/translations';
 import { formatValueWithUnit } from '@/lib/formatUnit';
 import { motionSpring, pressTransition } from '@/lib/motion';
@@ -33,6 +34,7 @@ interface GuessWidgetProps {
     tier: 'spotOn' | 'close' | 'participated';
     earnedXp: number;
     accuracyPct: number;
+    userGuess?: number;
   } | null;
 }
 
@@ -89,19 +91,28 @@ export default function GuessWidget({
   const [accuracyPct, setAccuracyPct] = useState<number>(
     initialAnsweredState?.accuracyPct ?? 100
   );
+  const [submittedGuessValue, setSubmittedGuessValue] = useState<number | null>(
+    typeof initialAnsweredState?.userGuess === 'number' ? initialAnsweredState.userGuess : null
+  );
+  const [distribution, setDistribution] = useState<GuessDistributionPayload | null>(null);
 
   useEffect(() => {
     setSliderValue(initialSliderValue);
+    setDistribution(null);
     if (initialAnsweredState) {
       setSubmitted(true);
       setTier(initialAnsweredState.tier);
       setEarnedXp(initialAnsweredState.earnedXp);
       setAccuracyPct(initialAnsweredState.accuracyPct);
+      setSubmittedGuessValue(
+        typeof initialAnsweredState.userGuess === 'number' ? initialAnsweredState.userGuess : null
+      );
     } else {
       setSubmitted(false);
       setTier(null);
       setEarnedXp(0);
       setAccuracyPct(100);
+      setSubmittedGuessValue(null);
     }
   }, [factId, initialSliderValue, initialAnsweredState]);
 
@@ -139,6 +150,7 @@ export default function GuessWidget({
     setTier(nextTier);
     setEarnedXp(xpAwarded);
     setAccuracyPct(computedAccuracyPct);
+    setSubmittedGuessValue(sliderValue);
     setSubmitted(true);
     onGuessLocked?.(factId);
     onGuessAnswered(xpAwarded, isAccurate, {
@@ -146,6 +158,31 @@ export default function GuessWidget({
       correctValue: target,
       accuracyPct: computedAccuracyPct,
     });
+
+    if (typeof window !== 'undefined') {
+      void fetch('/api/facts/guess-distribution', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug: factId,
+          guess: sliderValue,
+          min: minVal,
+          max: maxVal,
+          correctValue: target,
+        }),
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const json = (await res.json()) as GuessDistributionPayload;
+          if (json?.buckets && Array.isArray(json.buckets) && json.buckets.length > 0) {
+            setDistribution(json);
+          }
+        })
+        .catch(() => {
+          // Bell curve cleanly falls back offline
+        });
+    }
   };
 
   const handleSliderSubmit = (e: React.MouseEvent) => {
@@ -350,56 +387,71 @@ export default function GuessWidget({
           </div>
         )
       ) : (
-        <motion.div
-          initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-          animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1 }}
-          transition={reduced ? { duration: 0.15 } : motionSpring.reveal}
-          data-testid="guess-result-banner"
-          role="status"
-          aria-live="polite"
-          className={`flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-cik-md border px-3 py-2 backdrop-blur-sm ${
-            accurate
-              ? 'border-cik-mint-text/20 bg-cik-mint text-cik-mint-text'
-              : 'border-cik-rose-text/20 bg-cik-rose text-cik-rose-text'
-          }`}
-        >
-          <div className="min-w-0 flex-1">
-            <div className="cik-footnote flex flex-wrap items-center gap-2">
-              {tier === 'spotOn' ? (
-                <Target className="h-4 w-4 shrink-0" aria-hidden="true" />
-              ) : (
-                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              )}
-              <span className="min-w-0 leading-snug">{tierMessage}</span>
-              {!hideXpBadge && (
-                <span className="cik-caption-2 cik-tabular inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-butter px-2 py-1 text-cik-butter-text">
-                  <Sparkles className="h-3 w-3" aria-hidden="true" />+{earnedXp} XP
-                  {isSlider ? ` · ${lang === 'en' ? `${accuracyPct}%` : `%${accuracyPct}`}` : ''}
-                </span>
-              )}
+        <div className="flex flex-col">
+          <motion.div
+            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+            animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+            transition={reduced ? { duration: 0.15 } : motionSpring.reveal}
+            data-testid="guess-result-banner"
+            role="status"
+            aria-live="polite"
+            className={`flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-cik-md border px-3 py-2 backdrop-blur-sm ${
+              accurate
+                ? 'border-cik-mint-text/20 bg-cik-mint text-cik-mint-text'
+                : 'border-cik-rose-text/20 bg-cik-rose text-cik-rose-text'
+            }`}
+          >
+            <div className="min-w-0 flex-1">
+              <div className="cik-footnote flex flex-wrap items-center gap-2">
+                {tier === 'spotOn' ? (
+                  <Target className="h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+                <span className="min-w-0 leading-snug">{tierMessage}</span>
+                {!hideXpBadge && (
+                  <span className="cik-caption-2 cik-tabular inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-butter px-2 py-1 text-cik-butter-text">
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />+{earnedXp} XP
+                    {isSlider ? ` · ${lang === 'en' ? `${accuracyPct}%` : `%${accuracyPct}`}` : ''}
+                  </span>
+                )}
+              </div>
+              <p className="cik-footnote mt-1">
+                {t.guessReveal}: <span className="font-extrabold">{correctDisplay}</span>
+              </p>
             </div>
-            <p className="cik-footnote mt-1">
-              {t.guessReveal}: <span className="font-extrabold">{correctDisplay}</span>
-            </p>
-          </div>
 
-          {!hideFlipCta && (
-            <button
-              type="button"
-              data-testid="guess-flip-cta-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRequestFlip();
-              }}
-              onPointerDown={(e) => e.stopPropagation()}
-              onDoubleClick={stop}
-              className="cik-footnote inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-bg-elevated px-3 text-cik-text shadow-e1 transition hover:bg-cik-surface active:scale-[0.97] sm:w-auto"
-            >
-              <RotateCw className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{t.guessFlipCta}</span>
-            </button>
+            {!hideFlipCta && (
+              <button
+                type="button"
+                data-testid="guess-flip-cta-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRequestFlip();
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onDoubleClick={stop}
+                className="cik-footnote inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-bg-elevated px-3 text-cik-text shadow-e1 transition hover:bg-cik-surface active:scale-[0.97] sm:w-auto"
+              >
+                <RotateCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t.guessFlipCta}</span>
+              </button>
+            )}
+          </motion.div>
+
+          {isSlider && (
+            <GuessBellCurve
+              slug={factId}
+              min={minVal}
+              max={maxVal}
+              unit={challenge.unit}
+              userGuess={submittedGuessValue}
+              correctValue={challenge.correctValue ?? initialSliderValue}
+              lang={lang}
+              preloadedDistribution={distribution}
+            />
           )}
-        </motion.div>
+        </div>
       )}
     </div>
   );
