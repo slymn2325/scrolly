@@ -3,6 +3,7 @@ import BrandLogo from '@/components/BrandLogo';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { getFactBySlugServer } from '@/lib/db';
 import type { FactCard } from '@/types/fact';
+import { resolveEditorialAccent } from '@/utils/storyCanvasGenerator';
 
 export const factOgSize = { width: 1200, height: 630 };
 
@@ -22,7 +23,7 @@ const FALLBACK = {
 export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) {
   const copy = FALLBACK[lang];
   const content = fact?.[lang];
-  const accentColor = fact?.accentColor || '#C44569';
+  const accentColor = resolveEditorialAccent(fact?.accentColor);
   const catMeta = getCategoryMeta(fact?.category || 'science');
   const titleText = content?.title || copy.title;
   const summaryTextRaw = content?.factText || copy.summary;
@@ -37,7 +38,7 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
           width: '100%',
           height: '100%',
           display: 'flex',
-          background: '#FFF4F7',
+          background: 'linear-gradient(165deg, #F8FAFC 0%, #F1F5F9 55%, #EEF2FF 100%)',
           padding: '36px',
           fontFamily: 'sans-serif',
         }}
@@ -50,9 +51,9 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
             width: '100%',
             height: '100%',
             background: '#FFFFFF',
-            borderRadius: '36px',
-            border: '3px solid #F3C5D6',
-            borderBottom: '10px solid #FF8DB8',
+            borderRadius: '28px',
+            border: '2px solid #E2E8F0',
+            borderTop: `8px solid ${accentColor}`,
             padding: '40px 48px 32px',
           }}
         >
@@ -71,8 +72,9 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
                 gap: '10px',
                 padding: '10px 20px',
                 borderRadius: '999px',
-                background: '#FFD6E6',
-                color: '#3F1D30',
+                background: '#EEF2FF',
+                border: '2px solid #C7D2FE',
+                color: '#4338CA',
                 fontSize: '22px',
                 fontWeight: 800,
               }}
@@ -88,7 +90,7 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
                 fontSize: titleText.length > 52 ? '44px' : '52px',
                 fontWeight: 800,
                 lineHeight: 1.15,
-                color: '#3F1D30',
+                color: '#0F172A',
               }}
             >
               {titleText}
@@ -99,7 +101,7 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
                 fontSize: '26px',
                 fontWeight: 600,
                 lineHeight: 1.4,
-                color: '#7A4A63',
+                color: '#475569',
               }}
             >
               {summaryText}
@@ -115,7 +117,7 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
               <BrandLogo size={64} id="fact-og-brand" title="Scrolly" />
-              <span style={{ fontSize: '24px', fontWeight: 800, color: '#3F1D30' }}>scrolly.live</span>
+              <span style={{ fontSize: '24px', fontWeight: 800, color: '#0F172A' }}>scrolly.live</span>
             </div>
             <div
               style={{
@@ -123,11 +125,11 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
                 alignItems: 'center',
                 padding: '10px 18px',
                 borderRadius: '999px',
-                background: '#FFF4F7',
+                background: '#F1F5F9',
                 border: `2px solid ${accentColor}`,
                 fontSize: '20px',
                 fontWeight: 700,
-                color: '#3F1D30',
+                color: '#475569',
               }}
             >
               <span>

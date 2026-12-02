@@ -243,27 +243,27 @@ function buildWeeklyDigestEmail(params: {
       const f = resolveFactCopyForLang(item.fact, lang);
       const statBadge =
         item.avgAccuracy !== null
-          ? `<span style="display:inline-block;margin-left:8px;padding:3px 10px;border-radius:999px;background-color:#FFE1E6;color:#8A1C33;font-size:11px;font-weight:700;">${escapeHtml(copy.missBadgePrefix)}: %${item.avgAccuracy}</span>`
+          ? `<span style="display:inline-block;margin-left:8px;padding:3px 10px;border-radius:999px;background-color:#FEE2E2;color:#991B1B;font-size:11px;font-weight:700;">${escapeHtml(copy.missBadgePrefix)}: %${item.avgAccuracy}</span>`
           : '';
       return `
         <tr>
           <td style="padding:0 0 14px 0;">
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#FFF9FB;border:1px solid #F3C5D6;border-radius:16px;">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:16px;">
               <tr>
                 <td style="padding:16px 18px;">
-                  <div style="font-size:11px;font-weight:800;color:#C44569;text-transform:uppercase;letter-spacing:0.05em;">
+                  <div style="font-size:11px;font-weight:800;color:#4F46E5;text-transform:uppercase;letter-spacing:0.05em;">
                     #${idx + 1} · ${escapeHtml(f.emoji)} ${escapeHtml(f.catLabel)}
                     ${statBadge}
                   </div>
-                  <h2 style="margin:8px 0 6px 0;font-size:17px;font-weight:800;line-height:1.35;color:#3F1D30;">
+                  <h2 style="margin:8px 0 6px 0;font-size:17px;font-weight:800;line-height:1.35;color:#0F172A;">
                     ${escapeHtml(f.title)}
                   </h2>
-                  <p style="margin:0 0 10px 0;font-size:14px;line-height:1.55;color:#7A4A63;">
+                  <p style="margin:0 0 10px 0;font-size:14px;line-height:1.55;color:#475569;">
                     ${escapeHtml(f.summary)}
                   </p>
                   <div style="font-size:12px;font-weight:700;">
-                    <a href="${escapeHtml(f.href)}" style="color:#C44569;text-decoration:none;">${escapeHtml(copy.readBtn)}</a>
-                    <span style="color:#A27C90;"> · ${escapeHtml(f.source)}</span>
+                    <a href="${escapeHtml(f.href)}" style="color:#4F46E5;text-decoration:none;">${escapeHtml(copy.readBtn)}</a>
+                    <span style="color:#64748B;"> · ${escapeHtml(f.source)}</span>
                   </div>
                 </td>
               </tr>
@@ -282,23 +282,23 @@ function buildWeeklyDigestEmail(params: {
     ? `
       <tr>
         <td style="padding:6px 0 18px 0;">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#1E1422;border:1.5px solid #6F4578;border-radius:18px;color:#FFFFFF;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0F172A;border:1.5px solid #312E81;border-radius:18px;color:#F8FAFC;">
             <tr>
               <td style="padding:20px;">
-                <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#FF8DB8;">
+                <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#818CF8;">
                   🌐 ${escapeHtml(copy.vocabSectionTitle)} · ${escapeHtml((vocab.cefrLevel || 'B2').toUpperCase())}
                 </div>
-                <div style="margin:8px 0 4px 0;font-size:26px;font-weight:800;color:#FFFFFF;">
+                <div style="margin:8px 0 4px 0;font-size:26px;font-weight:800;color:#F8FAFC;">
                   ${escapeHtml(vocab.word)}
-                  <span style="font-size:15px;font-weight:600;color:#FFD6E6;margin-left:8px;">${escapeHtml(vocab.romanization || vocab.phonetic)}</span>
+                  <span style="font-size:15px;font-weight:600;color:#A5B4FC;margin-left:8px;">${escapeHtml(vocab.romanization || vocab.phonetic)}</span>
                 </div>
-                <div style="margin:0 0 8px 0;font-size:16px;font-weight:700;color:#CFF5E7;">
+                <div style="margin:0 0 8px 0;font-size:16px;font-weight:700;color:#34D399;">
                   ${escapeHtml(lang === 'en' ? vocab.definitionEn : vocab.meaningTr || vocab.definitionEn)}
                 </div>
-                <p style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#F3C5D6;">
+                <p style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#CBD5E1;">
                   “${escapeHtml(vocab.exampleEn)}”
                 </p>
-                <a href="${escapeHtml(vocabTargetUrl)}" style="display:inline-block;padding:10px 18px;border-radius:999px;background-color:#C44569;color:#FFFFFF;font-size:12px;font-weight:800;text-decoration:none;">
+                <a href="${escapeHtml(vocabTargetUrl)}" style="display:inline-block;padding:10px 18px;border-radius:12px;background-color:#4F46E5;color:#FFFFFF;font-size:12px;font-weight:800;text-decoration:none;">
                   ${escapeHtml(copy.vocabCta)}
                 </a>
               </td>
@@ -315,17 +315,17 @@ function buildWeeklyDigestEmail(params: {
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>${escapeHtml(copy.subject)}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#FFF4F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#3F1D30;">
+<body style="margin:0;padding:0;background-color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0F172A;">
   <div style="display:none;max-height:0;max-width:0;opacity:0;overflow:hidden;">${escapeHtml(copy.preheader)}</div>
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#FFF4F7;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F8FAFC;">
     <tr>
       <td align="center" style="padding:28px 14px;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#FFFFFF;border:1px solid #F3C5D6;border-radius:24px;overflow:hidden;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:20px;overflow:hidden;">
           <tr>
-            <td style="padding:24px 24px 18px 24px;border-bottom:1px solid #F3C5D6;">
-              <div style="font-size:12px;font-weight:800;letter-spacing:0.08em;color:#C44569;">SCROLLY WEEKLY DIGEST</div>
-              <h1 style="margin:6px 0 8px 0;font-size:22px;font-weight:800;line-height:1.25;color:#3F1D30;">${escapeHtml(copy.heading)}</h1>
-              <p style="margin:0;font-size:14px;line-height:1.55;color:#7A4A63;">${escapeHtml(copy.intro)}</p>
+            <td style="padding:24px 24px 18px 24px;border-bottom:1px solid #E2E8F0;">
+              <div style="font-size:12px;font-weight:800;letter-spacing:0.08em;color:#4F46E5;">SCROLLY WEEKLY DIGEST</div>
+              <h1 style="margin:6px 0 8px 0;font-size:22px;font-weight:800;line-height:1.25;color:#0F172A;">${escapeHtml(copy.heading)}</h1>
+              <p style="margin:0;font-size:14px;line-height:1.55;color:#475569;">${escapeHtml(copy.intro)}</p>
             </td>
           </tr>
           <tr>
@@ -337,9 +337,9 @@ function buildWeeklyDigestEmail(params: {
             </td>
           </tr>
           <tr>
-            <td style="padding:16px 24px 22px 24px;border-top:1px solid #F3C5D6;background-color:#FFF9FB;text-align:center;">
-              <p style="margin:0 0 8px 0;font-size:12px;color:#7A4A63;">${escapeHtml(copy.footerNote)}</p>
-              <a href="${escapeHtml(PUBLIC_SITE_ORIGIN)}" style="font-size:12px;font-weight:800;color:#C44569;text-decoration:none;">scrolly.live</a>
+            <td style="padding:16px 24px 22px 24px;border-top:1px solid #E2E8F0;background-color:#F8FAFC;text-align:center;">
+              <p style="margin:0 0 8px 0;font-size:12px;color:#64748B;">${escapeHtml(copy.footerNote)}</p>
+              <a href="${escapeHtml(PUBLIC_SITE_ORIGIN)}" style="font-size:12px;font-weight:800;color:#4F46E5;text-decoration:none;">scrolly.live</a>
             </td>
           </tr>
         </table>

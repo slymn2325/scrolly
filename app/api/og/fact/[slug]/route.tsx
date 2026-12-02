@@ -4,6 +4,7 @@ import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { getFactBySlugServer } from '@/lib/db';
 import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { FactCard } from '@/types/fact';
+import { resolveEditorialAccent } from '@/utils/storyCanvasGenerator';
 
 export const dynamic = 'force-dynamic';
 
@@ -101,7 +102,7 @@ export async function GET(
   const fact = await getFactBySlugServer(decodedSlug).catch(() => undefined);
   const catMeta = getCategoryMeta(fact?.category || 'science');
   const categoryLabel = catMeta.label[lang] ?? catMeta.label.en;
-  const accentColor = fact?.accentColor || catMeta.accentColor || '#C44569';
+  const accentColor = resolveEditorialAccent(fact?.accentColor || catMeta.accentColor);
 
   const { title, factText, guessPrompt, sourceName, fallbackCopy } = resolveLocalizedFactContent(
     fact ?? null,
@@ -122,7 +123,7 @@ export async function GET(
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            background: 'linear-gradient(165deg, #FFF4F7 0%, #FFE5EE 52%, #FFD6E6 100%)',
+            background: 'linear-gradient(165deg, #F8FAFC 0%, #F1F5F9 52%, #EEF2FF 100%)',
             padding: '64px 56px',
             fontFamily: 'sans-serif',
             direction: isRtl ? 'rtl' : 'ltr',
@@ -136,9 +137,9 @@ export async function GET(
               width: '100%',
               height: '100%',
               background: '#FFFFFF',
-              borderRadius: '52px',
-              border: '4px solid #F3C5D6',
-              borderBottom: `16px solid ${accentColor}`,
+              borderRadius: '36px',
+              border: '3px solid #E2E8F0',
+              borderTop: '12px solid #4F46E5',
               padding: '64px 56px',
             }}
           >
@@ -159,8 +160,9 @@ export async function GET(
                   gap: '12px',
                   padding: '14px 26px',
                   borderRadius: '999px',
-                  background: '#FFD6E6',
-                  color: '#3F1D30',
+                  background: '#EEF2FF',
+                  border: '2px solid #C7D2FE',
+                  color: '#4338CA',
                   fontSize: '28px',
                   fontWeight: 800,
                 }}
@@ -174,8 +176,9 @@ export async function GET(
                   alignItems: 'center',
                   padding: '12px 22px',
                   borderRadius: '999px',
-                  background: '#CFF5E7',
-                  color: '#0F5132',
+                  background: '#ECFDF5',
+                  border: '2px solid #A7F3D0',
+                  color: '#065F46',
                   fontSize: '22px',
                   fontWeight: 800,
                   letterSpacing: '0.06em',
@@ -191,7 +194,7 @@ export async function GET(
                 style={{
                   display: 'flex',
                   width: '120px',
-                  height: '10px',
+                  height: '8px',
                   borderRadius: '999px',
                   background: accentColor,
                 }}
@@ -202,7 +205,7 @@ export async function GET(
                   fontSize: storyTitle.length > 64 ? '58px' : '68px',
                   fontWeight: 800,
                   lineHeight: 1.12,
-                  color: '#3F1D30',
+                  color: '#0F172A',
                 }}
               >
                 {storyTitle}
@@ -213,7 +216,7 @@ export async function GET(
                   fontSize: '36px',
                   fontWeight: 600,
                   lineHeight: 1.45,
-                  color: '#7A4A63',
+                  color: '#475569',
                 }}
               >
                 {storyBody}
@@ -226,9 +229,9 @@ export async function GET(
                     flexDirection: 'column',
                     gap: '10px',
                     padding: '28px 32px',
-                    borderRadius: '32px',
-                    background: '#FFF4F7',
-                    border: '3px solid #F3C5D6',
+                    borderRadius: '24px',
+                    background: '#F8FAFC',
+                    border: '2px solid #E2E8F0',
                   }}
                 >
                   <span
@@ -236,7 +239,7 @@ export async function GET(
                       fontSize: '22px',
                       fontWeight: 800,
                       letterSpacing: '0.08em',
-                      color: '#C44569',
+                      color: '#4F46E5',
                     }}
                   >
                     QUICK GUESS
@@ -246,7 +249,7 @@ export async function GET(
                       fontSize: '30px',
                       fontWeight: 700,
                       lineHeight: 1.35,
-                      color: '#3F1D30',
+                      color: '#0F172A',
                     }}
                   >
                     {storyPrompt}
@@ -263,8 +266,8 @@ export async function GET(
                   alignItems: 'center',
                   justifyContent: 'center',
                   padding: '22px 32px',
-                  borderRadius: '999px',
-                  background: '#C44569',
+                  borderRadius: '24px',
+                  background: '#4F46E5',
                   color: '#FFFFFF',
                   fontSize: '28px',
                   fontWeight: 800,
@@ -284,10 +287,10 @@ export async function GET(
                 <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
                   <BrandLogo size={84} id="og-fact-story-logo" title="Scrolly" />
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <span style={{ fontSize: '34px', fontWeight: 800, color: '#3F1D30' }}>
+                    <span style={{ fontSize: '34px', fontWeight: 800, color: '#0F172A' }}>
                       Scrolly
                     </span>
-                    <span style={{ fontSize: '24px', fontWeight: 700, color: '#7A4A63' }}>
+                    <span style={{ fontSize: '24px', fontWeight: 700, color: '#64748B' }}>
                       scrolly.live
                     </span>
                   </div>
@@ -298,11 +301,11 @@ export async function GET(
                     alignItems: 'center',
                     padding: '12px 22px',
                     borderRadius: '999px',
-                    background: '#FFF4F7',
+                    background: '#F1F5F9',
                     border: `2px solid ${accentColor}`,
                     fontSize: '22px',
                     fontWeight: 700,
-                    color: '#3F1D30',
+                    color: '#475569',
                     maxWidth: '420px',
                   }}
                 >
@@ -334,7 +337,7 @@ export async function GET(
           width: '100%',
           height: '100%',
           display: 'flex',
-          background: '#FFF4F7',
+          background: 'linear-gradient(165deg, #F8FAFC 0%, #F1F5F9 55%, #EEF2FF 100%)',
           padding: '36px',
           fontFamily: 'sans-serif',
           direction: isRtl ? 'rtl' : 'ltr',
@@ -348,9 +351,9 @@ export async function GET(
             width: '100%',
             height: '100%',
             background: '#FFFFFF',
-            borderRadius: '36px',
-            border: '3px solid #F3C5D6',
-            borderBottom: `10px solid ${accentColor}`,
+            borderRadius: '28px',
+            border: '2px solid #E2E8F0',
+            borderTop: `8px solid ${accentColor}`,
             padding: '40px 48px 34px',
           }}
         >
@@ -368,8 +371,9 @@ export async function GET(
                 alignItems: 'center',
                 padding: '8px 18px',
                 borderRadius: '999px',
-                background: '#CFF5E7',
-                color: '#0F5132',
+                background: '#ECFDF5',
+                border: '2px solid #A7F3D0',
+                color: '#065F46',
                 fontSize: '18px',
                 fontWeight: 800,
                 letterSpacing: '0.06em',
@@ -384,8 +388,9 @@ export async function GET(
                 gap: '10px',
                 padding: '10px 20px',
                 borderRadius: '999px',
-                background: '#FFD6E6',
-                color: '#3F1D30',
+                background: '#EEF2FF',
+                border: '2px solid #C7D2FE',
+                color: '#4338CA',
                 fontSize: '22px',
                 fontWeight: 800,
               }}
@@ -402,7 +407,7 @@ export async function GET(
                 fontSize: cardTitle.length > 52 ? '44px' : '52px',
                 fontWeight: 800,
                 lineHeight: 1.15,
-                color: '#3F1D30',
+                color: '#0F172A',
               }}
             >
               {cardTitle}
@@ -413,7 +418,7 @@ export async function GET(
                 fontSize: '26px',
                 fontWeight: 600,
                 lineHeight: 1.4,
-                color: '#7A4A63',
+                color: '#475569',
               }}
             >
               {cardSummary}
@@ -430,7 +435,7 @@ export async function GET(
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
               <BrandLogo size={64} id="og-fact-card-logo" title="Scrolly" />
-              <span style={{ fontSize: '24px', fontWeight: 800, color: '#3F1D30' }}>
+              <span style={{ fontSize: '24px', fontWeight: 800, color: '#0F172A' }}>
                 scrolly.live
               </span>
             </div>
@@ -440,11 +445,11 @@ export async function GET(
                 alignItems: 'center',
                 padding: '10px 18px',
                 borderRadius: '999px',
-                background: '#FFF4F7',
+                background: '#F1F5F9',
                 border: `2px solid ${accentColor}`,
                 fontSize: '20px',
                 fontWeight: 700,
-                color: '#3F1D30',
+                color: '#475569',
               }}
             >
               <span>

@@ -14,7 +14,7 @@ export default function OpenGraphImage() {
           width: '100%',
           height: '100%',
           display: 'flex',
-          background: '#FFF4F7',
+          background: 'linear-gradient(165deg, #F8FAFC 0%, #F1F5F9 55%, #EEF2FF 100%)',
           padding: '36px',
           fontFamily: 'sans-serif',
         }}
@@ -27,9 +27,9 @@ export default function OpenGraphImage() {
             width: '100%',
             height: '100%',
             background: '#FFFFFF',
-            borderRadius: '36px',
-            border: '3px solid #F3C5D6',
-            borderBottom: '10px solid #FF8DB8',
+            borderRadius: '28px',
+            border: '2px solid #E2E8F0',
+            borderTop: '8px solid #4F46E5',
             padding: '44px 52px 36px',
           }}
         >
@@ -40,7 +40,7 @@ export default function OpenGraphImage() {
                 fontSize: '56px',
                 fontWeight: 800,
                 lineHeight: 1.12,
-                color: '#3F1D30',
+                color: '#0F172A',
               }}
             >
               Tek Saniyede Bilimsel Mikro Keşifler
@@ -51,7 +51,7 @@ export default function OpenGraphImage() {
                 fontSize: '26px',
                 fontWeight: 600,
                 lineHeight: 1.38,
-                color: '#7A4A63',
+                color: '#475569',
               }}
             >
               Uzay, Doğa, Bilim, Tarih, İnsan Vücudu ve TR/EN Dil Öğrenme · Doğrulanmış kaynaklarla Reels deneyimi.
@@ -69,8 +69,8 @@ export default function OpenGraphImage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
               <BrandLogo size={72} id="og-brand" title="Scrolly" />
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: '28px', fontWeight: 800, color: '#3F1D30' }}>Scrolly</span>
-                <span style={{ fontSize: '22px', fontWeight: 700, color: '#7A4A63' }}>scrolly.live</span>
+                <span style={{ fontSize: '28px', fontWeight: 800, color: '#0F172A' }}>Scrolly</span>
+                <span style={{ fontSize: '22px', fontWeight: 700, color: '#64748B' }}>scrolly.live</span>
               </div>
             </div>
             <div
@@ -79,8 +79,9 @@ export default function OpenGraphImage() {
                 alignItems: 'center',
                 padding: '12px 22px',
                 borderRadius: '999px',
-                background: '#FFD6E6',
-                color: '#3F1D30',
+                background: '#EEF2FF',
+                border: '2px solid #C7D2FE',
+                color: '#4338CA',
                 fontSize: '20px',
                 fontWeight: 800,
               }}

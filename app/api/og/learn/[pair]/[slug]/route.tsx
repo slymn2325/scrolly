@@ -113,10 +113,10 @@ export async function GET(
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            background: 'linear-gradient(160deg, #1E1422 0%, #311D3F 55%, #4A1E46 100%)',
+            background: 'linear-gradient(160deg, #090D16 0%, #0F172A 55%, #1E1B4B 100%)',
             padding: '64px 56px',
             fontFamily: 'sans-serif',
-            color: '#FFFFFF',
+            color: '#F8FAFC',
           }}
         >
           {/* Top Bar */}
@@ -135,8 +135,9 @@ export async function GET(
                 gap: '12px',
                 padding: '14px 26px',
                 borderRadius: '999px',
-                background: '#FFD6E6',
-                color: '#3F1D30',
+                background: '#1E1B4B',
+                border: '2px solid #3730A3',
+                color: '#E0E7FF',
                 fontSize: '26px',
                 fontWeight: 800,
               }}
@@ -157,7 +158,7 @@ export async function GET(
                   display: 'flex',
                   padding: '14px 24px',
                   borderRadius: '999px',
-                  background: '#C44569',
+                  background: '#4F46E5',
                   color: '#FFFFFF',
                   fontSize: '26px',
                   fontWeight: 800,
@@ -171,8 +172,8 @@ export async function GET(
                     display: 'flex',
                     padding: '14px 22px',
                     borderRadius: '999px',
-                    background: '#FFE8A3',
-                    color: '#5C4300',
+                    background: '#FEF3C7',
+                    color: '#92400E',
                     fontSize: '24px',
                     fontWeight: 800,
                   }}
@@ -189,9 +190,10 @@ export async function GET(
               display: 'flex',
               flexDirection: 'column',
               gap: '28px',
-              background: '#2B1B36',
-              borderRadius: '48px',
-              border: '3px solid #6F4578',
+              background: '#111827',
+              borderRadius: '36px',
+              border: '3px solid #312E81',
+              borderTop: '10px solid #6366F1',
               padding: '60px 52px',
             }}
           >
@@ -200,7 +202,7 @@ export async function GET(
                 fontSize: '24px',
                 fontWeight: 800,
                 letterSpacing: '0.1em',
-                color: '#FF8DB8',
+                color: '#818CF8',
               }}
             >
               {labLabel}
@@ -212,7 +214,7 @@ export async function GET(
                 fontSize: word.length > 14 ? '82px' : '104px',
                 fontWeight: 800,
                 lineHeight: 1.08,
-                color: '#FFFFFF',
+                color: '#F8FAFC',
                 direction: isWordRtl ? 'rtl' : 'ltr',
               }}
             >
@@ -225,7 +227,7 @@ export async function GET(
                   display: 'flex',
                   fontSize: '36px',
                   fontWeight: 600,
-                  color: '#FFD6E6',
+                  color: '#A5B4FC',
                 }}
               >
                 {phonetic}
@@ -238,7 +240,7 @@ export async function GET(
                 width: '120px',
                 height: '8px',
                 borderRadius: '999px',
-                background: '#FF8DB8',
+                background: '#6366F1',
               }}
             />
 
@@ -248,7 +250,7 @@ export async function GET(
                 fontSize: '42px',
                 fontWeight: 700,
                 lineHeight: 1.32,
-                color: '#CFF5E7',
+                color: '#34D399',
               }}
             >
               {truncateText(meaning, 120)}
@@ -261,16 +263,16 @@ export async function GET(
                   flexDirection: 'column',
                   gap: '10px',
                   padding: '28px 32px',
-                  borderRadius: '28px',
-                  background: '#1E1422',
-                  border: '2px solid #5B3863',
+                  borderRadius: '24px',
+                  background: '#090D16',
+                  border: '2px solid #334155',
                 }}
               >
-                <span style={{ fontSize: '30px', fontWeight: 600, lineHeight: 1.4, color: '#FFF4F7' }}>
+                <span style={{ fontSize: '30px', fontWeight: 600, lineHeight: 1.4, color: '#F8FAFC' }}>
                   &ldquo;{truncateText(example, 130)}&rdquo;
                 </span>
                 {nuance ? (
-                  <span style={{ fontSize: '25px', fontWeight: 600, color: '#F3C5D6' }}>
+                  <span style={{ fontSize: '25px', fontWeight: 600, color: '#94A3B8' }}>
                     {truncateText(nuance, 110)}
                   </span>
                 ) : null}
@@ -286,8 +288,8 @@ export async function GET(
                 alignItems: 'center',
                 justifyContent: 'center',
                 padding: '22px 32px',
-                borderRadius: '999px',
-                background: '#C44569',
+                borderRadius: '24px',
+                background: '#4F46E5',
                 color: '#FFFFFF',
                 fontSize: '28px',
                 fontWeight: 800,
@@ -306,16 +308,16 @@ export async function GET(
               <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
                 <BrandLogo size={82} id="og-learn-story-logo" title="Scrolly" />
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                  <span style={{ fontSize: '32px', fontWeight: 800, color: '#FFFFFF' }}>
+                  <span style={{ fontSize: '32px', fontWeight: 800, color: '#F8FAFC' }}>
                     Scrolly Word Lab
                   </span>
-                  <span style={{ fontSize: '22px', fontWeight: 700, color: '#F3C5D6' }}>
+                  <span style={{ fontSize: '22px', fontWeight: 700, color: '#94A3B8' }}>
                     {nativeMeta?.nativeName || nativeLang.toUpperCase()} →{' '}
                     {targetMeta?.nativeName || targetLang.toUpperCase()}
                   </span>
                 </div>
               </div>
-              <span style={{ fontSize: '24px', fontWeight: 800, color: '#FFE8A3' }}>
+              <span style={{ fontSize: '24px', fontWeight: 800, color: '#A5B4FC' }}>
                 scrolly.live
               </span>
             </div>
@@ -338,7 +340,7 @@ export async function GET(
           width: '100%',
           height: '100%',
           display: 'flex',
-          background: '#1E1422',
+          background: 'linear-gradient(160deg, #090D16 0%, #0F172A 55%, #1E1B4B 100%)',
           padding: '36px',
           fontFamily: 'sans-serif',
         }}
@@ -350,10 +352,10 @@ export async function GET(
             justifyContent: 'space-between',
             width: '100%',
             height: '100%',
-            background: '#2B1B36',
-            borderRadius: '36px',
-            border: '3px solid #6F4578',
-            borderBottom: '10px solid #FF8DB8',
+            background: '#111827',
+            borderRadius: '28px',
+            border: '2px solid #312E81',
+            borderTop: '8px solid #6366F1',
             padding: '42px 50px 36px',
           }}
         >
@@ -370,7 +372,7 @@ export async function GET(
                 fontSize: '20px',
                 fontWeight: 800,
                 letterSpacing: '0.08em',
-                color: '#FF8DB8',
+                color: '#818CF8',
               }}
             >
               {labLabel}
@@ -380,8 +382,9 @@ export async function GET(
                 style={{
                   padding: '8px 18px',
                   borderRadius: '999px',
-                  background: '#FFD6E6',
-                  color: '#3F1D30',
+                  background: '#1E1B4B',
+                  border: '2px solid #3730A3',
+                  color: '#E0E7FF',
                   fontSize: '20px',
                   fontWeight: 800,
                 }}
@@ -392,7 +395,7 @@ export async function GET(
                 style={{
                   padding: '8px 18px',
                   borderRadius: '999px',
-                  background: '#C44569',
+                  background: '#4F46E5',
                   color: '#FFFFFF',
                   fontSize: '20px',
                   fontWeight: 800,
@@ -416,25 +419,25 @@ export async function GET(
                 style={{
                   fontSize: word.length > 16 ? '56px' : '72px',
                   fontWeight: 800,
-                  color: '#FFFFFF',
+                  color: '#F8FAFC',
                   direction: isWordRtl ? 'rtl' : 'ltr',
                 }}
               >
                 {word}
               </span>
               {phonetic ? (
-                <span style={{ fontSize: '28px', fontWeight: 600, color: '#FFD6E6' }}>
+                <span style={{ fontSize: '28px', fontWeight: 600, color: '#A5B4FC' }}>
                   {phonetic}
                 </span>
               ) : null}
             </div>
 
-            <div style={{ display: 'flex', fontSize: '34px', fontWeight: 700, color: '#CFF5E7' }}>
+            <div style={{ display: 'flex', fontSize: '34px', fontWeight: 700, color: '#34D399' }}>
               {truncateText(meaning, 100)}
             </div>
 
             {example ? (
-              <div style={{ display: 'flex', fontSize: '24px', fontWeight: 600, color: '#F3C5D6' }}>
+              <div style={{ display: 'flex', fontSize: '24px', fontWeight: 600, color: '#CBD5E1' }}>
                 &ldquo;{truncateText(example, 110)}&rdquo;
               </div>
             ) : null}
@@ -450,7 +453,7 @@ export async function GET(
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
               <BrandLogo size={64} id="og-learn-card-logo" title="Scrolly" />
-              <span style={{ fontSize: '26px', fontWeight: 800, color: '#FFFFFF' }}>
+              <span style={{ fontSize: '26px', fontWeight: 800, color: '#F8FAFC' }}>
                 scrolly.live
               </span>
             </div>
@@ -459,8 +462,8 @@ export async function GET(
                 style={{
                   padding: '10px 20px',
                   borderRadius: '999px',
-                  background: '#FFE8A3',
-                  color: '#5C4300',
+                  background: '#FEF3C7',
+                  color: '#92400E',
                   fontSize: '20px',
                   fontWeight: 800,
                 }}

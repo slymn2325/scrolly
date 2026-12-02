@@ -139,7 +139,7 @@ export async function GET(request: Request) {
 
   const medalLabels = ['1ST', '2ND', '3RD'];
   const medalColors = ['#D97706', '#64748B', '#B45309'];
-  const medalBgs = ['#FFE8A3', '#F1F5F9', '#FDE68A'];
+  const medalBgs = ['#FEF3C7', '#F1F5F9', '#FDE68A'];
 
   if (isStory) {
     return new ImageResponse(
@@ -152,8 +152,8 @@ export async function GET(request: Request) {
             flexDirection: 'column',
             justifyContent: 'space-between',
             background: isArena
-              ? 'linear-gradient(165deg, #1E1422 0%, #341948 52%, #501B46 100%)'
-              : 'linear-gradient(165deg, #FFF4F7 0%, #FFE5EE 52%, #FFD6E6 100%)',
+              ? 'linear-gradient(165deg, #090D16 0%, #0F172A 55%, #1E1B4B 100%)'
+              : 'linear-gradient(165deg, #F8FAFC 0%, #F1F5F9 55%, #EEF2FF 100%)',
             padding: '64px 56px',
             fontFamily: 'sans-serif',
           }}
@@ -165,10 +165,10 @@ export async function GET(request: Request) {
               justifyContent: 'space-between',
               width: '100%',
               height: '100%',
-              background: isArena ? '#281834' : '#FFFFFF',
-              borderRadius: '52px',
-              border: isArena ? '4px solid #6D3B78' : '4px solid #F3C5D6',
-              borderBottom: '16px solid #FF8DB8',
+              background: isArena ? '#111827' : '#FFFFFF',
+              borderRadius: '36px',
+              border: isArena ? '3px solid #312E81' : '3px solid #E2E8F0',
+              borderTop: isArena ? '12px solid #6366F1' : '12px solid #4F46E5',
               padding: '64px 56px',
             }}
           >
@@ -185,8 +185,9 @@ export async function GET(request: Request) {
                 style={{
                   padding: '12px 24px',
                   borderRadius: '999px',
-                  background: '#FFD6E6',
-                  color: '#3F1D30',
+                  background: isArena ? '#1E1B4B' : '#EEF2FF',
+                  border: isArena ? '2px solid #3730A3' : '2px solid #C7D2FE',
+                  color: isArena ? '#E0E7FF' : '#4338CA',
                   fontSize: '24px',
                   fontWeight: 800,
                 }}
@@ -198,7 +199,7 @@ export async function GET(request: Request) {
                   style={{
                     padding: '12px 24px',
                     borderRadius: '999px',
-                    background: '#C44569',
+                    background: '#4F46E5',
                     color: '#FFFFFF',
                     fontSize: '26px',
                     fontWeight: 800,
@@ -217,7 +218,7 @@ export async function GET(request: Request) {
                   fontSize: '24px',
                   fontWeight: 800,
                   letterSpacing: '0.08em',
-                  color: isArena ? '#FF8DB8' : '#C44569',
+                  color: isArena ? '#818CF8' : '#4F46E5',
                 }}
               >
                 {kicker}
@@ -229,7 +230,7 @@ export async function GET(request: Request) {
                   fontSize: title.length > 52 ? '54px' : '64px',
                   fontWeight: 800,
                   lineHeight: 1.12,
-                  color: isArena ? '#FFFFFF' : '#3F1D30',
+                  color: isArena ? '#F8FAFC' : '#0F172A',
                 }}
               >
                 {title}
@@ -240,7 +241,7 @@ export async function GET(request: Request) {
                   display: 'flex',
                   fontSize: '30px',
                   fontWeight: 600,
-                  color: isArena ? '#F3C5D6' : '#7A4A63',
+                  color: isArena ? '#94A3B8' : '#475569',
                 }}
               >
                 {subtitle}
@@ -256,9 +257,9 @@ export async function GET(request: Request) {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         padding: '22px 28px',
-                        borderRadius: '28px',
-                        background: isArena ? '#1E1422' : '#FFF4F7',
-                        border: `3px solid ${medalColors[idx] || '#F3C5D6'}`,
+                        borderRadius: '24px',
+                        background: isArena ? '#090D16' : '#F8FAFC',
+                        border: `3px solid ${medalColors[idx] || '#E2E8F0'}`,
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
@@ -266,8 +267,8 @@ export async function GET(request: Request) {
                           style={{
                             padding: '8px 16px',
                             borderRadius: '999px',
-                            background: medalBgs[idx] || '#FFD6E6',
-                            color: '#3F1D30',
+                            background: medalBgs[idx] || '#EEF2FF',
+                            color: '#0F172A',
                             fontSize: '22px',
                             fontWeight: 800,
                           }}
@@ -278,7 +279,7 @@ export async function GET(request: Request) {
                           style={{
                             fontSize: '32px',
                             fontWeight: 800,
-                            color: isArena ? '#FFFFFF' : '#3F1D30',
+                            color: isArena ? '#F8FAFC' : '#0F172A',
                           }}
                         >
                           {entry.name}
@@ -288,7 +289,7 @@ export async function GET(request: Request) {
                         style={{
                           fontSize: '32px',
                           fontWeight: 800,
-                          color: isArena ? '#FFE8A3' : '#C44569',
+                          color: isArena ? '#FBBF24' : '#4F46E5',
                         }}
                       >
                         {entry.score} XP
@@ -303,12 +304,12 @@ export async function GET(request: Request) {
                     alignItems: 'center',
                     justifyContent: 'center',
                     padding: '40px 32px',
-                    borderRadius: '36px',
-                    background: isArena ? '#1E1422' : '#FFF4F7',
-                    border: '3px dashed #FF8DB8',
+                    borderRadius: '28px',
+                    background: isArena ? '#090D16' : '#F8FAFC',
+                    border: isArena ? '3px dashed #6366F1' : '3px dashed #C7D2FE',
                     fontSize: '34px',
                     fontWeight: 800,
-                    color: isArena ? '#FFE8A3' : '#C44569',
+                    color: isArena ? '#A5B4FC' : '#4F46E5',
                   }}
                 >
                   {code
@@ -338,7 +339,7 @@ export async function GET(request: Request) {
                     style={{
                       fontSize: '32px',
                       fontWeight: 800,
-                      color: isArena ? '#FFFFFF' : '#3F1D30',
+                      color: isArena ? '#F8FAFC' : '#0F172A',
                     }}
                   >
                     Scrolla
@@ -347,7 +348,7 @@ export async function GET(request: Request) {
                     style={{
                       fontSize: '22px',
                       fontWeight: 700,
-                      color: isArena ? '#F3C5D6' : '#7A4A63',
+                      color: isArena ? '#94A3B8' : '#64748B',
                     }}
                   >
                     scrolly.live
@@ -357,8 +358,8 @@ export async function GET(request: Request) {
               <span
                 style={{
                   padding: '14px 28px',
-                  borderRadius: '999px',
-                  background: '#C44569',
+                  borderRadius: '20px',
+                  background: '#4F46E5',
                   color: '#FFFFFF',
                   fontSize: '24px',
                   fontWeight: 800,
@@ -386,7 +387,9 @@ export async function GET(request: Request) {
           width: '100%',
           height: '100%',
           display: 'flex',
-          background: isArena ? '#1E1422' : '#FFF4F7',
+          background: isArena
+            ? 'linear-gradient(165deg, #090D16 0%, #0F172A 55%, #1E1B4B 100%)'
+            : 'linear-gradient(165deg, #F8FAFC 0%, #F1F5F9 55%, #EEF2FF 100%)',
           padding: '36px',
           fontFamily: 'sans-serif',
         }}
@@ -398,10 +401,10 @@ export async function GET(request: Request) {
             justifyContent: 'space-between',
             width: '100%',
             height: '100%',
-            background: isArena ? '#281834' : '#FFFFFF',
-            borderRadius: '36px',
-            border: isArena ? '3px solid #6D3B78' : '3px solid #F3C5D6',
-            borderBottom: '10px solid #FF8DB8',
+            background: isArena ? '#111827' : '#FFFFFF',
+            borderRadius: '28px',
+            border: isArena ? '2px solid #312E81' : '2px solid #E2E8F0',
+            borderTop: isArena ? '8px solid #6366F1' : '8px solid #4F46E5',
             padding: '44px 52px 36px',
           }}
         >
@@ -418,7 +421,7 @@ export async function GET(request: Request) {
                 fontSize: '22px',
                 fontWeight: 800,
                 letterSpacing: '0.08em',
-                color: isArena ? '#FF8DB8' : '#C44569',
+                color: isArena ? '#818CF8' : '#4F46E5',
               }}
             >
               {kicker}
@@ -428,8 +431,9 @@ export async function GET(request: Request) {
                 style={{
                   padding: '8px 18px',
                   borderRadius: '999px',
-                  background: '#FFD6E6',
-                  color: '#3F1D30',
+                  background: isArena ? '#1E1B4B' : '#EEF2FF',
+                  border: isArena ? '2px solid #3730A3' : '2px solid #C7D2FE',
+                  color: isArena ? '#E0E7FF' : '#4338CA',
                   fontSize: '20px',
                   fontWeight: 800,
                 }}
@@ -441,7 +445,7 @@ export async function GET(request: Request) {
                   style={{
                     padding: '8px 18px',
                     borderRadius: '999px',
-                    background: '#C44569',
+                    background: '#4F46E5',
                     color: '#FFFFFF',
                     fontSize: '20px',
                     fontWeight: 800,
@@ -460,7 +464,7 @@ export async function GET(request: Request) {
                 fontSize: title.length > 52 ? '44px' : '54px',
                 fontWeight: 800,
                 lineHeight: 1.12,
-                color: isArena ? '#FFFFFF' : '#3F1D30',
+                color: isArena ? '#F8FAFC' : '#0F172A',
               }}
             >
               {title}
@@ -469,7 +473,7 @@ export async function GET(request: Request) {
               style={{
                 fontSize: '26px',
                 fontWeight: 600,
-                color: isArena ? '#F3C5D6' : '#7A4A63',
+                color: isArena ? '#94A3B8' : '#475569',
               }}
             >
               {subtitle}
@@ -485,16 +489,16 @@ export async function GET(request: Request) {
                       gap: '10px',
                       padding: '10px 18px',
                       borderRadius: '999px',
-                      background: isArena ? '#1E1422' : '#FFF4F7',
-                      border: `2px solid ${medalColors[idx] || '#F3C5D6'}`,
+                      background: isArena ? '#090D16' : '#F8FAFC',
+                      border: `2px solid ${medalColors[idx] || '#E2E8F0'}`,
                       fontSize: '22px',
                       fontWeight: 800,
-                      color: isArena ? '#FFFFFF' : '#3F1D30',
+                      color: isArena ? '#F8FAFC' : '#0F172A',
                     }}
                   >
                     <span>{medalLabels[idx]}</span>
                     <span>{entry.name}</span>
-                    <span style={{ color: isArena ? '#FFE8A3' : '#C44569' }}>{entry.score} XP</span>
+                    <span style={{ color: isArena ? '#FBBF24' : '#4F46E5' }}>{entry.score} XP</span>
                   </div>
                 ))}
               </div>
@@ -515,7 +519,7 @@ export async function GET(request: Request) {
                 style={{
                   fontSize: '24px',
                   fontWeight: 800,
-                  color: isArena ? '#FFFFFF' : '#3F1D30',
+                  color: isArena ? '#F8FAFC' : '#0F172A',
                 }}
               >
                 scrolly.live
@@ -524,8 +528,8 @@ export async function GET(request: Request) {
             <span
               style={{
                 padding: '10px 22px',
-                borderRadius: '999px',
-                background: '#C44569',
+                borderRadius: '16px',
+                background: '#4F46E5',
                 color: '#FFFFFF',
                 fontSize: '20px',
                 fontWeight: 800,

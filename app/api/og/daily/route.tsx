@@ -52,7 +52,7 @@ function tileColors(state: TileState): { bg: string; border: string; label: stri
   if (state === 'close') {
     return { bg: '#D97706', border: '#FDE68A', label: 'CLOSE' };
   }
-  return { bg: '#C44569', border: '#F3C5D6', label: 'TRY' };
+  return { bg: '#DC2626', border: '#FECACA', label: 'TRY' };
 }
 
 export async function GET(request: Request) {
@@ -102,7 +102,7 @@ export async function GET(request: Request) {
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            background: 'linear-gradient(165deg, #FFF4F7 0%, #FFE5EE 50%, #FFD6E6 100%)',
+            background: 'linear-gradient(165deg, #F8FAFC 0%, #F1F5F9 52%, #EEF2FF 100%)',
             padding: '64px 56px',
             fontFamily: 'sans-serif',
           }}
@@ -115,9 +115,9 @@ export async function GET(request: Request) {
               width: '100%',
               height: '100%',
               background: '#FFFFFF',
-              borderRadius: '52px',
-              border: '4px solid #F3C5D6',
-              borderBottom: '16px solid #FF8DB8',
+              borderRadius: '36px',
+              border: '3px solid #E2E8F0',
+              borderTop: '12px solid #4F46E5',
               padding: '64px 56px',
             }}
           >
@@ -134,8 +134,9 @@ export async function GET(request: Request) {
                 style={{
                   padding: '12px 24px',
                   borderRadius: '999px',
-                  background: '#FFD6E6',
-                  color: '#3F1D30',
+                  background: '#EEF2FF',
+                  border: '2px solid #C7D2FE',
+                  color: '#4338CA',
                   fontSize: '24px',
                   fontWeight: 800,
                   letterSpacing: '0.08em',
@@ -148,8 +149,9 @@ export async function GET(request: Request) {
                   style={{
                     padding: '12px 24px',
                     borderRadius: '999px',
-                    background: '#FFE8A3',
-                    color: '#5C4300',
+                    background: '#FEF3C7',
+                    border: '2px solid #FDE68A',
+                    color: '#92400E',
                     fontSize: '24px',
                     fontWeight: 800,
                   }}
@@ -157,7 +159,7 @@ export async function GET(request: Request) {
                   {isTr ? `🔥 ${streak} Gün Seri` : `🔥 ${streak}d Streak`}
                 </span>
               ) : (
-                <span style={{ fontSize: '24px', fontWeight: 700, color: '#7A4A63' }}>
+                <span style={{ fontSize: '24px', fontWeight: 700, color: '#64748B' }}>
                   {isoDate}
                 </span>
               )}
@@ -173,7 +175,7 @@ export async function GET(request: Request) {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: '56px', fontWeight: 800, color: '#3F1D30' }}>{title}</div>
+              <div style={{ fontSize: '56px', fontWeight: 800, color: '#0F172A' }}>{title}</div>
 
               <div
                 style={{
@@ -182,9 +184,9 @@ export async function GET(request: Request) {
                   alignItems: 'center',
                   justifyContent: 'center',
                   padding: '44px 72px',
-                  borderRadius: '44px',
-                  background: '#FFF4F7',
-                  border: '4px solid #F3C5D6',
+                  borderRadius: '32px',
+                  background: '#F8FAFC',
+                  border: '3px solid #E2E8F0',
                   gap: '8px',
                 }}
               >
@@ -193,7 +195,7 @@ export async function GET(request: Request) {
                     fontSize: '26px',
                     fontWeight: 800,
                     letterSpacing: '0.08em',
-                    color: '#7A4A63',
+                    color: '#475569',
                   }}
                 >
                   {scoreLabel.toUpperCase()}
@@ -203,7 +205,7 @@ export async function GET(request: Request) {
                     fontSize: '140px',
                     fontWeight: 800,
                     lineHeight: 1.0,
-                    color: '#C44569',
+                    color: '#4F46E5',
                   }}
                 >
                   {scoreFormatted}
@@ -224,9 +226,9 @@ export async function GET(request: Request) {
                         justifyContent: 'center',
                         width: '176px',
                         height: '176px',
-                        borderRadius: '36px',
+                        borderRadius: '32px',
                         background: palette.bg,
-                        border: `5px solid ${palette.border}`,
+                        border: `4px solid ${palette.border}`,
                         color: '#FFFFFF',
                         gap: '8px',
                       }}
@@ -240,7 +242,7 @@ export async function GET(request: Request) {
                 })}
               </div>
 
-              <div style={{ fontSize: '30px', fontWeight: 600, color: '#7A4A63' }}>
+              <div style={{ fontSize: '30px', fontWeight: 600, color: '#475569' }}>
                 {subtitle}
               </div>
             </div>
@@ -253,8 +255,8 @@ export async function GET(request: Request) {
                   alignItems: 'center',
                   justifyContent: 'center',
                   padding: '22px 32px',
-                  borderRadius: '999px',
-                  background: '#C44569',
+                  borderRadius: '24px',
+                  background: '#4F46E5',
                   color: '#FFFFFF',
                   fontSize: '28px',
                   fontWeight: 800,
@@ -272,11 +274,11 @@ export async function GET(request: Request) {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                   <BrandLogo size={76} id="og-daily-story-logo" title="Scrolly" />
-                  <span style={{ fontSize: '32px', fontWeight: 800, color: '#3F1D30' }}>
+                  <span style={{ fontSize: '32px', fontWeight: 800, color: '#0F172A' }}>
                     Scrolly
                   </span>
                 </div>
-                <span style={{ fontSize: '24px', fontWeight: 700, color: '#7A4A63' }}>
+                <span style={{ fontSize: '24px', fontWeight: 700, color: '#64748B' }}>
                   scrolly.live/daily
                 </span>
               </div>
@@ -300,7 +302,7 @@ export async function GET(request: Request) {
           width: '100%',
           height: '100%',
           display: 'flex',
-          background: '#FFF4F7',
+          background: 'linear-gradient(165deg, #F8FAFC 0%, #F1F5F9 55%, #EEF2FF 100%)',
           padding: '36px',
           fontFamily: 'sans-serif',
         }}
@@ -313,9 +315,9 @@ export async function GET(request: Request) {
             width: '100%',
             height: '100%',
             background: '#FFFFFF',
-            borderRadius: '36px',
-            border: '3px solid #F3C5D6',
-            borderBottom: '10px solid #FF8DB8',
+            borderRadius: '28px',
+            border: '2px solid #E2E8F0',
+            borderTop: '8px solid #4F46E5',
             padding: '44px 52px 36px',
           }}
         >
@@ -332,12 +334,12 @@ export async function GET(request: Request) {
                 fontSize: '22px',
                 fontWeight: 800,
                 letterSpacing: '0.08em',
-                color: '#C44569',
+                color: '#4F46E5',
               }}
             >
               {kicker}
             </span>
-            <span style={{ fontSize: '22px', fontWeight: 700, color: '#7A4A63' }}>{isoDate}</span>
+            <span style={{ fontSize: '22px', fontWeight: 700, color: '#64748B' }}>{isoDate}</span>
           </div>
 
           <div
@@ -350,10 +352,10 @@ export async function GET(request: Request) {
             }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '640px' }}>
-              <span style={{ fontSize: '54px', fontWeight: 800, lineHeight: 1.1, color: '#3F1D30' }}>
+              <span style={{ fontSize: '54px', fontWeight: 800, lineHeight: 1.1, color: '#0F172A' }}>
                 {title}
               </span>
-              <span style={{ fontSize: '26px', fontWeight: 600, lineHeight: 1.35, color: '#7A4A63' }}>
+              <span style={{ fontSize: '26px', fontWeight: 600, lineHeight: 1.35, color: '#475569' }}>
                 {subtitle}
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginTop: '8px' }}>
@@ -368,7 +370,7 @@ export async function GET(request: Request) {
                         justifyContent: 'center',
                         width: '74px',
                         height: '74px',
-                        borderRadius: '20px',
+                        borderRadius: '18px',
                         background: palette.bg,
                         color: '#FFFFFF',
                         fontSize: '26px',
@@ -389,16 +391,16 @@ export async function GET(request: Request) {
                 alignItems: 'center',
                 justifyContent: 'center',
                 padding: '30px 44px',
-                borderRadius: '32px',
-                background: '#FFF4F7',
-                border: '3px solid #F3C5D6',
+                borderRadius: '24px',
+                background: '#F8FAFC',
+                border: '2px solid #E2E8F0',
                 gap: '4px',
               }}
             >
-              <span style={{ fontSize: '20px', fontWeight: 800, color: '#7A4A63' }}>
+              <span style={{ fontSize: '20px', fontWeight: 800, color: '#475569' }}>
                 {scoreLabel.toUpperCase()}
               </span>
-              <span style={{ fontSize: '84px', fontWeight: 800, lineHeight: 1.0, color: '#C44569' }}>
+              <span style={{ fontSize: '84px', fontWeight: 800, lineHeight: 1.0, color: '#4F46E5' }}>
                 {scoreFormatted}
               </span>
             </div>
@@ -414,7 +416,7 @@ export async function GET(request: Request) {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
               <BrandLogo size={64} id="og-daily-card-logo" title="Scrolly" />
-              <span style={{ fontSize: '26px', fontWeight: 800, color: '#3F1D30' }}>
+              <span style={{ fontSize: '26px', fontWeight: 800, color: '#0F172A' }}>
                 scrolly.live/daily
               </span>
             </div>
@@ -423,8 +425,9 @@ export async function GET(request: Request) {
                 style={{
                   padding: '10px 20px',
                   borderRadius: '999px',
-                  background: '#FFE8A3',
-                  color: '#5C4300',
+                  background: '#FEF3C7',
+                  border: '2px solid #FDE68A',
+                  color: '#92400E',
                   fontSize: '22px',
                   fontWeight: 800,
                 }}

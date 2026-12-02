@@ -23,6 +23,25 @@ export interface ProxiedMediaFileResult {
   mimeType: string;
 }
 
+const LEGACY_PINK_ACCENTS = new Set([
+  '#ff8db8',
+  '#c44569',
+  '#ffd6e6',
+  '#e06c9f',
+  '#b83b68',
+  '#f3c5d6',
+  '#f472b6',
+  '#ec4899',
+]);
+
+export function resolveEditorialAccent(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed || LEGACY_PINK_ACCENTS.has(trimmed.toLowerCase())) {
+    return '#4F46E5';
+  }
+  return trimmed;
+}
+
 const SOYULAN_S_PATH =
   'M328 186c-6-44-46-70-102-70-62 0-104 32-110 86h54c4-26 24-42 56-42 28 0 46 12 48 34 2 24-18 34-68 46-62 14-100 40-96 92 4 56 52 90 122 90 70 0 116-36 124-94h-56c-6 30-28 50-68 50-34 0-56-16-58-42-2-26 22-38 74-50 58-14 94-42 90-100Z';
 
@@ -48,7 +67,7 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-/** Same geometry as `public/brand/01-peel-s.svg`. */
+/** Editorial Science Scrolly mark matching `components/BrandLogo.tsx` and `app/icon.svg`. */
 export function drawSoyulanS(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -60,37 +79,31 @@ export function drawSoyulanS(
   ctx.translate(x, y);
   ctx.scale(scale, scale);
 
-  drawRoundedRect(ctx, 0, 0, 512, 512, 114);
-  ctx.fillStyle = '#FFD6E6';
+  drawRoundedRect(ctx, 0, 0, 512, 512, 120);
+  ctx.fillStyle = '#4F46E5';
   ctx.fill();
 
-  drawRoundedRect(ctx, 36, 36, 440, 440, 92);
-  ctx.fillStyle = '#FFF4F7';
+  drawRoundedRect(ctx, 32, 32, 448, 448, 96);
+  ctx.fillStyle = '#4338CA';
   ctx.fill();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 16;
+  ctx.strokeStyle = 'rgba(129, 140, 248, 0.35)';
+  ctx.lineWidth = 10;
   ctx.stroke();
 
-  ctx.fillStyle = '#FFE8A3';
-  ctx.fill(new Path2D('M384 36h52c22 0 40 18 40 40v52L384 36Z'));
-  ctx.fillStyle = '#FFC29B';
-  ctx.fill(new Path2D('M384 36l92 92v-12c0-6-2-12-6-16L400 42c-4-4-10-6-16-6h-0Z'));
+  ctx.fillStyle = 'rgba(165, 180, 252, 0.35)';
+  ctx.fill(new Path2D('M376 32h48c28 0 52 24 52 52v48L376 32Z'));
 
-  const flap = new Path2D('M384 36l92 92h-56c-20 0-36-16-36-36V36Z');
-  ctx.fillStyle = '#FFF4F7';
-  ctx.fill(flap);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 6;
-  ctx.stroke(flap);
+  ctx.fillStyle = '#E0E7FF';
+  ctx.fill(new Path2D('M376 32l100 100h-64c-20 0-36-16-36-36V32Z'));
 
-  ctx.fillStyle = '#5B2A43';
+  ctx.fillStyle = '#FFFFFF';
   ctx.fill(new Path2D(SOYULAN_S_PATH));
 
-  ctx.fillStyle = '#FF8DB8';
+  ctx.fillStyle = '#A5B4FC';
   ctx.beginPath();
   ctx.arc(148, 140, 14, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#CFF5E7';
+  ctx.fillStyle = '#34D399';
   ctx.beginPath();
   ctx.arc(176, 118, 8, 0, Math.PI * 2);
   ctx.fill();
@@ -259,8 +272,8 @@ function drawStoryTextBlock(
 ): void {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillStyle = '#3F1D30';
-  ctx.font = `700 ${options.titleFontSize}px "Fredoka", "Plus Jakarta Sans", system-ui, sans-serif`;
+  ctx.fillStyle = '#0F172A';
+  ctx.font = `700 ${options.titleFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
   const titleLines = wrapCanvasText(ctx, options.title, options.textMaxWidth).slice(
     0,
     options.maxTitleLines
@@ -281,12 +294,12 @@ function drawStoryTextBlock(
     8,
     4
   );
-  ctx.fillStyle = options.accentColor || '#FF8DB8';
+  ctx.fillStyle = resolveEditorialAccent(options.accentColor);
   ctx.fill();
 
   y += options.dividerBottomGap;
   ctx.font = `500 ${options.bodyFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  ctx.fillStyle = '#7A4A63';
+  ctx.fillStyle = '#475569';
   const fitLines = Math.max(2, Math.floor((options.maxBottomY - y) / options.bodyLineHeight));
   const bodyLines = wrapCanvasText(ctx, options.factText, options.textMaxWidth).slice(
     0,
@@ -316,6 +329,7 @@ export async function generateStoryCardImage(
   const t = translations[lang];
   const catMeta = getCategoryMeta(fact.category);
   const localized = fact[lang];
+  const accentHex = resolveEditorialAccent(fact.accentColor || catMeta.accentColor);
   const rawGifUrl = fact.gifUrl?.trim() || '';
   const posterStill = staticPosterUrl(rawGifUrl, fact.posterUrl);
   const proxiedGifUrl = rawGifUrl
@@ -335,7 +349,11 @@ export async function generateStoryCardImage(
     loadCanvasImageWithTimeout(heroSrc, 6000),
   ]);
 
-  ctx.fillStyle = '#FFF4F7';
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+  bgGrad.addColorStop(0, '#F8FAFC');
+  bgGrad.addColorStop(0.55, '#F1F5F9');
+  bgGrad.addColorStop(1, '#EEF2FF');
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
 
   const cardX = 56;
@@ -343,16 +361,24 @@ export async function generateStoryCardImage(
   const cardW = width - 112;
   const cardH = 1664;
 
-  drawRoundedRect(ctx, cardX, cardY + 10, cardW, cardH, 48);
-  ctx.fillStyle = '#FF8DB8';
+  drawRoundedRect(ctx, cardX, cardY + 10, cardW, cardH, 36);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.08)';
   ctx.fill();
 
-  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 48);
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 36);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
-  ctx.strokeStyle = '#F3C5D6';
+  ctx.strokeStyle = '#E2E8F0';
   ctx.lineWidth = 3;
   ctx.stroke();
+
+  // Crisp top Editorial accent bar clipped inside the rounded card frame
+  ctx.save();
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 36);
+  ctx.clip();
+  ctx.fillStyle = '#4F46E5';
+  ctx.fillRect(cardX, cardY, cardW, 8);
+  ctx.restore();
 
   const catLabelText = catMeta.label[lang].toUpperCase();
   ctx.font = '800 30px "Plus Jakarta Sans", system-ui, sans-serif';
@@ -360,16 +386,19 @@ export async function generateStoryCardImage(
   const catTextWithFallback = catImg ? catLabelText : `${fact.emoji ?? catMeta.emoji}  ${catLabelText}`;
   const catWidth = Math.max(280, ctx.measureText(catTextWithFallback).width + 72 + catIconSpace);
   const catX = cardX + 28;
-  const catY = cardY + 28;
+  const catY = cardY + 32;
 
   drawRoundedRect(ctx, catX, catY, catWidth, 64, 32);
-  ctx.fillStyle = '#FFD6E6';
+  ctx.fillStyle = '#EEF2FF';
   ctx.fill();
+  ctx.strokeStyle = '#C7D2FE';
+  ctx.lineWidth = 2;
+  ctx.stroke();
 
   if (catImg) {
     ctx.drawImage(catImg, catX + 16, catY + 8, 48, 48);
   }
-  ctx.fillStyle = '#3F1D30';
+  ctx.fillStyle = '#4338CA';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(catTextWithFallback, catImg ? catX + 72 : catX + 24, catY + 32);
@@ -379,12 +408,12 @@ export async function generateStoryCardImage(
 
   if (gifImg && gifImg.naturalWidth > 0 && gifImg.naturalHeight > 0) {
     const heroX = cardX + 28;
-    const heroY = cardY + 112;
+    const heroY = cardY + 116;
     const heroW = cardW - 56;
     const heroH = 560;
 
     ctx.save();
-    drawRoundedRect(ctx, heroX, heroY, heroW, heroH, 40);
+    drawRoundedRect(ctx, heroX, heroY, heroW, heroH, 28);
     ctx.clip();
 
     const imgRatio = gifImg.naturalWidth / Math.max(1, gifImg.naturalHeight);
@@ -403,9 +432,9 @@ export async function generateStoryCardImage(
     ctx.drawImage(gifImg, sx, sy, sw, sh, heroX, heroY, heroW, heroH);
     ctx.restore();
 
-    drawRoundedRect(ctx, heroX, heroY, heroW, heroH, 40);
-    ctx.strokeStyle = '#F3C5D6';
-    ctx.lineWidth = 3;
+    drawRoundedRect(ctx, heroX, heroY, heroW, heroH, 28);
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 2;
     ctx.stroke();
 
     drawStoryTextBlock(ctx, {
@@ -415,7 +444,7 @@ export async function generateStoryCardImage(
       maxBottomY: srcY - 26,
       title: localized.title,
       factText: localized.factText,
-      accentColor: fact.accentColor || '#FF8DB8',
+      accentColor: accentHex,
       titleFontSize: 48,
       titleLineHeight: 60,
       maxTitleLines: 3,
@@ -436,28 +465,31 @@ export async function generateStoryCardImage(
     }
 
     ctx.save();
-    drawRoundedRect(ctx, width / 2 - 84, cardY + 120, 168, 168, 84);
-    ctx.fillStyle = '#FFD6E6';
+    drawRoundedRect(ctx, width / 2 - 84, cardY + 124, 168, 168, 84);
+    ctx.fillStyle = '#EEF2FF';
     ctx.fill();
+    ctx.strokeStyle = '#C7D2FE';
+    ctx.lineWidth = 2;
+    ctx.stroke();
     if (catImg) {
-      ctx.drawImage(catImg, width / 2 - 58, cardY + 146, 116, 116);
+      ctx.drawImage(catImg, width / 2 - 58, cardY + 150, 116, 116);
     } else {
       ctx.font = '74px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#3F1D30';
-      ctx.fillText(fact.emoji ?? catMeta.emoji, width / 2, cardY + 204);
+      ctx.fillStyle = '#4338CA';
+      ctx.fillText(fact.emoji ?? catMeta.emoji, width / 2, cardY + 208);
     }
     ctx.restore();
 
     drawStoryTextBlock(ctx, {
       canvasWidth: width,
       textMaxWidth: textMaxW,
-      startY: cardY + 330,
+      startY: cardY + 334,
       maxBottomY: srcY - 28,
       title: localized.title,
       factText: localized.factText,
-      accentColor: fact.accentColor || '#FF8DB8',
+      accentColor: accentHex,
       titleFontSize: 56,
       titleLineHeight: 72,
       maxTitleLines: 4,
@@ -484,12 +516,12 @@ export async function generateStoryCardImage(
   ctx.font = '700 26px "Plus Jakarta Sans", system-ui, sans-serif';
   const srcW = Math.min(textMaxW, ctx.measureText(sourceLabel).width + 64);
   drawRoundedRect(ctx, width / 2 - srcW / 2, srcY, srcW, 56, 28);
-  ctx.fillStyle = '#FFF4F7';
+  ctx.fillStyle = '#F1F5F9';
   ctx.fill();
-  ctx.strokeStyle = '#F3C5D6';
+  ctx.strokeStyle = '#E2E8F0';
   ctx.lineWidth = 2;
   ctx.stroke();
-  ctx.fillStyle = '#7A4A63';
+  ctx.fillStyle = '#475569';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(sourceLabel, width / 2, srcY + 28, srcW - 36);
@@ -497,8 +529,8 @@ export async function generateStoryCardImage(
   const ctaY = srcY + 76;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  drawRoundedRect(ctx, cardX + 28, ctaY, cardW - 56, 88, 44);
-  ctx.fillStyle = '#C44569';
+  drawRoundedRect(ctx, cardX + 28, ctaY, cardW - 56, 88, 28);
+  ctx.fillStyle = '#4F46E5';
   ctx.fill();
 
   if (verifiedSealImg) {
@@ -518,12 +550,12 @@ export async function generateStoryCardImage(
   drawSoyulanS(ctx, 64, lockupY, mark);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#3F1D30';
-  ctx.font = '800 40px "Fredoka", "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillStyle = '#0F172A';
+  ctx.font = '800 40px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.fillText('scrolly.live', 64 + mark + 20, lockupY + mark / 2);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#7A4A63';
+  ctx.fillStyle = '#64748B';
   ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.fillText(
     lang === 'tr' ? 'Doğrulanmış Mikro Bilgi · TR | EN' : 'Verified Micro-Knowledge · TR | EN',
