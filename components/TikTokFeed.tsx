@@ -21,7 +21,10 @@ import MythFactSlide from '@/components/MythFactSlide';
 import NotificationsBell from '@/components/NotificationsBell';
 import NativeAdSlide from '@/components/NativeAdSlide';
 import QuizCtaSlide from '@/components/QuizCtaSlide';
-import TikTokFactSlide from '@/components/TikTokFactSlide';
+import TikTokFactSlide, {
+  preloadFactCardMedia,
+  preloadVocabCardMedia,
+} from '@/components/TikTokFactSlide';
 import TimelineSlide from '@/components/TimelineSlide';
 import VocabularySlide from '@/components/VocabularySlide';
 import type { UiStrings } from '@/i18n/lazyLoader';
@@ -53,10 +56,12 @@ import {
   type WithSrsMeta,
 } from '@/utils/srsQueue';
 
-export type VocabLevelFilter = 'all' | 'B1' | 'B2' | 'C1' | 'C2';
+export type VocabLevelFilter = 'all' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
 const VOCAB_LEVEL_OPTIONS: ReadonlyArray<{ id: VocabLevelFilter; labelTr: string; labelEn: string }> = [
   { id: 'all', labelTr: 'Tümü', labelEn: 'All' },
+  { id: 'A1', labelTr: 'A1', labelEn: 'A1' },
+  { id: 'A2', labelTr: 'A2', labelEn: 'A2' },
   { id: 'B1', labelTr: 'B1', labelEn: 'B1' },
   { id: 'B2', labelTr: 'B2', labelEn: 'B2' },
   { id: 'C1', labelTr: 'C1', labelEn: 'C1' },
@@ -65,7 +70,14 @@ const VOCAB_LEVEL_OPTIONS: ReadonlyArray<{ id: VocabLevelFilter; labelTr: string
 
 function normalizeVocabLevelParam(raw: string | null): VocabLevelFilter {
   const clean = (raw || '').trim().toUpperCase();
-  if (clean === 'B1' || clean === 'B2' || clean === 'C1' || clean === 'C2') {
+  if (
+    clean === 'A1' ||
+    clean === 'A2' ||
+    clean === 'B1' ||
+    clean === 'B2' ||
+    clean === 'C1' ||
+    clean === 'C2'
+  ) {
     return clean;
   }
   return 'all';
@@ -299,7 +311,16 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
       : activeCategoryMeta.label[effectiveUiLang] ?? activeCategoryMeta.label[lang];
 
   useEffect(() => {
-    if (cefrLevel && (cefrLevel === 'ALL' || cefrLevel === 'B1' || cefrLevel === 'B2' || cefrLevel === 'C1' || cefrLevel === 'C2')) {
+    if (
+      cefrLevel &&
+      (cefrLevel === 'ALL' ||
+        cefrLevel === 'A1' ||
+        cefrLevel === 'A2' ||
+        cefrLevel === 'B1' ||
+        cefrLevel === 'B2' ||
+        cefrLevel === 'C1' ||
+        cefrLevel === 'C2')
+    ) {
       setVocabLevelFilter(cefrLevel === 'ALL' ? 'all' : cefrLevel);
     }
   }, [cefrLevel, setVocabLevelFilter]);
@@ -764,6 +785,20 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   const slidesRef = useRef<FeedSlideItem[]>(slides);
   slidesRef.current = slides;
 
+  // Preload poster & video metadata for the next 2 Explore slides
+  useEffect(() => {
+    if (!isExploreVisible || slides.length === 0) return;
+    for (const offset of [1, 2]) {
+      const nextSlide = slides[activeIndex + offset];
+      if (!nextSlide) continue;
+      if (nextSlide.type === 'fact') {
+        preloadFactCardMedia(nextSlide.fact);
+      } else if (nextSlide.type === 'vocabulary') {
+        preloadVocabCardMedia(nextSlide.card);
+      }
+    }
+  }, [activeIndex, slides, isExploreVisible]);
+
   // One key gesture = one card (arrows / J / K / PageUp / PageDown). Space flips or opens card details.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1144,7 +1179,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
         data-chrome-blocked={chromeBlocked ? 'true' : 'false'}
         inert={chromeBlocked ? true : undefined}
         aria-hidden={chromeBlocked || undefined}
-        className={`pointer-events-none absolute left-3 right-3 top-0 z-hud flex items-center justify-between gap-2 pt-[max(env(safe-area-inset-top),12px)] lg:hidden ${
+        className={`pointer-events-none absolute left-3 right-3 top-0 z-40 flex items-center justify-between gap-2 pt-[max(env(safe-area-inset-top),12px)] lg:hidden ${
           chromeBlocked
             ? 'pointer-events-none opacity-0'
             : hudTraveling
@@ -1193,7 +1228,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
               data-testid="category-drawer"
               data-presentation="dropdown"
               data-scroll-contain="true"
-              className="pointer-events-auto absolute left-0 top-full z-[90] mt-2 max-h-[68dvh] w-72 overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 shadow-e3 backdrop-blur-md outline-none ring-0 focus:outline-none focus:ring-0"
+              className="scrollbar-thin pointer-events-auto absolute left-0 top-full z-50 mt-2 max-h-[68dvh] w-72 overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 shadow-e3 backdrop-blur-md outline-none ring-0 focus:outline-none focus:ring-0"
             >
               <div
                 role="tablist"
@@ -1318,7 +1353,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
         <nav
           data-testid="vocab-level-filter-bar"
           aria-label={effectiveUiLang === 'tr' ? 'Kelime seviye filtresi' : 'Vocabulary level filter'}
-          className="pointer-events-auto absolute left-3 right-3 top-[calc(max(env(safe-area-inset-top),12px)+46px)] z-hud flex items-center justify-center gap-1.5 lg:hidden"
+          className="no-scrollbar mask-fade-x pointer-events-auto absolute left-3 right-3 top-[calc(max(env(safe-area-inset-top),12px)+46px)] z-20 flex items-center gap-1.5 overflow-x-auto pb-1 sm:justify-center lg:hidden"
         >
           {VOCAB_LEVEL_OPTIONS.map((opt) => {
             const active = vocabLevelFilter === opt.id;
@@ -1336,7 +1371,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
                   const container = scrollRef.current;
                   if (container) container.scrollTo({ top: 0, behavior: 'auto' });
                 }}
-                className={`scrolly-tactile rounded-xl border px-3 py-1 text-xs font-extrabold shadow-e1 backdrop-blur-md transition ${
+                className={`scrolly-tactile shrink-0 rounded-xl border px-3 py-1 text-xs font-extrabold shadow-e1 backdrop-blur-md transition ${
                   active
                     ? 'border-cik-cta bg-cik-cta text-cik-on-cta'
                     : 'border-cik-line bg-cik-surface/95 text-cik-text hover:bg-cik-surface-2'
@@ -1352,7 +1387,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
           data-testid="super-group-filter-bar"
           dir={uiDir}
           aria-label={effectiveUiLang === 'tr' ? 'Kategori grupları' : 'Category super groups'}
-          className="no-scrollbar pointer-events-auto absolute left-3 right-3 top-[calc(max(env(safe-area-inset-top),12px)+44px)] z-hud flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden"
+          className="no-scrollbar mask-fade-x pointer-events-auto absolute left-3 right-3 top-[calc(max(env(safe-area-inset-top),12px)+44px)] z-20 flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden"
         >
           {SUPER_GROUPS.map((group) => {
             const selected = activeSuperGroup === group.id;

@@ -85,7 +85,7 @@ export default function LanguagePickerModal({
         data-testid="lang-menu"
         data-scroll-contain="true"
         onClick={(event) => event.stopPropagation()}
-        className="relative max-h-[88dvh] w-full max-w-2xl overflow-y-auto overscroll-y-contain rounded-2xl border border-cik-line bg-cik-surface p-5 text-cik-text shadow-2xl outline-none sm:p-6"
+        className="scrollbar-thin relative max-h-[88dvh] w-full max-w-2xl overflow-y-auto overscroll-y-contain rounded-2xl border border-cik-line bg-cik-surface p-5 text-cik-text shadow-2xl outline-none sm:p-6"
       >
         <div className="flex items-start justify-between gap-4 border-b border-cik-line pb-4">
           <div className="flex items-center gap-3">
@@ -103,9 +103,9 @@ export default function LanguagePickerModal({
             data-testid="lang-modal-close-btn"
             aria-label={uiLang === 'tr' ? 'Kapat' : 'Close'}
             onClick={onClose}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface-2 text-cik-text-2 transition-colors hover:text-cik-text"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface-2 text-cik-text transition-colors hover:border-cik-cta/50 hover:bg-cik-cta/10 hover:text-cik-cta"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 

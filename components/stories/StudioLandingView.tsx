@@ -113,7 +113,7 @@ export default function StudioLandingView({
       title: isTr ? 'EdTech & Kurs Platformları' : 'EdTech & Online Courses',
       stat: isTr ? 'Aktif Pekiştirme' : 'Active Recall Built-In',
       desc: isTr
-        ? 'Ders özetlerinin hemen ardından Quick Guess sorularıyla öğrencinin konuyu anında pekiştirmesini sağlayın.'
+        ? 'Ders özetlerinin hemen ardından Hızlı Tahmin sorularıyla öğrencinin konuyu anında pekiştirmesini sağlayın.'
         : 'Pair bite-sized lesson takeaways with zero-friction Quick Guess prompts directly inside LMS lessons.',
     },
     {
@@ -140,8 +140,8 @@ export default function StudioLandingView({
       icon: Layers,
       title: isTr ? 'Canva Gibi Özelleştir' : 'Style Like Canva Studio',
       desc: isTr
-        ? 'GIF değiştirin, 6 premium degrade, overlay koyuluğu, cam/opak kart yüzeyi, hizalama, font ve Quick Guess’i düzenleyin.'
-        : 'Swap GIF backgrounds, pick from 6 curated gradients, tune overlay darkness, glass/solid surfaces, typography, and quizzes.',
+        ? 'Görsel arka planı değiştirin, 6 özel degrade, koyuluk, cam/opak kart yüzeyi, hizalama, font ve Hızlı Tahmin’i düzenleyin.'
+        : 'Swap visuals, pick from 6 curated gradients, tune overlay darkness, glass/solid surfaces, typography, and quizzes.',
     },
     {
       num: '03',
@@ -167,11 +167,13 @@ export default function StudioLandingView({
               <span>{isTr ? 'Akışa Dön' : 'Back to Feed'}</span>
             </Link>
             <div className="flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cik-pink text-cik-cta">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cik-cta/10 text-cik-cta">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <p className="cik-headline leading-tight text-cik-text">Scrolly Creator Studio</p>
+                <p className="cik-headline leading-tight text-cik-text">
+                  {isTr ? 'Scrolly Hikâye Stüdyosu' : 'Scrolly Creator Studio'}
+                </p>
                 <p className="cik-caption-2 text-cik-text-2">
                   {isTr ? 'B2B Etkileşimli Hikâye Platformu' : 'B2B Interactive Scrollytelling'}
                 </p>
@@ -218,7 +220,7 @@ export default function StudioLandingView({
         {/* 1. Hero Section + Live Interactive Player */}
         <section className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.1fr)_420px]">
           <div className="space-y-6">
-            <span className="inline-flex items-center gap-2 rounded-pill border border-cik-line bg-cik-pink px-3.5 py-1.5 text-xs font-extrabold text-cik-cta">
+            <span className="inline-flex items-center gap-2 rounded-pill border border-cik-line bg-cik-cta/10 px-3.5 py-1.5 text-xs font-extrabold text-cik-cta">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
                 {isTr
@@ -235,8 +237,8 @@ export default function StudioLandingView({
 
             <p className="max-w-2xl text-base font-semibold leading-relaxed text-cik-text-2">
               {isTr
-                ? 'Uzun yazıları okunması keyifli dikey kartlara, anlık Quick Guess sorularına ve marka uyumlu embed oynatıcıya çevirin. Ücretsiz Starter planında kredi kartı gerekmez.'
-                : 'Convert long reads into tactile vertical story decks with auto-matched GIF scenes, Quick Guess checks, and clean embeddable players.'}
+                ? 'Uzun yazıları okunması keyifli dikey kartlara, anlık Hızlı Tahmin sorularına ve marka uyumlu embed oynatıcıya çevirin. Ücretsiz Başlangıç planında kredi kartı gerekmez.'
+                : 'Convert long reads into tactile vertical story decks with auto-matched visuals, Quick Guess checks, and clean embeddable players.'}
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -254,7 +256,7 @@ export default function StudioLandingView({
                 href="#pricing"
                 className="scrolly-glass-pill scrolly-tactile inline-flex min-h-12 items-center gap-2 rounded-pill bg-cik-surface px-5 text-sm font-extrabold text-cik-text hover:bg-cik-surface-2"
               >
-                <span>{isTr ? 'Planları Gör ($0 Starter)' : 'View Pricing ($0 Starter)'}</span>
+                <span>{isTr ? 'Planları Gör ($0 Başlangıç)' : 'View Pricing ($0 Starter)'}</span>
               </a>
             </div>
 
@@ -281,8 +283,8 @@ export default function StudioLandingView({
                 <BookOpenCheck className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
                 <span>{isTr ? 'Canlı İnteraktif Demo (Tıkla & Kaydır)' : 'Live Interactive Demo'}</span>
               </span>
-              <span className="rounded-pill bg-cik-pink px-2.5 py-0.5 text-[11px] font-extrabold text-cik-cta">
-                {isTr ? '3 Kart · GIF + Tahmin' : '3 Cards · GIF + Guess'}
+              <span className="rounded-pill bg-cik-cta/10 px-2.5 py-0.5 text-[11px] font-extrabold text-cik-cta">
+                {isTr ? '3 Kart · Görsel + Tahmin' : '3 Cards · Visual + Guess'}
               </span>
             </div>
             <div data-testid="landing-live-demo" className="h-[540px] w-full">
@@ -325,7 +327,7 @@ export default function StudioLandingView({
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cik-pink text-cik-cta">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cik-cta/10 text-cik-cta">
                         <IconComp className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <span className="rounded-pill bg-cik-mint px-2.5 py-1 text-[11px] font-extrabold text-cik-mint-text">
@@ -355,7 +357,7 @@ export default function StudioLandingView({
             <button
               type="button"
               onClick={onOpenAuthModal}
-              className="scrolly-tactile inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 text-xs font-extrabold text-cik-cta hover:bg-cik-pink"
+              className="scrolly-tactile inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 text-xs font-extrabold text-cik-cta hover:bg-cik-cta/10"
             >
               <span>{isTr ? 'Hemen Dene' : 'Try It Free'}</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -400,8 +402,8 @@ export default function StudioLandingView({
             <div className="scrolly-glass-surface flex flex-col justify-between rounded-3xl border-2 border-cik-cta/50 p-6">
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta">
-                    Starter
+                  <span className="rounded-pill bg-cik-cta/10 px-3 py-1 text-xs font-extrabold text-cik-cta">
+                    {isTr ? 'Başlangıç' : 'Starter'}
                   </span>
                   <span className="rounded-pill bg-cik-mint px-2.5 py-1 text-[11px] font-extrabold text-cik-mint-text">
                     {isTr ? 'Aktif' : 'Available Now'}
@@ -435,7 +437,7 @@ export default function StudioLandingView({
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
-                    <span>{isTr ? 'Dahili GIF arama + 6 degrade + Quick Guess' : 'Built-in GIF search + 6 gradients + Quick Guess'}</span>
+                    <span>{isTr ? 'Dahili GIF arama + 6 degrade + Hızlı Tahmin' : 'Built-in GIF search + 6 gradients + Quick Guess'}</span>
                   </li>
                   <li className="flex items-center gap-2 text-cik-text-2">
                     <Sparkles className="h-4 w-4 shrink-0 text-cik-cta" aria-hidden="true" />
@@ -463,7 +465,7 @@ export default function StudioLandingView({
                     Pro
                   </span>
                   <span className="rounded-pill bg-cik-butter px-2.5 py-1 text-[11px] font-extrabold text-cik-butter-text">
-                    {isTr ? 'Yakında · Waitlist' : 'Coming Soon · Waitlist'}
+                    {isTr ? 'Yakında · Bekleme Listesi' : 'Coming Soon · Waitlist'}
                   </span>
                 </div>
                 <div>
@@ -490,7 +492,7 @@ export default function StudioLandingView({
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
-                    <span>{isTr ? 'White-label oynatıcı (Scrolly rozetini kaldır)' : 'White-label player (no Scrolly badge)'}</span>
+                    <span>{isTr ? 'Özel Markalı Oynatıcı (Scrolly rozetini kaldır)' : 'White-label player (no Scrolly badge)'}</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
@@ -507,7 +509,7 @@ export default function StudioLandingView({
                   setWaitlistError(null);
                   setWaitlistOpen(true);
                 }}
-                className="scrolly-tactile mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-5 text-sm font-extrabold text-cik-text hover:bg-cik-pink hover:text-cik-cta"
+                className="scrolly-tactile mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-5 text-sm font-extrabold text-cik-text hover:bg-cik-cta/10 hover:text-cik-cta"
               >
                 <span>{isTr ? 'Pro Bekleme Listesine Katıl' : 'Join Pro Waitlist'}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -544,7 +546,7 @@ export default function StudioLandingView({
             </h3>
             <p className="cik-subhead mt-1 text-cik-text-2">
               {isTr
-                ? 'White-label oynatıcı ve sınırsız AI erişimi açıldığında ilk haberi alın.'
+                ? 'Özel Markalı Oynatıcı ve sınırsız AI erişimi açıldığında ilk haberi alın.'
                 : 'Get early access when white-label players and unlimited AI open.'}
             </p>
 

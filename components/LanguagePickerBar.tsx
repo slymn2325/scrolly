@@ -7,6 +7,7 @@ import {
   ENABLED_LANGUAGES,
   getDefaultTargetLang,
   getLanguageMeta,
+  getLanguageNativeLabel,
   getSmartExamTagsForLang,
   normalizeEnabledLanguage,
   type EnabledLanguageCode,
@@ -490,7 +491,7 @@ export default function LanguagePickerBar({
         </span>
       </div>
 
-      {/* 1. Independent UI Language Switcher (12 languages in clean 4-col grid) */}
+      {/* 1. Independent UI Language Switcher */}
       <div>
         <div className="mb-2 flex items-center gap-1.5">
           <Globe className="h-4 w-4 shrink-0 text-cik-cta" aria-hidden="true" />
@@ -501,11 +502,12 @@ export default function LanguagePickerBar({
         <div
           role="group"
           aria-label={copy.uiLangLabel}
-          className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4"
         >
           {ENABLED_LANGUAGES.map((langMeta) => {
             const code = langMeta.code as EnabledLanguageCode;
             const active = selection.uiLang === code;
+            const nativeLabel = getLanguageNativeLabel(langMeta);
             return (
               <button
                 key={`ui-${code}`}
@@ -516,15 +518,25 @@ export default function LanguagePickerBar({
                   event.stopPropagation();
                   handleSelectUiLang(code);
                 }}
-                className={`inline-flex min-h-10 items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-10 items-center justify-between gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                   active
                     ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-sm'
                     : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span aria-hidden="true">{getFlagEmojiForLang(code)}</span>
-                  <span className="truncate">{langMeta.nativeName}</span>
+                  <span className="shrink-0" aria-hidden="true">{getFlagEmojiForLang(code)}</span>
+                  <span
+                    dir={langMeta.dir}
+                    lang={langMeta.code}
+                    className={
+                      code === 'ar'
+                        ? 'font-arabic text-sm font-bold leading-snug'
+                        : 'whitespace-nowrap leading-snug'
+                    }
+                  >
+                    {nativeLabel}
+                  </span>
                 </span>
                 {active ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}
               </button>
@@ -543,7 +555,7 @@ export default function LanguagePickerBar({
             ) : null}
           </div>
           {targetMeta ? (
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-cik-butter px-2.5 py-1 text-[11px] font-bold text-cik-butter-text dark:border-amber-800">
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-cik-line bg-cik-butter px-2.5 py-1 text-[11px] font-bold text-cik-butter-text">
               <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{activeExamTags.slice(0, 3).join(' · ')}</span>
             </div>
@@ -553,12 +565,13 @@ export default function LanguagePickerBar({
         <div
           role="group"
           aria-label={copy.targetHeading}
-          className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4"
+          className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
         >
           {ENABLED_LANGUAGES.map((langMeta) => {
             const code = langMeta.code as EnabledLanguageCode;
             const active = selection.targetLang === code;
             const examHint = getSmartExamTagsForLang(code)[0] || '';
+            const nativeLabel = getLanguageNativeLabel(langMeta);
             return (
               <button
                 key={`target-${code}`}
@@ -569,27 +582,36 @@ export default function LanguagePickerBar({
                   event.stopPropagation();
                   handleSelectTargetLang(code);
                 }}
-                className={`flex min-h-12 items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors ${
+                className={`flex min-h-[60px] items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors ${
                   active
-                    ? 'border-cik-cta bg-indigo-50 text-cik-text ring-1 ring-cik-cta dark:bg-indigo-500/15'
+                    ? 'border-cik-cta bg-cik-cta/10 text-cik-text ring-1 ring-cik-cta'
                     : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
                 }`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-base leading-none" aria-hidden="true">
+                    <span className="shrink-0 text-base leading-none" aria-hidden="true">
                       {getFlagEmojiForLang(code)}
                     </span>
-                    <span className="truncate text-xs font-bold">{langMeta.nativeName}</span>
+                    <span
+                      dir={langMeta.dir}
+                      lang={langMeta.code}
+                      className={
+                        code === 'ar'
+                          ? 'font-arabic text-sm font-bold leading-snug'
+                          : 'text-[13px] font-bold leading-snug'
+                      }
+                    >
+                      {nativeLabel}
+                    </span>
                   </div>
-                  <div className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-cik-text-2">
-                    <span className="truncate">{langMeta.region}</span>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-cik-text-2">
                     {examHint ? (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="shrink-0 font-bold text-cik-cta">{examHint}</span>
-                      </>
+                      <span className="shrink-0 rounded-md bg-cik-cta/10 px-1.5 py-0.5 text-[10px] font-bold text-cik-cta">
+                        {examHint}
+                      </span>
                     ) : null}
+                    <span className="leading-tight">{langMeta.region}</span>
                   </div>
                 </div>
                 {active ? (
@@ -602,12 +624,16 @@ export default function LanguagePickerBar({
       </div>
 
       {/* 3. CEFR Level Selector + Exam Tag Filter */}
-      <div className="grid grid-cols-1 gap-4 border-t border-cik-line pt-4 sm:grid-cols-2">
+      <div className="space-y-4 border-t border-cik-line pt-4">
         <div>
           <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-cik-text-2">
             {copy.cefrLabel}
           </span>
-          <div role="group" aria-label={copy.cefrLabel} className="flex flex-wrap gap-1.5">
+          <div
+            role="group"
+            aria-label={copy.cefrLabel}
+            className="scrollbar-thin flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1"
+          >
             {CEFR_LEVELS.map((lvl) => {
               const active = selection.cefrLevel === lvl;
               return (
@@ -620,7 +646,7 @@ export default function LanguagePickerBar({
                     event.stopPropagation();
                     handleSelectCefr(lvl);
                   }}
-                  className={`min-h-9 rounded-xl border px-3 py-1 text-xs font-bold transition-colors ${
+                  className={`min-h-9 shrink-0 whitespace-nowrap rounded-xl border px-3 py-1 text-xs font-bold transition-colors ${
                     active
                       ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-sm'
                       : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'

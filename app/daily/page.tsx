@@ -46,34 +46,54 @@ async function resolvePageLang(queryLang?: string): Promise<EnabledLanguageCode>
   const fromQuery = normalizeEnabledLanguage(queryLang);
   if (fromQuery) return fromQuery;
 
-  const cookieStore = await cookies();
-  const fromCookie =
-    normalizeEnabledLanguage(cookieStore.get(UI_LANG_COOKIE_NAME)?.value) ??
-    normalizeEnabledLanguage(cookieStore.get(LANG_COOKIE_NAME)?.value);
-  if (fromCookie) return fromCookie;
+  try {
+    const cookieStore = await cookies();
+    const fromCookie =
+      normalizeEnabledLanguage(cookieStore.get(UI_LANG_COOKIE_NAME)?.value) ??
+      normalizeEnabledLanguage(cookieStore.get(LANG_COOKIE_NAME)?.value);
+    if (fromCookie) return fromCookie;
+  } catch {
+    // Ignore cookie read failures in edge/guest contexts
+  }
 
-  const headerStore = await headers();
-  const fromHeader =
-    normalizeEnabledLanguage(headerStore.get('x-scrolly-lang')) ??
-    normalizeEnabledLanguage(headerStore.get('x-detected-lang'));
-  return fromHeader ?? 'tr';
+  try {
+    const headerStore = await headers();
+    const fromHeader =
+      normalizeEnabledLanguage(headerStore.get('x-scrolly-lang')) ??
+      normalizeEnabledLanguage(headerStore.get('x-detected-lang'));
+    if (fromHeader) return fromHeader;
+  } catch {
+    // Ignore header read failures
+  }
+
+  return 'tr';
+}
+
+function isValidDailyTripleFact(fact: FactCard): boolean {
+  const trVal = fact.tr?.guessChallenge?.correctValue;
+  const enVal = fact.en?.guessChallenge?.correctValue;
+  return (
+    fact.tr?.guessChallenge?.type === 'slider' &&
+    fact.en?.guessChallenge?.type === 'slider' &&
+    typeof trVal === 'number' &&
+    Number.isFinite(trVal) &&
+    typeof enVal === 'number' &&
+    Number.isFinite(enVal)
+  );
 }
 
 async function selectTodayUtcTripleFacts(utcDate: string): Promise<FactCard[]> {
-  let pool = loadSeedFactsFromDisk().filter(
-    (fact) =>
-      fact.tr?.guessChallenge?.type === 'slider' &&
-      fact.en?.guessChallenge?.type === 'slider' &&
-      typeof fact.en.guessChallenge.correctValue === 'number'
-  );
+  let pool = loadSeedFactsFromDisk().filter(isValidDailyTripleFact);
   if (pool.length < 3) {
-    const allFacts = await getAllFactsServer();
-    pool = allFacts.filter(
-      (fact) =>
-        fact.tr?.guessChallenge?.type === 'slider' &&
-        fact.en?.guessChallenge?.type === 'slider' &&
-        typeof fact.en.guessChallenge.correctValue === 'number'
-    );
+    try {
+      const allFacts = await getAllFactsServer();
+      const serverPool = allFacts.filter(isValidDailyTripleFact);
+      if (serverPool.length >= pool.length) {
+        pool = serverPool;
+      }
+    } catch {
+      // Fallback safely to static seed pool for direct guest visits
+    }
   }
   if (pool.length <= 3) return pool;
 
@@ -101,7 +121,12 @@ interface DailyPageProps {
 }
 
 export default async function DailyPage({ searchParams }: DailyPageProps) {
-  const query = await searchParams;
+  let query: { lang?: string };
+  try {
+    query = (await searchParams) ?? {};
+  } catch {
+    query = {};
+  }
   const lang = await resolvePageLang(query?.lang);
   const utcToday = new Date().toISOString().slice(0, 10);
   const puzzleNumber = Math.max(1, dailyPuzzleNumber(utcToday));

@@ -1783,6 +1783,7 @@ function buildPrompts(existingTitlesEn, topEngaged, batchOptions = {}) {
   const systemPrompt = `You are the chief scientific & linguistic editor for Scrolly (scrolly.live).
 Generate strictly valid JSON matching the exact schema requested.
 Every fact MUST be verifiable and cite a REAL deep primary https:// URL (NEVER a root homepage).
+KRİTİK SPOILER KURALI: Hızlı Tahmin kartı başlığı (title_tr / title_en) ve 1 cümlelik özet ipucu kesinlikle answer_val sayısını (veya bunun bin/milyon çarpımını, noktalı/virgüllü biçimlerini) İÇEREMEZ; merak uyandıran soru veya etki odaklı başlık yaz. (Never leak answer_val or its scaled/formatted number in title_tr or title_en.)
 STRICT ANTI-CLICHÉ BAN LIST: neutron star teaspoon, Neptune/Uranus diamond rain, grey flamingos, octopus 3 hearts, Egyptian tomb honey, Eiffel Tower summer growth, banana berries/radioactivity, sharks older than trees.`;
 
   const vocabBlock =
@@ -1797,7 +1798,7 @@ Each vocabulary item MUST have:
     factsCount > 0
       ? `Create ${factsCount} bilingual (TR & EN) micro-fact card(s) for categories: ${targetCategories.join(', ')}.
 Avoid existing titles: ${recentTitlesSample.join(' | ') || 'none'}.
-Return "facts" array where each item has: slug, category, title_tr, title_en, summary_tr, summary_en, detail_tr, detail_en, question_tr, question_en, unit_tr, unit_en, min_val, max_val, answer_val, sketch_type, visual_query, visualIntentQueries: { emotionQuery, actionQuery, cinematicQuery }, quiz_tr, quiz_en, source_name, source_url (deep https:// URL).`
+Return "facts" array where each item has: slug, category, title_tr (MUST NOT contain answer_val number or its scaled/formatted equivalent — write a curiosity/impact headline), title_en (MUST NOT contain answer_val number), summary_tr, summary_en, detail_tr, detail_en, question_tr, question_en, unit_tr, unit_en, min_val, max_val, answer_val, sketch_type, visual_query, visualIntentQueries: { emotionQuery, actionQuery, cinematicQuery }, quiz_tr, quiz_en, source_name, source_url (deep https:// URL).`
       : `Include "facts": [].`;
 
   const userPrompt = `${factsBlock}${vocabBlock}`;

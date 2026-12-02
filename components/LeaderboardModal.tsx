@@ -32,6 +32,7 @@ import { getLeagueInfo } from '@/utils/userMemory';
 
 interface LeaderboardModalProps {
   open: boolean;
+  isVisible?: boolean;
   lang: Language;
   nickname: string;
   userXp: number;
@@ -47,8 +48,14 @@ interface LeaderboardModalProps {
 
 type ActiveLeaderboardSubTab = LeaderboardTab | 'friends';
 
+const LEADERBOARD_SWR_CACHE = new Map<
+  LeaderboardTab,
+  { entries: LeaderboardEntry[]; isLiveBackend: boolean; updatedAt: number }
+>();
+
 export default function LeaderboardModal({
   open,
+  isVisible,
   lang,
   nickname,
   userXp,
@@ -62,12 +69,14 @@ export default function LeaderboardModal({
   onClose,
 }: LeaderboardModalProps) {
   const isPage = presentation === 'page';
+  const activeVisible = isVisible ?? open;
   const t = translations[lang];
-  const [activeTab, setActiveTab] = useState<ActiveLeaderboardSubTab>(
-    initialLeagueCode ? 'friends' : 'weekly'
-  );
-  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
-  const [isLiveBackend, setIsLiveBackend] = useState(false);
+  const initialTab: ActiveLeaderboardSubTab = initialLeagueCode ? 'friends' : 'weekly';
+  const [activeTab, setActiveTab] = useState<ActiveLeaderboardSubTab>(initialTab);
+  const initialCached =
+    initialTab !== 'friends' ? LEADERBOARD_SWR_CACHE.get(initialTab) : undefined;
+  const [entries, setEntries] = useState<LeaderboardEntry[]>(initialCached?.entries ?? []);
+  const [isLiveBackend, setIsLiveBackend] = useState(initialCached?.isLiveBackend ?? false);
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [hasError, setHasError] = useState(false);
@@ -152,8 +161,14 @@ export default function LeaderboardModal({
           dailyBestScore,
           streakDays
         );
+        const live = Boolean(result.isLiveBackend ?? result.isLiveSupabase);
+        LEADERBOARD_SWR_CACHE.set(activeTab, {
+          entries: result.entries,
+          isLiveBackend: live,
+          updatedAt: Date.now(),
+        });
         setEntries(result.entries);
-        setIsLiveBackend(Boolean(result.isLiveBackend ?? result.isLiveSupabase));
+        setIsLiveBackend(live);
       } catch {
         setHasError(true);
       } finally {
@@ -165,15 +180,23 @@ export default function LeaderboardModal({
   );
 
   useEffect(() => {
-    if (!open || activeTab === 'friends') return;
-    void loadLeaderboard(false);
+    if (!open || !activeVisible || activeTab === 'friends') return;
+    const cached = LEADERBOARD_SWR_CACHE.get(activeTab);
+    if (cached && cached.entries.length > 0) {
+      setEntries(cached.entries);
+      setIsLiveBackend(cached.isLiveBackend);
+      setIsLoading(false);
+      void loadLeaderboard(true);
+    } else {
+      void loadLeaderboard(false);
+    }
     const unsub = subscribeLeaderboardRealtime(() => {
       void loadLeaderboard(true);
     });
     return () => unsub();
-  }, [open, activeTab, loadLeaderboard]);
+  }, [open, activeVisible, activeTab, loadLeaderboard]);
 
-  useEscapeClose(open && !isPage, onClose);
+  useEscapeClose(open && activeVisible && !isPage, onClose);
 
   const progressPct = useMemo(() => {
     if (!league.nextMinXp) return 100;
@@ -256,8 +279,8 @@ export default function LeaderboardModal({
     ? 'relative z-20 w-full flex-1 bg-cik-bg text-cik-text outline-none ring-0 focus:outline-none focus:ring-0'
     : 'fixed inset-0 z-modal flex h-full w-full items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm outline-none ring-0 focus:outline-none focus:ring-0';
   const panel = isPage
-    ? 'relative mx-auto w-full max-w-5xl space-y-6 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-24 outline-none ring-0 focus:outline-none focus:ring-0 sm:px-6 lg:px-10 lg:py-8 lg:pb-12'
-    : 'relative flex max-h-[86dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-cik-line bg-cik-bg-elevated p-5 pb-6 text-cik-text shadow-2xl outline-none ring-0 focus:outline-none focus:ring-0';
+    ? 'relative mx-auto w-full max-w-5xl space-y-6 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-28 outline-none ring-0 focus:outline-none focus:ring-0 sm:px-6 lg:px-10 lg:py-8 lg:pb-28'
+    : 'scrollbar-thin relative flex max-h-[86dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-cik-line bg-cik-bg-elevated p-5 pb-6 text-cik-text shadow-2xl outline-none ring-0 focus:outline-none focus:ring-0';
 
   const topThree = entries.slice(0, 3);
   const podiumOrder =
@@ -336,8 +359,15 @@ export default function LeaderboardModal({
                   onClick={() => {
                     if (tab.id === activeTab) return;
                     if (tab.id !== 'friends') {
-                      setEntries([]);
-                      setIsLoading(true);
+                      const cached = LEADERBOARD_SWR_CACHE.get(tab.id);
+                      if (cached && cached.entries.length > 0) {
+                        setEntries(cached.entries);
+                        setIsLiveBackend(cached.isLiveBackend);
+                        setIsLoading(false);
+                      } else {
+                        setEntries([]);
+                        setIsLoading(true);
+                      }
                     }
                     setHasError(false);
                     setActiveTab(tab.id);
@@ -439,8 +469,8 @@ export default function LeaderboardModal({
           data-testid="leaderboard-list"
           className={
             isPage
-              ? 'space-y-4'
-              : 'min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden px-1 pb-4'
+              ? 'space-y-4 pb-24'
+              : 'scrollbar-thin min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden px-1 pb-24'
           }
         >
           {isLoading ? (
@@ -489,7 +519,10 @@ export default function LeaderboardModal({
                         <span className="mt-1.5 text-2xl" aria-hidden="true">
                           {pRow.avatar}
                         </span>
-                        <p className="mt-1 w-full truncate text-xs font-bold text-cik-text sm:text-sm">
+                        <p
+                          className="mt-1 line-clamp-2 w-full break-words text-xs font-bold leading-tight text-cik-text sm:text-sm"
+                          title={pRow.name}
+                        >
                           {pRow.name}
                         </p>
                         <p className="tabular-nums mt-1 text-xs font-extrabold text-cik-cta">
@@ -503,7 +536,7 @@ export default function LeaderboardModal({
 
               {/* Full Spacious Ranking Table */}
               <div className="overflow-hidden rounded-2xl border border-cik-line bg-cik-surface shadow-sm">
-                <div className="hidden grid-cols-[64px_minmax(0,1fr)_140px_84px_120px] items-center gap-3 border-b border-cik-line bg-cik-surface-2 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-cik-text-2 md:grid">
+                <div className="hidden grid-cols-[56px_minmax(220px,1fr)_120px_76px_112px] items-center gap-3 border-b border-cik-line bg-cik-surface-2 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-cik-text-2 md:grid">
                   <span>{lang === 'tr' ? 'Sıra' : 'Rank'}</span>
                   <span>{lang === 'tr' ? 'Oyuncu' : 'Player'}</span>
                   <span>{lang === 'tr' ? 'Durum' : 'Zone'}</span>
@@ -516,7 +549,7 @@ export default function LeaderboardModal({
                     const showPromotionCutoff = prevRow?.zone === 'promotion' && row.zone !== 'promotion';
                     const showRelegationCutoff = row.zone === 'relegation' && prevRow?.zone !== 'relegation';
                     const rowHighlight = row.isUser
-                      ? 'bg-indigo-50/70 dark:bg-indigo-500/15'
+                      ? 'bg-cik-cta/10'
                       : 'hover:bg-cik-surface-2/60';
                     const zonePill =
                       row.zone === 'promotion'
@@ -552,7 +585,7 @@ export default function LeaderboardModal({
                         <div
                           ref={row.isUser ? userRowRef : undefined}
                           data-zone={row.zone}
-                          className={`flex items-center justify-between gap-3 px-4 py-3 transition-colors md:grid md:grid-cols-[64px_minmax(0,1fr)_140px_84px_120px] ${rowHighlight}`}
+                          className={`flex items-center justify-between gap-3 px-4 py-3 transition-colors md:grid md:grid-cols-[56px_minmax(220px,1fr)_120px_76px_112px] ${rowHighlight}`}
                         >
                           <div className="flex items-center gap-2">
                             <span
@@ -586,7 +619,7 @@ export default function LeaderboardModal({
                             <span className="shrink-0 text-base" aria-hidden="true">
                               {row.avatar}
                             </span>
-                            <span className="truncate text-sm font-bold text-cik-text" title={row.name}>
+                            <span className="break-words text-sm font-bold leading-snug text-cik-text" title={row.name}>
                               {row.name}
                             </span>
                             {row.isUser ? (

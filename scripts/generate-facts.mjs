@@ -4,6 +4,10 @@
  * Usage (Heroku Scheduler — Every hour):
  *   npm run generate-facts
  *
+ * Prompt contract (enforced inside scripts/generateFacts.mjs):
+ *   - Mandatory anti-spoiler rule: Hızlı Tahmin kartı başlığı (title_tr / title_en)
+ *     kesinlikle answer_val sayısını içeremez; merak uyandıran soru veya etki odaklı yazılır.
+ *
  * Designed for 384MB dynos & < 90s execution via micro-batches:
  *   - HOURLY_FACTS_LIMIT (default 1, max 4)
  *   - HOURLY_VOCAB_LIMIT (default 2, max 5)

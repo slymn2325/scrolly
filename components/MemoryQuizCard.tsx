@@ -25,14 +25,16 @@ import {
 } from '@/i18n/translations';
 import type { VocabPartOfSpeech, VocabularyCard } from '@/types/vocabulary';
 import type { ChallengeQuestionSnapshot } from '@/types/challenge';
-import type { FactCard } from '@/types/fact';
+import type { FactCard, GuessChallenge } from '@/types/fact';
 import { Button } from '@/components/cikartma';
+import SpoilerRevealText from '@/components/SpoilerRevealText';
 import { motionSpring } from '@/lib/motion';
 import { trackEvent } from '@/lib/telemetry';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 import { prepareQuizOptions, type QuizQuestionItem } from '@/utils/recommendation';
 import { pickSeededFacts } from '@/utils/seededRandom';
+import { extractNumericHintsFromText, type SpoilerTarget } from '@/utils/spoilerMask';
 import { buildStructuredDetailHighlights } from '@/utils/topicMotif';
 import { useEscapeClose } from '@/utils/useEscapeClose';
 import { speakVocabularyText } from '@/utils/vocabNotebook';
@@ -81,6 +83,7 @@ interface EffectiveQuizLocalized {
   deepDiveDetail?: string;
   sourceHint?: string;
   sourceName?: string;
+  guessChallenge?: GuessChallenge;
   quiz: {
     question: string;
     options: [string, string, string];
@@ -146,6 +149,7 @@ function factToEffectiveQuizEntry(
       deepDiveDetail: fact.tr.deepDiveDetail,
       sourceHint: fact.tr.sourceHint,
       sourceName: fact.tr.sourceName,
+      guessChallenge: fact.tr.guessChallenge,
       quiz: fact.tr.quiz,
     },
     en: {
@@ -155,6 +159,7 @@ function factToEffectiveQuizEntry(
       deepDiveDetail: fact.en.deepDiveDetail,
       sourceHint: fact.en.sourceHint,
       sourceName: fact.en.sourceName,
+      guessChallenge: fact.en.guessChallenge,
       quiz: fact.en.quiz,
     },
   };
@@ -389,6 +394,28 @@ export default function MemoryQuizCard({
     }
     return prepareQuizOptions(localized.quiz, `${currentEntry.id}-${lang}`);
   }, [localized, currentEntry, lang]);
+
+  const quizSpoilerTarget = useMemo<SpoilerTarget | null>(() => {
+    if (!localized) return null;
+    const optionHints = extractNumericHintsFromText(
+      prepared.options[prepared.correctIndex] ?? ''
+    );
+    const ch = localized.guessChallenge;
+    if (ch && typeof ch.correctValue === 'number' && Number.isFinite(ch.correctValue)) {
+      return {
+        correctValue: ch.correctValue,
+        unit: ch.unit,
+        extraValues: optionHints,
+      };
+    }
+    if (optionHints.length > 0) {
+      return {
+        correctValue: optionHints[0],
+        extraValues: optionHints.slice(1),
+      };
+    }
+    return null;
+  }, [localized, prepared]);
 
   const highlights = useMemo(() => {
     if (!localized) return null;
@@ -848,7 +875,12 @@ export default function MemoryQuizCard({
           </p>
         ) : (
           <p data-testid="quiz-anchor-title" className="cik-subhead mt-2 text-cik-text-2">
-            {localized.title}
+            <SpoilerRevealText
+              text={localized.title}
+              target={quizSpoilerTarget}
+              revealed={hasAnswered}
+              badgeLabel={lang === 'tr' ? 'Gizli cevap' : 'Hidden answer'}
+            />
           </p>
         )}
         <h2 data-testid="quiz-question-text" className="cik-title-3 mt-2 text-cik-text">

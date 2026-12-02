@@ -109,6 +109,18 @@ function matchCase(source: string, template: string): string {
   return source;
 }
 
+function isCalendarYearUnit(value: number, rawUnit?: string): boolean {
+  if (!rawUnit || !Number.isFinite(value)) return false;
+  const lower = rawUnit.trim().toLocaleLowerCase('tr-TR');
+  if (!lower) return false;
+  if (lower === 'yılı' || lower === 'yili') return true;
+  if (lower === 'yıl' || lower === 'yil' || lower === 'year' || lower === 'years') {
+    const rounded = Math.round(value);
+    return Number.isInteger(value) && rounded >= 1000 && rounded <= 2150;
+  }
+  return false;
+}
+
 function normalizeTurkishUnit(rawUnit: string): string {
   const trimmed = rawUnit.trim();
   if (!trimmed) return '';
@@ -141,6 +153,10 @@ export function formatUnit(
   const numStr = formatNumericDisplay(value);
   const trimmedSingular = singular.trim();
   if (!trimmedSingular) return numStr;
+
+  if (isCalendarYearUnit(value, trimmedSingular)) {
+    return String(Math.round(value));
+  }
 
   if (lang === 'tr') {
     const unit = normalizeTurkishUnit(trimmedSingular);
@@ -186,6 +202,9 @@ export function formatValueWithUnit(
   if (!unit || !unit.trim()) return numStr;
 
   const trimmed = unit.trim();
+  if (isCalendarYearUnit(value, trimmed)) {
+    return String(Math.round(value));
+  }
   if (lang === 'tr') {
     return formatUnit(value, trimmed, trimmed, 'tr');
   }

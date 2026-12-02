@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
 import GuessBellCurve from '@/components/GuessBellCurve';
+import SpoilerRevealText from '@/components/SpoilerRevealText';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { formatValueWithUnit } from '@/lib/formatUnit';
 import {
@@ -32,7 +33,6 @@ import type { FactCard, LocalizedContent } from '@/types/fact';
 import {
   buildFactHref,
   getFactPrimarySlug,
-  maskFactAnswerSpoiler,
 } from '@/utils/factsData';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
 import { loadUserMemory, recordCategoryGuessAccuracy, addUserXp } from '@/utils/userMemory';
@@ -596,7 +596,31 @@ export default function DailyTripleGame({
   }, [initialDate, facts.length]);
 
   if (!activeFact || !activeContent || !activeChallenge) {
-    return null;
+    const backHref = langCode === 'en' ? '/en' : '/';
+    return (
+      <div
+        data-theme={sidebarMem.darkMode ? 'dark' : 'light'}
+        className="flex min-h-[100dvh] w-full items-center justify-center bg-cik-bg px-4 py-12 text-cik-text"
+      >
+        <div
+          data-testid="daily-triple-fallback"
+          className="w-full max-w-md rounded-2xl border border-cik-line bg-cik-surface p-6 text-center shadow-sm"
+        >
+          <p className="cik-title-3 text-cik-text">{copy.title}</p>
+          <p className="cik-callout mt-2 text-cik-text-2">
+            {langCode === 'en'
+              ? 'Today’s Daily Triple challenges are refreshing. Explore the discovery feed meanwhile!'
+              : 'Günün 3’lü tahmini hazırlanıyor. Bu sırada Keşfet akışındaki kartları inceleyebilirsin.'}
+          </p>
+          <Link
+            href={backHref}
+            className="cik-headline mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-cik-cta px-5 text-cik-on-cta shadow-sm hover:bg-cik-cta-pressed"
+          >
+            {copy.backToFeed}
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   const handleLockCurrent = () => {
@@ -753,12 +777,14 @@ export default function DailyTripleGame({
   const liveFormatted = formatValueWithUnit(sliderValue, activeChallenge.unit, unitLang);
   const minFormatted = formatValueWithUnit(minVal, activeChallenge.unit, unitLang);
   const maxFormatted = formatValueWithUnit(maxVal, activeChallenge.unit, unitLang);
-  const maskedFactText = maskFactAnswerSpoiler(
-    activeContent.factText,
-    activeChallenge,
-    Boolean(currentLocked),
-    unitLang
-  );
+  const spoilerTarget =
+    typeof activeChallenge.correctValue === 'number' && Number.isFinite(activeChallenge.correctValue)
+      ? { correctValue: activeChallenge.correctValue, unit: activeChallenge.unit }
+      : activeChallenge.type === 'binary' &&
+          typeof activeChallenge.correctOptionIndex === 'number' &&
+          Array.isArray(activeChallenge.options)
+        ? { binaryOption: activeChallenge.options[activeChallenge.correctOptionIndex] ?? null }
+        : null;
 
   const feedHref = langCode === 'en' ? '/en' : '/';
   const whatsappUrl = shareText ? `https://wa.me/?text=${encodeURIComponent(shareText)}` : '#';
@@ -917,8 +943,22 @@ export default function DailyTripleGame({
                 </span>
               </div>
 
-              <h2 className="cik-title-2 mt-3 text-cik-text">{activeContent.title}</h2>
-              <p className="cik-body mt-2 text-cik-text-2">{maskedFactText}</p>
+              <h2 className="cik-title-2 mt-3 text-cik-text">
+                <SpoilerRevealText
+                  text={activeContent.title}
+                  target={spoilerTarget}
+                  revealed={Boolean(currentLocked)}
+                  badgeLabel={langCode === 'en' ? 'Hidden answer' : 'Gizli cevap'}
+                />
+              </h2>
+              <p className="cik-body mt-2 text-cik-text-2">
+                <SpoilerRevealText
+                  text={activeContent.factText}
+                  target={spoilerTarget}
+                  revealed={Boolean(currentLocked)}
+                  badgeLabel={langCode === 'en' ? 'Hidden answer' : 'Gizli cevap'}
+                />
+              </p>
 
               <div className="mt-5 rounded-2xl border border-cik-line bg-cik-surface-2 p-5">
                 <p className="cik-callout font-semibold text-cik-text">{activeChallenge.prompt}</p>

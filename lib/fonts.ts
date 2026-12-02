@@ -1,4 +1,4 @@
-import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
+import { Inter, Noto_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
 
 export const fontDisplay = Plus_Jakarta_Sans({
   subsets: ['latin', 'latin-ext'],
@@ -20,4 +20,13 @@ export const fontText = Inter({
   preload: true,
 });
 
-export const fontVariableClassName = `${fontDisplay.variable} ${fontText.variable}`;
+export const fontArabic = Noto_Sans_Arabic({
+  subsets: ['arabic'],
+  weight: ['400', '500', '700'],
+  display: 'swap',
+  variable: '--font-arabic-face',
+  fallback: ['Tahoma', 'Arial', 'sans-serif'],
+  preload: false,
+});
+
+export const fontVariableClassName = `${fontDisplay.variable} ${fontText.variable} ${fontArabic.variable}`;

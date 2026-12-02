@@ -29,7 +29,6 @@ import { trackEvent, fetchCardMediaFromApi } from '@/lib/telemetry';
 import type { CategoryId, FactCard, LocalizedContent } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
 import { cryptoRandomInt } from '@/utils/cryptoRandom';
-import { maskFactAnswerSpoiler } from '@/utils/factsData';
 import { motionSpring } from '@/lib/motion';
 import { vibrateTap } from '@/utils/haptics';
 import { isFactLiked, toggleLikedFact } from '@/utils/likedFacts';
@@ -37,6 +36,9 @@ import { safeExternalHref } from '@/utils/phoneticDisplay';
 import { markFactSeenInStorage } from '@/utils/seenFacts';
 import { recordSrsReviewAndSync } from '@/utils/srsQueue';
 import { resolveFallbackVisualQuery } from '@/utils/topicMotif';
+import { motionVideoUrl, staticPosterUrl } from '@/utils/cardMediaUrl';
+import SpoilerRevealText from '@/components/SpoilerRevealText';
+import type { SpoilerTarget } from '@/utils/spoilerMask';
 
 type CardAction = 'like' | 'save' | 'detail' | 'flip' | 'duel' | 'share';
 type CardOverlay = 'source';
@@ -66,6 +68,95 @@ function providerLabelFromUrls(urls: Array<string | null | undefined>): string |
 
 const CLIENT_GIF_CACHE = new Map<string, string | null>();
 const CLIENT_MEDIA_META = new Map<string, { mediaType: string | null; mediaSource: string | null; posterUrl: string | null }>();
+const PRELOADED_MEDIA_URLS = new Set<string>();
+const INFLIGHT_MEDIA_PREFETCH = new Set<string>();
+
+function triggerMediaUrlPreload(
+  rawUrl: string | null | undefined,
+  mediaType?: string | null,
+  posterUrl?: string | null
+): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const poster = staticPosterUrl(rawUrl, posterUrl);
+  const video = motionVideoUrl(rawUrl, mediaType);
+
+  if (poster && !PRELOADED_MEDIA_URLS.has(poster)) {
+    PRELOADED_MEDIA_URLS.add(poster);
+    const img = new window.Image();
+    img.decoding = 'async';
+    img.src = poster;
+  }
+
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (video && !connection?.saveData && !PRELOADED_MEDIA_URLS.has(video)) {
+    PRELOADED_MEDIA_URLS.add(video);
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'video';
+    link.href = video;
+    document.head.appendChild(link);
+
+    const probeVideo = document.createElement('video');
+    probeVideo.preload = 'metadata';
+    probeVideo.muted = true;
+    probeVideo.playsInline = true;
+    probeVideo.src = video;
+  }
+}
+
+export function preloadFactCardMedia(fact: FactCard): void {
+  if (typeof window === 'undefined' || !fact) return;
+  if (fact.gifUrl) {
+    CLIENT_GIF_CACHE.set(fact.id, fact.gifUrl);
+    triggerMediaUrlPreload(fact.gifUrl, fact.mediaType, fact.posterUrl);
+    return;
+  }
+  if (CLIENT_GIF_CACHE.has(fact.id)) {
+    const cachedUrl = CLIENT_GIF_CACHE.get(fact.id) ?? null;
+    const meta = CLIENT_MEDIA_META.get(fact.id);
+    triggerMediaUrlPreload(cachedUrl, meta?.mediaType ?? fact.mediaType, meta?.posterUrl ?? fact.posterUrl);
+    return;
+  }
+  if (fact.posterUrl) {
+    triggerMediaUrlPreload(null, fact.mediaType, fact.posterUrl);
+  }
+  const query =
+    fact.visualQuery?.trim() ||
+    resolveFallbackVisualQuery({
+      category: fact.category,
+      title: fact.en?.title || fact.tr?.title || '',
+      factText: fact.en?.factText || fact.tr?.factText || '',
+      tag: fact.en?.tag || fact.tr?.tag,
+    });
+  if (!query || INFLIGHT_MEDIA_PREFETCH.has(fact.id)) return;
+  const factSlug = fact.slug || fact.en?.slug || fact.tr?.slug || fact.id;
+  INFLIGHT_MEDIA_PREFETCH.add(fact.id);
+  void fetchCardMediaFromApi(query, factSlug, false)
+    .then((media) => {
+      INFLIGHT_MEDIA_PREFETCH.delete(fact.id);
+      const url = media?.url || null;
+      CLIENT_GIF_CACHE.set(fact.id, url);
+      const meta = {
+        mediaType: media?.mediaType || null,
+        mediaSource: media?.mediaSource || null,
+        posterUrl: media?.posterUrl || null,
+      };
+      CLIENT_MEDIA_META.set(fact.id, meta);
+      triggerMediaUrlPreload(url, meta.mediaType, meta.posterUrl);
+    })
+    .catch(() => {
+      INFLIGHT_MEDIA_PREFETCH.delete(fact.id);
+    });
+}
+
+export function preloadVocabCardMedia(card: VocabularyCard): void {
+  if (typeof window === 'undefined' || !card) return;
+  const mediaUrl = card.mediaMp4Url || card.gifUrl || null;
+  const poster = card.mediaPosterUrl || card.posterUrl || null;
+  if (mediaUrl || poster) {
+    triggerMediaUrlPreload(mediaUrl, card.mediaType, poster);
+  }
+}
 
 function isImageCachedInBrowser(url: string | null): boolean {
   if (!url || typeof window === 'undefined') return false;
@@ -219,16 +310,21 @@ export default function TikTokFactSlide({
   const catMeta = getCategoryMeta(fact.category);
   const factSlug = fact.slug || fact.en.slug || fact.tr.slug || fact.id;
   const isSpoilerRevealed = isGuessLocked || localGuessLocked || isFlipped;
-  const maskedFactText = useMemo(
-    () =>
-      maskFactAnswerSpoiler(
-        localized.factText,
-        localized.guessChallenge,
-        isSpoilerRevealed,
-        lang
-      ),
-    [localized.factText, localized.guessChallenge, isSpoilerRevealed, lang]
-  );
+  const spoilerTarget = useMemo<SpoilerTarget | null>(() => {
+    const ch = localized.guessChallenge;
+    if (!ch) return null;
+    if (typeof ch.correctValue === 'number' && Number.isFinite(ch.correctValue)) {
+      return { correctValue: ch.correctValue, unit: ch.unit };
+    }
+    if (
+      ch.type === 'binary' &&
+      typeof ch.correctOptionIndex === 'number' &&
+      Array.isArray(ch.options)
+    ) {
+      return { binaryOption: ch.options[ch.correctOptionIndex] ?? null };
+    }
+    return null;
+  }, [localized.guessChallenge]);
   const topicText = useMemo(
     () => [localized.title, localized.factText, localized.tag, fact.sketchType].filter(Boolean).join(' '),
     [localized.title, localized.factText, localized.tag, fact.sketchType]
@@ -738,7 +834,7 @@ export default function TikTokFactSlide({
       className="relative flex h-full min-h-full w-full shrink-0 flex-col overflow-hidden select-none bg-cik-bg text-cik-text"
     >
       <div className="perspective-1000 relative mx-auto flex h-full w-full flex-col overflow-hidden bg-cik-bg">
-        <div className="pointer-events-none absolute inset-0 top-0 overflow-hidden rounded-none bg-cik-pink lg:rounded-t-[28px]">
+        <div className="pointer-events-none absolute inset-0 top-0 overflow-hidden rounded-none bg-cik-cta/10 lg:rounded-t-2xl">
           <CategoryMotionArt
             variant="hero"
             factId={fact.id}
@@ -794,7 +890,7 @@ export default function TikTokFactSlide({
                 : 'pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-4'
             } ${
               isExpanded
-                ? 'max-h-[calc(100dvh-76px)] overflow-y-auto overscroll-y-contain lg:max-h-[calc(100%-74px)]'
+                ? 'h-auto max-h-[75%] overflow-y-auto overscroll-y-contain scrollbar-thin'
                 : 'cursor-pointer overflow-hidden'
             }`}
           >
@@ -830,7 +926,7 @@ export default function TikTokFactSlide({
                 onPointerDown={(e) => e.stopPropagation()}
                 onTouchStart={(e) => e.stopPropagation()}
                 aria-label={lang === 'tr' ? 'Kaynak' : 'Source'}
-                className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface px-2.5 py-0.5 text-[11px] font-medium leading-tight text-cik-text-2 hover:bg-cik-pink hover:text-cik-cta"
+                className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface px-2.5 py-0.5 text-[11px] font-medium leading-tight text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-cta"
               >
                 <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>{t.sourceLabel}</span>
@@ -871,7 +967,12 @@ export default function TikTokFactSlide({
                 dir={uiDir}
                 className="cik-title-2 cursor-pointer text-cik-text"
               >
-                {localized.title}
+                <SpoilerRevealText
+                  text={localized.title}
+                  target={spoilerTarget}
+                  revealed={isSpoilerRevealed}
+                  badgeLabel={lang === 'tr' ? 'Gizli cevap' : 'Hidden answer'}
+                />
               </h2>
             </button>
 
@@ -928,20 +1029,28 @@ export default function TikTokFactSlide({
                         isExpanded ? 'line-clamp-none' : 'line-clamp-2'
                       }`}
                     >
-                      {vocabPool && vocabPool.length > 0 ? (
-                        <ClilHighlightText
-                          text={maskedFactText}
-                          vocabPool={vocabPool}
-                          uiLang={effectiveUiLang}
-                          enableInternalDrawer={false}
-                          onSelectWord={(card) => {
-                            onButtonPop();
-                            setClilCard(card);
-                          }}
-                        />
-                      ) : (
-                        maskedFactText
-                      )}
+                      <SpoilerRevealText
+                        text={localized.factText}
+                        target={spoilerTarget}
+                        revealed={isSpoilerRevealed}
+                        badgeLabel={lang === 'tr' ? 'Gizli cevap' : 'Hidden answer'}
+                        renderPlain={
+                          vocabPool && vocabPool.length > 0
+                            ? (plain) => (
+                                <ClilHighlightText
+                                  text={plain}
+                                  vocabPool={vocabPool}
+                                  uiLang={effectiveUiLang}
+                                  enableInternalDrawer={false}
+                                  onSelectWord={(card) => {
+                                    onButtonPop();
+                                    setClilCard(card);
+                                  }}
+                                />
+                              )
+                            : undefined
+                        }
+                      />
                     </p>
                     <span
                       data-testid="fact-collapse-hint"

@@ -340,7 +340,7 @@ export const translations = {
     guessFlipCta: 'Nedenini Gör (3B Çevir) →',
     // Topic Radar & Diploma Download
     constellationTitle: 'Konu Keşif & İsabet Radarı',
-    constellationSubtitle: 'DataMB yüzdelik analizi • Bir eksene veya sütuna dokun',
+    constellationSubtitle: 'Kategorilere göre keşif ve tahmin isabet dağılımın • Bir eksene veya sütuna dokun',
     constellationExploreCategoryBtn: 'Bu Konudaki Akışa Git →',
     constellationSeenLabel: 'Keşif',
     constellationLikedLabel: 'Beğeni',
@@ -635,7 +635,7 @@ export const translations = {
     guessFlipCta: 'See Why (3D Flip) →',
     // Topic Radar & Diploma Download
     constellationTitle: 'Topic Discovery & Accuracy Radar',
-    constellationSubtitle: 'DataMB percentile breakdown • Tap any axis or column',
+    constellationSubtitle: 'Your discovery and guess accuracy breakdown across categories • Tap any axis or column',
     constellationExploreCategoryBtn: 'Explore This Topic Stream →',
     constellationSeenLabel: 'Read',
     constellationLikedLabel: 'Liked',

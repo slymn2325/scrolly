@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { CalendarCheck, Check, ChevronDown, Globe } from 'lucide-react';
+import { CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Globe } from 'lucide-react';
 import CategoryIcon from '@/components/CategoryIcon';
 import { getFlagEmojiForLang } from '@/components/LanguagePickerBar';
 import NotificationsBell from '@/components/NotificationsBell';
@@ -19,6 +19,8 @@ import { getLanguageMeta, type EnabledLanguageCode } from '@/lib/languages';
 
 const VOCAB_LEVEL_OPTIONS: ReadonlyArray<{ id: VocabLevelFilter; labelTr: string; labelEn: string }> = [
   { id: 'all', labelTr: 'Tümü', labelEn: 'All' },
+  { id: 'A1', labelTr: 'A1', labelEn: 'A1' },
+  { id: 'A2', labelTr: 'A2', labelEn: 'A2' },
   { id: 'B1', labelTr: 'B1', labelEn: 'B1' },
   { id: 'B2', labelTr: 'B2', labelEn: 'B2' },
   { id: 'C1', labelTr: 'C1', labelEn: 'C1' },
@@ -33,6 +35,7 @@ interface ExploreTopHeaderProps {
   activeCategory: CategoryFilter;
   activeSuperGroup: CategorySuperGroupId;
   vocabLevelFilter: VocabLevelFilter;
+  langModalOpen?: boolean;
   onSelectCategory: (cat: CategoryFilter) => void;
   onSelectSuperGroup: (group: CategorySuperGroupId) => void;
   onSelectVocabLevel: (lvl: VocabLevelFilter) => void;
@@ -48,6 +51,7 @@ export default function ExploreTopHeader({
   activeCategory,
   activeSuperGroup,
   vocabLevelFilter,
+  langModalOpen = false,
   onSelectCategory,
   onSelectSuperGroup,
   onSelectVocabLevel,
@@ -58,6 +62,49 @@ export default function ExploreTopHeader({
   const [drawerGroup, setDrawerGroup] = useState<CategorySuperGroupId>(activeSuperGroup);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const navScrollRef = useRef<HTMLElement>(null);
+  const [chipOverflow, setChipOverflow] = useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: false,
+  });
+
+  const syncChipOverflow = useCallback(() => {
+    const el = navScrollRef.current;
+    if (!el) {
+      setChipOverflow({ left: false, right: false });
+      return;
+    }
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const left = el.scrollLeft > 4;
+    const right = maxScroll > 4 && el.scrollLeft < maxScroll - 4;
+    setChipOverflow((prev) =>
+      prev.left === left && prev.right === right ? prev : { left, right }
+    );
+  }, []);
+
+  useEffect(() => {
+    syncChipOverflow();
+    const el = navScrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(syncChipOverflow);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [syncChipOverflow, activeCategory, uiLang, activeSuperGroup, vocabLevelFilter]);
+
+  const scrollChipStrip = (direction: -1 | 1) => {
+    const el = navScrollRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * 180, behavior: 'smooth' });
+  };
+
+  const chipMaskClass =
+    chipOverflow.left && chipOverflow.right
+      ? 'mask-fade-x-both'
+      : chipOverflow.right
+        ? 'mask-fade-x'
+        : chipOverflow.left
+          ? 'mask-fade-x-left'
+          : '';
 
   useEffect(() => {
     setDrawerGroup(activeSuperGroup);
@@ -101,11 +148,11 @@ export default function ExploreTopHeader({
   return (
     <header
       data-testid="explore-top-header"
-      className="relative z-30 hidden h-14 w-full shrink-0 items-center justify-between gap-3 border-b border-cik-line bg-cik-surface/95 px-6 backdrop-blur-md lg:flex"
+      className="relative z-40 hidden h-14 w-full shrink-0 items-center justify-between gap-3 border-b border-cik-line bg-cik-surface/95 px-6 backdrop-blur-md lg:flex"
     >
       {/* Left: Category Dropdown + Super-Group / Vocab Level Pills */}
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        <div ref={menuRef} className="relative shrink-0">
+        <div ref={menuRef} className="relative z-50 shrink-0">
           <button
             ref={triggerRef}
             type="button"
@@ -116,7 +163,7 @@ export default function ExploreTopHeader({
               onButtonPop();
               setDrawerOpen((prev) => !prev);
             }}
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-3 text-xs font-semibold text-cik-text transition-colors hover:border-indigo-300 dark:hover:border-indigo-500/40"
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-3 text-xs font-semibold text-cik-text transition-colors hover:border-cik-cta/50"
           >
             <CategoryIcon id={activeCategory} size={15} />
             <span className="max-w-[160px] truncate">{categoryLabel}</span>
@@ -135,7 +182,7 @@ export default function ExploreTopHeader({
               role="menu"
               aria-label={uiLang === 'tr' ? 'Konu Seç' : 'Choose Topic'}
               data-testid="desktop-category-drawer"
-              className="absolute left-0 top-full z-[90] mt-2 max-h-[70vh] w-80 overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-2.5 shadow-2xl"
+              className="scrollbar-thin absolute left-0 top-full z-50 mt-2 max-h-[70vh] w-80 overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-2.5 shadow-2xl"
             >
               <div
                 role="tablist"
@@ -210,66 +257,97 @@ export default function ExploreTopHeader({
 
         <div className="h-5 w-px shrink-0 bg-cik-line" aria-hidden="true" />
 
-        {activeCategory === 'vocabulary' ? (
-          <nav
-            aria-label={uiLang === 'tr' ? 'Kelime seviye filtresi' : 'Vocabulary level filter'}
-            className="no-scrollbar flex min-w-0 items-center gap-1.5 overflow-x-auto"
-          >
-            {VOCAB_LEVEL_OPTIONS.map((opt) => {
-              const active = vocabLevelFilter === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => {
-                    onButtonPop();
-                    onSelectVocabLevel(opt.id);
-                  }}
-                  className={`h-8 shrink-0 rounded-xl border px-3 text-xs font-semibold transition-colors ${
-                    active
-                      ? 'border-cik-cta bg-cik-cta text-cik-on-cta'
-                      : 'border-cik-line bg-cik-surface-2 text-cik-text-2 hover:text-cik-text'
-                  }`}
-                >
-                  {uiLang === 'tr' ? opt.labelTr : opt.labelEn}
-                </button>
-              );
-            })}
-          </nav>
-        ) : (
-          <nav
-            dir={uiDir}
-            aria-label={uiLang === 'tr' ? 'Kategori grupları' : 'Category super groups'}
-            className="no-scrollbar flex min-w-0 items-center gap-1.5 overflow-x-auto"
-          >
-            {SUPER_GROUPS.map((group) => {
-              const selected = activeSuperGroup === group.id;
-              return (
-                <button
-                  key={group.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => {
-                    onButtonPop();
-                    onSelectSuperGroup(group.id);
-                    if (activeCategory !== 'all') {
-                      onSelectCategory('all');
-                    }
-                  }}
-                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-semibold transition-colors ${
-                    selected
-                      ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-sm'
-                      : 'border-cik-line bg-cik-surface text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-text'
-                  }`}
-                >
-                  <span aria-hidden="true">{group.emoji}</span>
-                  <span>{group.label[uiLang] ?? group.label[lang]}</span>
-                </button>
-              );
-            })}
-          </nav>
-        )}
+        <div className="flex min-w-0 flex-1 items-center gap-1">
+          {chipOverflow.left ? (
+            <button
+              type="button"
+              data-testid="header-chips-scroll-left"
+              aria-label={uiLang === 'tr' ? 'Sola kaydır' : 'Scroll left'}
+              onClick={() => scrollChipStrip(-1)}
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cik-line bg-cik-surface text-cik-text-2 transition-colors hover:bg-cik-surface-2 hover:text-cik-text"
+            >
+              <ChevronLeft size={14} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          ) : null}
+
+          {activeCategory === 'vocabulary' ? (
+            <nav
+              ref={navScrollRef}
+              onScroll={syncChipOverflow}
+              aria-label={uiLang === 'tr' ? 'Kelime seviye filtresi' : 'Vocabulary level filter'}
+              className={`no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto scroll-smooth ${chipMaskClass}`.trim()}
+            >
+              {VOCAB_LEVEL_OPTIONS.map((opt) => {
+                const active = vocabLevelFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    data-testid={`desktop-vocab-level-${opt.id}`}
+                    onClick={() => {
+                      onButtonPop();
+                      onSelectVocabLevel(opt.id);
+                    }}
+                    className={`h-8 shrink-0 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-sm'
+                        : 'border-cik-line bg-cik-surface text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-text'
+                    }`}
+                  >
+                    {uiLang === 'tr' ? opt.labelTr : opt.labelEn}
+                  </button>
+                );
+              })}
+            </nav>
+          ) : (
+            <nav
+              ref={navScrollRef}
+              onScroll={syncChipOverflow}
+              dir={uiDir}
+              aria-label={uiLang === 'tr' ? 'Kategori grupları' : 'Category super groups'}
+              className={`no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto scroll-smooth ${chipMaskClass}`.trim()}
+            >
+              {SUPER_GROUPS.map((group) => {
+                const selected = activeSuperGroup === group.id;
+                return (
+                  <button
+                    key={group.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      onButtonPop();
+                      onSelectSuperGroup(group.id);
+                      if (activeCategory !== 'all') {
+                        onSelectCategory('all');
+                      }
+                    }}
+                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                      selected
+                        ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-sm'
+                        : 'border-cik-line bg-cik-surface text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-text'
+                    }`}
+                  >
+                    <span aria-hidden="true">{group.emoji}</span>
+                    <span>{group.label[uiLang] ?? group.label[lang]}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
+
+          {chipOverflow.right ? (
+            <button
+              type="button"
+              data-testid="header-chips-scroll-right"
+              aria-label={uiLang === 'tr' ? 'Sağa kaydır' : 'Scroll right'}
+              onClick={() => scrollChipStrip(1)}
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cik-line bg-cik-surface text-cik-text-2 transition-colors hover:bg-cik-surface-2 hover:text-cik-text"
+            >
+              <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {/* Right: Daily Triple, Language Pair Modal Trigger, Notifications */}
@@ -277,7 +355,7 @@ export default function ExploreTopHeader({
         <Link
           href={uiLang === 'en' ? '/daily?lang=en' : '/daily'}
           data-testid="desktop-hud-daily-link"
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-amber-200 bg-cik-butter px-3 text-xs font-bold text-cik-butter-text transition-opacity hover:opacity-90 dark:border-amber-800"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-butter px-3 text-xs font-bold text-cik-butter-text transition-opacity hover:opacity-90"
         >
           <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{uiLang === 'tr' ? "Günün 3'lü Tahmini" : 'Daily Triple'}</span>
@@ -286,12 +364,13 @@ export default function ExploreTopHeader({
         <button
           type="button"
           data-testid="lang-menu-btn"
+          aria-expanded={langModalOpen}
           aria-label={uiLang === 'tr' ? 'Dil ve Öğrenme' : 'Language & Learning'}
           onClick={() => {
             onButtonPop();
             onOpenLanguageModal();
           }}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface-2 px-3 text-xs font-bold text-cik-text transition-colors hover:border-indigo-300 dark:hover:border-indigo-500/40"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface-2 px-3 text-xs font-bold text-cik-text transition-colors hover:border-cik-cta/50"
         >
           <Globe className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
           <span aria-hidden="true">{getFlagEmojiForLang(nativeLang)}</span>

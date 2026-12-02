@@ -400,8 +400,8 @@ export default function ScrollyStoryPlayer({
                     }}
                     className={`pointer-events-auto mt-auto flex min-h-0 w-full flex-col gap-2 rounded-t-3xl border-t border-cik-line px-4 pt-2 backdrop-blur-xl transition-all duration-300 ease-out ${sheetSurfaceClass} ${alignClass} ${
                       isExpanded
-                        ? 'max-h-[72%] overflow-y-auto overscroll-y-contain pb-3.5'
-                        : 'max-h-[42%] cursor-pointer overflow-hidden pb-3'
+                        ? 'scrollbar-thin max-h-[72%] overflow-y-auto overscroll-y-contain pb-3.5'
+                        : 'max-h-[48%] cursor-pointer overflow-hidden pb-3'
                     }`}
                   >
                     <button
@@ -447,7 +447,7 @@ export default function ScrollyStoryPlayer({
                             e.stopPropagation();
                             setExpandedCardId(null);
                           }}
-                          className="shrink-0 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-cta hover:bg-cik-pink"
+                          className="shrink-0 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-cta hover:bg-cik-cta/10"
                         >
                           {language === 'tr' ? 'Daralt ▾' : 'Collapse ▾'}
                         </button>
@@ -456,7 +456,7 @@ export default function ScrollyStoryPlayer({
 
                     <p
                       className={`w-full text-xs font-semibold leading-relaxed text-cik-text-2 sm:text-[13px] ${
-                        isExpanded ? '' : 'line-clamp-2'
+                        isExpanded ? '' : 'line-clamp-3'
                       }`}
                     >
                       {card.body}
@@ -471,7 +471,7 @@ export default function ScrollyStoryPlayer({
                             e.stopPropagation();
                             setExpandedCardId(card.id);
                           }}
-                          className="scrolly-tactile inline-flex min-h-8 items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-e1 hover:bg-cik-pink"
+                          className="scrolly-tactile inline-flex min-h-8 items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-e1 hover:bg-cik-cta/10"
                         >
                           <span>
                             {quizActive

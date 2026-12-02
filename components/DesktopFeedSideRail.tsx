@@ -130,8 +130,8 @@ export default function DesktopFeedSideRail({
         synonyms,
         note:
           lang === 'tr'
-            ? 'Bağlam cümlesini ve İngilizce tanımı incele; kart üzerindeki anlam testini çöz, eş anlamlılar için Biraz daha veya Döndür (Space) ikonuna dokun.'
-            : 'Review the English definition and context sentence, solve the quick quiz on the card, or press Space / Flip for synonyms and examples.',
+            ? 'Anlamı & Çeviriyi Göster ile çeviri ve eş anlamlıları aç, Test Et ile +15 XP kazan.'
+            : 'Tap Show Meaning & Translation to reveal translations and synonyms, then Test Yourself for +15 XP.',
         xpLabel: '+15 XP',
       };
     }
@@ -230,7 +230,7 @@ export default function DesktopFeedSideRail({
             onClick={onDetail}
             disabled={!canDetail}
             aria-pressed={isDetailOpen}
-            className={isDetailOpen && canDetail ? 'bg-cik-pink text-cik-cta' : 'disabled:opacity-40'}
+            className={isDetailOpen && canDetail ? 'bg-cik-cta/10 text-cik-cta' : 'disabled:opacity-40'}
           >
             <RotateCw size={24} strokeWidth={2} />
           </IconButton>
@@ -273,7 +273,7 @@ export default function DesktopFeedSideRail({
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="cik-footnote inline-flex items-center rounded-xl bg-indigo-50 px-3 py-1 font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+            <span className="cik-footnote inline-flex items-center rounded-xl bg-cik-cta/10 px-3 py-1 font-bold text-cik-cta">
               {slideSummary.badge}
             </span>
             <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 rounded-xl bg-cik-butter px-2.5 py-1 text-cik-butter-text">

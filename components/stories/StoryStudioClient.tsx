@@ -394,7 +394,7 @@ export default function StoryStudioClient({
         if (data.error === 'story_limit_reached') {
           setErrorMsg(
             isTr
-              ? 'Starter plan maksimum 3 yayında hikâye sınırına ulaştın. Hikâyelerim sekmesinden birini silebilir veya mevcut hikâyeni güncelleyebilirsin.'
+              ? 'Başlangıç planında maksimum 3 yayında hikâye sınırına ulaştın. Hikâyelerim sekmesinden birini silebilir veya mevcut hikâyeni güncelleyebilirsin.'
               : 'Starter limit of 3 active stories reached. Delete an older story in My Stories or edit an existing one.'
           );
           setInspectorTab('stories');
@@ -743,7 +743,7 @@ export default function StoryStudioClient({
             <div>
               <h1 className="cik-title-3 flex items-center gap-2 text-cik-text">
                 <Sparkles className="h-4 w-4 text-cik-cta" aria-hidden="true" />
-                <span>Scrolly Creator Studio</span>
+                <span>{isTr ? 'Scrolly Hikâye Stüdyosu' : 'Scrolly Creator Studio'}</span>
               </h1>
               <p className="cik-caption-2 text-cik-text-2">{user.email}</p>
             </div>
@@ -897,7 +897,7 @@ export default function StoryStudioClient({
                 <Wand2 className="h-4 w-4 text-cik-cta" aria-hidden="true" />
                 <span>{isTr ? 'AI İçerik Oluşturucu' : 'AI Deck Generator'}</span>
               </button>
-              <span className="rounded-pill bg-cik-pink px-2 py-0.5 text-[11px] font-extrabold text-cik-cta">
+              <span className="rounded-pill bg-cik-cta/10 px-2 py-0.5 text-[11px] font-extrabold text-cik-cta">
                 {quota.aiMonthlyRemaining}/{quota.aiMonthlyLimit}
               </span>
             </div>
@@ -1020,14 +1020,14 @@ export default function StoryStudioClient({
                 data-testid="studio-add-card-btn"
                 disabled={cards.length >= 12}
                 onClick={addBlankCard}
-                className="scrolly-tactile inline-flex min-h-9 items-center gap-1 rounded-pill border border-cik-line bg-cik-pink px-3 text-xs font-extrabold text-cik-cta disabled:opacity-40"
+                className="scrolly-tactile inline-flex min-h-9 items-center gap-1 rounded-pill border border-cik-line bg-cik-cta/10 px-3 text-xs font-extrabold text-cik-cta disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isTr ? 'Boş Kart' : 'Blank Card'}</span>
               </button>
             </div>
 
-            <div className="max-h-[420px] space-y-2 overflow-y-auto pr-0.5">
+            <div className="scrollbar-thin max-h-[420px] space-y-2 overflow-y-auto pr-0.5">
               {cards.map((card, idx) => {
                 const selected = idx === activePreviewIndex;
                 return (
@@ -1036,7 +1036,7 @@ export default function StoryStudioClient({
                     onClick={() => setActivePreviewIndex(idx)}
                     className={`group flex cursor-pointer items-center gap-2.5 rounded-2xl border p-2.5 transition ${
                       selected
-                        ? 'border-cik-cta bg-cik-pink/50'
+                        ? 'border-cik-cta bg-cik-cta/10'
                         : 'border-cik-line bg-cik-surface-2 hover:bg-cik-surface'
                     }`}
                   >
@@ -1068,7 +1068,11 @@ export default function StoryStudioClient({
                           : isTr
                             ? 'Degrade'
                             : 'Gradient'}
-                        {card.quizEnabled !== false ? ' · Quick Guess' : ''}
+                        {card.quizEnabled !== false
+                          ? isTr
+                            ? ' · Hızlı Tahmin'
+                            : ' · Quick Guess'
+                          : ''}
                       </p>
                     </div>
 
@@ -1363,7 +1367,7 @@ export default function StoryStudioClient({
                               setGenerating(false);
                             }
                           }}
-                          className="shrink-0 rounded-xl bg-cik-pink px-2.5 py-2 text-[11px] font-extrabold text-cik-cta disabled:opacity-50"
+                          className="shrink-0 rounded-xl bg-cik-cta/10 px-2.5 py-2 text-[11px] font-extrabold text-cik-cta disabled:opacity-50"
                         >
                           {isTr ? '5–7 Kart' : '5–7 Cards'}
                         </button>
@@ -1415,7 +1419,7 @@ export default function StoryStudioClient({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-cik-text">
                       <HelpCircle className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
-                      <span>Quick Guess</span>
+                      <span>{isTr ? 'Hızlı Tahmin' : 'Quick Guess'}</span>
                     </span>
                     <button
                       type="button"
@@ -1976,10 +1980,10 @@ export default function StoryStudioClient({
                   ) : null}
                 </div>
 
-                {/* Studio Pro: White-Label Brand Theme */}
+                {/* Studio Pro: Special Brand Theme */}
                 <div className="space-y-2.5 border-t border-cik-line pt-3">
                   <span className="cik-caption-1 block text-cik-text-2">
-                    {isTr ? 'Marka & White-Label Tema' : 'Brand & White-Label Theme'}
+                    {isTr ? 'Marka & Özel Markalı Oynatıcı' : 'Brand & White-Label Theme'}
                   </span>
                   <div className="grid gap-2 sm:grid-cols-2">
                     <input
@@ -2025,7 +2029,7 @@ export default function StoryStudioClient({
                     >
                       {brandTheme.hideBranding
                         ? isTr
-                          ? 'White-Label'
+                          ? 'Özel Marka'
                           : 'Hidden'
                         : isTr
                           ? 'Görünür'
@@ -2296,7 +2300,7 @@ export default function StoryStudioClient({
                             <button
                               type="button"
                               onClick={() => handleLoadExistingStory(story)}
-                              className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-text hover:bg-cik-pink"
+                              className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-text hover:bg-cik-cta/10"
                             >
                               <span>{isTr ? 'Düzenle' : 'Edit'}</span>
                             </button>

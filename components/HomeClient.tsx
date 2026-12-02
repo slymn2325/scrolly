@@ -164,24 +164,24 @@ function StageLoadingSkeleton() {
   return (
     <div
       data-testid="stage-loading-skeleton"
-      className="flex h-full w-full flex-col gap-4 bg-cik-bg p-4 text-cik-text lg:p-6"
+      className="flex h-full w-full flex-col gap-4 bg-cik-bg p-4 text-cik-text lg:p-8"
     >
-      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 rounded-sticker bg-cik-surface p-5 shadow-sticker">
+      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 rounded-2xl border border-cik-line bg-cik-surface p-6 shadow-sm">
         <div className="flex items-center justify-between gap-3">
-          <Skeleton className="h-7 w-40 rounded-pill" />
+          <Skeleton className="h-7 w-40 rounded-xl" />
           <Loader2
             size={18}
             strokeWidth={2}
-            className="animate-spin text-cik-accent"
+            className="animate-spin text-cik-cta"
             aria-hidden="true"
           />
         </div>
-        <Skeleton className="h-3 w-full rounded-pill" />
-        <Skeleton className="h-28 w-full rounded-cik-md" />
+        <Skeleton className="h-3 w-full rounded-full" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
         <div className="mt-2 flex flex-col gap-2.5">
-          <Skeleton className="h-12 w-full rounded-cik-md" />
-          <Skeleton className="h-12 w-full rounded-cik-md" />
-          <Skeleton className="h-12 w-full rounded-cik-md" />
+          <Skeleton className="h-12 w-full rounded-xl" />
+          <Skeleton className="h-12 w-full rounded-xl" />
+          <Skeleton className="h-12 w-full rounded-xl" />
         </div>
       </div>
     </div>
@@ -666,6 +666,7 @@ export default function HomeClient({
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [activeTab, setActiveTab] = useState<DockTabId>('explore');
+  const [visitedTabs, setVisitedTabs] = useState<Partial<Record<DockTabId, true>>>({});
   const [notebookFocus, setNotebookFocus] = useState(0);
   const [chromeBlocked, setChromeBlocked] = useState(false);
   const [suppressInitialFactSync, setSuppressInitialFactSync] = useState(false);
@@ -1712,6 +1713,8 @@ export default function HomeClient({
     setCefrLevel(next.cefrLevel);
     if (
       next.cefrLevel === 'ALL' ||
+      next.cefrLevel === 'A1' ||
+      next.cefrLevel === 'A2' ||
       next.cefrLevel === 'B1' ||
       next.cefrLevel === 'B2' ||
       next.cefrLevel === 'C1' ||
@@ -2554,7 +2557,7 @@ export default function HomeClient({
 
   useEffect(() => {
     const onOpenPicker = () => {
-      if (!chromeBlocked) setLangModalOpen(true);
+      if (!chromeBlocked) setLangModalOpen((prev) => !prev);
     };
     window.addEventListener('scrolly-open-language-picker', onOpenPicker);
     return () => window.removeEventListener('scrolly-open-language-picker', onOpenPicker);
@@ -2563,6 +2566,40 @@ export default function HomeClient({
   useEffect(() => {
     if (chromeBlocked) setLangModalOpen(false);
   }, [chromeBlocked]);
+
+  useEffect(() => {
+    setVisitedTabs((prev) => (prev[activeTab] ? prev : { ...prev, [activeTab]: true }));
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let cancelled = false;
+    const warmChunks = () => {
+      if (cancelled) return;
+      void Promise.allSettled([
+        import('@/components/QuizHubModal'),
+        import('@/components/LeaderboardModal'),
+        import('@/components/DuelModal'),
+        import('@/components/DiplomaProfileModal'),
+      ]);
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const idleId = w.requestIdleCallback(warmChunks, { timeout: 1400 });
+      return () => {
+        cancelled = true;
+        w.cancelIdleCallback?.(idleId);
+      };
+    }
+    const tid = window.setTimeout(warmChunks, 700);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(tid);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -2790,6 +2827,7 @@ export default function HomeClient({
             activeCategory={activeCategory}
             activeSuperGroup={activeSuperGroup}
             vocabLevelFilter={vocabLevelFilter}
+            langModalOpen={langModalOpen}
             onSelectCategory={(cat) => {
               if (cat === 'all') {
                 setActiveSuperGroup('all');
@@ -2813,7 +2851,7 @@ export default function HomeClient({
               setVocabLevelFilter(lvl);
               requestAnimationFrame(() => feedRef.current?.scrollToTop());
             }}
-            onOpenLanguageModal={() => setLangModalOpen(true)}
+            onOpenLanguageModal={() => setLangModalOpen((prev) => !prev)}
             onButtonPop={() => playPop(soundEnabled)}
           />
 
@@ -2890,7 +2928,7 @@ export default function HomeClient({
                     onSelectCategory={handleSelectCategory}
                     onChangeSuperGroup={setActiveSuperGroup}
                     onChangeVocabLevel={setVocabLevelFilter}
-                    onOpenLanguageModal={() => setLangModalOpen(true)}
+                    onOpenLanguageModal={() => setLangModalOpen((prev) => !prev)}
                     onChangeLang={handleChangeLang}
                     onChangeUiLang={handleChangeUiLang}
                     onChangeLanguagePair={handleChangeLanguagePair}
@@ -3178,45 +3216,64 @@ export default function HomeClient({
           </div>
         )}
 
-        {activeTab === 'leaderboard' && !activeQuiz && !quizLoading && (
-          <LeaderboardModal
-            open
-            presentation="page"
-            lang={lang}
-            nickname={memory.nickname}
-            userXp={memory.xp}
-            weeklyXp={memory.weeklyXp}
-            dailyBestScore={memory.dailyBestScore}
-            streakDays={memory.streakDays}
-            initialLeagueCode={incomingLeagueCode}
-            onClearInitialLeagueCode={() => setIncomingLeagueCode(null)}
-            onInviteDuel={() => {
-              vibrateTap(12);
-              playPop(soundEnabled);
-              setIncomingDuel(null);
-              setActiveTab('duel');
-            }}
-            onClose={closeOverlayToExplore}
-          />
+        {(visitedTabs.leaderboard || activeTab === 'leaderboard') && (
+          <div
+            className={
+              activeTab === 'leaderboard' && !activeQuiz && !quizLoading
+                ? 'flex w-full flex-1 flex-col'
+                : 'hidden'
+            }
+            aria-hidden={!(activeTab === 'leaderboard' && !activeQuiz && !quizLoading)}
+          >
+            <LeaderboardModal
+              open
+              isVisible={activeTab === 'leaderboard' && !activeQuiz && !quizLoading}
+              presentation="page"
+              lang={lang}
+              nickname={memory.nickname}
+              userXp={memory.xp}
+              weeklyXp={memory.weeklyXp}
+              dailyBestScore={memory.dailyBestScore}
+              streakDays={memory.streakDays}
+              initialLeagueCode={incomingLeagueCode}
+              onClearInitialLeagueCode={() => setIncomingLeagueCode(null)}
+              onInviteDuel={() => {
+                vibrateTap(12);
+                playPop(soundEnabled);
+                setIncomingDuel(null);
+                setActiveTab('duel');
+              }}
+              onClose={closeOverlayToExplore}
+            />
+          </div>
         )}
 
-        {activeTab === 'quiz' && !activeQuiz && !quizLoading && (
-          <QuizHubModal
-            open
-            presentation="page"
-            lang={lang}
-            dailyCompleted={dailyCompleted}
-            dailyBestScore={memory.dailyBestScore}
-            recentCount={memory.recentFiveIds.length}
-            streakDays={memory.streakDays}
-            xp={memory.xp}
-            categoryAccuracy={memory.categoryAccuracy}
-            dailyGuessFact={dailyGuessFact}
-            onDailyGuessReward={handleGuessReward}
-            onSelectMode={handleStartQuizMode}
-            onClose={closeOverlayToExplore}
-            onButtonPop={() => playPop(soundEnabled)}
-          />
+        {(visitedTabs.quiz || activeTab === 'quiz') && (
+          <div
+            className={
+              activeTab === 'quiz' && !activeQuiz && !quizLoading
+                ? 'flex w-full flex-1 flex-col'
+                : 'hidden'
+            }
+            aria-hidden={!(activeTab === 'quiz' && !activeQuiz && !quizLoading)}
+          >
+            <QuizHubModal
+              open
+              presentation="page"
+              lang={lang}
+              dailyCompleted={dailyCompleted}
+              dailyBestScore={memory.dailyBestScore}
+              recentCount={memory.recentFiveIds.length}
+              streakDays={memory.streakDays}
+              xp={memory.xp}
+              categoryAccuracy={memory.categoryAccuracy}
+              dailyGuessFact={dailyGuessFact}
+              onDailyGuessReward={handleGuessReward}
+              onSelectMode={handleStartQuizMode}
+              onClose={closeOverlayToExplore}
+              onButtonPop={() => playPop(soundEnabled)}
+            />
+          </div>
         )}
 
         {activeTab === 'duel' && !activeQuiz && !quizLoading && (
@@ -3240,45 +3297,54 @@ export default function HomeClient({
           />
         )}
 
-        {activeTab === 'diploma' && !activeQuiz && !quizLoading && (
-          <DiplomaProfileModal
-            open
-            presentation="page"
-            notebookFocus={notebookFocus}
-            lang={lang}
-            memory={memory}
-            allFacts={allFacts}
-            onUpdateNickname={(nick) => setMemory((prev) => updateUserNickname(prev, nick))}
-            onToggleNotifications={handleToggleNotifications}
-            onSelectCategoryFromConstellation={(cat) => {
-              handleSelectCategory(cat);
-              setActiveTab('explore');
-            }}
-            onRemoveFavorite={(factId) => {
-              const fact = allFacts.find((f) => f.id === factId);
-              if (!fact) {
+        {(visitedTabs.diploma || activeTab === 'diploma') && (
+          <div
+            className={
+              activeTab === 'diploma' && !activeQuiz && !quizLoading
+                ? 'flex w-full flex-1 flex-col'
+                : 'hidden'
+            }
+            aria-hidden={!(activeTab === 'diploma' && !activeQuiz && !quizLoading)}
+          >
+            <DiplomaProfileModal
+              open
+              presentation="page"
+              notebookFocus={notebookFocus}
+              lang={lang}
+              memory={memory}
+              allFacts={allFacts}
+              onUpdateNickname={(nick) => setMemory((prev) => updateUserNickname(prev, nick))}
+              onToggleNotifications={handleToggleNotifications}
+              onSelectCategoryFromConstellation={(cat) => {
+                handleSelectCategory(cat);
+                setActiveTab('explore');
+              }}
+              onRemoveFavorite={(factId) => {
+                const fact = allFacts.find((f) => f.id === factId);
+                if (!fact) {
+                  setMemory((prev) => {
+                    if (!prev.favoriteIds.includes(factId)) return prev;
+                    const next = {
+                      ...prev,
+                      favoriteIds: prev.favoriteIds.filter((id) => id !== factId),
+                    };
+                    saveUserMemory(next);
+                    return next;
+                  });
+                  return;
+                }
                 setMemory((prev) => {
-                  if (!prev.favoriteIds.includes(factId)) return prev;
-                  const next = {
-                    ...prev,
-                    favoriteIds: prev.favoriteIds.filter((id) => id !== factId),
-                  };
-                  saveUserMemory(next);
-                  return next;
+                  if (!prev.favoriteIds.includes(fact.id)) return prev;
+                  return toggleFavoriteFact(prev, fact.id, fact.category);
                 });
-                return;
-              }
-              setMemory((prev) => {
-                if (!prev.favoriteIds.includes(fact.id)) return prev;
-                return toggleFavoriteFact(prev, fact.id, fact.category);
-              });
-            }}
-            onResetMemory={handleResetMemory}
-            onRequestPwaInstall={handleRequestPwaInstall}
-            onClose={closeOverlayToExplore}
-            onButtonPop={() => playPop(soundEnabled)}
-            onCelebrateLeague={() => playLeagueCelebration(soundEnabled)}
-          />
+              }}
+              onResetMemory={handleResetMemory}
+              onRequestPwaInstall={handleRequestPwaInstall}
+              onClose={closeOverlayToExplore}
+              onButtonPop={() => playPop(soundEnabled)}
+              onCelebrateLeague={() => playLeagueCelebration(soundEnabled)}
+            />
+          </div>
         )}
 
         {shareModalData && (

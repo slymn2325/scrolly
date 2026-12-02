@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import GuessWidget, { type GuessAnswerDetails } from '@/components/GuessWidget';
+import SpoilerRevealText from '@/components/SpoilerRevealText';
 import { getCategoryMeta, type CategoryId, type Language } from '@/i18n/translations';
 import {
   buildDailyGuessShareText,
@@ -286,7 +287,22 @@ export default function DailyGuessCard({
         </div>
       </div>
 
-      <h3 className="cik-headline mt-3 text-cik-text">{localized.title}</h3>
+      <h3 className="cik-headline mt-3 text-cik-text">
+        <SpoilerRevealText
+          text={localized.title}
+          target={
+            typeof challenge.correctValue === 'number'
+              ? { correctValue: challenge.correctValue, unit: challenge.unit }
+              : challenge.type === 'binary' &&
+                  typeof challenge.correctOptionIndex === 'number' &&
+                  Array.isArray(challenge.options)
+                ? { binaryOption: challenge.options[challenge.correctOptionIndex] ?? null }
+                : null
+          }
+          revealed={Boolean(savedAttempt)}
+          badgeLabel={isEn ? 'Hidden answer' : 'Gizli cevap'}
+        />
+      </h3>
 
       <div className="mt-3">
         <GuessWidget

@@ -1006,6 +1006,7 @@ function buildFactFamilyPrompt(input: {
 Generate strictly valid JSON matching the exact schema requested.
 Every claim MUST be verifiable, accurate, and cite a REAL deep primary https:// source URL (specific NASA/ESA/NOAA/NIH/Nature/Science/Smithsonian/UNESCO/Britannica/university article URL — NEVER a root homepage like https://www.nasa.gov/).
 Keep summary_tr/summary_en crisp and DISTINCT from detail_tr/detail_en.
+KRİTİK SPOILER KURALI: Hızlı Tahmin kartı başlığı (title_tr / title_en) kesinlikle answer_val sayısını (veya bunun bin/milyon çarpımını, noktalı/virgüllü biçimlerini) İÇEREMEZ; merak uyandıran soru veya etki odaklı bir başlık yaz. (CRITICAL ANTI-SPOILER RULE: title_tr and title_en MUST NEVER reveal answer_val or its scaled/formatted number — write a curiosity-driven or impact-focused headline instead.)
 
 STRICT ANTI-CLICHÉ BAN LIST — NEVER generate or paraphrase these:
 1. A teaspoon of neutron star weighing billions of tons
@@ -1064,8 +1065,8 @@ ${VALID_SKETCH_TYPES.slice(0, 70).join(', ')}
 Return a JSON object { "cards": [ ... ] } where each item has EXACTLY these keys:
 - "slug": lowercase ASCII kebab-case slug
 - "category": one of ${JSON.stringify(ALL_CATEGORY_IDS)}
-- "title_tr": punchy Turkish headline (max 95 chars)
-- "title_en": punchy English headline (max 95 chars)
+- "title_tr": punchy curiosity/impact Turkish headline (max 95 chars, MUST NOT contain answer_val number or its scaled/formatted equivalent)
+- "title_en": punchy curiosity/impact English headline (max 95 chars, MUST NOT contain answer_val number or its scaled/formatted equivalent)
 - "summary_tr": 1-2 engaging Turkish sentences (max 220 chars, distinct from detail_tr)
 - "summary_en": 1-2 engaging English sentences (max 220 chars, distinct from detail_en)
 - "detail_tr": deeper Turkish mechanism (2-3 sentences, max 420 chars)

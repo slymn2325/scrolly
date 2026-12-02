@@ -244,8 +244,8 @@ export default function DesktopLeftNav({
               {lang === 'tr' ? 'Hikâye Stüdyosu' : 'Creator Studio'}
             </span>
           </span>
-          <span className="shrink-0 rounded-md bg-cik-cta/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-cik-cta">
-            {lang === 'tr' ? 'Yeni' : 'New'}
+          <span className="shrink-0 rounded-md bg-cik-cta/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-cik-cta">
+            {lang === 'tr' ? 'YENİ' : 'NEW'}
           </span>
         </Link>
       </nav>

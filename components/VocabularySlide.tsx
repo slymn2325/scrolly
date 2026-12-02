@@ -1268,29 +1268,11 @@ export default function VocabularySlide({
               {cefrLabel}
             </span>
 
-            <span className="inline-flex min-h-8 items-center gap-1 rounded-pill bg-cik-cta/90 px-2.5 py-1 text-[11px] font-extrabold text-cik-on-cta shadow-e1 backdrop-blur-md">
+              <span className="inline-flex min-h-8 items-center gap-1 rounded-pill bg-cik-cta/90 px-2.5 py-1 text-[11px] font-extrabold text-cik-on-cta shadow-e1 backdrop-blur-md">
               <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span className="truncate max-w-[110px]">{examTag}</span>
             </span>
           </div>
-
-          <button
-            type="button"
-            aria-label={saved ? copy.savedWordBtn : copy.saveWordBtn}
-            aria-pressed={saved}
-            data-testid="vocab-top-save-btn"
-            onClick={(event) => {
-              event.stopPropagation();
-              handleMobileSave();
-            }}
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border backdrop-blur-md transition ${
-              saved
-                ? 'border-cik-butter bg-cik-butter text-cik-butter-text'
-                : 'border-zinc-100/25 bg-black/55 text-white hover:bg-black/75'
-            }`}
-          >
-            <Bookmark className="h-4 w-4" aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
-          </button>
         </div>
 
         {/* Center Hero Typography & Voice Controls */}

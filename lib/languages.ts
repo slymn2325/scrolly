@@ -497,3 +497,7 @@ export function getSmartExamTagsForLang(targetLang: LanguageCode | string): stri
   const normalized = normalizeLanguageCode(targetLang) ?? 'en';
   return [...(SMART_EXAM_TAGS_BY_LANG[normalized] ?? ['A2', 'B1', 'B2', 'C1'])];
 }
+
+export function getLanguageNativeLabel(meta: LanguageMeta): string {
+  return meta.nativeName?.trim() || meta.englishName;
+}
