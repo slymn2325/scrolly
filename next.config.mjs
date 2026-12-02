@@ -192,7 +192,7 @@ const nextConfig = {
           },
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
+            value: 'camera=(), microphone=(self), geolocation=(), payment=(), usb=(), browsing-topics=()',
           },
         ],
       },
@@ -281,6 +281,10 @@ const nextConfig = {
   },
   async rewrites() {
     return [
+      {
+        source: '/api/public/facts/:slug.json',
+        destination: '/api/public/facts/:slug',
+      },
       {
         source: '/indexnow-key.txt',
         destination: '/api/indexnow-key',

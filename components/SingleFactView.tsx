@@ -43,7 +43,9 @@ import DeferredAdSense from '@/components/DeferredAdSense';
 import FactIcon from '@/components/FactIcon';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import StickyAdBanner from '@/components/StickyAdBanner';
+import type { UiStrings } from '@/i18n/lazyLoader';
 import { discoveryCtaLabel, getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import { getLanguageMeta, type EnabledLanguageCode } from '@/lib/languages';
 import { detectMediaProvider, mediaCreditLine } from '@/lib/mediaProvider';
 import { formatValueWithUnit } from '@/lib/formatUnit';
 import { fetchTopicGifFromApi, syncProfileToApi, trackEvent } from '@/lib/telemetry';
@@ -54,6 +56,7 @@ import {
   buildFactHref,
   categoryIdToRouteSlug,
   type FactCard,
+  type LocalizedContent,
   getFactPrimarySlug,
 } from '@/utils/factsData';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
@@ -80,7 +83,11 @@ import {
 interface SingleFactViewProps {
   fact: FactCard;
   relatedFacts: FactCard[];
-  initialLang: Language;
+  initialLang: EnabledLanguageCode;
+  uiStrings?: UiStrings;
+  translatedOverride?: LocalizedContent;
+  isUntranslatedFallback?: boolean;
+  directAnswerSummary?: string;
   hasExplicitLang?: boolean;
   catalogCount: number;
   articleBody?: string;
@@ -164,12 +171,16 @@ export default function SingleFactView({
   fact,
   relatedFacts,
   initialLang,
+  uiStrings,
+  translatedOverride,
+  isUntranslatedFallback = false,
+  directAnswerSummary,
   hasExplicitLang = true,
   catalogCount,
   articleBody = '',
 }: SingleFactViewProps) {
   const router = useRouter();
-  const [lang, setLang] = useState<Language>(initialLang);
+  const [lang, setLang] = useState<EnabledLanguageCode>(initialLang);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [userXp, setUserXp] = useState(0);
   const [userNickname, setUserNickname] = useState('');
@@ -218,13 +229,13 @@ export default function SingleFactView({
   }, [fact.id, fact.category, primarySlug, hasExplicitLang]);
 
   useEffect(() => {
-    const gc = fact[lang].guessChallenge;
+    const gc = (translatedOverride && lang === initialLang ? translatedOverride : fact[lang === 'tr' ? 'tr' : 'en']).guessChallenge;
     if (gc?.type === 'slider') {
       const min = gc.min ?? 0;
       const max = gc.max ?? 100;
       setSliderGuessVal(Math.round((min + max) / 2));
     }
-  }, [fact, lang]);
+  }, [fact, lang, initialLang, translatedOverride]);
 
   useEffect(() => {
     setGifFailed(false);
@@ -245,9 +256,23 @@ export default function SingleFactView({
     };
   }, [fact.id, fact.gifUrl, fact.visualQuery, primarySlug]);
 
-  const t = translations[lang];
-  const content = fact[lang];
+  const baseUiLang: Language = lang === 'tr' ? 'tr' : 'en';
+  const t: UiStrings = useMemo(
+    () =>
+      uiStrings && lang === initialLang
+        ? uiStrings
+        : (translations[baseUiLang] as UiStrings),
+    [uiStrings, lang, initialLang, baseUiLang]
+  );
+  const content: LocalizedContent = useMemo(
+    () =>
+      translatedOverride && lang === initialLang
+        ? translatedOverride
+        : fact[baseUiLang],
+    [translatedOverride, lang, initialLang, fact, baseUiLang]
+  );
   const catMeta = getCategoryMeta(fact.category);
+  const catLabel = catMeta.label[lang] ?? catMeta.label[baseUiLang];
   const catIllustration = CATEGORY_ILLUSTRATION_MAP[fact.category];
   const catSubIcon = CATEGORY_SUB_ICON_MAP[fact.category];
   const resolvedSourceName =
@@ -260,7 +285,7 @@ export default function SingleFactView({
       mediaSource: fact.mediaSource,
       mediaProvider: fact.mediaSource,
     }),
-    lang
+    baseUiLang
   );
 
   const detailHighlights = useMemo(
@@ -273,9 +298,9 @@ export default function SingleFactView({
           sourceHint: content.sourceHint,
           quiz: content.quiz,
         },
-        lang
+        baseUiLang
       ),
-    [content.factText, content.deepDiveDetail, content.tag, content.sourceHint, content.quiz, lang]
+    [content.factText, content.deepDiveDetail, content.tag, content.sourceHint, content.quiz, baseUiLang]
   );
 
   const detailArticle = useMemo(
@@ -289,7 +314,7 @@ export default function SingleFactView({
           sourceHint: content.sourceHint,
           quiz: content.quiz,
         },
-        lang
+        baseUiLang
       ),
     [
       articleBody,
@@ -298,7 +323,7 @@ export default function SingleFactView({
       content.tag,
       content.sourceHint,
       content.quiz,
-      lang,
+      baseUiLang,
     ]
   );
 
@@ -309,10 +334,10 @@ export default function SingleFactView({
         : buildBreakdownCards(
             detailArticle.article,
             fact.category,
-            lang,
+            baseUiLang,
             detailHighlights.keyInsight
           ),
-    [detailArticle.article, detailArticle.isLongForm, detailHighlights.keyInsight, fact.category, lang]
+    [detailArticle.article, detailArticle.isLongForm, detailHighlights.keyInsight, fact.category, baseUiLang]
   );
 
   const longFormParagraphs = useMemo(
@@ -357,7 +382,7 @@ export default function SingleFactView({
         unit: gc.unit,
         correctValue: gc.correctValue,
         answer: gc.unit
-          ? formatValueWithUnit(gc.correctValue, gc.unit, lang)
+          ? formatValueWithUnit(gc.correctValue, gc.unit, baseUiLang)
           : String(gc.correctValue),
       };
     }
@@ -371,12 +396,15 @@ export default function SingleFactView({
       };
     }
     return null;
-  }, [content.guessChallenge, lang]);
+  }, [content.guessChallenge, baseUiLang]);
 
   const blufLeadText = useMemo(() => {
+    if (directAnswerSummary && lang === initialLang) {
+      return directAnswerSummary;
+    }
     const base = content.factText.trim();
     const countWords = (str: string) => str.split(/\s+/).filter(Boolean).length;
-    if (countWords(base) >= 35) return base;
+    if (countWords(base) >= 40 && countWords(base) <= 60) return base;
 
     const deepSentences = (content.deepDiveDetail || '')
       .split(/(?<=[.!?])\s+/)
@@ -386,12 +414,12 @@ export default function SingleFactView({
     for (const sentence of deepSentences) {
       if (normalizeDetailCopy(combined).includes(normalizeDetailCopy(sentence))) continue;
       const next = `${combined} ${sentence}`.trim();
-      if (countWords(next) > 62 && countWords(combined) >= 28) break;
+      if (countWords(next) > 60 && countWords(combined) >= 35) break;
       combined = next;
-      if (countWords(combined) >= 35) break;
+      if (countWords(combined) >= 40) break;
     }
     return combined;
-  }, [content.factText, content.deepDiveDetail]);
+  }, [directAnswerSummary, lang, initialLang, content.factText, content.deepDiveDetail]);
 
   const handleLangSwitch = (targetLang: Language) => {
     const safeLang: 'tr' | 'en' = targetLang === 'en' ? 'en' : 'tr';
@@ -540,13 +568,14 @@ export default function SingleFactView({
   };
 
   const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
+  const pageDir = getLanguageMeta(lang)?.dir ?? 'ltr';
   const categoryHref = buildCategoryHref(categorySlug, safeLang);
   const canonicalPath = buildFactHref(primarySlug, safeLang);
   const feedOpenHref = `/?fact=${encodeURIComponent(primarySlug)}`;
   const optionLetters = ['A', 'B', 'C'] as const;
 
   return (
-    <div className="relative min-h-screen bg-cik-bg pb-24 text-cik-text">
+    <div dir={pageDir} className="relative min-h-screen bg-cik-bg pb-24 text-cik-text">
       <header className="material-thin sticky top-0 z-hud border-b border-cik-line">
         <div className="mx-auto flex max-w-[42.5rem] items-center justify-between gap-2 px-4 py-3">
           <Link
@@ -629,7 +658,7 @@ export default function SingleFactView({
             className="inline-flex items-center gap-1 hover:text-cik-cta hover:underline"
           >
             <span>{catMeta.emoji}</span>
-            <span>{catMeta.label[lang]}</span>
+            <span>{catLabel}</span>
           </Link>
           <ChevronRight className="h-3.5 w-3.5 text-cik-text" />
           <span className="truncate font-bold text-cik-text">{content.title}</span>
@@ -662,7 +691,7 @@ export default function SingleFactView({
                 className={`inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3.5 py-1 text-xs font-extrabold text-cik-cta hover:opacity-90`}
               >
                 <span>{catMeta.emoji}</span>
-                <span>{catMeta.label[lang]}</span>
+                <span>{catLabel}</span>
               </Link>
               <span className="inline-flex items-center gap-1 rounded-pill bg-cik-cta px-3 py-1 text-xs font-extrabold text-cik-on-cta shadow-sm">
                 <Sparkles className="h-3 w-3" />
@@ -705,6 +734,11 @@ export default function SingleFactView({
               <h1 className="cik-title-1 text-cik-text">
                 {content.title}
               </h1>
+              {isUntranslatedFallback && lang !== 'tr' && lang !== 'en' ? (
+                <p className="mt-2 inline-flex rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-xs font-bold text-cik-text-2">
+                  {getLanguageMeta(lang)?.nativeName || lang.toUpperCase()} — Verified English source text shown
+                </p>
+              ) : null}
               <p
                 data-geo-summary="true"
                 className="cik-body mt-3 text-cik-text"
@@ -713,25 +747,80 @@ export default function SingleFactView({
                 {resolvedSourceUrl ? (
                   <>
                     {' '}
-                    <a
-                      href={resolvedSourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-testid="bluf-primary-source-link"
-                      className="inline-flex items-center gap-1 font-extrabold text-cik-cta underline underline-offset-2"
-                    >
-                      <span>({resolvedSourceName || (lang === 'tr' ? 'Birincil Kaynak' : 'Primary Source')})</span>
-                      <ExternalLink className="inline h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    </a>
+                    <cite className="not-italic">
+                      <a
+                        href={resolvedSourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="bluf-primary-source-link"
+                        className="inline-flex items-center gap-1 font-extrabold text-cik-cta underline underline-offset-2"
+                      >
+                        <span>({resolvedSourceName || (lang === 'tr' ? 'Birincil Kaynak' : 'Primary Source')})</span>
+                        <ExternalLink className="inline h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      </a>
+                    </cite>
                   </>
                 ) : resolvedSourceName ? (
-                  <span className="ml-1 font-bold text-cik-text-2">
+                  <cite className="ml-1 not-italic font-bold text-cik-text-2">
                     ({resolvedSourceName})
-                  </span>
+                  </cite>
                 ) : null}
               </p>
             </div>
           </div>
+
+          {/* Structured Numerical Facts & Primary Citation (<dl>) */}
+          <dl
+            data-testid="structured-numerical-facts"
+            className="relative z-10 mt-5 grid gap-2.5 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm sm:grid-cols-3"
+          >
+            <div className="rounded-xl bg-cik-surface-2 px-3 py-2.5">
+              <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
+                {lang === 'tr' ? 'Kategori' : 'Topic'}
+              </dt>
+              <dd className="mt-0.5 text-sm font-extrabold text-cik-text">
+                {catLabel}
+              </dd>
+            </div>
+            {guessQaAnswer ? (
+              <div className="rounded-xl bg-cik-surface-2 px-3 py-2.5">
+                <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
+                  {lang === 'tr' ? 'Doğrulanmış Değer' : 'Verified Number'}
+                </dt>
+                <dd className="mt-0.5 text-sm font-extrabold text-cik-cta">
+                  {guessQaAnswer.answer}
+                  {guessQaAnswer.type === 'slider' ? (
+                    <span className="block text-xs font-semibold text-cik-text-2">
+                      {guessQaAnswer.unit
+                        ? `${formatValueWithUnit(guessQaAnswer.min, guessQaAnswer.unit, baseUiLang)} – ${formatValueWithUnit(guessQaAnswer.max, guessQaAnswer.unit, baseUiLang)}`
+                        : `${guessQaAnswer.min} – ${guessQaAnswer.max}`}
+                    </span>
+                  ) : null}
+                </dd>
+              </div>
+            ) : null}
+            <div className={`rounded-xl bg-cik-surface-2 px-3 py-2.5 ${!guessQaAnswer ? 'sm:col-span-2' : ''}`}>
+              <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
+                {t.seoVerifiedSource}
+              </dt>
+              <dd className="mt-0.5 text-sm font-extrabold text-cik-text">
+                <cite className="not-italic">
+                  {resolvedSourceUrl ? (
+                    <a
+                      href={resolvedSourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-cik-cta underline underline-offset-2"
+                    >
+                      {resolvedSourceName}
+                    </a>
+                  ) : (
+                    resolvedSourceName
+                  )}
+                </cite>
+              </dd>
+            </div>
+          </dl>
 
           {/* Interactive Bounded Visual Showcase: Cached GIF + Motion Canvas + SVG/PNG Illustration */}
           <div
@@ -745,7 +834,7 @@ export default function SingleFactView({
               accentColor={fact.accentColor}
               iconName={fact.iconName}
               emoji={fact.emoji}
-              lang={lang}
+              lang={baseUiLang}
               variant="hero"
               topicText={`${content.title} ${content.factText} ${content.tag || ''}`}
               tag={content.tag}
@@ -874,7 +963,7 @@ export default function SingleFactView({
                           <span>{lang === 'tr' ? 'Tahminin:' : 'Your guess:'}</span>
                           <span>
                             {guessQaAnswer.unit
-                              ? formatValueWithUnit(sliderGuessVal, guessQaAnswer.unit, lang)
+                              ? formatValueWithUnit(sliderGuessVal, guessQaAnswer.unit, baseUiLang)
                               : sliderGuessVal}
                           </span>
                         </div>
@@ -1075,7 +1164,7 @@ export default function SingleFactView({
                   </div>
                   <div className="mt-0.5 flex items-center gap-1.5 text-sm font-bold text-cik-text">
                     <BookOpen className="h-3.5 w-3.5 shrink-0 text-cik-butter-text" />
-                    <span>{resolvedSourceName}</span>
+                    <cite className="not-italic">{resolvedSourceName}</cite>
                   </div>
                 </div>
               </div>
@@ -1099,7 +1188,7 @@ export default function SingleFactView({
                   </div>
                   <div className="flex items-center gap-1.5 text-sm font-bold text-cik-text">
                     <BookOpen className="h-3.5 w-3.5 shrink-0 text-cik-butter-text" />
-                    <span>{resolvedSourceName}</span>
+                    <cite className="not-italic">{resolvedSourceName}</cite>
                   </div>
                 </div>
               </div>
@@ -1428,7 +1517,7 @@ export default function SingleFactView({
               className="inline-flex items-center gap-2.5 rounded-pill border border-cik-line bg-cik-surface px-7 py-3.5 font-display text-sm font-bold text-cik-cta shadow-sm hover:bg-cik-pink sm:text-base"
             >
               <Sparkles className="h-4 w-4 text-cik-cta" />
-              <span>{discoveryCtaLabel(lang, catalogCount)}</span>
+              <span>{discoveryCtaLabel(baseUiLang, catalogCount)}</span>
             </motion.span>
           </Link>
         </div>
@@ -1451,7 +1540,18 @@ export default function SingleFactView({
               {relatedFacts.map((rel) => {
                 const relMeta = getCategoryMeta(rel.category);
                 const relSlug = getFactPrimarySlug(rel);
-                const relHref = buildFactHref(relSlug, safeLang);
+                const relTranslated =
+                  lang !== 'tr' &&
+                  lang !== 'en' &&
+                  rel.translations?.[lang]?.title &&
+                  rel.translations?.[lang]?.factText
+                    ? rel.translations[lang]
+                    : null;
+                const relHref = relTranslated
+                  ? `/${lang}/fact/${encodeURIComponent(relSlug)}`
+                  : buildFactHref(relSlug, safeLang);
+                const relTitle = relTranslated?.title || rel[baseUiLang].title;
+                const relFactText = relTranslated?.factText || rel[baseUiLang].factText;
                 const relSubIcon = CATEGORY_SUB_ICON_MAP[rel.category];
                 return (
                   <Link
@@ -1474,14 +1574,14 @@ export default function SingleFactView({
                           />
                         </div>
                         <span className={`cik-caption-2 font-extrabold text-cik-cta`}>
-                          {relMeta.label[lang]}
+                          {relMeta.label[lang] ?? relMeta.label[baseUiLang]}
                         </span>
                       </div>
                       <h4 className="mt-2 text-sm font-bold leading-snug text-cik-text">
-                        {rel[lang].title}
+                        {relTitle}
                       </h4>
                       <p className="mt-1 line-clamp-2 text-xs text-cik-text">
-                        {rel[lang].factText}
+                        {relFactText}
                       </p>
                     </div>
                     <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-cik-cta">
@@ -1496,11 +1596,11 @@ export default function SingleFactView({
         )}
       </main>
 
-      <SiteTrustFooter lang={lang} />
+      <SiteTrustFooter lang={baseUiLang} />
 
       <DeferredAdSense />
       <StickyAdBanner
-        lang={lang}
+        lang={baseUiLang}
         visible={!adDismissed}
         onDismiss={() => {
           vibrateTap(12);

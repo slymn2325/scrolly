@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import FactDetailPageContent, { buildFactMetadata } from '@/components/FactDetailPageContent';
 import { getAllFactsServer } from '@/lib/db';
-import { getFactPrimarySlug } from '@/utils/factsData';
+import { indexableFactSlug } from '@/lib/indexableFacts';
+import { factHasLocale } from '@/utils/factsData';
 
 export const revalidate = 3600;
 
@@ -11,9 +12,15 @@ interface PageProps {
 
 export async function generateStaticParams() {
   const allFacts = await getAllFactsServer();
-  return allFacts.map((fact) => ({
-    slug: getFactPrimarySlug(fact),
-  }));
+  const seen = new Set<string>();
+  const paramsList: Array<{ slug: string }> = [];
+  for (const fact of allFacts) {
+    const slug = indexableFactSlug(fact);
+    if (!slug || !factHasLocale(fact, 'en') || seen.has(slug)) continue;
+    seen.add(slug);
+    paramsList.push({ slug });
+  }
+  return paramsList;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

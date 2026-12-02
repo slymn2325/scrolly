@@ -343,12 +343,19 @@ async function runAudit() {
   const corePaths = [
     '/',
     '/en',
+    '/daily',
+    '/collections/space-mysteries',
+    '/learn/tr-es/sobremesa',
     '/about',
     '/contact',
     '/privacy',
     '/terms',
     '/robots.txt',
     '/sitemap.xml',
+    '/sitemap-facts.xml',
+    '/sitemap-learn.xml',
+    '/sitemap-categories.xml',
+    '/sitemap-collections.xml',
     '/llms.txt',
     '/llms-full.txt',
   ];
@@ -382,6 +389,32 @@ async function runAudit() {
         `200 OK, no NOARCHIVE/NOCACHE (${res.text.length} bytes)`
       );
     }
+  }
+
+  // Verify robots.txt references master sitemap + all 4 segmented sitemaps
+  const robotsRes = await getCachedPage('/robots.txt');
+  const expectedSitemaps = [
+    '/sitemap.xml',
+    '/sitemap-facts.xml',
+    '/sitemap-learn.xml',
+    '/sitemap-categories.xml',
+    '/sitemap-collections.xml',
+  ];
+  const missingRobotsSitemaps = expectedSitemaps.filter((s) => !robotsRes.text.includes(s));
+  if (robotsRes.ok && robotsRes.status === 200 && missingRobotsSitemaps.length === 0) {
+    record(
+      'Sitemap',
+      'robots.txt segmented sitemap declarations',
+      'PASS',
+      'Lists /sitemap.xml and all 4 segmented sitemaps'
+    );
+  } else {
+    record(
+      'Sitemap',
+      'robots.txt segmented sitemap declarations',
+      'FAIL',
+      `Missing in robots.txt: ${missingRobotsSitemaps.join(', ')}`
+    );
   }
 
   // Parse Sitemap URLs for Sections 2, 3, 4
@@ -425,6 +458,60 @@ async function runAudit() {
       'PASS',
       `${uniqueSitemapLocs.length} total URLs, ${trFactLocs.length} TR facts, ${enFactSet.size} EN facts`
     );
+  }
+
+  // Segmented XML sitemaps verification
+  const extractXmlLocs = (xmlText) =>
+    [...xmlText.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/gi)].map((m) =>
+      decodeHtmlEntities(m[1].trim())
+    );
+  const segmentedChecks = [
+    {
+      path: '/sitemap-facts.xml',
+      assertFn: (locs) => locs.length >= trFactLocs.length + enFactSet.size,
+      desc: `Facts XML matches canonical TR+EN facts`,
+    },
+    {
+      path: '/sitemap-learn.xml',
+      assertFn: (locs) =>
+        locs.some((u) => u.endsWith('/learn/tr-es/sobremesa')) &&
+        locs.some((u) => u.endsWith('/learn/de-ja/komorebi')),
+      desc: `Learn XML includes multilingual showcase cards`,
+    },
+    {
+      path: '/sitemap-categories.xml',
+      assertFn: (locs) =>
+        locs.some((u) => u.endsWith('/category/space')) &&
+        locs.some((u) => u.endsWith('/en/category/space')),
+      desc: `Categories XML includes TR/EN topic archives`,
+    },
+    {
+      path: '/sitemap-collections.xml',
+      assertFn: (locs) =>
+        [
+          'space-mysteries',
+          'mind-illusions',
+          'everyday-physics',
+          'word-origins',
+          'human-body-secrets',
+        ].every((slug) => locs.some((u) => u.endsWith(`/collections/${slug}`))),
+      desc: `Collections XML includes all 5 thematic collections`,
+    },
+  ];
+  for (const seg of segmentedChecks) {
+    const res = await getCachedPage(seg.path);
+    const ct = res.headers['content-type'] || '';
+    const locs = extractXmlLocs(res.text);
+    if (res.ok && res.status === 200 && ct.includes('xml') && locs.length > 0 && seg.assertFn(locs)) {
+      record('Sitemap', `${seg.path} (${locs.length} URLs)`, 'PASS', `${ct} — ${seg.desc}`);
+    } else {
+      record(
+        'Sitemap',
+        `${seg.path}`,
+        'FAIL',
+        `status=${res.status}, ct="${ct}", locs=${locs.length}`
+      );
+    }
   }
 
   // 2) Multilingual SEO (canonical, hreflang, title 50-60, description 140-155)
@@ -562,6 +649,133 @@ async function runAudit() {
     }
   }
 
+  // New Programmatic Routes: /daily, /collections/*, /learn/*
+  const newProgrammaticRoutes = [
+    '/daily',
+    '/collections/space-mysteries',
+    '/learn/tr-es/sobremesa',
+    '/learn/de-ja/komorebi',
+  ];
+  for (const routePath of newProgrammaticRoutes) {
+    await inspectSeoPage(routePath, `${CANONICAL_ORIGIN}${routePath}`);
+  }
+
+  // Active-language hreflang consistency & thin-content / invalid-lang route guards
+  const ACTIVE_LANG_CODES = new Set([
+    'tr',
+    'en',
+    'es',
+    'de',
+    'fr',
+    'it',
+    'pt',
+    'ja',
+    'ko',
+    'ar',
+    'ru',
+    'zh',
+  ]);
+  let hreflangCodesValid = true;
+  const invalidLangCodesFound = [];
+  for (const [, parsed] of parsedCache.entries()) {
+    for (const hlCode of Object.keys(parsed.hreflangs || {})) {
+      if (hlCode === 'x-default') continue;
+      if (!ACTIVE_LANG_CODES.has(hlCode)) {
+        hreflangCodesValid = false;
+        invalidLangCodesFound.push(hlCode);
+      }
+    }
+  }
+  record(
+    'Multilingual SEO',
+    'Active-language hreflang consistency',
+    hreflangCodesValid ? 'PASS' : 'FAIL',
+    hreflangCodesValid
+      ? 'All emitted hreflang codes belong to the 12 enabled languages'
+      : `Unexpected hreflang codes: ${invalidLangCodesFound.join(', ')}`
+  );
+
+  const sampleSlug = pairedSlugs[0];
+  if (sampleSlug) {
+    const invalidLangRes = await fetchUrl(`/zz/fact/${sampleSlug}`, { skipBody: true });
+    const invalidCatRes = await fetchUrl('/zz/category/space', { skipBody: true });
+    if (invalidLangRes.status === 404 && invalidCatRes.status === 404) {
+      record(
+        'Multilingual SEO',
+        'Invalid language route guard (404)',
+        'PASS',
+        `/zz/fact/${sampleSlug} -> 404, /zz/category/space -> 404`
+      );
+    } else {
+      record(
+        'Multilingual SEO',
+        'Invalid language route guard (404)',
+        'FAIL',
+        `Expected 404, got fact=${invalidLangRes.status}, cat=${invalidCatRes.status}`
+      );
+    }
+
+    const trRedirectRes = await fetchUrl(`/tr/fact/${sampleSlug}`, { skipBody: true });
+    const trLoc = trRedirectRes.headers.location || '';
+    if (
+      (trRedirectRes.status === 301 || trRedirectRes.status === 308) &&
+      trLoc.includes(`/fact/${sampleSlug}`)
+    ) {
+      record(
+        'Multilingual SEO',
+        'Canonical /tr/fact/* redirect',
+        'PASS',
+        `${trRedirectRes.status} -> ${trLoc}`
+      );
+    } else {
+      record(
+        'Multilingual SEO',
+        'Canonical /tr/fact/* redirect',
+        'FAIL',
+        `Expected 301/308 to /fact/${sampleSlug}, got ${trRedirectRes.status} -> "${trLoc}"`
+      );
+    }
+
+    // Open Data JSON API (/api/public/facts/[slug] & .json rewrite)
+    for (const apiPath of [
+      `/api/public/facts/${sampleSlug}`,
+      `/api/public/facts/${sampleSlug}.json`,
+    ]) {
+      const apiRes = await fetchUrl(apiPath);
+      const ct = apiRes.headers['content-type'] || '';
+      let apiJson;
+      try {
+        apiJson = JSON.parse(apiRes.text);
+      } catch {
+        apiJson = null;
+      }
+      if (
+        apiRes.ok &&
+        apiRes.status === 200 &&
+        ct.includes('application/json') &&
+        apiJson?.ok === true &&
+        apiJson?.slug === sampleSlug &&
+        apiJson?.citation?.sourceName &&
+        apiJson?.translations?.tr &&
+        apiJson?.translations?.en
+      ) {
+        record(
+          'Open Data API',
+          `GET ${apiPath}`,
+          'PASS',
+          `200 JSON (${apiJson.availableLanguages?.join(',') || 'tr,en'})`
+        );
+      } else {
+        record(
+          'Open Data API',
+          `GET ${apiPath}`,
+          'FAIL',
+          `status=${apiRes.status}, ct="${ct}", ok=${apiJson?.ok}`
+        );
+      }
+    }
+  }
+
   // 3) GEO & JSON-LD + llms.txt & llms-full.txt Freshness
   for (const path of ['/', '/en']) {
     const parsed = parsedCache.get(path);
@@ -681,55 +895,150 @@ async function runAudit() {
     }
   }
 
-  // Fact pages JSON-LD: Article + LearningResource with citation & isBasedOn
+  // Fact pages JSON-LD + semantic HTML: Article + LearningResource + FAQPage + Quiz + BreadcrumbList + <article>/<dl>/<cite>
   for (const slug of factPairsToCheck) {
     for (const prefix of ['', '/en']) {
       const factPath = `${prefix}/fact/${slug}`;
       const parsed = parsedCache.get(factPath);
+      const rawHtml = (await getCachedPage(factPath)).text || '';
       if (!parsed) continue;
       const nodes = flattenJsonLdNodes(parsed.jsonLdBlocks);
       const factNode = nodes.find(
         (n) => nodeHasType(n, 'Article') && nodeHasType(n, 'LearningResource')
       );
+      const hasFaq = nodes.some((n) => nodeHasType(n, 'FAQPage'));
+      const hasQuiz = nodes.some((n) => nodeHasType(n, 'Quiz'));
+      const hasBreadcrumb = nodes.some((n) => nodeHasType(n, 'BreadcrumbList'));
       const hasCitation = Boolean(factNode?.citation);
       const hasIsBasedOn = Boolean(factNode?.isBasedOn);
-      if (parsed.jsonLdErrors.length === 0 && factNode && hasCitation && hasIsBasedOn) {
+      const hasSemanticHtml =
+        /<article\b/i.test(rawHtml) && /<dl\b/i.test(rawHtml) && /<cite\b/i.test(rawHtml);
+
+      if (
+        parsed.jsonLdErrors.length === 0 &&
+        factNode &&
+        hasFaq &&
+        hasQuiz &&
+        hasBreadcrumb &&
+        hasCitation &&
+        hasIsBasedOn &&
+        hasSemanticHtml
+      ) {
         record(
           'GEO & JSON-LD',
-          `Fact schema (${factPath})`,
+          `Fact schema & semantic HTML (${factPath})`,
           'PASS',
-          'Article + LearningResource with citation & isBasedOn'
+          'Article + LearningResource + FAQPage + Quiz + BreadcrumbList + citation + isBasedOn + <article>/<dl>/<cite>'
         );
       } else {
         record(
           'GEO & JSON-LD',
-          `Fact schema (${factPath})`,
+          `Fact schema & semantic HTML (${factPath})`,
           'FAIL',
-          `errors=${parsed.jsonLdErrors.length}, Article+LearningResource=${Boolean(factNode)}, citation=${hasCitation}, isBasedOn=${hasIsBasedOn}`
+          `errors=${parsed.jsonLdErrors.length}, Article+LearningResource=${Boolean(factNode)}, FAQ=${hasFaq}, Quiz=${hasQuiz}, Breadcrumb=${hasBreadcrumb}, citation=${hasCitation}, isBasedOn=${hasIsBasedOn}, semantic=${hasSemanticHtml}`
         );
       }
     }
   }
 
-  // /llms.txt freshness
+  // Collection JSON-LD: CollectionPage + ItemList + BreadcrumbList
+  {
+    const colPath = '/collections/space-mysteries';
+    const parsed = parsedCache.get(colPath);
+    if (parsed) {
+      const nodes = flattenJsonLdNodes(parsed.jsonLdBlocks);
+      const hasCollection = nodes.some((n) => nodeHasType(n, 'CollectionPage'));
+      const itemList = nodes.find((n) => nodeHasType(n, 'ItemList'));
+      const hasBreadcrumb = nodes.some((n) => nodeHasType(n, 'BreadcrumbList'));
+      const hasItems =
+        Boolean(itemList) &&
+        Number(itemList.numberOfItems || 0) > 0 &&
+        Array.isArray(itemList.itemListElement) &&
+        itemList.itemListElement.length > 0;
+      if (parsed.jsonLdErrors.length === 0 && hasCollection && hasItems && hasBreadcrumb) {
+        record(
+          'GEO & JSON-LD',
+          `Collection schema (${colPath})`,
+          'PASS',
+          `CollectionPage + ItemList (${itemList.numberOfItems} items) + BreadcrumbList`
+        );
+      } else {
+        record(
+          'GEO & JSON-LD',
+          `Collection schema (${colPath})`,
+          'FAIL',
+          `errors=${parsed.jsonLdErrors.length}, CollectionPage=${hasCollection}, ItemList=${hasItems}, Breadcrumb=${hasBreadcrumb}`
+        );
+      }
+    }
+  }
+
+  // Learn pages JSON-LD: DefinedTerm + LearningResource + BreadcrumbList
+  for (const learnPath of ['/learn/tr-es/sobremesa', '/learn/de-ja/komorebi']) {
+    const parsed = parsedCache.get(learnPath);
+    if (!parsed) continue;
+    const nodes = flattenJsonLdNodes(parsed.jsonLdBlocks);
+    const hasDefinedTerm = nodes.some((n) => nodeHasType(n, 'DefinedTerm'));
+    const hasLearningResource = nodes.some((n) => nodeHasType(n, 'LearningResource'));
+    const hasBreadcrumb = nodes.some((n) => nodeHasType(n, 'BreadcrumbList'));
+    if (
+      parsed.jsonLdErrors.length === 0 &&
+      hasDefinedTerm &&
+      hasLearningResource &&
+      hasBreadcrumb
+    ) {
+      record(
+        'GEO & JSON-LD',
+        `Learn schema (${learnPath})`,
+        'PASS',
+        'DefinedTerm + LearningResource + BreadcrumbList'
+      );
+    } else {
+      record(
+        'GEO & JSON-LD',
+        `Learn schema (${learnPath})`,
+        'FAIL',
+        `errors=${parsed.jsonLdErrors.length}, DefinedTerm=${hasDefinedTerm}, LearningResource=${hasLearningResource}, Breadcrumb=${hasBreadcrumb}`
+      );
+    }
+  }
+
+  // /llms.txt dynamic coverage & freshness
   const llmsRes = await getCachedPage('/llms.txt');
   const llmsHasChallenge = /\/challenge\//i.test(llmsRes.text);
   const llmsHasLeague = /Friend League|Arkadaş Lig/i.test(llmsRes.text);
   const llmsHasDailyGuess = /Daily (?:Shared )?Guess|Günün Tahmini/i.test(llmsRes.text);
+  const llmsHasDailyTriple = /\/daily\b/i.test(llmsRes.text);
+  const llmsHasCollections = /\/collections\//i.test(llmsRes.text);
+  const llmsHasLearn = /\/learn\//i.test(llmsRes.text);
+  const llmsHasLangLab = /Language Lab 2\.0/i.test(llmsRes.text);
+  const llmsHas12Langs = /Active Languages:\s*12\b/i.test(llmsRes.text);
+  const llmsHas18Cats = /Total Categories:\s*18\b/i.test(llmsRes.text);
   const llmsHasUpdated = /Last-Updated:\s*2026/i.test(llmsRes.text);
-  if (llmsHasChallenge && llmsHasLeague && llmsHasDailyGuess && llmsHasUpdated) {
+  if (
+    llmsHasChallenge &&
+    llmsHasLeague &&
+    llmsHasDailyGuess &&
+    llmsHasDailyTriple &&
+    llmsHasCollections &&
+    llmsHasLearn &&
+    llmsHasLangLab &&
+    llmsHas12Langs &&
+    llmsHas18Cats &&
+    llmsHasUpdated
+  ) {
     record(
       'GEO & JSON-LD',
-      '/llms.txt freshness & coverage',
+      '/llms.txt dynamic coverage & freshness',
       'PASS',
-      'Includes Last-Updated: 2026, /challenge/[code], Daily Guess & Friend Leagues'
+      'Includes Last-Updated: 2026, 12 languages, 18 categories, Language Lab 2.0, /daily, /collections/, /learn/, /challenge/, Friend Leagues'
     );
   } else {
     record(
       'GEO & JSON-LD',
-      '/llms.txt freshness & coverage',
-      'WARN',
-      `Last-Updated=${llmsHasUpdated}, challenge=${llmsHasChallenge}, friendLeague=${llmsHasLeague}, dailyGuess=${llmsHasDailyGuess}`
+      '/llms.txt dynamic coverage & freshness',
+      'FAIL',
+      `Last-Updated=${llmsHasUpdated}, 12langs=${llmsHas12Langs}, 18cats=${llmsHas18Cats}, langLab=${llmsHasLangLab}, daily=${llmsHasDailyTriple}, collections=${llmsHasCollections}, learn=${llmsHasLearn}, challenge=${llmsHasChallenge}, league=${llmsHasLeague}, dailyGuess=${llmsHasDailyGuess}`
     );
   }
 
@@ -740,6 +1049,11 @@ async function runAudit() {
   const fullHasDailyGuess = /Daily (?:Shared )?Guess|Günün Tahmini/i.test(
     llmsFullRes.text
   );
+  const fullHasNewPaths =
+    /\/daily\b/i.test(llmsFullRes.text) &&
+    /\/collections\//i.test(llmsFullRes.text) &&
+    /\/learn\//i.test(llmsFullRes.text) &&
+    /Language Lab 2\.0/i.test(llmsFullRes.text);
   const snapshotMatch = /Snapshot Generated At:\s*(\S+)/i.exec(llmsFullRes.text);
   const countMatch = /Total Verified Fact Cards:\s*(\d+)/i.exec(llmsFullRes.text);
   const corpusCount = countMatch ? Number.parseInt(countMatch[1], 10) : 0;
@@ -750,20 +1064,21 @@ async function runAudit() {
     countMatchesSitemap &&
     fullHasChallenge &&
     fullHasLeague &&
-    fullHasDailyGuess
+    fullHasDailyGuess &&
+    fullHasNewPaths
   ) {
     record(
       'GEO & JSON-LD',
       '/llms-full.txt freshness & corpus parity',
       'PASS',
-      `Snapshot=${snapshotMatch[1]}, count=${corpusCount} (matches sitemap ${trFactLocs.length}), includes challenge/Daily Guess/Friend Leagues`
+      `Snapshot=${snapshotMatch[1]}, count=${corpusCount} (matches sitemap ${trFactLocs.length}), includes Language Lab 2.0, /daily, /collections/, /learn/, challenge, Friend Leagues`
     );
   } else {
     record(
       'GEO & JSON-LD',
       '/llms-full.txt freshness & corpus parity',
-      'WARN',
-      `snapshot=${snapshotMatch?.[1] || 'none'}, corpusCount=${corpusCount} vs sitemapTR=${trFactLocs.length}, challenge=${fullHasChallenge}, league=${fullHasLeague}, dailyGuess=${fullHasDailyGuess}`
+      'FAIL',
+      `snapshot=${snapshotMatch?.[1] || 'none'}, corpusCount=${corpusCount} vs sitemapTR=${trFactLocs.length}, challenge=${fullHasChallenge}, league=${fullHasLeague}, dailyGuess=${fullHasDailyGuess}, newPaths=${fullHasNewPaths}`
     );
   }
 

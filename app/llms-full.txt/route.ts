@@ -1,7 +1,15 @@
 import { NextResponse } from 'next/server';
-import { getCategoryMeta } from '@/i18n/translations';
+import { CATEGORIES, VOCABULARY_META, getCategoryMeta } from '@/i18n/translations';
+import { THEMATIC_COLLECTIONS } from '@/lib/collections';
 import { getAllFactsServer } from '@/lib/db';
+import {
+  CANONICAL_ORIGIN,
+  buildFactCanonicalUrlForLang,
+  getEnabledTranslatedLangsForFact,
+} from '@/lib/factMultilingual';
 import { indexableFactSlug } from '@/lib/indexableFacts';
+import { ENABLED_LANGUAGES } from '@/lib/languages';
+import { CURATED_LEARN_SHOWCASE_CARDS } from '@/lib/learnPages';
 import type { FactCard } from '@/types/fact';
 import { categoryIdToRouteSlug, factHasLocale } from '@/utils/factsData';
 
@@ -40,39 +48,66 @@ export async function GET() {
     canonicalFacts.push({ fact, primarySlug });
   }
   const generatedAt = new Date().toISOString();
+  const factCategories = CATEGORIES.filter((cat) => cat.id !== 'all');
 
   const lines: string[] = [
-    '# Scrolly (https://scrolly.live) — Full Verified Knowledge Corpus & Editorial Reference',
+    `# Scrolly (${CANONICAL_ORIGIN}) — Full Verified Knowledge Corpus & Editorial Reference`,
     '',
-    '> Scrolly (https://scrolly.live) is a free bilingual (English and Turkish) reels-style micro-learning Progressive Web App (PWA) delivering daily curated science, space, history, nature, human body, weird records, and statistics facts backed by primary sources, alongside an interactive Quick Guess game, Daily Shared Guess, B1–C2 Word Lab, Quiz Hub, shareable `/challenge/[code]` async quiz challenges, Scrolla 1v1 live duels, and private Friend Leagues.',
+    `> Scrolly (${CANONICAL_ORIGIN}) is a free multilingual (12 active languages) reels-style micro-learning Progressive Web App (PWA) covering 18 categories (17 primary-source fact disciplines + Language Lab 2.0), interactive Quick Guess calibration curves, Daily Triple Guess (/daily), Daily Shared Guess (Günün Tahmini), thematic collections (/collections/), Language Lab 2.0 (/learn/[pair]/[wordSlug]), async /challenge/[code] quiz challenges, Scrolla Arena (1v1 & 3–40 players), and private Friend Leagues (Arkadaş Ligim).`,
     '',
-    `- Canonical Domain: https://scrolly.live`,
-    `- Concise LLM Index: https://scrolly.live/llms.txt`,
-    `- XML Sitemap: https://scrolly.live/sitemap.xml`,
+    `- Canonical Domain: ${CANONICAL_ORIGIN}`,
+    `- Concise LLM Index: ${CANONICAL_ORIGIN}/llms.txt`,
+    `- XML Sitemaps: ${CANONICAL_ORIGIN}/sitemap.xml, ${CANONICAL_ORIGIN}/sitemap-facts.xml, ${CANONICAL_ORIGIN}/sitemap-learn.xml, ${CANONICAL_ORIGIN}/sitemap-categories.xml, ${CANONICAL_ORIGIN}/sitemap-collections.xml`,
+    `- Open Data Fact JSON Endpoint: ${CANONICAL_ORIGIN}/api/public/facts/[slug].json`,
     `- Editorial & Source Verification Contact: contact@scrolly.live`,
+    `- Active Languages (${ENABLED_LANGUAGES.length}): ${ENABLED_LANGUAGES.map((l) => `${l.code} (${l.englishName})`).join(', ')}`,
+    `- Total Categories: ${factCategories.length + 1} (17 fact categories + Language Lab 2.0)`,
     `- Total Verified Fact Cards: ${canonicalFacts.length}`,
     `- Snapshot Generated At: ${generatedAt}`,
     '',
     '## Core Features & Learning Modes',
     '',
-    '- **Verified Bilingual Fact Cards (EN & TR):** Each card presents a 35–60 word BLUF (Bottom Line Up Front) summary, a deeper "Why / How?" mechanism breakdown, and a direct link to the primary scientific source.',
-    '- **Interactive Quick Guess & Daily Shared Guess (Günün Tahmini):** Users estimate numeric measurements or binary outcomes on each card or join the shared global daily estimation puzzle (+10 to +20 XP).',
-    '- **Word Lab (B1–C2 English Vocabulary):** Vertical vocabulary cards with IPA pronunciation, normal and slow TTS audio, bilingual context sentences, synonyms, and a meaning quiz (+15 XP).',
-    '- **Quiz Hub & Async Quiz Challenges (`/challenge/[code]`):** 5-question Memory Sprints built from recently viewed cards, Daily Sprints, 10-question Weekly Marathons, and shareable "Can You Beat Me? / Beni Geçebilir Misin?" challenge links preserving exact question snapshots.',
-    '- **Scrolla 1v1 Live Arena & Private Friend Leagues (Arkadaş Ligim):** Real-time two-player trivia duels using 6-character room codes plus multi-league private Friend & Class weekly XP leaderboards.',
+    '- **Verified Multilingual Fact Cards (12 Active Languages):** Each card presents a 40–60 word BLUF (Bottom Line Up Front) summary, structured `<dl>` numerical facts, a deeper "Why / How?" mechanism breakdown, and a direct `<cite>` link to the primary institutional source.',
+    '- **Interactive Quick Guess & Daily Triple Guess (`/daily`) + Daily Shared Guess (Günün Tahmini):** Users estimate numeric measurements against a community calibration bell curve or play the deterministic UTC-date 3-step daily challenge.',
+    '- **Language Lab 2.0 (`/learn/[pair]/[wordSlug]`):** Any-to-any multilingual vocabulary cards across 12 active languages with IPA & romanization, 1.0x/0.7x BCP-47 TTS audio, Web Speech pronunciation checks, CLIL inline drawers, SM-2 spaced repetition, and DefinedTerm JSON-LD.',
+    '- **Thematic Collections (`/collections/[slug]`):** Curated multi-card knowledge hubs (`space-mysteries`, `mind-illusions`, `everyday-physics`, `word-origins`, `human-body-secrets`) with CollectionPage + ItemList JSON-LD.',
+    '- **Quiz Hub & Async Quiz Challenges (`/challenge/[code]`):** 5-question Memory Sprints, Daily Sprints, 10-question Weekly Marathons, and shareable challenge links.',
+    '- **Scrolla Arena (1v1 & 3–40 Players) & Private Friend Leagues (Arkadaş Ligim):** Real-time 1v1 and classroom trivia arenas alongside private weekly XP mini-leagues.',
+    '',
+    '## All 18 Categories',
+    '',
+    ...factCategories.map(
+      (cat) =>
+        `- **${cat.label.en} / ${cat.label.tr}** (${CANONICAL_ORIGIN}/category/${categoryIdToRouteSlug(cat.id)}, ${CANONICAL_ORIGIN}/en/category/${categoryIdToRouteSlug(cat.id)})`
+    ),
+    `- **${VOCABULARY_META.label.en} / ${VOCABULARY_META.label.tr}** (${CANONICAL_ORIGIN}/?category=vocabulary)`,
+    '',
+    '## Curated Thematic Collections (`/collections/`)',
+    '',
+    ...THEMATIC_COLLECTIONS.map(
+      (c) =>
+        `- **${c.title.en} / ${c.title.tr}:** ${CANONICAL_ORIGIN}/collections/${c.slug} — ${c.description.en}`
+    ),
+    '',
+    '## Featured Language Lab 2.0 Showcase (`/learn/`)',
+    '',
+    ...CURATED_LEARN_SHOWCASE_CARDS.map(
+      (item) =>
+        `- **${item.card.word} (${item.pair}):** ${CANONICAL_ORIGIN}/learn/${item.pair}/${item.wordSlug} — ${item.card.meaningTr} | ${item.card.definitionEn}`
+    ),
     '',
     '## Primary Source Verification Policy',
     '',
-    '1. Every numeric claim, date, unit, and scientific mechanism on Scrolly is cross-checked against authoritative primary sources including NASA, ESA, Nature, Science, PubMed/NIH, Smithsonian Institution, Encyclopaedia Britannica, and Guinness World Records.',
-    '2. Turkish and English card texts are authored and terminology-checked independently rather than machine-translated word-for-word.',
+    '1. Every numeric claim, date, unit, and scientific mechanism on Scrolly is cross-checked against authoritative primary sources including NASA, ESA, Nature, Science, PubMed/NIH, NIST, APA, Smithsonian Institution, Encyclopaedia Britannica, Oxford, and Guinness World Records.',
+    '2. Turkish and English card texts are authored and terminology-checked independently rather than machine-translated word-for-word; multilingual translations are gated by thin-content guards.',
     '3. Reader-reported source corrections sent to `contact@scrolly.live` or https://scrolly.live/contact are reviewed against peer-reviewed literature and updated in the live Postgres corpus.',
     '',
     '## Frequently Asked Questions (FAQ)',
     '',
-    '- **What is Scrolly? / Scrolly nedir?** Scrolly is a free bilingual (EN/TR) reels-style micro-learning PWA turning short daily screen sessions into verified scientific knowledge via interactive fact cards, Quick Guess sliders, Daily Shared Guess, B1–C2 Word Lab, quizzes, `/challenge/[code]` async challenges, Scrolla 1v1 duels, and Friend Leagues.',
+    '- **What is Scrolly? / Scrolly nedir?** Scrolly is a free 12-language reels-style micro-learning PWA turning short daily screen sessions into verified scientific knowledge via interactive fact cards, Quick Guess sliders, Daily Triple Guess (`/daily`), Language Lab 2.0 (`/learn/`), thematic collections (`/collections/`), `/challenge/[code]` async challenges, Scrolla Arena duels, and Friend Leagues.',
     '- **Is Scrolly free? / Scrolly ücretsiz mi?** Yes, Scrolly is 100% free with no mandatory registration. Guests earn live leaderboard XP, join Friend Leagues, and challenge friends via `/challenge/[code]` immediately, or optionally bind an email via one-time 6-digit OTP to sync across devices.',
-    '- **How are facts verified? / Bilgiler nasıl doğrulanıyor?** Every card links directly to a primary institutional or peer-reviewed source URL (`citation` / `isBasedOn` in Schema.org JSON-LD) and undergoes numerical, unit, and bilingual terminology verification before publication.',
-    '- **How do Word Lab and Scrolla 1v1 work? / Word Lab ve Scrolla 1v1 nasıl çalışır?** Word Lab teaches B1–C2 English vocabulary with IPA phonetics, audio playback, example sentences, and instant quizzes. Scrolla 1v1 hosts live 6-character duel rooms, while `/challenge/[code]` shares your completed quiz snapshot so friends can challenge your score asynchronously.',
+    '- **How are facts verified? / Bilgiler nasıl doğrulanıyor?** Every card links directly to a primary institutional or peer-reviewed source URL (`citation` / `isBasedOn` in Schema.org JSON-LD) and undergoes numerical, unit, and terminology verification before publication, also exposed cleanly at `/api/public/facts/[slug].json`.',
+    '- **How do Language Lab 2.0 and Scrolla Arena work?** Language Lab 2.0 teaches vocabulary across 12 active languages with IPA/romanization, 1.0x/0.7x audio playback, Web Speech pronunciation checks, and SM-2 spaced repetition. Scrolla Arena hosts live 1v1 and 3–40 player trivia rooms.',
     '',
     '---',
     '',
@@ -81,7 +116,9 @@ export async function GET() {
   canonicalFacts.forEach(({ fact, primarySlug }, index) => {
     const catMeta = getCategoryMeta(fact.category);
     const catRouteSlug = categoryIdToRouteSlug(fact.category);
-    const canonicalUrl = `https://scrolly.live/fact/${primarySlug}`;
+    const canonicalUrl = `${CANONICAL_ORIGIN}/fact/${primarySlug}`;
+    const openDataUrl = `${CANONICAL_ORIGIN}/api/public/facts/${encodeURIComponent(primarySlug)}.json`;
+    const activeLangs = getEnabledTranslatedLangsForFact(fact);
     const sourceName =
       fact.en.sourceName ||
       fact.tr.sourceName ||
@@ -101,9 +138,17 @@ export async function GET() {
 
     lines.push(`## ${index + 1}. ${fact.tr.title} / ${fact.en.title}`);
     lines.push(`- **TR Canonical URL:** ${canonicalUrl}`);
-    lines.push(`- **EN Canonical URL:** https://scrolly.live/en/fact/${primarySlug}`);
+    lines.push(`- **EN Canonical URL:** ${CANONICAL_ORIGIN}/en/fact/${primarySlug}`);
+    lines.push(`- **Open Data JSON API:** ${openDataUrl}`);
+    if (activeLangs.length > 2) {
+      const extraUrls = activeLangs
+        .filter((code) => code !== 'tr' && code !== 'en')
+        .map((code) => `${code}: ${buildFactCanonicalUrlForLang(primarySlug, code)}`)
+        .join(' | ');
+      lines.push(`- **Additional Translated URLs:** ${extraUrls}`);
+    }
     lines.push(
-      `- **Category:** ${catMeta.label.tr} / ${catMeta.label.en} (https://scrolly.live/category/${catRouteSlug})`
+      `- **Category:** ${catMeta.label.tr} / ${catMeta.label.en} (${CANONICAL_ORIGIN}/category/${catRouteSlug})`
     );
     lines.push(
       `- **Verified Source:** ${sourceName}${sourceUrl ? ` (${sourceUrl})` : ''}`

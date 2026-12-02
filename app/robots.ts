@@ -15,15 +15,21 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       ...AI_AND_SEARCH_BOTS.map((userAgent) => ({
         userAgent,
-        allow: ['/', '/api/indexnow-key'],
+        allow: ['/', '/api/indexnow-key', '/api/public/', '/api/og/'],
         disallow: '/api/',
       })),
       {
         userAgent: '*',
-        allow: ['/', '/api/indexnow-key'],
+        allow: ['/', '/api/indexnow-key', '/api/public/', '/api/og/'],
         disallow: '/api/',
       },
     ],
-    sitemap: 'https://scrolly.live/sitemap.xml',
+    sitemap: [
+      'https://scrolly.live/sitemap.xml',
+      'https://scrolly.live/sitemap-facts.xml',
+      'https://scrolly.live/sitemap-learn.xml',
+      'https://scrolly.live/sitemap-categories.xml',
+      'https://scrolly.live/sitemap-collections.xml',
+    ],
   };
 }

@@ -11,19 +11,34 @@ import { dailyPuzzleNumber } from '@/utils/viralShare';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: "Günün 3'lü Tahmini | Daily Triple Guess — Scrolly",
+  title: "Günün 3'lü Tahmini — Daily Numeric Guess | Scrolly",
   description:
-    'Dünya genelinde herkesle aynı 3 sayısal tahmin sorusu. Sezgi skorunu ölç, serini koru ve sonucunu paylaş.',
+    'Dünya genelinde herkesle aynı 3 doğrulanmış sayısal tahmin sorusu. Günlük sezgi skorunu ölç, serini koru ve cevapsız emoji sonucunu arkadaşlarınla paylaş.',
   alternates: {
     canonical: 'https://scrolly.live/daily',
   },
   openGraph: {
     title: "Günün 3'lü Tahmini — Scrolly",
     description:
-      'Same 3 daily numerical intuition challenges worldwide. Lock your guesses and share your emoji grid.',
+      'Same 3 daily numerical intuition challenges worldwide. Lock your guesses and share your spoiler-free emoji intuition grid.',
     url: 'https://scrolly.live/daily',
     siteName: 'Scrolly',
     type: 'website',
+    images: [
+      {
+        url: 'https://scrolly.live/api/og/daily',
+        width: 1200,
+        height: 630,
+        alt: "Günün 3'lü Tahmini | Daily Triple Guess — Scrolly",
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: "Günün 3'lü Tahmini — Scrolly",
+    description:
+      'Same 3 daily numerical intuition challenges worldwide. Lock your guesses and share your spoiler-free emoji intuition grid.',
+    images: ['https://scrolly.live/api/og/daily'],
   },
 };
 

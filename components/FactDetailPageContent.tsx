@@ -4,17 +4,26 @@ import SingleFactView from '@/components/SingleFactView';
 import { getSampleArticleBody } from '@/data/sampleArticleBodies';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { getAllFactsServer, getFactBySlugServer } from '@/lib/db';
+import {
+  buildDirectAnswerSummary,
+  buildFactCanonicalUrlForLang,
+  buildFactPathForLang,
+  buildThinGuardedFactHreflang,
+  getBcp47ForLang,
+  getOgLocaleForLang,
+  getUiStringsSyncServer,
+  hasFactTranslatedContent,
+  resolveFactLocalizedContent,
+} from '@/lib/factMultilingual';
+import type { EnabledLanguageCode } from '@/lib/languages';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
 import type { FactCard } from '@/types/fact';
 import { buildFactDocumentTitle, buildFactMetaDescription } from '@/utils/factSeo';
 import {
-  buildCategoryHref,
-  buildFactHref,
   categoryIdToRouteSlug,
-  factHasLocale,
-  factHreflangLanguages,
   getFactPrimarySlug,
   getRelatedFactsFromPool,
+  isRetiredDuplicateFact,
 } from '@/utils/factsData';
 import { buildFactDetailArticle } from '@/utils/topicMotif';
 
@@ -39,43 +48,56 @@ async function resolveFactFromServer(slug: string): Promise<{
   };
 }
 
-export async function buildFactMetadata(slug: string, lang: Language): Promise<Metadata> {
+export async function buildFactMetadata(
+  slug: string,
+  lang: EnabledLanguageCode
+): Promise<Metadata> {
   const { fact } = await resolveFactFromServer(slug);
-  if (!fact) {
+  if (!fact || isRetiredDuplicateFact(fact)) {
     return {
       title: lang === 'tr' ? 'Kart Bulunamadı | Scrolly' : 'Fact Not Found | Scrolly',
+      robots: { index: false, follow: false },
     };
   }
 
-  if (!factHasLocale(fact, lang)) {
+  const isBase = lang === 'tr' || lang === 'en';
+  const hasRealTranslation = hasFactTranslatedContent(fact, lang);
+  if (isBase && !hasRealTranslation) {
     return {
       title: lang === 'tr' ? 'Kart Bulunamadı | Scrolly' : 'Fact Not Found | Scrolly',
+      robots: { index: false, follow: false },
     };
   }
 
   const primarySlug = getFactPrimarySlug(fact);
+  const { content, effectiveLang } = resolveFactLocalizedContent(fact, lang, primarySlug);
+  const seoLang: Language = effectiveLang === 'tr' ? 'tr' : 'en';
   const catMeta = getCategoryMeta(fact.category);
-  const content = fact[lang];
+  const catLabel = catMeta.label[effectiveLang] ?? catMeta.label.en;
   const resolvedSourceName =
     content.sourceName || fact.sourceName || content.sourceHint || 'Scrolly Research Archive';
-  const canonicalUrl = `https://scrolly.live${buildFactHref(primarySlug, lang)}`;
-  const ogImageUrl = `https://scrolly.live${buildFactHref(primarySlug, lang)}/opengraph-image`;
+
+  const canonicalUrl = hasRealTranslation
+    ? buildFactCanonicalUrlForLang(primarySlug, lang)
+    : buildFactCanonicalUrlForLang(primarySlug, 'en');
+  const ogImageUrl = `https://scrolly.live/api/og/fact/${encodeURIComponent(primarySlug)}${lang === 'tr' ? '' : `?lang=${lang}`}`;
   const title = content.title;
   const documentTitle = buildFactDocumentTitle(title, {
-    categoryLabel: catMeta.label[lang],
-    lang,
+    categoryLabel: catLabel,
+    lang: seoLang,
   });
   const description = buildFactMetaDescription(content.factText, {
     deepDiveDetail: content.deepDiveDetail,
     sourceName: resolvedSourceName,
-    lang,
+    lang: seoLang,
   });
-  const languages = factHreflangLanguages(fact, primarySlug);
+  const languages = buildThinGuardedFactHreflang(fact, primarySlug);
 
   return {
     title: documentTitle,
     description,
-    keywords: [catMeta.label[lang], fact[lang].tag, 'Scrolly', 'Scrolla'].filter(
+    ...(!hasRealTranslation ? { robots: { index: false, follow: true } } : {}),
+    keywords: [catLabel, content.tag, 'Scrolly', 'Scrolla'].filter(
       (item): item is string => Boolean(item)
     ),
     alternates: {
@@ -88,7 +110,7 @@ export async function buildFactMetadata(slug: string, lang: Language): Promise<M
       url: canonicalUrl,
       siteName: 'Scrolly',
       type: 'article',
-      locale: lang === 'en' ? 'en_US' : 'tr_TR',
+      locale: getOgLocaleForLang(effectiveLang),
       images: [
         {
           url: ogImageUrl,
@@ -109,7 +131,7 @@ export async function buildFactMetadata(slug: string, lang: Language): Promise<M
 
 interface FactDetailPageContentProps {
   slug: string;
-  lang: Language;
+  lang: EnabledLanguageCode;
 }
 
 export default async function FactDetailPageContent({
@@ -117,27 +139,42 @@ export default async function FactDetailPageContent({
   lang,
 }: FactDetailPageContentProps) {
   const { fact, allFacts } = await resolveFactFromServer(slug);
-  if (!fact || !factHasLocale(fact, lang)) {
+  const isBase = lang === 'tr' || lang === 'en';
+  const hasRealTranslation = fact ? hasFactTranslatedContent(fact, lang) : false;
+
+  if (!fact || isRetiredDuplicateFact(fact) || (isBase && !hasRealTranslation)) {
     notFound();
   }
 
   const primarySlug = getFactPrimarySlug(fact);
+  const { content, isTranslated, effectiveLang } = resolveFactLocalizedContent(
+    fact,
+    lang,
+    primarySlug
+  );
+  const baseLang: Language = effectiveLang === 'tr' ? 'tr' : 'en';
   const categoryRouteSlug = categoryIdToRouteSlug(fact.category);
   const catMeta = getCategoryMeta(fact.category);
-  const content = fact[lang];
+  const catLabel = catMeta.label[effectiveLang] ?? catMeta.label.en;
   const resolvedSourceName =
     content.sourceName || fact.sourceName || content.sourceHint || 'Scrolly Research Archive';
   const resolvedSourceUrl = content.sourceUrl || fact.sourceUrl;
 
   const relatedFacts = getRelatedFactsFromPool(fact, allFacts, 8, true);
 
-  const canonicalUrl = `https://scrolly.live${buildFactHref(primarySlug, lang)}`;
-  const categoryUrl = `https://scrolly.live${buildCategoryHref(categoryRouteSlug, lang)}`;
-  const ogImageUrl = `https://scrolly.live${buildFactHref(primarySlug, lang)}/opengraph-image`;
+  const canonicalUrl = buildFactCanonicalUrlForLang(primarySlug, effectiveLang);
+  const categoryPath =
+    effectiveLang === 'tr'
+      ? `/category/${categoryRouteSlug}`
+      : effectiveLang === 'en'
+        ? `/en/category/${categoryRouteSlug}`
+        : `/${effectiveLang}/category/${categoryRouteSlug}`;
+  const categoryUrl = `https://scrolly.live${categoryPath}`;
+  const ogImageUrl = `https://scrolly.live/api/og/fact/${encodeURIComponent(primarySlug)}${lang === 'tr' ? '' : `?lang=${lang}`}`;
   const publishedIso = fact.createdAt || '2026-01-01T00:00:00.000Z';
   const sampleArticleBody = getSampleArticleBody(
     [fact.id, fact.slug, content.slug, fact.tr.slug, fact.en.slug],
-    lang
+    baseLang
   );
   const enrichedArticle = buildFactDetailArticle(
     {
@@ -148,9 +185,10 @@ export default async function FactDetailPageContent({
       sourceHint: content.sourceHint,
       quiz: content.quiz,
     },
-    lang
+    baseLang
   );
-  const lead = content.factText.trim();
+  const directAnswerSummary = buildDirectAnswerSummary(content, effectiveLang);
+  const lead = directAnswerSummary || content.factText.trim();
   const articleCopy = enrichedArticle.article.trim();
   const articleBody =
     articleCopy && articleCopy.toLowerCase() !== lead.toLowerCase()
@@ -198,6 +236,15 @@ export default async function FactDetailPageContent({
     }
   }
 
+  const inLanguageCode = getBcp47ForLang(effectiveLang);
+  const homeUrl =
+    effectiveLang === 'tr'
+      ? 'https://scrolly.live'
+      : effectiveLang === 'en'
+        ? 'https://scrolly.live/en'
+        : `https://scrolly.live/?lang=${effectiveLang}`;
+  const uiStrings = getUiStringsSyncServer(lang);
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -205,9 +252,9 @@ export default async function FactDetailPageContent({
         '@type': ['Article', 'LearningResource'],
         '@id': `${canonicalUrl}#article`,
         headline: content.title,
-        description: content.factText,
+        description: directAnswerSummary || content.factText,
         articleBody,
-        inLanguage: lang === 'en' ? 'en' : 'tr',
+        inLanguage: inLanguageCode,
         educationalLevel: 'Beginner to Intermediate',
         learningResourceType: 'Micro-learning Fact Card',
         datePublished: publishedIso,
@@ -219,7 +266,7 @@ export default async function FactDetailPageContent({
         image: ogImageUrl,
         about: {
           '@type': 'Thing',
-          name: catMeta.label[lang],
+          name: catLabel,
         },
         author: {
           '@type': 'Organization',
@@ -248,19 +295,46 @@ export default async function FactDetailPageContent({
         mainEntity: faqEntries,
       },
       {
+        '@type': 'Quiz',
+        '@id': `${canonicalUrl}#quiz`,
+        name: content.title,
+        description: content.quiz.question,
+        inLanguage: inLanguageCode,
+        educationalLevel: 'Beginner to Intermediate',
+        about: {
+          '@type': 'Thing',
+          name: catLabel,
+        },
+        hasPart: [
+          {
+            '@type': 'Question',
+            eduQuestionType: 'Multiple choice',
+            text: content.quiz.question,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: quizAnswerFull,
+            },
+            suggestedAnswer: content.quiz.options.map((option) => ({
+              '@type': 'Answer',
+              text: option,
+            })),
+          },
+        ],
+      },
+      {
         '@type': 'BreadcrumbList',
         '@id': `${canonicalUrl}#breadcrumb`,
         itemListElement: [
           {
             '@type': 'ListItem',
             position: 1,
-            name: lang === 'tr' ? 'Ana Sayfa' : 'Home',
-            item: lang === 'en' ? 'https://scrolly.live/en' : 'https://scrolly.live',
+            name: effectiveLang === 'tr' ? 'Ana Sayfa' : 'Home',
+            item: homeUrl,
           },
           {
             '@type': 'ListItem',
             position: 2,
-            name: catMeta.label[lang],
+            name: catLabel,
             item: categoryUrl,
           },
           {
@@ -286,6 +360,10 @@ export default async function FactDetailPageContent({
         fact={fact}
         relatedFacts={relatedFacts}
         initialLang={lang}
+        uiStrings={uiStrings}
+        translatedOverride={isTranslated && !isBase ? content : undefined}
+        isUntranslatedFallback={!isTranslated}
+        directAnswerSummary={directAnswerSummary}
         hasExplicitLang
         catalogCount={allFacts.length}
         articleBody={sampleArticleBody}
@@ -293,3 +371,5 @@ export default async function FactDetailPageContent({
     </>
   );
 }
+
+export { buildFactPathForLang };
