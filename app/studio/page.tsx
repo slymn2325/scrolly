@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import StudioGateClient from '@/components/stories/StudioGateClient';
+import { extractCountryHeader } from '@/lib/locale';
 
 export const metadata: Metadata = {
   title: 'Scrolly Creator Studio — Etkileşimli Hikâye & Embed Platformu | Scrolly',
@@ -10,6 +12,13 @@ export const metadata: Metadata = {
   },
 };
 
-export default function StudioPage() {
-  return <StudioGateClient />;
+export default async function StudioPage() {
+  let initialCountry: string | null;
+  try {
+    initialCountry = extractCountryHeader(await headers());
+  } catch {
+    initialCountry = null;
+  }
+
+  return <StudioGateClient initialCountry={initialCountry} />;
 }

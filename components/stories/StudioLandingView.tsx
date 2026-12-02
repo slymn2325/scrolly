@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -21,6 +21,11 @@ import {
 } from 'lucide-react';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import {
+  currencyForCountry,
+  resolveCountryFromClient,
+  resolveRegionalPricing,
+} from '@/lib/regionalPricing';
+import {
   DEFAULT_STORY_THEME,
   LANDING_DEMO_CARDS,
   type StoryLanguage,
@@ -28,16 +33,39 @@ import {
 
 interface StudioLandingViewProps {
   language: StoryLanguage;
+  initialCountry?: string | null;
   onChangeLanguage: (lang: StoryLanguage) => void;
   onOpenAuthModal: () => void;
 }
 
 export default function StudioLandingView({
   language,
+  initialCountry = null,
   onChangeLanguage,
   onOpenAuthModal,
 }: StudioLandingViewProps) {
   const isTr = language === 'tr';
+  const [detectedCountry, setDetectedCountry] = useState<string>(
+    () => initialCountry || (language === 'tr' ? 'TR' : 'US')
+  );
+  const [currencyMode, setCurrencyMode] = useState<'local' | 'usd'>('local');
+
+  useEffect(() => {
+    if (initialCountry) return;
+    setDetectedCountry(resolveCountryFromClient(language));
+  }, [initialCountry, language]);
+
+  const localCurrency = useMemo(() => currencyForCountry(detectedCountry), [detectedCountry]);
+  const pricing = useMemo(
+    () =>
+      resolveRegionalPricing({
+        countryCode: detectedCountry,
+        language,
+        currencyOverride: currencyMode === 'usd' ? 'USD' : null,
+      }),
+    [detectedCountry, language, currencyMode]
+  );
+
   const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [waitlistName, setWaitlistName] = useState('');
   const [waitlistEmail, setWaitlistEmail] = useState('');
@@ -69,9 +97,9 @@ export default function StudioLandingView({
           name: waitlistName.trim() || 'Pro Studio Lead',
           email,
           subject: isTr ? 'Reklam & İş Birliği' : 'Advertising & Partnership',
-          message: `[Scrolly Studio Pro Waitlist]\nOrganization: ${
+          message: `[Scrolly Studio Pro Waitlist - $4.99/mo (${pricing.proFormatted})]\nOrganization: ${
             waitlistOrg.trim() || '-'
-          }\nLanguage: ${language}`,
+          }\nRegion: ${pricing.countryCode} (${pricing.currency})\nLanguage: ${language}`,
           lang: language,
         }),
       });
@@ -256,7 +284,11 @@ export default function StudioLandingView({
                 href="#pricing"
                 className="scrolly-glass-pill scrolly-tactile inline-flex min-h-12 items-center gap-2 rounded-pill bg-cik-surface px-5 text-sm font-extrabold text-cik-text hover:bg-cik-surface-2"
               >
-                <span>{isTr ? 'Planları Gör ($0 Başlangıç)' : 'View Pricing ($0 Starter)'}</span>
+                <span>
+                  {isTr
+                    ? `Planları Gör (${pricing.starterFormatted} Başlangıç)`
+                    : `View Pricing (${pricing.starterFormatted} Starter)`}
+                </span>
               </a>
             </div>
 
@@ -395,6 +427,42 @@ export default function StudioLandingView({
             <h2 className="cik-title-1 text-cik-text">
               {isTr ? 'Ücretsiz başla, ihtiyacın büyüdükçe geç' : 'Start free, scale when ready'}
             </h2>
+            {localCurrency !== 'USD' ? (
+              <div className="flex items-center justify-center pt-1">
+                <div
+                  role="group"
+                  aria-label={isTr ? 'Para birimi seçimi' : 'Currency selection'}
+                  className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface p-1 text-xs font-bold shadow-sm"
+                >
+                  <button
+                    type="button"
+                    data-testid="pricing-currency-local"
+                    aria-pressed={currencyMode === 'local'}
+                    onClick={() => setCurrencyMode('local')}
+                    className={`rounded-pill px-3 py-1 transition-colors ${
+                      currencyMode === 'local'
+                        ? 'bg-cik-cta text-cik-on-cta'
+                        : 'text-cik-text-2 hover:text-cik-text'
+                    }`}
+                  >
+                    {isTr ? `Bölgesel (${localCurrency})` : `Local (${localCurrency})`}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="pricing-currency-usd"
+                    aria-pressed={currencyMode === 'usd'}
+                    onClick={() => setCurrencyMode('usd')}
+                    className={`rounded-pill px-3 py-1 transition-colors ${
+                      currencyMode === 'usd'
+                        ? 'bg-cik-cta text-cik-on-cta'
+                        : 'text-cik-text-2 hover:text-cik-text'
+                    }`}
+                  >
+                    USD ($)
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="mx-auto grid max-w-4xl gap-5 md:grid-cols-2">
@@ -410,8 +478,8 @@ export default function StudioLandingView({
                   </span>
                 </div>
                 <div>
-                  <p className="cik-large-title text-cik-text">
-                    $0{' '}
+                  <p data-testid="pricing-starter-amount" className="cik-large-title tabular-nums text-cik-text">
+                    {pricing.starterFormatted}{' '}
                     <span className="text-base font-bold text-cik-text-2">
                       / {isTr ? 'ay' : 'month'}
                     </span>
@@ -469,12 +537,22 @@ export default function StudioLandingView({
                   </span>
                 </div>
                 <div>
-                  <p className="cik-large-title text-cik-text">
-                    $19{' '}
+                  <p data-testid="pricing-pro-amount" className="cik-large-title tabular-nums text-cik-text">
+                    {pricing.proFormatted}{' '}
                     <span className="text-base font-bold text-cik-text-2">
                       / {isTr ? 'ay' : 'month'}
                     </span>
                   </p>
+                  {!pricing.isUsd ? (
+                    <p
+                      data-testid="pricing-pro-usd-ref"
+                      className="mt-0.5 text-xs font-semibold tabular-nums text-cik-text-2"
+                    >
+                      {isTr
+                        ? `≈ ${pricing.usdProFormatted} USD · Bölgesel para birimi (${pricing.currency})`
+                        : `≈ ${pricing.usdProFormatted} USD · Regional currency (${pricing.currency})`}
+                    </p>
+                  ) : null}
                   <p className="cik-subhead mt-1 text-cik-text-2">
                     {isTr
                       ? 'Medya ekipleri, EdTech şirketleri ve ajanslar için.'
@@ -541,8 +619,10 @@ export default function StudioLandingView({
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
 
-            <h3 className="cik-title-2 pr-10 text-cik-text">
-              {isTr ? 'Pro Plan ($19/ay) Bekleme Listesi' : 'Join the Pro ($19/mo) Waitlist'}
+            <h3 className="cik-title-2 pr-10 tabular-nums text-cik-text">
+              {isTr
+                ? `Pro Plan (${pricing.proFormatted}/ay) Bekleme Listesi`
+                : `Join the Pro (${pricing.proFormatted}/mo) Waitlist`}
             </h3>
             <p className="cik-subhead mt-1 text-cik-text-2">
               {isTr

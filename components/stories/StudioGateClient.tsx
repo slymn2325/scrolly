@@ -12,7 +12,11 @@ import type { AuthUserDto } from '@/types/auth';
 import type { StoryLanguage } from '@/types/story';
 import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
 
-export default function StudioGateClient() {
+export default function StudioGateClient({
+  initialCountry = null,
+}: {
+  initialCountry?: string | null;
+}) {
   const [language, setLanguage] = useState<StoryLanguage>('tr');
   const [checkingSession, setCheckingSession] = useState<boolean>(true);
   const [sessionUser, setSessionUser] = useState<AuthUserDto | null>(null);
@@ -114,6 +118,7 @@ export default function StudioGateClient() {
         ) : (
           <StudioLandingView
             language={language}
+            initialCountry={initialCountry}
             onChangeLanguage={handleLanguageChange}
             onOpenAuthModal={() => setAuthModalOpen(true)}
           />
