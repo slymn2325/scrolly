@@ -172,6 +172,20 @@ export async function POST(request: Request) {
       : undefined;
     const likedIds = Array.isArray(body.likedIds) ? (body.likedIds as string[]) : undefined;
 
+    const rawUiLang = typeof body.uiLang === 'string' ? body.uiLang.trim() : undefined;
+    const rawNativeLang = typeof body.nativeLang === 'string' ? body.nativeLang.trim() : undefined;
+    const rawTargetLang =
+      typeof body.activeTargetLang === 'string'
+        ? body.activeTargetLang.trim()
+        : typeof body.targetLang === 'string'
+          ? body.targetLang.trim()
+          : undefined;
+    const rawLearningLangs = Array.isArray(body.learningLangs)
+      ? body.learningLangs.filter((item): item is string => typeof item === 'string')
+      : undefined;
+    const rawWeeklyDigestOptIn =
+      typeof body.weeklyDigestOptIn === 'boolean' ? body.weeklyDigestOptIn : undefined;
+
     const result = await upsertProfileState({
       deviceId: rawDeviceId,
       userId: isReset ? null : sessionUser?.id,
@@ -193,6 +207,11 @@ export async function POST(request: Request) {
           ? (body.categoryAccuracy as Record<string, { attempts: number; totalPct: number }>)
           : undefined,
       badges: Array.isArray(body.badges) ? (body.badges as string[]) : undefined,
+      uiLang: rawUiLang,
+      nativeLang: rawNativeLang,
+      learningLangs: rawLearningLangs,
+      activeTargetLang: rawTargetLang,
+      weeklyDigestOptIn: rawWeeklyDigestOptIn,
       reset: isReset,
     });
 

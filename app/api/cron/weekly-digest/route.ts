@@ -106,7 +106,7 @@ function stripHeaderBreaks(value: string): string {
   return String(value || '').replace(/[\r\n\0]+/g, ' ').trim();
 }
 
-export function verifyCronSecret(request: Request): boolean {
+function verifyCronSecret(request: Request): boolean {
   const expected =
     process.env.AUTH_SECRET?.trim() ||
     process.env.CRON_SECRET?.trim() ||

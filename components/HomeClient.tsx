@@ -28,6 +28,19 @@ import PwaInstallPrompt, {
 import type { QuizModeChoice } from '@/components/QuizHubModal';
 import TikTokFeed, { type FeedSlideItem, type TikTokFeedHandle } from '@/components/TikTokFeed';
 import {
+  LANGUAGE_PREFS_CHANGED_EVENT,
+  readStoredLanguagePreferences,
+  writeStoredLanguagePreferences,
+  type CefrLevelFilter,
+  type LanguagePairSelection,
+} from '@/components/LanguagePickerBar';
+import {
+  getSyncUiStrings,
+  getUiDirection,
+  loadUiStrings,
+  type UiStrings,
+} from '@/i18n/lazyLoader';
+import {
   translations,
   type CategoryFilter,
   type CategoryId,
@@ -35,6 +48,7 @@ import {
 } from '@/i18n/translations';
 import type { AuthUserDto } from '@/types/auth';
 import type { ChallengeQuestionSnapshot } from '@/types/challenge';
+import type { LocalizedContent } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
 import {
   AUTH_CHANGED_EVENT,
@@ -46,12 +60,23 @@ import {
 } from '@/lib/authClient';
 import { getDailyGuessDateIso, pickDailyGuessFact } from '@/lib/dailyGuess';
 import { isShortRoomCode, normalizeRoomCode } from '@/lib/duelStore';
-import { readLanguageCookie, writeLanguageCookie } from '@/lib/locale';
+import {
+  getDefaultTargetLang,
+  normalizeEnabledLanguage,
+  type EnabledLanguageCode,
+} from '@/lib/languages';
+import {
+  readLanguageCookie,
+  readUiLanguageCookie,
+  writeLanguageCookie,
+  writeUiLanguageCookie,
+} from '@/lib/locale';
 import { applyAppearance, resolveDocumentDark, type AppearanceMode } from '@/lib/theme';
 import {
   fetchFactsFromApiWithCache,
   fetchPaginatedFactsFromApi,
   fetchProfileFromApi,
+  getOrCreateDeviceId,
   initTelemetrySync,
   resetTelemetryClientState,
   syncProfileToApi,
@@ -294,6 +319,43 @@ interface HomeClientProps {
   initialFacts: FactCardType[];
   initialVocabulary?: VocabularyCard[];
   initialLang?: 'tr' | 'en';
+  initialUiLang?: EnabledLanguageCode;
+  initialUiStrings?: UiStrings;
+}
+
+type RemoteProfileWithLang = NonNullable<Awaited<ReturnType<typeof fetchProfileFromApi>>> & {
+  uiLang?: EnabledLanguageCode | null;
+  nativeLang?: EnabledLanguageCode | null;
+  learningLangs?: EnabledLanguageCode[];
+  activeTargetLang?: EnabledLanguageCode | null;
+  weeklyDigestOptIn?: boolean;
+};
+
+async function syncLanguageProfileFields(payload: {
+  uiLang: EnabledLanguageCode;
+  nativeLang: EnabledLanguageCode;
+  activeTargetLang: EnabledLanguageCode;
+  learningLangs: EnabledLanguageCode[];
+}): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    const deviceId = getOrCreateDeviceId();
+    await fetch('/api/profile', {
+      method: 'POST',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        deviceId,
+        uiLang: payload.uiLang,
+        nativeLang: payload.nativeLang,
+        activeTargetLang: payload.activeTargetLang,
+        learningLangs: payload.learningLangs,
+      }),
+    });
+  } catch {
+    // Non-critical background sync
+  }
 }
 
 function mergeFactsById(base: FactCardType[], incoming: FactCardType[]): FactCardType[] {
@@ -531,11 +593,38 @@ function promoteFactToFront(
   return [match, ...deck.filter((f) => f.id !== match.id)];
 }
 
-export default function HomeClient({ initialFacts, initialVocabulary, initialLang = 'tr' }: HomeClientProps) {
+export default function HomeClient({
+  initialFacts,
+  initialVocabulary,
+  initialLang = 'tr',
+  initialUiLang,
+  initialUiStrings,
+}: HomeClientProps) {
   const router = useRouter();
+  const resolvedInitialUiLang: EnabledLanguageCode =
+    normalizeEnabledLanguage(initialUiLang) ?? initialLang;
   const allFactsRef = useRef<FactCardType[]>(initialFacts);
   const [allFacts, setAllFacts] = useState<FactCardType[]>(initialFacts);
   const [dbVocabulary, setDbVocabulary] = useState<VocabularyCard[]>(() => initialVocabulary ?? []);
+  const [uiLang, setUiLang] = useState<EnabledLanguageCode>(resolvedInitialUiLang);
+  const uiLangRef = useRef<EnabledLanguageCode>(resolvedInitialUiLang);
+  uiLangRef.current = uiLang;
+  const [uiStrings, setUiStrings] = useState<UiStrings>(
+    () => initialUiStrings ?? getSyncUiStrings(resolvedInitialUiLang)
+  );
+  const [nativeLang, setNativeLang] = useState<EnabledLanguageCode>(resolvedInitialUiLang);
+  const [targetLang, setTargetLang] = useState<EnabledLanguageCode>(() =>
+    getDefaultTargetLang(resolvedInitialUiLang)
+  );
+  const [cefrLevel, setCefrLevel] = useState<CefrLevelFilter>('ALL');
+  const [factTranslations, setFactTranslations] = useState<
+    Record<string, Partial<LocalizedContent>>
+  >({});
+  const pendingTranslateKeysRef = useRef<Set<string>>(new Set());
+  const translateCooldownUntilRef = useRef<number>(0);
+  const lastTranslateRequestAtRef = useRef<number>(0);
+  const userTouchedLangPrefsRef = useRef<boolean>(false);
+  const lastFetchedVocabKeyRef = useRef<string>('');
   const [lockedFactIds, setLockedFactIds] = useState<Record<string, boolean>>({});
   const feedRef = useRef<TikTokFeedHandle>(null);
   const activeCategoryRef = useRef<CategoryFilter>('all');
@@ -670,11 +759,12 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
   // Resolve local state + ?tab= / ?category= / ?vocab= / ?fact= / ?room= synchronously before first paint
   useIsomorphicLayoutEffect(() => {
     const loaded = loadUserMemory();
+    let urlQueryLang: string | null = null;
     if (typeof window !== 'undefined') {
-      const queryLang = new URLSearchParams(window.location.search).get('lang');
+      urlQueryLang = new URLSearchParams(window.location.search).get('lang');
       const cookieLang = readLanguageCookie();
-      if (queryLang === 'en' || queryLang === 'tr') {
-        loaded.lang = queryLang;
+      if (urlQueryLang === 'en' || urlQueryLang === 'tr') {
+        loaded.lang = urlQueryLang;
         saveUserMemory(loaded);
       } else if (initialLang === 'en') {
         loaded.lang = 'en';
@@ -693,7 +783,22 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
     setMiniOnboardingDismissed(readMiniOnboardingDismissed());
     setValuePropDismissed(readValuePropDismissed());
     hasHydratedRef.current = true;
+    const storedPrefs = readStoredLanguagePreferences(resolvedInitialUiLang);
+    const cookieUiLang = readUiLanguageCookie();
+    const resolvedClientUiLang: EnabledLanguageCode =
+      urlQueryLang === 'en' || urlQueryLang === 'tr'
+        ? urlQueryLang
+        : cookieUiLang ?? storedPrefs.uiLang ?? (loaded.lang as EnabledLanguageCode);
+    setUiLang(resolvedClientUiLang);
+    setUiStrings(getSyncUiStrings(resolvedClientUiLang));
+    setNativeLang(storedPrefs.nativeLang);
+    setTargetLang(storedPrefs.targetLang);
+    setCefrLevel(storedPrefs.cefrLevel);
     syncDocumentTheme(loaded, loaded.lang);
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = resolvedClientUiLang;
+      document.documentElement.dir = getUiDirection(resolvedClientUiLang);
+    }
 
     let requestedCategory: CategoryFilter | null = null;
     let requestedFactSlug: string | null = null;
@@ -1115,6 +1220,7 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
         const remote = await fetchProfileFromApi();
         if (cancelled) return;
         if (remote) {
+          const remoteLang = remote as RemoteProfileWithLang;
           const mergedRemoteFavs = Array.from(
             new Set([
               ...(Array.isArray(remote.favoriteIds) ? remote.favoriteIds : []),
@@ -1125,6 +1231,29 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
           if (mergedRemoteFavs.length > 0) {
             const seededRemote = seedSavedFactsIfUnset(mergedRemoteFavs);
             setSavedIds(seededRemote.length > 0 ? seededRemote : loadSavedFactIds());
+          }
+          if (!userTouchedLangPrefsRef.current) {
+            const nextRemoteUi = normalizeEnabledLanguage(remoteLang.uiLang);
+            const nextRemoteNative = normalizeEnabledLanguage(remoteLang.nativeLang);
+            const nextRemoteTarget = normalizeEnabledLanguage(remoteLang.activeTargetLang);
+            if (nextRemoteUi || nextRemoteNative || nextRemoteTarget) {
+              const currentPrefs = readStoredLanguagePreferences(uiLangRef.current);
+              const mergedPrefs: LanguagePairSelection = {
+                uiLang: nextRemoteUi ?? currentPrefs.uiLang,
+                nativeLang: nextRemoteNative ?? nextRemoteUi ?? currentPrefs.nativeLang,
+                targetLang: nextRemoteTarget ?? currentPrefs.targetLang,
+                cefrLevel: currentPrefs.cefrLevel,
+              };
+              writeStoredLanguagePreferences(mergedPrefs, { syncProfile: false });
+              setUiLang(mergedPrefs.uiLang);
+              setUiStrings(getSyncUiStrings(mergedPrefs.uiLang));
+              setNativeLang(mergedPrefs.nativeLang);
+              setTargetLang(mergedPrefs.targetLang);
+              if (typeof document !== 'undefined') {
+                document.documentElement.lang = mergedPrefs.uiLang;
+                document.documentElement.dir = getUiDirection(mergedPrefs.uiLang);
+              }
+            }
           }
         } else {
           const cur = loadUserMemory();
@@ -1273,6 +1402,12 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
         categoryAccuracy: memory.categoryAccuracy,
         badges: memory.badges,
       });
+      void syncLanguageProfileFields({
+        uiLang,
+        nativeLang,
+        activeTargetLang: targetLang,
+        learningLangs: [targetLang],
+      });
     }, 450);
 
     return () => clearTimeout(syncTimer);
@@ -1293,7 +1428,186 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
     savedVocabWords,
     likedRevision,
     seedFact,
+    uiLang,
+    nativeLang,
+    targetLang,
   ]);
+
+  const loadUiStringsForLang = useCallback(async (nextUi: EnabledLanguageCode) => {
+    setUiStrings(getSyncUiStrings(nextUi));
+    try {
+      const res = await fetch(`/api/i18n/${encodeURIComponent(nextUi)}`, {
+        cache: 'force-cache',
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          ok?: boolean;
+          strings?: Partial<Record<string, string>>;
+        };
+        if (json.ok && json.strings) {
+          const merged = await loadUiStrings(nextUi, json.strings);
+          if (uiLangRef.current === nextUi) {
+            setUiStrings(merged);
+          }
+          return;
+        }
+      }
+    } catch {
+      // Fallback to local bundle dictionary
+    }
+    const localStrings = await loadUiStrings(nextUi).catch(() => getSyncUiStrings(nextUi));
+    if (uiLangRef.current === nextUi) {
+      setUiStrings(localStrings);
+    }
+  }, []);
+
+  const fetchVocabForPair = useCallback(
+    async (
+      pairNative: EnabledLanguageCode,
+      pairTarget: EnabledLanguageCode,
+      pairCefr: CefrLevelFilter,
+      force = false
+    ) => {
+      const pairKey = `${pairNative}::${pairTarget}::${pairCefr}`;
+      if (!force && lastFetchedVocabKeyRef.current === pairKey) return;
+      lastFetchedVocabKeyRef.current = pairKey;
+      try {
+        const params = new URLSearchParams({
+          nativeLang: pairNative,
+          targetLang: pairTarget,
+          cefr: pairCefr,
+          limit: '60',
+        });
+        const res = await fetch(`/api/vocab?${params.toString()}`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as { ok?: boolean; cards?: VocabularyCard[] };
+        if (json.ok && Array.isArray(json.cards)) {
+          setDbVocabulary((prev) => {
+            const incoming = json.cards ?? [];
+            const keepOtherPairs = prev.filter(
+              (c) =>
+                (c.targetLang || 'en').toLowerCase() !== pairTarget ||
+                (c.nativeLang || 'tr').toLowerCase() !== pairNative
+            );
+            return [...incoming, ...keepOtherPairs];
+          });
+        }
+      } catch {
+        // Keep existing vocabulary pool gracefully
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!hasHydratedRef.current) return;
+    if (uiLang !== 'tr' && uiLang !== 'en') {
+      void loadUiStringsForLang(uiLang);
+    }
+    if (targetLang !== 'en' || nativeLang !== 'tr' || cefrLevel !== 'ALL' || activeCategory === 'vocabulary') {
+      void fetchVocabForPair(nativeLang, targetLang, cefrLevel);
+    }
+  }, [uiLang, nativeLang, targetLang, cefrLevel, activeCategory, loadUiStringsForLang, fetchVocabForPair]);
+
+  useEffect(() => {
+    const onExternalLangPrefs = (event: Event) => {
+      const detail = (event as CustomEvent<LanguagePairSelection>).detail;
+      if (!detail) return;
+      userTouchedLangPrefsRef.current = true;
+      setUiLang(detail.uiLang);
+      setNativeLang(detail.nativeLang);
+      setTargetLang(detail.targetLang);
+      setCefrLevel(detail.cefrLevel);
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = detail.uiLang;
+        document.documentElement.dir = getUiDirection(detail.uiLang);
+      }
+      void loadUiStringsForLang(detail.uiLang);
+    };
+    window.addEventListener(LANGUAGE_PREFS_CHANGED_EVENT, onExternalLangPrefs as EventListener);
+    return () => {
+      window.removeEventListener(LANGUAGE_PREFS_CHANGED_EVENT, onExternalLangPrefs as EventListener);
+    };
+  }, [loadUiStringsForLang]);
+
+  const isExploreTranslationActive =
+    (activeTab === 'explore' || activeTab === 'language') &&
+    !activeQuiz &&
+    !shareModalData &&
+    !showPwaGuideModal;
+
+  // Rate-limited on-demand /api/facts/translate for active + lookahead cards when uiLang is beyond tr/en
+  useEffect(() => {
+    if (uiLang === 'tr' || uiLang === 'en' || !isExploreTranslationActive) return;
+    const activeIdx = Math.max(0, exploreSlideIndex);
+    const candidates: FactCardType[] = [];
+    if (activeFact) candidates.push(activeFact);
+    for (const f of deckFacts.slice(activeIdx, activeIdx + 2)) {
+      if (!candidates.some((c) => c.id === f.id)) candidates.push(f);
+    }
+
+    const targetFact = candidates.find((fact) => {
+      const key = `${fact.id}::${uiLang}`;
+      if (fact.translations?.[uiLang]) return false;
+      if (factTranslations[key]) return false;
+      if (pendingTranslateKeysRef.current.has(key)) return false;
+      return true;
+    });
+    if (!targetFact) return;
+
+    const now = Date.now();
+    if (now < translateCooldownUntilRef.current) return;
+    const waitMs = Math.max(0, 750 - (now - lastTranslateRequestAtRef.current));
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      if (cancelled || uiLangRef.current !== uiLang) return;
+      const cacheKey = `${targetFact.id}::${uiLang}`;
+      if (pendingTranslateKeysRef.current.has(cacheKey)) return;
+      pendingTranslateKeysRef.current.add(cacheKey);
+      lastTranslateRequestAtRef.current = Date.now();
+      try {
+        const slug = targetFact.slug || targetFact.en.slug || targetFact.tr.slug || targetFact.id;
+        const res = await fetch('/api/facts/translate', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug, targetLang: uiLang }),
+        });
+        if (res.status === 429 || res.status === 503) {
+          const retryAfterHeader = Number(res.headers.get('Retry-After') || '30');
+          const backoffMs =
+            Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
+              ? Math.min(60_000, Math.max(10_000, retryAfterHeader * 1000))
+              : 30_000;
+          translateCooldownUntilRef.current = Date.now() + backoffMs;
+          return;
+        }
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          ok?: boolean;
+          translation?: Partial<LocalizedContent>;
+        };
+        if (json.ok && json.translation && !cancelled) {
+          setFactTranslations((prev) => ({
+            ...prev,
+            [cacheKey]: json.translation!,
+          }));
+        }
+      } catch {
+        // Ignore transient translation failures gracefully
+      } finally {
+        pendingTranslateKeysRef.current.delete(cacheKey);
+      }
+    }, waitMs);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [uiLang, exploreSlideIndex, activeFact, deckFacts, isExploreTranslationActive, factTranslations]);
 
   useEffect(() => {
     const theme = {
@@ -1327,11 +1641,16 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
   const showQuizDot = memory.cardsSinceLastQuiz >= 5 || !dailyCompleted;
 
   const handleChangeLang = (nextLang: Language) => {
+    userTouchedLangPrefsRef.current = true;
     vibrateTap(12);
     playPop(soundEnabled);
     writeLanguageCookie(nextLang);
+    writeUiLanguageCookie(nextLang);
+    setUiLang(nextLang);
+    void loadUiStringsForLang(nextLang);
     if (typeof document !== 'undefined') {
       document.documentElement.lang = nextLang === 'en' ? 'en' : 'tr';
+      document.documentElement.dir = 'ltr';
     }
     setMemory((prev) => {
       const updated = {
@@ -1357,6 +1676,33 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
       url.searchParams.set('vocab', activeSlide.card.id);
     }
     router.push(`${url.pathname}${url.search}${url.hash}`);
+  };
+
+  const handleChangeUiLang = (nextUi: EnabledLanguageCode) => {
+    userTouchedLangPrefsRef.current = true;
+    vibrateTap(10);
+    playPop(soundEnabled);
+    writeUiLanguageCookie(nextUi);
+    setUiLang(nextUi);
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = nextUi;
+      document.documentElement.dir = getUiDirection(nextUi);
+    }
+    void loadUiStringsForLang(nextUi);
+    if (nextUi === 'tr' || nextUi === 'en') {
+      handleChangeLang(nextUi);
+    }
+  };
+
+  const handleChangeLanguagePair = (next: LanguagePairSelection) => {
+    userTouchedLangPrefsRef.current = true;
+    setNativeLang(next.nativeLang);
+    setTargetLang(next.targetLang);
+    setCefrLevel(next.cefrLevel);
+    void fetchVocabForPair(next.nativeLang, next.targetLang, next.cefrLevel, true);
+    if (next.uiLang !== uiLangRef.current) {
+      handleChangeUiLang(next.uiLang);
+    }
   };
 
   const handleToggleDarkMode = () => {
@@ -2188,11 +2534,21 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
   const isDark = memory.darkMode;
   const mergedVocabulary = useMemo(() => {
     const staticVocab = initialVocabulary ?? [];
-    if (dbVocabulary.length === 0) return staticVocab;
+    const normalizedPairDb = dbVocabulary.filter(
+      (c) =>
+        (c.targetLang || 'en').toLowerCase() === targetLang &&
+        (c.nativeLang || 'tr').toLowerCase() === nativeLang
+    );
+    const shouldIncludeStaticEn =
+      targetLang === 'en' && (nativeLang === 'tr' || normalizedPairDb.length === 0);
+    const candidates = shouldIncludeStaticEn
+      ? [...normalizedPairDb, ...staticVocab]
+      : normalizedPairDb;
+    if (candidates.length === 0) return staticVocab;
     const seenWords = new Set<string>();
     const seenIds = new Set<string>();
     const merged: VocabularyCard[] = [];
-    for (const card of [...dbVocabulary, ...staticVocab]) {
+    for (const card of candidates) {
       const wordKey = card.word.trim().toLowerCase();
       if (!wordKey || seenWords.has(wordKey) || seenIds.has(card.id)) continue;
       seenWords.add(wordKey);
@@ -2200,7 +2556,55 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
       merged.push(card);
     }
     return merged;
-  }, [dbVocabulary, initialVocabulary]);
+  }, [dbVocabulary, initialVocabulary, targetLang, nativeLang]);
+
+  const clilVocabPool = useMemo(() => {
+    const staticVocab = initialVocabulary ?? [];
+    const seenWords = new Set<string>();
+    const out: VocabularyCard[] = [];
+    for (const card of [...mergedVocabulary, ...dbVocabulary, ...staticVocab]) {
+      const key = card.word.trim().toLowerCase();
+      if (!key || seenWords.has(key)) continue;
+      seenWords.add(key);
+      out.push(card);
+    }
+    return out;
+  }, [mergedVocabulary, dbVocabulary, initialVocabulary]);
+
+  const handleSelectRelatedFact = useCallback(
+    (relatedFact: FactCardType) => {
+      vibrateTap(10);
+      playPop(soundEnabled);
+      if (activeCategoryRef.current === 'vocabulary') {
+        activeCategoryRef.current = 'all';
+        setActiveCategory('all');
+      }
+      setDeckFacts((prev) => {
+        if (prev.some((f) => f.id === relatedFact.id)) return prev;
+        const insertAt = Math.min(prev.length, Math.max(1, activeSlideIndexRef.current + 1));
+        const next = [...prev];
+        next.splice(insertAt, 0, relatedFact);
+        return next;
+      });
+      requestAnimationFrame(() => {
+        feedRef.current?.scrollToFactId?.(relatedFact.id);
+      });
+    },
+    [soundEnabled]
+  );
+
+  const handleSeriesCompleted = useCallback(
+    (_seriesKey: string, xpAwarded: number) => {
+      setMemory((prev) => addUserXp(prev, xpAwarded, 'series'));
+      playDing(soundEnabled);
+      showToast(
+        uiLangRef.current === 'tr'
+          ? `Seri tamamlandı! +${xpAwarded} XP`
+          : `Series complete! +${xpAwarded} XP`
+      );
+    },
+    [showToast, soundEnabled]
+  );
   const mergedSavedFactIds = useMemo(
     () => Array.from(new Set([...savedIds, ...memory.favoriteIds])),
     [savedIds, memory.favoriteIds]
@@ -2399,7 +2803,15 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
           <TikTokFeed
             ref={feedRef}
             deckFacts={deckFacts}
+            allFacts={allFacts}
+            seenIds={memory.seenIds}
             lang={lang}
+            uiLang={uiLang}
+            nativeLang={nativeLang}
+            targetLang={targetLang}
+            cefrLevel={cefrLevel}
+            uiStrings={uiStrings}
+            factTranslations={factTranslations}
             darkMode={memory.darkMode}
             soundEnabled={soundEnabled}
             activeCategory={activeCategory}
@@ -2414,6 +2826,8 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
             initialSlideIndex={exploreSlideIndex}
             onSelectCategory={handleSelectCategory}
             onChangeLang={handleChangeLang}
+            onChangeUiLang={handleChangeUiLang}
+            onChangeLanguagePair={handleChangeLanguagePair}
             onToggleDarkMode={handleToggleDarkMode}
             onToggleSound={handleToggleSound}
             onFlipCard={handleFlipCard}
@@ -2438,6 +2852,7 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
             onGuessLocked={handleGuessLocked}
             lockedFactIds={lockedFactIds}
             vocabularyCards={mergedVocabulary}
+            clilVocabPool={clilVocabPool}
             onToggleFavorite={handleToggleFavorite}
             onOpenQuizHub={handleOpenQuizHub}
             onButtonPop={() => playPop(soundEnabled)}
@@ -2454,6 +2869,8 @@ export default function HomeClient({ initialFacts, initialVocabulary, initialLan
             }}
             onSuccessSound={() => playDing(soundEnabled)}
             onWrongSound={() => playWrong(soundEnabled)}
+            onSelectRelatedFact={handleSelectRelatedFact}
+            onSeriesCompleted={handleSeriesCompleted}
           />
         </div>
 

@@ -1,8 +1,12 @@
 import React from 'react';
+import { cookies, headers } from 'next/headers';
 import Link from 'next/link';
 import HomeClient from '@/components/HomeClient';
+import { loadUiStrings } from '@/i18n/lazyLoader';
 import { getCategoryMeta } from '@/i18n/translations';
 import { fetchVocabularyWithSourceServer, getAllFactsServer } from '@/lib/db';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import { LANG_COOKIE_NAME, UI_LANG_COOKIE_NAME } from '@/lib/locale';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
 import {
   buildCategoryHref,
@@ -15,6 +19,7 @@ import {
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 
 const TRUST_LINKS = [
+  { href: '/daily', tr: "Günün 3'lü Tahmini", en: 'Daily Triple Guess' },
   { href: '/about', tr: 'Hakkımızda', en: 'About Us' },
   { href: '/privacy', tr: 'Gizlilik ve Çerez Politikası', en: 'Privacy Policy' },
   { href: '/terms', tr: 'Kullanım Koşulları', en: 'Terms of Use' },
@@ -22,10 +27,21 @@ const TRUST_LINKS = [
 ] as const;
 
 export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
-  const [allFacts, { vocabulary: rawVocabulary }] = await Promise.all([
+  const [cookieStore, hdrs, allFacts, { vocabulary: rawVocabulary }] = await Promise.all([
+    cookies(),
+    headers(),
     getAllFactsServer(),
     fetchVocabularyWithSourceServer(),
   ]);
+  const initialUiLang: EnabledLanguageCode =
+    normalizeEnabledLanguage(cookieStore.get(UI_LANG_COOKIE_NAME)?.value) ||
+    normalizeEnabledLanguage(hdrs.get('x-scrolly-lang')) ||
+    normalizeEnabledLanguage(cookieStore.get(LANG_COOKIE_NAME)?.value) ||
+    lang;
+  const initialUiStrings =
+    initialUiLang !== 'tr' && initialUiLang !== 'en'
+      ? await loadUiStrings(initialUiLang).catch(() => undefined)
+      : undefined;
   const initialFacts = interleaveFactsByCategory(allFacts).slice(0, 36);
   const initialVocabulary = rawVocabulary.map((card) => ({
     ...card,
@@ -69,7 +85,13 @@ export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
             : 'Scrolly (https://scrolly.live); uzay, doğa, insan vücudu, tarih, bilim, garip rekorlar, istatistik ve B1–C2 İngilizce kelime (Word Lab) alanlarında birincil bilimsel kaynaklarla doğrulanmış dikey bilgi kartlarını kaydırarak keşfettiğiniz, Hızlı Tahmin kaydırıcıları ve 5 soruluk Hafıza Quizleri çözdüğünüz, canlı XP sıralamasında yarıştığınız ve Scrolla 1v1 düello odaları kurduğunuz ücretsiz iki dilli mikro-öğrenme platformudur.'}
         </p>
       </section>
-      <HomeClient initialFacts={initialFacts} initialVocabulary={initialVocabulary} initialLang={lang} />
+      <HomeClient
+        initialFacts={initialFacts}
+        initialVocabulary={initialVocabulary}
+        initialLang={lang}
+        initialUiLang={initialUiLang}
+        initialUiStrings={initialUiStrings}
+      />
       <nav aria-label="Site Directory" className="sr-only">
         <h2>Scrolly Platform &amp; Editorial Index</h2>
         <ul>

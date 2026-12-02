@@ -16,6 +16,7 @@ import {
 } from '@/lib/duelStore';
 import type { CategoryId } from '@/types/fact';
 import type { SavedVocabularyEntry, VocabPartOfSpeech } from '@/types/vocabulary';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import { consumeXpBudget } from '@/lib/rateLimit';
 
@@ -37,6 +38,11 @@ export interface PersistedProfileDto {
   categoryWeights: Record<string, number>;
   categoryAccuracy: Record<string, { attempts: number; totalPct: number }>;
   badges: string[];
+  uiLang?: EnabledLanguageCode | null;
+  nativeLang?: EnabledLanguageCode | null;
+  learningLangs?: EnabledLanguageCode[];
+  activeTargetLang?: EnabledLanguageCode | null;
+  weeklyDigestOptIn?: boolean;
   updatedAt: string;
 }
 
@@ -58,6 +64,11 @@ export interface ProfileUpsertInput {
   categoryWeights?: Record<string, number>;
   categoryAccuracy?: Record<string, { attempts: number; totalPct: number }>;
   badges?: string[];
+  uiLang?: string | null;
+  nativeLang?: string | null;
+  learningLangs?: string[];
+  activeTargetLang?: string | null;
+  weeklyDigestOptIn?: boolean;
   reset?: boolean;
 }
 
@@ -244,6 +255,31 @@ export function sanitizeHandle(raw: unknown): string {
     .replace(/[^a-zA-Z0-9._-]/g, '')
     .slice(0, 28);
   return clean ? `@${clean.toLowerCase()}` : '';
+}
+
+function sanitizeOptionalLang(raw: unknown): EnabledLanguageCode | null {
+  return normalizeEnabledLanguage(typeof raw === 'string' ? raw : null);
+}
+
+function sanitizeLearningLangs(
+  raw: unknown,
+  activeTargetLang?: EnabledLanguageCode | null
+): EnabledLanguageCode[] {
+  const out: EnabledLanguageCode[] = [];
+  const seen = new Set<EnabledLanguageCode>();
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      const clean = sanitizeOptionalLang(item);
+      if (clean && !seen.has(clean)) {
+        seen.add(clean);
+        out.push(clean);
+      }
+    }
+  }
+  if (activeTargetLang && !seen.has(activeTargetLang)) {
+    out.unshift(activeTargetLang);
+  }
+  return out.length > 0 ? out.slice(0, 12) : ['en'];
 }
 
 function sanitizeCategoryKey(rawKey: string): CategoryId | 'vocabulary' | null {
@@ -552,12 +588,19 @@ export async function getProfileByDeviceId(
     category_weights: unknown;
     category_accuracy: unknown;
     badges: unknown;
+    ui_lang: string | null;
+    native_lang: string | null;
+    learning_langs: unknown;
+    active_target_lang: string | null;
+    weekly_digest_opt_in: boolean | null;
     updated_at: Date | string | null;
   }>(
     `SELECT device_id, user_id, username, handle, xp, weekly_xp, daily_best_score,
             last_daily_quiz_date, streak, last_visit_date,
             seen_ids, favorite_ids, liked_ids, vocab_notebook,
-            category_weights, category_accuracy, badges, updated_at
+            category_weights, category_accuracy, badges,
+            ui_lang, native_lang, learning_langs, active_target_lang, weekly_digest_opt_in,
+            updated_at
      FROM profiles
      WHERE device_id = $1`,
     [cleanId]
@@ -567,6 +610,9 @@ export async function getProfileByDeviceId(
   if (!row) {
     return { persisted: true, profile: null };
   }
+
+  const activeTargetLang = sanitizeOptionalLang(row.active_target_lang) ?? 'en';
+  const learningLangs = sanitizeLearningLangs(row.learning_langs, activeTargetLang);
 
   return {
     persisted: true,
@@ -588,6 +634,11 @@ export async function getProfileByDeviceId(
       categoryWeights: sanitizeCategoryWeights(row.category_weights),
       categoryAccuracy: sanitizeCategoryAccuracy(row.category_accuracy),
       badges: sanitizeStringArray(row.badges, 40),
+      uiLang: sanitizeOptionalLang(row.ui_lang),
+      nativeLang: sanitizeOptionalLang(row.native_lang),
+      learningLangs,
+      activeTargetLang,
+      weeklyDigestOptIn: Boolean(row.weekly_digest_opt_in),
       updatedAt:
         row.updated_at instanceof Date
           ? row.updated_at.toISOString()
@@ -628,6 +679,11 @@ export async function upsertProfileState(
       categoryWeights: {},
       categoryAccuracy: {},
       badges: [],
+      uiLang: null,
+      nativeLang: null,
+      learningLangs: ['en'],
+      activeTargetLang: 'en',
+      weeklyDigestOptIn: false,
       updatedAt: new Date().toISOString(),
     };
 
@@ -643,12 +699,16 @@ export async function upsertProfileState(
         device_id, user_id, username, handle, xp, weekly_xp, daily_best_score,
         last_daily_quiz_date, streak, last_visit_date, last_active_date,
         seen_ids, favorite_ids, liked_ids, vocab_notebook,
-        category_weights, category_accuracy, badges, updated_at
+        category_weights, category_accuracy, badges,
+        ui_lang, native_lang, learning_langs, active_target_lang, weekly_digest_opt_in,
+        updated_at
       ) VALUES (
         $1, NULL, $2, $3, 0, 0, 0,
         '', 0, '', NULL,
         '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb,
-        '{}'::jsonb, '{}'::jsonb, '[]'::jsonb, NOW()
+        '{}'::jsonb, '{}'::jsonb, '[]'::jsonb,
+        NULL, NULL, '{"en"}'::text[], 'en', FALSE,
+        NOW()
       )
       ON CONFLICT (device_id) DO UPDATE SET
         user_id = NULL,
@@ -668,6 +728,11 @@ export async function upsertProfileState(
         category_weights = '{}'::jsonb,
         category_accuracy = '{}'::jsonb,
         badges = '[]'::jsonb,
+        ui_lang = NULL,
+        native_lang = NULL,
+        learning_langs = '{"en"}'::text[],
+        active_target_lang = 'en',
+        weekly_digest_opt_in = FALSE,
         updated_at = NOW()
       RETURNING updated_at`,
       [cleanId, username, handle]
@@ -752,6 +817,24 @@ export async function upsertProfileState(
       : prevVisit || (hasEarnedProgress ? today : '');
 
   const nextUserId = prev?.userId ?? (input.userId ?? null);
+  const nextUiLang =
+    input.uiLang !== undefined ? sanitizeOptionalLang(input.uiLang) : (prev?.uiLang ?? null);
+  const nextNativeLang =
+    input.nativeLang !== undefined
+      ? sanitizeOptionalLang(input.nativeLang)
+      : (prev?.nativeLang ?? null);
+  const nextActiveTargetLang =
+    input.activeTargetLang !== undefined
+      ? sanitizeOptionalLang(input.activeTargetLang) ?? (prev?.activeTargetLang ?? 'en')
+      : (prev?.activeTargetLang ?? 'en');
+  const nextLearningLangs =
+    input.learningLangs !== undefined
+      ? sanitizeLearningLangs(input.learningLangs, nextActiveTargetLang)
+      : sanitizeLearningLangs(prev?.learningLangs, nextActiveTargetLang);
+  const nextWeeklyDigestOptIn =
+    typeof input.weeklyDigestOptIn === 'boolean'
+      ? input.weeklyDigestOptIn
+      : Boolean(prev?.weeklyDigestOptIn);
 
   const nextProfile: PersistedProfileDto = {
     deviceId: cleanId,
@@ -771,6 +854,11 @@ export async function upsertProfileState(
     categoryWeights: finalWeights,
     categoryAccuracy: finalAccuracy,
     badges: mergedBadges,
+    uiLang: nextUiLang,
+    nativeLang: nextNativeLang,
+    learningLangs: nextLearningLangs,
+    activeTargetLang: nextActiveTargetLang,
+    weeklyDigestOptIn: nextWeeklyDigestOptIn,
     updatedAt: new Date().toISOString(),
   };
 
@@ -786,12 +874,16 @@ export async function upsertProfileState(
       device_id, user_id, username, handle, xp, weekly_xp, daily_best_score,
       last_daily_quiz_date, streak, last_visit_date, last_active_date,
       seen_ids, favorite_ids, liked_ids, vocab_notebook,
-      category_weights, category_accuracy, badges, updated_at
+      category_weights, category_accuracy, badges,
+      ui_lang, native_lang, learning_langs, active_target_lang, weekly_digest_opt_in,
+      updated_at
     ) VALUES (
       $1, $2, $3, $4, $5, $6, $7,
       $8, $9, $10, CASE WHEN $5 > 0 OR $9 > 0 THEN CURRENT_DATE ELSE NULL END,
       $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb,
-      $15::jsonb, $16::jsonb, $17::jsonb, NOW()
+      $15::jsonb, $16::jsonb, $17::jsonb,
+      $18, $19, $20::text[], $21, $22,
+      NOW()
     )
     ON CONFLICT (device_id) DO UPDATE SET
       user_id = COALESCE(profiles.user_id, EXCLUDED.user_id),
@@ -825,6 +917,11 @@ export async function upsertProfileState(
       category_weights = EXCLUDED.category_weights,
       category_accuracy = EXCLUDED.category_accuracy,
       badges = EXCLUDED.badges,
+      ui_lang = COALESCE(EXCLUDED.ui_lang, profiles.ui_lang),
+      native_lang = COALESCE(EXCLUDED.native_lang, profiles.native_lang),
+      learning_langs = EXCLUDED.learning_langs,
+      active_target_lang = COALESCE(EXCLUDED.active_target_lang, profiles.active_target_lang),
+      weekly_digest_opt_in = EXCLUDED.weekly_digest_opt_in,
       updated_at = NOW()`,
     [
       cleanId,
@@ -844,6 +941,11 @@ export async function upsertProfileState(
       JSON.stringify(finalWeights),
       JSON.stringify(finalAccuracy),
       JSON.stringify(mergedBadges),
+      nextUiLang,
+      nextNativeLang,
+      nextLearningLangs,
+      nextActiveTargetLang,
+      nextWeeklyDigestOptIn,
     ]
   );
 
@@ -1307,6 +1409,11 @@ export async function recordQuizSubmission(input: {
       categoryWeights: prev?.categoryWeights ?? {},
       categoryAccuracy: prev?.categoryAccuracy ?? {},
       badges: prev?.badges ?? [],
+      uiLang: prev?.uiLang ?? null,
+      nativeLang: prev?.nativeLang ?? null,
+      learningLangs: prev?.learningLangs ?? ['en'],
+      activeTargetLang: prev?.activeTargetLang ?? 'en',
+      weeklyDigestOptIn: prev?.weeklyDigestOptIn ?? false,
       updatedAt: nowIso,
     });
     return { persisted: false, xpAwarded: xpAward, safeScore };
