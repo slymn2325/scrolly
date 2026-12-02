@@ -206,9 +206,10 @@ export default function ScrollyStoryPlayer({
   const effectiveAccent = brandTheme?.accent || theme.accent;
   const safeBrandLogoUrl =
     brandTheme?.logoUrl &&
-    (brandTheme.logoUrl.startsWith('/') || Boolean(safeExternalHref(brandTheme.logoUrl)))
-      ? brandTheme.logoUrl
-      : undefined;
+    brandTheme.logoUrl.startsWith('/') &&
+    !brandTheme.logoUrl.startsWith('//')
+      ? encodeURI(brandTheme.logoUrl)
+      : safeExternalHref(brandTheme?.logoUrl);
   const safeFinalCtaUrl = safeExternalHref(ctaConfig?.url || undefined);
   const finalCtaActive = Boolean(
     ctaConfig?.enabled &&

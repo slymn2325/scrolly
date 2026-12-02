@@ -1,6 +1,7 @@
 import dns from 'node:dns/promises';
 import { sanitizeVisualQuery, searchStudioGifs } from '@/lib/gifService';
 import { isBlockedMediaHost } from '@/lib/mediaProxyPolicy';
+import { extractPlainTextFromHtml } from '@/lib/htmlText';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import { buildSpecificGifQuery, resolveServerGifForQuery } from '@/lib/serverGifMatcher';
 import { sanitizeStoryCards } from '@/lib/stories';
@@ -117,19 +118,9 @@ async function readResponseTextBounded(response: Response, maxBytes: number): Pr
 }
 
 function extractTitleAndTextFromHtml(rawHtml: string): { pageTitle: string; cleanText: string } {
-  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(rawHtml);
-  const pageTitle = sanitizeDisplayText(decodeHtmlEntitiesOnce(titleMatch?.[1] || ''), 140);
-
-  const withoutNoise = rawHtml
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, ' ')
-    .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, ' ')
-    .replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, ' ')
-    .replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, ' ');
-
-  const strippedTags = withoutNoise.replace(/<[^>]+>/g, ' ');
-  const decoded = decodeHtmlEntitiesOnce(strippedTags).replace(/\s+/g, ' ').trim();
+  const { rawTitle, plainText } = extractPlainTextFromHtml(rawHtml);
+  const pageTitle = sanitizeDisplayText(decodeHtmlEntitiesOnce(rawTitle), 140);
+  const decoded = decodeHtmlEntitiesOnce(plainText).replace(/\s+/g, ' ').trim();
   return {
     pageTitle,
     cleanText: decoded.slice(0, 12_000),

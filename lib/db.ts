@@ -352,7 +352,7 @@ function readFactJsonArraySafe(filePath: string): FactCard[] {
         Boolean((item as FactCard).en)
     );
   } catch (err) {
-    console.warn(`[lib/db] Failed to read seed facts from ${filePath}:`, err);
+    console.warn('[lib/db] Failed to read seed facts from %s:', filePath, err);
     return [];
   }
 }
@@ -2833,7 +2833,7 @@ export async function getUiTranslationsServer(
     const row = res.rows[0];
     return row ? parseStringRecord(row.strings) ?? null : null;
   } catch (err) {
-    console.warn(`[lib/db] getUiTranslationsServer failed for ${cleanLang}:`, err);
+    console.warn('[lib/db] getUiTranslationsServer failed for %s:', cleanLang, err);
     return null;
   }
 }
@@ -2857,7 +2857,7 @@ export async function upsertUiTranslationsServer(
     );
     return true;
   } catch (err) {
-    console.warn(`[lib/db] upsertUiTranslationsServer failed for ${cleanLang}:`, err);
+    console.warn('[lib/db] upsertUiTranslationsServer failed for %s:', cleanLang, err);
     return false;
   }
 }
@@ -2878,7 +2878,7 @@ export async function getFactTranslationsServer(
     );
     return res.rows[0] ? parseOptionalRecord(res.rows[0].translations) ?? null : null;
   } catch (err) {
-    console.warn(`[lib/db] getFactTranslationsServer failed for ${cleanSlug}:`, err);
+    console.warn('[lib/db] getFactTranslationsServer failed for %s:', cleanSlug, err);
     return null;
   }
 }
@@ -2900,7 +2900,7 @@ export async function upsertFactTranslationsServer(
     );
     return (res.rowCount ?? 0) > 0;
   } catch (err) {
-    console.warn(`[lib/db] upsertFactTranslationsServer failed for ${cleanSlug}:`, err);
+    console.warn('[lib/db] upsertFactTranslationsServer failed for %s:', cleanSlug, err);
     return false;
   }
 }
@@ -3186,7 +3186,7 @@ export async function getFactGuessHistogramServer(
     );
     return res.rows.map(mapDbGuessBucketRow);
   } catch (err) {
-    console.warn(`[lib/db] getFactGuessHistogramServer failed for ${cleanSlug}:`, err);
+    console.warn('[lib/db] getFactGuessHistogramServer failed for %s:', cleanSlug, err);
     return [];
   }
 }
@@ -3212,7 +3212,7 @@ export async function incrementFactGuessBucketServer(
     );
     return getFactGuessHistogramServer(cleanSlug);
   } catch (err) {
-    console.warn(`[lib/db] incrementFactGuessBucketServer failed for ${cleanSlug}:`, err);
+    console.warn('[lib/db] incrementFactGuessBucketServer failed for %s:', cleanSlug, err);
     return [];
   }
 }

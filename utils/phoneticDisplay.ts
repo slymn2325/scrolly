@@ -47,14 +47,57 @@ export function looksLikeIpaPhonetic(value: string | null | undefined): boolean 
   );
 }
 
+function decodeComponentSafe(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 /**
- * Absolute http(s) href only. Rejects IPA phonetics and other relative paths so
- * they never become `<a href>` / `<Link href>` targets.
+ * Absolute http(s) href only. Rejects IPA phonetics, protocol-relative URLs,
+ * embedded credentials, and non-http(s) schemes, and reconstructs the URL
+ * from validated scheme/host and percent-encoded path/query/hash parts.
  */
 export function safeExternalHref(url: string | null | undefined): string | undefined {
   const trimmed = String(url || '').trim();
   if (!trimmed) return undefined;
   if (looksLikeIpaPhonetic(trimmed)) return undefined;
-  if (!/^https?:\/\//i.test(trimmed)) return undefined;
-  return trimmed;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return undefined;
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return undefined;
+  }
+  if (parsed.username || parsed.password) {
+    return undefined;
+  }
+
+  const safeScheme = parsed.protocol === 'https:' ? 'https://' : 'http://';
+  const cleanHost = parsed.host.replace(/[^a-zA-Z0-9.:[\]-]/g, '');
+  if (!cleanHost) {
+    return undefined;
+  }
+
+  const encodedPath = parsed.pathname
+    .split('/')
+    .map((segment) => encodeURIComponent(decodeComponentSafe(segment)))
+    .join('/');
+
+  const encodedParams: string[] = [];
+  parsed.searchParams.forEach((value, key) => {
+    encodedParams.push(`${encodeURIComponent(key)}=${encodeURIComponent(value)}`);
+  });
+  const encodedSearch = encodedParams.length > 0 ? `?${encodedParams.join('&')}` : '';
+
+  const rawHash = parsed.hash.startsWith('#') ? parsed.hash.slice(1) : parsed.hash;
+  const encodedHash = rawHash ? `#${encodeURIComponent(decodeComponentSafe(rawHash))}` : '';
+
+  return `${safeScheme}${cleanHost}${encodedPath || '/'}${encodedSearch}${encodedHash}`;
 }

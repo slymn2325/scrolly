@@ -80,6 +80,21 @@ import {
   type UserMemoryState,
 } from '@/utils/userMemory';
 
+const SAFE_LANG_FACT_PREFIX: Record<EnabledLanguageCode, string> = {
+  tr: '/tr/fact/',
+  en: '/en/fact/',
+  es: '/es/fact/',
+  de: '/de/fact/',
+  fr: '/fr/fact/',
+  it: '/it/fact/',
+  pt: '/pt/fact/',
+  ja: '/ja/fact/',
+  ko: '/ko/fact/',
+  ar: '/ar/fact/',
+  ru: '/ru/fact/',
+  zh: '/zh/fact/',
+};
+
 interface SingleFactViewProps {
   fact: FactCard;
   relatedFacts: FactCard[];
@@ -1547,8 +1562,14 @@ export default function SingleFactView({
                   rel.translations?.[lang]?.factText
                     ? rel.translations[lang]
                     : null;
+                const safeTranslatedPrefix = Object.prototype.hasOwnProperty.call(
+                  SAFE_LANG_FACT_PREFIX,
+                  lang
+                )
+                  ? SAFE_LANG_FACT_PREFIX[lang]
+                  : '/fact/';
                 const relHref = relTranslated
-                  ? `/${lang}/fact/${encodeURIComponent(relSlug)}`
+                  ? `${safeTranslatedPrefix}${encodeURIComponent(relSlug)}`
                   : buildFactHref(relSlug, safeLang);
                 const relTitle = relTranslated?.title || rel[baseUiLang].title;
                 const relFactText = relTranslated?.factText || rel[baseUiLang].factText;

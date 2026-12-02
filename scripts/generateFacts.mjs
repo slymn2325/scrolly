@@ -716,8 +716,21 @@ async function queryPixabayVideoCandidates(query, layer) {
     const h = Number(v.height || 0) || undefined;
     if (w && h && Math.max(w, h) < 480) continue;
     const rawThumb = String(v.thumbnail || '').trim();
-    const posterUrl =
-      rawThumb.startsWith('https://') && rawThumb.includes('pixabay.com') ? rawThumb : null;
+    let posterUrl = null;
+    if (rawThumb.startsWith('https://')) {
+      try {
+        const parsedThumb = new URL(rawThumb);
+        const thumbHost = parsedThumb.hostname.toLowerCase();
+        if (
+          parsedThumb.protocol === 'https:' &&
+          (thumbHost === 'pixabay.com' || thumbHost.endsWith('.pixabay.com'))
+        ) {
+          posterUrl = parsedThumb.toString();
+        }
+      } catch {
+        posterUrl = null;
+      }
+    }
     candidates.push({
       id: hit.id ? `pixabay:${hit.id}` : extractMediaIdFromUrl(v.url) || `pixabay:${candidates.length}`,
       provider: 'pixabay',

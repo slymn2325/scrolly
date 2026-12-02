@@ -975,9 +975,13 @@ async function searchPixabayCandidates(
       let posterUrl: string | undefined;
       if (thumbRaw.startsWith('https://')) {
         try {
-          const thumbHost = new URL(thumbRaw).hostname.toLowerCase();
-          if (thumbHost.endsWith('pixabay.com')) {
-            posterUrl = thumbRaw;
+          const parsedThumb = new URL(thumbRaw);
+          const thumbHost = parsedThumb.hostname.toLowerCase();
+          if (
+            parsedThumb.protocol === 'https:' &&
+            (thumbHost === 'pixabay.com' || thumbHost.endsWith('.pixabay.com'))
+          ) {
+            posterUrl = parsedThumb.toString();
           }
         } catch {
           // ignore invalid thumbnail URL

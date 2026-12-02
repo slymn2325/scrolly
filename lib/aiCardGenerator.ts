@@ -14,6 +14,7 @@ import {
   type VisualIntentQueries,
 } from '@/lib/mediaMatcher';
 import { isBlockedMediaHost } from '@/lib/mediaProxyPolicy';
+import { extractPlainTextFromHtml } from '@/lib/htmlText';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import { enforceSameOrigin, timingSafeStringEqual } from '@/lib/requestSecurity';
 import type { AuthUserDto } from '@/types/auth';
@@ -599,16 +600,9 @@ export async function fetchAndSanitizeSourceUrl(rawUrl: string): Promise<{
     let pageTitle = '';
     let stripped = rawBody;
     if (!contentType.includes('text/plain')) {
-      const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(rawBody);
-      pageTitle = sanitizeDisplayText(decodeHtmlEntities(titleMatch?.[1] || ''), 140);
-      stripped = rawBody
-        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-        .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-        .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, ' ')
-        .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, ' ')
-        .replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, ' ')
-        .replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ');
+      const extracted = extractPlainTextFromHtml(rawBody);
+      pageTitle = sanitizeDisplayText(decodeHtmlEntities(extracted.rawTitle), 140);
+      stripped = extracted.plainText;
     }
 
     const cleanText = truncateUtf8ToBytes(
