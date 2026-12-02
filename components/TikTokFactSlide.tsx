@@ -16,13 +16,18 @@ import {
 } from 'lucide-react';
 import CardMediaStage from '@/components/CardMediaStage';
 import CategoryMotionArt from '@/components/CategoryMotionArt';
+import { ClilHighlightText, ClilWordDrawer } from '@/components/ClilWordDrawer';
 import IconButton from '@/components/cikartma/IconButton';
 import GuessWidget from '@/components/GuessWidget';
+import RelatedFactChain from '@/components/RelatedFactChain';
+import type { UiStrings } from '@/i18n/lazyLoader';
 import { getCategoryMeta, type Language, translations } from '@/i18n/translations';
 import MediaAttributionBadge from '@/components/MediaAttributionBadge';
+import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { detectMediaProvider } from '@/lib/mediaProvider';
 import { trackEvent, fetchCardMediaFromApi } from '@/lib/telemetry';
-import type { CategoryId, FactCard } from '@/types/fact';
+import type { CategoryId, FactCard, LocalizedContent } from '@/types/fact';
+import type { VocabularyCard } from '@/types/vocabulary';
 import { cryptoRandomInt } from '@/utils/cryptoRandom';
 import { maskFactAnswerSpoiler } from '@/utils/factsData';
 import { motionSpring } from '@/lib/motion';
@@ -30,6 +35,7 @@ import { vibrateTap } from '@/utils/haptics';
 import { isFactLiked, toggleLikedFact } from '@/utils/likedFacts';
 import { safeExternalHref } from '@/utils/phoneticDisplay';
 import { markFactSeenInStorage } from '@/utils/seenFacts';
+import { recordSrsReviewAndSync } from '@/utils/srsQueue';
 import { resolveFallbackVisualQuery } from '@/utils/topicMotif';
 
 type CardAction = 'like' | 'save' | 'detail' | 'flip' | 'duel' | 'share';
@@ -71,6 +77,15 @@ function isImageCachedInBrowser(url: string | null): boolean {
 interface TikTokFactSlideProps {
   fact: FactCard;
   lang: Language;
+  uiLang?: EnabledLanguageCode | string;
+  nativeLang?: EnabledLanguageCode | string;
+  uiStrings?: UiStrings;
+  translatedContent?: Partial<LocalizedContent> | null;
+  allFacts?: FactCard[];
+  seenIds?: string[];
+  vocabPool?: VocabularyCard[];
+  isSrsReview?: boolean;
+  srsBadgeLabel?: string;
   darkMode?: boolean;
   isFavorite: boolean;
   isFirstCard?: boolean;
@@ -91,6 +106,8 @@ interface TikTokFactSlideProps {
   onEarnXp?: (xp: number, source?: string) => void;
   onSuccessSound?: () => void;
   onWrongSound?: () => void;
+  onSelectRelatedFact?: (fact: FactCard) => void;
+  onSeriesCompleted?: (seriesKey: string, xpAwarded: number) => void;
 }
 
 interface HeartBurst {
@@ -102,6 +119,15 @@ interface HeartBurst {
 export default function TikTokFactSlide({
   fact,
   lang,
+  uiLang,
+  nativeLang,
+  uiStrings,
+  translatedContent,
+  allFacts,
+  seenIds,
+  vocabPool,
+  isSrsReview = false,
+  srsBadgeLabel,
   darkMode: _darkMode = true,
   isFavorite,
   isFirstCard = false,
@@ -122,6 +148,8 @@ export default function TikTokFactSlide({
   onEarnXp: _onEarnXp,
   onSuccessSound: _onSuccessSound,
   onWrongSound: _onWrongSound,
+  onSelectRelatedFact,
+  onSeriesCompleted,
 }: TikTokFactSlideProps) {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isFlipping, setIsFlipping] = useState(false);
@@ -135,6 +163,7 @@ export default function TikTokFactSlide({
   } | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [cardOverlay, setCardOverlay] = useState<CardOverlay | null>(null);
+  const [clilCard, setClilCard] = useState<VocabularyCard | null>(null);
   const isFlippedRef = useRef(false);
   isFlippedRef.current = isFlipped;
 
@@ -146,6 +175,7 @@ export default function TikTokFactSlide({
   useEffect(() => {
     setIsExpanded(false);
     setCardOverlay(null);
+    setClilCard(null);
   }, [fact.id]);
 
   const slideRef = useRef<HTMLDivElement>(null);
@@ -164,8 +194,28 @@ export default function TikTokFactSlide({
   const visibleEnterTimeRef = useRef<number | null>(null);
   const hasSentDwellEventRef = useRef<boolean>(false);
 
-  const t = translations[lang];
-  const localized = fact[lang];
+  const effectiveUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
+  const effectiveNativeLang: EnabledLanguageCode =
+    normalizeEnabledLanguage(nativeLang) ?? effectiveUiLang;
+  const uiDir = getLanguageMeta(effectiveUiLang)?.dir ?? 'ltr';
+  const t = uiStrings ?? translations[lang];
+  const baseLocalized = fact[lang];
+  const activeTranslation =
+    translatedContent ??
+    (effectiveUiLang !== 'tr' && effectiveUiLang !== 'en'
+      ? fact.translations?.[effectiveUiLang]
+      : undefined);
+  const localized = useMemo(() => {
+    if (!activeTranslation) return baseLocalized;
+    return {
+      ...baseLocalized,
+      title: activeTranslation.title || baseLocalized.title,
+      factText: activeTranslation.factText || baseLocalized.factText,
+      tag: activeTranslation.tag || baseLocalized.tag,
+      sourceName: activeTranslation.sourceName || baseLocalized.sourceName,
+      guessChallenge: activeTranslation.guessChallenge || baseLocalized.guessChallenge,
+    };
+  }, [activeTranslation, baseLocalized]);
   const catMeta = getCategoryMeta(fact.category);
   const factSlug = fact.slug || fact.en.slug || fact.tr.slug || fact.id;
   const isSpoilerRevealed = isGuessLocked || localGuessLocked || isFlipped;
@@ -765,7 +815,7 @@ export default function TikTokFactSlide({
                   decoding="sync"
                   className="h-3 w-3 shrink-0 object-contain"
                 />
-                <span>{catMeta.label[lang]}</span>
+                <span>{catMeta.label[effectiveUiLang] ?? catMeta.label[lang]}</span>
               </div>
 
               <button
@@ -783,8 +833,17 @@ export default function TikTokFactSlide({
                 className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface px-2.5 py-0.5 text-[11px] font-medium leading-tight text-cik-text-2 hover:bg-cik-pink hover:text-cik-cta"
               >
                 <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>{lang === 'tr' ? 'Kaynak' : 'Source'}</span>
+                <span>{t.sourceLabel}</span>
               </button>
+
+              {isSrsReview ? (
+                <span
+                  data-testid="srs-review-badge"
+                  className="inline-flex items-center gap-1 rounded-full border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold leading-tight text-cik-butter-text"
+                >
+                  {srsBadgeLabel || (effectiveUiLang === 'tr' ? 'Tekrar Zamanı' : 'Review Time')}
+                </span>
+              ) : null}
             </div>
 
             <button
@@ -809,6 +868,7 @@ export default function TikTokFactSlide({
             >
               <h2
                 data-testid="fact-headline"
+                dir={uiDir}
                 className="cik-title-2 cursor-pointer text-cik-text"
               >
                 {localized.title}
@@ -863,11 +923,25 @@ export default function TikTokFactSlide({
                   >
                     <p
                       data-testid="fact-body"
+                      dir={uiDir}
                       className={`cik-body text-cik-text-2 ${
                         isExpanded ? 'line-clamp-none' : 'line-clamp-2'
                       }`}
                     >
-                      {maskedFactText}
+                      {vocabPool && vocabPool.length > 0 ? (
+                        <ClilHighlightText
+                          text={maskedFactText}
+                          vocabPool={vocabPool}
+                          uiLang={effectiveUiLang}
+                          enableInternalDrawer={false}
+                          onSelectWord={(card) => {
+                            onButtonPop();
+                            setClilCard(card);
+                          }}
+                        />
+                      ) : (
+                        maskedFactText
+                      )}
                     </p>
                     <span
                       data-testid="fact-collapse-hint"
@@ -906,6 +980,9 @@ export default function TikTokFactSlide({
                           setLocalGuessLocked(true);
                           onGuessLocked?.(fact.id);
                           onGuessReward(xpAwarded, accurate, fact.category, details.accuracyPct);
+                          if (isSrsReview) {
+                            void recordSrsReviewAndSync('fact', fact.id, accurate ? 'good' : 'hard');
+                          }
                           void trackEvent(factSlug, fact.category, 'quick_guess', {
                             guess: details.userGuess,
                             target: details.correctValue,
@@ -920,6 +997,25 @@ export default function TikTokFactSlide({
                       />
                     </div>
                   )}
+
+                  {isExpanded && allFacts && allFacts.length > 1 ? (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                    >
+                      <RelatedFactChain
+                        fact={fact}
+                        allFacts={allFacts}
+                        lang={effectiveUiLang}
+                        seenIds={seenIds}
+                        onSelectFact={onSelectRelatedFact}
+                        onSeriesCompleted={onSeriesCompleted}
+                        className="mt-1"
+                      />
+                    </div>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -1082,6 +1178,21 @@ export default function TikTokFactSlide({
           </motion.div>
         ))}
       </AnimatePresence>
+
+      <div
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+      >
+        <ClilWordDrawer
+          card={clilCard}
+          open={Boolean(clilCard)}
+          uiLang={effectiveUiLang}
+          nativeLang={effectiveNativeLang}
+          onClose={() => setClilCard(null)}
+        />
+      </div>
     </div>
   );
 }
