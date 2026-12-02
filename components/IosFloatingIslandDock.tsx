@@ -2,7 +2,9 @@
 
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { type Language, translations } from '@/i18n/translations';
+import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
+import { type Language } from '@/i18n/translations';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { DockTabId } from '@/utils/fluentAssets';
 import Icon from '@/components/cikartma/Icon';
 import type { IconName } from '@/lib/iconMap';
@@ -13,6 +15,8 @@ export type { DockTabId };
 interface IosFloatingIslandDockProps {
   activeTab: DockTabId;
   lang: Language;
+  uiLang?: EnabledLanguageCode;
+  uiStrings?: UiStrings;
   darkMode?: boolean;
   showQuizDot: boolean;
   onSelectTab: (tab: DockTabId) => void;
@@ -34,11 +38,14 @@ const TABS: Array<{
 export default function IosFloatingIslandDock({
   activeTab,
   lang,
+  uiLang,
+  uiStrings,
   showQuizDot,
   onSelectTab,
   chromeBlocked = false,
 }: IosFloatingIslandDockProps) {
-  const t = translations[lang];
+  const activeUiLang = normalizeEnabledLanguage(uiLang) ?? lang;
+  const t = uiStrings ?? getSyncUiStrings(activeUiLang);
   const reduced = useReducedMotion() === true;
   const highlightedTab = activeTab === 'language' ? 'explore' : activeTab;
 

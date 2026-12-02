@@ -19,6 +19,8 @@ import MediaAttributionBadge from '@/components/MediaAttributionBadge';
 import type { FeedSlideItem } from '@/components/TikTokFeed';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { formatValueWithUnit } from '@/lib/formatUnit';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import type { FactCard } from '@/types/fact';
 import type { VocabPartOfSpeech } from '@/types/vocabulary';
 import { formatPhoneticForDisplay, safeExternalHref } from '@/utils/phoneticDisplay';
@@ -37,6 +39,7 @@ interface DesktopFeedSideRailProps {
   onPrev: () => void;
   onNext: () => void;
   lang: Language;
+  uiLang?: EnabledLanguageCode;
   darkMode: boolean;
   activeFact?: FactCard | null;
   activeSlide?: FeedSlideItem | null;
@@ -60,6 +63,7 @@ export default function DesktopFeedSideRail({
   onPrev,
   onNext,
   lang,
+  uiLang,
   darkMode,
   activeFact,
   activeSlide,
@@ -77,6 +81,8 @@ export default function DesktopFeedSideRail({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const showActions = mode === 'cluster' || mode === 'actions';
   const showInsight = mode === 'cluster' || mode === 'insight';
+  const activeUiLang = normalizeEnabledLanguage(uiLang) ?? lang;
+  const chrome = getUiChromeCopy(activeUiLang);
 
   const hasFact = Boolean(activeFact);
   const isVocab = activeSlide?.type === 'vocabulary';
@@ -90,16 +96,14 @@ export default function DesktopFeedSideRail({
     localized?.sourceName ||
     activeFact?.sourceName ||
     localized?.sourceHint ||
-    (lang === 'tr' ? 'Doğrulanmış Bilimsel Kaynak' : 'Verified Scientific Source');
+    chrome.verifiedSourceFallback;
   const sourceUrl = safeExternalHref(localized?.sourceUrl || activeFact?.sourceUrl);
   const hasGuessChallenge = Boolean(localized?.guessChallenge);
   const isAnalysisUnlocked = !hasGuessChallenge || isGuessLocked;
   const deepAnalysisText =
     localized?.deepDiveDetail ||
     localized?.quiz?.explanation ||
-    (lang === 'tr'
-      ? 'Bu kart için doğrulanmış bilimsel arka plan ve ek açıklamalar detay ekranında yer alır.'
-      : 'Verified scientific context and deeper notes for this discovery are available in detail view.');
+    chrome.deepAnalysisFallback;
   const estimatedReadSec =
     activeFact?.readingTimeSec ??
     Math.max(15, Math.round((deepAnalysisText.split(/\s+/).filter(Boolean).length || 45) / 3));
@@ -108,7 +112,7 @@ export default function DesktopFeedSideRail({
     if (activeFact && localized) {
       return {
         kind: 'fact' as const,
-        badge: `${catMeta?.label[lang] || activeFact.category}`,
+        badge: `${catMeta?.label[activeUiLang] ?? catMeta?.label[lang] ?? activeFact.category}`,
         xpLabel: '+15 XP',
       };
     }
@@ -185,16 +189,12 @@ export default function DesktopFeedSideRail({
         data-testid="desktop-feed-side-rail"
         data-theme={darkMode ? 'dark' : 'light'}
         className="relative flex w-11 shrink-0 flex-col items-center justify-center gap-3 self-center"
-        aria-label={lang === 'tr' ? 'Kart aksiyonları ve kaydırma' : 'Card actions and navigation'}
+        aria-label={chrome.cardActionsAria}
       >
         {onLike && (
           <IconButton
             label={
-              likesCount > 0
-                ? `${lang === 'tr' ? 'Beğen' : 'Like'} ${likesCount}`
-                : lang === 'tr'
-                  ? 'Beğen'
-                  : 'Like'
+              likesCount > 0 ? `${chrome.likeLabel} ${likesCount}` : chrome.likeLabel
             }
             data-testid="desktop-action-like"
             onClick={onLike}
@@ -207,7 +207,7 @@ export default function DesktopFeedSideRail({
         )}
         {onSave && (
           <IconButton
-            label={lang === 'tr' ? 'Kaydet' : 'Save'}
+            label={chrome.saveLabel}
             data-testid="desktop-action-save"
             onClick={onSave}
             disabled={!canSave}
@@ -219,15 +219,7 @@ export default function DesktopFeedSideRail({
         )}
         {onDetail && (
           <IconButton
-            label={
-              isDetailOpen
-                ? lang === 'tr'
-                  ? 'Karta dön'
-                  : 'Back to card'
-                : lang === 'tr'
-                  ? 'Detay'
-                  : 'Detail'
-            }
+            label={isDetailOpen ? chrome.backToCard : chrome.detailLabel}
             data-testid="desktop-action-detail"
             onClick={onDetail}
             disabled={!canDetail}
@@ -239,7 +231,7 @@ export default function DesktopFeedSideRail({
         )}
         {onShare && (
           <IconButton
-            label={lang === 'tr' ? 'Paylaş' : 'Share'}
+            label={chrome.shareLabel}
             data-testid="desktop-action-share"
             onClick={onShare}
             disabled={!canShare}
@@ -249,14 +241,14 @@ export default function DesktopFeedSideRail({
           </IconButton>
         )}
         <IconButton
-          label={lang === 'tr' ? 'Önceki kart' : 'Previous card'}
+          label={chrome.prevCard}
           data-testid="desktop-feed-prev"
           onClick={onPrev}
         >
           <ChevronUp size={24} strokeWidth={2} />
         </IconButton>
         <IconButton
-          label={lang === 'tr' ? 'Sonraki kart' : 'Next card'}
+          label={chrome.nextCard}
           data-testid="desktop-feed-next"
           onClick={onNext}
         >
@@ -286,7 +278,7 @@ export default function DesktopFeedSideRail({
 
           <div>
             <p data-testid="desktop-insight-heading" className="cik-caption-2 text-cik-text-2">
-              {lang === 'tr' ? 'Bağlam' : 'Context'}
+              {chrome.contextLabel}
             </p>
             {slideSummary.kind === 'fact' ? (
               <div
@@ -302,7 +294,7 @@ export default function DesktopFeedSideRail({
                       >
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>
-                          {lang === 'tr' ? 'Doğru Cevap: ' : 'Answer: '}
+                          {`${chrome.answerPrefix}: `}
                           {localized.guessChallenge.type === 'slider' &&
                           typeof localized.guessChallenge.correctValue === 'number'
                             ? formatValueWithUnit(
@@ -351,7 +343,7 @@ export default function DesktopFeedSideRail({
 
           {hasFact && (
             <div className="rounded-cik-md bg-cik-surface-2 px-3 py-3">
-              <p className="cik-caption-2 text-cik-text-2">{lang === 'tr' ? 'Kaynak' : 'Source'}</p>
+              <p className="cik-caption-2 text-cik-text-2">{chrome.sourceLabel}</p>
               {sourceUrl ? (
                 <a
                   href={sourceUrl}

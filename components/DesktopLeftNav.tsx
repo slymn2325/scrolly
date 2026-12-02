@@ -3,7 +3,14 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Flame, Mail, Moon, Sparkles, Sun, WifiOff } from 'lucide-react';
+import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import { type Language } from '@/i18n/translations';
+import {
+  getLanguageMeta,
+  normalizeEnabledLanguage,
+  type EnabledLanguageCode,
+} from '@/lib/languages';
+import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import type { DockTabId } from '@/utils/fluentAssets';
 import BrandLogo from '@/components/BrandLogo';
 import Icon from '@/components/cikartma/Icon';
@@ -15,6 +22,8 @@ export interface DesktopLeftNavProps {
   activeTab: DockTabId;
   activeRoute?: 'home' | 'daily' | 'studio';
   lang: Language;
+  uiLang?: EnabledLanguageCode;
+  uiStrings?: UiStrings;
   darkMode: boolean;
   showQuizDot: boolean;
   xp: number;
@@ -28,30 +37,30 @@ export interface DesktopLeftNavProps {
 
 const PRIMARY_TABS: Array<{
   id: DockTabId;
-  tr: string;
-  en: string;
+  labelKey: 'dockExplore' | 'dockQuiz' | 'dockLeaderboard' | 'dockDuel' | 'dockDiploma';
   icon: IconName;
   hrefTr: string;
   hrefEn: string;
 }> = [
-  { id: 'explore', tr: 'Keşfet', en: 'Explore', icon: 'explore', hrefTr: '/', hrefEn: '/en' },
-  { id: 'quiz', tr: 'Quiz', en: 'Quiz', icon: 'quiz', hrefTr: '/?tab=quiz', hrefEn: '/en?tab=quiz' },
+  { id: 'explore', labelKey: 'dockExplore', icon: 'explore', hrefTr: '/', hrefEn: '/en' },
+  { id: 'quiz', labelKey: 'dockQuiz', icon: 'quiz', hrefTr: '/?tab=quiz', hrefEn: '/en?tab=quiz' },
   {
     id: 'leaderboard',
-    tr: 'Sıralama',
-    en: 'Leaderboard',
+    labelKey: 'dockLeaderboard',
     icon: 'leaderboard',
     hrefTr: '/?tab=leaderboard',
     hrefEn: '/en?tab=leaderboard',
   },
-  { id: 'duel', tr: 'Scrolla', en: 'Scrolla', icon: 'duel', hrefTr: '/?tab=duel', hrefEn: '/en?tab=duel' },
-  { id: 'diploma', tr: 'Profil', en: 'Profile', icon: 'profile', hrefTr: '/?tab=profile', hrefEn: '/en?tab=profile' },
+  { id: 'duel', labelKey: 'dockDuel', icon: 'duel', hrefTr: '/?tab=duel', hrefEn: '/en?tab=duel' },
+  { id: 'diploma', labelKey: 'dockDiploma', icon: 'profile', hrefTr: '/?tab=profile', hrefEn: '/en?tab=profile' },
 ];
 
 export default function DesktopLeftNav({
   activeTab,
   activeRoute = 'home',
   lang,
+  uiLang,
+  uiStrings,
   darkMode,
   showQuizDot,
   xp,
@@ -66,9 +75,13 @@ export default function DesktopLeftNav({
   const [domDark, setDomDark] = useState(darkMode);
   const isGuest = !accountEmail;
   const effectiveDark = onToggleDarkMode ? darkMode : domDark;
+  const activeUiLang = normalizeEnabledLanguage(uiLang) ?? lang;
+  const uiDir = getLanguageMeta(activeUiLang)?.dir ?? 'ltr';
+  const chrome = getUiChromeCopy(activeUiLang);
+  const t = uiStrings ?? getSyncUiStrings(activeUiLang);
   const highlightedTab =
     activeRoute === 'home' ? (activeTab === 'language' ? 'explore' : activeTab) : null;
-  const locale = lang === 'en' ? 'en' : 'tr';
+  const locale = activeUiLang;
   const displayAccountLabel = accountLabel ? localizeDisplayNickname(accountLabel, lang) : null;
 
   useEffect(() => {
@@ -108,7 +121,7 @@ export default function DesktopLeftNav({
 
   const renderPrimaryItem = (item: (typeof PRIMARY_TABS)[number]) => {
     const active = highlightedTab === item.id;
-    const label = lang === 'tr' ? item.tr : item.en;
+    const label = t[item.labelKey];
     const content = (
       <>
         <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
@@ -140,7 +153,7 @@ export default function DesktopLeftNav({
     return (
       <Link
         key={item.id}
-        href={lang === 'en' ? item.hrefEn : item.hrefTr}
+        href={activeUiLang === 'en' ? item.hrefEn : item.hrefTr}
         data-testid={`desktop-nav-${item.id}`}
         aria-current={active ? 'page' : undefined}
         title={label}
@@ -158,41 +171,24 @@ export default function DesktopLeftNav({
       data-testid="desktop-left-nav"
       data-theme={effectiveDark ? 'dark' : 'light'}
       lang={locale}
+      dir={uiDir}
       className="no-scrollbar relative z-content hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-cik-line bg-[var(--bg-subtle)] px-3.5 py-5 text-cik-text lg:sticky lg:top-0 lg:flex lg:h-screen lg:self-start"
     >
       {/* Top Brand + Compact Theme Switcher */}
       <div className="mb-5 flex items-center justify-between gap-2 px-1.5">
-        <Link href={lang === 'en' ? '/en' : '/'} className="flex min-w-0 items-center gap-2.5">
+        <Link href={activeUiLang === 'en' ? '/en' : '/'} className="flex min-w-0 items-center gap-2.5">
           <BrandLogo size={36} id="desktop-nav-brand" />
           <div className="min-w-0">
             <p className="font-display text-base font-extrabold tracking-tight text-cik-text">Scrolly</p>
-            <p className="text-[11px] font-medium text-cik-text-2">
-              {lang === 'tr' ? 'Bilim & Dil' : 'Science & Lang'}
-            </p>
+            <p className="text-[11px] font-medium text-cik-text-2">{chrome.brandSub}</p>
           </div>
         </Link>
         <button
           type="button"
           data-testid="sidebar-theme-toggle"
           onClick={handleToggleTheme}
-          aria-label={
-            effectiveDark
-              ? lang === 'tr'
-                ? 'Açık temaya geç'
-                : 'Switch to light theme'
-              : lang === 'tr'
-                ? 'Koyu temaya geç'
-                : 'Switch to dark theme'
-          }
-          title={
-            effectiveDark
-              ? lang === 'tr'
-                ? 'Açık Tema'
-                : 'Light Mode'
-              : lang === 'tr'
-                ? 'Koyu Tema'
-                : 'Dark Mode'
-          }
+          aria-label={effectiveDark ? chrome.switchToLight : chrome.switchToDark}
+          title={effectiveDark ? chrome.lightModeLabel : chrome.darkModeLabel}
           className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text shadow-sm transition-colors hover:bg-cik-surface-2"
         >
           {effectiveDark ? (
@@ -204,14 +200,14 @@ export default function DesktopLeftNav({
       </div>
 
       {/* Ordered Navigation: Keşfet, Quiz, Sıralama, Scrolla, Profil, Hikâye Stüdyosu */}
-      <nav className="flex flex-1 flex-col gap-1" aria-label={lang === 'tr' ? 'Ana menü' : 'Main'}>
+      <nav className="flex flex-1 flex-col gap-1" aria-label={chrome.chooseTopic}>
         {PRIMARY_TABS.map((item) => renderPrimaryItem(item))}
 
         <Link
-          href={lang === 'en' ? '/studio?lang=en' : '/studio'}
+          href={activeUiLang === 'en' ? '/studio?lang=en' : '/studio'}
           data-testid="desktop-nav-create"
           aria-current={studioActive ? 'page' : undefined}
-          title={lang === 'tr' ? 'Hikâye Stüdyosu' : 'Creator Studio'}
+          title={chrome.creatorStudio}
           className={`mt-1 ${navItemCls(studioActive)} justify-between`}
         >
           <span className="flex min-w-0 items-center gap-3">
@@ -219,12 +215,10 @@ export default function DesktopLeftNav({
               className="h-5 w-5 shrink-0 text-cik-cta"
               aria-hidden="true"
             />
-            <span className="truncate">
-              {lang === 'tr' ? 'Hikâye Stüdyosu' : 'Creator Studio'}
-            </span>
+            <span className="truncate">{chrome.creatorStudio}</span>
           </span>
           <span className="shrink-0 rounded-md bg-cik-cta/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-cik-cta">
-            {lang === 'tr' ? 'YENİ' : 'NEW'}
+            {chrome.newBadge}
           </span>
         </Link>
       </nav>
@@ -234,10 +228,10 @@ export default function DesktopLeftNav({
         {isOffline ? (
           <div
             data-testid="desktop-offline-badge"
-            className="flex min-h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-cik-mint px-3 text-xs font-semibold text-cik-mint-text dark:border-emerald-800"
+            className="flex min-h-10 items-center gap-2 rounded-xl border border-cik-mint-text/30 bg-cik-mint px-3 text-xs font-semibold text-cik-mint-text"
           >
             <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{lang === 'tr' ? 'Çevrimdışısın' : "You're offline"}</span>
+            <span>{chrome.offlineLabel}</span>
           </div>
         ) : null}
         <div
@@ -248,7 +242,7 @@ export default function DesktopLeftNav({
             <span className="inline-flex items-center gap-1.5 text-xs font-bold tabular-nums text-cik-butter-text">
               <Flame className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                {streakDays} {lang === 'tr' ? 'gün' : 'd'}
+                {streakDays} {chrome.dayShort}
               </span>
             </span>
             <span className="rounded-lg bg-cik-cta/10 px-2 py-0.5 text-xs font-bold tabular-nums text-cik-cta">
@@ -262,9 +256,7 @@ export default function DesktopLeftNav({
           >
             {accountEmail || displayAccountLabel
               ? displayAccountLabel || accountEmail
-              : lang === 'tr'
-                ? 'Misafir oturum'
-                : 'Guest session'}
+              : chrome.guestSession}
           </p>
           {isGuest && onBindEmail ? (
             <button
@@ -274,7 +266,7 @@ export default function DesktopLeftNav({
               className="mt-2.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-cik-cta px-3 text-xs font-semibold text-cik-on-cta transition-colors hover:bg-accent-hover"
             >
               <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="leading-none">{lang === 'tr' ? 'İlerlemeyi kaydet' : 'Save progress'}</span>
+              <span className="leading-none">{chrome.saveProgress}</span>
             </button>
           ) : null}
         </div>

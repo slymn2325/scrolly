@@ -14,6 +14,7 @@ import {
 } from '@/lib/languages';
 import { readUiLanguageCookie, writeUiLanguageCookie } from '@/lib/locale';
 import { getOrCreateDeviceId } from '@/lib/telemetry';
+import { getUiChromeCopy, SHORT_EXAM_BADGE } from '@/lib/uiChromeCopy';
 
 export type CefrLevelFilter = 'ALL' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
@@ -34,26 +35,6 @@ const CEFR_STORAGE_KEY = 'scrolly_cefr_level';
 const EXAM_TAG_STORAGE_KEY = 'scrolly_exam_tag';
 
 const CEFR_LEVELS: readonly CefrLevelFilter[] = ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-
-const LANG_FLAG_EMOJI: Record<string, string> = {
-  tr: '🇹🇷',
-  en: '🇺🇸',
-  es: '🇪🇸',
-  de: '🇩🇪',
-  fr: '🇫🇷',
-  it: '🇮🇹',
-  pt: '🇧🇷',
-  ja: '🇯🇵',
-  ko: '🇰🇷',
-  ar: '🇸🇦',
-  ru: '🇷🇺',
-  zh: '🇨🇳',
-};
-
-export function getFlagEmojiForLang(code: string): string {
-  const norm = (code || '').trim().toLowerCase();
-  return LANG_FLAG_EMOJI[norm] ?? '🌐';
-}
 
 interface PickerCopy {
   uiLangLabel: string;
@@ -206,7 +187,6 @@ export function readStoredLanguagePreferences(
   }
 
   let storedUi: EnabledLanguageCode | null = null;
-  let storedNative: EnabledLanguageCode | null = null;
   let storedTarget: EnabledLanguageCode | null = null;
   let storedCefr: CefrLevelFilter = 'ALL';
 
@@ -215,9 +195,6 @@ export function readStoredLanguagePreferences(
       normalizeEnabledLanguage(window.localStorage.getItem(UI_LANG_STORAGE_KEY)) ??
       readUiLanguageCookie() ??
       normalizeEnabledLanguage(window.localStorage.getItem(LEGACY_LANG_STORAGE_KEY));
-    storedNative = normalizeEnabledLanguage(
-      window.localStorage.getItem(NATIVE_LANG_STORAGE_KEY)
-    );
     storedTarget = normalizeEnabledLanguage(
       window.localStorage.getItem(TARGET_LANG_STORAGE_KEY)
     );
@@ -227,8 +204,9 @@ export function readStoredLanguagePreferences(
   }
 
   const uiLang = storedUi ?? defaultUi;
-  const nativeLang = storedNative ?? uiLang;
-  const targetLang = storedTarget ?? getDefaultTargetLang(uiLang);
+  const nativeLang = uiLang;
+  const rawTarget = storedTarget ?? getDefaultTargetLang(uiLang);
+  const targetLang = rawTarget === uiLang ? getDefaultTargetLang(uiLang) : rawTarget;
   return {
     uiLang,
     nativeLang,
@@ -379,6 +357,7 @@ export default function LanguagePickerBar({
   }, []);
 
   const copy = PICKER_COPY[selection.uiLang] ?? PICKER_COPY.en;
+  const chrome = getUiChromeCopy(selection.uiLang);
   const uiMeta = getLanguageMeta(selection.uiLang);
   const targetMeta = getLanguageMeta(selection.targetLang);
   const activeExamTags = useMemo(
@@ -404,20 +383,19 @@ export default function LanguagePickerBar({
   );
 
   const handleSelectUiLang = (code: EnabledLanguageCode) => {
-    const keepNativeCustom = selection.nativeLang !== selection.uiLang;
-    const nextNative = keepNativeCustom ? selection.nativeLang : code;
     const nextTarget =
       selection.targetLang === code ? getDefaultTargetLang(code) : selection.targetLang;
     const next: LanguagePairSelection = {
       ...selection,
       uiLang: code,
-      nativeLang: nextNative,
+      nativeLang: code,
       targetLang: nextTarget,
     };
     commitSelection(next, 'ui');
   };
 
   const handleSelectTargetLang = (code: EnabledLanguageCode) => {
+    if (code === selection.uiLang) return;
     setSelectedExamTag('ALL');
     try {
       window.localStorage.setItem(EXAM_TAG_STORAGE_KEY, 'ALL');
@@ -426,6 +404,7 @@ export default function LanguagePickerBar({
     }
     const next: LanguagePairSelection = {
       ...selection,
+      nativeLang: selection.uiLang,
       targetLang: code,
     };
     commitSelection(next, 'target');
@@ -468,18 +447,20 @@ export default function LanguagePickerBar({
       data-target-lang={selection.targetLang}
       data-cefr={selection.cefrLevel}
       dir={uiMeta?.dir ?? 'ltr'}
-      className={`space-y-5 text-cik-text ${className}`.trim()}
+      className={`space-y-4 text-cik-text ${className}`.trim()}
     >
-      {/* Active pair summary + independent hint */}
+      {/* Active pair summary + hint */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5">
-        <div className="inline-flex items-center gap-2 text-xs font-bold text-cik-text">
-          <span>{getFlagEmojiForLang(selection.nativeLang)}</span>
-          <span className="uppercase">{selection.nativeLang}</span>
+        <div className="inline-flex items-center gap-1.5 text-xs font-bold text-cik-text">
+          <span className="rounded-md bg-cik-surface px-1.5 py-0.5 font-extrabold uppercase ring-1 ring-cik-line">
+            {selection.uiLang.toUpperCase()}
+          </span>
           <span aria-hidden="true" className="text-cik-cta">
             →
           </span>
-          <span>{getFlagEmojiForLang(selection.targetLang)}</span>
-          <span className="uppercase">{selection.targetLang}</span>
+          <span className="rounded-md bg-cik-surface px-1.5 py-0.5 font-extrabold uppercase ring-1 ring-cik-line">
+            {selection.targetLang.toUpperCase()}
+          </span>
           <span className="rounded-md bg-cik-cta/10 px-1.5 py-0.5 text-[11px] font-bold text-cik-cta">
             {selection.cefrLevel === 'ALL' ? copy.allLevels : selection.cefrLevel}
           </span>
@@ -495,7 +476,7 @@ export default function LanguagePickerBar({
         </span>
       </div>
 
-      {/* 1. Independent UI Language Switcher */}
+      {/* 1. Site UI Language */}
       <div>
         <div className="mb-2 flex items-center gap-1.5">
           <Globe className="h-4 w-4 shrink-0 text-cik-cta" aria-hidden="true" />
@@ -506,7 +487,7 @@ export default function LanguagePickerBar({
         <div
           role="group"
           aria-label={copy.uiLangLabel}
-          className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3"
         >
           {ENABLED_LANGUAGES.map((langMeta) => {
             const code = langMeta.code as EnabledLanguageCode;
@@ -522,21 +503,29 @@ export default function LanguagePickerBar({
                   event.stopPropagation();
                   handleSelectUiLang(code);
                 }}
-                className={`inline-flex min-h-10 items-center justify-between gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                className={`inline-flex h-11 items-center justify-between gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors ${
                   active
                     ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-sm'
                     : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="shrink-0" aria-hidden="true">{getFlagEmojiForLang(code)}</span>
+                  <span
+                    className={`inline-flex h-6 w-7 shrink-0 items-center justify-center rounded-md text-[10px] font-extrabold tracking-wide ${
+                      active
+                        ? 'bg-cik-on-cta/15 text-cik-on-cta'
+                        : 'bg-cik-surface-2 text-cik-text-2 ring-1 ring-cik-line'
+                    }`}
+                  >
+                    {code.toUpperCase()}
+                  </span>
                   <span
                     dir={langMeta.dir}
                     lang={langMeta.code}
                     className={
                       code === 'ar'
-                        ? 'font-arabic text-sm font-bold leading-snug'
-                        : 'whitespace-nowrap leading-snug'
+                        ? 'font-arabic truncate text-sm font-bold leading-none'
+                        : 'truncate leading-none'
                     }
                   >
                     {nativeLabel}
@@ -569,58 +558,59 @@ export default function LanguagePickerBar({
         <div
           role="group"
           aria-label={copy.targetHeading}
-          className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3"
         >
           {ENABLED_LANGUAGES.map((langMeta) => {
             const code = langMeta.code as EnabledLanguageCode;
-            const active = selection.targetLang === code;
-            const examHint = getSmartExamTagsForLang(code)[0] || '';
+            const isSameAsSite = code === selection.uiLang;
+            const active = !isSameAsSite && selection.targetLang === code;
+            const examHint = SHORT_EXAM_BADGE[code];
             const nativeLabel = getLanguageNativeLabel(langMeta);
             return (
               <button
                 key={`target-${code}`}
                 type="button"
+                disabled={isSameAsSite}
                 aria-pressed={active}
+                title={isSameAsSite ? chrome.sameLangHint : undefined}
                 data-testid={`picker-target-lang-${code}`}
                 onClick={(event) => {
                   event.stopPropagation();
                   handleSelectTargetLang(code);
                 }}
-                className={`flex min-h-[60px] items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors ${
-                  active
-                    ? 'border-cik-cta bg-cik-cta/10 text-cik-text ring-1 ring-cik-cta'
-                    : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
+                className={`flex h-12 items-center justify-between gap-1.5 rounded-xl border px-2.5 text-left transition-colors ${
+                  isSameAsSite
+                    ? 'cursor-not-allowed border-cik-line bg-cik-surface-2/60 opacity-45'
+                    : active
+                      ? 'border-cik-cta bg-cik-cta/10 text-cik-text ring-1 ring-cik-cta'
+                      : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
                 }`}
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="shrink-0 text-base leading-none" aria-hidden="true">
-                      {getFlagEmojiForLang(code)}
-                    </span>
-                    <span
-                      dir={langMeta.dir}
-                      lang={langMeta.code}
-                      className={
-                        code === 'ar'
-                          ? 'font-arabic text-sm font-bold leading-snug'
-                          : 'text-[13px] font-bold leading-snug'
-                      }
-                    >
-                      {nativeLabel}
-                    </span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-cik-text-2">
-                    {examHint ? (
-                      <span className="shrink-0 rounded-md bg-cik-cta/10 px-1.5 py-0.5 text-[10px] font-bold text-cik-cta">
-                        {examHint}
-                      </span>
-                    ) : null}
-                    <span className="leading-tight">{langMeta.region}</span>
-                  </div>
-                </div>
-                {active ? (
-                  <Check className="h-4 w-4 shrink-0 text-cik-cta" aria-hidden="true" />
-                ) : null}
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="inline-flex h-6 w-7 shrink-0 items-center justify-center rounded-md bg-cik-surface-2 text-[10px] font-extrabold tracking-wide text-cik-text-2 ring-1 ring-cik-line">
+                    {code.toUpperCase()}
+                  </span>
+                  <span
+                    dir={langMeta.dir}
+                    lang={langMeta.code}
+                    className={
+                      code === 'ar'
+                        ? 'font-arabic truncate text-sm font-bold leading-none'
+                        : 'truncate text-xs font-bold leading-none'
+                    }
+                  >
+                    {nativeLabel}
+                  </span>
+                </span>
+                <span
+                  className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                    active
+                      ? 'bg-cik-cta text-cik-on-cta'
+                      : 'bg-cik-surface-2 text-cik-text-2 ring-1 ring-cik-line'
+                  }`}
+                >
+                  {examHint}
+                </span>
               </button>
             );
           })}

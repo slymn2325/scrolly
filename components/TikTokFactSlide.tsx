@@ -24,6 +24,7 @@ import type { UiStrings } from '@/i18n/lazyLoader';
 import { getCategoryMeta, type Language, translations } from '@/i18n/translations';
 import MediaAttributionBadge from '@/components/MediaAttributionBadge';
 import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import { detectMediaProvider } from '@/lib/mediaProvider';
 import { trackEvent, fetchCardMediaFromApi } from '@/lib/telemetry';
 import type { CategoryId, FactCard, LocalizedContent } from '@/types/fact';
@@ -301,6 +302,7 @@ export default function TikTokFactSlide({
   const hasSentDwellEventRef = useRef<boolean>(false);
 
   const effectiveUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
+  const chrome = getUiChromeCopy(effectiveUiLang);
   const effectiveNativeLang: EnabledLanguageCode =
     normalizeEnabledLanguage(nativeLang) ?? effectiveUiLang;
   const uiDir = getLanguageMeta(effectiveUiLang)?.dir ?? 'ltr';
@@ -1008,12 +1010,8 @@ export default function TikTokFactSlide({
                 className="inline-flex w-fit items-center gap-1 text-xs font-bold text-cik-cta"
               >
                 {localized.guessChallenge
-                  ? lang === 'tr'
-                    ? 'Devamını gör / Tahmin et ▴'
-                    : 'Read more / Guess ▴'
-                  : lang === 'tr'
-                    ? 'Devamını gör ▴'
-                    : 'Read more ▴'}
+                  ? chrome.readMoreGuess
+                  : chrome.readMore}
               </button>
             )}
 
@@ -1063,7 +1061,7 @@ export default function TikTokFactSlide({
                     data-testid="fact-collapse-hint"
                     className="cik-caption-2 mt-1.5 inline-flex items-center gap-1 font-bold text-cik-cta"
                   >
-                    {lang === 'tr' ? 'Daralt ▾' : 'Collapse ▾'}
+                    {chrome.collapse}
                   </span>
                 </div>
 

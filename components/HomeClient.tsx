@@ -815,13 +815,10 @@ export default function HomeClient({
           (initialLang === 'en' && storedPrefs.uiLang === 'tr'
             ? 'en'
             : storedPrefs.uiLang ?? (loaded.lang as EnabledLanguageCode));
-    const alignedNativeLang =
-      initialLang === 'en' && resolvedClientUiLang === 'en' && storedPrefs.nativeLang === 'tr'
-        ? 'en'
-        : storedPrefs.nativeLang;
+    const alignedNativeLang = resolvedClientUiLang;
     const alignedTargetLang =
-      storedPrefs.targetLang === alignedNativeLang
-        ? getDefaultTargetLang(alignedNativeLang)
+      storedPrefs.targetLang === resolvedClientUiLang
+        ? getDefaultTargetLang(resolvedClientUiLang)
         : storedPrefs.targetLang;
     setUiLang(resolvedClientUiLang);
     setUiStrings(getSyncUiStrings(resolvedClientUiLang));
@@ -1588,9 +1585,15 @@ export default function HomeClient({
       const detail = (event as CustomEvent<LanguagePairSelection>).detail;
       if (!detail) return;
       userTouchedLangPrefsRef.current = true;
+      const nextTarget =
+        detail.targetLang === detail.uiLang
+          ? getDefaultTargetLang(detail.uiLang)
+          : detail.targetLang;
+      uiLangRef.current = detail.uiLang;
       setUiLang(detail.uiLang);
-      setNativeLang(detail.nativeLang);
-      setTargetLang(detail.targetLang);
+      setUiStrings(getSyncUiStrings(detail.uiLang));
+      setNativeLang(detail.uiLang);
+      setTargetLang(nextTarget);
       setCefrLevel(detail.cefrLevel);
       if (typeof document !== 'undefined') {
         document.documentElement.lang = detail.uiLang;
@@ -1719,14 +1722,10 @@ export default function HomeClient({
     Boolean(memory.lastDailyQuizDate) && memory.lastDailyQuizDate === getTodayDateString();
   const showQuizDot = memory.cardsSinceLastQuiz >= 5 || !dailyCompleted;
 
-  const handleChangeLang = (
-    nextLang: Language,
-    prevUiOverride?: EnabledLanguageCode
-  ) => {
+  const handleChangeLang = (nextLang: Language) => {
     userTouchedLangPrefsRef.current = true;
     vibrateTap(12);
     playPop(soundEnabled);
-    const prevUi = prevUiOverride ?? uiLangRef.current;
     uiLangRef.current = nextLang;
     writeLanguageCookie(nextLang);
     writeUiLanguageCookie(nextLang);
@@ -1737,11 +1736,9 @@ export default function HomeClient({
       document.documentElement.lang = nextLang === 'en' ? 'en' : 'tr';
       document.documentElement.dir = 'ltr';
     }
-    if (nativeLang === prevUi) {
-      setNativeLang(nextLang);
-      if (targetLang === nextLang) {
-        setTargetLang(getDefaultTargetLang(nextLang));
-      }
+    setNativeLang(nextLang);
+    if (targetLang === nextLang) {
+      setTargetLang(getDefaultTargetLang(nextLang));
     }
     setMemory((prev) => {
       const updated = {
@@ -1773,7 +1770,6 @@ export default function HomeClient({
     userTouchedLangPrefsRef.current = true;
     vibrateTap(10);
     playPop(soundEnabled);
-    const prevUi = uiLangRef.current;
     uiLangRef.current = nextUi;
     writeUiLanguageCookie(nextUi);
     setUiLang(nextUi);
@@ -1782,15 +1778,13 @@ export default function HomeClient({
       document.documentElement.lang = nextUi;
       document.documentElement.dir = getUiDirection(nextUi);
     }
-    if (nativeLang === prevUi) {
-      setNativeLang(nextUi);
-      if (targetLang === nextUi) {
-        setTargetLang(getDefaultTargetLang(nextUi));
-      }
+    setNativeLang(nextUi);
+    if (targetLang === nextUi) {
+      setTargetLang(getDefaultTargetLang(nextUi));
     }
     void loadUiStringsForLang(nextUi);
     if (nextUi === 'tr' || nextUi === 'en') {
-      handleChangeLang(nextUi, prevUi);
+      handleChangeLang(nextUi);
       return;
     }
     const baseLang: Language = 'en';
@@ -1809,8 +1803,10 @@ export default function HomeClient({
 
   const handleChangeLanguagePair = (next: LanguagePairSelection) => {
     userTouchedLangPrefsRef.current = true;
-    setNativeLang(next.nativeLang);
-    setTargetLang(next.targetLang);
+    const nextTarget =
+      next.targetLang === next.uiLang ? getDefaultTargetLang(next.uiLang) : next.targetLang;
+    setNativeLang(next.uiLang);
+    setTargetLang(nextTarget);
     setCefrLevel(next.cefrLevel);
     if (
       next.cefrLevel === 'ALL' ||
@@ -1823,7 +1819,7 @@ export default function HomeClient({
     ) {
       setVocabLevelFilter(next.cefrLevel === 'ALL' ? 'all' : next.cefrLevel);
     }
-    void fetchVocabForPair(next.nativeLang, next.targetLang, next.cefrLevel, true);
+    void fetchVocabForPair(next.uiLang, nextTarget, next.cefrLevel, true);
     if (next.uiLang !== uiLangRef.current) {
       handleChangeUiLang(next.uiLang);
     }
@@ -2965,6 +2961,8 @@ export default function HomeClient({
         activeTab={activeTab}
         activeRoute="home"
         lang={lang}
+        uiLang={uiLang}
+        uiStrings={uiStrings}
         darkMode={isDark}
         showQuizDot={showQuizDot}
         xp={memory.xp}
@@ -3013,11 +3011,9 @@ export default function HomeClient({
           <ExploreTopHeader
             lang={lang}
             uiLang={uiLang}
-            nativeLang={nativeLang}
             targetLang={targetLang}
             activeCategory={activeCategory}
             activeSuperGroup={activeSuperGroup}
-            vocabLevelFilter={vocabLevelFilter}
             langModalOpen={langModalOpen}
             onSelectCategory={(cat) => {
               if (cat === 'all') {
@@ -3036,11 +3032,6 @@ export default function HomeClient({
               if (activeCategory !== 'all') {
                 handleSelectCategory('all');
               }
-              requestAnimationFrame(() => feedRef.current?.scrollToTop());
-            }}
-            onSelectVocabLevel={(lvl) => {
-              setVocabLevelFilter(lvl);
-              setCefrLevel(lvl === 'all' ? 'ALL' : lvl);
               requestAnimationFrame(() => feedRef.current?.scrollToTop());
             }}
             onOpenLanguageModal={() => setLangModalOpen((prev) => !prev)}
@@ -3225,6 +3216,7 @@ export default function HomeClient({
                   <DesktopFeedSideRail
                     mode="actions"
                     lang={lang}
+                    uiLang={uiLang}
                     darkMode={isDark}
                     activeFact={activeFact}
                     activeSlide={activeSlide}
@@ -3342,6 +3334,7 @@ export default function HomeClient({
                     <DesktopFeedSideRail
                       mode="insight"
                       lang={lang}
+                      uiLang={uiLang}
                       darkMode={isDark}
                       activeFact={activeFact}
                       activeSlide={activeSlide}
@@ -3573,6 +3566,8 @@ export default function HomeClient({
             <IosFloatingIslandDock
               activeTab={activeTab}
               lang={lang}
+              uiLang={uiLang}
+              uiStrings={uiStrings}
               darkMode={isDark}
               showQuizDot={showQuizDot}
               onSelectTab={handleDockSelectTab}

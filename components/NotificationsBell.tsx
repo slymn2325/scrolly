@@ -3,6 +3,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bell, ChevronRight } from 'lucide-react';
 import type { Language } from '@/i18n/translations';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import NotificationsSheet, { NotificationBadgeIcon } from '@/components/NotificationsSheet';
 
 const READ_KEY = 'scrolly_notif_read_v1';
@@ -32,24 +34,26 @@ export function buildHomeNotes(lang: Language): HomeNote[] {
   ];
 }
 
-export default function NotificationsBell({ lang }: { lang: Language }) {
+export default function NotificationsBell({
+  lang,
+  uiLang,
+}: {
+  lang: Language;
+  uiLang?: EnabledLanguageCode;
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [allRead, setAllRead] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
+  const activeUiLang = normalizeEnabledLanguage(uiLang) ?? lang;
+  const chrome = getUiChromeCopy(activeUiLang);
   const notes = buildHomeNotes(lang);
   const previewNotes = notes.slice(0, 5);
   const unread = allRead ? 0 : notes.length;
   const label =
-    lang === 'tr'
-      ? unread > 0
-        ? `Bildirimler, ${unread} okunmamış`
-        : 'Bildirimler'
-      : unread > 0
-        ? `Notifications, ${unread} unread`
-        : 'Notifications';
+    unread > 0 ? `${chrome.notifications} (${unread})` : chrome.notifications;
 
   useEffect(() => {
     try {
@@ -122,21 +126,19 @@ export default function NotificationsBell({ lang }: { lang: Language }) {
         {menuOpen ? (
           <div
             role="menu"
-            aria-label={lang === 'tr' ? 'Bildirimler' : 'Notifications'}
+            aria-label={chrome.notifications}
             data-testid="notifications-dropdown"
             data-scroll-contain="true"
             className="pointer-events-auto absolute right-0 top-full z-[90] mt-2 w-80 max-w-[calc(100vw-24px)] rounded-2xl border border-cik-line bg-cik-surface p-2.5 text-cik-text shadow-2xl outline-none ring-0 focus:outline-none focus:ring-0"
           >
             <div className="flex items-center justify-between gap-2 border-b border-cik-line px-2 pb-2 pt-1">
-              <span className="text-xs font-extrabold">
-                {lang === 'tr' ? 'Bildirimler' : 'Notifications'}
-              </span>
+              <span className="text-xs font-extrabold">{chrome.notifications}</span>
               <button
                 type="button"
                 onClick={markAll}
                 className="text-[11px] font-bold text-cik-cta hover:underline focus:outline-none"
               >
-                {lang === 'tr' ? 'Tümünü okundu say' : 'Mark all read'}
+                {chrome.markAllRead}
               </button>
             </div>
 
@@ -183,7 +185,7 @@ export default function NotificationsBell({ lang }: { lang: Language }) {
               }}
               className="mt-1.5 flex w-full items-center justify-between rounded-xl border-t border-cik-line px-2.5 py-2.5 text-xs font-extrabold text-cik-cta hover:bg-cik-surface-2 focus:outline-none"
             >
-              <span>{lang === 'tr' ? 'Tümünü gör / Daha fazla →' : 'See all / More →'}</span>
+              <span>{`${chrome.seeAll} →`}</span>
               <ChevronRight size={14} strokeWidth={2.5} aria-hidden="true" />
             </button>
           </div>
@@ -193,6 +195,7 @@ export default function NotificationsBell({ lang }: { lang: Language }) {
       <NotificationsSheet
         open={sheetOpen}
         lang={lang}
+        uiLang={activeUiLang}
         notes={notes}
         allRead={allRead}
         onClose={() => setSheetOpen(false)}

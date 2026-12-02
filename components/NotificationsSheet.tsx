@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { Award, Bell, BookOpen, Flame, Sparkles, Swords, Target, Trophy } from 'lucide-react';
 import type { Language } from '@/i18n/translations';
+import { getUiChromeCopy } from '@/lib/uiChromeCopy';
+import type { EnabledLanguageCode } from '@/lib/languages';
 import EmptyState from '@/components/cikartma/EmptyState';
 import Sheet from '@/components/cikartma/Sheet';
 import type { HomeNote } from '@/components/NotificationsBell';
@@ -37,6 +39,7 @@ export function NotificationBadgeIcon({
 interface NotificationsSheetProps {
   open: boolean;
   lang: Language;
+  uiLang?: EnabledLanguageCode;
   notes: HomeNote[];
   allRead: boolean;
   onClose: () => void;
@@ -46,12 +49,14 @@ interface NotificationsSheetProps {
 export default function NotificationsSheet({
   open,
   lang,
+  uiLang,
   notes,
   allRead,
   onClose,
   onMarkAll,
 }: NotificationsSheetProps) {
-  const title = lang === 'tr' ? 'Bildirimler' : 'Notifications';
+  const chrome = getUiChromeCopy(uiLang ?? lang);
+  const title = chrome.notifications;
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default');
 
   useEffect(() => {
@@ -95,7 +100,7 @@ export default function NotificationsSheet({
           onClick={onMarkAll}
           className="cik-footnote inline-flex h-11 items-center text-cik-cta"
         >
-          {lang === 'tr' ? 'Tümünü okundu say' : 'Mark all read'}
+          {chrome.markAllRead}
         </button>
         {notes.length === 0 ? (
           <EmptyState
