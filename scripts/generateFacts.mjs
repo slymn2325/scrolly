@@ -127,10 +127,44 @@ const MAX_RUN_DURATION_MS = 75_000;
 const SOURCE_VERIFY_TIMEOUT_MS = 5000;
 
 const CUSTOM_AI_MODELS_ENDPOINT = String(process.env.AI_MODELS_ENDPOINT || '').trim();
+const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
 const DEFAULT_AI_MODEL_NAME =
-  String(process.env.AI_MODEL_NAME || 'gemini-2.5-flash').trim() || 'gemini-2.5-flash';
-const GEMINI_FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'];
+  String(process.env.GEMINI_MODEL || process.env.AI_MODEL_NAME || DEFAULT_GEMINI_MODEL).trim() ||
+  DEFAULT_GEMINI_MODEL;
+const GEMINI_FALLBACK_MODELS = [
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-lite',
+];
 const GEMINI_FETCH_TIMEOUT_MS = 35_000;
+
+function getGeminiModelCandidates() {
+  const rawCandidates = [
+    process.env.GEMINI_MODEL,
+    process.env.AI_MODEL_NAME,
+    ...GEMINI_FALLBACK_MODELS,
+  ];
+  const seen = new Set();
+  const out = [];
+  for (const raw of rawCandidates) {
+    const clean = String(raw || '').trim();
+    if (!clean) continue;
+    if (/^gemini-2\.0-flash/i.test(clean)) continue;
+    if (/hydrogen|carbon|composer|cursor/i.test(clean) && !/^gemini-\d/i.test(clean)) continue;
+    if (!seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out.length > 0 ? out : [...GEMINI_FALLBACK_MODELS];
+}
+
+function isGeminiModelNotFound(status, rawBody = '') {
+  if (status === 404) return true;
+  return /NOT_FOUND|model.+not\s+found|models\/[^\s]+ is not found|deprecated/i.test(
+    String(rawBody || '')
+  );
+}
 
 const MAX_GIF_REQUESTS_PER_HOUR = 90;
 const GIF_QUOTA_WINDOW_MS = 60 * 60 * 1000;
@@ -1980,12 +2014,7 @@ async function fetchGeneratedFactsFromModel(existingTitlesEn, topEngaged, batchO
 
   const { systemPrompt, userPrompt } = buildPrompts(existingTitlesEn, topEngaged, batchOptions);
   const customEndpoint = String(process.env.AI_MODELS_ENDPOINT || CUSTOM_AI_MODELS_ENDPOINT).trim();
-  const preferredModel = String(process.env.AI_MODEL_NAME || DEFAULT_AI_MODEL_NAME).trim() || DEFAULT_AI_MODEL_NAME;
-  const sanitizedPreferred =
-    /hydrogen|carbon|composer|cursor/i.test(preferredModel) && !/^gemini-\d/i.test(preferredModel)
-      ? DEFAULT_AI_MODEL_NAME
-      : preferredModel;
-  const modelCandidates = Array.from(new Set([sanitizedPreferred, ...GEMINI_FALLBACK_MODELS].filter(Boolean)));
+  const modelCandidates = getGeminiModelCandidates();
   const useSearch = Number(batchOptions.factsCount ?? 0) > 0;
 
   let lastError = 'unknown failure';
@@ -2012,6 +2041,10 @@ async function fetchGeneratedFactsFromModel(existingTitlesEn, topEngaged, batchO
             vocabulary: vocabArr,
             groundedUrls,
           };
+        }
+        if (isGeminiModelNotFound(res.status, res.rawText)) {
+          lastError = `model=${modelName} status=404_not_found`;
+          break;
         }
         lastError = `model=${modelName} status=${res.status}`;
       } catch (err) {
@@ -2536,6 +2569,7 @@ export {
   extractJsonCandidate,
   fetchGeneratedFactsFromModel,
   fetchGifCandidate,
+  getGeminiModelCandidates,
   getHourlyGifQuotaStatus,
   lockGifQuotaForWindow,
   main,

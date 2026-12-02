@@ -36,8 +36,33 @@ const ENABLED_LANGS = [
   { code: 'zh', nativeName: '中文', englishName: 'Simplified Chinese' },
 ];
 
+const GEMINI_FALLBACK_MODELS = [
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-lite',
+];
 const DEFAULT_AI_MODEL =
-  String(process.env.AI_MODEL_NAME || 'gemini-2.5-flash').trim() || 'gemini-2.5-flash';
+  String(process.env.GEMINI_MODEL || process.env.AI_MODEL_NAME || 'gemini-3.6-flash').trim() ||
+  'gemini-3.6-flash';
+
+function getGeminiModelCandidates() {
+  const candidates = [
+    process.env.GEMINI_MODEL,
+    process.env.AI_MODEL_NAME,
+    ...GEMINI_FALLBACK_MODELS,
+  ];
+  const seen = new Set();
+  const out = [];
+  for (const raw of candidates) {
+    const clean = String(raw || '').trim();
+    if (!clean || /^gemini-2\.0-flash/i.test(clean)) continue;
+    if (!seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out.length > 0 ? out : [...GEMINI_FALLBACK_MODELS];
+}
 
 function resolveSslConfig(connectionString) {
   if (process.env.DATABASE_CA_CERT) {
@@ -105,7 +130,8 @@ async function translateMissingWithGemini({ langMeta, missingEntries }) {
   )}`;
 
   const customEndpoint = String(process.env.AI_MODELS_ENDPOINT || '').trim();
-  let responseText;
+  const modelCandidates = getGeminiModelCandidates();
+  let responseText = '';
 
   if (customEndpoint) {
     const res = await fetch(customEndpoint, {
@@ -132,34 +158,46 @@ async function translateMissingWithGemini({ langMeta, missingEntries }) {
     const payload = await res.json();
     responseText = payload?.choices?.[0]?.message?.content || '';
   } else {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      DEFAULT_AI_MODEL
-    )}:generateContent?key=${encodeURIComponent(token)}`;
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      signal: AbortSignal.timeout(60_000),
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json',
+    let lastError = 'Gemini request failed';
+    for (const modelName of modelCandidates) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        modelName
+      )}:generateContent?key=${encodeURIComponent(token)}`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
         },
-      }),
-    });
-    if (!res.ok) {
-      throw new Error(`Gemini HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+        signal: AbortSignal.timeout(60_000),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+      if (res.ok) {
+        const payload = await res.json();
+        const parts = payload?.candidates?.[0]?.content?.parts || [];
+        responseText = parts
+          .filter((p) => !p.thought && typeof p.text === 'string')
+          .map((p) => p.text)
+          .join('\n');
+        break;
+      }
+      const errBody = await res.text().catch(() => '');
+      lastError = `Gemini HTTP ${res.status} (${modelName}): ${errBody.slice(0, 200)}`;
+      if (res.status === 404 || /NOT_FOUND|not\s+found/i.test(errBody)) {
+        continue;
+      }
+      throw new Error(lastError);
     }
-    const payload = await res.json();
-    const parts = payload?.candidates?.[0]?.content?.parts || [];
-    responseText = parts
-      .filter((p) => !p.thought && typeof p.text === 'string')
-      .map((p) => p.text)
-      .join('\n');
+    if (!responseText) {
+      throw new Error(lastError);
+    }
   }
 
   const parsed = extractJsonObject(responseText);

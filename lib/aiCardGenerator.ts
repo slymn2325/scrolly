@@ -94,8 +94,51 @@ const BANNED_CLICHE_PATTERNS: readonly RegExp[] = [
   /köpekbalık(?:ları|lar)?.{0,35}ağaçlardan.{0,25}yaşlı/i,
 ];
 
-const DEFAULT_AI_MODEL = 'gemini-2.5-flash';
-const GEMINI_FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'] as const;
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
+export const GEMINI_FALLBACK_MODELS = [
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-lite',
+] as const;
+
+export function getDefaultGeminiModel(): string {
+  const raw = String(process.env.GEMINI_MODEL || process.env.AI_MODEL_NAME || '').trim();
+  if (
+    raw &&
+    !/^gemini-2\.0-flash/i.test(raw) &&
+    !(/hydrogen|carbon|composer|cursor/i.test(raw) && !/^gemini-\d/i.test(raw))
+  ) {
+    return raw;
+  }
+  return DEFAULT_GEMINI_MODEL;
+}
+
+export function getGeminiModelCandidates(): string[] {
+  const rawCandidates = [
+    process.env.GEMINI_MODEL,
+    process.env.AI_MODEL_NAME,
+    ...GEMINI_FALLBACK_MODELS,
+  ];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of rawCandidates) {
+    const clean = String(raw || '').trim();
+    if (!clean) continue;
+    if (/^gemini-2\.0-flash/i.test(clean)) continue;
+    if (/hydrogen|carbon|composer|cursor/i.test(clean) && !/^gemini-\d/i.test(clean)) continue;
+    if (!seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out.length > 0 ? out : [...GEMINI_FALLBACK_MODELS];
+}
+
+export function isGeminiModelNotFound(status: number, rawBody?: string): boolean {
+  if (status === 404) return true;
+  const body = String(rawBody || '');
+  return /NOT_FOUND|model.+not\s+found|models\/[^\s]+ is not found|deprecated/i.test(body);
+}
 const SOURCE_FETCH_TIMEOUT_MS = 6000;
 const SOURCE_FETCH_MAX_TEXT_BYTES = 16 * 1024;
 const SOURCE_HTML_MAX_DOWNLOAD_BYTES = 256 * 1024;
@@ -691,15 +734,8 @@ async function callStructuredLlm(params: {
   }
 
   const customEndpoint = String(process.env.AI_MODELS_ENDPOINT || '').trim();
-  const rawPreferred = String(process.env.AI_MODEL_NAME || DEFAULT_AI_MODEL).trim() || DEFAULT_AI_MODEL;
-  const preferredModel =
-    /hydrogen|carbon|composer|cursor/i.test(rawPreferred) && !/^gemini-\d/i.test(rawPreferred)
-      ? DEFAULT_AI_MODEL
-      : rawPreferred;
-
-  const modelCandidates = Array.from(
-    new Set([preferredModel, ...GEMINI_FALLBACK_MODELS].filter(Boolean))
-  );
+  const modelCandidates = getGeminiModelCandidates();
+  const defaultModel = getDefaultGeminiModel();
 
   let lastError = 'generation_failed';
 
@@ -733,7 +769,12 @@ async function callStructuredLlm(params: {
           if (response.ok && payload) {
             return { ok: true, model: modelName, payload, groundedUrls: [] };
           }
-          lastError = `http_${response.status}`;
+          lastError = isGeminiModelNotFound(response.status, rawText)
+            ? 'http_404_model_not_found'
+            : `http_${response.status}`;
+          if (isGeminiModelNotFound(response.status, rawText)) {
+            break;
+          }
         } else {
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
           const sendGemini = async (withSearch: boolean, withJsonMime: boolean) => {
@@ -770,6 +811,11 @@ async function callStructuredLlm(params: {
             Boolean(params.useSearchGrounding),
             !params.useSearchGrounding
           );
+
+          if (isGeminiModelNotFound(res.status, rawText)) {
+            lastError = 'http_404_model_not_found';
+            break;
+          }
 
           if (!res.ok && params.useSearchGrounding && /google_search|tools|Tool/i.test(rawText)) {
             ({ res, rawText } = await sendGemini(false, true));
@@ -813,7 +859,12 @@ async function callStructuredLlm(params: {
           if (res.ok && payload) {
             return { ok: true, model: modelName, payload, groundedUrls };
           }
-          lastError = `http_${res.status}`;
+          lastError = isGeminiModelNotFound(res.status, rawText)
+            ? 'http_404_model_not_found'
+            : `http_${res.status}`;
+          if (isGeminiModelNotFound(res.status, rawText)) {
+            break;
+          }
         }
       } catch (err) {
         lastError = redactSecrets(err instanceof Error ? err.message : String(err));
@@ -825,7 +876,7 @@ async function callStructuredLlm(params: {
     }
   }
 
-  return { ok: false, model: modelCandidates[0] || DEFAULT_AI_MODEL, payload: null, groundedUrls: [], error: lastError };
+  return { ok: false, model: modelCandidates[0] || defaultModel, payload: null, groundedUrls: [], error: lastError };
 }
 
 function normalizeSlug(rawSlug: unknown, fallbackTitle: string): string {

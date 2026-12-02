@@ -1,4 +1,5 @@
 import dns from 'node:dns/promises';
+import { getDefaultGeminiModel, getGeminiModelCandidates } from '@/lib/aiCardGenerator';
 import { sanitizeVisualQuery, searchStudioGifs } from '@/lib/gifService';
 import { isBlockedMediaHost } from '@/lib/mediaProxyPolicy';
 import { extractPlainTextFromHtml } from '@/lib/htmlText';
@@ -256,7 +257,7 @@ async function callConfiguredLlm(params: {
     .join('\n\n');
 
   const customEndpoint = String(process.env.AI_MODELS_ENDPOINT || '').trim();
-  const preferredModel = String(process.env.AI_MODEL_NAME || '').trim();
+  const preferredModel = getDefaultGeminiModel();
 
   if (customEndpoint) {
     try {
@@ -269,7 +270,7 @@ async function callConfiguredLlm(params: {
         },
         signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
         body: JSON.stringify({
-          model: preferredModel || 'gemini-2.5-flash',
+          model: preferredModel,
           response_format: { type: 'json_object' },
           temperature: 0.4,
           max_tokens: 4096,
@@ -304,9 +305,7 @@ async function callConfiguredLlm(params: {
     }
   }
 
-  const candidateModels = [preferredModel, 'gemini-2.5-flash', 'gemini-2.0-flash'].filter(
-    (m, i, arr) => Boolean(m) && arr.indexOf(m) === i
-  );
+  const candidateModels = getGeminiModelCandidates();
 
   for (const modelName of candidateModels) {
     try {

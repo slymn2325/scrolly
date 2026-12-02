@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getGeminiModelCandidates } from '@/lib/aiCardGenerator';
 import {
   getFactBySlugServer,
   getFactTranslationsServer,
@@ -23,7 +24,6 @@ const NO_STORE_HEADERS = {
 };
 
 const LLM_TIMEOUT_MS = 20_000;
-const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-2.5-pro'] as const;
 
 type TranslatedFactPayload = Partial<LocalizedContent>;
 
@@ -245,10 +245,7 @@ async function translateFactViaGemini(
   )}`;
 
   const customEndpoint = String(process.env.AI_MODELS_ENDPOINT || '').trim();
-  const preferredModel = String(process.env.AI_MODEL_NAME || '').trim();
-  const modelCandidates = Array.from(
-    new Set([preferredModel, ...FALLBACK_MODELS].filter(Boolean))
-  );
+  const modelCandidates = getGeminiModelCandidates();
 
   for (const modelName of modelCandidates) {
     try {

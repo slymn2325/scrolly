@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
   fetchGeneratedFactsFromModel,
+  getGeminiModelCandidates,
   matchMedia3LayerMjs,
   validateVocabularyCard,
 } from './generateFacts.mjs';
@@ -158,7 +159,7 @@ async function main() {
   }
 
   console.log(
-    `[seed:vocab] Configured ${pairs.length} pairs (target=${args.targetPerPair}/pair, delayMs=${args.delayMs}, dryRun=${args.dryRun})`
+    `[seed:vocab] Configured ${pairs.length} pairs (target=${args.targetPerPair}/pair, delayMs=${args.delayMs}, dryRun=${args.dryRun}, models=${getGeminiModelCandidates().join(' -> ')})`
   );
 
   if (args.dryRun) {
