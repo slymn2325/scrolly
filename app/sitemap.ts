@@ -57,12 +57,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       alternates: { languages: homeLanguages },
     },
     {
-      url: `${CANONICAL_ORIGIN}/daily`,
-      lastModified: homeLastModified,
-      changeFrequency: 'daily',
-      priority: 0.9,
-    },
-    {
       url: `${CANONICAL_ORIGIN}/studio`,
       lastModified: STATIC_COPY_UPDATED,
       changeFrequency: 'weekly',
@@ -129,12 +123,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  const learnRoutes: MetadataRoute.Sitemap = learnEntries.map((entry) => ({
-    url: `${CANONICAL_ORIGIN}/learn/${encodeURIComponent(entry.pair)}/${encodeURIComponent(entry.wordSlug)}`,
-    lastModified: STATIC_COPY_UPDATED,
-    changeFrequency: 'weekly',
-    priority: entry.isShowcase ? 0.8 : 0.6,
-  }));
+  const learnRoutes: MetadataRoute.Sitemap = learnEntries.map((entry) => {
+    const url = `${CANONICAL_ORIGIN}/learn/${encodeURIComponent(entry.pair)}/${encodeURIComponent(entry.wordSlug)}`;
+    return {
+      url,
+      lastModified: STATIC_COPY_UPDATED,
+      changeFrequency: 'weekly',
+      priority: entry.isShowcase ? 0.8 : 0.6,
+      alternates: {
+        languages: {
+          [entry.nativeLang]: url,
+          'x-default': url,
+        },
+      },
+    };
+  });
 
   const categoryRoutes: MetadataRoute.Sitemap = CATEGORY_ROUTE_SLUGS.flatMap((slug) => {
     const categoryId = categoryRouteSlugToId(slug);

@@ -70,26 +70,34 @@ const BANNED_VISUAL_WORDS = new Set([
 ]);
 
 const PRIORITY_LANGUAGE_PAIRS: ReadonlyArray<readonly [EnabledLanguageCode, EnabledLanguageCode]> = [
+  // Turkish native -> all 11 active target languages
   ['tr', 'en'],
-  ['en', 'es'],
-  ['es', 'en'],
-  ['de', 'en'],
-  ['fr', 'en'],
-  ['tr', 'de'],
   ['tr', 'es'],
-  ['en', 'ja'],
-  ['en', 'ko'],
-  ['en', 'fr'],
+  ['tr', 'de'],
+  ['tr', 'fr'],
+  ['tr', 'it'],
+  ['tr', 'pt'],
+  ['tr', 'ja'],
+  ['tr', 'ko'],
+  ['tr', 'ar'],
+  ['tr', 'ru'],
+  ['tr', 'zh'],
+  // English native -> all 11 active target languages
+  ['en', 'es'],
   ['en', 'de'],
+  ['en', 'fr'],
   ['en', 'it'],
   ['en', 'pt'],
+  ['en', 'ja'],
+  ['en', 'ko'],
+  ['en', 'tr'],
   ['en', 'ar'],
   ['en', 'ru'],
   ['en', 'zh'],
-  ['tr', 'ja'],
-  ['tr', 'ko'],
-  ['tr', 'fr'],
-  ['tr', 'ar'],
+  // High-demand reverse pairs
+  ['es', 'en'],
+  ['de', 'en'],
+  ['fr', 'en'],
 ];
 
 export interface SchedulerBatchPlanItem {
@@ -821,13 +829,27 @@ export async function selectLeastPopulatedLanguagePairs(count: number): Promise<
   }
 
   const hourRotation = new Date().getUTCHours();
+  const priorityKeys = new Set(
+    PRIORITY_LANGUAGE_PAIRS.map(([n, t]) => `${n}->${t}`)
+  );
   const ranked = catalog.map((pair, idx) => ({
     ...pair,
     count: counts.get(`${pair.nativeLang}->${pair.targetLang}`) ?? 0,
+    isPriority: priorityKeys.has(`${pair.nativeLang}->${pair.targetLang}`),
     tieOrder: (idx + hourRotation) % catalog.length,
   }));
 
-  ranked.sort((a, b) => a.count - b.count || a.tieOrder - b.tieOrder);
+  ranked.sort((a, b) => {
+    const aEmpty = a.count === 0 ? 0 : 1;
+    const bEmpty = b.count === 0 ? 0 : 1;
+    if (aEmpty !== bEmpty) return aEmpty - bEmpty;
+    if (a.count === 0 && b.count === 0 && a.isPriority !== b.isPriority) {
+      return a.isPriority ? -1 : 1;
+    }
+    if (a.count !== b.count) return a.count - b.count;
+    if (a.isPriority !== b.isPriority) return a.isPriority ? -1 : 1;
+    return a.tieOrder - b.tieOrder;
+  });
 
   const cefrCycle = ['B1', 'B2', 'A2', 'C1'];
   return ranked.slice(0, safeCount).map((entry, idx) => ({

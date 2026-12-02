@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import { CATEGORIES, VOCABULARY_META } from '@/i18n/translations';
 import { THEMATIC_COLLECTIONS } from '@/lib/collections';
 import { getAllFactsServer } from '@/lib/db';
-import { CANONICAL_ORIGIN } from '@/lib/factMultilingual';
+import { CANONICAL_ORIGIN, buildDirectAnswerSummary } from '@/lib/factMultilingual';
 import { indexableFactSlug } from '@/lib/indexableFacts';
 import { ALL_LANGUAGES, ENABLED_LANGUAGES } from '@/lib/languages';
 import { CURATED_LEARN_SHOWCASE_CARDS } from '@/lib/learnPages';
+import type { FactCard } from '@/types/fact';
 import { categoryIdToRouteSlug, factHasLocale } from '@/utils/factsData';
 
 export const revalidate = 3600;
@@ -13,14 +14,15 @@ export const revalidate = 3600;
 export async function GET() {
   const allFacts = await getAllFactsServer();
   const seenSlugs = new Set<string>();
-  let verifiedTrCount = 0;
+  const verifiedFacts: Array<{ fact: FactCard; slug: string }> = [];
 
   for (const fact of allFacts) {
     const slug = indexableFactSlug(fact);
     if (!slug || !factHasLocale(fact, 'tr') || seenSlugs.has(slug)) continue;
     seenSlugs.add(slug);
-    verifiedTrCount += 1;
+    verifiedFacts.push({ fact, slug });
   }
+  const verifiedTrCount = verifiedFacts.length;
 
   const factCategories = CATEGORIES.filter((cat) => cat.id !== 'all');
   const wave2Languages = ALL_LANGUAGES.filter((l) => !l.enabled);
@@ -99,6 +101,17 @@ export async function GET() {
       ];
     }),
     `- [${VOCABULARY_META.label.en} / ${VOCABULARY_META.label.tr} (Language Lab 2.0)](${CANONICAL_ORIGIN}/?category=vocabulary): ${VOCABULARY_META.description.en}`,
+    '',
+    '## Top 30 Verified Fact Cards',
+    '',
+    ...verifiedFacts.slice(0, 30).map(({ fact, slug }) => {
+      const summary = buildDirectAnswerSummary(fact.en, 'en')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const sourceName =
+        fact.en.sourceName || fact.tr.sourceName || fact.sourceName || 'Verified Archive';
+      return `- **${fact.en.title} / ${fact.tr.title}** — ${summary} (Source: ${sourceName}) | EN: ${CANONICAL_ORIGIN}/en/fact/${slug} | TR: ${CANONICAL_ORIGIN}/fact/${slug}`;
+    }),
     '',
     '## Policies & Contact',
     '',

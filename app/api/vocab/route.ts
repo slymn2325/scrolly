@@ -29,7 +29,10 @@ const NO_STORE_HEADERS = {
 
 const VALID_CEFR_FILTERS = new Set(['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
 const PAIR_COOLDOWN_MS = 2 * 60_000;
-const BOUNDED_EMPTY_GEN_WAIT_MS = 7500;
+const EMPTY_PAIR_COOLDOWN_MS = 12_000;
+const BOUNDED_EMPTY_GEN_WAIT_MS = 9000;
+const FAST_FIRST_BATCH_SIZE = 2;
+const BACKGROUND_FILL_BATCH_SIZE = 3;
 const MICRO_BATCH_SIZE = 5;
 const RECENT_WORD_DEDUP_LIMIT = 150;
 
@@ -116,76 +119,78 @@ async function loadRecentWordsForPair(
 }
 
 async function enrichMediaAndPersistBatch(cards: VocabularyCard[]): Promise<VocabularyCard[]> {
+  const settled = await Promise.all(
+    cards.map(async (card) => {
+      try {
+        const media = await matchMedia3Layer({
+          word: card.word,
+          topic: card.word,
+          title: card.word,
+          summary: card.definitionEn,
+          category: 'vocabulary',
+          gifQuery: card.gifQuery || card.word,
+          emotionQuery: card.visualIntentQueries?.emotionQuery,
+          actionQuery: card.visualIntentQueries?.actionQuery,
+          cinematicQuery: card.visualIntentQueries?.cinematicQuery,
+        });
+        return { card, media };
+      } catch {
+        return { card, media: null };
+      }
+    })
+  );
+
   const batchUsedUrls = new Set<string>();
   const batchUsedIds = new Set<string>();
-  const enriched: VocabularyCard[] = [];
+  const enriched: VocabularyCard[] = settled.map(({ card, media }) => {
+    if (!media) return card;
+    const alternatives = toMediaAlternativeArray(media.alternatives);
+    const queriesRecord: Record<string, string> = {
+      emotionQuery: media.queries.emotionQuery,
+      actionQuery: media.queries.actionQuery,
+      cinematicQuery: media.queries.cinematicQuery,
+    };
 
-  for (const card of cards) {
-    let nextCard: VocabularyCard = card;
-    try {
-      const media = await matchMedia3Layer({
-        word: card.word,
-        topic: card.word,
-        title: card.word,
-        summary: card.definitionEn,
-        category: 'vocabulary',
-        gifQuery: card.gifQuery || card.word,
-        emotionQuery: card.visualIntentQueries?.emotionQuery,
-        actionQuery: card.visualIntentQueries?.actionQuery,
-        cinematicQuery: card.visualIntentQueries?.cinematicQuery,
-        excludeUrls: Array.from(batchUsedUrls),
-        excludeIds: Array.from(batchUsedIds),
-      });
+    const candidatePool = [media.primary, ...media.alternatives].filter(Boolean);
+    const chosen =
+      candidatePool.find(
+        (m) =>
+          m?.url?.startsWith('https://') &&
+          !batchUsedUrls.has(m.url) &&
+          (!m.id || !batchUsedIds.has(m.id))
+      ) ?? media.primary;
 
-      const primary = media.primary;
-      const alternatives = toMediaAlternativeArray(media.alternatives);
-      const queriesRecord: Record<string, string> = {
-        emotionQuery: media.queries.emotionQuery,
-        actionQuery: media.queries.actionQuery,
-        cinematicQuery: media.queries.cinematicQuery,
+    if (chosen?.url && chosen.url.startsWith('https://')) {
+      batchUsedUrls.add(chosen.url);
+      if (chosen.id) batchUsedIds.add(chosen.id);
+      if (chosen.mp4Url) batchUsedUrls.add(chosen.mp4Url);
+      if (chosen.posterUrl) batchUsedUrls.add(chosen.posterUrl);
+      const mp4Url =
+        chosen.mp4Url ||
+        (chosen.type === 'video' || /\.mp4(?:$|[?#])/i.test(chosen.url)
+          ? chosen.url
+          : undefined);
+      return {
+        ...card,
+        gifUrl: chosen.url,
+        mediaType: chosen.type,
+        mediaSource: chosen.provider,
+        mediaProvider: chosen.provider,
+        ...(chosen.credit ? { mediaCredit: chosen.credit } : {}),
+        ...(chosen.posterUrl
+          ? { posterUrl: chosen.posterUrl, mediaPosterUrl: chosen.posterUrl }
+          : {}),
+        ...(mp4Url ? { mediaMp4Url: mp4Url } : {}),
+        ...(chosen.aspectRatio ? { mediaAspectRatio: chosen.aspectRatio } : {}),
+        ...(alternatives.length > 0 ? { mediaAlternatives: alternatives } : {}),
+        visualIntentQueries: queriesRecord,
       };
-
-      if (primary?.url && primary.url.startsWith('https://')) {
-        batchUsedUrls.add(primary.url);
-        if (primary.id) batchUsedIds.add(primary.id);
-        if (primary.mp4Url) batchUsedUrls.add(primary.mp4Url);
-        if (primary.posterUrl) batchUsedUrls.add(primary.posterUrl);
-        for (const alt of alternatives) {
-          if (alt.url) batchUsedUrls.add(alt.url);
-        }
-
-        const mp4Url =
-          primary.mp4Url ||
-          (primary.type === 'video' || /\.mp4(?:$|[?#])/i.test(primary.url)
-            ? primary.url
-            : undefined);
-
-        nextCard = {
-          ...card,
-          gifUrl: primary.url,
-          mediaType: primary.type,
-          mediaSource: primary.provider,
-          mediaProvider: primary.provider,
-          ...(primary.credit ? { mediaCredit: primary.credit } : {}),
-          ...(primary.posterUrl
-            ? { posterUrl: primary.posterUrl, mediaPosterUrl: primary.posterUrl }
-            : {}),
-          ...(mp4Url ? { mediaMp4Url: mp4Url } : {}),
-          ...(primary.aspectRatio ? { mediaAspectRatio: primary.aspectRatio } : {}),
-          ...(alternatives.length > 0 ? { mediaAlternatives: alternatives } : {}),
-          visualIntentQueries: queriesRecord,
-        };
-      } else {
-        nextCard = {
-          ...card,
-          visualIntentQueries: queriesRecord,
-        };
-      }
-    } catch {
-      // Best-effort media enrichment; card still persists cleanly without media
     }
-    enriched.push(nextCard);
-  }
+    return {
+      ...card,
+      visualIntentQueries: queriesRecord,
+    };
+  });
 
   if (hasDatabaseUrl() && enriched.length > 0) {
     try {
@@ -372,6 +377,8 @@ export async function GET(request: Request) {
       const lastGenAt = cooldownMap.get(pairKey) ?? 0;
       const inFlightMap = getPairInFlightMap();
       const existingInFlight = inFlightMap.get(pairKey);
+      const effectiveCooldownMs =
+        mergedCards.length === 0 ? EMPTY_PAIR_COOLDOWN_MS : PAIR_COOLDOWN_MS;
 
       if (existingInFlight) {
         generating = true;
@@ -385,11 +392,12 @@ export async function GET(request: Request) {
             generating = false;
           }
         }
-      } else if (Date.now() - lastGenAt >= PAIR_COOLDOWN_MS) {
-        const genRl = checkRateLimit(`vocab_gen:${ip}`, 5, 10 * 60_000);
+      } else if (Date.now() - lastGenAt >= effectiveCooldownMs) {
+        const genRl = checkRateLimit(`vocab_gen:${ip}`, 8, 10 * 60_000);
         if (genRl.allowed) {
           cooldownMap.set(pairKey, Date.now());
           generating = true;
+          const isColdEmptyPair = mergedCards.length === 0;
           const recentDbWords = await loadRecentWordsForPair(targetLang, nativeLang);
           const existingWords = Array.from(
             new Set([
@@ -398,17 +406,42 @@ export async function GET(request: Request) {
             ])
           ).slice(0, RECENT_WORD_DEDUP_LIMIT);
 
+          const initialCount = isColdEmptyPair ? FAST_FIRST_BATCH_SIZE : MICRO_BATCH_SIZE;
           const task = generateUnifiedCards({
             cardType: 'language',
             nativeLang,
             targetLang,
             cefrLevel: cefr === 'ALL' ? 'B1' : cefr,
-            count: MICRO_BATCH_SIZE,
+            count: initialCount,
             existingWords,
           })
             .then((result) => {
               const mapped = result.languageCards.map(mapGeneratedLanguageToVocabCard);
               return mapped.length > 0 ? enrichMediaAndPersistBatch(mapped) : [];
+            })
+            .then((persisted) => {
+              if (isColdEmptyPair && persisted.length > 0) {
+                const fillExclude = Array.from(
+                  new Set([
+                    ...existingWords,
+                    ...persisted.map((c) => c.word.trim()).filter(Boolean),
+                  ])
+                ).slice(0, RECENT_WORD_DEDUP_LIMIT);
+                void generateUnifiedCards({
+                  cardType: 'language',
+                  nativeLang,
+                  targetLang,
+                  cefrLevel: cefr === 'ALL' ? 'B1' : cefr,
+                  count: BACKGROUND_FILL_BATCH_SIZE,
+                  existingWords: fillExclude,
+                })
+                  .then((bgResult) => {
+                    const bgMapped = bgResult.languageCards.map(mapGeneratedLanguageToVocabCard);
+                    return bgMapped.length > 0 ? enrichMediaAndPersistBatch(bgMapped) : [];
+                  })
+                  .catch(() => []);
+              }
+              return persisted;
             })
             .catch(() => [] as VocabularyCard[])
             .finally(() => {
@@ -416,7 +449,7 @@ export async function GET(request: Request) {
             });
           inFlightMap.set(pairKey, task);
 
-          if (mergedCards.length === 0) {
+          if (isColdEmptyPair) {
             const generated = await Promise.race([
               task,
               sleep(BOUNDED_EMPTY_GEN_WAIT_MS).then(() => [] as VocabularyCard[]),

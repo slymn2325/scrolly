@@ -140,6 +140,7 @@ export default async function MultilingualCategoryArchiveView({
   const dir = getLanguageMeta(lang)?.dir ?? 'ltr';
   const prevUrl = page > 1 ? buildCategoryPathForLang(canonicalSlug, lang, page - 1) : null;
   const nextUrl = page < pageCount ? buildCategoryPathForLang(canonicalSlug, lang, page + 1) : null;
+  const schemaListFacts = page === 1 ? categoryFacts.slice(0, 20) : pageFacts;
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -164,8 +165,8 @@ export default async function MultilingualCategoryArchiveView({
         '@type': 'ItemList',
         '@id': `${canonicalUrl}#itemlist`,
         name: `${label} (${categoryFacts.length})`,
-        numberOfItems: pageFacts.length,
-        itemListElement: pageFacts.map((fact, idx) => {
+        numberOfItems: schemaListFacts.length,
+        itemListElement: schemaListFacts.map((fact, idx) => {
           const primarySlug = getFactPrimarySlug(fact);
           const factTranslated = hasFactTranslatedContent(fact, lang);
           const resolved = resolveFactLocalizedContent(fact, lang, primarySlug);

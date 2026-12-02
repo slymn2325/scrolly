@@ -68,8 +68,16 @@ const ROOT_SCHEMA_JSON_LD = {
       alternateName: 'scrolly.live',
       url: 'https://scrolly.live',
       description:
-        'Scrolly (https://scrolly.live) is a free bilingual (English & Turkish) reels-style micro-learning platform featuring verified science fact cards, Quick Guess challenges, Word Lab (B1–C2 vocabulary), quizzes, and Scrolla 1v1 duels.',
-      inLanguage: ['en', 'tr'],
+        'Scrolly (https://scrolly.live) is a free 12-language reels-style micro-learning platform featuring verified science fact cards, Quick Guess challenges, Language Lab 2.0, quizzes, and Scrolla 1v1 duels.',
+      inLanguage: ['tr', 'en', 'es', 'de', 'fr', 'it', 'pt', 'ja', 'ko', 'ar', 'ru', 'zh'],
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: {
+          '@type': 'EntryPoint',
+          urlTemplate: 'https://scrolly.live/?q={search_term_string}',
+        },
+        'query-input': 'required name=search_term_string',
+      },
       publisher: {
         '@id': 'https://scrolly.live/#organization',
       },
@@ -80,6 +88,8 @@ const ROOT_SCHEMA_JSON_LD = {
       name: 'Scrolly',
       url: 'https://scrolly.live',
       email: 'contact@scrolly.live',
+      publishingPrinciples: 'https://scrolly.live/about',
+      sameAs: ['https://scrolly.live/about', 'https://scrolly.live/llms.txt'],
       logo: {
         '@type': 'ImageObject',
         url: 'https://scrolly.live/icon-512.png?v=20261119',
@@ -101,7 +111,7 @@ const ROOT_SCHEMA_JSON_LD = {
       applicationCategory: 'EducationalApplication',
       operatingSystem: 'Any',
       browserRequirements: 'Requires JavaScript, HTML5',
-      inLanguage: ['en', 'tr'],
+      inLanguage: ['tr', 'en', 'es', 'de', 'fr', 'it', 'pt', 'ja', 'ko', 'ar', 'ru', 'zh'],
       isAccessibleForFree: true,
       offers: {
         '@type': 'Offer',

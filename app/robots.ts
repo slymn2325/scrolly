@@ -2,26 +2,42 @@ import type { MetadataRoute } from 'next';
 
 const AI_AND_SEARCH_BOTS = [
   'Googlebot',
-  'Applebot',
+  'Bingbot',
   'OAI-SearchBot',
   'ChatGPT-User',
+  'GPTBot',
   'PerplexityBot',
   'ClaudeBot',
-  'Bingbot',
+  'Applebot',
 ] as const;
+
+const PUBLIC_ALLOW_PATHS = [
+  '/',
+  '/fact/',
+  '/category/',
+  '/collections/',
+  '/learn/',
+  '/llms.txt',
+  '/llms-full.txt',
+  '/api/public/',
+  '/api/og/',
+  '/api/indexnow-key',
+];
+
+const PRIVATE_DISALLOW_PATHS = ['/api/auth/', '/api/profile/', '/studio/edit/', '/api/'];
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       ...AI_AND_SEARCH_BOTS.map((userAgent) => ({
         userAgent,
-        allow: ['/', '/api/indexnow-key', '/api/public/', '/api/og/'],
-        disallow: '/api/',
+        allow: PUBLIC_ALLOW_PATHS,
+        disallow: PRIVATE_DISALLOW_PATHS,
       })),
       {
         userAgent: '*',
-        allow: ['/', '/api/indexnow-key', '/api/public/', '/api/og/'],
-        disallow: '/api/',
+        allow: PUBLIC_ALLOW_PATHS,
+        disallow: PRIVATE_DISALLOW_PATHS,
       },
     ],
     sitemap: [

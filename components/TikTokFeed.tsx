@@ -55,6 +55,30 @@ import {
   type WithSrsMeta,
 } from '@/utils/srsQueue';
 
+const TR_LANGUAGE_NAMES: Record<EnabledLanguageCode, string> = {
+  tr: 'Türkçe',
+  en: 'İngilizce',
+  es: 'İspanyolca',
+  de: 'Almanca',
+  fr: 'Fransızca',
+  it: 'İtalyanca',
+  pt: 'Portekizce',
+  ja: 'Japonca',
+  ko: 'Korece',
+  ar: 'Arapça',
+  ru: 'Rusça',
+  zh: 'Çince',
+};
+
+function getFriendlyTargetLanguageLabel(
+  code: EnabledLanguageCode,
+  uiLang: EnabledLanguageCode
+): string {
+  if (uiLang === 'tr') return TR_LANGUAGE_NAMES[code] ?? code.toUpperCase();
+  const meta = getLanguageMeta(code);
+  return meta?.englishName ?? code.toUpperCase();
+}
+
 export type VocabLevelFilter = 'all' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
 const VOCAB_LEVEL_OPTIONS: ReadonlyArray<{ id: VocabLevelFilter; labelTr: string; labelEn: string }> = [
@@ -137,6 +161,7 @@ interface TikTokFeedProps {
   totalCardsViewed?: number;
   cookieBannerVisible?: boolean;
   isExploreVisible?: boolean;
+  isOverlayOpen?: boolean;
   suppressUrlSync?: boolean;
   initialSlideIndex?: number;
   onSelectCategory: (cat: CategoryFilter) => void;
@@ -200,6 +225,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     totalCardsViewed = 0,
     cookieBannerVisible = false,
     isExploreVisible = true,
+    isOverlayOpen = false,
     suppressUrlSync = false,
     initialSlideIndex = 0,
     onSelectCategory,
@@ -302,6 +328,9 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   const categoryBtnRef = useRef<HTMLButtonElement>(null);
   const [chromeBlocked, setChromeBlocked] = useState<boolean>(false);
   const [hudTraveling, setHudTraveling] = useState(false);
+  const overlayLocked = Boolean(isOverlayOpen || isCategoryDrawerOpen || chromeBlocked);
+  const overlayLockedRef = useRef<boolean>(overlayLocked);
+  overlayLockedRef.current = overlayLocked;
   const effectiveUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
   const uiDir = getLanguageMeta(effectiveUiLang)?.dir ?? 'ltr';
   const activeCategoryMeta = getCategoryMeta(activeCategory);
@@ -839,15 +868,23 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     }
   }, [activeIndex, slides, isExploreVisible]);
 
-  // One key gesture = one card (arrows / J / K / PageUp / PageDown). Space flips or opens card details.
+const isBlockingOverlayDomOpen = (): boolean =>
+  typeof document !== 'undefined' &&
+  Boolean(
+    document.querySelector(
+      '[aria-modal="true"], [data-testid="desktop-category-drawer"], [data-testid="category-drawer"], [role="menu"]'
+    )
+  );
+
+// One key gesture = one card (arrows / J / K / PageUp / PageDown). Space flips or opens card details.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isExploreVisibleRef.current) return;
+      if (overlayLockedRef.current || isBlockingOverlayDomOpen()) return;
       const target = e.target as HTMLElement | null;
       if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) {
         return;
       }
-      if (typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]')) return;
 
       const key = e.key.toLowerCase();
       const isVerticalArrow = key === 'arrowdown' || key === 'arrowup';
@@ -893,7 +930,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
 
     const handleFeedStep = (event: Event) => {
       if (!isExploreVisibleRef.current) return;
-      if (typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]')) return;
+      if (overlayLockedRef.current || isBlockingOverlayDomOpen()) return;
       const direction = (event as CustomEvent<{ direction?: number }>).detail?.direction;
       if (direction !== 1 && direction !== -1) return;
       stepOneCard(direction);
@@ -919,8 +956,21 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   useEffect(() => {
     const handleWheel = (e: WheelEvent) => {
       if (!isExploreVisibleRef.current) return;
-      if (typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]')) return;
       const targetEl = e.target as HTMLElement | null;
+      const insideOverlayContainer = Boolean(
+        targetEl?.closest(
+          '[role="menu"], [data-testid="desktop-category-drawer"], [data-testid="category-drawer"], [aria-modal="true"]'
+        )
+      );
+      if (insideOverlayContainer) {
+        return;
+      }
+      if (overlayLockedRef.current || isBlockingOverlayDomOpen()) {
+        if (targetEl?.closest('[data-testid="reels-desktop-shell"], [data-testid="tiktok-feed-container"]')) {
+          e.preventDefault();
+        }
+        return;
+      }
       if (!targetEl?.closest('[data-testid="reels-desktop-shell"], [data-testid="tiktok-feed-container"]')) {
         return;
       }
@@ -1023,11 +1073,15 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
         touchDrawerRef.current = null;
         return;
       }
-      if (typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]')) {
+      if (overlayLockedRef.current || isBlockingOverlayDomOpen()) {
         touchDrawerRef.current = null;
         return;
       }
       const targetEl = e.target as HTMLElement | null;
+      if (targetEl?.closest('[role="menu"], [data-testid="desktop-category-drawer"], [data-testid="category-drawer"]')) {
+        touchDrawerRef.current = null;
+        return;
+      }
       if (
         targetEl?.closest(
           'input, textarea, select, [contenteditable="true"], [data-testid="guess-slider-input"]'
@@ -1284,7 +1338,9 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
               data-testid="category-drawer"
               data-presentation="dropdown"
               data-scroll-contain="true"
-              className="scrollbar-thin pointer-events-auto absolute left-0 top-full z-50 mt-2 max-h-[68dvh] w-72 overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 shadow-e3 backdrop-blur-md outline-none ring-0 focus:outline-none focus:ring-0"
+              onWheel={(e) => e.stopPropagation()}
+              onTouchMove={(e) => e.stopPropagation()}
+              className="scrollbar-thin overscroll-contain pointer-events-auto absolute left-0 top-full z-50 mt-2 max-h-[68dvh] w-72 overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 shadow-e3 backdrop-blur-md outline-none ring-0 focus:outline-none focus:ring-0"
             >
               <div
                 role="tablist"
@@ -1517,51 +1573,69 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
           activeCategory === 'vocabulary' ? (
             <div
               data-testid="vocab-feed-empty-state"
-              className="flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center"
+              className="flex h-full w-full flex-col items-center justify-center px-6 text-center"
             >
-              <div className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-cik-line bg-cik-surface text-cik-cta shadow-e1">
-                <RefreshCw
-                  className={`h-5 w-5 ${vocabLoading ? 'animate-spin' : ''}`}
-                  aria-hidden="true"
-                />
-              </div>
-              <p className="max-w-xs text-sm font-bold text-cik-text">
-                {vocabLoading
-                  ? effectiveUiLang === 'tr'
-                    ? `${normalizedTargetLang.toUpperCase()} kelime kartları hazırlanıyor...`
-                    : `Preparing ${normalizedTargetLang.toUpperCase()} vocabulary cards...`
-                  : effectiveUiLang === 'tr'
-                    ? `${normalizedTargetLang.toUpperCase()} için henüz kelime kartı hazır değil.`
-                    : `No ${normalizedTargetLang.toUpperCase()} vocabulary cards are ready yet.`}
-              </p>
-              {!vocabLoading ? (
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {onRetryVocab ? (
+              {vocabLoading ? (
+                <div className="w-full max-w-xs space-y-4 rounded-cik-lg border border-cik-line bg-cik-surface/95 p-6 shadow-e2 backdrop-blur-md">
+                  <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-cik-line bg-cik-cta/10 text-cik-cta shadow-e1">
+                    <RefreshCw className="h-5 w-5 animate-spin" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-extrabold text-cik-text">
+                      {effectiveUiLang === 'tr'
+                        ? `${getFriendlyTargetLanguageLabel(normalizedTargetLang, 'tr')} kartların hazırlanıyor...`
+                        : `Preparing ${getFriendlyTargetLanguageLabel(normalizedTargetLang, effectiveUiLang)} cards...`}
+                    </p>
+                    <p className="text-xs font-medium text-cik-text-2">
+                      {effectiveUiLang === 'tr'
+                        ? 'Kelimeler birkaç saniye içinde otomatik yüklenecek.'
+                        : 'Cards will load automatically in a few seconds.'}
+                    </p>
+                  </div>
+                  <div className="space-y-2 pt-1" aria-hidden="true">
+                    <Skeleton className="mx-auto h-7 w-3/4 rounded-pill" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="mx-auto h-4 w-5/6" />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-3">
+                  <div className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-cik-line bg-cik-surface text-cik-cta shadow-e1">
+                    <RefreshCw className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <p className="max-w-xs text-sm font-bold text-cik-text">
+                    {effectiveUiLang === 'tr'
+                      ? `${getFriendlyTargetLanguageLabel(normalizedTargetLang, 'tr')} için kelime kartları henüz hazır değil.`
+                      : `${getFriendlyTargetLanguageLabel(normalizedTargetLang, effectiveUiLang)} vocabulary cards are not ready yet.`}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {onRetryVocab ? (
+                      <button
+                        type="button"
+                        onClick={onRetryVocab}
+                        className="cik-footnote inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-cik-cta px-4 font-bold text-cik-on-cta shadow-e1"
+                      >
+                        <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                        <span>{effectiveUiLang === 'tr' ? 'Tekrar Dene' : 'Try Again'}</span>
+                      </button>
+                    ) : null}
                     <button
                       type="button"
-                      onClick={onRetryVocab}
-                      className="cik-footnote inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-cik-cta px-4 font-bold text-cik-on-cta shadow-e1"
+                      onClick={() => {
+                        if (onOpenLanguageModal) {
+                          onOpenLanguageModal();
+                        } else if (typeof window !== 'undefined') {
+                          window.dispatchEvent(new CustomEvent('scrolly-open-language-picker'));
+                        }
+                      }}
+                      className="cik-footnote inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 font-bold text-cik-text shadow-e1 hover:bg-cik-surface-2"
                     >
-                      <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                      <span>{effectiveUiLang === 'tr' ? 'Tekrar Dene' : 'Try Again'}</span>
+                      <Globe className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                      <span>{effectiveUiLang === 'tr' ? 'Dil Ayarlarını Aç' : 'Language Settings'}</span>
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onOpenLanguageModal) {
-                        onOpenLanguageModal();
-                      } else if (typeof window !== 'undefined') {
-                        window.dispatchEvent(new CustomEvent('scrolly-open-language-picker'));
-                      }
-                    }}
-                    className="cik-footnote inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 font-bold text-cik-text shadow-e1 hover:bg-cik-surface-2"
-                  >
-                    <Globe className="h-4 w-4 text-cik-cta" aria-hidden="true" />
-                    <span>{effectiveUiLang === 'tr' ? 'Dil Ayarlarını Aç' : 'Language Settings'}</span>
-                  </button>
+                  </div>
                 </div>
-              ) : null}
+              )}
             </div>
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center">

@@ -166,15 +166,28 @@ export async function GET(
     }
   }
 
+  const canonicalFactUrl = buildFactCanonicalUrlForLang(primarySlug, 'tr');
+  const verifiedIso = fact.createdAt || '2026-01-01T00:00:00.000Z';
+  const citationYear = verifiedIso.slice(0, 4) || '2026';
+  const formattedCitation = `Scrolly (${citationYear}). "${fact.en.title}". Primary source: ${sourceName}${sourceUrl ? ` (${sourceUrl})` : ''}. ${canonicalFactUrl}`;
+
   return NextResponse.json(
     {
       ok: true,
-      schemaVersion: '1.0',
+      schemaVersion: '1.1',
       id: fact.id,
       slug: primarySlug,
-      canonicalUrl: buildFactCanonicalUrlForLang(primarySlug, 'tr'),
+      canonicalUrl: canonicalFactUrl,
       englishUrl: buildFactCanonicalUrlForLang(primarySlug, 'en'),
       openDataJsonUrl: `https://scrolly.live/api/public/facts/${encodeURIComponent(primarySlug)}.json`,
+      title: {
+        tr: fact.tr.title,
+        en: fact.en.title,
+      },
+      summary: {
+        tr: fact.tr.factText,
+        en: fact.en.factText,
+      },
       category: {
         id: fact.category,
         slug: categorySlug,
@@ -186,6 +199,7 @@ export async function GET(
       cardType: fact.cardType || 'fact',
       verificationStatus: fact.verificationStatus || 'verified',
       createdAt: fact.createdAt || null,
+      updatedAt: verifiedIso,
       content: {
         tr: {
           title: fact.tr.title,
@@ -207,6 +221,7 @@ export async function GET(
         sourceName,
         sourceUrl,
         verified: (fact.verificationStatus || 'verified') === 'verified',
+        formatted: formattedCitation,
       },
       availableLanguages,
       hreflang,

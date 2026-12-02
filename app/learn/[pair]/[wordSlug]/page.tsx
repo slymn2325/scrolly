@@ -92,6 +92,10 @@ export async function generateMetadata({
     ],
     alternates: {
       canonical: canonicalUrl,
+      languages: {
+        [entry.nativeLang]: canonicalUrl,
+        'x-default': canonicalUrl,
+      },
     },
     openGraph: {
       title,

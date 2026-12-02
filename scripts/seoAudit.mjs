@@ -343,7 +343,6 @@ async function runAudit() {
   const corePaths = [
     '/',
     '/en',
-    '/daily',
     '/collections/space-mysteries',
     '/learn/tr-es/sobremesa',
     '/about',
@@ -391,7 +390,31 @@ async function runAudit() {
     }
   }
 
-  // Verify robots.txt references master sitemap + all 4 segmented sitemaps
+  // Verify /daily cleanly redirects to Daily Triple tab mode
+  {
+    const dailyRes = await fetchUrl('/daily', { skipBody: true });
+    const dailyLoc = dailyRes.headers.location || '';
+    if (
+      (dailyRes.status === 307 || dailyRes.status === 308 || dailyRes.status === 301) &&
+      dailyLoc.includes('/?tab=quiz&mode=daily')
+    ) {
+      record(
+        'Core Endpoints',
+        'GET /daily redirect',
+        'PASS',
+        `${dailyRes.status} -> ${dailyLoc}`
+      );
+    } else {
+      record(
+        'Core Endpoints',
+        'GET /daily redirect',
+        'FAIL',
+        `Expected 301/307/308 -> /?tab=quiz&mode=daily, got ${dailyRes.status} -> "${dailyLoc}"`
+      );
+    }
+  }
+
+  // Verify robots.txt references master sitemap + all 4 segmented sitemaps + AI crawlers + private disallows
   const robotsRes = await getCachedPage('/robots.txt');
   const expectedSitemaps = [
     '/sitemap.xml',
@@ -401,19 +424,38 @@ async function runAudit() {
     '/sitemap-collections.xml',
   ];
   const missingRobotsSitemaps = expectedSitemaps.filter((s) => !robotsRes.text.includes(s));
-  if (robotsRes.ok && robotsRes.status === 200 && missingRobotsSitemaps.length === 0) {
+  const requiredRobotsBots = [
+    'Googlebot',
+    'Bingbot',
+    'OAI-SearchBot',
+    'GPTBot',
+    'PerplexityBot',
+    'ClaudeBot',
+    'Applebot',
+  ];
+  const missingRobotsBots = requiredRobotsBots.filter((bot) => !robotsRes.text.includes(bot));
+  const requiredDisallows = ['/api/auth/', '/api/profile/', '/studio/edit/'];
+  const missingDisallows = requiredDisallows.filter((p) => !robotsRes.text.includes(p));
+
+  if (
+    robotsRes.ok &&
+    robotsRes.status === 200 &&
+    missingRobotsSitemaps.length === 0 &&
+    missingRobotsBots.length === 0 &&
+    missingDisallows.length === 0
+  ) {
     record(
       'Sitemap',
-      'robots.txt segmented sitemap declarations',
+      'robots.txt crawlers, disallows & sitemaps',
       'PASS',
-      'Lists /sitemap.xml and all 4 segmented sitemaps'
+      'Lists all 7 search/AI bots, private disallows, /sitemap.xml and 4 segmented sitemaps'
     );
   } else {
     record(
       'Sitemap',
-      'robots.txt segmented sitemap declarations',
+      'robots.txt crawlers, disallows & sitemaps',
       'FAIL',
-      `Missing in robots.txt: ${missingRobotsSitemaps.join(', ')}`
+      `missingSitemaps=[${missingRobotsSitemaps.join(', ')}], missingBots=[${missingRobotsBots.join(', ')}], missingDisallows=[${missingDisallows.join(', ')}]`
     );
   }
 
@@ -649,15 +691,33 @@ async function runAudit() {
     }
   }
 
-  // New Programmatic Routes: /daily, /collections/*, /learn/*
+  // Programmatic Routes: /collections/*, /learn/*
   const newProgrammaticRoutes = [
-    '/daily',
     '/collections/space-mysteries',
     '/learn/tr-es/sobremesa',
     '/learn/de-ja/komorebi',
   ];
   for (const routePath of newProgrammaticRoutes) {
-    await inspectSeoPage(routePath, `${CANONICAL_ORIGIN}${routePath}`);
+    const parsedRoute = await inspectSeoPage(routePath, `${CANONICAL_ORIGIN}${routePath}`);
+    if (routePath.startsWith('/learn/') && parsedRoute) {
+      const hlKeys = Object.keys(parsedRoute.hreflangs || {});
+      const hasXDefault = Boolean(parsedRoute.hreflangs?.['x-default']);
+      if (hasXDefault && hlKeys.length >= 2) {
+        record(
+          'Multilingual SEO',
+          `Learn hreflang (${routePath})`,
+          'PASS',
+          JSON.stringify(parsedRoute.hreflangs)
+        );
+      } else {
+        record(
+          'Multilingual SEO',
+          `Learn hreflang (${routePath})`,
+          'FAIL',
+          `Missing hreflang/x-default: ${JSON.stringify(parsedRoute.hreflangs)}`
+        );
+      }
+    }
   }
 
   // Active-language hreflang consistency & thin-content / invalid-lang route guards
@@ -756,6 +816,8 @@ async function runAudit() {
         apiJson?.ok === true &&
         apiJson?.slug === sampleSlug &&
         apiJson?.citation?.sourceName &&
+        apiJson?.citation?.formatted &&
+        apiJson?.updatedAt &&
         apiJson?.translations?.tr &&
         apiJson?.translations?.en
       ) {
@@ -763,14 +825,14 @@ async function runAudit() {
           'Open Data API',
           `GET ${apiPath}`,
           'PASS',
-          `200 JSON (${apiJson.availableLanguages?.join(',') || 'tr,en'})`
+          `200 JSON (${apiJson.availableLanguages?.join(',') || 'tr,en'}) + citation.formatted`
         );
       } else {
         record(
           'Open Data API',
           `GET ${apiPath}`,
           'FAIL',
-          `status=${apiRes.status}, ct="${ct}", ok=${apiJson?.ok}`
+          `status=${apiRes.status}, ct="${ct}", ok=${apiJson?.ok}, formatted=${Boolean(apiJson?.citation?.formatted)}, updatedAt=${Boolean(apiJson?.updatedAt)}`
         );
       }
     }
@@ -790,17 +852,21 @@ async function runAudit() {
       continue;
     }
     const nodes = flattenJsonLdNodes(parsed.jsonLdBlocks);
-    const hasWebSite = nodes.some((n) => nodeHasType(n, 'WebSite'));
+    const webSiteNode = nodes.find((n) => nodeHasType(n, 'WebSite'));
+    const hasWebSite = Boolean(webSiteNode);
     const webSiteCount = nodes.filter((n) => nodeHasType(n, 'WebSite')).length;
-    const hasOrg = nodes.some((n) => nodeHasType(n, 'Organization'));
+    const orgNode = nodes.find((n) => nodeHasType(n, 'Organization'));
+    const hasOrg = Boolean(orgNode);
     const hasWebApp = nodes.some((n) => nodeHasType(n, 'WebApplication'));
+    const hasSearchAction = Boolean(webSiteNode?.potentialAction);
+    const hasPublishingPrinciples = Boolean(orgNode?.publishingPrinciples);
 
-    if (!hasWebSite || !hasOrg || !hasWebApp) {
+    if (!hasWebSite || !hasOrg || !hasWebApp || !hasSearchAction || !hasPublishingPrinciples) {
       record(
         'GEO & JSON-LD',
         `Home schema types (${path})`,
         'FAIL',
-        `WebSite=${hasWebSite}, Organization=${hasOrg}, WebApplication=${hasWebApp}`
+        `WebSite=${hasWebSite}, SearchAction=${hasSearchAction}, Organization=${hasOrg}, publishingPrinciples=${hasPublishingPrinciples}, WebApplication=${hasWebApp}`
       );
     } else if (webSiteCount > 1) {
       record(
@@ -814,7 +880,7 @@ async function runAudit() {
         'GEO & JSON-LD',
         `Home schema types (${path})`,
         'PASS',
-        'WebSite, Organization, WebApplication valid (no duplicate WebSite)'
+        'WebSite (SearchAction), Organization (publishingPrinciples), WebApplication valid'
       );
     }
   }
@@ -909,10 +975,15 @@ async function runAudit() {
       const hasFaq = nodes.some((n) => nodeHasType(n, 'FAQPage'));
       const hasQuiz = nodes.some((n) => nodeHasType(n, 'Quiz'));
       const hasBreadcrumb = nodes.some((n) => nodeHasType(n, 'BreadcrumbList'));
-      const hasCitation = Boolean(factNode?.citation);
+      const hasCitation = Array.isArray(factNode?.citation)
+        ? factNode.citation.length > 0
+        : Boolean(factNode?.citation);
       const hasIsBasedOn = Boolean(factNode?.isBasedOn);
       const hasSemanticHtml =
-        /<article\b/i.test(rawHtml) && /<dl\b/i.test(rawHtml) && /<cite\b/i.test(rawHtml);
+        /<article\b/i.test(rawHtml) &&
+        /<dl\b/i.test(rawHtml) &&
+        /<cite\b/i.test(rawHtml) &&
+        /<time\b/i.test(rawHtml);
 
       if (
         parsed.jsonLdErrors.length === 0 &&
@@ -928,7 +999,7 @@ async function runAudit() {
           'GEO & JSON-LD',
           `Fact schema & semantic HTML (${factPath})`,
           'PASS',
-          'Article + LearningResource + FAQPage + Quiz + BreadcrumbList + citation + isBasedOn + <article>/<dl>/<cite>'
+          'Article + LearningResource + FAQPage + Quiz + BreadcrumbList + citation + isBasedOn + <article>/<dl>/<cite>/<time>'
         );
       } else {
         record(
@@ -1015,6 +1086,7 @@ async function runAudit() {
   const llmsHas12Langs = /Active Languages:\s*12\b/i.test(llmsRes.text);
   const llmsHas18Cats = /Total Categories:\s*18\b/i.test(llmsRes.text);
   const llmsHasUpdated = /Last-Updated:\s*2026/i.test(llmsRes.text);
+  const llmsHasTop30Facts = /## Top 30 Verified Fact Cards/i.test(llmsRes.text);
   if (
     llmsHasChallenge &&
     llmsHasLeague &&
@@ -1025,20 +1097,21 @@ async function runAudit() {
     llmsHasLangLab &&
     llmsHas12Langs &&
     llmsHas18Cats &&
-    llmsHasUpdated
+    llmsHasUpdated &&
+    llmsHasTop30Facts
   ) {
     record(
       'GEO & JSON-LD',
       '/llms.txt dynamic coverage & freshness',
       'PASS',
-      'Includes Last-Updated: 2026, 12 languages, 18 categories, Language Lab 2.0, /daily, /collections/, /learn/, /challenge/, Friend Leagues'
+      'Includes Last-Updated: 2026, Top 30 Verified Fact Cards, 12 languages, 18 categories, Language Lab 2.0, /collections/, /learn/, /challenge/, Friend Leagues'
     );
   } else {
     record(
       'GEO & JSON-LD',
       '/llms.txt dynamic coverage & freshness',
       'FAIL',
-      `Last-Updated=${llmsHasUpdated}, 12langs=${llmsHas12Langs}, 18cats=${llmsHas18Cats}, langLab=${llmsHasLangLab}, daily=${llmsHasDailyTriple}, collections=${llmsHasCollections}, learn=${llmsHasLearn}, challenge=${llmsHasChallenge}, league=${llmsHasLeague}, dailyGuess=${llmsHasDailyGuess}`
+      `Last-Updated=${llmsHasUpdated}, top30=${llmsHasTop30Facts}, 12langs=${llmsHas12Langs}, 18cats=${llmsHas18Cats}, langLab=${llmsHasLangLab}, daily=${llmsHasDailyTriple}, collections=${llmsHasCollections}, learn=${llmsHasLearn}, challenge=${llmsHasChallenge}, league=${llmsHasLeague}, dailyGuess=${llmsHasDailyGuess}`
     );
   }
 

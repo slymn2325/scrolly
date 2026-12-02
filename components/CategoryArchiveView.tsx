@@ -142,6 +142,7 @@ export default async function CategoryArchiveView({
   const prevUrl = page > 1 ? categoryPagePath(canonicalSlug, lang, page - 1) : null;
   const nextUrl = page < pageCount ? categoryPagePath(canonicalSlug, lang, page + 1) : null;
   const description = CATEGORY_DESCRIPTIONS[categoryId][lang];
+  const schemaListFacts = page === 1 ? categoryFacts.slice(0, 20) : pageFacts;
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -166,8 +167,8 @@ export default async function CategoryArchiveView({
         '@type': 'ItemList',
         '@id': `${canonicalUrl}#itemlist`,
         name: `${catMeta.label[lang]} (${categoryFacts.length})`,
-        numberOfItems: pageFacts.length,
-        itemListElement: pageFacts.map((fact, idx) => ({
+        numberOfItems: schemaListFacts.length,
+        itemListElement: schemaListFacts.map((fact, idx) => ({
           '@type': 'ListItem',
           position: idx + 1,
           url: `https://scrolly.live${buildFactHref(getFactPrimarySlug(fact), lang)}`,

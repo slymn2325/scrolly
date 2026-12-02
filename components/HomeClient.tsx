@@ -661,6 +661,7 @@ export default function HomeClient({
   const [activeSuperGroup, setActiveSuperGroup] = useState<CategorySuperGroupId>('all');
   const [vocabLevelFilter, setVocabLevelFilter] = useState<VocabLevelFilter>('all');
   const [langModalOpen, setLangModalOpen] = useState(false);
+  const [desktopCategoryOpen, setDesktopCategoryOpen] = useState(false);
   const [deckFacts, setDeckFacts] = useState<FactCardType[]>(() => initialFacts);
   const deckFactsRef = useRef<FactCardType[]>(deckFacts);
   deckFactsRef.current = deckFacts;
@@ -1548,7 +1549,7 @@ export default function HomeClient({
       pairTarget: EnabledLanguageCode,
       pairCefr: CefrLevelFilter,
       force = false,
-      allowRetry = true
+      pollAttempt = 0
     ) => {
       const pairKey = `${pairNative}::${pairTarget}::${pairCefr}`;
       if (!force && lastFetchedVocabKeyRef.current === pairKey) return;
@@ -1557,7 +1558,7 @@ export default function HomeClient({
         clearTimeout(vocabRetryTimerRef.current);
         vocabRetryTimerRef.current = null;
       }
-      const reqSeq = ++vocabFetchSeqRef.current;
+      const reqSeq = pollAttempt === 0 ? ++vocabFetchSeqRef.current : vocabFetchSeqRef.current;
       let retryScheduled = false;
       setVocabLoading(true);
       try {
@@ -1587,14 +1588,14 @@ export default function HomeClient({
             );
             return [...incoming, ...keepOtherPairs];
           });
-          if (json.generating && incoming.length === 0 && allowRetry) {
+          if (json.generating && incoming.length === 0 && pollAttempt < 5) {
             retryScheduled = true;
             vocabRetryTimerRef.current = setTimeout(() => {
               vocabRetryTimerRef.current = null;
               if (vocabFetchSeqRef.current === reqSeq) {
-                void fetchVocabForPair(pairNative, pairTarget, pairCefr, true, false);
+                void fetchVocabForPair(pairNative, pairTarget, pairCefr, true, pollAttempt + 1);
               }
-            }, 3500);
+            }, 3000);
           }
         }
       } catch {
@@ -3058,6 +3059,7 @@ export default function HomeClient({
             activeCategory={activeCategory}
             activeSuperGroup={activeSuperGroup}
             langModalOpen={langModalOpen}
+            onCategoryDrawerOpenChange={setDesktopCategoryOpen}
             onSelectCategory={(cat) => {
               if (cat === 'all') {
                 setActiveSuperGroup('all');
@@ -3150,6 +3152,7 @@ export default function HomeClient({
                     totalCardsViewed={Math.max(memory.totalSwipes, getTotalCardsViewed())}
                     cookieBannerVisible={cookieBannerVisible}
                     isExploreVisible={showExploreFeed}
+                    isOverlayOpen={desktopCategoryOpen || langModalOpen || chromeBlocked}
                     suppressUrlSync={suppressInitialFactSync}
                     initialSlideIndex={exploreSlideIndex}
                     onSelectCategory={handleSelectCategory}
@@ -3185,7 +3188,7 @@ export default function HomeClient({
             vocabularyCards={mergedVocabulary}
             clilVocabPool={clilVocabPool}
             vocabLoading={vocabLoading}
-            onRetryVocab={() => void fetchVocabForPair(nativeLang, targetLang, cefrLevel, true, false)}
+            onRetryVocab={() => void fetchVocabForPair(nativeLang, targetLang, cefrLevel, true, 0)}
             onToggleFavorite={handleToggleFavorite}
             onOpenQuizHub={handleOpenQuizHub}
             onOpenDailyTriple={handleOpenDailyTriple}

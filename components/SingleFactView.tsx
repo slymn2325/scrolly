@@ -787,7 +787,7 @@ export default function SingleFactView({
           {/* Structured Numerical Facts & Primary Citation (<dl>) */}
           <dl
             data-testid="structured-numerical-facts"
-            className="relative z-10 mt-5 grid gap-2.5 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm sm:grid-cols-3"
+            className="relative z-10 mt-5 grid gap-2.5 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4"
           >
             <div className="rounded-xl bg-cik-surface-2 px-3 py-2.5">
               <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
@@ -814,7 +814,7 @@ export default function SingleFactView({
                 </dd>
               </div>
             ) : null}
-            <div className={`rounded-xl bg-cik-surface-2 px-3 py-2.5 ${!guessQaAnswer ? 'sm:col-span-2' : ''}`}>
+            <div className={`rounded-xl bg-cik-surface-2 px-3 py-2.5 ${!guessQaAnswer ? 'lg:col-span-2' : ''}`}>
               <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
                 {t.seoVerifiedSource}
               </dt>
@@ -833,6 +833,16 @@ export default function SingleFactView({
                     resolvedSourceName
                   )}
                 </cite>
+              </dd>
+            </div>
+            <div className="rounded-xl bg-cik-surface-2 px-3 py-2.5">
+              <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
+                {lang === 'tr' ? 'Son Doğrulama Tarihi' : 'Last Verified'}
+              </dt>
+              <dd className="mt-0.5 text-sm font-extrabold text-cik-text">
+                <time dateTime={(fact.createdAt || '2026-01-01').slice(0, 10)}>
+                  {(fact.createdAt || '2026-01-01').slice(0, 10)}
+                </time>
               </dd>
             </div>
           </dl>

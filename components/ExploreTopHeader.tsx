@@ -27,6 +27,7 @@ interface ExploreTopHeaderProps {
   activeCategory: CategoryFilter;
   activeSuperGroup: CategorySuperGroupId;
   langModalOpen?: boolean;
+  onCategoryDrawerOpenChange?: (open: boolean) => void;
   onSelectCategory: (cat: CategoryFilter) => void;
   onSelectSuperGroup: (group: CategorySuperGroupId) => void;
   onOpenLanguageModal: () => void;
@@ -41,6 +42,7 @@ export default function ExploreTopHeader({
   activeCategory,
   activeSuperGroup,
   langModalOpen = false,
+  onCategoryDrawerOpenChange,
   onSelectCategory,
   onSelectSuperGroup,
   onOpenLanguageModal,
@@ -55,6 +57,13 @@ export default function ExploreTopHeader({
   useEffect(() => {
     setDrawerGroup(activeSuperGroup);
   }, [activeSuperGroup]);
+
+  useEffect(() => {
+    onCategoryDrawerOpenChange?.(drawerOpen);
+    return () => {
+      if (drawerOpen) onCategoryDrawerOpenChange?.(false);
+    };
+  }, [drawerOpen, onCategoryDrawerOpenChange]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -128,7 +137,10 @@ export default function ExploreTopHeader({
             role="menu"
             aria-label={chrome.chooseTopic}
             data-testid="desktop-category-drawer"
-            className="scrollbar-thin absolute left-0 top-full z-50 mt-2 max-h-[70vh] w-[340px] overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-2.5 shadow-2xl"
+            data-scroll-contain="true"
+            onWheel={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
+            className="scrollbar-thin overscroll-contain absolute left-0 top-full z-50 mt-2 max-h-[70vh] w-[340px] overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-2.5 shadow-2xl"
           >
             <div
               role="tablist"

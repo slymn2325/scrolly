@@ -282,7 +282,7 @@ export default async function FactDetailPageContent({
             url: 'https://scrolly.live/icon.svg?v=20261117b',
           },
         },
-        citation: resolvedSourceUrl || resolvedSourceName,
+        citation: resolvedSourceUrl ? [resolvedSourceUrl] : [resolvedSourceName],
         isBasedOn: {
           '@type': 'CreativeWork',
           name: resolvedSourceName,

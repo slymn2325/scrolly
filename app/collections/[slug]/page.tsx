@@ -113,7 +113,7 @@ export default async function CollectionPage({
   const query = await searchParams;
   const lang = resolveCollectionLang(query?.lang);
   const allFacts = await getAllFactsServer();
-  const facts = selectFactsForCollection(collection, allFacts, 12);
+  const facts = selectFactsForCollection(collection, allFacts, 20);
   if (facts.length === 0) {
     notFound();
   }
