@@ -641,6 +641,9 @@ export default function HomeClient({
   const lastTranslateRequestAtRef = useRef<number>(0);
   const userTouchedLangPrefsRef = useRef<boolean>(false);
   const lastFetchedVocabKeyRef = useRef<string>('');
+  const vocabFetchSeqRef = useRef<number>(0);
+  const vocabRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [vocabLoading, setVocabLoading] = useState(false);
   const [lockedFactIds, setLockedFactIds] = useState<Record<string, boolean>>({});
   const feedRef = useRef<TikTokFeedHandle>(null);
   const activeCategoryRef = useRef<CategoryFilter>('all');
@@ -1530,16 +1533,33 @@ export default function HomeClient({
     }
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (vocabRetryTimerRef.current) {
+        clearTimeout(vocabRetryTimerRef.current);
+        vocabRetryTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const fetchVocabForPair = useCallback(
     async (
       pairNative: EnabledLanguageCode,
       pairTarget: EnabledLanguageCode,
       pairCefr: CefrLevelFilter,
-      force = false
+      force = false,
+      allowRetry = true
     ) => {
       const pairKey = `${pairNative}::${pairTarget}::${pairCefr}`;
       if (!force && lastFetchedVocabKeyRef.current === pairKey) return;
       lastFetchedVocabKeyRef.current = pairKey;
+      if (vocabRetryTimerRef.current) {
+        clearTimeout(vocabRetryTimerRef.current);
+        vocabRetryTimerRef.current = null;
+      }
+      const reqSeq = ++vocabFetchSeqRef.current;
+      let retryScheduled = false;
+      setVocabLoading(true);
       try {
         const params = new URLSearchParams({
           nativeLang: pairNative,
@@ -1551,10 +1571,15 @@ export default function HomeClient({
           cache: 'no-store',
         });
         if (!res.ok) return;
-        const json = (await res.json()) as { ok?: boolean; cards?: VocabularyCard[] };
+        const json = (await res.json()) as {
+          ok?: boolean;
+          cards?: VocabularyCard[];
+          generating?: boolean;
+        };
+        if (vocabFetchSeqRef.current !== reqSeq) return;
         if (json.ok && Array.isArray(json.cards)) {
+          const incoming = json.cards;
           setDbVocabulary((prev) => {
-            const incoming = json.cards ?? [];
             const keepOtherPairs = prev.filter(
               (c) =>
                 (c.targetLang || 'en').toLowerCase() !== pairTarget ||
@@ -1562,9 +1587,22 @@ export default function HomeClient({
             );
             return [...incoming, ...keepOtherPairs];
           });
+          if (json.generating && incoming.length === 0 && allowRetry) {
+            retryScheduled = true;
+            vocabRetryTimerRef.current = setTimeout(() => {
+              vocabRetryTimerRef.current = null;
+              if (vocabFetchSeqRef.current === reqSeq) {
+                void fetchVocabForPair(pairNative, pairTarget, pairCefr, true, false);
+              }
+            }, 3500);
+          }
         }
       } catch {
         // Keep existing vocabulary pool gracefully
+      } finally {
+        if (!retryScheduled && vocabFetchSeqRef.current === reqSeq) {
+          setVocabLoading(false);
+        }
       }
     },
     []
@@ -2801,12 +2839,17 @@ export default function HomeClient({
         (c.targetLang || 'en').toLowerCase() === targetLang &&
         (c.nativeLang || 'tr').toLowerCase() === nativeLang
     );
+    const sameTargetDb =
+      normalizedPairDb.length > 0
+        ? []
+        : dbVocabulary.filter((c) => (c.targetLang || 'en').toLowerCase() === targetLang);
+    const baseDb = normalizedPairDb.length > 0 ? normalizedPairDb : sameTargetDb;
     const shouldIncludeStaticEn =
-      targetLang === 'en' && (nativeLang === 'tr' || normalizedPairDb.length === 0);
+      targetLang === 'en' && (nativeLang === 'tr' || baseDb.length === 0);
     const candidates = shouldIncludeStaticEn
-      ? [...normalizedPairDb, ...staticVocab]
-      : normalizedPairDb;
-    if (candidates.length === 0) return staticVocab;
+      ? [...baseDb, ...staticVocab.filter((c) => (c.targetLang || 'en').toLowerCase() === 'en')]
+      : baseDb;
+    if (candidates.length === 0) return [];
     const seenWords = new Set<string>();
     const seenIds = new Set<string>();
     const merged: VocabularyCard[] = [];
@@ -3141,6 +3184,8 @@ export default function HomeClient({
             lockedFactIds={lockedFactIds}
             vocabularyCards={mergedVocabulary}
             clilVocabPool={clilVocabPool}
+            vocabLoading={vocabLoading}
+            onRetryVocab={() => void fetchVocabForPair(nativeLang, targetLang, cefrLevel, true, false)}
             onToggleFavorite={handleToggleFavorite}
             onOpenQuizHub={handleOpenQuizHub}
             onOpenDailyTriple={handleOpenDailyTriple}

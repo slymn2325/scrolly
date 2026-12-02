@@ -8,6 +8,7 @@ import {
   Check,
   ChevronDown,
   Globe,
+  RefreshCw,
   Sparkles,
 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
@@ -48,10 +49,8 @@ import type { VocabularyCard } from '@/types/vocabulary';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { markFactSeenInStorage } from '@/utils/seenFacts';
 import {
-  getDueLocalSrsItems,
   interleaveSrsCards,
   recordSrsReviewAndSync,
-  SRS_UPDATED_EVENT,
   syncDueSrsItemsFromApi,
   type WithSrsMeta,
 } from '@/utils/srsQueue';
@@ -173,6 +172,8 @@ interface TikTokFeedProps {
   onWrongSound?: () => void;
   vocabularyCards?: VocabularyCard[];
   clilVocabPool?: VocabularyCard[];
+  vocabLoading?: boolean;
+  onRetryVocab?: () => void;
   onSelectRelatedFact?: (fact: FactCard) => void;
   onSeriesCompleted?: (seriesKey: string, xpAwarded: number) => void;
 }
@@ -230,6 +231,8 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     onWrongSound,
     vocabularyCards,
     clilVocabPool,
+    vocabLoading = false,
+    onRetryVocab,
     onSelectRelatedFact,
     onSeriesCompleted,
   },
@@ -344,23 +347,24 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     void syncDueSrsItemsFromApi().then((items) => {
       if (!cancelled) setDueSrsItems(items);
     });
-    const onSrsUpdated = () => {
-      if (!cancelled) setDueSrsItems(getDueLocalSrsItems());
-    };
-    window.addEventListener(SRS_UPDATED_EVENT, onSrsUpdated);
     return () => {
       cancelled = true;
-      window.removeEventListener(SRS_UPDATED_EVENT, onSrsUpdated);
     };
   }, []);
 
+  const normalizedTargetLang = normalizeEnabledLanguage(targetLang) ?? 'en';
+
   const vocabPool = useMemo(() => {
     const staticVocab = getVocabularyFacts();
-    if (!vocabularyCards || vocabularyCards.length === 0) return staticVocab;
+    if (!vocabularyCards || vocabularyCards.length === 0) {
+      return normalizedTargetLang === 'en' ? staticVocab : [];
+    }
+    const basePool =
+      normalizedTargetLang === 'en' ? [...vocabularyCards, ...staticVocab] : vocabularyCards;
     const seenWords = new Set<string>();
     const seenIds = new Set<string>();
     const merged: VocabularyCard[] = [];
-    for (const card of [...vocabularyCards, ...staticVocab]) {
+    for (const card of basePool) {
       const wordKey = card.word.trim().toLowerCase();
       if (!wordKey || seenWords.has(wordKey) || seenIds.has(card.id)) continue;
       seenWords.add(wordKey);
@@ -368,7 +372,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
       merged.push(card);
     }
     return merged;
-  }, [vocabularyCards]);
+  }, [vocabularyCards, normalizedTargetLang]);
 
   const effectiveClilVocabPool = useMemo(() => {
     if (clilVocabPool && clilVocabPool.length > 0) return clilVocabPool;
@@ -376,12 +380,16 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   }, [clilVocabPool, vocabPool]);
 
   const filteredVocabPool = useMemo(() => {
-    const pairScoped =
-      vocabularyCards && vocabularyCards.length > 0 ? vocabularyCards : vocabPool;
-    if (vocabLevelFilter === 'all') return pairScoped;
-    const filtered = pairScoped.filter((card) => matchesVocabLevel(card.cefrLevel, vocabLevelFilter));
-    return filtered.length > 0 ? filtered : pairScoped;
-  }, [vocabularyCards, vocabPool, vocabLevelFilter]);
+    const targetMatched = vocabPool.filter(
+      (card) => (normalizeEnabledLanguage(card.targetLang) ?? 'en') === normalizedTargetLang
+    );
+    if (targetMatched.length === 0) return [];
+    if (vocabLevelFilter === 'all') return targetMatched;
+    const filtered = targetMatched.filter((card) =>
+      matchesVocabLevel(card.cefrLevel, vocabLevelFilter)
+    );
+    return filtered.length > 0 ? filtered : targetMatched;
+  }, [vocabPool, normalizedTargetLang, vocabLevelFilter]);
 
   useIsomorphicLayoutEffect(() => {
     if (typeof window === 'undefined') return;
@@ -407,7 +415,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
         vocabIndex: idx,
       }));
       const vocabDue = dueSrsItems.filter((item) => item.itemType === 'vocab');
-      const vocabLookup: FeedSlideItem[] = vocabPool.map((card, idx) => ({
+      const vocabLookup: FeedSlideItem[] = filteredVocabPool.map((card, idx) => ({
         type: 'vocabulary' as const,
         key: `srs-vocab-${card.id}-${idx}`,
         card,
@@ -484,7 +492,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
       activeCategory === 'all' && activeSuperGroup === 'all'
         ? [
             ...scopedFactLookup,
-            ...vocabPool.map((card, idx) => ({
+            ...filteredVocabPool.map((card, idx) => ({
               type: 'vocabulary' as const,
               key: `srs-vocab-${card.id}-${idx}`,
               card,
@@ -1506,23 +1514,74 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
         className="tiktok-feed-scroll no-scrollbar h-full w-full overflow-y-scroll snap-y snap-mandatory"
       >
         {slides.length === 0 ? (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center">
-            <p className="text-sm font-bold text-cik-text">
-              {lang === 'tr'
-                ? 'Bu kategoride henüz gösterilecek kart bulunamadı.'
-                : 'No cards found in this category yet.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveSuperGroup('all');
-                onSelectCategory('all');
-              }}
-              className="cik-footnote min-h-11 rounded-pill bg-cik-cta px-4 text-cik-on-cta"
+          activeCategory === 'vocabulary' ? (
+            <div
+              data-testid="vocab-feed-empty-state"
+              className="flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center"
             >
-              {lang === 'tr' ? 'Tüm Kategorileri Aç' : 'Show All Categories'}
-            </button>
-          </div>
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-cik-line bg-cik-surface text-cik-cta shadow-e1">
+                <RefreshCw
+                  className={`h-5 w-5 ${vocabLoading ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="max-w-xs text-sm font-bold text-cik-text">
+                {vocabLoading
+                  ? effectiveUiLang === 'tr'
+                    ? `${normalizedTargetLang.toUpperCase()} kelime kartları hazırlanıyor...`
+                    : `Preparing ${normalizedTargetLang.toUpperCase()} vocabulary cards...`
+                  : effectiveUiLang === 'tr'
+                    ? `${normalizedTargetLang.toUpperCase()} için henüz kelime kartı hazır değil.`
+                    : `No ${normalizedTargetLang.toUpperCase()} vocabulary cards are ready yet.`}
+              </p>
+              {!vocabLoading ? (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {onRetryVocab ? (
+                    <button
+                      type="button"
+                      onClick={onRetryVocab}
+                      className="cik-footnote inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-cik-cta px-4 font-bold text-cik-on-cta shadow-e1"
+                    >
+                      <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                      <span>{effectiveUiLang === 'tr' ? 'Tekrar Dene' : 'Try Again'}</span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onOpenLanguageModal) {
+                        onOpenLanguageModal();
+                      } else if (typeof window !== 'undefined') {
+                        window.dispatchEvent(new CustomEvent('scrolly-open-language-picker'));
+                      }
+                    }}
+                    className="cik-footnote inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 font-bold text-cik-text shadow-e1 hover:bg-cik-surface-2"
+                  >
+                    <Globe className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                    <span>{effectiveUiLang === 'tr' ? 'Dil Ayarlarını Aç' : 'Language Settings'}</span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center">
+              <p className="text-sm font-bold text-cik-text">
+                {lang === 'tr'
+                  ? 'Bu kategoride henüz gösterilecek kart bulunamadı.'
+                  : 'No cards found in this category yet.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSuperGroup('all');
+                  onSelectCategory('all');
+                }}
+                className="cik-footnote min-h-11 rounded-pill bg-cik-cta px-4 text-cik-on-cta"
+              >
+                {lang === 'tr' ? 'Tüm Kategorileri Aç' : 'Show All Categories'}
+              </button>
+            </div>
+          )
         ) : (
           slides.map((slide, slideIdx) => {
           const isWithinWindow = Math.abs(slideIdx - activeIndex) <= 2;
@@ -1662,7 +1721,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
                   ) : null}
                   <VocabularySlide
                     card={slide.card}
-                    vocabPool={vocabPool}
+                    vocabPool={filteredVocabPool.length > 0 ? filteredVocabPool : vocabPool}
                     lang={lang}
                     uiLang={effectiveUiLang}
                     nativeLang={nativeLang}
@@ -1674,6 +1733,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
                     cookieBannerVisible={cookieBannerVisible}
                     onButtonPop={onButtonPop}
                     onEarnXp={onEarnXp}
+                    onNextSlide={() => scrollToSlide(slideIdx + 1)}
                     onOpenShare={onOpenShareVocab}
                     onSuccessSound={onSuccessSound}
                     onWrongSound={onWrongSound}

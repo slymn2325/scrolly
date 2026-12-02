@@ -10,8 +10,6 @@ import {
   EyeOff,
   Heart,
   HelpCircle,
-  Mic,
-  MicOff,
   Share,
   Sparkles,
   Volume2,
@@ -44,6 +42,7 @@ import {
 } from '@/lib/languages';
 import { motionTiming } from '@/lib/motion';
 import { fetchCardMediaFromApi, trackEvent } from '@/lib/telemetry';
+import { SHORT_EXAM_BADGE } from '@/lib/uiChromeCopy';
 import type { VocabPartOfSpeech, VocabularyCard } from '@/types/vocabulary';
 import { motionVideoUrl, staticPosterUrl } from '@/utils/cardMediaUrl';
 import { vibrateTap } from '@/utils/haptics';
@@ -68,6 +67,8 @@ interface SavedVocabQuizProgress {
   solved: boolean;
   xpAwarded: boolean;
   wrongOptions?: string[];
+  pickedOptionText?: string | null;
+  wasCorrect?: boolean | null;
 }
 
 function readVocabQuizProgress(cardId: string): SavedVocabQuizProgress | null {
@@ -94,101 +95,6 @@ function writeVocabQuizProgress(cardId: string, state: SavedVocabQuizProgress): 
   }
 }
 
-interface SpeechRecognitionAlternativeLike {
-  transcript?: string;
-}
-
-interface SpeechRecognitionResultLike {
-  length: number;
-  [index: number]: SpeechRecognitionAlternativeLike;
-}
-
-interface SpeechRecognitionEventLike {
-  results: ArrayLike<SpeechRecognitionResultLike>;
-}
-
-interface SpeechRecognitionErrorEventLike {
-  error?: string;
-}
-
-interface SpeechRecognitionInstanceLike {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  continuous?: boolean;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  abort: () => void;
-  stop: () => void;
-}
-
-type SpeechRecognitionCtor = new () => SpeechRecognitionInstanceLike;
-
-function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
-  if (typeof window === 'undefined') return null;
-  const win = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionCtor;
-    webkitSpeechRecognition?: SpeechRecognitionCtor;
-  };
-  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
-}
-
-function normalizeForSpeechCompare(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function levenshteinDistance(a: string, b: string): number {
-  const m = a.length;
-  const n = b.length;
-  if (m === 0) return n;
-  if (n === 0) return m;
-  const dp: number[] = Array.from({ length: n + 1 }, (_, i) => i);
-  for (let i = 1; i <= m; i += 1) {
-    let prev = dp[0];
-    dp[0] = i;
-    for (let j = 1; j <= n; j += 1) {
-      const temp = dp[j];
-      if (a[i - 1] === b[j - 1]) {
-        dp[j] = prev;
-      } else {
-        dp[j] = 1 + Math.min(prev, dp[j], dp[j - 1]);
-      }
-      prev = temp;
-    }
-  }
-  return dp[n];
-}
-
-function evaluatePronunciationMatch(expectedWord: string, transcripts: string[]): boolean {
-  const target = normalizeForSpeechCompare(expectedWord);
-  if (!target) return false;
-  for (const raw of transcripts) {
-    const spoken = normalizeForSpeechCompare(raw);
-    if (!spoken) continue;
-    if (spoken === target || spoken.includes(target) || target.includes(spoken)) {
-      return true;
-    }
-    const tokens = spoken.split(' ').filter(Boolean);
-    for (const tok of tokens) {
-      const maxLen = Math.max(target.length, tok.length);
-      if (maxLen === 0) continue;
-      const dist = levenshteinDistance(target, tok);
-      if ((maxLen - dist) / maxLen >= 0.72) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 export interface VocabularySlideProps {
   card: VocabularyCard;
   vocabPool?: VocabularyCard[];
@@ -199,6 +105,7 @@ export interface VocabularySlideProps {
   cookieBannerVisible?: boolean;
   onButtonPop: () => void;
   onEarnXp?: (xp: number, source?: string) => void;
+  onNextSlide?: () => void;
   onOpenShare?: (card: VocabularyCard) => void;
   onSuccessSound?: () => void;
   onWrongSound?: () => void;
@@ -219,22 +126,19 @@ const PART_OF_SPEECH_LABELS: Record<VocabPartOfSpeech, { tr: string; en: string 
 interface SlideUiCopy {
   normalBtn: string;
   slowBtn: string;
-  sayItBtn: string;
-  listeningNow: string;
-  sayMatched: string;
-  sayRetry: string;
-  sayUnsupported: string;
   revealTranslation: string;
   hideTranslation: string;
   testMeBtn: string;
   testedSolvedBtn: string;
   quizPrompt: string;
-  wrongSrsNote: string;
+  correctBanner: string;
+  wrongBanner: string;
   correctNote: string;
+  nextWordBtn: string;
+  solvedBadge: string;
   pairLabel: string;
   masterBtn: string;
   masteredBtn: string;
-  synonymsLabel: string;
   listenExample: string;
   closeLabel: string;
 }
@@ -243,264 +147,228 @@ const SLIDE_UI_COPY: Record<EnabledLanguageCode, SlideUiCopy> = {
   tr: {
     normalBtn: '1.0x Normal',
     slowBtn: '0.7x Yavaş',
-    sayItBtn: 'Şimdi Sen Söyle',
-    listeningNow: 'Dinleniyor...',
-    sayMatched: 'Harika telaffuz! +5 XP',
-    sayRetry: 'Tekrar dene',
-    sayUnsupported: 'Tarayıcı ses tanımayı desteklemiyor',
     revealTranslation: 'Anlamı & Çeviriyi Göster',
     hideTranslation: 'Çeviriyi Gizle',
     testMeBtn: 'Test Et (+15 XP)',
-    testedSolvedBtn: 'Tamamlandı (+15 XP)',
+    testedSolvedBtn: 'Çözüldü ✓',
     quizPrompt: 'Doğru anlam hangisi?',
-    wrongSrsNote: 'Yanlış seçildi — tekrar için SRS kuyruğuna eklendi.',
+    correctBanner: 'Doğru! +15 XP',
+    wrongBanner: 'Yanlış — Tekrar Kuyruğuna eklendi',
     correctNote: 'Harika! Tekrar takvimine işlendi.',
+    nextWordBtn: 'Sonraki Kelime →',
+    solvedBadge: 'Çözüldü ✓',
     pairLabel: 'Dil Çifti & Seviye',
     masterBtn: 'Öğrendim',
     masteredBtn: 'Öğrendim ✓',
-    synonymsLabel: 'Eş anlam',
     listenExample: 'Cümleyi dinle',
     closeLabel: 'Kapat',
   },
   en: {
     normalBtn: '1.0x Normal',
     slowBtn: '0.7x Slow',
-    sayItBtn: 'Say It Now',
-    listeningNow: 'Listening...',
-    sayMatched: 'Great pronunciation! +5 XP',
-    sayRetry: 'Try again',
-    sayUnsupported: 'Speech recognition not supported here',
     revealTranslation: 'Reveal Meaning & Translation',
     hideTranslation: 'Hide Translation',
     testMeBtn: 'Test Me (+15 XP)',
-    testedSolvedBtn: 'Solved (+15 XP)',
+    testedSolvedBtn: 'Solved ✓',
     quizPrompt: 'Which meaning matches?',
-    wrongSrsNote: 'Not quite — queued into SRS for spaced review.',
+    correctBanner: 'Correct! +15 XP',
+    wrongBanner: 'Incorrect — Added to Review Queue',
     correctNote: 'Spot on! Scheduled in SRS.',
+    nextWordBtn: 'Next Word →',
+    solvedBadge: 'Solved ✓',
     pairLabel: 'Language Pair & Level',
     masterBtn: 'Master',
     masteredBtn: 'Mastered ✓',
-    synonymsLabel: 'Synonyms',
     listenExample: 'Listen example',
     closeLabel: 'Close',
   },
   es: {
     normalBtn: '1.0x Normal',
     slowBtn: '0.7x Lento',
-    sayItBtn: 'Ahora dilo tú',
-    listeningNow: 'Escuchando...',
-    sayMatched: '¡Buena pronunciación! +5 XP',
-    sayRetry: 'Intenta otra vez',
-    sayUnsupported: 'Reconocimiento de voz no disponible',
     revealTranslation: 'Ver significado y traducción',
     hideTranslation: 'Ocultar traducción',
     testMeBtn: 'Ponte a prueba (+15 XP)',
-    testedSolvedBtn: 'Completado (+15 XP)',
+    testedSolvedBtn: 'Resuelto ✓',
     quizPrompt: '¿Qué significado corresponde?',
-    wrongSrsNote: 'Añadida a la cola SRS para repaso.',
+    correctBanner: '¡Correcto! +15 XP',
+    wrongBanner: 'Incorrecto — Añadido a la cola de repaso',
     correctNote: '¡Exacto! Programada en SRS.',
+    nextWordBtn: 'Siguiente palabra →',
+    solvedBadge: 'Resuelto ✓',
     pairLabel: 'Par de idiomas y nivel',
     masterBtn: 'Dominado',
     masteredBtn: 'Dominado ✓',
-    synonymsLabel: 'Sinónimos',
     listenExample: 'Escuchar frase',
     closeLabel: 'Cerrar',
   },
   de: {
     normalBtn: '1.0x Normal',
     slowBtn: '0.7x Langsam',
-    sayItBtn: 'Jetzt sprich du',
-    listeningNow: 'Hört zu...',
-    sayMatched: 'Super Aussprache! +5 XP',
-    sayRetry: 'Nochmals versuchen',
-    sayUnsupported: 'Spracherkennung nicht unterstützt',
     revealTranslation: 'Bedeutung & Übersetzung zeigen',
     hideTranslation: 'Übersetzung ausblenden',
     testMeBtn: 'Testen (+15 XP)',
-    testedSolvedBtn: 'Gelöst (+15 XP)',
+    testedSolvedBtn: 'Gelöst ✓',
     quizPrompt: 'Welche Bedeutung passt?',
-    wrongSrsNote: 'Für Wiederholung in SRS vorgemerkt.',
+    correctBanner: 'Richtig! +15 XP',
+    wrongBanner: 'Falsch — Zur Wiederholungsliste hinzugefügt',
     correctNote: 'Richtig! Im SRS eingeplant.',
+    nextWordBtn: 'Nächstes Wort →',
+    solvedBadge: 'Gelöst ✓',
     pairLabel: 'Sprachpaar & Niveau',
     masterBtn: 'Gelernt',
     masteredBtn: 'Gelernt ✓',
-    synonymsLabel: 'Synonyme',
     listenExample: 'Satz anhören',
     closeLabel: 'Schließen',
   },
   fr: {
     normalBtn: '1.0x Normal',
     slowBtn: '0.7x Lent',
-    sayItBtn: 'À toi de parler',
-    listeningNow: 'Écoute...',
-    sayMatched: 'Super prononciation ! +5 XP',
-    sayRetry: 'Réessayer',
-    sayUnsupported: 'Reconnaissance vocale non prise en charge',
     revealTranslation: 'Voir le sens et la traduction',
     hideTranslation: 'Masquer la traduction',
     testMeBtn: 'Tester (+15 XP)',
-    testedSolvedBtn: 'Réussi (+15 XP)',
+    testedSolvedBtn: 'Résolu ✓',
     quizPrompt: 'Quelle définition correspond ?',
-    wrongSrsNote: 'Ajouté à la file SRS pour révision.',
+    correctBanner: 'Correct ! +15 XP',
+    wrongBanner: 'Incorrect — Ajouté à la file de révision',
     correctNote: 'Bravo ! Planifié dans le SRS.',
+    nextWordBtn: 'Mot suivant →',
+    solvedBadge: 'Résolu ✓',
     pairLabel: 'Paire de langues et niveau',
     masterBtn: 'Maîtrisé',
     masteredBtn: 'Maîtrisé ✓',
-    synonymsLabel: 'Synonymes',
     listenExample: 'Écouter la phrase',
     closeLabel: 'Fermer',
   },
   it: {
     normalBtn: '1.0x Normale',
     slowBtn: '0.7x Lento',
-    sayItBtn: 'Ora dillo tu',
-    listeningNow: 'In ascolto...',
-    sayMatched: 'Ottima pronuncia! +5 XP',
-    sayRetry: 'Riprova',
-    sayUnsupported: 'Riconoscimento vocale non supportato',
     revealTranslation: 'Mostra significato e traduzione',
     hideTranslation: 'Nascondi traduzione',
     testMeBtn: 'Mettiti alla prova (+15 XP)',
-    testedSolvedBtn: 'Completato (+15 XP)',
+    testedSolvedBtn: 'Risolto ✓',
     quizPrompt: 'Qual è il significato giusto?',
-    wrongSrsNote: 'Aggiunta alla coda SRS per il ripasso.',
+    correctBanner: 'Corretto! +15 XP',
+    wrongBanner: 'Sbagliato — Aggiunta alla coda di ripasso',
     correctNote: 'Perfetto! Programmata in SRS.',
+    nextWordBtn: 'Prossima parola →',
+    solvedBadge: 'Risolto ✓',
     pairLabel: 'Coppia lingue e livello',
     masterBtn: 'Imparata',
     masteredBtn: 'Imparata ✓',
-    synonymsLabel: 'Sinonimi',
     listenExample: 'Ascolta frase',
     closeLabel: 'Chiudi',
   },
   pt: {
     normalBtn: '1.0x Normal',
     slowBtn: '0.7x Lento',
-    sayItBtn: 'Agora fale você',
-    listeningNow: 'Ouvindo...',
-    sayMatched: 'Ótima pronúncia! +5 XP',
-    sayRetry: 'Tentar de novo',
-    sayUnsupported: 'Reconhecimento de voz indisponível',
     revealTranslation: 'Mostrar significado e tradução',
     hideTranslation: 'Ocultar tradução',
     testMeBtn: 'Testar (+15 XP)',
-    testedSolvedBtn: 'Concluído (+15 XP)',
+    testedSolvedBtn: 'Resolvido ✓',
     quizPrompt: 'Qual significado está correto?',
-    wrongSrsNote: 'Adicionada à fila SRS para revisão.',
+    correctBanner: 'Correto! +15 XP',
+    wrongBanner: 'Incorreto — Adicionada à fila de revisão',
     correctNote: 'Perfeito! Agendado no SRS.',
+    nextWordBtn: 'Próxima palavra →',
+    solvedBadge: 'Resolvido ✓',
     pairLabel: 'Par de idiomas e nível',
     masterBtn: 'Aprendi',
     masteredBtn: 'Aprendi ✓',
-    synonymsLabel: 'Sinônimos',
     listenExample: 'Ouvir frase',
     closeLabel: 'Fechar',
   },
   ja: {
     normalBtn: '1.0x 標準',
     slowBtn: '0.7x ゆっくり',
-    sayItBtn: '発音してみよう',
-    listeningNow: '聴いています...',
-    sayMatched: '素晴らしい発音！ +5 XP',
-    sayRetry: 'もう一度試す',
-    sayUnsupported: '音声認識は未対応のブラウザです',
     revealTranslation: '意味と訳を表示',
     hideTranslation: '訳を隠す',
     testMeBtn: 'テストする (+15 XP)',
-    testedSolvedBtn: '完了 (+15 XP)',
+    testedSolvedBtn: '解答済み ✓',
     quizPrompt: '正しい意味はどれ？',
-    wrongSrsNote: '復習のためSRSキューに追加されました。',
+    correctBanner: '正解！+15 XP',
+    wrongBanner: '不正解 — 復習キューに追加されました',
     correctNote: '正解！SRSに記録しました。',
+    nextWordBtn: '次の単語 →',
+    solvedBadge: '解答済み ✓',
     pairLabel: '言語ペアとレベル',
     masterBtn: '習得',
     masteredBtn: '習得済み ✓',
-    synonymsLabel: '類義語',
     listenExample: '例文を聴く',
     closeLabel: '閉じる',
   },
   ko: {
     normalBtn: '1.0x 보통',
     slowBtn: '0.7x 느리게',
-    sayItBtn: '지금 말해 보세요',
-    listeningNow: '듣는 중...',
-    sayMatched: '훌륭한 발음! +5 XP',
-    sayRetry: '다시 시도',
-    sayUnsupported: '음성 인식이 지원되지 않는 브라우저입니다',
     revealTranslation: '뜻과 번역 보기',
     hideTranslation: '번역 숨기기',
     testMeBtn: '테스트 (+15 XP)',
-    testedSolvedBtn: '완료 (+15 XP)',
+    testedSolvedBtn: '풀이 완료 ✓',
     quizPrompt: '알맞은 뜻은 무엇인가요?',
-    wrongSrsNote: '복습을 위해 SRS 대기열에 추가되었습니다.',
+    correctBanner: '정답! +15 XP',
+    wrongBanner: '오답 — 복습 대기열에 추가됨',
     correctNote: '정답! SRS 일정에 등록됨.',
+    nextWordBtn: '다음 단어 →',
+    solvedBadge: '풀이 완료 ✓',
     pairLabel: '언어 쌍 및 레벨',
     masterBtn: '완료',
     masteredBtn: '학습 완료 ✓',
-    synonymsLabel: '유의어',
     listenExample: '예문 듣기',
     closeLabel: '닫기',
   },
   ar: {
     normalBtn: '1.0x عادي',
     slowBtn: '0.7x بطيء',
-    sayItBtn: 'انطقها الآن',
-    listeningNow: 'جارٍ الاستماع...',
-    sayMatched: 'نطق ممتاز! +5 XP',
-    sayRetry: 'حاول مرة أخرى',
-    sayUnsupported: 'التعرّف الصوتي غير مدعوم هنا',
     revealTranslation: 'إظهار المعنى والترجمة',
     hideTranslation: 'إخفاء الترجمة',
     testMeBtn: 'اختبر نفسك (+15 XP)',
-    testedSolvedBtn: 'مكتمل (+15 XP)',
+    testedSolvedBtn: 'تم الحل ✓',
     quizPrompt: 'ما المعنى الصحيح؟',
-    wrongSrsNote: 'تمت إضافتها إلى قائمة مراجعة SRS.',
+    correctBanner: 'صحيح! +15 XP',
+    wrongBanner: 'خطأ — أُضيفت إلى قائمة المراجعة',
     correctNote: 'أحسنت! تمت الجدولة في SRS.',
+    nextWordBtn: 'الكلمة التالية ←',
+    solvedBadge: 'تم الحل ✓',
     pairLabel: 'زوج اللغات والمستوى',
     masterBtn: 'أتقنتها',
     masteredBtn: 'تم الإتقان ✓',
-    synonymsLabel: 'مرادفات',
     listenExample: 'استمع للجملة',
     closeLabel: 'إغلاق',
   },
   ru: {
     normalBtn: '1.0x Обычн.',
     slowBtn: '0.7x Медл.',
-    sayItBtn: 'Произнесите вслух',
-    listeningNow: 'Слушаю...',
-    sayMatched: 'Отличное произношение! +5 XP',
-    sayRetry: 'Попробовать снова',
-    sayUnsupported: 'Распознавание речи не поддерживается',
     revealTranslation: 'Показать значение и перевод',
     hideTranslation: 'Скрыть перевод',
     testMeBtn: 'Проверить (+15 XP)',
-    testedSolvedBtn: 'Пройдено (+15 XP)',
+    testedSolvedBtn: 'Решено ✓',
     quizPrompt: 'Какое значение верное?',
-    wrongSrsNote: 'Добавлено в очередь повторения SRS.',
+    correctBanner: 'Верно! +15 XP',
+    wrongBanner: 'Неверно — добавлено в очередь повторения',
     correctNote: 'Верно! Запланировано в SRS.',
+    nextWordBtn: 'Следующее слово →',
+    solvedBadge: 'Решено ✓',
     pairLabel: 'Языковая пара и уровень',
     masterBtn: 'Выучил',
     masteredBtn: 'Выучено ✓',
-    synonymsLabel: 'Синонимы',
     listenExample: 'Слушать пример',
     closeLabel: 'Закрыть',
   },
   zh: {
     normalBtn: '1.0x 常速',
     slowBtn: '0.7x 慢速',
-    sayItBtn: '现在开口读',
-    listeningNow: '正在聆听...',
-    sayMatched: '发音很棒！+5 XP',
-    sayRetry: '再试一次',
-    sayUnsupported: '当前浏览器不支持语音识别',
     revealTranslation: '显示释义与翻译',
     hideTranslation: '隐藏翻译',
     testMeBtn: '测一测 (+15 XP)',
-    testedSolvedBtn: '已完成 (+15 XP)',
+    testedSolvedBtn: '已解答 ✓',
     quizPrompt: '哪个释义最匹配？',
-    wrongSrsNote: '已自动加入 SRS 间隔复习队列。',
+    correctBanner: '答对了！+15 XP',
+    wrongBanner: '答错了 — 已加入复习队列',
     correctNote: '答对了！已加入 SRS 复习计划。',
+    nextWordBtn: '下一个词 →',
+    solvedBadge: '已解答 ✓',
     pairLabel: '语言对与等级',
     masterBtn: '已掌握',
     masteredBtn: '已掌握 ✓',
-    synonymsLabel: '近义词',
     listenExample: '听例句',
     closeLabel: '关闭',
   },
@@ -621,6 +489,7 @@ export default function VocabularySlide({
   cookieBannerVisible = false,
   onButtonPop,
   onEarnXp,
+  onNextSlide,
   onOpenShare,
   onSuccessSound,
   onWrongSound,
@@ -632,7 +501,6 @@ export default function VocabularySlide({
   const reduced = useReducedMotion() === true;
   const rootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
 
   const [storedPrefs, setStoredPrefs] = useState<LanguagePairSelection>(() =>
     readStoredLanguagePreferences(propUiLang ?? lang)
@@ -650,22 +518,22 @@ export default function VocabularySlide({
 
   const effectiveUiLang =
     normalizeEnabledLanguage(propUiLang) ?? storedPrefs.uiLang ?? lang;
-  const effectiveTargetLang =
-    normalizeEnabledLanguage(propTargetLang ?? card.targetLang) ??
-    storedPrefs.targetLang ??
-    'en';
-  const effectiveNativeLang =
-    normalizeEnabledLanguage(propNativeLang ?? card.nativeLang) ??
-    storedPrefs.nativeLang ??
-    effectiveUiLang;
+  const cardTargetLang: EnabledLanguageCode =
+    normalizeEnabledLanguage(card.targetLang) ?? 'en';
+  const cardNativeLang: EnabledLanguageCode =
+    normalizeEnabledLanguage(card.nativeLang) ?? 'tr';
+  const filterTargetLang: EnabledLanguageCode =
+    normalizeEnabledLanguage(propTargetLang) ?? storedPrefs.targetLang ?? cardTargetLang;
+  const filterNativeLang: EnabledLanguageCode =
+    normalizeEnabledLanguage(propNativeLang) ?? storedPrefs.nativeLang ?? effectiveUiLang;
 
   const copy = FEED_EXPERIENCE_COPY[lang];
   const slideCopy = SLIDE_UI_COPY[effectiveUiLang] ?? SLIDE_UI_COPY.en;
   const t = translations[lang];
 
   const targetMeta = useMemo(
-    () => getLanguageMeta(effectiveTargetLang),
-    [effectiveTargetLang]
+    () => getLanguageMeta(cardTargetLang),
+    [cardTargetLang]
   );
 
   const [saved, setSaved] = useState(false);
@@ -676,14 +544,11 @@ export default function VocabularySlide({
   const [isQuizOpen, setIsQuizOpen] = useState(false);
   const [isPairSwitcherOpen, setIsPairSwitcherOpen] = useState(false);
   const [wrongOptions, setWrongOptions] = useState<string[]>([]);
+  const [pickedOptionText, setPickedOptionText] = useState<string | null>(null);
+  const [wasCorrect, setWasCorrect] = useState<boolean | null>(null);
   const [solved, setSolved] = useState(false);
   const [xpAwarded, setXpAwarded] = useState(false);
   const [playingTarget, setPlayingTarget] = useState<'word' | 'slow' | 'example' | null>(null);
-  const [pronounceState, setPronounceState] = useState<
-    'idle' | 'listening' | 'matched' | 'retry' | 'unsupported'
-  >('idle');
-  const [pronounceTranscript, setPronounceTranscript] = useState<string>('');
-  const [pronounceXpGranted, setPronounceXpGranted] = useState(false);
 
   // Media state + lazy media fetch when card has no media URL yet
   const cachedMedia = CLIENT_VOCAB_MEDIA_CACHE.get(card.id);
@@ -695,26 +560,43 @@ export default function VocabularySlide({
   const [videoFailed, setVideoFailed] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
 
-  const poolForQuiz = useMemo(
-    () => (vocabPool && vocabPool.length > 0 ? vocabPool : getVocabularyFacts()),
-    [vocabPool]
-  );
+  const poolForQuiz = useMemo(() => {
+    const source = vocabPool && vocabPool.length > 0 ? vocabPool : getVocabularyFacts();
+    const matched = source.filter(
+      (item) => (normalizeEnabledLanguage(item.targetLang) ?? 'en') === cardTargetLang
+    );
+    return matched.length > 0 ? matched : source;
+  }, [vocabPool, cardTargetLang]);
 
   useEffect(() => {
     setSaved(isVocabWordSaved(card.word));
     setLiked(isFactLiked(card.id));
     setMastered(isVocabMastered(card.id) || isVocabMastered(card.word));
     const persisted = readVocabQuizProgress(card.id);
+    const restoredWrong = Array.isArray(persisted?.wrongOptions) ? persisted.wrongOptions : [];
+    const restoredPicked =
+      typeof persisted?.pickedOptionText === 'string' && persisted.pickedOptionText.length > 0
+        ? persisted.pickedOptionText
+        : restoredWrong.length > 0
+          ? restoredWrong[restoredWrong.length - 1]
+          : null;
+    const restoredWasCorrect =
+      typeof persisted?.wasCorrect === 'boolean'
+        ? persisted.wasCorrect
+        : persisted?.solved
+          ? true
+          : restoredPicked
+            ? false
+            : null;
     setSolved(Boolean(persisted?.solved));
     setXpAwarded(Boolean(persisted?.xpAwarded));
-    setWrongOptions(Array.isArray(persisted?.wrongOptions) ? persisted.wrongOptions : []);
+    setWrongOptions(restoredWrong);
+    setPickedOptionText(restoredPicked);
+    setWasCorrect(restoredWasCorrect);
     setPlayingTarget(null);
     setIsQuizOpen(false);
     setIsPairSwitcherOpen(false);
-    setShowTranslation(Boolean(persisted?.solved));
-    setPronounceState('idle');
-    setPronounceTranscript('');
-    setPronounceXpGranted(false);
+    setShowTranslation(Boolean(persisted?.solved || restoredPicked));
     setVideoFailed(false);
     setImgFailed(false);
     setFetchedMedia(CLIENT_VOCAB_MEDIA_CACHE.get(card.id) ?? null);
@@ -774,30 +656,8 @@ export default function VocabularySlide({
       setIsQuizOpen(false);
       setIsPairSwitcherOpen(false);
       setPlayingTarget(null);
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {
-          // Ignore abort errors
-        }
-        recognitionRef.current = null;
-      }
-      setPronounceState((curr) => (curr === 'listening' ? 'idle' : curr));
     }
   }, [isActive]);
-
-  useEffect(() => {
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {
-          // Ignore abort errors
-        }
-        recognitionRef.current = null;
-      }
-    };
-  }, []);
 
   useEffect(() => {
     const onCloseOverlays = () => {
@@ -835,15 +695,19 @@ export default function VocabularySlide({
   }, [card.word, card.id]);
 
   const quiz = useMemo(
-    () => buildVocabQuizChoices(card, poolForQuiz, effectiveUiLang, effectiveTargetLang),
-    [card, poolForQuiz, effectiveUiLang, effectiveTargetLang]
+    () => buildVocabQuizChoices(card, poolForQuiz, effectiveUiLang, cardTargetLang),
+    [card, poolForQuiz, effectiveUiLang, cardTargetLang]
   );
 
   const posLabel = PART_OF_SPEECH_LABELS[card.partOfSpeech]?.[lang] || card.partOfSpeech;
   const cefrLabel = (card.cefrLevel || 'B2').trim().toUpperCase();
   const examTag = useMemo(
-    () => card.examTags?.[0] || getSmartExamTagsForLang(effectiveTargetLang)[0] || 'Vocab',
-    [card.examTags, effectiveTargetLang]
+    () =>
+      card.examTags?.[0] ||
+      SHORT_EXAM_BADGE[cardTargetLang] ||
+      getSmartExamTagsForLang(cardTargetLang)[0] ||
+      'Vocab',
+    [card.examTags, cardTargetLang]
   );
   const synonyms = useMemo(
     () => (card.synonyms || []).map((item) => item.trim()).filter(Boolean).slice(0, 2),
@@ -912,90 +776,6 @@ export default function VocabularySlide({
     }
   };
 
-  const handlePronounceCheck = () => {
-    vibrateTap(12);
-    onButtonPop();
-
-    if (pronounceState === 'listening' && recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        // Ignore stop errors
-      }
-      setPronounceState('idle');
-      return;
-    }
-
-    const RecCtor = getSpeechRecognitionCtor();
-    if (!RecCtor) {
-      setPronounceState('unsupported');
-      toast(slideCopy.sayUnsupported);
-      return;
-    }
-
-    try {
-      const rec = new RecCtor();
-      rec.lang = targetMeta?.bcp47 ?? 'en-US';
-      rec.interimResults = false;
-      rec.maxAlternatives = 3;
-      recognitionRef.current = rec;
-      setPronounceState('listening');
-      setPronounceTranscript('');
-
-      let handled = false;
-      rec.onresult = (event) => {
-        handled = true;
-        const transcripts: string[] = [];
-        const firstResult = event.results?.[0];
-        if (firstResult) {
-          for (let i = 0; i < firstResult.length; i += 1) {
-            const tr = firstResult[i]?.transcript;
-            if (typeof tr === 'string' && tr.trim()) transcripts.push(tr.trim());
-          }
-        }
-        const bestSpoken = transcripts[0] || '';
-        setPronounceTranscript(bestSpoken);
-        const matched = evaluatePronunciationMatch(card.word, transcripts);
-        if (matched) {
-          setPronounceState('matched');
-          onSuccessSound?.();
-          if (!pronounceXpGranted) {
-            setPronounceXpGranted(true);
-            onEarnXp?.(5, 'vocab_pronunciation');
-          }
-        } else {
-          setPronounceState('retry');
-          onWrongSound?.();
-        }
-      };
-
-      rec.onerror = (event) => {
-        handled = true;
-        const err = event?.error;
-        if (err === 'not-allowed' || err === 'service-not-allowed') {
-          setPronounceState('unsupported');
-          toast(slideCopy.sayUnsupported);
-        } else {
-          setPronounceState('retry');
-        }
-      };
-
-      rec.onend = () => {
-        if (recognitionRef.current === rec) {
-          recognitionRef.current = null;
-        }
-        if (!handled) {
-          setPronounceState((curr) => (curr === 'listening' ? 'idle' : curr));
-        }
-      };
-
-      rec.start();
-    } catch {
-      setPronounceState('unsupported');
-      toast(slideCopy.sayUnsupported);
-    }
-  };
-
   const handleToggleLike = useCallback(() => {
     vibrateTap(18);
     onButtonPop();
@@ -1053,7 +833,7 @@ export default function VocabularySlide({
       return;
     }
     const text =
-      effectiveUiLang === 'en' && effectiveTargetLang === 'en'
+      effectiveUiLang === 'en' && cardTargetLang === 'en'
         ? `${card.word} ${phonetic} — ${card.definitionEn}`
         : `${card.word} ${phonetic} — ${card.meaningTr}`;
     const shareUrlObj = new URL(window.location.href);
@@ -1075,7 +855,7 @@ export default function VocabularySlide({
         // Ignore dismissed share sheet
       }
     }
-  }, [card, effectiveTargetLang, effectiveUiLang, onButtonPop, onOpenShare, phonetic, t.copiedLink]);
+  }, [card, cardTargetLang, effectiveUiLang, onButtonPop, onOpenShare, phonetic, t.copiedLink]);
 
   useEffect(() => {
     const onCardAction = (event: Event) => {
@@ -1111,11 +891,21 @@ export default function VocabularySlide({
     toast(copy.vocabNotebookTitle);
   };
 
+  const isQuizAnswered = solved || pickedOptionText !== null;
+
+  const shortMeaning =
+    effectiveUiLang === 'en' && cardTargetLang === 'en' && cardNativeLang !== 'en'
+      ? card.definitionEn || card.meaningTr
+      : card.meaningTr || card.definitionEn;
+
   const handleQuizPick = (idx: number) => {
-    if (solved) return;
+    if (isQuizAnswered) return;
     const isCorrect = idx === quiz.correctIdx;
     const pickedText = quiz.options[idx] ?? '';
     const willAwardXp = isCorrect && !xpAwarded;
+    setPickedOptionText(pickedText);
+    setWasCorrect(isCorrect);
+    setShowTranslation(true);
     void trackEvent(card.id, 'vocabulary', 'quiz_answer', {
       correct: isCorrect,
       category: 'vocabulary',
@@ -1125,7 +915,6 @@ export default function VocabularySlide({
     });
     if (isCorrect) {
       setSolved(true);
-      setShowTranslation(true);
       vibrateTap(30);
       onSuccessSound?.();
       queueVocabSrsItem(card.id, 4);
@@ -1138,6 +927,8 @@ export default function VocabularySlide({
         solved: true,
         xpAwarded: nextXpAwarded,
         wrongOptions,
+        pickedOptionText: pickedText,
+        wasCorrect: true,
       });
     } else {
       const nextWrong =
@@ -1150,6 +941,8 @@ export default function VocabularySlide({
         solved: false,
         xpAwarded,
         wrongOptions: nextWrong,
+        pickedOptionText: pickedText,
+        wasCorrect: false,
       });
       vibrateTap(14);
       onWrongSound?.();
@@ -1160,11 +953,7 @@ export default function VocabularySlide({
     ? 'pb-[calc(5rem+env(safe-area-inset-bottom)+64px)] lg:pb-6'
     : 'pb-[calc(5rem+env(safe-area-inset-bottom)+8px)] lg:pb-6';
 
-  const nuanceText =
-    card.nuanceNative?.trim() ||
-    (synonyms.length > 0
-      ? `${slideCopy.synonymsLabel}: ${synonyms.join(' · ')}`
-      : card.definitionEn);
+  const nuanceText = card.nuanceNative?.trim() || '';
 
   return (
     <div
@@ -1247,19 +1036,19 @@ export default function VocabularySlide({
                 window.dispatchEvent(
                   new CustomEvent('scrolly-open-language-picker', {
                     detail: {
-                      nativeLang: effectiveNativeLang,
-                      targetLang: effectiveTargetLang,
+                      nativeLang: filterNativeLang,
+                      targetLang: filterTargetLang,
                     },
                   })
                 );
               }}
               className="inline-flex min-h-8 items-center gap-1 rounded-pill border border-zinc-100/25 bg-black/55 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-white backdrop-blur-md transition hover:bg-black/75"
             >
-              <span>{effectiveNativeLang.toUpperCase()}</span>
+              <span>{cardNativeLang.toUpperCase()}</span>
               <span aria-hidden="true" className="text-cik-berry">
                 →
               </span>
-              <span>{effectiveTargetLang.toUpperCase()}</span>
+              <span>{cardTargetLang.toUpperCase()}</span>
             </button>
 
             <span
@@ -1269,10 +1058,19 @@ export default function VocabularySlide({
               {cefrLabel}
             </span>
 
-              <span className="inline-flex min-h-8 items-center gap-1 rounded-pill bg-cik-cta/90 px-2.5 py-1 text-[11px] font-extrabold text-cik-on-cta shadow-e1 backdrop-blur-md">
+            <span className="inline-flex min-h-8 items-center gap-1 rounded-pill bg-cik-cta/90 px-2.5 py-1 text-[11px] font-extrabold text-cik-on-cta shadow-e1 backdrop-blur-md">
               <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span className="truncate max-w-[110px]">{examTag}</span>
             </span>
+
+            {isQuizAnswered ? (
+              <span
+                data-testid="vocab-solved-badge"
+                className="inline-flex min-h-8 items-center gap-1 rounded-pill bg-cik-mint px-2.5 py-1 text-[11px] font-extrabold text-cik-mint-text shadow-e1 backdrop-blur-md"
+              >
+                {slideCopy.solvedBadge}
+              </span>
+            ) : null}
           </div>
         </div>
 
@@ -1318,8 +1116,8 @@ export default function VocabularySlide({
             ) : null}
           </div>
 
-          {/* 1.0x Normal, 0.7x Slow, & Web Speech Pronunciation Check */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          {/* 1.0x Normal & 0.7x Slow */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               aria-busy={playingTarget === 'word'}
@@ -1328,7 +1126,7 @@ export default function VocabularySlide({
                 event.stopPropagation();
                 handleSpeak('word', card.word, 1.0);
               }}
-              className={`inline-flex min-h-10 items-center gap-1.5 rounded-pill px-3.5 py-1.5 text-xs font-extrabold transition ${
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-pill px-4 py-1.5 text-xs font-extrabold transition ${
                 playingTarget === 'word'
                   ? 'animate-pulse bg-cik-cta text-cik-on-cta ring-2 ring-cik-focus'
                   : 'bg-cik-cta text-cik-on-cta shadow-e1 hover:brightness-105'
@@ -1346,7 +1144,7 @@ export default function VocabularySlide({
                 event.stopPropagation();
                 handleSpeak('slow', card.word, 0.7);
               }}
-              className={`inline-flex min-h-10 items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-xs font-extrabold backdrop-blur-md transition ${
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-pill border px-4 py-1.5 text-xs font-extrabold backdrop-blur-md transition ${
                 playingTarget === 'slow'
                   ? 'animate-pulse border-cik-berry bg-black/75 text-white ring-2 ring-cik-focus'
                   : 'border-zinc-100/25 bg-black/55 text-white hover:bg-black/75'
@@ -1355,48 +1153,7 @@ export default function VocabularySlide({
               <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{slideCopy.slowBtn}</span>
             </button>
-
-            <button
-              type="button"
-              data-testid="vocab-pronounce-btn"
-              aria-pressed={pronounceState === 'listening'}
-              onClick={(event) => {
-                event.stopPropagation();
-                handlePronounceCheck();
-              }}
-              className={`inline-flex min-h-10 items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-xs font-extrabold backdrop-blur-md transition ${
-                pronounceState === 'listening'
-                  ? 'animate-pulse border-cik-rose bg-cik-rose text-cik-rose-text ring-2 ring-cik-focus'
-                  : pronounceState === 'matched'
-                    ? 'border-cik-mint bg-cik-mint text-cik-mint-text'
-                    : 'border-zinc-100/25 bg-black/55 text-white hover:bg-black/75'
-              }`}
-            >
-              {pronounceState === 'unsupported' ? (
-                <MicOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-              ) : (
-                <Mic className="h-4 w-4 shrink-0" aria-hidden="true" />
-              )}
-              <span>
-                {pronounceState === 'listening'
-                  ? slideCopy.listeningNow
-                  : pronounceState === 'matched'
-                    ? slideCopy.sayMatched
-                    : slideCopy.sayItBtn}
-              </span>
-            </button>
           </div>
-
-          {pronounceState === 'retry' || pronounceState === 'unsupported' ? (
-            <p
-              data-testid="vocab-pronounce-feedback"
-              className="mt-2 rounded-pill bg-black/70 px-3 py-1 text-xs font-bold text-cik-butter backdrop-blur-md"
-            >
-              {pronounceState === 'unsupported'
-                ? slideCopy.sayUnsupported
-                : `${slideCopy.sayRetry}${pronounceTranscript ? `: "${pronounceTranscript}"` : ''}`}
-            </p>
-          ) : null}
         </div>
 
         {/* Bottom Cinema Subtitle Block + Right Mobile Action Rail */}
@@ -1459,9 +1216,9 @@ export default function VocabularySlide({
                   data-testid="vocab-native-translation"
                   className="mt-2 space-y-0.5 border-t border-zinc-100/15 pt-2 text-xs"
                 >
-                  <p className="text-sm font-extrabold text-cik-butter">{card.meaningTr}</p>
+                  <p className="text-sm font-extrabold text-cik-butter">{shortMeaning}</p>
                   {card.exampleTr ? <p className="text-zinc-200">{card.exampleTr}</p> : null}
-                  {card.definitionEn && card.definitionEn !== card.meaningTr ? (
+                  {card.definitionEn && card.definitionEn !== shortMeaning ? (
                     <p className="text-zinc-300">{card.definitionEn}</p>
                   ) : null}
                 </div>
@@ -1491,13 +1248,13 @@ export default function VocabularySlide({
                   setIsQuizOpen(true);
                 }}
                 className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-pill px-4 py-2 text-xs font-extrabold shadow-e1 transition ${
-                  solved
+                  isQuizAnswered
                     ? 'bg-cik-mint text-cik-mint-text'
                     : 'bg-cik-cta text-cik-on-cta hover:brightness-105'
                 }`}
               >
                 <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{solved ? slideCopy.testedSolvedBtn : slideCopy.testMeBtn}</span>
+                <span>{isQuizAnswered ? slideCopy.solvedBadge : slideCopy.testMeBtn}</span>
               </button>
 
               <button
@@ -1626,7 +1383,7 @@ export default function VocabularySlide({
               data-testid="vocab-quick-guess"
               data-scroll-contain="true"
               onClick={(event) => event.stopPropagation()}
-              className="max-h-[72dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-sheet border-t border-cik-line bg-cik-bg-elevated p-4 pb-[calc(env(safe-area-inset-bottom)+24px)] text-cik-text shadow-e3 lg:pb-6"
+              className="max-h-[75dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-sheet border-t border-cik-line bg-cik-bg-elevated p-4 pb-[calc(env(safe-area-inset-bottom)+84px)] text-cik-text shadow-e3 lg:pb-6"
             >
               <div className="mx-auto mb-3 h-1.5 w-10 rounded-pill bg-cik-line" aria-hidden="true" />
               <div className="mb-3 flex items-start justify-between gap-2">
@@ -1652,17 +1409,22 @@ export default function VocabularySlide({
               <div className="grid gap-2">
                 {quiz.options.map((opt, idx) => {
                   const isCorrect = idx === quiz.correctIdx;
-                  const pickedWrong = wrongOptions.includes(opt);
+                  const isPickedWrong =
+                    (pickedOptionText === opt && !isCorrect) ||
+                    (wrongOptions.includes(opt) && !isCorrect);
                   let style = 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-pink';
-                  if (solved && isCorrect) {
+                  if (isQuizAnswered && isCorrect) {
                     style = 'border-cik-mint bg-cik-mint text-cik-mint-text';
-                  } else if (pickedWrong) {
+                  } else if (isQuizAnswered && isPickedWrong) {
                     style = 'border-cik-rose bg-cik-rose text-cik-rose-text';
+                  } else if (isQuizAnswered) {
+                    style = 'border-cik-line bg-cik-surface text-cik-text-2 opacity-60';
                   }
                   return (
                     <button
                       key={`${card.id}-${effectiveUiLang}-q-${idx}`}
                       type="button"
+                      disabled={isQuizAnswered}
                       onClick={() => handleQuizPick(idx)}
                       data-testid={`vocab-quiz-option-${idx}`}
                       data-option-text={opt}
@@ -1674,25 +1436,44 @@ export default function VocabularySlide({
                 })}
               </div>
 
-              {!solved && wrongOptions.length > 0 ? (
-                <p data-testid="vocab-wrong-feedback" className="mt-2.5 text-xs font-bold text-cik-rose-text">
-                  {slideCopy.wrongSrsNote}
-                </p>
-              ) : null}
-
-              {solved ? (
-                <div data-testid="vocab-meaning-reveal" className="mt-3 rounded-cik-md bg-cik-mint p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-extrabold text-cik-mint-text">
-                      {effectiveUiLang === 'en' && effectiveTargetLang === 'en'
-                        ? card.definitionEn
-                        : card.meaningTr}
+              {isQuizAnswered ? (
+                <div className="mt-3 space-y-2.5">
+                  <div
+                    data-testid="vocab-meaning-reveal"
+                    className={`rounded-cik-md p-3 ${
+                      wasCorrect === false
+                        ? 'border border-cik-rose bg-cik-rose text-cik-rose-text'
+                        : 'border border-cik-mint bg-cik-mint text-cik-mint-text'
+                    }`}
+                  >
+                    <p
+                      data-testid={wasCorrect === false ? 'vocab-wrong-feedback' : 'vocab-xp-badge'}
+                      className="text-xs font-extrabold uppercase tracking-wide"
+                    >
+                      {wasCorrect === false ? slideCopy.wrongBanner : slideCopy.correctBanner}
                     </p>
-                    <span data-testid="vocab-xp-badge" className="shrink-0 text-xs font-extrabold text-cik-mint-text">
-                      +15 XP
-                    </span>
+                    <p className="mt-1 text-sm font-extrabold">{shortMeaning}</p>
+                    {wasCorrect !== false ? (
+                      <p className="mt-0.5 text-xs font-semibold opacity-90">
+                        {slideCopy.correctNote}
+                      </p>
+                    ) : null}
                   </div>
-                  <p className="mt-1 text-xs font-semibold text-cik-mint-text">{slideCopy.correctNote}</p>
+
+                  <button
+                    type="button"
+                    data-testid="vocab-next-word-btn"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      vibrateTap(10);
+                      onButtonPop();
+                      setIsQuizOpen(false);
+                      onNextSlide?.();
+                    }}
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-pill bg-cik-cta px-4 py-2 text-xs font-extrabold text-cik-on-cta shadow-e1 transition hover:brightness-105"
+                  >
+                    {slideCopy.nextWordBtn}
+                  </button>
                 </div>
               ) : null}
             </motion.div>
@@ -1737,8 +1518,8 @@ export default function VocabularySlide({
               <LanguagePickerBar
                 variant="compact"
                 uiLang={effectiveUiLang}
-                nativeLang={effectiveNativeLang}
-                targetLang={effectiveTargetLang}
+                nativeLang={filterNativeLang}
+                targetLang={filterTargetLang}
                 onChangePair={(pair) => {
                   setStoredPrefs(pair);
                   onChangePair?.(pair);

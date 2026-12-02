@@ -326,6 +326,20 @@ export async function GET(request: Request) {
     );
 
     let mergedCards: VocabularyCard[] = [...filteredDbCards];
+    if (mergedCards.length === 0 && targetLang !== 'en') {
+      const targetFallback = await getVocabularyCardsFilteredServer({
+        targetLang,
+        cefrLevel: cefr === 'ALL' ? undefined : cefr,
+        limit,
+      });
+      const genuineTargetCards = targetFallback.vocabulary.filter(
+        (c) =>
+          (c.targetLang || 'en').toLowerCase() === targetLang &&
+          (c.nativeLang || 'tr').toLowerCase() !== targetLang &&
+          matchesCefr(c.cefrLevel, cefr)
+      );
+      mergedCards = [...genuineTargetCards];
+    }
     if (targetLang === 'en') {
       const staticFiltered = getVocabularyFacts().filter((c) => matchesCefr(c.cefrLevel, cefr));
       if (nativeLang === 'tr' || mergedCards.length === 0) {
@@ -344,9 +358,9 @@ export async function GET(request: Request) {
     }
 
     const pairCardCount =
-      targetLang === 'en' && nativeLang !== 'tr'
-        ? filteredDbCards.length
-        : mergedCards.length;
+      targetLang === 'en' && nativeLang === 'tr'
+        ? mergedCards.length
+        : filteredDbCards.length;
 
     const isBot = isSearchOrAiBot(request.headers.get('user-agent'));
     const aiToken = getAiGenerationToken();
