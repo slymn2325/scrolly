@@ -1,33 +1,12 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import FactDetailPageContent, { buildFactMetadata } from '@/components/FactDetailPageContent';
-import { getAllFactsServer } from '@/lib/db';
-import { hasFactTranslatedContent } from '@/lib/factMultilingual';
-import { indexableFactSlug } from '@/lib/indexableFacts';
-import { ENABLED_LANG_CODES, isEnabledLanguage } from '@/lib/languages';
+import { isEnabledLanguage } from '@/lib/languages';
 
-export const revalidate = 3600;
+export const dynamic = 'force-dynamic';
 
 interface MultilingualFactPageProps {
   params: Promise<{ lang: string; slug: string }>;
-}
-
-export async function generateStaticParams() {
-  const allFacts = await getAllFactsServer();
-  const paramsList: Array<{ lang: string; slug: string }> = [];
-
-  for (const fact of allFacts) {
-    const primarySlug = indexableFactSlug(fact);
-    if (!primarySlug) continue;
-    for (const code of ENABLED_LANG_CODES) {
-      if (code === 'tr' || code === 'en') continue;
-      if (hasFactTranslatedContent(fact, code)) {
-        paramsList.push({ lang: code, slug: primarySlug });
-      }
-    }
-  }
-
-  return paramsList;
 }
 
 export async function generateMetadata({
