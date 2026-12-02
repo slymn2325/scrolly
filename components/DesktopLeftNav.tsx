@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CalendarCheck, Flame, Mail, Moon, Sparkles, Sun, WifiOff } from 'lucide-react';
+import { Flame, Mail, Moon, Sparkles, Sun, WifiOff } from 'lucide-react';
 import { type Language } from '@/i18n/translations';
 import type { DockTabId } from '@/utils/fluentAssets';
 import BrandLogo from '@/components/BrandLogo';
@@ -151,7 +151,6 @@ export default function DesktopLeftNav({
     );
   };
 
-  const dailyActive = activeRoute === 'daily';
   const studioActive = activeRoute === 'studio';
 
   return (
@@ -204,29 +203,9 @@ export default function DesktopLeftNav({
         </button>
       </div>
 
-      {/* Ordered Navigation: Keşfet, Günün 3'lüsü, Quiz, Sıralama, Scrolla, Profil, Hikâye Stüdyosu */}
+      {/* Ordered Navigation: Keşfet, Quiz, Sıralama, Scrolla, Profil, Hikâye Stüdyosu */}
       <nav className="flex flex-1 flex-col gap-1" aria-label={lang === 'tr' ? 'Ana menü' : 'Main'}>
-        {renderPrimaryItem(PRIMARY_TABS[0])}
-
-        <Link
-          href={lang === 'en' ? '/daily?lang=en' : '/daily'}
-          data-testid="desktop-nav-daily"
-          aria-current={dailyActive ? 'page' : undefined}
-          title={lang === 'tr' ? "Günün 3'lüsü" : 'Daily Triple'}
-          className={navItemCls(dailyActive)}
-        >
-          <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
-            <CalendarCheck
-              size={20}
-              strokeWidth={2}
-              className={dailyActive ? 'text-cik-cta' : 'text-cik-text-2'}
-              aria-hidden="true"
-            />
-          </span>
-          <span className="truncate">{lang === 'tr' ? "Günün 3'lüsü" : 'Daily Triple'}</span>
-        </Link>
-
-        {PRIMARY_TABS.slice(1).map((item) => renderPrimaryItem(item))}
+        {PRIMARY_TABS.map((item) => renderPrimaryItem(item))}
 
         <Link
           href={lang === 'en' ? '/studio?lang=en' : '/studio'}

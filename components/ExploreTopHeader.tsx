@@ -40,6 +40,7 @@ interface ExploreTopHeaderProps {
   onSelectSuperGroup: (group: CategorySuperGroupId) => void;
   onSelectVocabLevel: (lvl: VocabLevelFilter) => void;
   onOpenLanguageModal: () => void;
+  onOpenDailyTriple?: () => void;
   onButtonPop: () => void;
 }
 
@@ -56,6 +57,7 @@ export default function ExploreTopHeader({
   onSelectSuperGroup,
   onSelectVocabLevel,
   onOpenLanguageModal,
+  onOpenDailyTriple,
   onButtonPop,
 }: ExploreTopHeaderProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -344,13 +346,24 @@ export default function ExploreTopHeader({
       {/* Right: Daily Triple, Language Pair Modal Trigger, Notifications */}
       <div className="flex shrink-0 items-center gap-2">
         <Link
-          href={uiLang === 'en' ? '/daily?lang=en' : '/daily'}
+          href={uiLang === 'en' ? '/en?tab=quiz&mode=daily' : '/?tab=quiz&mode=daily'}
           prefetch
           data-testid="desktop-hud-daily-link"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             onButtonPop();
             e.stopPropagation();
+            if (
+              onOpenDailyTriple &&
+              !e.metaKey &&
+              !e.ctrlKey &&
+              !e.shiftKey &&
+              !e.altKey &&
+              e.button === 0
+            ) {
+              e.preventDefault();
+              onOpenDailyTriple();
+            }
           }}
           className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-butter px-3 text-xs font-bold text-cik-butter-text transition-opacity hover:opacity-90"
         >

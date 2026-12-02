@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useMemo } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
@@ -18,22 +17,16 @@ import {
   X,
 } from 'lucide-react';
 import CategoryIcon from '@/components/CategoryIcon';
+import DailyTripleGame from '@/components/DailyTripleGame';
 import { IconButton } from '@/components/cikartma';
-import DailyGuessCard from '@/components/DailyGuessCard';
 import {
   CATEGORIES,
-  getCategoriesBySuperGroup,
-  getCategoryMeta,
-  SUPER_GROUPS,
-  type CategoryFilter,
   type CategoryId,
-  type CategorySuperGroupId,
   type Language,
   translations,
-  VOCABULARY_META,
 } from '@/i18n/translations';
+import type { DailyTripleBundle } from '@/lib/dailyTriple';
 import { sheetTransition } from '@/lib/motion';
-import type { FactCard } from '@/types/fact';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
 import { useEscapeClose } from '@/utils/useEscapeClose';
 import { normalizeCategoryAccuracy, type UserMemoryState } from '@/utils/userMemory';
@@ -43,13 +36,14 @@ export type QuizModeChoice = 'daily' | 'weekly' | 'memory' | 'vocabulary';
 interface QuizHubModalProps {
   open: boolean;
   lang: Language;
+  uiLang?: string;
   dailyCompleted: boolean;
   dailyBestScore: number;
   recentCount: number;
   streakDays?: number;
   xp?: number;
   categoryAccuracy?: UserMemoryState['categoryAccuracy'];
-  dailyGuessFact?: FactCard | null;
+  dailyTriple?: DailyTripleBundle | null;
   presentation?: 'modal' | 'page';
   onSelectMode: (mode: QuizModeChoice) => void;
   onDailyGuessReward?: (
@@ -58,6 +52,7 @@ interface QuizHubModalProps {
     category?: CategoryId,
     accuracyPct?: number
   ) => void;
+  onDailyTripleCompleteBonus?: (xpDelta: number) => void;
   onClose: () => void;
   onButtonPop: () => void;
 }
@@ -71,16 +66,18 @@ const pageContainer =
 export default function QuizHubModal({
   open,
   lang,
+  uiLang,
   dailyCompleted,
   dailyBestScore,
   recentCount,
   streakDays = 0,
   xp = 0,
   categoryAccuracy,
-  dailyGuessFact = null,
+  dailyTriple = null,
   presentation = 'modal',
   onSelectMode,
   onDailyGuessReward,
+  onDailyTripleCompleteBonus,
   onClose,
   onButtonPop,
 }: QuizHubModalProps) {
@@ -88,8 +85,6 @@ export default function QuizHubModal({
   const isPage = presentation === 'page';
   const reduced = useReducedMotion() === true;
   const clampedRecent = Math.min(5, Math.max(0, recentCount));
-  const [activeGroup, setActiveGroup] = useState<CategorySuperGroupId>('all');
-  const [focusedCategory, setFocusedCategory] = useState<CategoryFilter>('all');
 
   useEscapeClose(open && !isPage, onClose);
 
@@ -105,17 +100,9 @@ export default function QuizHubModal({
     [categoryAccuracy]
   );
 
-  const categoryDomains = useMemo(() => {
-    const groupCats = getCategoriesBySuperGroup(activeGroup).filter((c) => c.id !== 'all');
-    if (activeGroup === 'all' || activeGroup === 'language_culture') {
-      return [...groupCats, VOCABULARY_META];
-    }
-    return groupCats;
-  }, [activeGroup]);
-
   const accuracySummaryRows = useMemo(() => {
     const candidates = CATEGORIES.filter((c) => c.id !== 'all');
-    const ranked = candidates
+    return candidates
       .map((cat) => {
         const stat = normalizedAccuracy[cat.id as CategoryId];
         const attempts = stat?.attempts ?? 0;
@@ -123,19 +110,9 @@ export default function QuizHubModal({
         return { cat, attempts, avgPct };
       })
       .filter((row) => row.attempts > 0)
-      .sort((a, b) => b.attempts - a.attempts || b.avgPct - a.avgPct);
-
-    if (focusedCategory !== 'all' && focusedCategory !== 'vocabulary') {
-      const catMeta = getCategoryMeta(focusedCategory);
-      const stat = normalizedAccuracy[focusedCategory as CategoryId];
-      const attempts = stat?.attempts ?? 0;
-      const avgPct = attempts > 0 ? Math.round((stat.totalPct || 0) / attempts) : 0;
-      const others = ranked.filter((r) => r.cat.id !== focusedCategory).slice(0, 3);
-      return [{ cat: catMeta, attempts, avgPct }, ...others];
-    }
-
-    return ranked.slice(0, 4);
-  }, [normalizedAccuracy, focusedCategory]);
+      .sort((a, b) => b.attempts - a.attempts || b.avgPct - a.avgPct)
+      .slice(0, 4);
+  }, [normalizedAccuracy]);
 
   if (!open) return null;
 
@@ -189,80 +166,6 @@ export default function QuizHubModal({
       tone: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
     },
   ];
-
-  const categoryFilterBar = (
-    <div className="space-y-2.5 rounded-2xl border border-cik-line bg-cik-surface p-3.5 shadow-sm">
-      <div
-        role="tablist"
-        aria-label={lang === 'tr' ? 'Kategori grupları' : 'Category groups'}
-        className="flex flex-wrap items-center gap-1.5"
-      >
-        {SUPER_GROUPS.map((group) => {
-          const selected = activeGroup === group.id;
-          return (
-            <button
-              key={group.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => {
-                onButtonPop();
-                setActiveGroup(group.id);
-                setFocusedCategory('all');
-              }}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-semibold transition-colors ${
-                selected
-                  ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-sm'
-                  : 'border-cik-line bg-cik-surface-2 text-cik-text-2 hover:text-cik-text'
-              }`}
-            >
-              <span aria-hidden="true">{group.emoji}</span>
-              <span>{group.label[lang]}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 pt-0.5">
-        <button
-          type="button"
-          onClick={() => {
-            onButtonPop();
-            setFocusedCategory('all');
-          }}
-          className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-semibold transition-colors ${
-            focusedCategory === 'all'
-              ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/20 dark:text-indigo-200'
-              : 'border-cik-line bg-cik-surface text-cik-text-2 hover:bg-cik-surface-2'
-          }`}
-        >
-          <span>{lang === 'tr' ? 'Tüm Konular' : 'All Topics'}</span>
-        </button>
-
-        {categoryDomains.map((cat) => {
-          const selected = focusedCategory === cat.id;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => {
-                onButtonPop();
-                setFocusedCategory(cat.id as CategoryFilter);
-              }}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-medium transition-colors ${
-                selected
-                  ? 'border-indigo-300 bg-indigo-50 font-semibold text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/20 dark:text-indigo-200'
-                  : 'border-cik-line bg-cik-surface text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-text'
-              }`}
-            >
-              <CategoryIcon id={cat.id as CategoryFilter} size={14} />
-              <span>{cat.label[lang]}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
 
   const rightSidebarColumn = (
     <div className="space-y-4">
@@ -384,8 +287,14 @@ export default function QuizHubModal({
             <span className="tabular-nums text-cik-text-2">{clampedRecent}/5</span>
           </button>
 
-          <Link
-            href={lang === 'en' ? '/daily?lang=en' : '/daily'}
+          <button
+            type="button"
+            onClick={() => {
+              onButtonPop();
+              document
+                .getElementById('daily-triple-section')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
             className="inline-flex min-h-10 w-full items-center justify-between rounded-xl border border-amber-200 bg-cik-butter px-3.5 text-xs font-bold text-cik-butter-text transition-opacity hover:opacity-90 dark:border-amber-800/40"
           >
             <span className="inline-flex items-center gap-2">
@@ -393,11 +302,24 @@ export default function QuizHubModal({
               <span>{lang === 'tr' ? "Günün 3'lü Tahmini" : 'Daily Triple'}</span>
             </span>
             <ArrowRight size={14} aria-hidden="true" />
-          </Link>
+          </button>
         </div>
       </div>
     </div>
   );
+
+  const dailyTripleBlock =
+    dailyTriple && dailyTriple.facts.length > 0 ? (
+      <DailyTripleGame
+        embedded
+        initialDate={dailyTriple.date}
+        puzzleNumber={dailyTriple.puzzleNumber}
+        facts={dailyTriple.facts}
+        initialLang={uiLang || lang}
+        onStepReward={onDailyGuessReward}
+        onCompleteBonusXp={onDailyTripleCompleteBonus}
+      />
+    ) : null;
 
   const modesGrid = (
     <div className={`grid gap-4 ${isPage ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
@@ -497,20 +419,10 @@ export default function QuizHubModal({
         </div>
       </div>
 
-      {/* Compact 4-Group + Single-Row Category Strip */}
-      {categoryFilterBar}
-
       {isPage ? (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-8">
-            {dailyGuessFact && onDailyGuessReward ? (
-              <DailyGuessCard
-                fact={dailyGuessFact}
-                lang={lang}
-                onGuessReward={onDailyGuessReward}
-                onButtonPop={onButtonPop}
-              />
-            ) : null}
+            {dailyTripleBlock}
             {modesGrid}
           </div>
           <div className="lg:col-span-4">{rightSidebarColumn}</div>
@@ -518,14 +430,7 @@ export default function QuizHubModal({
       ) : (
         <div className="space-y-5">
           {rightSidebarColumn}
-          {dailyGuessFact && onDailyGuessReward ? (
-            <DailyGuessCard
-              fact={dailyGuessFact}
-              lang={lang}
-              onGuessReward={onDailyGuessReward}
-              onButtonPop={onButtonPop}
-            />
-          ) : null}
+          {dailyTripleBlock}
           {modesGrid}
         </div>
       )}

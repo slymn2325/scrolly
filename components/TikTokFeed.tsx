@@ -163,6 +163,7 @@ interface TikTokFeedProps {
   lockedFactIds?: Record<string, boolean>;
   onToggleFavorite: (fact: FactCard) => void;
   onOpenQuizHub: () => void;
+  onOpenDailyTriple?: () => void;
   onButtonPop: () => void;
   onSlideIndexChange?: (slideIndex: number) => void;
   onEarnXp?: (xp: number, source?: string) => void;
@@ -219,6 +220,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     lockedFactIds,
     onToggleFavorite,
     onOpenQuizHub,
+    onOpenDailyTriple,
     onButtonPop,
     onSlideIndexChange,
     onEarnXp,
@@ -1362,11 +1364,24 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
           }`}
         >
           <Link
-            href={effectiveUiLang === 'en' ? '/daily?lang=en' : '/daily'}
+            href={effectiveUiLang === 'en' ? '/en?tab=quiz&mode=daily' : '/?tab=quiz&mode=daily'}
             prefetch
             data-testid="hud-daily-link"
             onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (
+                onOpenDailyTriple &&
+                !e.metaKey &&
+                !e.ctrlKey &&
+                !e.shiftKey &&
+                !e.altKey &&
+                e.button === 0
+              ) {
+                e.preventDefault();
+                onOpenDailyTriple();
+              }
+            }}
             aria-label={effectiveUiLang === 'tr' ? "Günün 3'lü Tahmini" : 'Daily Triple Guess'}
             title={effectiveUiLang === 'tr' ? "Günün 3'lü Tahmini" : 'Daily Triple Guess'}
             className="scrolly-tactile inline-flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-butter px-2.5 text-xs font-extrabold text-cik-butter-text shadow-e1 hover:opacity-90 lg:h-10 lg:px-3"

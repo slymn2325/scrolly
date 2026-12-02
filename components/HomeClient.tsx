@@ -66,7 +66,12 @@ import {
   hydrateLocalMemoryFromAuthUser,
   type AuthChangedEventDetail,
 } from '@/lib/authClient';
-import { getDailyGuessDateIso, pickDailyGuessFact } from '@/lib/dailyGuess';
+import {
+  getDailyTriplePuzzleNumber,
+  getUtcTodayIso,
+  selectDailyTripleFactsFromPool,
+  type DailyTripleBundle,
+} from '@/lib/dailyTriple';
 import { isShortRoomCode, normalizeRoomCode } from '@/lib/duelStore';
 import {
   getDefaultTargetLang,
@@ -326,6 +331,7 @@ interface ActiveQuizSession {
 interface HomeClientProps {
   initialFacts: FactCardType[];
   initialVocabulary?: VocabularyCard[];
+  initialDailyTriple?: DailyTripleBundle;
   initialLang?: 'tr' | 'en';
   initialUiLang?: EnabledLanguageCode;
   initialUiStrings?: UiStrings;
@@ -605,6 +611,7 @@ function promoteFactToFront(
 export default function HomeClient({
   initialFacts,
   initialVocabulary,
+  initialDailyTriple,
   initialLang = 'tr',
   initialUiLang,
   initialUiStrings,
@@ -839,8 +846,9 @@ export default function HomeClient({
       const roomParam = searchParams.get('room');
       const leagueParam = searchParams.get('league')?.trim().toUpperCase() ?? null;
       openQuizParam = searchParams.get('openQuiz');
+      const rawMode = searchParams.get('mode')?.toLowerCase() ?? null;
       const rawTab = searchParams.get('tab')?.toLowerCase() ?? null;
-      if (rawTab === 'quiz') resolvedTab = 'quiz';
+      if (rawTab === 'quiz' || rawMode === 'daily') resolvedTab = 'quiz';
       else if (rawTab === 'leaderboard') resolvedTab = 'leaderboard';
       else if (rawTab === 'duel') resolvedTab = 'duel';
       else if (rawTab === 'profile' || rawTab === 'diploma') resolvedTab = 'diploma';
@@ -1696,10 +1704,17 @@ export default function HomeClient({
   const lang: Language = memory.lang;
   const soundEnabled = memory.soundEnabled;
   const topCategory = getTopCategory(memory.categoryWeights);
-  const dailyGuessFact = useMemo(
-    () => pickDailyGuessFact(allFacts, getDailyGuessDateIso()),
-    [allFacts]
-  );
+  const dailyTripleData = useMemo<DailyTripleBundle>(() => {
+    if (initialDailyTriple && initialDailyTriple.facts.length > 0) {
+      return initialDailyTriple;
+    }
+    const utcToday = getUtcTodayIso();
+    return {
+      date: utcToday,
+      puzzleNumber: getDailyTriplePuzzleNumber(utcToday),
+      facts: selectDailyTripleFactsFromPool(allFacts, utcToday),
+    };
+  }, [initialDailyTriple, allFacts]);
   const dailyCompleted =
     Boolean(memory.lastDailyQuizDate) && memory.lastDailyQuizDate === getTodayDateString();
   const showQuizDot = memory.cardsSinceLastQuiz >= 5 || !dailyCompleted;
@@ -2114,6 +2129,39 @@ export default function HomeClient({
     [soundEnabled]
   );
 
+  const handleOpenDailyTriple = useCallback(() => {
+    vibrateTap(12);
+    playPop(soundEnabled);
+    dismissCardOverlays();
+    setShowWelcome(false);
+    setActiveQuiz(null);
+    setIncomingDuel(null);
+    setActiveTab('quiz');
+    if (typeof window !== 'undefined') {
+      try {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.delete('level');
+        nextUrl.searchParams.delete('category');
+        nextUrl.searchParams.delete('vocab');
+        nextUrl.searchParams.delete('fact');
+        nextUrl.searchParams.set('tab', 'quiz');
+        nextUrl.searchParams.set('mode', 'daily');
+        window.history.replaceState(
+          window.history.state,
+          '',
+          `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`
+        );
+      } catch {
+        // Ignore history API errors in restricted webviews
+      }
+      requestAnimationFrame(() => {
+        document
+          .getElementById('daily-triple-section')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  }, [dismissCardOverlays, soundEnabled]);
+
   const handleStartQuizMode = (choice: QuizModeChoice) => {
     vibrateTap(12);
     setActiveTab('quiz');
@@ -2406,6 +2454,20 @@ export default function HomeClient({
         !hadSubPage;
       setActiveQuiz(null);
       setIncomingDuel(null);
+      if (typeof window !== 'undefined') {
+        try {
+          const currentUrl = new URL(window.location.href);
+          currentUrl.searchParams.delete('tab');
+          currentUrl.searchParams.delete('mode');
+          const nextUrl = `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`;
+          const prevUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+          if (nextUrl !== prevUrl) {
+            window.history.replaceState(window.history.state, '', nextUrl);
+          }
+        } catch {
+          // Ignore history API errors in restricted webviews
+        }
+      }
       setActiveTab(tab);
       if (activeCategoryRef.current !== nextCategory) {
         handleSelectCategory(nextCategory);
@@ -2429,6 +2491,9 @@ export default function HomeClient({
         currentUrl.searchParams.delete('category');
         currentUrl.searchParams.delete('vocab');
         currentUrl.searchParams.delete('fact');
+        if (tab !== 'quiz') {
+          currentUrl.searchParams.delete('mode');
+        }
         const nextUrl = `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`;
         const prevUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
         if (nextUrl !== prevUrl) {
@@ -2979,6 +3044,7 @@ export default function HomeClient({
               requestAnimationFrame(() => feedRef.current?.scrollToTop());
             }}
             onOpenLanguageModal={() => setLangModalOpen((prev) => !prev)}
+            onOpenDailyTriple={handleOpenDailyTriple}
             onButtonPop={() => playPop(soundEnabled)}
           />
 
@@ -3086,6 +3152,7 @@ export default function HomeClient({
             clilVocabPool={clilVocabPool}
             onToggleFavorite={handleToggleFavorite}
             onOpenQuizHub={handleOpenQuizHub}
+            onOpenDailyTriple={handleOpenDailyTriple}
             onButtonPop={() => playPop(soundEnabled)}
             onSlideIndexChange={(idx) => {
               activeSlideIndexRef.current = idx;
@@ -3388,14 +3455,18 @@ export default function HomeClient({
               open
               presentation="page"
               lang={lang}
+              uiLang={uiLang}
               dailyCompleted={dailyCompleted}
               dailyBestScore={memory.dailyBestScore}
               recentCount={memory.recentFiveIds.length}
               streakDays={memory.streakDays}
               xp={memory.xp}
               categoryAccuracy={memory.categoryAccuracy}
-              dailyGuessFact={dailyGuessFact}
+              dailyTriple={dailyTripleData}
               onDailyGuessReward={handleGuessReward}
+              onDailyTripleCompleteBonus={(xpDelta) =>
+                setMemory((prev) => addUserXp(prev, xpDelta, 'daily_triple_complete'))
+              }
               onSelectMode={handleStartQuizMode}
               onClose={closeOverlayToExplore}
               onButtonPop={() => playPop(soundEnabled)}

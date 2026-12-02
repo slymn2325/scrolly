@@ -20,7 +20,7 @@ import {
 import DesktopLeftNav from '@/components/DesktopLeftNav';
 import GuessBellCurve from '@/components/GuessBellCurve';
 import SpoilerRevealText from '@/components/SpoilerRevealText';
-import { getCategoryMeta, type Language } from '@/i18n/translations';
+import { getCategoryMeta, type CategoryId, type Language } from '@/i18n/translations';
 import { formatValueWithUnit } from '@/lib/formatUnit';
 import {
   getLanguageMeta,
@@ -68,6 +68,14 @@ interface DailyTripleGameProps {
   puzzleNumber: number;
   facts: FactCard[];
   initialLang?: string;
+  embedded?: boolean;
+  onStepReward?: (
+    xpAwarded: number,
+    isAccurate: boolean,
+    category: CategoryId,
+    accuracyPct: number
+  ) => void;
+  onCompleteBonusXp?: (xpDelta: number) => void;
 }
 
 const STORAGE_KEY = 'scrolly_daily_triple_v1';
@@ -472,6 +480,9 @@ export default function DailyTripleGame({
   puzzleNumber,
   facts,
   initialLang = 'tr',
+  embedded = false,
+  onStepReward,
+  onCompleteBonusXp,
 }: DailyTripleGameProps) {
   const langCode = normalizeEnabledLanguage(initialLang) ?? 'tr';
   const unitLang: Language = langCode === 'en' ? 'en' : 'tr';
@@ -498,7 +509,7 @@ export default function DailyTripleGame({
   }>({ xp: 0, streakDays: 0, nickname: null, darkMode: false });
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (embedded || typeof window === 'undefined') return;
     const mem = loadUserMemory();
     setSidebarMem({
       xp: mem.xp,
@@ -506,7 +517,7 @@ export default function DailyTripleGame({
       nickname: mem.nickname || null,
       darkMode: document.documentElement.classList.contains('dark'),
     });
-  }, []);
+  }, [embedded]);
 
   const activeFact = facts[stepIdx] ?? facts[0];
   const activeContent = activeFact ? resolveFactContent(activeFact, langCode) : null;
@@ -596,6 +607,23 @@ export default function DailyTripleGame({
   }, [initialDate, facts.length]);
 
   if (!activeFact || !activeContent || !activeChallenge) {
+    if (embedded) {
+      return (
+        <section
+          id="daily-triple-section"
+          data-testid="daily-triple-fallback"
+          className="rounded-2xl border border-cik-line bg-cik-surface p-6 text-cik-text shadow-sm"
+        >
+          <p className="cik-title-3 text-cik-text">{copy.title}</p>
+          <p className="cik-callout mt-2 text-cik-text-2">
+            {langCode === 'en'
+              ? 'Today’s Daily Triple challenges are refreshing. Explore the quiz modes below meanwhile!'
+              : 'Günün 3’lü tahmini hazırlanıyor. Bu sırada aşağıdaki quiz modlarını deneyebilirsin.'}
+          </p>
+        </section>
+      );
+    }
+
     const backHref = langCode === 'en' ? '/en' : '/';
     return (
       <div
@@ -640,13 +668,16 @@ export default function DailyTripleGame({
     };
     setCurrentLocked(record);
 
-    // Best-effort record into user memory + telemetry
-    try {
-      const mem = loadUserMemory();
-      const xpGain = acc >= 82 ? 20 : acc >= 55 ? 15 : 10;
-      recordCategoryGuessAccuracy(mem, activeFact.category, acc, xpGain);
-    } catch {
-      // Ignore memory write issues
+    const xpGain = acc >= 82 ? 20 : acc >= 55 ? 15 : 10;
+    if (onStepReward) {
+      onStepReward(xpGain, acc >= 55, activeFact.category, acc);
+    } else {
+      try {
+        const mem = loadUserMemory();
+        recordCategoryGuessAccuracy(mem, activeFact.category, acc, xpGain);
+      } catch {
+        // Ignore memory write issues
+      }
     }
     void trackEvent(record.slug, activeFact.category, 'quick_guess', {
       dailyTriple: true,
@@ -701,11 +732,15 @@ export default function DailyTripleGame({
     setStreak(nextStreak);
     setFinished(true);
 
-    try {
-      const mem = loadUserMemory();
-      addUserXp(mem, 25, 'daily_triple_complete');
-    } catch {
-      // Ignore memory write issues
+    if (onCompleteBonusXp) {
+      onCompleteBonusXp(25);
+    } else {
+      try {
+        const mem = loadUserMemory();
+        addUserXp(mem, 25, 'daily_triple_complete');
+      } catch {
+        // Ignore memory write issues
+      }
     }
 
     const deviceId = getOrCreateDeviceId();
@@ -831,104 +866,81 @@ export default function DailyTripleGame({
     }
   };
 
-  return (
-    <div className="flex min-h-[100dvh] w-full bg-cik-bg text-cik-text">
-      <DesktopLeftNav
-        activeRoute="daily"
-        activeTab="explore"
-        lang={unitLang}
-        darkMode={sidebarMem.darkMode}
-        showQuizDot={false}
-        xp={sidebarMem.xp}
-        streakDays={sidebarMem.streakDays}
-        accountLabel={sidebarMem.nickname}
-      />
-
-      <main
-        dir={dir}
-        data-testid="daily-triple-game"
-        className="min-w-0 flex-1 bg-cik-bg text-cik-text"
-      >
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
-          {/* Top bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Link
-              href={feedHref}
-              className="cik-footnote inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface px-3.5 text-cik-text shadow-sm transition hover:border-cik-cta lg:hidden"
-            >
-              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{copy.backToFeed}</span>
-            </Link>
-
-            <div className="flex items-center gap-2 lg:ml-auto">
-              {streak > 0 && (
-                <span
-                  data-testid="daily-triple-streak"
-                  className="cik-caption-1 cik-tabular inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-cik-butter px-3 py-1 text-cik-butter-text shadow-sm dark:border-amber-800/40"
-                >
-                  <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{copy.streakLabel(streak)}</span>
-                </span>
-              )}
-              <span className="cik-caption-1 cik-tabular rounded-xl bg-cik-cta/10 px-3 py-1 font-bold text-cik-cta">
+  const bodyContent = (
+    <>
+      {/* Hero title */}
+      <header className="rounded-2xl border border-cik-line bg-cik-surface p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl bg-cik-cta/10 px-3 py-1 font-bold text-cik-cta">
+            <Target className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{copy.badge}</span>
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {embedded && streak > 0 ? (
+              <span
+                data-testid="daily-triple-streak"
+                className="cik-caption-1 cik-tabular inline-flex items-center gap-1 rounded-xl border border-cik-butter-text/20 bg-cik-butter px-2.5 py-1 text-cik-butter-text"
+              >
+                <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{copy.streakLabel(streak)}</span>
+              </span>
+            ) : null}
+            {embedded ? (
+              <span className="cik-caption-1 cik-tabular rounded-xl bg-cik-surface-2 px-2.5 py-1 font-bold text-cik-text-2">
                 #{puzzleNumber} · {initialDate}
               </span>
-            </div>
-          </div>
-
-          {/* Hero title */}
-          <header className="rounded-2xl border border-cik-line bg-cik-surface p-6 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl bg-cik-cta/10 px-3 py-1 font-bold text-cik-cta">
-                <Target className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{copy.badge}</span>
+            ) : null}
+            {totalParticipants > 0 && (
+              <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 text-cik-text-2">
+                <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{copy.participantsLabel(totalParticipants)}</span>
               </span>
-              {totalParticipants > 0 && (
-                <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 text-cik-text-2">
-                  <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{copy.participantsLabel(totalParticipants)}</span>
-                </span>
-              )}
-            </div>
-            <h1 className="cik-title-1 mt-3 text-cik-text">{copy.title}</h1>
-            <p className="cik-callout mt-1.5 text-cik-text-2">{copy.subtitle}</p>
+            )}
+          </div>
+        </div>
+        {embedded ? (
+          <h3 className="cik-title-2 mt-3 text-cik-text">{copy.title}</h3>
+        ) : (
+          <h1 className="cik-title-1 mt-3 text-cik-text">{copy.title}</h1>
+        )}
+        <p className="cik-callout mt-1.5 text-cik-text-2">{copy.subtitle}</p>
 
-            {/* 3-Tile Wordle Progress Row */}
-            <div className="mt-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2" aria-label={copy.stepOf(Math.min(stepIdx + 1, 3), 3)}>
-                {facts.map((f, idx) => {
-                  const done = completedSteps[idx] ?? (idx === stepIdx ? currentLocked : null);
-                  const isActive = !finished && idx === stepIdx;
-                  return (
-                    <div
-                      key={f.id}
-                      className={`flex h-10 w-10 items-center justify-center rounded-xl border text-lg font-extrabold transition tabular-nums ${
-                        done
-                          ? done.emoji === '🟩'
-                            ? 'border-cik-mint-text/30 bg-cik-mint text-cik-mint-text'
-                            : done.emoji === '🟨'
-                              ? 'border-cik-butter-text/30 bg-cik-butter text-cik-butter-text'
-                              : 'border-cik-rose-text/30 bg-cik-rose text-cik-rose-text'
-                          : isActive
-                            ? 'border-cik-cta bg-cik-cta/10 text-cik-cta'
-                            : 'border-cik-line bg-cik-surface-2 text-cik-text-3'
-                      }`}
-                    >
-                      {done ? done.emoji : idx + 1}
-                    </div>
-                  );
-                })}
-              </div>
-              {!finished && (
-                <span className="cik-footnote cik-tabular text-cik-text-2">
-                  {copy.stepOf(stepIdx + 1, facts.length)}
-                </span>
-              )}
-            </div>
-          </header>
+        {/* 3-Tile Wordle Progress Row */}
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2" aria-label={copy.stepOf(Math.min(stepIdx + 1, 3), 3)}>
+            {facts.map((f, idx) => {
+              const done = completedSteps[idx] ?? (idx === stepIdx ? currentLocked : null);
+              const isActive = !finished && idx === stepIdx;
+              return (
+                <div
+                  key={f.id}
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl border text-lg font-extrabold transition tabular-nums ${
+                    done
+                      ? done.emoji === '🟩'
+                        ? 'border-cik-mint-text/30 bg-cik-mint text-cik-mint-text'
+                        : done.emoji === '🟨'
+                          ? 'border-cik-butter-text/30 bg-cik-butter text-cik-butter-text'
+                          : 'border-cik-rose-text/30 bg-cik-rose text-cik-rose-text'
+                      : isActive
+                        ? 'border-cik-cta bg-cik-cta/10 text-cik-cta'
+                        : 'border-cik-line bg-cik-surface-2 text-cik-text-3'
+                  }`}
+                >
+                  {done ? done.emoji : idx + 1}
+                </div>
+              );
+            })}
+          </div>
+          {!finished && (
+            <span className="cik-footnote cik-tabular text-cik-text-2">
+              {copy.stepOf(stepIdx + 1, facts.length)}
+            </span>
+          )}
+        </div>
+      </header>
 
-          {/* Active Step OR Completed Summary */}
-          {!finished ? (
+      {/* Active Step OR Completed Summary */}
+      {!finished ? (
             <motion.section
               key={`step-${activeFact.id}`}
               initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
@@ -1228,6 +1240,68 @@ export default function DailyTripleGame({
               </div>
             </motion.section>
           )}
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <section
+        id="daily-triple-section"
+        dir={dir}
+        data-testid="daily-triple-game"
+        className="space-y-4"
+      >
+        {bodyContent}
+      </section>
+    );
+  }
+
+  return (
+    <div className="flex min-h-[100dvh] w-full bg-cik-bg text-cik-text">
+      <DesktopLeftNav
+        activeRoute="daily"
+        activeTab="explore"
+        lang={unitLang}
+        darkMode={sidebarMem.darkMode}
+        showQuizDot={false}
+        xp={sidebarMem.xp}
+        streakDays={sidebarMem.streakDays}
+        accountLabel={sidebarMem.nickname}
+      />
+
+      <main
+        dir={dir}
+        data-testid="daily-triple-game"
+        className="min-w-0 flex-1 bg-cik-bg text-cik-text"
+      >
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+          {/* Top bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Link
+              href={feedHref}
+              className="cik-footnote inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface px-3.5 text-cik-text shadow-sm transition hover:border-cik-cta lg:hidden"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{copy.backToFeed}</span>
+            </Link>
+
+            <div className="flex items-center gap-2 lg:ml-auto">
+              {streak > 0 && (
+                <span
+                  data-testid="daily-triple-streak"
+                  className="cik-caption-1 cik-tabular inline-flex items-center gap-1 rounded-xl border border-cik-butter-text/20 bg-cik-butter px-3 py-1 text-cik-butter-text shadow-sm"
+                >
+                  <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{copy.streakLabel(streak)}</span>
+                </span>
+              )}
+              <span className="cik-caption-1 cik-tabular rounded-xl bg-cik-cta/10 px-3 py-1 font-bold text-cik-cta">
+                #{puzzleNumber} · {initialDate}
+              </span>
+            </div>
+          </div>
+
+          {bodyContent}
         </div>
       </main>
     </div>

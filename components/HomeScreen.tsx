@@ -4,7 +4,13 @@ import Link from 'next/link';
 import HomeClient from '@/components/HomeClient';
 import { loadUiStrings } from '@/i18n/lazyLoader';
 import { getCategoryMeta } from '@/i18n/translations';
-import { fetchVocabularyWithSourceServer, getAllFactsServer } from '@/lib/db';
+import { fetchVocabularyWithSourceServer, getAllFactsServer, loadSeedFactsFromDisk } from '@/lib/db';
+import {
+  getDailyTriplePuzzleNumber,
+  getUtcTodayIso,
+  isValidDailyTripleFact,
+  selectDailyTripleFactsFromPool,
+} from '@/lib/dailyTriple';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { LANG_COOKIE_NAME, UI_LANG_COOKIE_NAME } from '@/lib/locale';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
@@ -19,7 +25,7 @@ import {
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 
 const TRUST_LINKS = [
-  { href: '/daily', tr: "Günün 3'lü Tahmini", en: 'Daily Triple Guess' },
+  { href: '/?tab=quiz&mode=daily', tr: "Günün 3'lü Tahmini", en: 'Daily Triple Guess' },
   { href: '/about', tr: 'Hakkımızda', en: 'About Us' },
   { href: '/privacy', tr: 'Gizlilik ve Çerez Politikası', en: 'Privacy Policy' },
   { href: '/terms', tr: 'Kullanım Koşulları', en: 'Terms of Use' },
@@ -47,6 +53,17 @@ export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
     ...card,
     phonetic: formatPhoneticForDisplay(card.phonetic),
   }));
+  const utcToday = getUtcTodayIso();
+  const seedPool = loadSeedFactsFromDisk().filter(isValidDailyTripleFact);
+  const dailyTripleFacts = selectDailyTripleFactsFromPool(
+    seedPool.length >= 3 ? seedPool : allFacts,
+    utcToday
+  );
+  const initialDailyTriple = {
+    date: utcToday,
+    puzzleNumber: getDailyTriplePuzzleNumber(utcToday),
+    facts: dailyTripleFacts,
+  };
   const isEn = lang === 'en';
   const homeWebPageJsonLd = {
     '@context': 'https://schema.org',
@@ -88,6 +105,7 @@ export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
       <HomeClient
         initialFacts={initialFacts}
         initialVocabulary={initialVocabulary}
+        initialDailyTriple={initialDailyTriple}
         initialLang={lang}
         initialUiLang={initialUiLang}
         initialUiStrings={initialUiStrings}
@@ -97,7 +115,15 @@ export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
         <ul>
           {TRUST_LINKS.map((item) => (
             <li key={item.href}>
-              <Link href={isEn ? `${item.href}?lang=en` : item.href}>
+              <Link
+                href={
+                  isEn
+                    ? item.href.startsWith('/?')
+                      ? `/en${item.href.slice(1)}`
+                      : `${item.href}?lang=en`
+                    : item.href
+                }
+              >
                 {isEn ? item.en : `${item.tr} / ${item.en}`}
               </Link>
             </li>

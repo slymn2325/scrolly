@@ -7,6 +7,11 @@ import {
   incrementFactGuessBucketServer,
   loadSeedFactsFromDisk,
 } from '@/lib/db';
+import {
+  getUtcTodayIso,
+  isValidDailyTripleFact,
+  selectDailyTripleFactsFromPool,
+} from '@/lib/dailyTriple';
 import { isValidDeviceId } from '@/lib/dbActions';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
@@ -17,7 +22,6 @@ import {
 } from '@/lib/requestSecurity';
 import type { FactCard } from '@/types/fact';
 import { getFactPrimarySlug } from '@/utils/factsData';
-import { pickSeededFacts } from '@/utils/seededRandom';
 import { dailyPuzzleNumber, parseIsoDate } from '@/utils/viralShare';
 
 export const dynamic = 'force-dynamic';
@@ -62,10 +66,6 @@ function getMemoryTripleMap(): Map<string, Map<string, MemoryTripleEntry>> {
   return globalThis.__scrollyMemoryDailyTriple;
 }
 
-function getUtcTodayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function shiftUtcDateIso(isoDate: string, deltaDays: number): string {
   const [y, m, d] = isoDate.split('-').map(Number);
   const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
@@ -74,40 +74,12 @@ function shiftUtcDateIso(isoDate: string, deltaDays: number): string {
 }
 
 async function selectUtcDailyTripleFacts(utcDate: string): Promise<FactCard[]> {
-  let pool = loadSeedFactsFromDisk().filter(
-    (fact) =>
-      fact.tr?.guessChallenge?.type === 'slider' &&
-      fact.en?.guessChallenge?.type === 'slider' &&
-      typeof fact.en.guessChallenge.correctValue === 'number'
-  );
+  let pool = loadSeedFactsFromDisk().filter(isValidDailyTripleFact);
   if (pool.length < 3) {
     const allFacts = await getAllFactsServer();
-    pool = allFacts.filter(
-      (fact) =>
-        fact.tr?.guessChallenge?.type === 'slider' &&
-        fact.en?.guessChallenge?.type === 'slider' &&
-        typeof fact.en.guessChallenge.correctValue === 'number'
-    );
+    pool = allFacts.filter(isValidDailyTripleFact);
   }
-  if (pool.length <= 3) return pool;
-
-  const candidates = pickSeededFacts(pool, Math.min(12, pool.length), `daily-triple-${utcDate}`);
-  const picked: FactCard[] = [];
-  const usedCats = new Set<string>();
-  for (const fact of candidates) {
-    if (!usedCats.has(fact.category)) {
-      picked.push(fact);
-      usedCats.add(fact.category);
-      if (picked.length === 3) break;
-    }
-  }
-  for (const fact of candidates) {
-    if (picked.length >= 3) break;
-    if (!picked.some((p) => p.id === fact.id)) {
-      picked.push(fact);
-    }
-  }
-  return picked.slice(0, 3);
+  return selectDailyTripleFactsFromPool(pool, utcDate);
 }
 
 function accuracyToEmoji(accuracyPct: number): '🟩' | '🟨' | '🟥' {
