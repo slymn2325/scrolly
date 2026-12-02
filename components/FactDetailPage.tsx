@@ -8,7 +8,6 @@ import {
   BookOpen,
   CheckCircle2,
   ExternalLink,
-  RotateCcw,
   Sparkles,
   Zap,
 } from 'lucide-react';
@@ -233,7 +232,7 @@ export default function FactDetailPage({
       {/* Scrollable Page Content */}
       <div
         ref={scrollBodyRef}
-        className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-28 pt-4 sm:px-5 lg:pb-6"
+        className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-24 pt-4 sm:px-5 lg:pb-16"
       >
         <div className="flex-1 space-y-4">
           {/* Visual Hero Banner */}
@@ -637,23 +636,6 @@ export default function FactDetailPage({
             : 'border-cik-line bg-cik-bg'
         }`}
       >
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.94 }}
-          onClick={() => {
-            onButtonPop();
-            onClose();
-          }}
-          data-testid="flip-back-btn"
-          className={`flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-2xl border px-4 text-xs font-extrabold ${
-            darkMode
-              ? 'border-cik-line bg-cik-surface text-cik-text'
-              : 'border-cik-line bg-cik-surface text-cik-text'
-          }`}
-        >
-          <RotateCcw className="h-4 w-4 shrink-0" />
-          <span>{lang === 'tr' ? 'Karta Dön' : 'Back to Card'}</span>
-        </motion.button>
         <motion.button
           type="button"
           whileTap={{ scale: 0.94 }}

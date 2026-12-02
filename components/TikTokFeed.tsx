@@ -241,6 +241,8 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   const hasRestoredInitialScrollRef = useRef<boolean>(false);
   const prevTrackedSlideIdxRef = useRef<number | null>(null);
   const lastProgrammaticStepRef = useRef<{ index: number; at: number } | null>(null);
+  const programmaticTargetRef = useRef<{ index: number; until: number } | null>(null);
+  const snapVerifyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevCategoryRef = useRef<CategoryFilter>(activeCategory);
   const gestureLockUntilRef = useRef<number>(0);
   const wheelAccumRef = useRef<number>(0);
@@ -678,6 +680,11 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
         }
 
         if (bestIdx === null) return;
+        const pendingTarget = programmaticTargetRef.current;
+        if (pendingTarget && Date.now() < pendingTarget.until) {
+          if (bestIdx !== pendingTarget.index) return;
+          programmaticTargetRef.current = null;
+        }
         const settledIdx = bestIdx;
         activeIndexRef.current = settledIdx;
         setActiveIndex((prev) => (prev === settledIdx ? prev : settledIdx));
@@ -714,8 +721,6 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
       const container = scrollRef.current;
       if (!container || slides.length === 0) return;
       const clamped = Math.max(0, Math.min(targetIndex, slides.length - 1));
-      const slideHeight = container.clientHeight || window.innerHeight;
-      const targetTop = clamped * slideHeight;
       activeIndexRef.current = clamped;
       lastProgrammaticStepRef.current = { index: clamped, at: Date.now() };
       setActiveIndex((prev) => (prev === clamped ? prev : clamped));
@@ -724,14 +729,39 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
         cancelAnimationFrame(scrollAnimRef.current.raf);
         scrollAnimRef.current = null;
       }
+      if (snapVerifyTimerRef.current) {
+        clearTimeout(snapVerifyTimerRef.current);
+        snapVerifyTimerRef.current = null;
+      }
       container.style.scrollSnapType = '';
       const reduced =
         typeof window !== 'undefined' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      container.scrollTo({
-        top: targetTop,
-        behavior: reduced ? 'auto' : 'smooth',
+      programmaticTargetRef.current = {
+        index: clamped,
+        until: Date.now() + (reduced ? 100 : 480),
+      };
+      requestAnimationFrame(() => {
+        const currentEl = scrollRef.current;
+        if (!currentEl) return;
+        const h = currentEl.clientHeight || window.innerHeight;
+        currentEl.scrollTo({
+          top: clamped * h,
+          behavior: reduced ? 'auto' : 'smooth',
+        });
       });
+      snapVerifyTimerRef.current = setTimeout(() => {
+        snapVerifyTimerRef.current = null;
+        const currentEl = scrollRef.current;
+        if (currentEl) {
+          const h = currentEl.clientHeight || window.innerHeight;
+          const exactTop = clamped * h;
+          if (Math.abs(currentEl.scrollTop - exactTop) > 2) {
+            currentEl.scrollTo({ top: exactTop, behavior: 'auto' });
+          }
+        }
+        programmaticTargetRef.current = null;
+      }, reduced ? 40 : 440);
       scheduleSlideSettle(clamped);
     },
     [slides.length, scheduleSlideSettle]
@@ -1113,6 +1143,14 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
       const traveling = offset > 8 && height - offset > 8;
       setHudTraveling((prev) => (prev === traveling ? prev : traveling));
 
+      const pendingTarget = programmaticTargetRef.current;
+      if (pendingTarget && Date.now() < pendingTarget.until) {
+        if (Math.abs(el.scrollTop - pendingTarget.index * height) <= 3) {
+          programmaticTargetRef.current = null;
+        }
+        return;
+      }
+
       const count = slidesRef.current.length;
       if (count > 0) {
         const nearest = Math.max(0, Math.min(count - 1, Math.round(el.scrollTop / height)));
@@ -1130,6 +1168,10 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
       if (settleSnapTimer) clearTimeout(settleSnapTimer);
       settleSnapTimer = setTimeout(() => {
         settleSnapTimer = null;
+        const pendingTarget = programmaticTargetRef.current;
+        if (pendingTarget && Date.now() < pendingTarget.until) {
+          return;
+        }
         const height = el.clientHeight || 1;
         const count = slidesRef.current.length;
         if (count === 0) return;
@@ -1150,6 +1192,10 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
       el.removeEventListener('scroll', onScroll);
       if (frame) window.cancelAnimationFrame(frame);
       if (settleSnapTimer) clearTimeout(settleSnapTimer);
+      if (snapVerifyTimerRef.current) {
+        clearTimeout(snapVerifyTimerRef.current);
+        snapVerifyTimerRef.current = null;
+      }
     };
   }, [scheduleSlideSettle]);
 
@@ -1317,7 +1363,10 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
         >
           <Link
             href={effectiveUiLang === 'en' ? '/daily?lang=en' : '/daily'}
+            prefetch
             data-testid="hud-daily-link"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
             aria-label={effectiveUiLang === 'tr' ? "Günün 3'lü Tahmini" : 'Daily Triple Guess'}
             title={effectiveUiLang === 'tr' ? "Günün 3'lü Tahmini" : 'Daily Triple Guess'}
             className="scrolly-tactile inline-flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-butter px-2.5 text-xs font-extrabold text-cik-butter-text shadow-e1 hover:opacity-90 lg:h-10 lg:px-3"

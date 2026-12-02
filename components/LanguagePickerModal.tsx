@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Globe, X } from 'lucide-react';
+import { Globe, X } from 'lucide-react';
 import LanguagePickerBar, {
   type CefrLevelFilter,
   type LanguagePairSelection,
@@ -25,13 +25,13 @@ interface LanguagePickerModalProps {
 
 export default function LanguagePickerModal({
   open,
-  lang,
+  lang: _lang,
   uiLang,
   nativeLang,
   targetLang,
   cefrLevel,
   onClose,
-  onChangeLang,
+  onChangeLang: _onChangeLang,
   onChangeUiLang,
   onChangeLanguagePair,
 }: LanguagePickerModalProps) {
@@ -109,32 +109,6 @@ export default function LanguagePickerModal({
           </button>
         </div>
 
-        <div className="mt-4 flex items-center gap-2 border-b border-cik-line pb-4">
-          {(['tr', 'en'] as const).map((code) => {
-            const selected = lang === code && uiLang === code;
-            return (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={selected}
-                data-testid={code === 'tr' ? 'lang-btn-tr' : 'lang-btn-en'}
-                onClick={() => {
-                  onChangeLang(code);
-                  onClose();
-                }}
-                className={`flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border px-3 text-xs font-bold transition-colors ${
-                  selected
-                    ? 'border-cik-cta bg-cik-cta/10 text-cik-cta'
-                    : 'border-cik-line bg-cik-surface-2 text-cik-text hover:bg-cik-bg'
-                }`}
-              >
-                <span>{code === 'tr' ? '🇹🇷 Türkçe (TR)' : '🇺🇸 English (EN)'}</span>
-                {selected ? <Check className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
-              </button>
-            );
-          })}
-        </div>
-
         <div className="mt-4">
           <LanguagePickerBar
             variant="bar"
@@ -142,7 +116,10 @@ export default function LanguagePickerModal({
             nativeLang={nativeLang}
             targetLang={targetLang}
             cefrLevel={cefrLevel}
-            onChangeUiLang={onChangeUiLang}
+            onChangeUiLang={(nextUi) => {
+              onChangeUiLang(nextUi);
+              onClose();
+            }}
             onChangePair={onChangeLanguagePair}
           />
         </div>

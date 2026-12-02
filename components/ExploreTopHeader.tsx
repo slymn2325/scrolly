@@ -97,15 +97,6 @@ export default function ExploreTopHeader({
     el.scrollBy({ left: direction * 180, behavior: 'smooth' });
   };
 
-  const chipMaskClass =
-    chipOverflow.left && chipOverflow.right
-      ? 'mask-fade-x-both'
-      : chipOverflow.right
-        ? 'mask-fade-x'
-        : chipOverflow.left
-          ? 'mask-fade-x-left'
-          : '';
-
   useEffect(() => {
     setDrawerGroup(activeSuperGroup);
   }, [activeSuperGroup]);
@@ -182,12 +173,12 @@ export default function ExploreTopHeader({
               role="menu"
               aria-label={uiLang === 'tr' ? 'Konu Seç' : 'Choose Topic'}
               data-testid="desktop-category-drawer"
-              className="scrollbar-thin absolute left-0 top-full z-50 mt-2 max-h-[70vh] w-80 overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-2.5 shadow-2xl"
+              className="scrollbar-thin absolute left-0 top-full z-50 mt-2 max-h-[70vh] w-[340px] overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-2.5 shadow-2xl"
             >
               <div
                 role="tablist"
                 aria-label={uiLang === 'tr' ? 'Kategori grupları' : 'Category groups'}
-                className="no-scrollbar mb-2 flex items-center gap-1 overflow-x-auto border-b border-cik-line pb-2"
+                className="mb-2 flex flex-wrap items-center gap-1 border-b border-cik-line pb-2"
               >
                 {SUPER_GROUPS.map((group) => {
                   const selected = drawerGroup === group.id;
@@ -275,10 +266,10 @@ export default function ExploreTopHeader({
               ref={navScrollRef}
               onScroll={syncChipOverflow}
               aria-label={uiLang === 'tr' ? 'Kelime seviye filtresi' : 'Vocabulary level filter'}
-              className={`no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto scroll-smooth ${chipMaskClass}`.trim()}
+              className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto scroll-smooth"
             >
               {VOCAB_LEVEL_OPTIONS.map((opt) => {
-                const active = vocabLevelFilter === opt.id;
+                const active = vocabLevelFilter.toLowerCase() === opt.id.toLowerCase();
                 return (
                   <button
                     key={opt.id}
@@ -306,7 +297,7 @@ export default function ExploreTopHeader({
               onScroll={syncChipOverflow}
               dir={uiDir}
               aria-label={uiLang === 'tr' ? 'Kategori grupları' : 'Category super groups'}
-              className={`no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto scroll-smooth ${chipMaskClass}`.trim()}
+              className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto scroll-smooth"
             >
               {SUPER_GROUPS.map((group) => {
                 const selected = activeSuperGroup === group.id;
@@ -354,7 +345,13 @@ export default function ExploreTopHeader({
       <div className="flex shrink-0 items-center gap-2">
         <Link
           href={uiLang === 'en' ? '/daily?lang=en' : '/daily'}
+          prefetch
           data-testid="desktop-hud-daily-link"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            onButtonPop();
+            e.stopPropagation();
+          }}
           className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-butter px-3 text-xs font-bold text-cik-butter-text transition-opacity hover:opacity-90"
         >
           <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -370,16 +367,20 @@ export default function ExploreTopHeader({
             onButtonPop();
             onOpenLanguageModal();
           }}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface-2 px-3 text-xs font-bold text-cik-text transition-colors hover:border-cik-cta/50"
+          className="relative z-10 inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface-2 px-3 text-xs font-bold text-cik-text transition-colors hover:border-cik-cta/50"
         >
-          <Globe className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
-          <span aria-hidden="true">{getFlagEmojiForLang(nativeLang)}</span>
-          <span className="uppercase">{nativeLang}</span>
-          <span aria-hidden="true" className="text-cik-cta">
+          <Globe className="pointer-events-none h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
+          <span aria-hidden="true" className="pointer-events-none">
+            {getFlagEmojiForLang(nativeLang)}
+          </span>
+          <span className="pointer-events-none uppercase">{nativeLang}</span>
+          <span aria-hidden="true" className="pointer-events-none text-cik-cta">
             →
           </span>
-          <span aria-hidden="true">{getFlagEmojiForLang(targetLang)}</span>
-          <span className="uppercase">{targetLang}</span>
+          <span aria-hidden="true" className="pointer-events-none">
+            {getFlagEmojiForLang(targetLang)}
+          </span>
+          <span className="pointer-events-none uppercase">{targetLang}</span>
         </button>
 
         <NotificationsBell lang={lang} />

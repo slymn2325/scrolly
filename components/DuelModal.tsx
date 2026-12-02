@@ -1532,7 +1532,7 @@ export default function DuelModal({
                           }
                         }}
                         placeholder={
-                          lang === 'tr' ? '6 haneli oda kodu veya davet linki' : '6-digit room code or invite link'
+                          lang === 'tr' ? '6 haneli kod veya link' : '6-digit code or link'
                         }
                         maxLength={300}
                         data-testid="duel-join-code-input"

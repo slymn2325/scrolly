@@ -133,7 +133,6 @@ body {
   background-color: var(--cik-bg);
   color: var(--cik-text);
   overflow-x: clip;
-  overflow-y: auto;
   min-height: 100dvh;
   overscroll-behavior-y: auto;
   -webkit-font-smoothing: antialiased;
@@ -284,9 +283,14 @@ html.dark [data-fact-surface='true'] p {
   }
 }
 
-html.scrolly-doc-scroll,
-html.scrolly-doc-scroll body {
+html.scrolly-doc-scroll {
   overflow-y: auto !important;
+  height: auto !important;
+  min-height: 100dvh !important;
+}
+
+html.scrolly-doc-scroll body {
+  overflow-y: visible !important;
   height: auto !important;
   min-height: 100dvh !important;
 }
@@ -408,10 +412,13 @@ html.dark .scrollbar-thin {
   border-radius: var(--cik-r-pill);
   padding: 0;
   justify-content: center;
-  background: var(--cik-bg-elevated);
-  color: var(--cik-text);
   border: 1px solid var(--cik-line);
   box-shadow: var(--cik-e1);
+}
+
+[data-testid='desktop-feed-side-rail'] > button:not([aria-pressed='true']) {
+  background: var(--cik-bg-elevated);
+  color: var(--cik-text);
 }
 
 [data-testid='desktop-feed-side-rail'] > button span {
@@ -768,4 +775,30 @@ html.dark .scrolly-glass-pill {
   background:
     radial-gradient(circle at 22% 18%, color-mix(in srgb, var(--story-accent, #4F46E5) 20%, transparent), transparent 60%),
     radial-gradient(circle at 82% 76%, color-mix(in srgb, var(--story-accent, #4F46E5) 12%, transparent), transparent 56%);
+}
+
+/* Semantic notification badge icon tiles (theme-aware Light/Dark) */
+.notif-icon-amber {
+  background-color: var(--cik-butter);
+  color: var(--cik-butter-text);
+}
+
+.notif-icon-indigo {
+  background-color: var(--cik-pink);
+  color: var(--cik-cta);
+}
+
+html.dark .notif-icon-indigo {
+  background-color: #1e1b4b;
+  color: #a5b4fc;
+}
+
+.notif-icon-emerald {
+  background-color: var(--cik-mint);
+  color: var(--cik-mint-text);
+}
+
+.notif-icon-rose {
+  background-color: var(--cik-rose);
+  color: var(--cik-rose-text);
 }

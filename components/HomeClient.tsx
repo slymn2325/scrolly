@@ -533,13 +533,14 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 
 function syncDocumentTheme(
   theme: Pick<UserMemoryState, 'darkMode' | 'themeCustomized' | 'appearance'>,
-  lang: Language,
+  lang: EnabledLanguageCode | Language,
 ) {
   if (typeof document === 'undefined') return;
   const prefersDark =
     typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
   document.documentElement.classList.toggle('dark', resolveDocumentDark(theme, prefersDark));
-  document.documentElement.lang = lang === 'en' ? 'en' : 'tr';
+  document.documentElement.lang = lang;
+  document.documentElement.dir = getUiDirection(lang);
 }
 
 function normalizeCategoryParam(raw: string | null): CategoryFilter | null {
@@ -664,6 +665,9 @@ export default function HomeClient({
   const [savedVocabWords, setSavedVocabWords] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const celebrationOpenRef = useRef(false);
+  const pendingToastRef = useRef<string | null>(null);
+  const toastFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [activeTab, setActiveTab] = useState<DockTabId>('explore');
   const [visitedTabs, setVisitedTabs] = useState<Partial<Record<DockTabId, true>>>({});
@@ -778,7 +782,7 @@ export default function HomeClient({
       if (urlQueryLang === 'en' || urlQueryLang === 'tr') {
         loaded.lang = urlQueryLang;
         saveUserMemory(loaded);
-      } else if (initialLang === 'en') {
+      } else if (initialLang === 'en' && cookieLang !== 'tr') {
         loaded.lang = 'en';
         saveUserMemory(loaded);
       } else if (cookieLang) {
@@ -800,17 +804,24 @@ export default function HomeClient({
     const resolvedClientUiLang: EnabledLanguageCode =
       urlQueryLang === 'en' || urlQueryLang === 'tr'
         ? urlQueryLang
-        : cookieUiLang ?? storedPrefs.uiLang ?? (loaded.lang as EnabledLanguageCode);
+        : cookieUiLang ??
+          (initialLang === 'en' && storedPrefs.uiLang === 'tr'
+            ? 'en'
+            : storedPrefs.uiLang ?? (loaded.lang as EnabledLanguageCode));
+    const alignedNativeLang =
+      initialLang === 'en' && resolvedClientUiLang === 'en' && storedPrefs.nativeLang === 'tr'
+        ? 'en'
+        : storedPrefs.nativeLang;
+    const alignedTargetLang =
+      storedPrefs.targetLang === alignedNativeLang
+        ? getDefaultTargetLang(alignedNativeLang)
+        : storedPrefs.targetLang;
     setUiLang(resolvedClientUiLang);
     setUiStrings(getSyncUiStrings(resolvedClientUiLang));
-    setNativeLang(storedPrefs.nativeLang);
-    setTargetLang(storedPrefs.targetLang);
+    setNativeLang(alignedNativeLang);
+    setTargetLang(alignedTargetLang);
     setCefrLevel(storedPrefs.cefrLevel);
-    syncDocumentTheme(loaded, loaded.lang);
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = resolvedClientUiLang;
-      document.documentElement.dir = getUiDirection(resolvedClientUiLang);
-    }
+    syncDocumentTheme(loaded, resolvedClientUiLang);
 
     let requestedCategory: CategoryFilter | null = null;
     let requestedFactSlug: string | null = null;
@@ -1239,7 +1250,10 @@ export default function HomeClient({
               ...memoryRef.current.favoriteIds,
             ])
           );
-          setMemory((prev) => mergeRemoteProfileIntoMemory(prev, remote));
+          const mergedFromRemote = mergeRemoteProfileIntoMemory(memoryRef.current, remote);
+          setMemory((prev) =>
+            userTouchedLangPrefsRef.current ? { ...mergedFromRemote, lang: prev.lang } : mergedFromRemote
+          );
           if (mergedRemoteFavs.length > 0) {
             const seededRemote = seedSavedFactsIfUnset(mergedRemoteFavs);
             setSavedIds(seededRemote.length > 0 ? seededRemote : loadSavedFactIds());
@@ -1304,6 +1318,10 @@ export default function HomeClient({
   const showToast = useCallback((text: string) => {
     const cleanText = text.trim();
     if (!cleanText) return;
+    if (celebrationOpenRef.current) {
+      pendingToastRef.current = cleanText;
+      return;
+    }
     setToastMessage(cleanText);
     if (toastTimeoutRef.current) {
       clearTimeout(toastTimeoutRef.current);
@@ -1318,6 +1336,9 @@ export default function HomeClient({
       if (toastTimeoutRef.current) {
         clearTimeout(toastTimeoutRef.current);
       }
+      if (toastFlushTimerRef.current) {
+        clearTimeout(toastFlushTimerRef.current);
+      }
     };
   }, []);
 
@@ -1330,6 +1351,35 @@ export default function HomeClient({
       const text = (event as CustomEvent<{ text?: string }>).detail?.text;
       if (typeof text === 'string' && text.trim()) {
         showToast(text);
+      }
+    };
+    const onCelebrationOpen = (event: Event) => {
+      const open = Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open);
+      celebrationOpenRef.current = open;
+      if (open) {
+        if (toastTimeoutRef.current) {
+          clearTimeout(toastTimeoutRef.current);
+          toastTimeoutRef.current = null;
+        }
+        if (toastFlushTimerRef.current) {
+          clearTimeout(toastFlushTimerRef.current);
+          toastFlushTimerRef.current = null;
+        }
+        setToastMessage(null);
+      } else if (pendingToastRef.current) {
+        const nextToast = pendingToastRef.current;
+        pendingToastRef.current = null;
+        if (toastFlushTimerRef.current) {
+          clearTimeout(toastFlushTimerRef.current);
+        }
+        toastFlushTimerRef.current = setTimeout(() => {
+          toastFlushTimerRef.current = null;
+          if (!celebrationOpenRef.current) {
+            showToast(nextToast);
+          } else {
+            pendingToastRef.current = nextToast;
+          }
+        }, 280);
       }
     };
 
@@ -1360,6 +1410,7 @@ export default function HomeClient({
     window.addEventListener(SAVED_FACTS_UPDATED_EVENT, syncSaved);
     window.addEventListener('scrolly-vocab-updated', syncVocab);
     window.addEventListener('scrolly-toast', onScrollyToast as EventListener);
+    window.addEventListener('scrolly-celebration-open', onCelebrationOpen as EventListener);
     window.addEventListener(OPEN_AUTH_EVENT, onOpenAuth as EventListener);
     window.addEventListener(AUTH_CHANGED_EVENT, onAuthChanged as EventListener);
     return () => {
@@ -1367,6 +1418,7 @@ export default function HomeClient({
       window.removeEventListener(SAVED_FACTS_UPDATED_EVENT, syncSaved);
       window.removeEventListener('scrolly-vocab-updated', syncVocab);
       window.removeEventListener('scrolly-toast', onScrollyToast as EventListener);
+      window.removeEventListener('scrolly-celebration-open', onCelebrationOpen as EventListener);
       window.removeEventListener(OPEN_AUTH_EVENT, onOpenAuth as EventListener);
       window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChanged as EventListener);
     };
@@ -1627,11 +1679,11 @@ export default function HomeClient({
       themeCustomized: memory.themeCustomized,
       appearance: memory.appearance,
     };
-    syncDocumentTheme(theme, memory.lang);
+    syncDocumentTheme(theme, uiLang);
     if (theme.appearance !== 'system' || typeof window.matchMedia !== 'function') return;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = () => {
-      syncDocumentTheme({ ...theme, darkMode: media.matches }, memory.lang);
+      syncDocumentTheme({ ...theme, darkMode: media.matches }, uiLang);
       setMemory((prev) => {
         if (prev.appearance !== 'system' || prev.darkMode === media.matches) return prev;
         return { ...prev, darkMode: media.matches };
@@ -1639,7 +1691,7 @@ export default function HomeClient({
     };
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);
-  }, [memory.appearance, memory.darkMode, memory.lang, memory.themeCustomized]);
+  }, [memory.appearance, memory.darkMode, memory.themeCustomized, uiLang]);
 
   const lang: Language = memory.lang;
   const soundEnabled = memory.soundEnabled;
@@ -1652,17 +1704,29 @@ export default function HomeClient({
     Boolean(memory.lastDailyQuizDate) && memory.lastDailyQuizDate === getTodayDateString();
   const showQuizDot = memory.cardsSinceLastQuiz >= 5 || !dailyCompleted;
 
-  const handleChangeLang = (nextLang: Language) => {
+  const handleChangeLang = (
+    nextLang: Language,
+    prevUiOverride?: EnabledLanguageCode
+  ) => {
     userTouchedLangPrefsRef.current = true;
     vibrateTap(12);
     playPop(soundEnabled);
+    const prevUi = prevUiOverride ?? uiLangRef.current;
+    uiLangRef.current = nextLang;
     writeLanguageCookie(nextLang);
     writeUiLanguageCookie(nextLang);
     setUiLang(nextLang);
+    setUiStrings(getSyncUiStrings(nextLang));
     void loadUiStringsForLang(nextLang);
     if (typeof document !== 'undefined') {
       document.documentElement.lang = nextLang === 'en' ? 'en' : 'tr';
       document.documentElement.dir = 'ltr';
+    }
+    if (nativeLang === prevUi) {
+      setNativeLang(nextLang);
+      if (targetLang === nextLang) {
+        setTargetLang(getDefaultTargetLang(nextLang));
+      }
     }
     setMemory((prev) => {
       const updated = {
@@ -1694,16 +1758,38 @@ export default function HomeClient({
     userTouchedLangPrefsRef.current = true;
     vibrateTap(10);
     playPop(soundEnabled);
+    const prevUi = uiLangRef.current;
+    uiLangRef.current = nextUi;
     writeUiLanguageCookie(nextUi);
     setUiLang(nextUi);
+    setUiStrings(getSyncUiStrings(nextUi));
     if (typeof document !== 'undefined') {
       document.documentElement.lang = nextUi;
       document.documentElement.dir = getUiDirection(nextUi);
     }
+    if (nativeLang === prevUi) {
+      setNativeLang(nextUi);
+      if (targetLang === nextUi) {
+        setTargetLang(getDefaultTargetLang(nextUi));
+      }
+    }
     void loadUiStringsForLang(nextUi);
     if (nextUi === 'tr' || nextUi === 'en') {
-      handleChangeLang(nextUi);
+      handleChangeLang(nextUi, prevUi);
+      return;
     }
+    const baseLang: Language = 'en';
+    writeLanguageCookie(baseLang);
+    setMemory((prev) => {
+      if (prev.lang === baseLang) return prev;
+      const updated = {
+        ...prev,
+        lang: baseLang,
+        nickname: localizeDisplayNickname(prev.nickname, baseLang),
+      };
+      saveUserMemory(updated);
+      return updated;
+    });
   };
 
   const handleChangeLanguagePair = (next: LanguagePairSelection) => {
@@ -1731,10 +1817,18 @@ export default function HomeClient({
   const handleToggleDarkMode = () => {
     vibrateTap(12);
     playPop(soundEnabled);
+    const prefersDark =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches;
     setMemory((prev) => {
-      const nextDark = !prev.darkMode;
+      const currentDark = resolveDocumentDark(prev, prefersDark);
+      const nextDark = !currentDark;
       const updated = applyAppearance(prev, nextDark ? 'dark' : 'light', nextDark);
       saveUserMemory(updated);
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.toggle('dark', nextDark);
+      }
       return updated;
     });
   };
@@ -1818,6 +1912,9 @@ export default function HomeClient({
         const currentUrl = new URL(window.location.href);
         currentUrl.searchParams.delete('fact');
         currentUrl.searchParams.delete('vocab');
+        if (cat !== 'vocabulary') {
+          currentUrl.searchParams.delete('level');
+        }
         if (cat === 'all') {
           currentUrl.searchParams.delete('category');
         } else {
@@ -2325,6 +2422,22 @@ export default function HomeClient({
     if (tab !== 'duel') setIncomingDuel(null);
     if (tab !== 'quiz' && tab !== 'duel') setActiveQuiz(null);
     if (tab === 'quiz') setActiveQuiz(null);
+    if (typeof window !== 'undefined') {
+      try {
+        const currentUrl = new URL(window.location.href);
+        currentUrl.searchParams.delete('level');
+        currentUrl.searchParams.delete('category');
+        currentUrl.searchParams.delete('vocab');
+        currentUrl.searchParams.delete('fact');
+        const nextUrl = `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`;
+        const prevUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        if (nextUrl !== prevUrl) {
+          window.history.replaceState(window.history.state, '', nextUrl);
+        }
+      } catch {
+        // Ignore history API errors in restricted webviews
+      }
+    }
     setActiveTab(tab);
 
     // Floating auth card only on Profile / Leaderboard tops (never covers duel chrome)
@@ -2606,7 +2719,20 @@ export default function HomeClient({
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeTab, activeQuiz]);
 
-  const isDark = memory.darkMode;
+  const prefersDarkMedia =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : false;
+  const isDark = hasHydratedRef.current
+    ? resolveDocumentDark(
+        {
+          darkMode: memory.darkMode,
+          themeCustomized: memory.themeCustomized,
+          appearance: memory.appearance,
+        },
+        prefersDarkMedia
+      )
+    : false;
   const mergedVocabulary = useMemo(() => {
     const staticVocab = initialVocabulary ?? [];
     const normalizedPairDb = dbVocabulary.filter(
@@ -2849,6 +2975,7 @@ export default function HomeClient({
             }}
             onSelectVocabLevel={(lvl) => {
               setVocabLevelFilter(lvl);
+              setCefrLevel(lvl === 'all' ? 'ALL' : lvl);
               requestAnimationFrame(() => feedRef.current?.scrollToTop());
             }}
             onOpenLanguageModal={() => setLangModalOpen((prev) => !prev)}

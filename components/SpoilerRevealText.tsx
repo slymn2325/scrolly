@@ -43,7 +43,7 @@ export default function SpoilerRevealText({
               aria-hidden={!revealed}
               className={`rounded-md transition-all duration-300 ease-out ${
                 revealed
-                  ? 'bg-cik-cta/10 px-1 font-extrabold text-cik-cta blur-0 opacity-100'
+                  ? 'border border-cik-mint-text/40 bg-cik-mint px-1.5 py-0.5 font-extrabold text-cik-mint-text opacity-100'
                   : 'pointer-events-none min-w-[3.6em] select-none px-1 text-center opacity-35 blur-sm'
               }`}
             >

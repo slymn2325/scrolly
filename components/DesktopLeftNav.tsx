@@ -157,9 +157,9 @@ export default function DesktopLeftNav({
   return (
     <aside
       data-testid="desktop-left-nav"
-      data-theme={domDark ? 'dark' : 'light'}
+      data-theme={effectiveDark ? 'dark' : 'light'}
       lang={locale}
-      className="relative z-content hidden h-[100dvh] w-64 shrink-0 flex-col border-r border-cik-line bg-[var(--bg-subtle)] px-3.5 py-5 text-cik-text lg:sticky lg:top-0 lg:flex"
+      className="no-scrollbar relative z-content hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-cik-line bg-[var(--bg-subtle)] px-3.5 py-5 text-cik-text lg:sticky lg:top-0 lg:flex lg:h-screen lg:self-start"
     >
       {/* Top Brand + Compact Theme Switcher */}
       <div className="mb-5 flex items-center justify-between gap-2 px-1.5">
@@ -194,12 +194,12 @@ export default function DesktopLeftNav({
                 ? 'Koyu Tema'
                 : 'Dark Mode'
           }
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text-2 shadow-sm transition-colors hover:bg-cik-surface-2 hover:text-cik-text"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text shadow-sm transition-colors hover:bg-cik-surface-2"
         >
           {effectiveDark ? (
-            <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+            <Sun className="h-4 w-4 text-cik-butter-text" aria-hidden="true" />
           ) : (
-            <Moon className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+            <Moon className="h-4 w-4 text-cik-cta" aria-hidden="true" />
           )}
         </button>
       </div>

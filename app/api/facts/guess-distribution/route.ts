@@ -326,11 +326,9 @@ async function buildDistributionPayload(params: {
       buckets[i].count = realCounts.get(i) ?? 0;
     }
   } else if (realGuesses > 0) {
-    // Smoothly blend low-volume real guesses with a mild prior so the bell curve never collapses into 1 spike
-    const priorScale = Math.max(0.25, 1 - realGuesses / 12);
+    // Preserve full community baseline volume while layering real guesses on top until volume >= 10
     for (let i = 0; i < bucketCount; i += 1) {
-      const prior = Math.round(syntheticBaseline[i] * priorScale * 0.45);
-      buckets[i].count = prior + (realCounts.get(i) ?? 0);
+      buckets[i].count = syntheticBaseline[i] + (realCounts.get(i) ?? 0);
     }
   } else {
     source = 'synthetic';

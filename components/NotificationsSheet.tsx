@@ -1,10 +1,38 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { Award, Bell, BookOpen, Flame, Sparkles, Swords, Target, Trophy } from 'lucide-react';
 import type { Language } from '@/i18n/translations';
 import EmptyState from '@/components/cikartma/EmptyState';
 import Sheet from '@/components/cikartma/Sheet';
 import type { HomeNote } from '@/components/NotificationsBell';
+
+export function NotificationBadgeIcon({
+  id,
+  size = 14,
+}: {
+  id: string;
+  size?: number;
+}) {
+  switch (id) {
+    case 'streak':
+      return <Flame size={size} strokeWidth={2.2} className="notif-icon-amber" aria-hidden="true" />;
+    case 'league':
+      return <Trophy size={size} strokeWidth={2.2} className="notif-icon-amber" aria-hidden="true" />;
+    case 'badge':
+      return <Award size={size} strokeWidth={2.2} className="notif-icon-emerald" aria-hidden="true" />;
+    case 'duel':
+      return <Swords size={size} strokeWidth={2.2} className="notif-icon-rose" aria-hidden="true" />;
+    case 'sets':
+      return <Sparkles size={size} strokeWidth={2.2} className="notif-icon-indigo" aria-hidden="true" />;
+    case 'vocab':
+      return <BookOpen size={size} strokeWidth={2.2} className="notif-icon-indigo" aria-hidden="true" />;
+    case 'daily':
+      return <Target size={size} strokeWidth={2.2} className="notif-icon-emerald" aria-hidden="true" />;
+    default:
+      return <Bell size={size} strokeWidth={2.2} className="notif-icon-indigo" aria-hidden="true" />;
+  }
+}
 
 interface NotificationsSheetProps {
   open: boolean;
@@ -88,7 +116,9 @@ export default function NotificationsSheet({
                   allRead ? 'bg-cik-bg' : 'bg-cik-surface-2'
                 }`}
               >
-                <img src={note.icon} alt="" width={24} height={24} className="mt-1 h-6 w-6 shrink-0 object-contain" />
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface shadow-sm">
+                  <NotificationBadgeIcon id={note.id} size={15} />
+                </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className={`cik-headline min-w-0 truncate ${allRead ? 'text-cik-text-2' : 'text-cik-text'}`}>

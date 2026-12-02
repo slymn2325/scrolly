@@ -270,6 +270,21 @@ export default function TikTokFactSlide({
   }, [fact.id]);
 
   const slideRef = useRef<HTMLDivElement>(null);
+  const bottomSheetRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isExpanded || !bottomSheetRef.current) return;
+    const sheet = bottomSheetRef.current;
+    const timer = window.setTimeout(() => {
+      const targetTop = localGuessLocked
+        ? sheet.scrollHeight
+        : Math.max(0, sheet.scrollHeight - sheet.clientHeight);
+      if (targetTop > 0) {
+        sheet.scrollTo({ top: targetTop, behavior: 'smooth' });
+      }
+    }, 160);
+    return () => window.clearTimeout(timer);
+  }, [isExpanded, localGuessLocked]);
   const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressTriggeredRef = useRef<boolean>(false);
@@ -872,6 +887,7 @@ export default function TikTokFactSlide({
           }`}
         >
           <div
+            ref={bottomSheetRef}
             data-testid="fact-bottom-sheet"
             data-expanded={isExpanded ? 'true' : 'false'}
             data-story-scroll={isExpanded ? 'true' : undefined}
@@ -885,13 +901,13 @@ export default function TikTokFactSlide({
               }
             }}
             className={`pointer-events-auto flex min-h-0 flex-col gap-2 rounded-t-3xl border-t border-cik-line bg-cik-bg/95 pl-4 pr-14 pt-2.5 shadow-[0_-12px_36px_rgba(0,0,0,0.16)] backdrop-blur-xl transition-all duration-300 ease-out lg:pr-4 lg:pt-3 ${
-              cookieBannerVisible
-                ? 'pb-[calc(5rem+env(safe-area-inset-bottom)+68px)] lg:pb-4'
-                : 'pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-4'
-            } ${
               isExpanded
-                ? 'h-auto max-h-[75%] overflow-y-auto overscroll-y-contain scrollbar-thin'
-                : 'cursor-pointer overflow-hidden'
+                ? 'h-auto max-h-[84%] overflow-y-auto overscroll-y-contain pb-8 lg:pb-8 scrollbar-thin'
+                : `cursor-pointer overflow-hidden ${
+                    cookieBannerVisible
+                      ? 'pb-[calc(5rem+env(safe-area-inset-bottom)+68px)] lg:pb-4'
+                      : 'pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-4'
+                  }`
             }`}
           >
             <div
@@ -1001,133 +1017,117 @@ export default function TikTokFactSlide({
               </button>
             )}
 
-            <div
-              className={`grid transition-all duration-300 ease-out ${
-                isExpanded
-                  ? 'grid-rows-[1fr] opacity-100'
-                  : 'pointer-events-none grid-rows-[0fr] opacity-0'
-              }`}
-            >
-              <div className="min-h-0 overflow-hidden">
-                <div className="flex flex-col gap-2.5 pt-0.5">
+            {isExpanded ? (
+              <div className="flex flex-col gap-2.5 pt-0.5">
+                <div
+                  data-testid="fact-details-drawer"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onButtonPop();
+                    setIsExpanded((prev) => !prev);
+                  }}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  className="pointer-events-auto min-h-0 cursor-pointer"
+                >
+                  <p
+                    data-testid="fact-body"
+                    dir={uiDir}
+                    className="cik-body line-clamp-none text-cik-text-2"
+                  >
+                    <SpoilerRevealText
+                      text={localized.factText}
+                      target={spoilerTarget}
+                      revealed={isSpoilerRevealed}
+                      badgeLabel={lang === 'tr' ? 'Gizli cevap' : 'Hidden answer'}
+                      renderPlain={
+                        vocabPool && vocabPool.length > 0
+                          ? (plain) => (
+                              <ClilHighlightText
+                                text={plain}
+                                vocabPool={vocabPool}
+                                uiLang={effectiveUiLang}
+                                enableInternalDrawer={false}
+                                onSelectWord={(card) => {
+                                  onButtonPop();
+                                  setClilCard(card);
+                                }}
+                              />
+                            )
+                          : undefined
+                      }
+                    />
+                  </p>
+                  <span
+                    data-testid="fact-collapse-hint"
+                    className="cik-caption-2 mt-1.5 inline-flex items-center gap-1 font-bold text-cik-cta"
+                  >
+                    {lang === 'tr' ? 'Daralt ▾' : 'Collapse ▾'}
+                  </span>
+                </div>
+
+                {localized.guessChallenge && (
+                  <div className="pt-0.5">
+                    <GuessWidget
+                      factId={fact.id}
+                      challenge={localized.guessChallenge}
+                      lang={lang}
+                      initialAnsweredState={savedGuessResult}
+                      onGuessLocked={(id) => {
+                        markFactSeenInStorage(fact);
+                        setLocalGuessLocked(true);
+                        onGuessLocked?.(id);
+                      }}
+                      onGuessAnswered={(xpAwarded, accurate, details) => {
+                        const nextTier: 'spotOn' | 'close' | 'participated' =
+                          xpAwarded >= 20 ? 'spotOn' : xpAwarded >= 15 ? 'close' : 'participated';
+                        setSavedGuessResult({
+                          tier: nextTier,
+                          earnedXp: xpAwarded,
+                          accuracyPct: details.accuracyPct,
+                        });
+                        setLocalGuessLocked(true);
+                        onGuessLocked?.(fact.id);
+                        onGuessReward(xpAwarded, accurate, fact.category, details.accuracyPct);
+                        if (isSrsReview) {
+                          void recordSrsReviewAndSync('fact', fact.id, accurate ? 'good' : 'hard');
+                        }
+                        void trackEvent(factSlug, fact.category, 'quick_guess', {
+                          guess: details.userGuess,
+                          target: details.correctValue,
+                          accuracy: details.accuracyPct,
+                          accurate,
+                          category: fact.category,
+                          xp_awarded: xpAwarded,
+                        });
+                      }}
+                      onRequestFlip={() => openSharedDetail()}
+                      onButtonPop={onButtonPop}
+                    />
+                  </div>
+                )}
+
+                {allFacts && allFacts.length > 1 ? (
                   <div
-                    data-testid="fact-details-drawer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onButtonPop();
-                      setIsExpanded((prev) => !prev);
-                    }}
+                    onClick={(e) => e.stopPropagation()}
                     onDoubleClick={(e) => e.stopPropagation()}
                     onPointerDown={(e) => e.stopPropagation()}
                     onTouchStart={(e) => e.stopPropagation()}
-                    className="pointer-events-auto min-h-0 cursor-pointer"
                   >
-                    <p
-                      data-testid="fact-body"
-                      dir={uiDir}
-                      className={`cik-body text-cik-text-2 ${
-                        isExpanded ? 'line-clamp-none' : 'line-clamp-2'
-                      }`}
-                    >
-                      <SpoilerRevealText
-                        text={localized.factText}
-                        target={spoilerTarget}
-                        revealed={isSpoilerRevealed}
-                        badgeLabel={lang === 'tr' ? 'Gizli cevap' : 'Hidden answer'}
-                        renderPlain={
-                          vocabPool && vocabPool.length > 0
-                            ? (plain) => (
-                                <ClilHighlightText
-                                  text={plain}
-                                  vocabPool={vocabPool}
-                                  uiLang={effectiveUiLang}
-                                  enableInternalDrawer={false}
-                                  onSelectWord={(card) => {
-                                    onButtonPop();
-                                    setClilCard(card);
-                                  }}
-                                />
-                              )
-                            : undefined
-                        }
-                      />
-                    </p>
-                    <span
-                      data-testid="fact-collapse-hint"
-                      className="cik-caption-2 mt-1.5 inline-flex items-center gap-1 font-bold text-cik-cta"
-                    >
-                      {isExpanded
-                        ? lang === 'tr'
-                          ? 'Daralt ▾'
-                          : 'Collapse ▾'
-                        : lang === 'tr'
-                          ? 'Devamını oku ▴'
-                          : 'Read more ▴'}
-                    </span>
+                    <RelatedFactChain
+                      fact={fact}
+                      allFacts={allFacts}
+                      lang={effectiveUiLang}
+                      seenIds={seenIds}
+                      onSelectFact={onSelectRelatedFact}
+                      onSeriesCompleted={onSeriesCompleted}
+                      className="mt-1"
+                    />
                   </div>
-
-                  {localized.guessChallenge && (
-                    <div className="pt-0.5">
-                      <GuessWidget
-                        factId={fact.id}
-                        challenge={localized.guessChallenge}
-                        lang={lang}
-                        initialAnsweredState={savedGuessResult}
-                        onGuessLocked={(id) => {
-                          markFactSeenInStorage(fact);
-                          setLocalGuessLocked(true);
-                          onGuessLocked?.(id);
-                        }}
-                        onGuessAnswered={(xpAwarded, accurate, details) => {
-                          const nextTier: 'spotOn' | 'close' | 'participated' =
-                            xpAwarded >= 20 ? 'spotOn' : xpAwarded >= 15 ? 'close' : 'participated';
-                          setSavedGuessResult({
-                            tier: nextTier,
-                            earnedXp: xpAwarded,
-                            accuracyPct: details.accuracyPct,
-                          });
-                          setLocalGuessLocked(true);
-                          onGuessLocked?.(fact.id);
-                          onGuessReward(xpAwarded, accurate, fact.category, details.accuracyPct);
-                          if (isSrsReview) {
-                            void recordSrsReviewAndSync('fact', fact.id, accurate ? 'good' : 'hard');
-                          }
-                          void trackEvent(factSlug, fact.category, 'quick_guess', {
-                            guess: details.userGuess,
-                            target: details.correctValue,
-                            accuracy: details.accuracyPct,
-                            accurate,
-                            category: fact.category,
-                            xp_awarded: xpAwarded,
-                          });
-                        }}
-                        onRequestFlip={() => openSharedDetail()}
-                        onButtonPop={onButtonPop}
-                      />
-                    </div>
-                  )}
-
-                  {isExpanded && allFacts && allFacts.length > 1 ? (
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      onDoubleClick={(e) => e.stopPropagation()}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onTouchStart={(e) => e.stopPropagation()}
-                    >
-                      <RelatedFactChain
-                        fact={fact}
-                        allFacts={allFacts}
-                        lang={effectiveUiLang}
-                        seenIds={seenIds}
-                        onSelectFact={onSelectRelatedFact}
-                        onSeriesCompleted={onSeriesCompleted}
-                        className="mt-1"
-                      />
-                    </div>
-                  ) : null}
-                </div>
+                ) : null}
               </div>
-            </div>
+            ) : null}
           </div>
         </div>
 

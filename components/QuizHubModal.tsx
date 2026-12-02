@@ -195,7 +195,7 @@ export default function QuizHubModal({
       <div
         role="tablist"
         aria-label={lang === 'tr' ? 'Kategori grupları' : 'Category groups'}
-        className="no-scrollbar flex items-center gap-1.5 overflow-x-auto"
+        className="flex flex-wrap items-center gap-1.5"
       >
         {SUPER_GROUPS.map((group) => {
           const selected = activeGroup === group.id;
@@ -223,7 +223,7 @@ export default function QuizHubModal({
         })}
       </div>
 
-      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pt-0.5">
+      <div className="flex flex-wrap items-center gap-2 pt-0.5">
         <button
           type="button"
           onClick={() => {

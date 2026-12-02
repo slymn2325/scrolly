@@ -32,9 +32,16 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
   const [lang, setLang] = useState<Language>('tr');
   const [dragY, setDragY] = useState(0);
   const [isTouchDragging, setIsTouchDragging] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
     setMounted(true);
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const syncDesktop = () => setIsDesktop(mq.matches);
+    syncDesktop();
+    mq.addEventListener('change', syncDesktop);
+    return () => mq.removeEventListener('change', syncDesktop);
   }, []);
 
   useEffect(() => {
@@ -172,7 +179,7 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
         <div
           ref={layerRef}
           data-cik-layer="sheet"
-          className="fixed inset-0 z-sheet flex items-end justify-center lg:items-center lg:p-6"
+          className="fixed inset-0 z-sheet flex items-end justify-center md:items-center md:p-6"
           role="presentation"
         >
           <motion.div
@@ -190,7 +197,7 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            drag={reduced ? false : 'y'}
+            drag={reduced || isDesktop ? false : 'y'}
             dragControls={dragControls}
             dragListener={false}
             dragConstraints={{ top: 0 }}
@@ -203,34 +210,48 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
               if (pulled || flung) onClose();
             }}
             onTouchStart={(event) => {
-              if (event.touches.length !== 1) return;
+              if (isDesktop || event.touches.length !== 1) return;
               const target = event.target as HTMLElement | null;
               if (target?.closest('input, textarea, select, button, a, label')) return;
               const fromHandle = Boolean(target?.closest('[data-sheet-drag-handle="true"]'));
               beginSwipe(event.touches[0].clientY, fromHandle);
             }}
             onTouchMove={(event) => {
-              if (event.touches.length !== 1) return;
+              if (isDesktop || event.touches.length !== 1) return;
               moveSwipe(event.touches[0].clientY);
             }}
             onTouchEnd={endSwipe}
             onTouchCancel={endSwipe}
-            initial={reduced ? { opacity: 0 } : { y: '100%' }}
-            animate={reduced ? { opacity: 1 } : { y: dragY }}
+            initial={
+              reduced
+                ? { opacity: 0 }
+                : isDesktop
+                  ? { opacity: 0, scale: 0.96 }
+                  : { y: '100%' }
+            }
+            animate={
+              reduced
+                ? { opacity: 1 }
+                : isDesktop
+                  ? { opacity: 1, scale: 1 }
+                  : { y: dragY }
+            }
             exit={
               reduced
                 ? { opacity: 0, transition: sheetTransition(true, 'close') }
-                : { y: '100%', transition: sheetTransition(false, 'close') }
+                : isDesktop
+                  ? { opacity: 0, scale: 0.96, transition: sheetTransition(false, 'close') }
+                  : { y: '100%', transition: sheetTransition(false, 'close') }
             }
             transition={isTouchDragging ? { duration: 0 } : sheetTransition(reduced, 'open')}
-            className="cik-sheet relative flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-cik-line bg-cik-surface text-cik-text shadow-e3 outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none lg:inset-0 lg:m-auto lg:h-fit lg:max-h-[85vh] lg:max-w-md lg:rounded-2xl"
+            className="cik-sheet relative flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-cik-line bg-cik-surface text-cik-text shadow-e3 outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none md:max-h-[85vh] md:rounded-2xl"
           >
             <div
               data-sheet-drag-handle="true"
-              className="flex h-11 w-full shrink-0 cursor-grab items-center justify-center active:cursor-grabbing"
+              className="flex h-11 w-full shrink-0 cursor-grab items-center justify-center active:cursor-grabbing md:hidden"
               style={{ touchAction: 'none' }}
               onPointerDown={(event) => {
-                if (reduced) return;
+                if (reduced || isDesktop) return;
                 const target = event.target as HTMLElement | null;
                 if (target?.closest('input, textarea, select, button, a, label')) return;
                 dragControls.start(event);
@@ -240,7 +261,7 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
             </div>
             <div
               data-sheet-drag-handle="true"
-              className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2"
+              className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 md:pt-4"
             >
               <h2 id={titleId} className="cik-title-3 text-cik-text">
                 {title}
@@ -251,7 +272,7 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
             </div>
             <div
               ref={scrollBodyRef}
-              className="min-h-0 flex-1 overflow-y-auto px-5 pb-5"
+              className="min-h-0 flex-1 overflow-y-auto px-5 pb-6"
             >
               {children}
             </div>

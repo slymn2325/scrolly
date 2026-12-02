@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import {
   Bookmark,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   ExternalLink,
@@ -17,6 +18,7 @@ import IconButton from '@/components/cikartma/IconButton';
 import MediaAttributionBadge from '@/components/MediaAttributionBadge';
 import type { FeedSlideItem } from '@/components/TikTokFeed';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
+import { formatValueWithUnit } from '@/lib/formatUnit';
 import type { FactCard } from '@/types/fact';
 import type { VocabPartOfSpeech } from '@/types/vocabulary';
 import { formatPhoneticForDisplay, safeExternalHref } from '@/utils/phoneticDisplay';
@@ -291,13 +293,45 @@ export default function DesktopFeedSideRail({
                 data-testid={isAnalysisUnlocked ? 'desktop-insight-unlocked' : 'desktop-insight-locked'}
                 className="mt-2 rounded-cik-md bg-cik-surface-2 p-3"
               >
-                <div className="flex items-start gap-2">
-                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-cik-text-2" aria-hidden="true" />
-                  <p className="cik-subhead text-cik-text">{hintText}</p>
-                </div>
-                <p className="cik-caption-2 cik-tabular mt-2 text-cik-text-2">
-                  {lang === 'tr' ? `~${estimatedReadSec} sn` : `~${estimatedReadSec}s`}
-                </p>
+                {isAnalysisUnlocked ? (
+                  <div className="space-y-2">
+                    {localized?.guessChallenge ? (
+                      <div
+                        data-testid="desktop-insight-answer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-cik-mint-text/30 bg-cik-mint px-2.5 py-1 text-xs font-extrabold text-cik-mint-text"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          {lang === 'tr' ? 'Doğru Cevap: ' : 'Answer: '}
+                          {localized.guessChallenge.type === 'slider' &&
+                          typeof localized.guessChallenge.correctValue === 'number'
+                            ? formatValueWithUnit(
+                                localized.guessChallenge.correctValue,
+                                localized.guessChallenge.unit,
+                                lang
+                              )
+                            : Array.isArray(localized.guessChallenge.options) &&
+                                typeof localized.guessChallenge.correctOptionIndex === 'number'
+                              ? localized.guessChallenge.options[
+                                  localized.guessChallenge.correctOptionIndex
+                                ] ?? '—'
+                              : '—'}
+                        </span>
+                      </div>
+                    ) : null}
+                    <p className="cik-subhead text-cik-text">{deepAnalysisText}</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-start gap-2">
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-cik-text-2" aria-hidden="true" />
+                      <p className="cik-subhead text-cik-text">{hintText}</p>
+                    </div>
+                    <p className="cik-caption-2 cik-tabular mt-2 text-cik-text-2">
+                      {lang === 'tr' ? `~${estimatedReadSec} sn` : `~${estimatedReadSec}s`}
+                    </p>
+                  </>
+                )}
               </div>
             ) : (
               <div className="mt-2 space-y-2">

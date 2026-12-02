@@ -4,10 +4,10 @@ const cikColor = (cssVar: string): string =>
   (({ opacityValue }: { opacityValue?: string }) => {
     if (opacityValue !== undefined) {
       const numeric = Number(opacityValue);
-      const alphaPct = Number.isFinite(numeric)
-        ? `${Math.round(numeric * 1000) / 10}%`
-        : `calc(${opacityValue} * 100%)`;
-      return `color-mix(in srgb, var(${cssVar}) ${alphaPct}, transparent)`;
+      if (Number.isFinite(numeric)) {
+        const alphaPct = `${Math.round(numeric * 1000) / 10}%`;
+        return `color-mix(in srgb, var(${cssVar}) ${alphaPct}, transparent)`;
+      }
     }
     return `var(${cssVar})`;
   }) as unknown as string;

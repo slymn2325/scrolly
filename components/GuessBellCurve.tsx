@@ -161,16 +161,28 @@ function buildLocalFallbackDistribution(
   const mid = (min + safeMax) / 2;
   const mu = mid + (correctValue - mid) * (0.35 + rng() * 0.4);
   const sigma = Math.max(span * 0.16, span * (0.17 + rng() * 0.08));
+  const targetTotal = 54 + Math.floor(rng() * 68);
   const step = span / bucketCount;
+  const rawWeights: number[] = [];
+  let sumWeights = 0;
+
+  for (let i = 0; i < bucketCount; i += 1) {
+    const center = min + ((i + 0.5) / bucketCount) * span;
+    const z = (center - mu) / sigma;
+    const gaussian = Math.exp(-0.5 * z * z);
+    const jitter = 0.88 + rng() * 0.24;
+    const w = Math.max(0.03, gaussian * jitter);
+    rawWeights.push(w);
+    sumWeights += w;
+  }
+
   const buckets: GuessBellBucket[] = [];
   let total = 0;
 
   for (let i = 0; i < bucketCount; i += 1) {
     const bMin = min + i * step;
     const bMax = i === bucketCount - 1 ? safeMax : min + (i + 1) * step;
-    const center = (bMin + bMax) / 2;
-    const z = (center - mu) / sigma;
-    const count = Math.max(2, Math.round(Math.exp(-0.5 * z * z) * 18 * (0.88 + rng() * 0.24)));
+    const count = Math.max(1, Math.round((rawWeights[i] / sumWeights) * targetTotal));
     total += count;
     buckets.push({
       bucketIndex: i,

@@ -678,7 +678,6 @@ export default function VocabularySlide({
   const [wrongOptions, setWrongOptions] = useState<string[]>([]);
   const [solved, setSolved] = useState(false);
   const [xpAwarded, setXpAwarded] = useState(false);
-  const [audioUnavailable, setAudioUnavailable] = useState(false);
   const [playingTarget, setPlayingTarget] = useState<'word' | 'slow' | 'example' | null>(null);
   const [pronounceState, setPronounceState] = useState<
     'idle' | 'listening' | 'matched' | 'retry' | 'unsupported'
@@ -709,7 +708,6 @@ export default function VocabularySlide({
     setSolved(Boolean(persisted?.solved));
     setXpAwarded(Boolean(persisted?.xpAwarded));
     setWrongOptions(Array.isArray(persisted?.wrongOptions) ? persisted.wrongOptions : []);
-    setAudioUnavailable(false);
     setPlayingTarget(null);
     setIsQuizOpen(false);
     setIsPairSwitcherOpen(false);
@@ -890,9 +888,14 @@ export default function VocabularySlide({
     vibrateTap(12);
     onButtonPop();
     const bcp47 = targetMeta?.bcp47 ?? 'en-US';
+    let notifiedUnavailable = false;
+    const notifyUnavailableOnce = () => {
+      if (notifiedUnavailable) return;
+      notifiedUnavailable = true;
+      toast(copy.noAudioNotice);
+    };
     const ok = speakTextBcp47(text, bcp47, rate, {
       onStart: () => {
-        setAudioUnavailable(false);
         setPlayingTarget(target);
       },
       onEnd: () => {
@@ -900,14 +903,12 @@ export default function VocabularySlide({
       },
       onError: () => {
         setPlayingTarget(null);
-        setAudioUnavailable(true);
-        toast(copy.noAudioNotice);
+        notifyUnavailableOnce();
       },
     });
     if (!ok) {
       setPlayingTarget(null);
-      setAudioUnavailable(true);
-      toast(copy.noAudioNotice);
+      notifyUnavailableOnce();
     }
   };
 
@@ -1396,15 +1397,6 @@ export default function VocabularySlide({
                 : `${slideCopy.sayRetry}${pronounceTranscript ? `: "${pronounceTranscript}"` : ''}`}
             </p>
           ) : null}
-
-          {audioUnavailable ? (
-            <p
-              data-testid="vocab-audio-unavailable"
-              className="mt-2 rounded-pill bg-cik-butter px-3 py-1 text-xs font-bold text-cik-butter-text"
-            >
-              {copy.noAudioNotice}
-            </p>
-          ) : null}
         </div>
 
         {/* Bottom Cinema Subtitle Block + Right Mobile Action Rail */}
@@ -1484,7 +1476,11 @@ export default function VocabularySlide({
             </div>
 
             {/* Bottom Action Buttons: Micro-Quiz Trigger + Mastery */}
-            <div className="flex items-center gap-2">
+            <div
+              className={`flex items-center gap-2 transition-opacity ${
+                isQuizOpen || isPairSwitcherOpen ? 'pointer-events-none opacity-0' : ''
+              }`}
+            >
               <button
                 type="button"
                 data-testid="vocab-open-quiz-btn"
@@ -1537,7 +1533,11 @@ export default function VocabularySlide({
           </div>
 
           {/* Mobile Right Rail */}
-          <div className="flex shrink-0 flex-col gap-2 lg:hidden">
+          <div
+            className={`flex shrink-0 flex-col gap-2 transition-opacity lg:hidden ${
+              isQuizOpen || isPairSwitcherOpen ? 'pointer-events-none opacity-0' : ''
+            }`}
+          >
             <IconButton
               label={
                 liked
@@ -1612,7 +1612,7 @@ export default function VocabularySlide({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={reduced ? motionTiming.reducedFade : motionTiming.cardFade}
-            className="absolute inset-0 z-20 flex items-end justify-center bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 z-30 flex items-end justify-center bg-black/60 backdrop-blur-sm"
             onClick={(event) => {
               event.stopPropagation();
               setIsQuizOpen(false);
@@ -1626,7 +1626,7 @@ export default function VocabularySlide({
               data-testid="vocab-quick-guess"
               data-scroll-contain="true"
               onClick={(event) => event.stopPropagation()}
-              className="max-h-[72dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-sheet border-t border-cik-line bg-cik-bg-elevated p-4 pb-[calc(env(safe-area-inset-bottom)+84px)] text-cik-text shadow-e3 lg:pb-6"
+              className="max-h-[72dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-sheet border-t border-cik-line bg-cik-bg-elevated p-4 pb-[calc(env(safe-area-inset-bottom)+24px)] text-cik-text shadow-e3 lg:pb-6"
             >
               <div className="mx-auto mb-3 h-1.5 w-10 rounded-pill bg-cik-line" aria-hidden="true" />
               <div className="mb-3 flex items-start justify-between gap-2">
@@ -1709,7 +1709,7 @@ export default function VocabularySlide({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={reduced ? motionTiming.reducedFade : motionTiming.cardFade}
-            className="absolute inset-0 z-20 flex items-end justify-center bg-black/65 p-3 pb-[calc(env(safe-area-inset-bottom)+84px)] backdrop-blur-sm lg:items-center lg:pb-3"
+            className="absolute inset-0 z-30 flex items-end justify-center bg-black/65 p-3 pb-[calc(env(safe-area-inset-bottom)+84px)] backdrop-blur-sm lg:items-center lg:pb-3"
             onClick={(event) => {
               event.stopPropagation();
               setIsPairSwitcherOpen(false);

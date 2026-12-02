@@ -405,10 +405,14 @@ export default function LanguagePickerBar({
 
   const handleSelectUiLang = (code: EnabledLanguageCode) => {
     const keepNativeCustom = selection.nativeLang !== selection.uiLang;
+    const nextNative = keepNativeCustom ? selection.nativeLang : code;
+    const nextTarget =
+      selection.targetLang === code ? getDefaultTargetLang(code) : selection.targetLang;
     const next: LanguagePairSelection = {
       ...selection,
       uiLang: code,
-      nativeLang: keepNativeCustom ? selection.nativeLang : code,
+      nativeLang: nextNative,
+      targetLang: nextTarget,
     };
     commitSelection(next, 'ui');
   };

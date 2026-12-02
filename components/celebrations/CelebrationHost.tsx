@@ -131,6 +131,24 @@ export default function CelebrationHost({ lang }: CelebrationHostProps) {
     setQueue((current) => current.slice(1));
   }, []);
 
+  const isCelebrationOpen = firstOpen || slapOpen || queue.length > 0;
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(
+      new CustomEvent('scrolly-celebration-open', { detail: { open: isCelebrationOpen } })
+    );
+  }, [isCelebrationOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('scrolly-celebration-open', { detail: { open: false } })
+        );
+      }
+    };
+  }, []);
+
   if (!mounted) return null;
 
   return createPortal(

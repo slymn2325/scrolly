@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bell, ChevronRight } from 'lucide-react';
 import type { Language } from '@/i18n/translations';
-import NotificationsSheet from '@/components/NotificationsSheet';
+import NotificationsSheet, { NotificationBadgeIcon } from '@/components/NotificationsSheet';
 
 const READ_KEY = 'scrolly_notif_read_v1';
 
@@ -147,11 +147,11 @@ export default function NotificationsBell({ lang }: { lang: Language }) {
                   className={`flex items-start gap-2.5 rounded-xl px-2 py-2 transition-colors ${
                     allRead
                       ? 'opacity-75 hover:bg-cik-surface-2'
-                      : 'bg-cik-surface-2 hover:bg-cik-pink/50'
+                      : 'bg-cik-surface-2 hover:bg-cik-surface'
                   }`}
                 >
-                  <span className="relative mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-cik-pink">
-                    <img src={note.icon} alt="" aria-hidden="true" className="h-4 w-4 object-contain" />
+                  <span className="relative mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cik-line bg-cik-surface">
+                    <NotificationBadgeIcon id={note.id} size={14} />
                     {!allRead ? (
                       <span
                         aria-hidden="true"
