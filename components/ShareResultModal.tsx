@@ -338,7 +338,7 @@ export default function ShareResultModal({
         particleCount: 24,
         spread: 75,
         origin: { y: 0.55 },
-        colors: [token('--cik-berry'), token('--cik-mint'), token('--cik-butter'), token('--cik-cta'), token('--cik-pink')].filter(Boolean),
+        colors: [token('--accent-primary') || '#4F46E5', token('--accent-success') || '#059669', token('--accent-amber') || '#D97706', '#6366F1'].filter(Boolean),
       });
     } catch {
       // Ignore confetti errors in headless environments
@@ -531,13 +531,13 @@ export default function ShareResultModal({
       aria-labelledby="share-modal-title"
       data-testid="share-result-modal"
       data-presentation="page"
-      className="absolute inset-0 z-content flex h-full w-full flex-col overflow-hidden bg-cik-bg text-cik-text"
+      className="relative z-20 mx-auto w-full max-w-3xl px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-24 text-cik-text sm:px-6 lg:px-10 lg:py-8 lg:pb-12"
     >
       <motion.div
         initial={reduced ? { opacity: 1 } : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={reduced ? { duration: 0.15 } : motionSpring.sheetOpen}
-        className="flex h-full w-full flex-col overflow-y-auto px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+6rem)] md:px-6 lg:px-8 lg:pb-8 lg:pt-8"
+        className="flex w-full flex-col"
       >
         <div className="mb-4">
           <Button

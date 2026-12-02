@@ -77,7 +77,7 @@ export default function DiplomaBadges({
         {categories.length === 0 ? (
           <p className="cik-body mt-3 text-cik-text-2">{t.drawerNoBadges}</p>
         ) : (
-          <div className="mt-3 grid grid-cols-2 gap-3">
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {categories.map((category) => {
               const id = category.id as CategoryId;
               const meta = getCategoryMeta(id);
@@ -89,8 +89,10 @@ export default function DiplomaBadges({
               return (
                 <article
                   key={id}
-                  className={`flex flex-col gap-2 rounded-cik-lg p-4 shadow-e1 ${
-                    unlocked ? 'bg-cik-pink text-cik-text' : 'bg-cik-surface-2 text-cik-text-2'
+                  className={`flex flex-col gap-2 rounded-2xl border p-4 shadow-sm ${
+                    unlocked
+                      ? 'border-indigo-200 bg-indigo-50/70 text-cik-text dark:border-indigo-500/30 dark:bg-indigo-500/15'
+                      : 'border-cik-line bg-cik-surface-2 text-cik-text-2'
                   }`}
                 >
                   <img
@@ -106,8 +108,8 @@ export default function DiplomaBadges({
                   ) : (
                     <>
                       <p className="cik-caption-2 text-cik-text-2">{copy.locked}</p>
-                      <div className="h-2 overflow-hidden rounded-pill bg-cik-line" aria-hidden="true">
-                        <div className="h-full rounded-pill bg-cik-berry" style={{ width: `${seen === 0 ? 0 : pct}%` }} />
+                      <div className="h-2 overflow-hidden rounded-full bg-cik-line" aria-hidden="true">
+                        <div className="h-full rounded-full bg-cik-cta" style={{ width: `${seen === 0 ? 0 : pct}%` }} />
                       </div>
                       <p className="cik-caption-2 cik-tabular text-cik-text-2">
                         {seen}/{inCategory.length}

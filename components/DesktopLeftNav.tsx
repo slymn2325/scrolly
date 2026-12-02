@@ -1,18 +1,19 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Mail, Sparkles, WifiOff } from 'lucide-react';
+import { CalendarCheck, Flame, Mail, Moon, Sparkles, Sun, WifiOff } from 'lucide-react';
 import { type Language } from '@/i18n/translations';
 import type { DockTabId } from '@/utils/fluentAssets';
 import BrandLogo from '@/components/BrandLogo';
 import Icon from '@/components/cikartma/Icon';
 import type { IconName } from '@/lib/iconMap';
 import { useVerifiedOfflineStatus } from '@/utils/networkStatus';
-import { localizeDisplayNickname } from '@/utils/userMemory';
+import { loadUserMemory, localizeDisplayNickname, saveUserMemory } from '@/utils/userMemory';
 
-interface DesktopLeftNavProps {
+export interface DesktopLeftNavProps {
   activeTab: DockTabId;
+  activeRoute?: 'home' | 'daily' | 'studio';
   lang: Language;
   darkMode: boolean;
   showQuizDot: boolean;
@@ -20,25 +21,36 @@ interface DesktopLeftNavProps {
   streakDays: number;
   accountLabel?: string | null;
   accountEmail?: string | null;
-  onSelectTab: (tab: DockTabId) => void;
+  onSelectTab?: (tab: DockTabId) => void;
+  onToggleDarkMode?: () => void;
   onBindEmail?: () => void;
 }
 
-const NAV_ITEMS: Array<{
+const PRIMARY_TABS: Array<{
   id: DockTabId;
   tr: string;
   en: string;
   icon: IconName;
+  hrefTr: string;
+  hrefEn: string;
 }> = [
-  { id: 'explore', tr: 'Keşfet', en: 'Explore', icon: 'explore' },
-  { id: 'quiz', tr: 'Quiz', en: 'Quiz', icon: 'quiz' },
-  { id: 'leaderboard', tr: 'Sıralama', en: 'Leaderboard', icon: 'leaderboard' },
-  { id: 'duel', tr: 'Scrolla', en: 'Scrolla', icon: 'duel' },
-  { id: 'diploma', tr: 'Profil', en: 'Profile', icon: 'profile' },
+  { id: 'explore', tr: 'Keşfet', en: 'Explore', icon: 'explore', hrefTr: '/', hrefEn: '/en' },
+  { id: 'quiz', tr: 'Quiz', en: 'Quiz', icon: 'quiz', hrefTr: '/?tab=quiz', hrefEn: '/en?tab=quiz' },
+  {
+    id: 'leaderboard',
+    tr: 'Sıralama',
+    en: 'Leaderboard',
+    icon: 'leaderboard',
+    hrefTr: '/?tab=leaderboard',
+    hrefEn: '/en?tab=leaderboard',
+  },
+  { id: 'duel', tr: 'Scrolla', en: 'Scrolla', icon: 'duel', hrefTr: '/?tab=duel', hrefEn: '/en?tab=duel' },
+  { id: 'diploma', tr: 'Profil', en: 'Profile', icon: 'profile', hrefTr: '/?tab=profile', hrefEn: '/en?tab=profile' },
 ];
 
 export default function DesktopLeftNav({
   activeTab,
+  activeRoute = 'home',
   lang,
   darkMode,
   showQuizDot,
@@ -47,105 +59,226 @@ export default function DesktopLeftNav({
   accountLabel = null,
   accountEmail = null,
   onSelectTab,
+  onToggleDarkMode,
   onBindEmail,
 }: DesktopLeftNavProps) {
   const isOffline = useVerifiedOfflineStatus();
+  const [domDark, setDomDark] = useState(darkMode);
   const isGuest = !accountEmail;
-  const highlightedTab = activeTab === 'language' ? 'explore' : activeTab;
+  const effectiveDark = onToggleDarkMode ? darkMode : domDark;
+  const highlightedTab =
+    activeRoute === 'home' ? (activeTab === 'language' ? 'explore' : activeTab) : null;
   const locale = lang === 'en' ? 'en' : 'tr';
   const displayAccountLabel = accountLabel ? localizeDisplayNickname(accountLabel, lang) : null;
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    setDomDark(document.documentElement.classList.contains('dark'));
+  }, [darkMode]);
+
+  const handleToggleTheme = () => {
+    if (onToggleDarkMode) {
+      onToggleDarkMode();
+      setDomDark((prev) => !prev);
+      return;
+    }
+    if (typeof document === 'undefined') return;
+    const nextDark = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', nextDark);
+    setDomDark(nextDark);
+    try {
+      const mem = loadUserMemory();
+      saveUserMemory({
+        ...mem,
+        darkMode: nextDark,
+        themeCustomized: true,
+        appearance: nextDark ? 'dark' : 'light',
+      });
+    } catch {
+      // Ignore storage failures
+    }
+  };
+
+  const navItemCls = (active: boolean) =>
+    `scrolly-tactile relative flex min-h-[44px] items-center justify-start gap-3 rounded-xl px-3 text-sm font-semibold transition-colors ${
+      active
+        ? 'border border-cik-cta/30 bg-cik-cta/10 text-cik-cta'
+        : 'border border-transparent text-cik-text-2 hover:bg-cik-surface hover:text-cik-text'
+    }`;
+
+  const renderPrimaryItem = (item: (typeof PRIMARY_TABS)[number]) => {
+    const active = highlightedTab === item.id;
+    const label = lang === 'tr' ? item.tr : item.en;
+    const content = (
+      <>
+        <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
+          <Icon name={item.icon} size={20} tone={active ? 'active' : 'muted'} />
+          {item.id === 'quiz' && showQuizDot ? (
+            <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-cik-cta ring-2 ring-[var(--bg-subtle)]" />
+          ) : null}
+        </span>
+        <span className="truncate">{label}</span>
+      </>
+    );
+
+    if (onSelectTab) {
+      return (
+        <button
+          key={item.id}
+          type="button"
+          data-testid={`desktop-nav-${item.id}`}
+          aria-current={active ? 'page' : undefined}
+          title={label}
+          onClick={() => onSelectTab(item.id)}
+          className={navItemCls(active)}
+        >
+          {content}
+        </button>
+      );
+    }
+
+    return (
+      <Link
+        key={item.id}
+        href={lang === 'en' ? item.hrefEn : item.hrefTr}
+        data-testid={`desktop-nav-${item.id}`}
+        aria-current={active ? 'page' : undefined}
+        title={label}
+        className={navItemCls(active)}
+      >
+        {content}
+      </Link>
+    );
+  };
+
+  const dailyActive = activeRoute === 'daily';
+  const studioActive = activeRoute === 'studio';
 
   return (
     <aside
       data-testid="desktop-left-nav"
-      data-theme={darkMode ? 'dark' : 'light'}
+      data-theme={domDark ? 'dark' : 'light'}
       lang={locale}
-      className="relative z-content hidden h-full w-[232px] shrink-0 flex-col border-r border-cik-line bg-cik-bg px-4 py-5 text-cik-text lg:flex"
+      className="relative z-content hidden h-[100dvh] w-64 shrink-0 flex-col border-r border-cik-line bg-[var(--bg-subtle)] px-3.5 py-5 text-cik-text lg:sticky lg:top-0 lg:flex"
     >
-      <div className="mb-6 flex items-center gap-3 px-2">
-        <BrandLogo size={40} id="desktop-nav-brand" />
-        <div className="min-w-0">
-          <p className="cik-title-3 text-cik-text">Scrolly</p>
-          <p className="cik-caption-2 text-cik-text-2">
-            {lang === 'tr' ? 'Kaydır · Öğren · Şaşır' : 'Scroll · Learn · Wonder'}
-          </p>
-        </div>
+      {/* Top Brand + Compact Theme Switcher */}
+      <div className="mb-5 flex items-center justify-between gap-2 px-1.5">
+        <Link href={lang === 'en' ? '/en' : '/'} className="flex min-w-0 items-center gap-2.5">
+          <BrandLogo size={36} id="desktop-nav-brand" />
+          <div className="min-w-0">
+            <p className="font-display text-base font-extrabold tracking-tight text-cik-text">Scrolly</p>
+            <p className="text-[11px] font-medium text-cik-text-2">
+              {lang === 'tr' ? 'Bilim & Dil' : 'Science & Lang'}
+            </p>
+          </div>
+        </Link>
+        <button
+          type="button"
+          data-testid="sidebar-theme-toggle"
+          onClick={handleToggleTheme}
+          aria-label={
+            effectiveDark
+              ? lang === 'tr'
+                ? 'Açık temaya geç'
+                : 'Switch to light theme'
+              : lang === 'tr'
+                ? 'Koyu temaya geç'
+                : 'Switch to dark theme'
+          }
+          title={
+            effectiveDark
+              ? lang === 'tr'
+                ? 'Açık Tema'
+                : 'Light Mode'
+              : lang === 'tr'
+                ? 'Koyu Tema'
+                : 'Dark Mode'
+          }
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text-2 shadow-sm transition-colors hover:bg-cik-surface-2 hover:text-cik-text"
+        >
+          {effectiveDark ? (
+            <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+          ) : (
+            <Moon className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+          )}
+        </button>
       </div>
 
-      <nav className="flex flex-1 flex-col gap-2" aria-label={lang === 'tr' ? 'Ana menü' : 'Main'}>
-        {NAV_ITEMS.map((item) => {
-          const active = highlightedTab === item.id;
-          const label = lang === 'tr' ? item.tr : item.en;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              data-testid={`desktop-nav-${item.id}`}
-              aria-current={active ? 'page' : undefined}
-              title={label}
-              onClick={() => onSelectTab(item.id)}
-              className={`scrolly-tactile relative flex min-h-[48px] items-center justify-start gap-3 rounded-pill px-3.5 cik-headline ${
-                active
-                  ? 'scrolly-glass-pill bg-cik-pink text-cik-cta'
-                  : 'text-cik-text hover:bg-cik-surface'
-              }`}
-            >
-              <span className="relative flex h-6 w-6 items-center justify-center">
-                <Icon name={item.icon} size={24} tone={active ? 'active' : 'default'} />
-                {item.id === 'quiz' && showQuizDot ? (
-                  <span className="absolute -right-1 -top-1 h-2 w-2 rounded-pill bg-cik-cta ring-2 ring-cik-bg" />
-                ) : null}
-              </span>
-              <span className="truncate">{label}</span>
-            </button>
-          );
-        })}
+      {/* Ordered Navigation: Keşfet, Günün 3'lüsü, Quiz, Sıralama, Scrolla, Profil, Hikâye Stüdyosu */}
+      <nav className="flex flex-1 flex-col gap-1" aria-label={lang === 'tr' ? 'Ana menü' : 'Main'}>
+        {renderPrimaryItem(PRIMARY_TABS[0])}
+
+        <Link
+          href={lang === 'en' ? '/daily?lang=en' : '/daily'}
+          data-testid="desktop-nav-daily"
+          aria-current={dailyActive ? 'page' : undefined}
+          title={lang === 'tr' ? "Günün 3'lüsü" : 'Daily Triple'}
+          className={navItemCls(dailyActive)}
+        >
+          <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
+            <CalendarCheck
+              size={20}
+              strokeWidth={2}
+              className={dailyActive ? 'text-cik-cta' : 'text-cik-text-2'}
+              aria-hidden="true"
+            />
+          </span>
+          <span className="truncate">{lang === 'tr' ? "Günün 3'lüsü" : 'Daily Triple'}</span>
+        </Link>
+
+        {PRIMARY_TABS.slice(1).map((item) => renderPrimaryItem(item))}
 
         <Link
           href={lang === 'en' ? '/studio?lang=en' : '/studio'}
           data-testid="desktop-nav-create"
+          aria-current={studioActive ? 'page' : undefined}
           title={lang === 'tr' ? 'Hikâye Stüdyosu' : 'Creator Studio'}
-          className="scrolly-glass-pill scrolly-tactile mt-2 flex min-h-[46px] items-center justify-between gap-1.5 rounded-pill bg-cik-surface px-2.5 text-[13px] font-extrabold text-cik-cta hover:bg-cik-pink"
+          className={`mt-1 ${navItemCls(studioActive)} justify-between`}
         >
-          <span className="flex min-w-0 items-center gap-1.5">
-            <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="flex min-w-0 items-center gap-3">
+            <Sparkles
+              className="h-5 w-5 shrink-0 text-cik-cta"
+              aria-hidden="true"
+            />
             <span className="truncate">
               {lang === 'tr' ? 'Hikâye Stüdyosu' : 'Creator Studio'}
             </span>
           </span>
-          <span className="shrink-0 rounded-pill bg-cik-cta px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-cik-on-cta">
-            New
+          <span className="shrink-0 rounded-md bg-cik-cta/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-cik-cta">
+            {lang === 'tr' ? 'Yeni' : 'New'}
           </span>
         </Link>
       </nav>
 
-      <div className="mt-auto space-y-3 border-t border-cik-line px-1 pt-4">
+      {/* Bottom Compact Session Summary */}
+      <div className="mt-auto space-y-2.5 border-t border-cik-line pt-4">
         {isOffline ? (
           <div
             data-testid="desktop-offline-badge"
-            className="flex min-h-11 items-center gap-2 rounded-cik-md bg-cik-mint px-3 text-cik-mint-text"
+            className="flex min-h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-cik-mint px-3 text-xs font-semibold text-cik-mint-text dark:border-emerald-800"
           >
             <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="cik-caption-1">
-              {lang === 'tr' ? 'Çevrimdışısın' : "You're offline"}
-            </span>
+            <span>{lang === 'tr' ? 'Çevrimdışısın' : "You're offline"}</span>
           </div>
         ) : null}
         <div
           data-testid="desktop-session-box"
-          className="scrolly-glass-surface rounded-2xl p-3.5"
+          className="rounded-2xl border border-cik-line bg-cik-surface p-3.5 shadow-sm"
         >
-          <p className="text-[11px] font-medium uppercase tracking-wider text-cik-text-2">
-            {lang === 'tr' ? 'Oturum' : 'Session'}
-          </p>
-          <p className="mt-1 flex items-center gap-2 text-sm font-bold text-cik-text">
-            <span className="tabular-nums">{streakDays}</span>
-            <Icon name="streak" size={16} tone="default" />
-            <span className="tabular-nums">· {xp.toLocaleString(locale)} XP</span>
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold tabular-nums text-cik-butter-text">
+              <Flame className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {streakDays} {lang === 'tr' ? 'gün' : 'd'}
+              </span>
+            </span>
+            <span className="rounded-lg bg-cik-cta/10 px-2 py-0.5 text-xs font-bold tabular-nums text-cik-cta">
+              {xp.toLocaleString(locale)} XP
+            </span>
+          </div>
           <p
             data-testid="desktop-account-status"
-            className="mt-2 truncate text-xs font-medium text-cik-text"
+            className="mt-2 truncate text-xs font-medium text-cik-text-2"
             title={accountEmail || displayAccountLabel || undefined}
           >
             {accountEmail || displayAccountLabel
@@ -159,7 +292,7 @@ export default function DesktopLeftNav({
               type="button"
               data-testid="desktop-bind-email-btn"
               onClick={onBindEmail}
-              className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-cik-cta px-3 text-xs font-semibold text-cik-on-cta"
+              className="mt-2.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-cik-cta px-3 text-xs font-semibold text-cik-on-cta transition-colors hover:bg-accent-hover"
             >
               <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="leading-none">{lang === 'tr' ? 'İlerlemeyi kaydet' : 'Save progress'}</span>

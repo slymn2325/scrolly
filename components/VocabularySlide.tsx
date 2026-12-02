@@ -1231,7 +1231,7 @@ export default function VocabularySlide({
 
       {/* Layer 3: Foreground Reels Layout */}
       <div
-        className={`relative z-content mx-auto flex h-full w-full max-w-md flex-col justify-between px-4 pt-[calc(max(env(safe-area-inset-top),12px)+92px)] lg:pt-[98px] ${bottomPad}`}
+        className={`relative z-content mx-auto flex h-full w-full max-w-md flex-col justify-between px-4 pt-[calc(max(env(safe-area-inset-top),12px)+92px)] lg:pt-5 ${bottomPad}`}
       >
         {/* Compact Glassmorphism Top Bar */}
         <div className="flex items-center justify-between gap-2">

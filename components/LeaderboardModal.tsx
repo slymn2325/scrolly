@@ -200,11 +200,11 @@ export default function LeaderboardModal({
         const first = observed[0];
         if (first) setIsUserRowVisible(first.isIntersecting);
       },
-      { root: containerEl, threshold: 0.55 }
+      { root: isPage ? null : containerEl, threshold: 0.55 }
     );
     observer.observe(rowEl);
     return () => observer.disconnect();
-  }, [open, activeTab, isLoading, myEntry, entries]);
+  }, [open, isPage, activeTab, isLoading, myEntry, entries]);
   const myRank = myEntry?.rank ?? 1;
   const activeTabScore =
     myEntry?.score ??
@@ -253,11 +253,15 @@ export default function LeaderboardModal({
   if (!open) return null;
 
   const shell = isPage
-    ? 'relative z-20 flex h-full min-h-0 w-full flex-1 flex-col bg-cik-bg text-cik-text outline-none ring-0 focus:outline-none focus:ring-0'
-    : 'absolute inset-0 z-modal flex h-full w-full items-center justify-center bg-cik-text/30 p-4 outline-none ring-0 focus:outline-none focus:ring-0';
+    ? 'relative z-20 w-full flex-1 bg-cik-bg text-cik-text outline-none ring-0 focus:outline-none focus:ring-0'
+    : 'fixed inset-0 z-modal flex h-full w-full items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm outline-none ring-0 focus:outline-none focus:ring-0';
   const panel = isPage
-    ? 'relative flex h-full w-full flex-col overflow-hidden px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+6rem)] outline-none ring-0 focus:outline-none focus:ring-0 md:px-6 lg:px-8 lg:pb-8 lg:pt-8'
-    : 'relative flex max-h-[84dvh] w-full max-w-xl flex-col overflow-hidden rounded-sheet bg-cik-bg-elevated p-5 pb-[calc(env(safe-area-inset-bottom)+6rem)] text-cik-text shadow-e3 outline-none ring-0 focus:outline-none focus:ring-0';
+    ? 'relative mx-auto w-full max-w-5xl space-y-6 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-24 outline-none ring-0 focus:outline-none focus:ring-0 sm:px-6 lg:px-10 lg:py-8 lg:pb-12'
+    : 'relative flex max-h-[86dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-cik-line bg-cik-bg-elevated p-5 pb-6 text-cik-text shadow-2xl outline-none ring-0 focus:outline-none focus:ring-0';
+
+  const topThree = entries.slice(0, 3);
+  const podiumOrder =
+    topThree.length === 3 ? [topThree[1], topThree[0], topThree[2]] : topThree;
 
   return (
     <div
@@ -314,38 +318,84 @@ export default function LeaderboardModal({
           </IconButton>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-cik-pink p-1 sm:grid-cols-4 sm:rounded-pill">
-          {(
-            [
-              { id: 'daily', label: t.lbTabDaily },
-              { id: 'weekly', label: t.lbTabWeekly },
-              { id: 'alltime', label: t.lbTabAllTime },
-              { id: 'friends', label: lang === 'tr' ? 'Arkadaş Ligim' : 'Friend League' },
-            ] as const
-          ).map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  if (tab.id === activeTab) return;
-                  if (tab.id !== 'friends') {
-                    setEntries([]);
-                    setIsLoading(true);
-                  }
-                  setHasError(false);
-                  setActiveTab(tab.id);
-                }}
-                data-testid={`lb-tab-${tab.id}`}
-                className={`cik-footnote min-h-11 rounded-pill px-2 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus ${
-                  isActive ? 'bg-cik-berry text-cik-on-berry shadow-e1' : 'text-cik-text'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center">
+          <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-cik-line bg-cik-surface-2 p-1.5 sm:grid-cols-4 lg:col-span-6">
+            {(
+              [
+                { id: 'daily', label: t.lbTabDaily },
+                { id: 'weekly', label: t.lbTabWeekly },
+                { id: 'alltime', label: t.lbTabAllTime },
+                { id: 'friends', label: lang === 'tr' ? 'Arkadaş Ligim' : 'Friend League' },
+              ] as const
+            ).map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    if (tab.id === activeTab) return;
+                    if (tab.id !== 'friends') {
+                      setEntries([]);
+                      setIsLoading(true);
+                    }
+                    setHasError(false);
+                    setActiveTab(tab.id);
+                  }}
+                  data-testid={`lb-tab-${tab.id}`}
+                  className={`min-h-10 rounded-xl px-2.5 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus ${
+                    isActive
+                      ? 'bg-cik-cta text-cik-on-cta shadow-sm'
+                      : 'text-cik-text-2 hover:bg-cik-surface hover:text-cik-text'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {activeTab !== 'friends' ? (
+            <div className="rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm lg:col-span-6">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <LeagueBadge tier={league.id} size={40} lang={lang} />
+                  <div>
+                    <p className="font-display text-sm font-bold text-cik-text">{league.label}</p>
+                    <p className="text-xs text-cik-text-2">{tabMetricLabel}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={scrollToMyRank}
+                  className="tabular-nums rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 transition-colors hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
+                >
+                  #{myRank} · {activeTabScore.toLocaleString()} XP
+                </button>
+              </div>
+              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-cik-surface-2">
+                <motion.div
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: progressPct / 100 }}
+                  transition={reduced ? { duration: 0.15 } : motionSpring.reveal}
+                  style={{ originX: 0 }}
+                  className="h-full w-full rounded-full bg-cik-cta"
+                />
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                <p className="tabular-nums text-xs text-cik-text-2">
+                  {league.nextMinXp
+                    ? `${t.nextLeagueLabel}: ${league.nextMinXp} XP (${Math.max(0, league.nextMinXp - userXp)} XP)`
+                    : t.maxLeagueReached}
+                </p>
+                {myZoneBadge ? (
+                  <span className={`cik-caption-2 rounded-xl px-2.5 py-0.5 ${myZoneBadge.cls}`}>
+                    {myZoneBadge.label}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         {activeTab === 'friends' ? (
@@ -358,53 +408,12 @@ export default function LeaderboardModal({
           />
         ) : (
           <>
-
-        <div className="mt-4 rounded-cik-lg bg-cik-surface p-5 shadow-e1">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <LeagueBadge tier={league.id} size={40} lang={lang} />
-              <div>
-                <p className="cik-headline text-cik-text">{league.label}</p>
-                <p className="cik-footnote text-cik-text-2">{tabMetricLabel}</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={scrollToMyRank}
-              className="cik-footnote cik-tabular rounded-pill bg-cik-pink px-3 py-2 text-cik-text focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
-            >
-              #{myRank} · {activeTabScore} XP
-            </button>
-          </div>
-          <div className="mt-4 h-2 w-full overflow-hidden rounded-pill bg-cik-pink">
-            <motion.div
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: progressPct / 100 }}
-              transition={reduced ? { duration: 0.15 } : motionSpring.reveal}
-              style={{ originX: 0 }}
-              className="h-full w-full rounded-pill bg-cik-cta"
-            />
-          </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="cik-footnote text-cik-text-2">
-              {league.nextMinXp
-                ? `${t.nextLeagueLabel}: ${league.nextMinXp} XP (${Math.max(0, league.nextMinXp - userXp)} XP)`
-                : t.maxLeagueReached}
-            </p>
-            {myZoneBadge ? (
-              <span className={`cik-caption-2 rounded-pill px-2 py-1 ${myZoneBadge.cls}`}>
-                {myZoneBadge.label}
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <p className="cik-footnote flex items-center gap-2 rounded-pill bg-cik-mint px-3 py-2 text-cik-mint-text">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <p className="cik-footnote flex items-center gap-2 rounded-xl border border-emerald-200 bg-cik-mint px-3.5 py-2 text-cik-mint-text dark:border-emerald-800/40">
             <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
             {t.promotionZone}
           </p>
-          <p className="cik-footnote flex items-center justify-end gap-2 rounded-pill bg-cik-rose px-3 py-2 text-cik-rose-text">
+          <p className="cik-footnote flex items-center justify-start gap-2 rounded-xl border border-red-200 bg-cik-rose px-3.5 py-2 text-cik-rose-text dark:border-red-800/40 sm:justify-end">
             <ArrowDownRight size={16} strokeWidth={2} aria-hidden="true" />
             {t.relegationZone}
           </p>
@@ -413,7 +422,7 @@ export default function LeaderboardModal({
         {hasError && (
           <div
             data-testid="leaderboard-error-state"
-            className="mt-3 flex items-center justify-between gap-3 rounded-cik-md bg-cik-rose px-4 py-3 text-cik-rose-text"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-cik-rose px-4 py-3 text-cik-rose-text dark:border-red-800/40"
           >
             <span className="cik-footnote inline-flex items-center gap-2">
               <AlertCircle size={16} strokeWidth={2} aria-hidden="true" />
@@ -428,12 +437,16 @@ export default function LeaderboardModal({
         <div
           ref={listRef}
           data-testid="leaderboard-list"
-          className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden px-1 pb-24 sm:pb-16"
+          className={
+            isPage
+              ? 'space-y-4'
+              : 'min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden px-1 pb-4'
+          }
         >
           {isLoading ? (
             <div data-testid="leaderboard-loading" className="flex flex-col gap-2">
               {[0, 1, 2, 3, 4].map((skeletonIdx) => (
-                <Skeleton key={skeletonIdx} className="h-14 w-full rounded-cik-lg" />
+                <Skeleton key={skeletonIdx} className="h-14 w-full rounded-2xl" />
               ))}
             </div>
           ) : entries.length === 0 ? (
@@ -450,148 +463,232 @@ export default function LeaderboardModal({
             </div>
           ) : (
             <>
-              {entries.map((row, idx) => {
-                const prevRow = idx > 0 ? entries[idx - 1] : null;
-                const showPromotionCutoff = prevRow?.zone === 'promotion' && row.zone !== 'promotion';
-                const showRelegationCutoff = row.zone === 'relegation' && prevRow?.zone !== 'relegation';
-                const zoneClass = row.isUser
-                  ? 'mx-0 w-full border-cik-cta bg-cik-pink text-cik-text shadow-e1'
-                  : row.zone === 'promotion'
-                    ? 'mx-0 w-full border-cik-mint bg-cik-surface text-cik-text'
-                    : row.zone === 'relegation'
-                      ? 'mx-0 w-full border-cik-rose bg-cik-surface text-cik-text'
-                      : 'mx-0 w-full border-cik-line bg-cik-surface text-cik-text';
-                return (
-                  <React.Fragment key={row.id}>
-                    {showPromotionCutoff && (
-                      <div className="cik-caption-2 flex items-center gap-2 rounded-pill bg-cik-mint px-3 py-2 text-cik-mint-text">
-                        <span className="h-1 flex-1 rounded-pill bg-cik-mint-text/30" />
-                        <span>{t.promotionZone}</span>
-                        <span className="h-1 flex-1 rounded-pill bg-cik-mint-text/30" />
-                      </div>
-                    )}
-                    {showRelegationCutoff && (
-                      <div className="cik-caption-2 flex items-center gap-2 rounded-pill bg-cik-rose px-3 py-2 text-cik-rose-text">
-                        <span className="h-1 flex-1 rounded-pill bg-cik-rose-text/30" />
-                        <span>{t.relegationZone}</span>
-                        <span className="h-1 flex-1 rounded-pill bg-cik-rose-text/30" />
-                      </div>
-                    )}
-                    <div
-                      ref={row.isUser ? userRowRef : undefined}
-                      data-zone={row.zone}
-                      className={`flex min-h-[52px] items-center justify-between gap-2.5 rounded-cik-lg border px-3.5 py-2 ${zoneClass}`}
-                    >
-                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                        <span
-                          className={`h-8 w-1 shrink-0 rounded-pill ${
-                            row.zone === 'promotion'
-                              ? 'bg-cik-mint-text'
-                              : row.zone === 'relegation'
-                                ? 'bg-cik-rose-text'
-                                : 'bg-cik-line'
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span className="cik-footnote cik-tabular w-7 shrink-0 text-center text-cik-text-2">
-                          {row.rank === 1 ? (
-                            <>
-                              <Crown size={16} strokeWidth={2} className="mx-auto text-cik-butter-text" aria-hidden="true" />
-                              <span className="sr-only">#1</span>
-                            </>
-                          ) : row.rank === 2 || row.rank === 3 ? (
-                            <>
-                              <Medal size={16} strokeWidth={2} className="mx-auto text-cik-text-2" aria-hidden="true" />
-                              <span className="sr-only">#{row.rank}</span>
-                            </>
+              {/* Top 3 Podium Showcase (Desktop/Wide View) */}
+              {podiumOrder.length === 3 && (
+                <div className="grid grid-cols-3 items-end gap-3 pt-2">
+                  {podiumOrder.map((pRow) => {
+                    const isFirst = pRow.rank === 1;
+                    const rankTone = isFirst
+                      ? 'border-amber-300 bg-amber-50/70 dark:border-amber-500/40 dark:bg-amber-500/10 sm:py-5'
+                      : pRow.rank === 2
+                        ? 'border-indigo-200 bg-indigo-50/50 dark:border-indigo-500/30 dark:bg-indigo-500/10'
+                        : 'border-cik-line bg-cik-surface';
+                    return (
+                      <div
+                        key={`podium-${pRow.id}`}
+                        className={`flex flex-col items-center rounded-2xl border p-3.5 text-center shadow-sm ${rankTone}`}
+                      >
+                        <div className="flex items-center gap-1 text-xs font-extrabold text-cik-text-2">
+                          {isFirst ? (
+                            <Crown size={15} className="text-amber-500" aria-hidden="true" />
                           ) : (
-                            `#${row.rank}`
+                            <Medal size={15} className="text-cik-cta" aria-hidden="true" />
                           )}
+                          <span className="tabular-nums">#{pRow.rank}</span>
+                        </div>
+                        <span className="mt-1.5 text-2xl" aria-hidden="true">
+                          {pRow.avatar}
                         </span>
-                        <span className="shrink-0 text-base" aria-hidden="true">
-                          {row.avatar}
-                        </span>
-                        <span className="cik-headline min-w-0 flex-1 truncate" title={row.name}>
-                          {row.name}
-                        </span>
-                        {row.isUser ? (
-                          <span className="cik-caption-2 shrink-0 rounded-pill bg-cik-cta px-2 py-0.5 text-cik-on-cta">
-                            {t.youTag}
-                          </span>
-                        ) : null}
+                        <p className="mt-1 w-full truncate text-xs font-bold text-cik-text sm:text-sm">
+                          {pRow.name}
+                        </p>
+                        <p className="tabular-nums mt-1 text-xs font-extrabold text-cik-cta">
+                          {pRow.score.toLocaleString()} XP
+                        </p>
                       </div>
-                      <div className="cik-footnote cik-tabular flex shrink-0 items-center gap-2">
-                        <span className="inline-flex items-center gap-1 text-cik-butter-text">
-                          <img src={UI_ICON_PATHS.streakFire} alt="" aria-hidden="true" width={16} height={16} className="h-4 w-4 object-contain" />
-                          {row.streak}
-                        </span>
-                        <span className="rounded-pill bg-cik-surface-2 px-2 py-1 text-cik-text">
-                          {row.score.toLocaleString()} XP
-                        </span>
-                      </div>
-                    </div>
-                  </React.Fragment>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Full Spacious Ranking Table */}
+              <div className="overflow-hidden rounded-2xl border border-cik-line bg-cik-surface shadow-sm">
+                <div className="hidden grid-cols-[64px_minmax(0,1fr)_140px_84px_120px] items-center gap-3 border-b border-cik-line bg-cik-surface-2 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-cik-text-2 md:grid">
+                  <span>{lang === 'tr' ? 'Sıra' : 'Rank'}</span>
+                  <span>{lang === 'tr' ? 'Oyuncu' : 'Player'}</span>
+                  <span>{lang === 'tr' ? 'Durum' : 'Zone'}</span>
+                  <span className="text-right">{lang === 'tr' ? 'Seri' : 'Streak'}</span>
+                  <span className="text-right">XP</span>
+                </div>
+                <div className="divide-y divide-cik-line">
+                  {entries.map((row, idx) => {
+                    const prevRow = idx > 0 ? entries[idx - 1] : null;
+                    const showPromotionCutoff = prevRow?.zone === 'promotion' && row.zone !== 'promotion';
+                    const showRelegationCutoff = row.zone === 'relegation' && prevRow?.zone !== 'relegation';
+                    const rowHighlight = row.isUser
+                      ? 'bg-indigo-50/70 dark:bg-indigo-500/15'
+                      : 'hover:bg-cik-surface-2/60';
+                    const zonePill =
+                      row.zone === 'promotion'
+                        ? {
+                            label: lang === 'tr' ? 'Yükselme' : 'Promote',
+                            cls: 'bg-cik-mint text-cik-mint-text',
+                          }
+                        : row.zone === 'relegation'
+                          ? {
+                              label: lang === 'tr' ? 'Düşme' : 'Risk',
+                              cls: 'bg-cik-rose text-cik-rose-text',
+                            }
+                          : {
+                              label: lang === 'tr' ? 'Güvenli' : 'Safe',
+                              cls: 'bg-cik-surface-2 text-cik-text-2',
+                            };
+                    return (
+                      <React.Fragment key={row.id}>
+                        {showPromotionCutoff && (
+                          <div className="cik-caption-2 flex items-center gap-2 bg-cik-mint/60 px-4 py-1.5 text-cik-mint-text">
+                            <span className="h-0.5 flex-1 bg-cik-mint-text/30" />
+                            <span>{t.promotionZone}</span>
+                            <span className="h-0.5 flex-1 bg-cik-mint-text/30" />
+                          </div>
+                        )}
+                        {showRelegationCutoff && (
+                          <div className="cik-caption-2 flex items-center gap-2 bg-cik-rose/60 px-4 py-1.5 text-cik-rose-text">
+                            <span className="h-0.5 flex-1 bg-cik-rose-text/30" />
+                            <span>{t.relegationZone}</span>
+                            <span className="h-0.5 flex-1 bg-cik-rose-text/30" />
+                          </div>
+                        )}
+                        <div
+                          ref={row.isUser ? userRowRef : undefined}
+                          data-zone={row.zone}
+                          className={`flex items-center justify-between gap-3 px-4 py-3 transition-colors md:grid md:grid-cols-[64px_minmax(0,1fr)_140px_84px_120px] ${rowHighlight}`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`h-6 w-1 shrink-0 rounded-full ${
+                                row.zone === 'promotion'
+                                  ? 'bg-emerald-500'
+                                  : row.zone === 'relegation'
+                                    ? 'bg-red-500'
+                                    : 'bg-cik-line'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span className="tabular-nums w-8 text-center text-xs font-bold text-cik-text-2">
+                              {row.rank === 1 ? (
+                                <>
+                                  <Crown size={16} strokeWidth={2} className="mx-auto text-amber-500" aria-hidden="true" />
+                                  <span className="sr-only">#1</span>
+                                </>
+                              ) : row.rank === 2 || row.rank === 3 ? (
+                                <>
+                                  <Medal size={16} strokeWidth={2} className="mx-auto text-cik-cta" aria-hidden="true" />
+                                  <span className="sr-only">#{row.rank}</span>
+                                </>
+                              ) : (
+                                `#${row.rank}`
+                              )}
+                            </span>
+                          </div>
+
+                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                            <span className="shrink-0 text-base" aria-hidden="true">
+                              {row.avatar}
+                            </span>
+                            <span className="truncate text-sm font-bold text-cik-text" title={row.name}>
+                              {row.name}
+                            </span>
+                            {row.isUser ? (
+                              <span className="shrink-0 rounded-xl bg-cik-cta px-2 py-0.5 text-[11px] font-bold text-cik-on-cta">
+                                {t.youTag}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <div className="hidden md:flex">
+                            <span className={`rounded-xl px-2.5 py-0.5 text-[11px] font-semibold ${zonePill.cls}`}>
+                              {zonePill.label}
+                            </span>
+                          </div>
+
+                          <div className="tabular-nums flex items-center justify-end gap-1 text-xs font-bold text-cik-butter-text">
+                            <img src={UI_ICON_PATHS.streakFire} alt="" aria-hidden="true" width={15} height={15} className="h-3.5 w-3.5 object-contain" />
+                            <span>{row.streak}</span>
+                          </div>
+
+                          <div className="tabular-nums text-right">
+                            <span className="inline-block rounded-xl bg-cik-surface-2 px-2.5 py-1 text-xs font-extrabold text-cik-text">
+                              {row.score.toLocaleString()} XP
+                            </span>
+                          </div>
+                        </div>
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+              </div>
             </>
           )}
 
-          <div data-testid="leaderboard-invite-card" className="rounded-cik-lg bg-cik-surface-2 p-5 text-center">
-            <p className="cik-headline text-cik-text">{t.lbInviteTitle}</p>
-            <p className="cik-subhead mt-1 text-cik-text-2">{t.lbInviteSubtitle}</p>
-            <Button data-testid="leaderboard-invite-btn" className="mt-4 w-full" onClick={() => void handleInviteClick()}>
-              {inviteCopied ? (
-                <Check size={20} strokeWidth={2} aria-hidden="true" />
-              ) : (
-                <Swords size={20} strokeWidth={2} aria-hidden="true" />
-              )}
-              <span>{inviteCopied ? t.copiedLink : t.lbInviteBtn}</span>
-            </Button>
-          </div>
-
-          {!authEmail && (
-            <div
-              data-testid="leaderboard-auth-cta"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-cik-lg bg-cik-surface p-4 shadow-e1"
-            >
-              <span className="cik-subhead text-cik-text">
-                {lang === 'tr' ? 'Skorunu cihazlar arasında sakla' : 'Save your rank across devices'}
-              </span>
-              <Button
-                onClick={() =>
-                  window.dispatchEvent(new CustomEvent('scrolly-open-auth', { detail: { trigger: 'leaderboard' } }))
-                }
-              >
-                <Mail size={16} strokeWidth={2} aria-hidden="true" />
-                <span>{lang === 'tr' ? 'Hesabı bağla' : 'Connect account'}</span>
+          <div className={`grid gap-4 ${!authEmail ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
+            <div data-testid="leaderboard-invite-card" className="rounded-2xl border border-cik-line bg-cik-surface p-5 text-center shadow-sm">
+              <p className="font-display text-base font-bold text-cik-text">{t.lbInviteTitle}</p>
+              <p className="mt-1 text-xs text-cik-text-2">{t.lbInviteSubtitle}</p>
+              <Button data-testid="leaderboard-invite-btn" className="mt-4 w-full" onClick={() => void handleInviteClick()}>
+                {inviteCopied ? (
+                  <Check size={18} strokeWidth={2} aria-hidden="true" />
+                ) : (
+                  <Swords size={18} strokeWidth={2} aria-hidden="true" />
+                )}
+                <span>{inviteCopied ? t.copiedLink : t.lbInviteBtn}</span>
               </Button>
             </div>
-          )}
+
+            {!authEmail && (
+              <div
+                data-testid="leaderboard-auth-cta"
+                className="flex flex-col justify-between gap-3 rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm"
+              >
+                <div>
+                  <p className="font-display text-base font-bold text-cik-text">
+                    {lang === 'tr' ? 'Skorunu cihazlar arasında sakla' : 'Save your rank across devices'}
+                  </p>
+                  <p className="mt-1 text-xs text-cik-text-2">
+                    {lang === 'tr'
+                      ? 'E-posta bağlayarak seri ve lig sıralamanı koru.'
+                      : 'Link your email to sync streak and league standing.'}
+                  </p>
+                </div>
+                <Button
+                  className="w-full"
+                  onClick={() =>
+                    window.dispatchEvent(new CustomEvent('scrolly-open-auth', { detail: { trigger: 'leaderboard' } }))
+                  }
+                >
+                  <Mail size={16} strokeWidth={2} aria-hidden="true" />
+                  <span>{lang === 'tr' ? 'Hesabı bağla' : 'Connect account'}</span>
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Dedicated pinned user footer shown only when user's row is not currently visible in scroll viewport */}
+        {/* Dedicated pinned user bar (sticky bottom in desktop page flow) */}
         {!isLoading && (!myEntry || !isUserRowVisible) && (
         <div
           data-testid="leaderboard-pinned-user-footer"
           onClick={scrollToMyRank}
-          className="mt-2 flex min-h-[54px] shrink-0 cursor-pointer items-center justify-between gap-2.5 rounded-cik-lg border-2 border-cik-cta bg-cik-pink px-3.5 py-2 text-cik-text shadow-e1"
+          className={`${
+            isPage ? 'sticky bottom-4 z-20' : 'mt-2 shrink-0'
+          } flex min-h-[56px] cursor-pointer items-center justify-between gap-2.5 rounded-2xl border-2 border-cik-cta bg-cik-surface/95 px-4 py-2.5 text-cik-text shadow-lg backdrop-blur-md`}
         >
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <span className="cik-footnote cik-tabular w-7 shrink-0 text-center font-extrabold text-cik-cta">
+            <span className="tabular-nums w-8 shrink-0 text-center text-xs font-extrabold text-cik-cta">
               #{myRank}
             </span>
             <span className="shrink-0 text-base" aria-hidden="true">
               {myEntry?.avatar || '🧭'}
             </span>
-            <span className="cik-headline min-w-0 flex-1 truncate" title={myEntry?.name || nickname}>
+            <span className="min-w-0 flex-1 truncate text-sm font-bold" title={myEntry?.name || nickname}>
               {myEntry?.name || nickname}
             </span>
-            <span className="cik-caption-2 shrink-0 rounded-pill bg-cik-cta px-2 py-0.5 text-cik-on-cta">
+            <span className="shrink-0 rounded-xl bg-cik-cta px-2 py-0.5 text-[11px] font-bold text-cik-on-cta">
               {t.youTag}
             </span>
           </div>
-          <div className="cik-footnote cik-tabular flex shrink-0 items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-cik-butter-text">
+          <div className="tabular-nums flex shrink-0 items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1 font-bold text-cik-butter-text">
               <img
                 src={UI_ICON_PATHS.streakFire}
                 alt=""
@@ -602,7 +699,7 @@ export default function LeaderboardModal({
               />
               {myEntry?.streak ?? streakDays}
             </span>
-            <span className="rounded-pill bg-cik-surface px-2.5 py-1 font-extrabold text-cik-text">
+            <span className="rounded-xl bg-cik-surface-2 px-2.5 py-1 font-extrabold text-cik-text">
               {activeTabScore.toLocaleString()} XP
             </span>
           </div>

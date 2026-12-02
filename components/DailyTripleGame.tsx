@@ -9,6 +9,7 @@ import {
   Check,
   Clock,
   Copy,
+  Download,
   Flame,
   MessageCircle,
   Share2,
@@ -16,6 +17,7 @@ import {
   Target,
   Users,
 } from 'lucide-react';
+import DesktopLeftNav from '@/components/DesktopLeftNav';
 import GuessBellCurve from '@/components/GuessBellCurve';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { formatValueWithUnit } from '@/lib/formatUnit';
@@ -34,6 +36,7 @@ import {
 } from '@/utils/factsData';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
 import { loadUserMemory, recordCategoryGuessAccuracy, addUserXp } from '@/utils/userMemory';
+import { buildOgImagePath, shareOrDownloadOgStoryImage } from '@/utils/viralShare';
 
 interface DailyTripleStepRecord {
   factId: string;
@@ -485,6 +488,25 @@ export default function DailyTripleGame({
   const [avgIntuition, setAvgIntuition] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [countdown, setCountdown] = useState('00:00:00');
+  const [storyBusy, setStoryBusy] = useState(false);
+  const [storyMsg, setStoryMsg] = useState<string | null>(null);
+  const [sidebarMem, setSidebarMem] = useState<{
+    xp: number;
+    streakDays: number;
+    nickname: string | null;
+    darkMode: boolean;
+  }>({ xp: 0, streakDays: 0, nickname: null, darkMode: false });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mem = loadUserMemory();
+    setSidebarMem({
+      xp: mem.xp,
+      streakDays: mem.streakDays,
+      nickname: mem.nickname || null,
+      darkMode: document.documentElement.classList.contains('dark'),
+    });
+  }, []);
 
   const activeFact = facts[stepIdx] ?? facts[0];
   const activeContent = activeFact ? resolveFactContent(activeFact, langCode) : null;
@@ -742,354 +764,432 @@ export default function DailyTripleGame({
   const whatsappUrl = shareText ? `https://wa.me/?text=${encodeURIComponent(shareText)}` : '#';
   const xUrl = shareText ? `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}` : '#';
 
+  const handleShareStoryCard = async () => {
+    if (storyBusy) return;
+    vibrateTap();
+    setStoryBusy(true);
+    setStoryMsg(null);
+    try {
+      const ogUrl = buildOgImagePath(
+        {
+          kind: 'daily',
+          lang: langCode,
+          date: initialDate,
+          puzzle: puzzleNumber,
+          score: finalScore,
+          results: finalEmojis.join(''),
+          streak: Math.max(1, streak),
+        },
+        'story'
+      );
+      const res = await shareOrDownloadOgStoryImage({
+        ogUrl,
+        filename: `scrolly-daily-${puzzleNumber}.png`,
+        title: copy.title,
+        text: shareText,
+        url: typeof window !== 'undefined' ? window.location.href : 'https://scrolly.live/daily',
+      });
+      if (res.ok && res.method !== 'aborted') {
+        setStoryMsg(
+          res.method === 'shared'
+            ? unitLang === 'tr'
+              ? '9:16 Story kartı paylaşıldı!'
+              : '9:16 Story shared!'
+            : unitLang === 'tr'
+              ? '9:16 Story kartı indirildi!'
+              : '9:16 Story downloaded!'
+        );
+      }
+    } finally {
+      setStoryBusy(false);
+    }
+  };
+
   return (
-    <main
-      dir={dir}
-      data-testid="daily-triple-game"
-      className="min-h-dvh bg-cik-bg text-cik-text"
-    >
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6 sm:py-10">
-        {/* Top bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link
-            href={feedHref}
-            className="cik-footnote inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-3.5 text-cik-text shadow-e1 transition hover:border-cik-cta"
-          >
-            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{copy.backToFeed}</span>
-          </Link>
+    <div className="flex min-h-[100dvh] w-full bg-cik-bg text-cik-text">
+      <DesktopLeftNav
+        activeRoute="daily"
+        activeTab="explore"
+        lang={unitLang}
+        darkMode={sidebarMem.darkMode}
+        showQuizDot={false}
+        xp={sidebarMem.xp}
+        streakDays={sidebarMem.streakDays}
+        accountLabel={sidebarMem.nickname}
+      />
 
-          <div className="flex items-center gap-2">
-            {streak > 0 && (
-              <span
-                data-testid="daily-triple-streak"
-                className="cik-caption-1 cik-tabular inline-flex items-center gap-1 rounded-pill bg-cik-butter px-3 py-1 text-cik-butter-text shadow-e1"
-              >
-                <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{copy.streakLabel(streak)}</span>
-              </span>
-            )}
-            <span className="cik-caption-1 cik-tabular rounded-pill bg-cik-pink px-3 py-1 text-cik-cta">
-              #{puzzleNumber} · {initialDate}
-            </span>
-          </div>
-        </div>
-
-        {/* Hero title */}
-        <header className="rounded-sticker border border-cik-line bg-cik-surface p-5 shadow-e1">
+      <main
+        dir={dir}
+        data-testid="daily-triple-game"
+        className="min-w-0 flex-1 bg-cik-bg text-cik-text"
+      >
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+          {/* Top bar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-cik-cta">
-              <Target className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{copy.badge}</span>
-            </span>
-            {totalParticipants > 0 && (
-              <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 text-cik-text-2">
-                <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{copy.participantsLabel(totalParticipants)}</span>
-              </span>
-            )}
-          </div>
-          <h1 className="cik-title-1 mt-3 text-cik-text">{copy.title}</h1>
-          <p className="cik-callout mt-1.5 text-cik-text-2">{copy.subtitle}</p>
+            <Link
+              href={feedHref}
+              className="cik-footnote inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface px-3.5 text-cik-text shadow-sm transition hover:border-cik-cta lg:hidden"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{copy.backToFeed}</span>
+            </Link>
 
-          {/* 3-Tile Wordle Progress Row */}
-          <div className="mt-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2" aria-label={copy.stepOf(Math.min(stepIdx + 1, 3), 3)}>
-              {facts.map((f, idx) => {
-                const done = completedSteps[idx] ?? (idx === stepIdx ? currentLocked : null);
-                const isActive = !finished && idx === stepIdx;
-                return (
-                  <div
-                    key={f.id}
-                    className={`flex h-10 w-10 items-center justify-center rounded-cik-sm border text-lg font-extrabold transition ${
-                      done
-                        ? done.emoji === '🟩'
-                          ? 'border-cik-mint-text/30 bg-cik-mint text-cik-mint-text'
-                          : done.emoji === '🟨'
-                            ? 'border-cik-butter-text/30 bg-cik-butter text-cik-butter-text'
-                            : 'border-cik-rose-text/30 bg-cik-rose text-cik-rose-text'
-                        : isActive
-                          ? 'border-cik-cta bg-cik-pink text-cik-cta'
-                          : 'border-cik-line bg-cik-surface-2 text-cik-text-3'
-                    }`}
-                  >
-                    {done ? done.emoji : idx + 1}
-                  </div>
-                );
-              })}
-            </div>
-            {!finished && (
-              <span className="cik-footnote cik-tabular text-cik-text-2">
-                {copy.stepOf(stepIdx + 1, facts.length)}
-              </span>
-            )}
-          </div>
-        </header>
-
-        {/* Active Step OR Completed Summary */}
-        {!finished ? (
-          <motion.section
-            key={`step-${activeFact.id}`}
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduced ? 0.12 : 0.25 }}
-            className="rounded-sticker border border-cik-line bg-cik-surface p-5 shadow-e1"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface-2 px-3 py-1 text-cik-text-2">
-                <span>{catMeta.emoji}</span>
-                <span>{catMeta.label[langCode] ?? catMeta.label[unitLang]}</span>
-              </span>
-            </div>
-
-            <h2 className="cik-title-2 mt-3 text-cik-text">{activeContent.title}</h2>
-            <p className="cik-body mt-2 text-cik-text-2">{maskedFactText}</p>
-
-            <div className="mt-4 rounded-cik-lg border border-cik-line bg-cik-surface-2 p-4">
-              <p className="cik-callout text-cik-text">{activeChallenge.prompt}</p>
-
-              {!currentLocked ? (
-                <div className="mt-3 flex flex-col gap-2.5">
-                  <p
-                    data-testid="daily-triple-live-value"
-                    className="cik-title-2 cik-tabular text-center text-cik-cta"
-                  >
-                    {liveFormatted}
-                  </p>
-
-                  <input
-                    type="range"
-                    min={minVal}
-                    max={maxVal}
-                    step={stepVal}
-                    value={sliderValue}
-                    aria-label={activeChallenge.prompt}
-                    data-testid="daily-triple-slider"
-                    onChange={(e) =>
-                      setSliderValue(clampStep(Number(e.target.value), minVal, maxVal, stepVal))
-                    }
-                    className="h-11 w-full cursor-pointer accent-cik-cta"
-                  />
-
-                  <div className="flex items-center justify-between text-cik-text-2">
-                    <span className="cik-footnote cik-tabular">{minFormatted}</span>
-                    <span className="cik-footnote cik-tabular">{maxFormatted}</span>
-                  </div>
-
-                  <motion.button
-                    type="button"
-                    whileTap={reduced ? undefined : { scale: 0.96 }}
-                    transition={pressTransition(reduced)}
-                    onClick={handleLockCurrent}
-                    data-testid="daily-triple-lock-btn"
-                    className="cik-headline mx-auto mt-2 inline-flex min-h-12 min-w-[190px] items-center justify-center rounded-pill bg-cik-cta px-6 text-cik-on-cta shadow-sticker transition hover:brightness-105"
-                  >
-                    {copy.lockGuess}
-                  </motion.button>
-                </div>
-              ) : (
-                <motion.div
-                  initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={reduced ? { duration: 0.15 } : motionSpring.reveal}
-                  className="mt-3 flex flex-col gap-3"
+            <div className="flex items-center gap-2 lg:ml-auto">
+              {streak > 0 && (
+                <span
+                  data-testid="daily-triple-streak"
+                  className="cik-caption-1 cik-tabular inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-cik-butter px-3 py-1 text-cik-butter-text shadow-sm dark:border-amber-800/40"
                 >
-                  <div
-                    className={`rounded-cik-md border p-3.5 ${
-                      currentLocked.accuracyPct >= 55
-                        ? 'border-cik-mint-text/20 bg-cik-mint text-cik-mint-text'
-                        : 'border-cik-rose-text/20 bg-cik-rose text-cik-rose-text'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="cik-headline inline-flex items-center gap-1.5">
-                        <span>{currentLocked.emoji}</span>
-                        <span>{copy.accuracyLabel(currentLocked.accuracyPct)}</span>
-                      </span>
-                      <span className="cik-caption-1 cik-tabular rounded-pill bg-cik-butter px-2.5 py-0.5 text-cik-butter-text">
-                        +{currentLocked.accuracyPct >= 82 ? 20 : currentLocked.accuracyPct >= 55 ? 15 : 10} XP
-                      </span>
-                    </div>
-                    <p className="cik-footnote mt-1.5">
-                      {copy.actualLabel}:{' '}
-                      <strong className="cik-tabular">
-                        {formatValueWithUnit(currentLocked.correctValue, activeChallenge.unit, unitLang)}
-                      </strong>{' '}
-                      · {copy.yourGuessLabel}:{' '}
-                      <strong className="cik-tabular">
-                        {formatValueWithUnit(currentLocked.guess, activeChallenge.unit, unitLang)}
-                      </strong>
-                    </p>
-                    {activeContent.deepDiveDetail && (
-                      <p className="cik-footnote mt-2 opacity-90">{activeContent.deepDiveDetail}</p>
-                    )}
-                  </div>
+                  <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{copy.streakLabel(streak)}</span>
+                </span>
+              )}
+              <span className="cik-caption-1 cik-tabular rounded-xl bg-cik-cta/10 px-3 py-1 font-bold text-cik-cta">
+                #{puzzleNumber} · {initialDate}
+              </span>
+            </div>
+          </div>
 
-                  <GuessBellCurve
-                    slug={currentLocked.slug}
-                    min={minVal}
-                    max={maxVal}
-                    unit={activeChallenge.unit}
-                    userGuess={currentLocked.guess}
-                    correctValue={currentLocked.correctValue}
-                    lang={langCode}
-                  />
-
-                  <motion.button
-                    type="button"
-                    whileTap={reduced ? undefined : { scale: 0.96 }}
-                    transition={pressTransition(reduced)}
-                    onClick={handleAdvance}
-                    data-testid="daily-triple-next-btn"
-                    className="cik-headline inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-6 text-cik-on-cta shadow-sticker"
-                  >
-                    <span>{stepIdx + 1 < facts.length ? copy.nextStep : copy.seeSummary}</span>
-                    <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  </motion.button>
-                </motion.div>
+          {/* Hero title */}
+          <header className="rounded-2xl border border-cik-line bg-cik-surface p-6 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl bg-cik-cta/10 px-3 py-1 font-bold text-cik-cta">
+                <Target className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{copy.badge}</span>
+              </span>
+              {totalParticipants > 0 && (
+                <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 text-cik-text-2">
+                  <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{copy.participantsLabel(totalParticipants)}</span>
+                </span>
               )}
             </div>
-          </motion.section>
-        ) : (
-          <motion.section
-            data-testid="daily-triple-summary"
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduced ? 0.15 : 0.3 }}
-            className="flex flex-col gap-4 rounded-sticker border border-cik-line bg-cik-surface p-5 shadow-e1"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-cik-lg border border-cik-line bg-cik-surface-2 p-4">
-              <div>
-                <p className="cik-caption-1 text-cik-text-2">{copy.intuitionLabel}</p>
-                <p
-                  data-testid="daily-triple-final-score"
-                  className="cik-large-title cik-tabular mt-0.5 text-cik-cta"
-                >
-                  {unitLang === 'tr' ? `%${finalScore}` : `${finalScore}%`}
-                </p>
-                {avgIntuition !== null && (
-                  <p className="cik-caption-2 mt-1 text-cik-text-2">
-                    {copy.communityAvgLabel(avgIntuition)}
-                  </p>
-                )}
-              </div>
+            <h1 className="cik-title-1 mt-3 text-cik-text">{copy.title}</h1>
+            <p className="cik-callout mt-1.5 text-cik-text-2">{copy.subtitle}</p>
 
-              <div className="flex flex-col items-end gap-2">
-                <div className="text-3xl tracking-widest" aria-label={finalEmojis.join('')}>
-                  {finalEmojis.join('')}
-                </div>
-                <span className="cik-caption-2 inline-flex items-center gap-1 rounded-pill bg-cik-butter px-2.5 py-1 text-cik-butter-text">
-                  <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>{copy.streakLabel(Math.max(1, streak))}</span>
+            {/* 3-Tile Wordle Progress Row */}
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2" aria-label={copy.stepOf(Math.min(stepIdx + 1, 3), 3)}>
+                {facts.map((f, idx) => {
+                  const done = completedSteps[idx] ?? (idx === stepIdx ? currentLocked : null);
+                  const isActive = !finished && idx === stepIdx;
+                  return (
+                    <div
+                      key={f.id}
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl border text-lg font-extrabold transition tabular-nums ${
+                        done
+                          ? done.emoji === '🟩'
+                            ? 'border-cik-mint-text/30 bg-cik-mint text-cik-mint-text'
+                            : done.emoji === '🟨'
+                              ? 'border-cik-butter-text/30 bg-cik-butter text-cik-butter-text'
+                              : 'border-cik-rose-text/30 bg-cik-rose text-cik-rose-text'
+                          : isActive
+                            ? 'border-cik-cta bg-cik-cta/10 text-cik-cta'
+                            : 'border-cik-line bg-cik-surface-2 text-cik-text-3'
+                      }`}
+                    >
+                      {done ? done.emoji : idx + 1}
+                    </div>
+                  );
+                })}
+              </div>
+              {!finished && (
+                <span className="cik-footnote cik-tabular text-cik-text-2">
+                  {copy.stepOf(stepIdx + 1, facts.length)}
+                </span>
+              )}
+            </div>
+          </header>
+
+          {/* Active Step OR Completed Summary */}
+          {!finished ? (
+            <motion.section
+              key={`step-${activeFact.id}`}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reduced ? 0.12 : 0.25 }}
+              className="rounded-2xl border border-cik-line bg-cik-surface p-6 shadow-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface-2 px-3 py-1 text-cik-text-2">
+                  <span>{catMeta.emoji}</span>
+                  <span>{catMeta.label[langCode] ?? catMeta.label[unitLang]}</span>
                 </span>
               </div>
-            </div>
 
-            {/* 3-card breakdown */}
-            <div className="flex flex-col gap-2.5">
-              {completedSteps.map((step, idx) => {
-                const fact = facts[idx];
-                if (!fact) return null;
-                const content = resolveFactContent(fact, langCode);
-                const challenge = content.guessChallenge;
-                return (
-                  <div
-                    key={step.factId}
-                    className="flex items-center justify-between gap-3 rounded-cik-md border border-cik-line bg-cik-surface-2 p-3"
+              <h2 className="cik-title-2 mt-3 text-cik-text">{activeContent.title}</h2>
+              <p className="cik-body mt-2 text-cik-text-2">{maskedFactText}</p>
+
+              <div className="mt-5 rounded-2xl border border-cik-line bg-cik-surface-2 p-5">
+                <p className="cik-callout font-semibold text-cik-text">{activeChallenge.prompt}</p>
+
+                {!currentLocked ? (
+                  <div className="mt-4 flex flex-col gap-3">
+                    <p
+                      data-testid="daily-triple-live-value"
+                      className="cik-title-2 cik-tabular text-center text-cik-cta"
+                    >
+                      {liveFormatted}
+                    </p>
+
+                    <input
+                      type="range"
+                      min={minVal}
+                      max={maxVal}
+                      step={stepVal}
+                      value={sliderValue}
+                      aria-label={activeChallenge.prompt}
+                      data-testid="daily-triple-slider"
+                      onChange={(e) =>
+                        setSliderValue(clampStep(Number(e.target.value), minVal, maxVal, stepVal))
+                      }
+                      className="h-11 w-full cursor-pointer accent-cik-cta"
+                    />
+
+                    <div className="flex items-center justify-between text-cik-text-2">
+                      <span className="cik-footnote cik-tabular">{minFormatted}</span>
+                      <span className="cik-footnote cik-tabular">{maxFormatted}</span>
+                    </div>
+
+                    <motion.button
+                      type="button"
+                      whileTap={reduced ? undefined : { scale: 0.96 }}
+                      transition={pressTransition(reduced)}
+                      onClick={handleLockCurrent}
+                      data-testid="daily-triple-lock-btn"
+                      className="cik-headline mx-auto mt-2 inline-flex min-h-12 min-w-[200px] items-center justify-center rounded-xl bg-cik-cta px-6 text-cik-on-cta shadow-sm transition hover:bg-cik-cta-pressed"
+                    >
+                      {copy.lockGuess}
+                    </motion.button>
+                  </div>
+                ) : (
+                  <motion.div
+                    initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={reduced ? { duration: 0.15 } : motionSpring.reveal}
+                    className="mt-3 flex flex-col gap-3"
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="cik-footnote truncate text-cik-text">
-                        {step.emoji} {content.title}
-                      </p>
-                      <p className="cik-caption-2 cik-tabular mt-0.5 text-cik-text-2">
-                        {copy.yourGuessLabel}:{' '}
-                        {formatValueWithUnit(step.guess, challenge?.unit, unitLang)} ·{' '}
+                    <div
+                      className={`rounded-xl border p-4 ${
+                        currentLocked.accuracyPct >= 55
+                          ? 'border-cik-mint-text/20 bg-cik-mint text-cik-mint-text'
+                          : 'border-cik-rose-text/20 bg-cik-rose text-cik-rose-text'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="cik-headline inline-flex items-center gap-1.5">
+                          <span>{currentLocked.emoji}</span>
+                          <span>{copy.accuracyLabel(currentLocked.accuracyPct)}</span>
+                        </span>
+                        <span className="cik-caption-1 cik-tabular rounded-xl bg-cik-butter px-2.5 py-0.5 text-cik-butter-text">
+                          +{currentLocked.accuracyPct >= 82 ? 20 : currentLocked.accuracyPct >= 55 ? 15 : 10} XP
+                        </span>
+                      </div>
+                      <p className="cik-footnote mt-1.5">
                         {copy.actualLabel}:{' '}
-                        <strong>
-                          {formatValueWithUnit(step.correctValue, challenge?.unit, unitLang)}
+                        <strong className="cik-tabular">
+                          {formatValueWithUnit(currentLocked.correctValue, activeChallenge.unit, unitLang)}
+                        </strong>{' '}
+                        · {copy.yourGuessLabel}:{' '}
+                        <strong className="cik-tabular">
+                          {formatValueWithUnit(currentLocked.guess, activeChallenge.unit, unitLang)}
                         </strong>
                       </p>
+                      {activeContent.deepDiveDetail && (
+                        <p className="cik-footnote mt-2 opacity-90">{activeContent.deepDiveDetail}</p>
+                      )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="cik-caption-1 cik-tabular rounded-pill bg-cik-pink px-2.5 py-1 text-cik-cta">
-                        {unitLang === 'tr' ? `%${step.accuracyPct}` : `${step.accuracyPct}%`}
-                      </span>
-                      <Link
-                        href={buildFactHref(step.slug, unitLang)}
-                        className="cik-caption-2 inline-flex min-h-9 items-center rounded-pill border border-cik-line bg-cik-surface px-2.5 text-cik-text hover:border-cik-cta"
-                      >
-                        {copy.readFact}
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
 
-            {/* Spoiler-free share preview & actions */}
-            <div className="rounded-cik-md border border-cik-line bg-cik-surface-2 p-3.5">
-              <p
-                data-testid="daily-triple-share-preview"
-                className="cik-footnote select-all rounded-cik-sm bg-cik-surface px-3 py-2 font-mono text-cik-text"
-              >
-                {shareText}
-              </p>
+                    <GuessBellCurve
+                      slug={currentLocked.slug}
+                      min={minVal}
+                      max={maxVal}
+                      unit={activeChallenge.unit}
+                      userGuess={currentLocked.guess}
+                      correctValue={currentLocked.correctValue}
+                      lang={langCode}
+                    />
 
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <button
-                  type="button"
-                  data-testid="daily-triple-copy-btn"
-                  onClick={() => void handleCopy()}
-                  className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-pill bg-cik-cta px-3 text-cik-on-cta"
-                >
-                  {copied ? (
-                    <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{copied ? copy.copiedBtn : copy.copyBtn}</span>
-                </button>
-
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-pill bg-cik-mint px-3 text-cik-mint-text"
-                >
-                  <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>WhatsApp</span>
-                </a>
-
-                <a
-                  href={xUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-pill bg-cik-text px-3 text-cik-bg"
-                >
-                  <span>X</span>
-                </a>
-
-                <button
-                  type="button"
-                  onClick={() => void handleWebShare()}
-                  className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-3 text-cik-text"
-                >
-                  <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{copy.shareBtn}</span>
-                </button>
+                    <motion.button
+                      type="button"
+                      whileTap={reduced ? undefined : { scale: 0.96 }}
+                      transition={pressTransition(reduced)}
+                      onClick={handleAdvance}
+                      data-testid="daily-triple-next-btn"
+                      className="cik-headline inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-cik-cta px-6 text-cik-on-cta shadow-sm hover:bg-cik-cta-pressed"
+                    >
+                      <span>{stepIdx + 1 < facts.length ? copy.nextStep : copy.seeSummary}</span>
+                      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    </motion.button>
+                  </motion.div>
+                )}
               </div>
-            </div>
+            </motion.section>
+          ) : (
+            <motion.section
+              data-testid="daily-triple-summary"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reduced ? 0.15 : 0.3 }}
+              className="flex flex-col gap-4 rounded-2xl border border-cik-line bg-cik-surface p-6 shadow-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cik-line bg-cik-surface-2 p-5">
+                <div>
+                  <p className="cik-caption-1 text-cik-text-2">{copy.intuitionLabel}</p>
+                  <p
+                    data-testid="daily-triple-final-score"
+                    className="cik-large-title cik-tabular mt-0.5 text-cik-cta"
+                  >
+                    {unitLang === 'tr' ? `%${finalScore}` : `${finalScore}%`}
+                  </p>
+                  {avgIntuition !== null && (
+                    <p className="cik-caption-2 mt-1 text-cik-text-2">
+                      {copy.communityAvgLabel(avgIntuition)}
+                    </p>
+                  )}
+                </div>
 
-            {/* Next UTC puzzle countdown */}
-            <div className="flex items-center justify-center gap-2 text-cik-text-2">
-              <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="cik-footnote cik-tabular">
-                {copy.nextPuzzleIn}: <strong>{countdown}</strong>
-              </span>
-            </div>
-          </motion.section>
-        )}
-      </div>
-    </main>
+                <div className="flex flex-col items-end gap-2">
+                  <div className="text-3xl tracking-widest" aria-label={finalEmojis.join('')}>
+                    {finalEmojis.join('')}
+                  </div>
+                  <span className="cik-caption-2 inline-flex items-center gap-1 rounded-xl bg-cik-butter px-2.5 py-1 text-cik-butter-text">
+                    <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{copy.streakLabel(Math.max(1, streak))}</span>
+                  </span>
+                </div>
+              </div>
+
+              {/* 3-card breakdown */}
+              <div className="flex flex-col gap-2.5">
+                {completedSteps.map((step, idx) => {
+                  const fact = facts[idx];
+                  if (!fact) return null;
+                  const content = resolveFactContent(fact, langCode);
+                  const challenge = content.guessChallenge;
+                  return (
+                    <div
+                      key={step.factId}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-cik-line bg-cik-surface-2 p-3.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="cik-footnote truncate font-semibold text-cik-text">
+                          {step.emoji} {content.title}
+                        </p>
+                        <p className="cik-caption-2 cik-tabular mt-0.5 text-cik-text-2">
+                          {copy.yourGuessLabel}:{' '}
+                          {formatValueWithUnit(step.guess, challenge?.unit, unitLang)} ·{' '}
+                          {copy.actualLabel}:{' '}
+                          <strong>
+                            {formatValueWithUnit(step.correctValue, challenge?.unit, unitLang)}
+                          </strong>
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="cik-caption-1 cik-tabular rounded-xl bg-cik-cta/10 px-2.5 py-1 font-bold text-cik-cta">
+                          {unitLang === 'tr' ? `%${step.accuracyPct}` : `${step.accuracyPct}%`}
+                        </span>
+                        <Link
+                          href={buildFactHref(step.slug, unitLang)}
+                          className="cik-caption-2 inline-flex min-h-9 items-center rounded-xl border border-cik-line bg-cik-surface px-2.5 text-cik-text hover:border-cik-cta"
+                        >
+                          {copy.readFact}
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Spoiler-free share preview & 1-click Story actions */}
+              <div className="rounded-2xl border border-cik-line bg-cik-surface-2 p-4">
+                <p
+                  data-testid="daily-triple-share-preview"
+                  className="cik-footnote select-all rounded-xl bg-cik-surface px-3 py-2 font-mono text-cik-text"
+                >
+                  {shareText}
+                </p>
+
+                <button
+                  type="button"
+                  disabled={storyBusy}
+                  data-testid="daily-triple-story-btn"
+                  onClick={() => void handleShareStoryCard()}
+                  className="cik-footnote mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-cik-cta px-4 font-bold text-cik-on-cta shadow-sm hover:bg-cik-cta-pressed disabled:opacity-60"
+                >
+                  <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {storyBusy
+                      ? unitLang === 'tr'
+                        ? '9:16 Story hazırlanıyor...'
+                        : 'Preparing 9:16 Story...'
+                      : unitLang === 'tr'
+                        ? '9:16 Story Paylaş / İndir'
+                        : 'Share / Download 9:16 Story'}
+                  </span>
+                </button>
+                {storyMsg && (
+                  <p className="mt-2 text-center text-xs font-bold text-cik-mint-text">
+                    {storyMsg}
+                  </p>
+                )}
+
+                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <button
+                    type="button"
+                    data-testid="daily-triple-copy-btn"
+                    onClick={() => void handleCopy()}
+                    className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface px-3 text-cik-text hover:border-cik-cta"
+                  >
+                    {copied ? (
+                      <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{copied ? copy.copiedBtn : copy.copyBtn}</span>
+                  </button>
+
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-cik-mint px-3 text-cik-mint-text"
+                  >
+                    <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>WhatsApp</span>
+                  </a>
+
+                  <a
+                    href={xUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-cik-text px-3 text-cik-bg"
+                  >
+                    <span>X</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleWebShare()}
+                    className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface px-3 text-cik-text hover:border-cik-cta"
+                  >
+                    <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{copy.shareBtn}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Next UTC puzzle countdown */}
+              <div className="flex items-center justify-center gap-2 text-cik-text-2">
+                <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="cik-footnote cik-tabular">
+                  {copy.nextPuzzleIn}: <strong>{countdown}</strong>
+                </span>
+              </div>
+            </motion.section>
+          )}
+        </div>
+      </main>
+    </div>
   );
 }

@@ -262,12 +262,12 @@ export default function DailyGuessCard({
   return (
     <section
       data-testid="daily-guess-card"
-      className="mt-4 rounded-cik-lg border border-cik-line bg-cik-surface p-4 shadow-e1"
+      className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-cik-cta">
+        <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl bg-cik-cta/10 px-3 py-1 text-cik-cta">
           <Target size={15} strokeWidth={2.2} aria-hidden="true" />
-          <span>
+          <span className="tabular-nums">
             {isEn
               ? `Daily Guess #${puzzleNumber}`
               : `Günün Tahmini #${puzzleNumber}`}
@@ -275,12 +275,12 @@ export default function DailyGuessCard({
         </span>
         <div className="flex items-center gap-2">
           {totalParticipants > 0 && (
-            <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 rounded-pill bg-cik-surface-2 px-2.5 py-1 text-cik-text-2">
+            <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 rounded-xl bg-cik-surface-2 px-2.5 py-1 text-cik-text-2">
               <Users size={13} strokeWidth={2} aria-hidden="true" />
               <span>{totalParticipants}</span>
             </span>
           )}
-          <span className="cik-caption-2 rounded-pill bg-cik-butter px-2.5 py-1 text-cik-butter-text">
+          <span className="cik-caption-2 rounded-xl bg-cik-butter px-2.5 py-1 text-cik-butter-text">
             {catMeta.emoji} {catMeta.label[lang]}
           </span>
         </div>
@@ -328,17 +328,17 @@ export default function DailyGuessCard({
             animate={{ opacity: 1, rotateX: 0, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
             transition={{ duration: 0.22 }}
-            className="mt-3 rounded-cik-md border border-cik-cta/30 bg-cik-pink p-4 text-cik-text shadow-e1"
+            className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-cik-text shadow-sm dark:border-indigo-500/30 dark:bg-indigo-500/10"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-pill bg-cik-surface px-2.5 py-1 text-cik-cta">
+              <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl bg-cik-surface px-2.5 py-1 text-cik-cta">
                 <RotateCw size={13} strokeWidth={2.2} aria-hidden="true" />
                 <span>{isEn ? "Why It's True" : 'Neden Böyle?'}</span>
               </span>
               <button
                 type="button"
                 onClick={() => setShowFactReveal(false)}
-                className="cik-caption-1 inline-flex min-h-8 items-center gap-1 rounded-pill px-2.5 text-cik-text-2 hover:bg-cik-surface"
+                className="cik-caption-1 inline-flex min-h-8 items-center gap-1 rounded-xl px-2.5 text-cik-text-2 hover:bg-cik-surface"
               >
                 <ChevronUp size={15} strokeWidth={2} aria-hidden="true" />
                 <span>{isEn ? 'Hide' : 'Gizle'}</span>
@@ -377,17 +377,17 @@ export default function DailyGuessCard({
       {savedAttempt && (
         <div
           data-testid="daily-guess-share-box"
-          className="mt-3 flex flex-col gap-2.5 rounded-cik-md border border-cik-line bg-cik-surface-2 p-3"
+          className="mt-3 flex flex-col gap-2.5 rounded-xl border border-cik-line bg-cik-surface-2 p-3.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="cik-footnote cik-tabular rounded-pill bg-cik-mint px-3 py-1 text-cik-mint-text">
+            <span className="cik-footnote cik-tabular rounded-xl bg-cik-mint px-3 py-1 text-cik-mint-text">
               {isEn
                 ? `${savedAttempt.accuracyPct}% Accuracy`
                 : `%${savedAttempt.accuracyPct} İsabet`}
             </span>
             <span
               data-testid="daily-guess-percentile"
-              className="cik-footnote cik-tabular rounded-pill bg-cik-butter px-3 py-1 text-cik-butter-text"
+              className="cik-footnote cik-tabular rounded-xl bg-cik-butter px-3 py-1 text-cik-butter-text"
             >
               {isEn ? `Top ${savedAttempt.topPct}%` : `Top %${savedAttempt.topPct}`}
             </span>
@@ -395,7 +395,7 @@ export default function DailyGuessCard({
 
           <p
             data-testid="daily-guess-share-preview"
-            className="cik-caption-2 select-all rounded-cik-sm bg-cik-surface px-2.5 py-2 font-mono text-cik-text-2"
+            className="cik-caption-2 select-all rounded-lg bg-cik-surface px-2.5 py-2 font-mono text-cik-text-2"
           >
             {shareText}
           </p>
@@ -405,7 +405,7 @@ export default function DailyGuessCard({
               type="button"
               data-testid="daily-guess-copy-btn"
               onClick={() => void handleCopy()}
-              className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-pill bg-cik-cta px-3 text-cik-on-cta"
+              className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-cik-cta px-3 text-cik-on-cta"
             >
               {copied ? (
                 <Check size={15} strokeWidth={2.2} aria-hidden="true" />
@@ -429,7 +429,7 @@ export default function DailyGuessCard({
               rel="noopener noreferrer"
               onClick={onButtonPop}
               data-testid="daily-guess-whatsapp-btn"
-              className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-pill bg-cik-mint px-3 text-cik-mint-text"
+              className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-cik-mint px-3 text-cik-mint-text"
             >
               <MessageCircle size={15} strokeWidth={2.2} aria-hidden="true" />
               <span>WhatsApp</span>
@@ -441,7 +441,7 @@ export default function DailyGuessCard({
               rel="noopener noreferrer"
               onClick={onButtonPop}
               data-testid="daily-guess-x-btn"
-              className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-pill bg-cik-text px-3 text-cik-bg"
+              className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-cik-text px-3 text-cik-bg"
             >
               <span>X</span>
             </a>
@@ -450,7 +450,7 @@ export default function DailyGuessCard({
               type="button"
               onClick={() => void handleWebShare()}
               data-testid="daily-guess-share-btn"
-              className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-3 text-cik-text"
+              className="cik-footnote inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface px-3 text-cik-text"
             >
               <Share2 size={15} strokeWidth={2.2} aria-hidden="true" />
               <span>{isEn ? 'Share' : 'Paylaş'}</span>

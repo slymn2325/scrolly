@@ -679,17 +679,16 @@ export default function MemoryQuizCard({
       animate={{ opacity: 1, y: 0 }}
       transition={reduced ? { duration: 0.15 } : motionSpring.sheetOpen}
       data-testid="memory-quiz-card"
-      className="mx-auto flex max-h-full min-h-0 w-full max-w-xl flex-col overflow-hidden rounded-sticker bg-cik-surface text-cik-text shadow-sticker"
+      className="mx-auto flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-cik-line bg-cik-surface text-cik-text shadow-sm"
     >
       <div
         ref={scrollBodyRef}
-        data-scroll-contain="true"
-        className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-5 pb-12"
+        className="p-5 pb-8 sm:p-6 lg:p-8"
       >
       {isDuelMode && (
         <div
           data-testid="duel-active-banner"
-          className="cik-footnote mb-4 flex flex-wrap items-center justify-between gap-2 rounded-cik-md bg-cik-pink px-4 py-2 text-cik-text"
+          className="cik-footnote mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-cik-text dark:border-indigo-500/30 dark:bg-indigo-500/15"
         >
           <span className="inline-flex items-center gap-2">
             <Swords size={16} strokeWidth={2} aria-hidden="true" />
@@ -729,19 +728,19 @@ export default function MemoryQuizCard({
         {effectiveQuestions.map((question, segmentIndex) => (
           <span
             key={question.id}
-            className={`h-1 flex-1 rounded-pill ${
+            className={`h-1.5 flex-1 rounded-full ${
               segmentIndex < solvedCount
                 ? 'bg-cik-cta'
                 : segmentIndex === currentIndex && !hasAnswered
-                  ? 'bg-cik-berry'
-                  : 'bg-cik-pink'
+                  ? 'bg-indigo-400'
+                  : 'bg-cik-surface-2'
             }`}
           />
         ))}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="cik-footnote inline-flex items-center gap-2 rounded-pill bg-cik-pink px-3 py-1 text-cik-text">
+        <span className="cik-footnote inline-flex items-center gap-2 rounded-xl bg-indigo-50 px-3 py-1 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
           {isDuelMode ? (
             <Swords size={16} strokeWidth={2} aria-hidden="true" />
           ) : (
@@ -751,14 +750,14 @@ export default function MemoryQuizCard({
         </span>
         <div className="flex items-center gap-2">
           {comboStreak > 0 && (
-            <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 rounded-pill bg-cik-butter px-2 py-1 text-cik-butter-text">
+            <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 rounded-xl bg-cik-butter px-2.5 py-1 text-cik-butter-text">
               <Flame size={16} strokeWidth={2} aria-hidden="true" />
               {comboStreak}x · {multiplierLabel}
             </span>
           )}
           <span
             data-testid="quiz-timer"
-            className={`cik-footnote cik-tabular inline-flex items-center gap-1 rounded-pill px-3 py-1 ${
+            className={`cik-footnote cik-tabular inline-flex items-center gap-1 rounded-xl px-3 py-1 ${
               urgentTimer || timedOut
                 ? 'bg-cik-butter text-cik-butter-text'
                 : 'bg-cik-surface-2 text-cik-text'
@@ -770,12 +769,12 @@ export default function MemoryQuizCard({
         </div>
       </div>
 
-      <div className="mt-3 h-2 w-full overflow-hidden rounded-pill bg-cik-pink">
+      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-cik-surface-2">
         <motion.div
           animate={{ scaleX: timerPct / 100 }}
           transition={reduced ? { duration: 0.15 } : { duration: 0.4, ease: 'linear' }}
           style={{ originX: 0 }}
-          className={`h-full w-full rounded-pill ${
+          className={`h-full w-full rounded-full ${
             urgentTimer || timedOut ? 'bg-cik-butter' : 'bg-cik-cta'
           }`}
         />
@@ -830,7 +829,7 @@ export default function MemoryQuizCard({
                 onButtonPop();
                 speakVocabularyText(currentEntry.vocabMeta!.word, 'en-US');
               }}
-              className="cik-caption-2 inline-flex min-h-11 items-center gap-1 rounded-pill bg-cik-pink px-3 text-cik-text focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
+              className="cik-caption-2 inline-flex min-h-11 items-center gap-1 rounded-xl border border-cik-line bg-cik-surface px-3 text-cik-text hover:bg-cik-surface-2 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
             >
               <Volume2 size={16} strokeWidth={2} aria-hidden="true" />
               <span>{lang === 'tr' ? 'Dinle' : 'Listen'}</span>
@@ -869,10 +868,10 @@ export default function MemoryQuizCard({
               disabled={hasAnswered || rewardWatching}
               onClick={() => handleSelectOption(idx)}
               data-testid={`quiz-option-${idx}`}
-              className={`cik-callout flex min-h-14 w-full items-center justify-between gap-3 rounded-cik-md px-4 text-left focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus ${optionStyle(idx)}`}
+              className={`cik-callout flex min-h-14 w-full items-center justify-between gap-3 rounded-xl px-4 text-left focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus ${optionStyle(idx)}`}
             >
               <span className="flex min-w-0 flex-1 items-center gap-3">
-                <span className="cik-footnote flex h-8 w-8 shrink-0 items-center justify-center rounded-cik-sm bg-cik-bg-elevated text-cik-text">
+                <span className="cik-footnote flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cik-bg-elevated text-cik-text">
                   {optionLetters[idx] ?? idx + 1}
                 </span>
                 <span className="min-w-0 flex-1">{optText}</span>
@@ -907,7 +906,7 @@ export default function MemoryQuizCard({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             aria-live="polite"
-            className={`mt-3 rounded-cik-md p-4 ${
+            className={`mt-3 rounded-xl p-4 ${
               isCorrect ? 'bg-cik-mint text-cik-mint-text' : 'bg-cik-rose text-cik-rose-text'
             }`}
           >

@@ -92,7 +92,7 @@ export default function RootHtmlShell({ lang, jsonLd, children }: RootHtmlShellP
           />
         ) : null}
       </head>
-      <body className="h-[100dvh] overflow-hidden bg-cik-bg font-sans text-cik-text antialiased selection:bg-cik-pink selection:text-cik-text">
+      <body className="min-h-[100dvh] bg-cik-bg font-sans text-cik-text antialiased selection:bg-indigo-100 selection:text-indigo-950 dark:selection:bg-indigo-900/60 dark:selection:text-indigo-100">
         {children}
         <Script id="google-tag-manager" strategy="afterInteractive">
           {`

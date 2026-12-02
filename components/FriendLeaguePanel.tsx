@@ -527,9 +527,9 @@ export default function FriendLeaguePanel({
   };
 
   return (
-    <div data-testid="friend-league-panel" className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-20 sm:pb-8">
+    <div data-testid="friend-league-panel" className="flex flex-col gap-4">
       {/* Responsive Create & Join bar */}
-      <div className="grid grid-cols-1 gap-2.5 rounded-cik-lg border border-cik-line bg-cik-surface p-3 shadow-e1 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm xl:grid-cols-2">
         <form
           onSubmit={handleCreateLeague}
           data-testid="friend-league-create-form"
@@ -655,10 +655,10 @@ export default function FriendLeaguePanel({
               <div
                 key={item.code}
                 data-testid={`friend-league-card-${item.code}`}
-                className={`overflow-hidden rounded-cik-lg border transition-all duration-200 ${
+                className={`overflow-hidden rounded-2xl border transition-all duration-200 ${
                   isExpanded
-                    ? 'border-cik-cta bg-cik-surface shadow-e2'
-                    : 'border-cik-line bg-cik-surface shadow-e1'
+                    ? 'border-cik-cta bg-cik-surface shadow-md'
+                    : 'border-cik-line bg-cik-surface shadow-sm'
                 }`}
               >
                 <button
@@ -670,10 +670,10 @@ export default function FriendLeaguePanel({
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <span
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-pill ${
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                         isExpanded
-                          ? 'bg-cik-berry text-cik-on-berry'
-                          : 'bg-cik-pink text-cik-cta'
+                          ? 'bg-cik-cta text-cik-on-cta'
+                          : 'bg-cik-cta/10 text-cik-cta'
                       }`}
                     >
                       {isCreator ? (
@@ -702,10 +702,10 @@ export default function FriendLeaguePanel({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="cik-footnote cik-tabular rounded-pill bg-cik-pink px-2.5 py-1 text-cik-cta">
+                    <span className="cik-footnote cik-tabular rounded-xl bg-cik-cta/10 px-2.5 py-1 text-cik-cta">
                       #{displayRank}
                     </span>
-                    <span className="cik-footnote cik-tabular rounded-pill bg-cik-surface-2 px-3 py-1 text-cik-text">
+                    <span className="cik-footnote cik-tabular rounded-xl bg-cik-surface-2 px-3 py-1 text-cik-text">
                       {displayXp.toLocaleString()} XP
                     </span>
                     <ChevronDown
@@ -817,9 +817,9 @@ export default function FriendLeaguePanel({
                         {entries.map((row) => (
                           <div
                             key={row.id}
-                            className={`flex min-h-[50px] items-center justify-between gap-2.5 rounded-cik-md border px-3.5 py-2 ${
+                            className={`flex min-h-[50px] items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2 ${
                               row.isUser
-                                ? 'border-cik-cta bg-cik-pink text-cik-text'
+                                ? 'border-cik-cta bg-indigo-50/70 text-cik-text dark:bg-indigo-500/15'
                                 : 'border-cik-line bg-cik-surface-2 text-cik-text'
                             }`}
                           >

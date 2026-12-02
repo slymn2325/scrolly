@@ -12,6 +12,7 @@ interface StatsSummaryProps {
   lang: Language;
   memory: UserMemoryState;
   allFacts: FactCard[];
+  compactSummaryOnly?: boolean;
   onExploreCategory: (category: CategoryId) => void;
   onButtonPop: () => void;
 }
@@ -48,6 +49,7 @@ export default function StatsSummary({
   lang,
   memory,
   allFacts,
+  compactSummaryOnly = false,
   onExploreCategory,
   onButtonPop,
 }: StatsSummaryProps) {
@@ -71,25 +73,29 @@ export default function StatsSummary({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3">
-        {cards.map((card) => (
-          <div key={card.label} className="rounded-cik-lg bg-cik-surface p-5 shadow-e1">
-            <img src={card.icon} alt="" width={24} height={24} className="h-6 w-6 object-contain" />
-            <p className="cik-title-2 cik-tabular mt-2 text-cik-text">{card.value}</p>
-            <p className="cik-footnote text-cik-text-2">{card.label}</p>
+      {!compactSummaryOnly && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            {cards.map((card) => (
+              <div key={card.label} className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
+                <img src={card.icon} alt="" width={24} height={24} className="h-6 w-6 object-contain" />
+                <p className="cik-title-2 cik-tabular mt-2 text-cik-text">{card.value}</p>
+                <p className="cik-footnote text-cik-text-2">{card.label}</p>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
 
-      <TopicRadarChart
-        lang={lang}
-        memory={memory}
-        allFacts={allFacts}
-        onExploreCategory={onExploreCategory}
-        onButtonPop={onButtonPop}
-      />
+          <TopicRadarChart
+            lang={lang}
+            memory={memory}
+            allFacts={allFacts}
+            onExploreCategory={onExploreCategory}
+            onButtonPop={onButtonPop}
+          />
+        </>
+      )}
 
-      <section className="rounded-cik-lg bg-cik-surface p-5 shadow-e1" aria-label={copy.streakCalendar}>
+      <section className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm" aria-label={copy.streakCalendar}>
         <h3 className="cik-headline text-cik-text">{copy.streakCalendar}</h3>
         <div className="mt-3 grid grid-cols-7 gap-2">
           {days.map((iso) => {
@@ -100,7 +106,7 @@ export default function StatsSummary({
               <div key={iso} className="flex flex-col items-center gap-2">
                 <span className="cik-caption-2 text-cik-text-3">{weekday.format(date)}</span>
                 <span
-                  className={`flex h-10 w-10 items-center justify-center rounded-pill cik-caption-1 ${
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl cik-caption-1 tabular-nums ${
                     on ? 'bg-cik-cta text-cik-on-cta' : 'bg-cik-surface-2 text-cik-text-3'
                   }`}
                 >
@@ -112,13 +118,13 @@ export default function StatsSummary({
         </div>
       </section>
 
-      <section className="rounded-cik-lg bg-cik-surface p-5 shadow-e1" aria-label={copy.weeklyXp}>
+      <section className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm" aria-label={copy.weeklyXp}>
         <div className="flex items-end justify-between gap-3">
           <h3 className="cik-headline text-cik-text">{copy.weeklyXp}</h3>
           <p className="cik-title-3 cik-tabular text-cik-text">{memory.weeklyXp}</p>
         </div>
-        <div className="mt-3 h-2 overflow-hidden rounded-pill bg-cik-pink" aria-hidden="true">
-          <div className="h-full rounded-pill bg-cik-cta" style={{ width: `${weeklyPct}%` }} />
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-cik-surface-2" aria-hidden="true">
+          <div className="h-full rounded-full bg-cik-cta" style={{ width: `${weeklyPct}%` }} />
         </div>
         <p className="cik-footnote mt-2 text-cik-text-2">{league.label}</p>
       </section>

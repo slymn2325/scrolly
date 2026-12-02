@@ -33,7 +33,7 @@ function XpRing({ progress, label }: { progress: number; label: string }) {
   const pct = Math.max(0, Math.min(1, progress));
   return (
     <svg width={64} height={64} viewBox="0 0 64 64" role="img" aria-label={label} className="shrink-0">
-      <circle cx={32} cy={32} r={radius} fill="none" stroke="var(--cik-pink)" strokeWidth={6} />
+      <circle cx={32} cy={32} r={radius} fill="none" stroke="var(--cik-line)" strokeWidth={6} />
       <motion.circle
         cx={32}
         cy={32}

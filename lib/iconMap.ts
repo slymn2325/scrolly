@@ -84,11 +84,11 @@ export const ICON_MAP = {
 export type IconName = keyof typeof ICON_MAP;
 
 export const ICON_TONE = {
-  default: '#5B2A43',
-  muted: '#8A5670',
-  inactive: '#C9A0B0',
-  active: '#C44569',
-  on: '#FFF4F7',
+  default: '#0F172A',
+  muted: '#475569',
+  inactive: '#64748B',
+  active: '#4F46E5',
+  on: '#FFFFFF',
 } as const;
 
 export type IconTone = keyof typeof ICON_TONE;

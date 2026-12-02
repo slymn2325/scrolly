@@ -115,7 +115,7 @@ export default function WelcomeExploreModal({
           aria-label={title}
           data-testid="welcome-explore-modal"
           data-presentation="page"
-          className="absolute inset-0 z-modal flex min-h-full w-full flex-col overflow-y-auto bg-cik-bg text-cik-text"
+          className="fixed inset-0 z-[95] flex min-h-full w-full flex-col overflow-y-auto bg-cik-bg text-cik-text"
         >
           <motion.form
             onSubmit={handleSubmit}

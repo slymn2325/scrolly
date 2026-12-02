@@ -109,7 +109,7 @@ export default function NotificationsBell({ lang }: { lang: Language }) {
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((prev) => !prev)}
-          className="relative flex h-9 w-9 items-center justify-center rounded-full border border-cik-line bg-cik-surface/95 text-cik-text shadow-e1 backdrop-blur-md hover:bg-cik-pink lg:h-10 lg:w-10"
+          className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text shadow-sm transition-colors hover:bg-cik-surface-2 lg:h-9 lg:w-9"
         >
           <Bell size={18} strokeWidth={2} aria-hidden="true" className="h-[18px] w-[18px] lg:h-5 lg:w-5" />
           {unread > 0 && (
@@ -125,7 +125,7 @@ export default function NotificationsBell({ lang }: { lang: Language }) {
             aria-label={lang === 'tr' ? 'Bildirimler' : 'Notifications'}
             data-testid="notifications-dropdown"
             data-scroll-contain="true"
-            className="pointer-events-auto absolute right-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-24px)] rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 text-cik-text shadow-e3 backdrop-blur-md outline-none ring-0 focus:outline-none focus:ring-0"
+            className="pointer-events-auto absolute right-0 top-full z-[90] mt-2 w-80 max-w-[calc(100vw-24px)] rounded-2xl border border-cik-line bg-cik-surface p-2.5 text-cik-text shadow-2xl outline-none ring-0 focus:outline-none focus:ring-0"
           >
             <div className="flex items-center justify-between gap-2 border-b border-cik-line px-2 pb-2 pt-1">
               <span className="text-xs font-extrabold">

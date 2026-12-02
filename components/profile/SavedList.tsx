@@ -69,14 +69,14 @@ function FilterChip({
   onClick: () => void;
 }) {
   const look = selected
-    ? 'bg-cik-berry text-cik-on-berry shadow-sticker'
-    : 'bg-cik-surface text-cik-text-2 shadow-e1';
+    ? 'border border-cik-cta bg-cik-cta text-cik-on-cta shadow-sm'
+    : 'border border-cik-line bg-cik-surface text-cik-text-2 hover:bg-cik-surface-2';
   return (
     <button
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`cik-footnote inline-flex h-11 shrink-0 items-center rounded-pill px-4 ${look}`}
+      className={`cik-footnote inline-flex h-10 shrink-0 items-center rounded-xl px-3.5 font-semibold transition-colors ${look}`}
     >
       {label}
     </button>
@@ -676,7 +676,7 @@ export default function SavedList({
                             <Link
                               href={labHref}
                               onClick={onButtonPop}
-                              className="cik-caption-2 inline-flex min-h-8 items-center gap-1 rounded-pill bg-cik-pink px-2.5 text-cik-cta"
+                              className="cik-caption-2 inline-flex min-h-8 items-center gap-1 rounded-xl bg-cik-cta/10 px-2.5 font-semibold text-cik-cta"
                             >
                               <span>{lang === 'en' ? 'Word Lab' : "Kelime Lab'da Aç"}</span>
                               <ExternalLink size={12} strokeWidth={2} aria-hidden="true" />

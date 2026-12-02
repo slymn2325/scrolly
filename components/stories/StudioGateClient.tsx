@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import DesktopLeftNav from '@/components/DesktopLeftNav';
 import LazyAuthPrompt from '@/components/LazyAuthPrompt';
 import StoryStudioClient from '@/components/stories/StoryStudioClient';
 import StudioLandingView from '@/components/stories/StudioLandingView';
@@ -16,12 +17,19 @@ export default function StudioGateClient() {
   const [checkingSession, setCheckingSession] = useState<boolean>(true);
   const [sessionUser, setSessionUser] = useState<AuthUserDto | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [sidebarMem, setSidebarMem] = useState<{
+    xp: number;
+    streakDays: number;
+    nickname: string | null;
+    darkMode: boolean;
+  }>({ xp: 0, streakDays: 0, nickname: null, darkMode: false });
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const queryLang = new URLSearchParams(window.location.search).get('lang');
     const cookieLang = readLanguageCookie();
-    const memLang = loadUserMemory().lang;
+    const mem = loadUserMemory();
+    const memLang = mem.lang;
     const docLang = document.documentElement.lang === 'en' ? 'en' : 'tr';
     const resolved: StoryLanguage =
       queryLang === 'en' || queryLang === 'tr'
@@ -29,6 +37,12 @@ export default function StudioGateClient() {
         : cookieLang || memLang || docLang || 'tr';
     setLanguage(resolved);
     document.documentElement.lang = resolved;
+    setSidebarMem({
+      xp: mem.xp,
+      streakDays: mem.streakDays,
+      nickname: mem.nickname || null,
+      darkMode: document.documentElement.classList.contains('dark'),
+    });
   }, []);
 
   const handleLanguageChange = useCallback((nextLang: StoryLanguage) => {
@@ -68,28 +82,43 @@ export default function StudioGateClient() {
   }, [refreshSession]);
 
   return (
-    <>
-      {checkingSession ? (
-        <main className="flex min-h-[100dvh] items-center justify-center bg-cik-bg text-cik-text">
-          <div className="flex items-center gap-2.5 rounded-pill border border-cik-line bg-cik-surface px-4 py-2.5 text-xs font-extrabold text-cik-text-2 shadow-e1">
-            <Loader2 className="h-4 w-4 animate-spin text-cik-cta" aria-hidden="true" />
-            <span>{language === 'tr' ? 'Stüdyo hazırlanıyor...' : 'Loading Studio...'}</span>
-          </div>
-        </main>
-      ) : sessionUser ? (
-        <StoryStudioClient
-          user={sessionUser}
-          initialLanguage={language}
-          onLanguageChange={handleLanguageChange}
-          onSignedOut={() => setSessionUser(null)}
-        />
-      ) : (
-        <StudioLandingView
-          language={language}
-          onChangeLanguage={handleLanguageChange}
-          onOpenAuthModal={() => setAuthModalOpen(true)}
-        />
-      )}
+    <div className="flex min-h-[100dvh] w-full bg-cik-bg text-cik-text">
+      <DesktopLeftNav
+        activeRoute="studio"
+        activeTab="explore"
+        lang={language}
+        darkMode={sidebarMem.darkMode}
+        showQuizDot={false}
+        xp={sessionUser?.xp ?? sidebarMem.xp}
+        streakDays={sidebarMem.streakDays}
+        accountLabel={sessionUser?.nickname ?? sidebarMem.nickname}
+        accountEmail={sessionUser?.email ?? null}
+        onBindEmail={sessionUser ? undefined : () => setAuthModalOpen(true)}
+      />
+
+      <div className="min-w-0 flex-1">
+        {checkingSession ? (
+          <main className="flex min-h-[100dvh] items-center justify-center bg-cik-bg text-cik-text">
+            <div className="flex items-center gap-2.5 rounded-xl border border-cik-line bg-cik-surface px-4 py-2.5 text-xs font-bold text-cik-text-2 shadow-sm">
+              <Loader2 className="h-4 w-4 animate-spin text-cik-cta" aria-hidden="true" />
+              <span>{language === 'tr' ? 'Stüdyo hazırlanıyor...' : 'Loading Studio...'}</span>
+            </div>
+          </main>
+        ) : sessionUser ? (
+          <StoryStudioClient
+            user={sessionUser}
+            initialLanguage={language}
+            onLanguageChange={handleLanguageChange}
+            onSignedOut={() => setSessionUser(null)}
+          />
+        ) : (
+          <StudioLandingView
+            language={language}
+            onChangeLanguage={handleLanguageChange}
+            onOpenAuthModal={() => setAuthModalOpen(true)}
+          />
+        )}
+      </div>
 
       <LazyAuthPrompt
         open={authModalOpen}
@@ -106,6 +135,6 @@ export default function StudioGateClient() {
           setAuthModalOpen(false);
         }}
       />
-    </>
+    </div>
   );
 }

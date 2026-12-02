@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     ],
     shortcut: ['/favicon.ico?v=20261119'],
     apple: [{ url: '/apple-touch-icon.png?v=20261119', sizes: '180x180', type: 'image/png' }],
-    other: [{ rel: 'mask-icon', url: '/icons/mask-icon.svg?v=20261119', color: '#5B2A43' }],
+    other: [{ rel: 'mask-icon', url: '/icons/mask-icon.svg?v=20261119', color: '#4F46E5' }],
   },
   openGraph: {
     title: 'Scrolly — Kaydır, Öğren, Şaşır | Mikro Öğrenme & Quiz',
@@ -53,8 +53,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#FFF4F7' },
-    { media: '(prefers-color-scheme: dark)', color: '#1E1422' },
+    { media: '(prefers-color-scheme: light)', color: '#F8FAFC' },
+    { media: '(prefers-color-scheme: dark)', color: '#090D16' },
   ],
 };
 

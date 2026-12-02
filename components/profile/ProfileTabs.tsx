@@ -21,8 +21,8 @@ export default function ProfileTabs({ lang, pane, onSelect }: ProfileTabsProps) 
   const reduced = useReducedMotion() === true;
   const listRef = useRef<HTMLDivElement>(null);
   const labels: Record<ProfilePane, string> = {
-    ozet: t.profileTabSummary,
-    album: t.profileTabAlbum,
+    ozet: lang === 'tr' ? 'Özet & Tekrar Kuyruğu' : 'Summary & Review Queue',
+    album: lang === 'tr' ? 'Albüm / Rozetler' : 'Album / Badges',
     saved: t.profileTabSaved,
     diploma: t.profileTabDiploma,
   };
@@ -38,13 +38,13 @@ export default function ProfileTabs({ lang, pane, onSelect }: ProfileTabsProps) 
       ref={listRef}
       role="tablist"
       aria-label={t.dockDiploma}
-      className="no-scrollbar flex min-w-0 flex-wrap gap-1.5 py-2"
+      className="no-scrollbar flex min-w-0 flex-wrap gap-2 py-1"
     >
       {PANES.map((id) => {
         const selected = pane === id;
         const look = selected
-          ? 'bg-cik-berry text-cik-on-berry shadow-sticker'
-          : 'bg-cik-surface text-cik-text-2 shadow-e1';
+          ? 'border border-cik-cta bg-cik-cta text-cik-on-cta shadow-sm'
+          : 'border border-cik-line bg-cik-surface text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-text';
         return (
           <motion.button
             key={id}
@@ -68,7 +68,7 @@ export default function ProfileTabs({ lang, pane, onSelect }: ProfileTabsProps) 
                 focusPane(PANES[(index - 1 + PANES.length) % PANES.length]);
               }
             }}
-            className={`inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-pill px-3 text-xs font-bold ${look}`}
+            className={`inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-xl px-3.5 text-xs font-bold transition-colors ${look}`}
           >
             {labels[id]}
           </motion.button>

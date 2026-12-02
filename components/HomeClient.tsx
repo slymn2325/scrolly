@@ -14,7 +14,9 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import { applyGoogleConsentChoice } from '@/utils/consent';
 import type { DuelChallengeConfig } from '@/components/DuelModal';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
+import ExploreTopHeader from '@/components/ExploreTopHeader';
 import IosFloatingIslandDock, { type DockTabId } from '@/components/IosFloatingIslandDock';
+import LanguagePickerModal from '@/components/LanguagePickerModal';
 import type { AuthTriggerSource } from '@/components/LazyAuthPrompt';
 import { GUESS_CORRECT_EVENT } from '@/components/celebrations/events';
 import { clearCelebrationFlags } from '@/components/celebrations/storage';
@@ -26,7 +28,11 @@ import PwaInstallPrompt, {
   type BeforeInstallPromptEvent,
 } from '@/components/PwaInstallPrompt';
 import type { QuizModeChoice } from '@/components/QuizHubModal';
-import TikTokFeed, { type FeedSlideItem, type TikTokFeedHandle } from '@/components/TikTokFeed';
+import TikTokFeed, {
+  type FeedSlideItem,
+  type TikTokFeedHandle,
+  type VocabLevelFilter,
+} from '@/components/TikTokFeed';
 import {
   LANGUAGE_PREFS_CHANGED_EVENT,
   readStoredLanguagePreferences,
@@ -41,9 +47,11 @@ import {
   type UiStrings,
 } from '@/i18n/lazyLoader';
 import {
+  SUPER_GROUPS,
   translations,
   type CategoryFilter,
   type CategoryId,
+  type CategorySuperGroupId,
   type Language,
 } from '@/i18n/translations';
 import type { AuthUserDto } from '@/types/auth';
@@ -639,6 +647,9 @@ export default function HomeClient({
   const activeSlideIndexRef = useRef(0);
   const [exploreSlideIndex, setExploreSlideIndex] = useState(0);
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
+  const [activeSuperGroup, setActiveSuperGroup] = useState<CategorySuperGroupId>('all');
+  const [vocabLevelFilter, setVocabLevelFilter] = useState<VocabLevelFilter>('all');
+  const [langModalOpen, setLangModalOpen] = useState(false);
   const [deckFacts, setDeckFacts] = useState<FactCardType[]>(() => initialFacts);
   const deckFactsRef = useRef<FactCardType[]>(deckFacts);
   deckFactsRef.current = deckFacts;
@@ -1699,6 +1710,15 @@ export default function HomeClient({
     setNativeLang(next.nativeLang);
     setTargetLang(next.targetLang);
     setCefrLevel(next.cefrLevel);
+    if (
+      next.cefrLevel === 'ALL' ||
+      next.cefrLevel === 'B1' ||
+      next.cefrLevel === 'B2' ||
+      next.cefrLevel === 'C1' ||
+      next.cefrLevel === 'C2'
+    ) {
+      setVocabLevelFilter(next.cefrLevel === 'ALL' ? 'all' : next.cefrLevel);
+    }
     void fetchVocabForPair(next.nativeLang, next.targetLang, next.cefrLevel, true);
     if (next.uiLang !== uiLangRef.current) {
       handleChangeUiLang(next.uiLang);
@@ -1709,7 +1729,8 @@ export default function HomeClient({
     vibrateTap(12);
     playPop(soundEnabled);
     setMemory((prev) => {
-      const updated = { ...prev, darkMode: !prev.darkMode, themeCustomized: true };
+      const nextDark = !prev.darkMode;
+      const updated = applyAppearance(prev, nextDark ? 'dark' : 'light', nextDark);
       saveUserMemory(updated);
       return updated;
     });
@@ -2531,6 +2552,23 @@ export default function HomeClient({
     return () => window.removeEventListener('scrolly-ambient-accent', onAmbient as EventListener);
   }, []);
 
+  useEffect(() => {
+    const onOpenPicker = () => {
+      if (!chromeBlocked) setLangModalOpen(true);
+    };
+    window.addEventListener('scrolly-open-language-picker', onOpenPicker);
+    return () => window.removeEventListener('scrolly-open-language-picker', onOpenPicker);
+  }, [chromeBlocked]);
+
+  useEffect(() => {
+    if (chromeBlocked) setLangModalOpen(false);
+  }, [chromeBlocked]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeTab, activeQuiz]);
+
   const isDark = memory.darkMode;
   const mergedVocabulary = useMemo(() => {
     const staticVocab = initialVocabulary ?? [];
@@ -2650,7 +2688,11 @@ export default function HomeClient({
       <div
         data-testid="reels-desktop-shell"
         data-theme={isDark ? 'dark' : 'light'}
-        className="relative flex h-[100dvh] w-screen overflow-hidden select-none bg-cik-bg text-cik-text"
+        className={
+          showExploreFeed
+            ? 'relative flex h-[100dvh] w-full overflow-hidden select-none bg-cik-bg text-cik-text'
+            : 'relative flex min-h-[100dvh] w-full bg-cik-bg text-cik-text'
+        }
       >
         {showWelcome ? (
         <WelcomeExploreModal
@@ -2689,11 +2731,11 @@ export default function HomeClient({
 
       <div
         data-testid="reels-desktop-grid"
-        className="relative mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[1520px] lg:grid lg:grid-cols-[232px_minmax(0,1fr)]"
+        className="relative flex min-h-0 w-full min-w-0 flex-1"
       >
-      {/* Left rail: icons-only 768–1279, full labels ≥1280 */}
       <DesktopLeftNav
         activeTab={activeTab}
+        activeRoute="home"
         lang={lang}
         darkMode={isDark}
         showQuizDot={showQuizDot}
@@ -2702,6 +2744,7 @@ export default function HomeClient({
         accountLabel={authUser?.nickname || memory.nickname || null}
         accountEmail={authUser?.email || null}
         onSelectTab={handleDockSelectTab}
+        onToggleDarkMode={handleToggleDarkMode}
         onBindEmail={
           authUser
             ? undefined
@@ -2715,7 +2758,7 @@ export default function HomeClient({
 
       <a
         href="#feed-stage"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-toast focus:rounded-pill focus:bg-cik-cta focus:px-4 focus:py-2 focus:text-cik-on-cta"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-toast focus:rounded-xl focus:bg-cik-cta focus:px-4 focus:py-2 focus:text-cik-on-cta"
       >
         {lang === 'tr' ? 'İçeriğe geç' : 'Skip to content'}
       </a>
@@ -2723,111 +2766,134 @@ export default function HomeClient({
         id="feed-stage"
         data-testid="reels-main-region"
         data-accent-ready={ambientAccent ? 'true' : 'false'}
-        className="relative z-10 flex min-h-0 min-w-0 flex-1 items-stretch justify-center bg-cik-bg lg:items-center xl:col-start-2"
+        className={
+          showExploreFeed
+            ? 'relative z-10 flex h-full min-h-0 min-w-0 flex-1 flex-col bg-cik-bg'
+            : 'relative z-10 flex min-h-[100dvh] min-w-0 flex-1 flex-col bg-cik-bg'
+        }
       >
-        <div
-          data-testid="reels-stage-row"
-          className="relative z-10 my-0 flex h-full w-full items-stretch justify-center md:items-center lg:h-[min(86vh,760px)] lg:max-h-[min(86vh,760px)] lg:flex-row lg:items-stretch lg:justify-center lg:gap-6 xl:gap-8"
-        >
-        <style>{`
-          @media (min-width: 1024px) {
-            [data-testid="reels-phone-frame"].stage-card {
-              width: clamp(420px, 36vw, 560px) !important;
-              min-width: 0 !important;
-              max-width: 560px !important;
-              height: min(86vh, 760px) !important;
-              max-height: min(86vh, 760px) !important;
-              margin-top: 0 !important;
-              margin-bottom: 0 !important;
-              border-radius: 28px !important;
-            }
-            [data-testid="desktop-insight-column"],
-            [data-testid="desktop-info-shortcut-panel"] {
-              height: min(86vh, 760px) !important;
-              max-height: min(86vh, 760px) !important;
-              margin-top: 0 !important;
-              margin-bottom: 0 !important;
-              border-radius: 28px !important;
-            }
-          }
-        `}</style>
-        <div
-          data-testid="reels-phone-frame"
-          className="stage-card relative z-10 m-0 my-0 mt-0 mb-0 flex h-[100dvh] w-full min-w-0 shrink-0 flex-col overflow-hidden rounded-none border-0 bg-cik-bg p-0 text-cik-text shadow-none lg:h-[min(86vh,760px)] lg:max-h-[min(86vh,760px)] lg:self-stretch lg:rounded-[28px] lg:border lg:border-black/10 lg:p-0 lg:shadow-sticker dark:lg:border-white/10"
-        >
         <DeferredAdSense />
         <OfflineManager lang={lang} />
 
-        <MiniOnboardingHint
-          visible={showExploreFeed && !showWelcome && !chromeBlocked && !miniOnboardingDismissed}
-          xp={memory.xp}
-          lang={lang}
-          darkMode={isDark}
-          cookieAccepted={memory.cookieAccepted}
-          onSelectCategory={handleSelectCategory}
-          onConsent={() => {
-            vibrateTap(12);
-            playPop(soundEnabled);
-            setMemory((prev) => {
-              const updated = { ...prev, cookieAccepted: true };
-              saveUserMemory(updated);
-              return updated;
-            });
-          }}
-          onDismiss={() => {
-            persistMiniOnboardingDismissed();
-            setMiniOnboardingDismissed(true);
-          }}
-        />
-
-        <PwaInstallPrompt
-          key={`pwa-${clientResetEpoch}`}
-          lang={lang}
-          swipedCount={maxSwipedCards}
-          forceOpen={manualPwaOpen}
-          autoPromptEnabled={showExploreFeed && !storyShareFact && !shareModalData && !showWelcome}
-          onCloseForceOpen={() => setManualPwaOpen(false)}
-          onOpenInstallGuide={() => setShowPwaGuideModal(true)}
-          onDeferredPromptChange={handleDeferredPromptChange}
-          onButtonPop={() => playPop(soundEnabled)}
-        />
-
+        {/* Mode A — Explore Reels Feed with External Top Header */}
         <div
           className={
-            showExploreFeed
-              ? 'relative h-full min-h-0 w-full flex-1'
-              : 'hidden'
+            showExploreFeed ? 'flex h-full min-h-0 w-full flex-1 flex-col' : 'hidden'
           }
           aria-hidden={!showExploreFeed}
         >
-          <TikTokFeed
-            ref={feedRef}
-            deckFacts={deckFacts}
-            allFacts={allFacts}
-            seenIds={memory.seenIds}
+          <ExploreTopHeader
             lang={lang}
             uiLang={uiLang}
             nativeLang={nativeLang}
             targetLang={targetLang}
-            cefrLevel={cefrLevel}
-            uiStrings={uiStrings}
-            factTranslations={factTranslations}
-            darkMode={memory.darkMode}
-            soundEnabled={soundEnabled}
             activeCategory={activeCategory}
-            favoriteIds={mergedSavedFactIds}
-            streakDays={memory.streakDays}
-            xp={memory.xp}
-            cardsSinceLastQuiz={memory.cardsSinceLastQuiz}
-            totalCardsViewed={Math.max(memory.totalSwipes, getTotalCardsViewed())}
-            cookieBannerVisible={cookieBannerVisible}
-            isExploreVisible={showExploreFeed}
-            suppressUrlSync={suppressInitialFactSync}
-            initialSlideIndex={exploreSlideIndex}
-            onSelectCategory={handleSelectCategory}
-            onChangeLang={handleChangeLang}
-            onChangeUiLang={handleChangeUiLang}
-            onChangeLanguagePair={handleChangeLanguagePair}
+            activeSuperGroup={activeSuperGroup}
+            vocabLevelFilter={vocabLevelFilter}
+            onSelectCategory={(cat) => {
+              if (cat === 'all') {
+                setActiveSuperGroup('all');
+              } else {
+                const owner = SUPER_GROUPS.find(
+                  (g) => g.id !== 'all' && g.categories.includes(cat)
+                );
+                if (owner) setActiveSuperGroup(owner.id);
+              }
+              handleSelectCategory(cat);
+              requestAnimationFrame(() => feedRef.current?.scrollToTop());
+            }}
+            onSelectSuperGroup={(group) => {
+              setActiveSuperGroup(group);
+              if (activeCategory !== 'all') {
+                handleSelectCategory('all');
+              }
+              requestAnimationFrame(() => feedRef.current?.scrollToTop());
+            }}
+            onSelectVocabLevel={(lvl) => {
+              setVocabLevelFilter(lvl);
+              requestAnimationFrame(() => feedRef.current?.scrollToTop());
+            }}
+            onOpenLanguageModal={() => setLangModalOpen(true)}
+            onButtonPop={() => playPop(soundEnabled)}
+          />
+
+          <div className="flex min-h-0 flex-1 items-center justify-center lg:px-6 lg:py-4">
+            <div
+              data-testid="reels-stage-row"
+              className="relative z-10 flex h-full w-full items-stretch justify-center lg:h-[calc(100vh-5.5rem)] lg:max-h-[780px] lg:flex-row lg:items-center lg:justify-center lg:gap-5 xl:gap-7"
+            >
+              <div
+                data-testid="reels-phone-frame"
+                className="stage-card relative z-10 flex h-[100dvh] w-full min-w-0 shrink-0 flex-col overflow-hidden bg-cik-bg text-cik-text lg:h-[calc(100vh-5.5rem)] lg:max-h-[780px] lg:w-[400px] xl:w-[440px] lg:rounded-2xl lg:border lg:border-cik-line lg:shadow-sm"
+              >
+                <MiniOnboardingHint
+                  visible={showExploreFeed && !showWelcome && !chromeBlocked && !miniOnboardingDismissed}
+                  xp={memory.xp}
+                  lang={lang}
+                  darkMode={isDark}
+                  cookieAccepted={memory.cookieAccepted}
+                  onSelectCategory={handleSelectCategory}
+                  onConsent={() => {
+                    vibrateTap(12);
+                    playPop(soundEnabled);
+                    setMemory((prev) => {
+                      const updated = { ...prev, cookieAccepted: true };
+                      saveUserMemory(updated);
+                      return updated;
+                    });
+                  }}
+                  onDismiss={() => {
+                    persistMiniOnboardingDismissed();
+                    setMiniOnboardingDismissed(true);
+                  }}
+                />
+
+                <PwaInstallPrompt
+                  key={`pwa-${clientResetEpoch}`}
+                  lang={lang}
+                  swipedCount={maxSwipedCards}
+                  forceOpen={manualPwaOpen}
+                  autoPromptEnabled={showExploreFeed && !storyShareFact && !shareModalData && !showWelcome}
+                  onCloseForceOpen={() => setManualPwaOpen(false)}
+                  onOpenInstallGuide={() => setShowPwaGuideModal(true)}
+                  onDeferredPromptChange={handleDeferredPromptChange}
+                  onButtonPop={() => playPop(soundEnabled)}
+                />
+
+                <div className="relative h-full min-h-0 w-full flex-1">
+                  <TikTokFeed
+                    ref={feedRef}
+                    deckFacts={deckFacts}
+                    allFacts={allFacts}
+                    seenIds={memory.seenIds}
+                    lang={lang}
+                    uiLang={uiLang}
+                    nativeLang={nativeLang}
+                    targetLang={targetLang}
+                    cefrLevel={cefrLevel}
+                    uiStrings={uiStrings}
+                    factTranslations={factTranslations}
+                    darkMode={memory.darkMode}
+                    soundEnabled={soundEnabled}
+                    activeCategory={activeCategory}
+                    activeSuperGroup={activeSuperGroup}
+                    vocabLevelFilter={vocabLevelFilter}
+                    favoriteIds={mergedSavedFactIds}
+                    streakDays={memory.streakDays}
+                    xp={memory.xp}
+                    cardsSinceLastQuiz={memory.cardsSinceLastQuiz}
+                    totalCardsViewed={Math.max(memory.totalSwipes, getTotalCardsViewed())}
+                    cookieBannerVisible={cookieBannerVisible}
+                    isExploreVisible={showExploreFeed}
+                    suppressUrlSync={suppressInitialFactSync}
+                    initialSlideIndex={exploreSlideIndex}
+                    onSelectCategory={handleSelectCategory}
+                    onChangeSuperGroup={setActiveSuperGroup}
+                    onChangeVocabLevel={setVocabLevelFilter}
+                    onOpenLanguageModal={() => setLangModalOpen(true)}
+                    onChangeLang={handleChangeLang}
+                    onChangeUiLang={handleChangeUiLang}
+                    onChangeLanguagePair={handleChangeLanguagePair}
             onToggleDarkMode={handleToggleDarkMode}
             onToggleSound={handleToggleSound}
             onFlipCard={handleFlipCard}
@@ -2908,10 +2974,172 @@ export default function HomeClient({
           </div>
         )}
 
+                {showExploreFeed && usingLocalFallback && (
+                  <div
+                    data-testid="local-fallback-notice"
+                    className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top,0px)+96px)] z-20 flex justify-center px-4 lg:top-4"
+                  >
+                    <span className="rounded-xl border border-white/15 bg-black/65 px-3 py-1 text-[10px] font-bold text-white/90 backdrop-blur-md">
+                      {lang === 'tr'
+                        ? 'Çevrimdışı kart havuzu devrede'
+                        : 'Offline card pool active'}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {showExploreFeed && (
+                <>
+                  <DesktopFeedSideRail
+                    mode="actions"
+                    lang={lang}
+                    darkMode={isDark}
+                    activeFact={activeFact}
+                    activeSlide={activeSlide}
+                    isGuessLocked={activeFact ? Boolean(lockedFactIds[activeFact.id]) : false}
+                    isDetailOpen={Boolean(activeDetailCard)}
+                    isLiked={activeSlideLiked}
+                    isSaved={isCurrentSlideSaved}
+                    likesCount={activeSlideLikesCount}
+                    onLike={() => {
+                      if (activeFact) {
+                        window.dispatchEvent(
+                          new CustomEvent('scrolly-card-action', {
+                            detail: { factId: activeFact.id, action: 'like' },
+                          })
+                        );
+                        return;
+                      }
+                      if (activeSlide?.type === 'vocabulary') {
+                        window.dispatchEvent(
+                          new CustomEvent('scrolly-card-action', {
+                            detail: { vocabId: activeSlide.card.id, action: 'like' },
+                          })
+                        );
+                      }
+                    }}
+                    onSave={() => {
+                      if (activeFact) {
+                        window.dispatchEvent(
+                          new CustomEvent('scrolly-card-action', {
+                            detail: { factId: activeFact.id, action: 'save' },
+                          })
+                        );
+                        return;
+                      }
+                      if (activeSlide?.type === 'vocabulary') {
+                        vibrateDoubleTap(12);
+                        playPopDing(soundEnabled);
+                        const { saved } = toggleSaveVocabularyCard(activeSlide.card);
+                        void trackEvent(
+                          activeSlide.card.id,
+                          'vocabulary',
+                          saved ? 'save' : 'unsave',
+                          {
+                            item_type: 'vocabulary',
+                            word: activeSlide.card.word,
+                          }
+                        );
+                        setSavedVocabWords(
+                          loadSavedVocabNotebook().map((entry) => entry.word.toLowerCase())
+                        );
+                        showToast(
+                          saved
+                            ? lang === 'tr'
+                              ? 'Kelime defterine eklendi'
+                              : 'Saved to Word Notebook'
+                            : lang === 'tr'
+                              ? 'Kelime defterinden çıkarıldı'
+                              : 'Removed from Word Notebook'
+                        );
+                        if (saved && !guestSaveNudgeShownRef.current) {
+                          guestSaveNudgeShownRef.current = true;
+                          triggerGuestAuthNudge('save');
+                        }
+                      }
+                    }}
+                    onDetail={() => {
+                      if (activeDetailCard) {
+                        vibrateFlip(12);
+                        playWhoosh(soundEnabled);
+                        setActiveDetailCard(null);
+                        return;
+                      }
+                      if (activeFact) {
+                        vibrateFlip(12);
+                        playWhoosh(soundEnabled);
+                        setActiveDetailCard({ fact: activeFact, resolvedGifUrl: activeFact.gifUrl ?? null });
+                        return;
+                      }
+                      if (activeSlide?.type === 'vocabulary') {
+                        window.dispatchEvent(
+                          new CustomEvent('scrolly-card-action', {
+                            detail: { vocabId: activeSlide.card.id, action: 'detail' },
+                          })
+                        );
+                      }
+                    }}
+                    onShare={() => {
+                      if (activeFact) {
+                        setStoryShareFact(activeFact);
+                        return;
+                      }
+                      if (activeSlide?.type === 'vocabulary') {
+                        window.dispatchEvent(
+                          new CustomEvent('scrolly-card-action', {
+                            detail: { vocabId: activeSlide.card.id, action: 'share' },
+                          })
+                        );
+                      }
+                    }}
+                    onPrev={() => {
+                      vibrateTap(10);
+                      dismissCardOverlays();
+                      feedRef.current?.scrollToPrev();
+                    }}
+                    onNext={() => {
+                      vibrateTap(10);
+                      dismissCardOverlays();
+                      feedRef.current?.scrollToNext();
+                    }}
+                  />
+                  <div
+                    data-testid="desktop-insight-column"
+                    className="hidden h-[calc(100vh-5.5rem)] max-h-[780px] min-h-0 w-[272px] shrink-0 items-stretch lg:flex xl:w-[340px]"
+                  >
+                    <DesktopFeedSideRail
+                      mode="insight"
+                      lang={lang}
+                      darkMode={isDark}
+                      activeFact={activeFact}
+                      activeSlide={activeSlide}
+                      isGuessLocked={activeFact ? Boolean(lockedFactIds[activeFact.id]) : false}
+                      isLiked={activeSlideLiked}
+                      isSaved={isCurrentSlideSaved}
+                      likesCount={activeSlideLikesCount}
+                      onPrev={() => {
+                        vibrateTap(10);
+                        dismissCardOverlays();
+                        feedRef.current?.scrollToPrev();
+                      }}
+                      onNext={() => {
+                        vibrateTap(10);
+                        dismissCardOverlays();
+                        feedRef.current?.scrollToNext();
+                      }}
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Mode B — Full-Width Responsive Desktop Views (Zero Phone-Box) */}
         {(activeQuiz || quizLoading) && (
           <div
             data-testid="active-quiz-page"
-            className="absolute inset-0 z-modal flex h-full w-full flex-col overflow-hidden bg-cik-bg text-cik-text px-3 pt-[calc(env(safe-area-inset-top,16px)+12px)] pb-[max(1rem,env(safe-area-inset-bottom,16px))] lg:pt-6 lg:pb-6"
+            className="mx-auto w-full max-w-4xl flex-1 px-4 pt-[calc(env(safe-area-inset-top,16px)+12px)] pb-24 text-cik-text sm:px-6 lg:px-10 lg:py-8 lg:pb-12"
           >
             {activeQuiz ? (
               <MemoryQuizCard
@@ -2980,6 +3208,9 @@ export default function HomeClient({
             dailyCompleted={dailyCompleted}
             dailyBestScore={memory.dailyBestScore}
             recentCount={memory.recentFiveIds.length}
+            streakDays={memory.streakDays}
+            xp={memory.xp}
+            categoryAccuracy={memory.categoryAccuracy}
             dailyGuessFact={dailyGuessFact}
             onDailyGuessReward={handleGuessReward}
             onSelectMode={handleStartQuizMode}
@@ -2995,6 +3226,9 @@ export default function HomeClient({
             lang={lang}
             defaultNickname={memory.nickname}
             playerId={memory.playerId}
+            userXp={memory.xp}
+            weeklyXp={memory.weeklyXp}
+            streakDays={memory.streakDays}
             seedFact={seedFact}
             allFacts={allFacts}
             incomingDuel={incomingDuel}
@@ -3047,26 +3281,6 @@ export default function HomeClient({
           />
         )}
 
-        {showPwaGuideModal ? (
-        <PwaInstallGuideModal
-          open
-          lang={lang}
-          darkMode={isDark}
-          onClose={() => setShowPwaGuideModal(false)}
-          onButtonPop={() => playPop(soundEnabled)}
-        />
-        ) : null}
-
-        {storyShareFact && (
-          <StoryShareModal
-            open
-            fact={storyShareFact}
-            lang={lang}
-            onClose={() => setStoryShareFact(null)}
-            onButtonPop={() => playPop(soundEnabled)}
-          />
-        )}
-
         {shareModalData && (
           <ShareResultModal
             lang={lang}
@@ -3089,20 +3303,7 @@ export default function HomeClient({
           />
         )}
 
-        {showExploreFeed && usingLocalFallback && (
-          <div
-            data-testid="local-fallback-notice"
-            className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top,0px)+96px)] z-20 flex justify-center px-4"
-          >
-            <span className="rounded-full border border-white/15 bg-black/55 px-3 py-1 text-[10px] font-bold text-white/85 backdrop-blur-md">
-              {lang === 'tr'
-                ? 'Çevrimdışı kart havuzu devrede'
-                : 'Offline card pool active'}
-            </span>
-          </div>
-        )}
-
-        {/* Bottom dock: phone only (<768). md+ uses left rail. */}
+        {/* Bottom dock: mobile only (< lg). Desktop uses left sidebar. */}
         {!isExploreSubPageOpen && !showWelcome && (
           <div className="lg:hidden">
             <IosFloatingIslandDock
@@ -3115,154 +3316,41 @@ export default function HomeClient({
             />
           </div>
         )}
-      </div>
-
-        {showExploreFeed && (
-          <>
-            <DesktopFeedSideRail
-              mode="actions"
-              lang={lang}
-              darkMode={isDark}
-              activeFact={activeFact}
-              activeSlide={activeSlide}
-              isGuessLocked={activeFact ? Boolean(lockedFactIds[activeFact.id]) : false}
-              isDetailOpen={Boolean(activeDetailCard)}
-              isLiked={activeSlideLiked}
-              isSaved={isCurrentSlideSaved}
-              likesCount={activeSlideLikesCount}
-              onLike={() => {
-                if (activeFact) {
-                  window.dispatchEvent(
-                    new CustomEvent('scrolly-card-action', {
-                      detail: { factId: activeFact.id, action: 'like' },
-                    })
-                  );
-                  return;
-                }
-                if (activeSlide?.type === 'vocabulary') {
-                  window.dispatchEvent(
-                    new CustomEvent('scrolly-card-action', {
-                      detail: { vocabId: activeSlide.card.id, action: 'like' },
-                    })
-                  );
-                }
-              }}
-              onSave={() => {
-                if (activeFact) {
-                  window.dispatchEvent(
-                    new CustomEvent('scrolly-card-action', {
-                      detail: { factId: activeFact.id, action: 'save' },
-                    })
-                  );
-                  return;
-                }
-                if (activeSlide?.type === 'vocabulary') {
-                  vibrateDoubleTap(12);
-                  playPopDing(soundEnabled);
-                  const { saved } = toggleSaveVocabularyCard(activeSlide.card);
-                  void trackEvent(
-                    activeSlide.card.id,
-                    'vocabulary',
-                    saved ? 'save' : 'unsave',
-                    {
-                      item_type: 'vocabulary',
-                      word: activeSlide.card.word,
-                    }
-                  );
-                  setSavedVocabWords(
-                    loadSavedVocabNotebook().map((entry) => entry.word.toLowerCase())
-                  );
-                  showToast(
-                    saved
-                      ? lang === 'tr'
-                        ? 'Kelime defterine eklendi'
-                        : 'Saved to Word Notebook'
-                      : lang === 'tr'
-                        ? 'Kelime defterinden çıkarıldı'
-                        : 'Removed from Word Notebook'
-                  );
-                  if (saved && !guestSaveNudgeShownRef.current) {
-                    guestSaveNudgeShownRef.current = true;
-                    triggerGuestAuthNudge('save');
-                  }
-                }
-              }}
-              onDetail={() => {
-                if (activeDetailCard) {
-                  vibrateFlip(12);
-                  playWhoosh(soundEnabled);
-                  setActiveDetailCard(null);
-                  return;
-                }
-                if (activeFact) {
-                  vibrateFlip(12);
-                  playWhoosh(soundEnabled);
-                  setActiveDetailCard({ fact: activeFact, resolvedGifUrl: activeFact.gifUrl ?? null });
-                  return;
-                }
-                if (activeSlide?.type === 'vocabulary') {
-                  window.dispatchEvent(
-                    new CustomEvent('scrolly-card-action', {
-                      detail: { vocabId: activeSlide.card.id, action: 'detail' },
-                    })
-                  );
-                }
-              }}
-              onShare={() => {
-                if (activeFact) {
-                  setStoryShareFact(activeFact);
-                  return;
-                }
-                if (activeSlide?.type === 'vocabulary') {
-                  window.dispatchEvent(
-                    new CustomEvent('scrolly-card-action', {
-                      detail: { vocabId: activeSlide.card.id, action: 'share' },
-                    })
-                  );
-                }
-              }}
-              onPrev={() => {
-                vibrateTap(10);
-                dismissCardOverlays();
-                feedRef.current?.scrollToPrev();
-              }}
-              onNext={() => {
-                vibrateTap(10);
-                dismissCardOverlays();
-                feedRef.current?.scrollToNext();
-              }}
-            />
-            <div
-              data-testid="desktop-insight-column"
-              className="my-0 mt-0 mb-0 hidden h-[min(86vh,760px)] max-h-[min(86vh,760px)] min-h-0 w-[300px] shrink-0 items-stretch self-stretch lg:flex lg:h-[min(86vh,760px)] lg:max-h-[min(86vh,760px)] lg:rounded-[28px] xl:w-[320px]"
-            >
-              <DesktopFeedSideRail
-                mode="insight"
-                lang={lang}
-                darkMode={isDark}
-                activeFact={activeFact}
-                activeSlide={activeSlide}
-                isGuessLocked={activeFact ? Boolean(lockedFactIds[activeFact.id]) : false}
-                isLiked={activeSlideLiked}
-                isSaved={isCurrentSlideSaved}
-                likesCount={activeSlideLikesCount}
-                onPrev={() => {
-                  vibrateTap(10);
-                  dismissCardOverlays();
-                  feedRef.current?.scrollToPrev();
-                }}
-                onNext={() => {
-                  vibrateTap(10);
-                  dismissCardOverlays();
-                  feedRef.current?.scrollToNext();
-                }}
-              />
-            </div>
-          </>
-        )}
-        </div>
       </main>
       </div>
+
+      {showPwaGuideModal ? (
+        <PwaInstallGuideModal
+          open
+          lang={lang}
+          darkMode={isDark}
+          onClose={() => setShowPwaGuideModal(false)}
+          onButtonPop={() => playPop(soundEnabled)}
+        />
+      ) : null}
+
+      {storyShareFact && (
+        <StoryShareModal
+          open
+          fact={storyShareFact}
+          lang={lang}
+          onClose={() => setStoryShareFact(null)}
+          onButtonPop={() => playPop(soundEnabled)}
+        />
+      )}
+
+      <LanguagePickerModal
+        open={langModalOpen}
+        lang={lang}
+        uiLang={uiLang}
+        nativeLang={nativeLang}
+        targetLang={targetLang}
+        cefrLevel={cefrLevel}
+        onClose={() => setLangModalOpen(false)}
+        onChangeLang={handleChangeLang}
+        onChangeUiLang={handleChangeUiLang}
+        onChangeLanguagePair={handleChangeLanguagePair}
+      />
 
       {/* Rendered directly under desktop shell so lg:right-6 lg:bottom-6 docks outside the centered stage */}
       <CookieBanner

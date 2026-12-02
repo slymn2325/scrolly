@@ -25,15 +25,15 @@ export default function Button({
   const reduced = useReducedMotion() === true;
   const look =
     tone === 'primary'
-      ? 'bg-cik-cta text-cik-on-cta shadow-sticker active:shadow-sticker-press'
-      : 'bg-transparent text-cik-text shadow-none';
+      ? 'bg-cik-cta text-cik-on-cta shadow-sm hover:bg-accent-hover'
+      : 'bg-transparent text-cik-text shadow-none hover:bg-cik-surface-2';
   return (
     <motion.button
       type={type}
       disabled={disabled}
-      whileTap={reduced || disabled ? undefined : { scale: 0.96 }}
+      whileTap={reduced || disabled ? undefined : { scale: 0.98 }}
       transition={pressTransition(reduced)}
-      className={`cik-headline inline-flex h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-pill px-4 disabled:cursor-not-allowed disabled:opacity-40 ${look} ${className}`}
+      className={`cik-headline inline-flex h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${look} ${className}`}
       {...rest}
     >
       {children}

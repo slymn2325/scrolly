@@ -4,33 +4,16 @@ import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayo
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
-  Atom,
-  BarChart3,
-  BookOpen,
-  Brain,
   CalendarCheck,
   Check,
   ChevronDown,
-  Compass,
-  Cpu,
-  Dna,
   Globe,
-  Landmark,
-  Languages,
-  Leaf,
-  Orbit,
-  Palette,
-  Scale,
-  Scroll,
   Sparkles,
-  TrendingUp,
-  Trophy,
-  Utensils,
-  Zap,
 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
+import CategoryIcon from '@/components/CategoryIcon';
 import Skeleton from '@/components/cikartma/Skeleton';
-import LanguagePickerBar, {
+import {
   type CefrLevelFilter,
   type LanguagePairSelection,
 } from '@/components/LanguagePickerBar';
@@ -69,51 +52,6 @@ import {
   syncDueSrsItemsFromApi,
   type WithSrsMeta,
 } from '@/utils/srsQueue';
-
-const CATEGORY_ICON_CONFIG: Record<
-  CategoryFilter,
-  { Icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string; 'aria-hidden'?: boolean }>; colorClass: string }
-> = {
-  all: { Icon: Sparkles, colorClass: 'text-amber-500' },
-  vocabulary: { Icon: BookOpen, colorClass: 'text-indigo-500' },
-  space: { Icon: Orbit, colorClass: 'text-violet-500' },
-  nature: { Icon: Leaf, colorClass: 'text-emerald-500' },
-  human_body: { Icon: Dna, colorClass: 'text-rose-500' },
-  history: { Icon: Landmark, colorClass: 'text-amber-600' },
-  science: { Icon: Atom, colorClass: 'text-sky-500' },
-  records: { Icon: Trophy, colorClass: 'text-pink-500' },
-  statistics: { Icon: BarChart3, colorClass: 'text-indigo-600' },
-  psychology: { Icon: Brain, colorClass: 'text-violet-600' },
-  tech_ai: { Icon: Cpu, colorClass: 'text-sky-600' },
-  economics: { Icon: TrendingUp, colorClass: 'text-emerald-600' },
-  art_design: { Icon: Palette, colorClass: 'text-pink-600' },
-  philosophy: { Icon: Scale, colorClass: 'text-purple-600' },
-  food_science: { Icon: Utensils, colorClass: 'text-orange-600' },
-  geography: { Icon: Compass, colorClass: 'text-teal-600' },
-  mythology: { Icon: Scroll, colorClass: 'text-amber-700' },
-  etymology: { Icon: Languages, colorClass: 'text-indigo-600' },
-  everyday_physics: { Icon: Zap, colorClass: 'text-blue-600' },
-};
-
-function CategoryIcon({
-  id,
-  size = 18,
-  className = '',
-}: {
-  id: CategoryFilter;
-  size?: number;
-  className?: string;
-}) {
-  const { Icon, colorClass } = CATEGORY_ICON_CONFIG[id] ?? CATEGORY_ICON_CONFIG.all;
-  return (
-    <Icon
-      size={size}
-      strokeWidth={2.2}
-      aria-hidden={true}
-      className={`shrink-0 ${colorClass} ${className}`.trim()}
-    />
-  );
-}
 
 export type VocabLevelFilter = 'all' | 'B1' | 'B2' | 'C1' | 'C2';
 
@@ -179,6 +117,8 @@ interface TikTokFeedProps {
   darkMode: boolean;
   soundEnabled: boolean;
   activeCategory: CategoryFilter;
+  activeSuperGroup?: CategorySuperGroupId;
+  vocabLevelFilter?: VocabLevelFilter;
   favoriteIds: string[];
   streakDays: number;
   xp: number;
@@ -189,7 +129,10 @@ interface TikTokFeedProps {
   suppressUrlSync?: boolean;
   initialSlideIndex?: number;
   onSelectCategory: (cat: CategoryFilter) => void;
-  onChangeLang: (lang: Language) => void;
+  onChangeSuperGroup?: (group: CategorySuperGroupId) => void;
+  onChangeVocabLevel?: (level: VocabLevelFilter) => void;
+  onOpenLanguageModal?: () => void;
+  onChangeLang?: (lang: Language) => void;
   onChangeUiLang?: (lang: EnabledLanguageCode) => void;
   onChangeLanguagePair?: (next: LanguagePairSelection) => void;
   onToggleDarkMode: () => void;
@@ -236,6 +179,8 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     darkMode,
     soundEnabled: _soundEnabled,
     activeCategory,
+    activeSuperGroup: controlledSuperGroup,
+    vocabLevelFilter: controlledVocabLevelFilter,
     favoriteIds,
     cardsSinceLastQuiz,
     totalCardsViewed = 0,
@@ -244,8 +189,9 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     suppressUrlSync = false,
     initialSlideIndex = 0,
     onSelectCategory,
-    onChangeLang,
-    onChangeUiLang,
+    onChangeSuperGroup,
+    onChangeVocabLevel,
+    onOpenLanguageModal,
     onChangeLanguagePair,
     onFlipCard,
     onBeforeSlideNavigate,
@@ -311,8 +257,24 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   const onBeforeSlideNavigateRef = useRef(onBeforeSlideNavigate);
   onBeforeSlideNavigateRef.current = onBeforeSlideNavigate;
   const [activeIndex, setActiveIndex] = useState<number>(safeInitialIndex);
-  const [vocabLevelFilter, setVocabLevelFilter] = useState<VocabLevelFilter>('all');
-  const [activeSuperGroup, setActiveSuperGroup] = useState<CategorySuperGroupId>('all');
+  const [internalVocabLevelFilter, setInternalVocabLevelFilter] = useState<VocabLevelFilter>('all');
+  const [internalActiveSuperGroup, setInternalActiveSuperGroup] = useState<CategorySuperGroupId>('all');
+  const vocabLevelFilter = controlledVocabLevelFilter ?? internalVocabLevelFilter;
+  const activeSuperGroup = controlledSuperGroup ?? internalActiveSuperGroup;
+  const setVocabLevelFilter = useCallback(
+    (next: VocabLevelFilter) => {
+      setInternalVocabLevelFilter(next);
+      onChangeVocabLevel?.(next);
+    },
+    [onChangeVocabLevel]
+  );
+  const setActiveSuperGroup = useCallback(
+    (next: CategorySuperGroupId) => {
+      setInternalActiveSuperGroup(next);
+      onChangeSuperGroup?.(next);
+    },
+    [onChangeSuperGroup]
+  );
   const [drawerSuperGroup, setDrawerSuperGroup] = useState<CategorySuperGroupId>('all');
   const [dueSrsItems, setDueSrsItems] = useState<SrsCardState[]>([]);
   const [isCategoryDrawerOpen, setIsCategoryDrawerOpen] = useState<boolean>(false);
@@ -340,7 +302,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     if (cefrLevel && (cefrLevel === 'ALL' || cefrLevel === 'B1' || cefrLevel === 'B2' || cefrLevel === 'C1' || cefrLevel === 'C2')) {
       setVocabLevelFilter(cefrLevel === 'ALL' ? 'all' : cefrLevel);
     }
-  }, [cefrLevel]);
+  }, [cefrLevel, setVocabLevelFilter]);
 
   useEffect(() => {
     if (activeCategory === 'all') return;
@@ -350,7 +312,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     if (ownerGroup && ownerGroup.id !== activeSuperGroup) {
       setActiveSuperGroup(ownerGroup.id);
     }
-  }, [activeCategory, activeSuperGroup]);
+  }, [activeCategory, activeSuperGroup, setActiveSuperGroup]);
 
   useEffect(() => {
     let cancelled = false;
@@ -404,7 +366,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     if (levelParam !== 'all') {
       setVocabLevelFilter(levelParam);
     }
-  }, []);
+  }, [setVocabLevelFilter]);
 
   const slides: FeedRenderSlideItem[] = useMemo(() => {
     const items: FeedSlideItem[] = [];
@@ -1176,13 +1138,13 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
       data-theme={darkMode ? 'dark' : 'light'}
       className="relative mx-auto h-full w-full overflow-hidden bg-cik-bg text-cik-text"
     >
-      {/* Top HUD. Sheets set chromeBlocked: this bar goes inert and fully transparent. */}
+      {/* Top HUD (mobile only — desktop uses ExploreTopHeader outside the 9:16 card). */}
       <header
         data-testid="feed-hud"
         data-chrome-blocked={chromeBlocked ? 'true' : 'false'}
         inert={chromeBlocked ? true : undefined}
         aria-hidden={chromeBlocked || undefined}
-        className={`pointer-events-none absolute left-3 right-3 top-0 z-hud flex items-center justify-between gap-2 pt-[max(env(safe-area-inset-top),12px)] lg:top-3 lg:pt-0 ${
+        className={`pointer-events-none absolute left-3 right-3 top-0 z-hud flex items-center justify-between gap-2 pt-[max(env(safe-area-inset-top),12px)] lg:hidden ${
           chromeBlocked
             ? 'pointer-events-none opacity-0'
             : hudTraveling
@@ -1231,7 +1193,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
               data-testid="category-drawer"
               data-presentation="dropdown"
               data-scroll-contain="true"
-              className="pointer-events-auto absolute left-0 top-full z-40 mt-2 max-h-[68dvh] w-72 overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 shadow-e3 backdrop-blur-md outline-none ring-0 focus:outline-none focus:ring-0"
+              className="pointer-events-auto absolute left-0 top-full z-[90] mt-2 max-h-[68dvh] w-72 overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 shadow-e3 backdrop-blur-md outline-none ring-0 focus:outline-none focus:ring-0"
             >
               <div
                 role="tablist"
@@ -1256,7 +1218,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
                       className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border px-2.5 py-1 text-[11px] font-bold transition ${
                         groupSelected
                           ? 'border-cik-cta bg-cik-cta text-cik-on-cta'
-                          : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-pink'
+                          : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
                       }`}
                     >
                       <span aria-hidden="true">{group.emoji}</span>
@@ -1294,7 +1256,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
                       }}
                       className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-medium transition-colors ${
                         isActive
-                          ? 'bg-cik-pink text-cik-cta'
+                          ? 'bg-cik-cta/10 font-semibold text-cik-cta'
                           : 'text-cik-text hover:bg-cik-surface-2'
                       }`}
                     >
@@ -1336,21 +1298,17 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
             data-testid="hud-create-studio-link"
             aria-label={effectiveUiLang === 'tr' ? 'Hikâye Stüdyosu' : 'Creator Studio'}
             title={effectiveUiLang === 'tr' ? 'Hikâye Stüdyosu' : 'Creator Studio'}
-            className="scrolly-tactile inline-flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface/95 px-2.5 text-xs font-bold text-cik-cta shadow-e1 backdrop-blur-md hover:bg-cik-pink lg:hidden"
+            className="scrolly-tactile inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface/95 px-2.5 text-xs font-bold text-cik-cta shadow-e1 backdrop-blur-md hover:bg-cik-surface-2 lg:hidden"
           >
             <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{effectiveUiLang === 'tr' ? 'Stüdyo' : 'Studio'}</span>
           </Link>
           <LanguageMenu
-            lang={lang}
             uiLang={effectiveUiLang}
             nativeLang={nativeLang}
             targetLang={targetLang}
-            cefrLevel={cefrLevel}
             blocked={chromeBlocked}
-            onChangeLang={onChangeLang}
-            onChangeUiLang={onChangeUiLang}
-            onChangeLanguagePair={onChangeLanguagePair}
+            onOpenLanguageModal={onOpenLanguageModal}
           />
           <NotificationsBell lang={lang} />
         </div>
@@ -1360,7 +1318,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
         <nav
           data-testid="vocab-level-filter-bar"
           aria-label={effectiveUiLang === 'tr' ? 'Kelime seviye filtresi' : 'Vocabulary level filter'}
-          className="pointer-events-auto absolute left-3 right-3 top-[calc(max(env(safe-area-inset-top),12px)+46px)] z-hud flex items-center justify-center gap-1.5 lg:top-[58px]"
+          className="pointer-events-auto absolute left-3 right-3 top-[calc(max(env(safe-area-inset-top),12px)+46px)] z-hud flex items-center justify-center gap-1.5 lg:hidden"
         >
           {VOCAB_LEVEL_OPTIONS.map((opt) => {
             const active = vocabLevelFilter === opt.id;
@@ -1378,10 +1336,10 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
                   const container = scrollRef.current;
                   if (container) container.scrollTo({ top: 0, behavior: 'auto' });
                 }}
-                className={`scrolly-tactile rounded-pill border px-3 py-1 text-xs font-extrabold shadow-e1 backdrop-blur-md transition ${
+                className={`scrolly-tactile rounded-xl border px-3 py-1 text-xs font-extrabold shadow-e1 backdrop-blur-md transition ${
                   active
                     ? 'border-cik-cta bg-cik-cta text-cik-on-cta'
-                    : 'border-cik-line bg-cik-surface/95 text-cik-text hover:bg-cik-pink'
+                    : 'border-cik-line bg-cik-surface/95 text-cik-text hover:bg-cik-surface-2'
                 }`}
               >
                 {effectiveUiLang === 'tr' ? opt.labelTr : opt.labelEn}
@@ -1394,7 +1352,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
           data-testid="super-group-filter-bar"
           dir={uiDir}
           aria-label={effectiveUiLang === 'tr' ? 'Kategori grupları' : 'Category super groups'}
-          className="no-scrollbar pointer-events-auto absolute left-3 right-3 top-[calc(max(env(safe-area-inset-top),12px)+44px)] z-hud flex items-center gap-1.5 overflow-x-auto pb-1 lg:top-[58px]"
+          className="no-scrollbar pointer-events-auto absolute left-3 right-3 top-[calc(max(env(safe-area-inset-top),12px)+44px)] z-hud flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden"
         >
           {SUPER_GROUPS.map((group) => {
             const selected = activeSuperGroup === group.id;
@@ -1413,10 +1371,10 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
                   }
                   scrollToSlide(0);
                 }}
-                className={`scrolly-tactile inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill border px-3 text-xs font-extrabold shadow-e1 backdrop-blur-md transition ${
+                className={`scrolly-tactile inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-extrabold shadow-e1 backdrop-blur-md transition ${
                   selected
                     ? 'border-cik-cta bg-cik-cta text-cik-on-cta'
-                    : 'border-cik-line bg-cik-surface/95 text-cik-text hover:bg-cik-pink'
+                    : 'border-cik-line bg-cik-surface/95 text-cik-text hover:bg-cik-surface-2'
                 }`}
               >
                 <span aria-hidden="true">{group.emoji}</span>
@@ -1494,7 +1452,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
                     {slide.isSrsReview ? (
                       <span
                         data-testid="srs-review-badge"
-                        className="pointer-events-none absolute left-3 top-[calc(max(env(safe-area-inset-top),12px)+84px)] z-hud inline-flex items-center gap-1 rounded-pill border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold text-cik-butter-text shadow-e1 lg:left-4 lg:top-[96px]"
+                        className="pointer-events-none absolute left-3 top-[calc(max(env(safe-area-inset-top),12px)+84px)] z-hud inline-flex items-center gap-1 rounded-pill border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold text-cik-butter-text shadow-e1 lg:left-4 lg:top-4"
                       >
                         {slide.srsBadgeLabel || 'Tekrar Zamanı'}
                       </span>
@@ -1528,7 +1486,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
                     {slide.isSrsReview ? (
                       <span
                         data-testid="srs-review-badge"
-                        className="pointer-events-none absolute left-3 top-[calc(max(env(safe-area-inset-top),12px)+84px)] z-hud inline-flex items-center gap-1 rounded-pill border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold text-cik-butter-text shadow-e1 lg:left-4 lg:top-[96px]"
+                        className="pointer-events-none absolute left-3 top-[calc(max(env(safe-area-inset-top),12px)+84px)] z-hud inline-flex items-center gap-1 rounded-pill border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold text-cik-butter-text shadow-e1 lg:left-4 lg:top-4"
                       >
                         {slide.srsBadgeLabel || 'Tekrar Zamanı'}
                       </span>
@@ -1598,7 +1556,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
                   {slide.isSrsReview ? (
                     <span
                       data-testid="srs-review-badge"
-                      className="pointer-events-none absolute right-3 top-[calc(max(env(safe-area-inset-top),12px)+88px)] z-hud inline-flex items-center gap-1 rounded-pill border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold text-cik-butter-text shadow-e1 lg:right-4 lg:top-[96px]"
+                      className="pointer-events-none absolute right-3 top-[calc(max(env(safe-area-inset-top),12px)+88px)] z-hud inline-flex items-center gap-1 rounded-pill border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold text-cik-butter-text shadow-e1 lg:right-4 lg:top-4"
                     >
                       {slide.srsBadgeLabel || 'Tekrar Zamanı'}
                     </span>
@@ -1657,131 +1615,43 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
 export default TikTokFeed;
 
 function LanguageMenu({
-  lang,
   uiLang,
   nativeLang,
   targetLang,
-  cefrLevel,
   blocked,
-  onChangeLang,
-  onChangeUiLang,
-  onChangeLanguagePair,
+  onOpenLanguageModal,
 }: {
-  lang: Language;
   uiLang: EnabledLanguageCode;
   nativeLang?: EnabledLanguageCode;
   targetLang?: EnabledLanguageCode;
-  cefrLevel?: CefrLevelFilter;
   blocked: boolean;
-  onChangeLang: (lang: Language) => void;
-  onChangeUiLang?: (lang: EnabledLanguageCode) => void;
-  onChangeLanguagePair?: (next: LanguagePairSelection) => void;
+  onOpenLanguageModal?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const label = uiLang === 'tr' ? 'Dil ve Öğrenme' : 'Language & Learning';
-
-  useEffect(() => {
-    if (blocked) setOpen(false);
-  }, [blocked]);
-
-  useEffect(() => {
-    const onOpenPicker = () => {
-      if (!blocked) setOpen(true);
-    };
-    window.addEventListener('scrolly-open-language-picker', onOpenPicker);
-    return () => window.removeEventListener('scrolly-open-language-picker', onOpenPicker);
-  }, [blocked]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      setOpen(false);
-      buttonRef.current?.focus();
-    };
-    const onPointer = (event: PointerEvent) => {
-      const root = rootRef.current;
-      if (root && event.target instanceof Node && root.contains(event.target)) return;
-      setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
-  }, [open]);
-
-  const pickCanonical = (next: Language) => {
-    onChangeLang(next);
-    setOpen(false);
-    buttonRef.current?.focus();
-  };
+  const pairBadge =
+    nativeLang && targetLang
+      ? `${nativeLang.toUpperCase()}→${targetLang.toUpperCase()}`
+      : uiLang.toUpperCase();
 
   return (
-    <div ref={rootRef} className="relative shrink-0">
-      <button
-        ref={buttonRef}
-        type="button"
-        data-testid="lang-menu-btn"
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-cik-line bg-cik-surface/95 text-cik-text shadow-e1 backdrop-blur-md hover:bg-cik-pink lg:h-10 lg:w-10"
-      >
-        <Globe size={18} strokeWidth={2} aria-hidden="true" className="h-[18px] w-[18px] lg:h-5 lg:w-5" />
-      </button>
-      {open ? (
-        <div
-          role="menu"
-          aria-label={label}
-          data-testid="lang-menu"
-          data-scroll-contain="true"
-          className="absolute right-0 top-[calc(100%+8px)] z-hud flex max-h-[75dvh] w-[min(92vw,376px)] flex-col gap-2 overflow-y-auto overscroll-y-contain rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 shadow-e3 backdrop-blur-md"
-        >
-          <div className="flex items-center gap-1.5 border-b border-cik-line pb-2">
-            {(['tr', 'en'] as const).map((code) => {
-              const selected = lang === code && uiLang === code;
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={selected}
-                  data-testid={code === 'tr' ? 'lang-btn-tr' : 'lang-btn-en'}
-                  onClick={() => pickCanonical(code)}
-                  className={`cik-footnote flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border px-3 transition-colors ${
-                    selected
-                      ? 'border-cik-cta bg-cik-pink font-extrabold text-cik-cta'
-                      : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
-                  }`}
-                >
-                  <span>{code === 'tr' ? 'TR' : 'EN'}</span>
-                  {selected ? <Check size={15} strokeWidth={2.5} aria-hidden="true" /> : null}
-                </button>
-              );
-            })}
-          </div>
-
-          <LanguagePickerBar
-            variant="compact"
-            uiLang={uiLang}
-            nativeLang={nativeLang}
-            targetLang={targetLang}
-            cefrLevel={cefrLevel}
-            onChangeUiLang={(nextUi) => {
-              onChangeUiLang?.(nextUi);
-            }}
-            onChangePair={(pair) => {
-              onChangeLanguagePair?.(pair);
-            }}
-          />
-        </div>
-      ) : null}
-    </div>
+    <button
+      type="button"
+      data-testid="mobile-lang-menu-btn"
+      aria-label={label}
+      title={label}
+      disabled={blocked}
+      onClick={() => {
+        if (blocked) return;
+        if (onOpenLanguageModal) {
+          onOpenLanguageModal();
+        } else if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('scrolly-open-language-picker'));
+        }
+      }}
+      className="relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface/95 px-2.5 text-xs font-bold text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2"
+    >
+      <Globe size={15} strokeWidth={2} aria-hidden="true" className="text-cik-cta" />
+      <span>{pairBadge}</span>
+    </button>
   );
 }

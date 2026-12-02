@@ -5,40 +5,52 @@
 /* cik-theme-light */
 :root {
   color-scheme: light;
-  --cik-bg: #FFF4F7;
-  --cik-bg-elevated: #FFFFFF;
-  --cik-surface: var(--cik-bg-elevated);
-  --cik-surface-2: #FFF9FB;
-  --cik-text: #3F1D30;
-  --cik-text-2: #7A4A63;
-  --cik-muted: var(--cik-text-2);
-  --cik-text-3: #A27C90;
-  --cik-line: #F3C5D6;
-  --cik-pink: #FFD6E6;
-  --cik-berry: #FF8DB8;
-  --cik-cta: #C44569;
-  --cik-on-cta: #FFFFFF;
-  --cik-on-berry: #3F1D30;
-  --cik-mint: #CFF5E7;
-  --cik-mint-text: #0F5132;
-  --cik-butter: #FFE8A3;
-  --cik-butter-text: #5C4300;
-  --cik-rose: #FFE1E6;
-  --cik-rose-text: #8A1C33;
-  --cik-focus: #5B5BF0;
-  --cik-sticker-rim: #FFFFFF;
+  --bg-canvas: #F8FAFC;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F1F5F9;
+  --border-subtle: #E2E8F0;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --accent-primary: #4F46E5;
+  --accent-primary-hover: #4338CA;
+  --accent-success: #059669;
+  --accent-amber: #D97706;
+  --accent-danger: #DC2626;
 
-  --font-display: var(--font-baloo), ui-rounded, "SF Pro Rounded", -apple-system, system-ui, "Segoe UI", sans-serif;
-  --font-text: var(--font-nunito), ui-rounded, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+  --cik-bg: #F8FAFC;
+  --cik-bg-elevated: #FFFFFF;
+  --cik-surface: #FFFFFF;
+  --cik-surface-2: #F1F5F9;
+  --cik-text: #0F172A;
+  --cik-text-2: #475569;
+  --cik-muted: #475569;
+  --cik-text-3: #64748B;
+  --cik-line: #E2E8F0;
+  --cik-pink: #EEF2FF;
+  --cik-berry: #4F46E5;
+  --cik-cta: #4F46E5;
+  --cik-on-cta: #FFFFFF;
+  --cik-on-berry: #FFFFFF;
+  --cik-mint: #D1FAE5;
+  --cik-mint-text: #065F46;
+  --cik-butter: #FEF3C7;
+  --cik-butter-text: #92400E;
+  --cik-rose: #FEE2E2;
+  --cik-rose-text: #991B1B;
+  --cik-focus: #4F46E5;
+  --cik-sticker-rim: #E2E8F0;
+
+  --font-display: var(--font-display-face), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-text: var(--font-text-face), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
-  --cik-shadow-ink: 63 29 48;
-  --cik-shadow-cta: 196 69 105;
+  --cik-shadow-ink: 15 23 42;
+  --cik-shadow-cta: 79 70 229;
   --cik-e0: none;
-  --cik-e1: 0 1px 2px rgb(var(--cik-shadow-ink) / 0.06), 0 2px 8px rgb(var(--cik-shadow-ink) / 0.06);
-  --cik-e2: 0 3px 0 var(--cik-berry), 0 8px 20px rgb(var(--cik-shadow-cta) / 0.16);
-  --cik-e-press: 0 1px 0 var(--cik-berry), 0 3px 8px rgb(var(--cik-shadow-cta) / 0.16);
-  --cik-e3: 0 12px 40px rgb(var(--cik-shadow-ink) / 0.18);
+  --cik-e1: 0 1px 2px rgb(var(--cik-shadow-ink) / 0.05);
+  --cik-e2: 0 1px 3px rgb(var(--cik-shadow-ink) / 0.08), 0 1px 2px rgb(var(--cik-shadow-ink) / 0.04);
+  --cik-e-press: 0 1px 2px rgb(var(--cik-shadow-ink) / 0.06);
+  --cik-e3: 0 18px 40px -12px rgb(var(--cik-shadow-ink) / 0.16), 0 4px 12px -4px rgb(var(--cik-shadow-ink) / 0.06);
 
   --cik-space-2: 2px;
   --cik-space-4: 4px;
@@ -52,12 +64,12 @@
   --cik-space-48: 48px;
   --cik-space-64: 64px;
 
-  --cik-r-xs: 8px;
-  --cik-r-sm: 12px;
-  --cik-r-md: 16px;
-  --cik-r-lg: 24px;
-  --cik-r-sticker: 28px;
-  --cik-r-sheet: 32px;
+  --cik-r-xs: 6px;
+  --cik-r-sm: 8px;
+  --cik-r-md: 12px;
+  --cik-r-lg: 16px;
+  --cik-r-sticker: 16px;
+  --cik-r-sheet: 20px;
   --cik-r-pill: 999px;
 
   --z-content: 10;
@@ -68,12 +80,13 @@
   --z-modal: 85;
   --z-toast: 90;
   --z-statusbar: 95;
+  --z-portal-modal: 100;
 
   --background: var(--cik-bg);
   --foreground: var(--cik-text);
-  --night: #14111C;
-  --night-2: #1E1A29;
-  --mute: #5E5770;
+  --night: #090D16;
+  --night-2: #111827;
+  --mute: #475569;
   --guess-nest: var(--cik-surface-2);
   --line: var(--cik-line);
   --shadow-card: var(--cik-e3);
@@ -85,10 +98,10 @@
   --secondary: var(--cik-butter);
   --success: var(--cik-mint-text);
   --destructive: var(--cik-rose-text);
-  --radius: 1rem;
-  --radius-lg: 1.5rem;
-  --radius-md: 1rem;
-  --radius-sm: 0.75rem;
+  --radius: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-md: 0.75rem;
+  --radius-sm: 0.5rem;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -96,7 +109,7 @@
   --cik-ease-slap: cubic-bezier(0.34, 1.56, 0.64, 1);
   --bg-cream: var(--background);
   --text-ink: var(--foreground);
-  --sketch-pill-bg: color-mix(in srgb, var(--cik-bg-elevated) 88%, transparent);
+  --sketch-pill-bg: color-mix(in srgb, var(--cik-bg-elevated) 90%, transparent);
   --scrolly-surface-reel: var(--night);
   --scrolly-surface-light: var(--cik-bg);
   --scrolly-surface-dark-card: var(--cik-bg-elevated);
@@ -129,8 +142,8 @@ body {
 
 .backdrop-saturate-180 {
   --tw-backdrop-saturate: saturate(1.8);
-  -webkit-backdrop-filter: blur(40px) saturate(1.8);
-  backdrop-filter: blur(40px) saturate(1.8);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
 }
 
 input,
@@ -142,32 +155,44 @@ textarea {
 /* cik-theme-dark */
 html.dark {
   color-scheme: dark;
-  --cik-bg: #1E1422;
-  --cik-bg-elevated: #2A1B2F;
-  --cik-surface: var(--cik-bg-elevated);
-  --cik-surface-2: #33223A;
-  --cik-text: #FFF1F7;
-  --cik-text-2: #D9B8C8;
-  --cik-muted: var(--cik-text-2);
-  --cik-text-3: #A88599;
-  --cik-line: #4A3043;
-  --cik-pink: #4F2A40;
-  --cik-berry: #FF9EC4;
-  --cik-cta: #FF9EC4;
-  --cik-on-cta: #2A0F1E;
-  --cik-on-berry: #2A0F1E;
-  --cik-mint: #173A30;
-  --cik-mint-text: #BDF2DD;
-  --cik-butter: #3D3115;
-  --cik-butter-text: #FFE8A3;
-  --cik-rose: #3D1621;
-  --cik-rose-text: #FFB3C1;
-  --cik-focus: #A5A5FF;
-  --cik-sticker-rim: #FFF1F7;
-  --cik-e1: 0 1px 2px rgb(var(--cik-shadow-ink) / 0.03), 0 2px 8px rgb(var(--cik-shadow-ink) / 0.03);
-  --cik-e2: 0 3px 0 var(--cik-berry), 0 8px 20px rgb(var(--cik-shadow-cta) / 0.08);
-  --cik-e-press: 0 1px 0 var(--cik-berry), 0 3px 8px rgb(var(--cik-shadow-cta) / 0.08);
-  --cik-e3: 0 12px 40px rgb(var(--cik-shadow-ink) / 0.09);
+  --bg-canvas: #090D16;
+  --bg-surface: #111827;
+  --bg-subtle: #0E1525;
+  --border-subtle: #1F2937;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --accent-primary: #6366F1;
+  --accent-primary-hover: #4F46E5;
+  --accent-success: #10B981;
+  --accent-amber: #F59E0B;
+  --accent-danger: #EF4444;
+
+  --cik-bg: #090D16;
+  --cik-bg-elevated: #111827;
+  --cik-surface: #111827;
+  --cik-surface-2: #1E293B;
+  --cik-text: #F8FAFC;
+  --cik-text-2: #94A3B8;
+  --cik-muted: #94A3B8;
+  --cik-text-3: #64748B;
+  --cik-line: #1F2937;
+  --cik-pink: #1E1B4B;
+  --cik-berry: #818CF8;
+  --cik-cta: #5B5EF0;
+  --cik-on-cta: #FFFFFF;
+  --cik-on-berry: #090D16;
+  --cik-mint: #064E3B;
+  --cik-mint-text: #A7F3D0;
+  --cik-butter: #451A03;
+  --cik-butter-text: #FDE68A;
+  --cik-rose: #450A0A;
+  --cik-rose-text: #FECACA;
+  --cik-focus: #818CF8;
+  --cik-sticker-rim: #1F2937;
+  --cik-e1: 0 1px 2px rgb(0 0 0 / 0.35);
+  --cik-e2: 0 2px 6px rgb(0 0 0 / 0.45);
+  --cik-e-press: 0 1px 2px rgb(0 0 0 / 0.4);
+  --cik-e3: 0 20px 44px -12px rgb(0 0 0 / 0.65);
   --background: var(--cik-bg);
   --foreground: var(--cik-text);
   --card: var(--cik-bg-elevated);
@@ -185,7 +210,7 @@ html.dark body {
 }
 
 html.dark .cik-scrim {
-  background: rgb(0 0 0 / 0.32);
+  background: rgb(2 6 23 / 0.65);
 }
 
 html.dark .cik-sheet,
@@ -276,7 +301,7 @@ html.scrolly-doc-scroll body {
 }
 
 :focus-visible {
-  outline: 3px solid var(--cik-focus);
+  outline: 2px solid var(--cik-focus);
   outline-offset: 2px;
   border-radius: var(--cik-r-xs);
 }
@@ -285,49 +310,9 @@ html.scrolly-doc-scroll body {
   display: none !important;
 }
 
-[data-testid="reels-desktop-shell"] {
-  background:
-    radial-gradient(ellipse at 50% 42%, rgb(196 69 105 / 0.18), transparent 58%),
-    radial-gradient(ellipse at 72% 78%, rgb(255 141 184 / 0.16), transparent 46%),
-    var(--cik-bg);
-}
-
-/* W1 owns the tablet card height. Leave min(86dvh, 780px) until that slice. */
-@media (min-width: 1024px) {
-  [data-testid="reels-phone-frame"].stage-card,
-  [data-testid="reels-phone-frame"] {
-    width: min(100%, 520px);
-    height: min(86vh, 760px);
-    max-height: min(86vh, 760px);
-    border-radius: 28px;
-    box-shadow: var(--cik-e3);
-    flex: none;
-  }
-
-  [data-testid="reels-phone-frame"] .reels-slide {
-    height: 100%;
-    min-height: 100%;
-  }
-}
-
-@media (min-width: 1024px) {
-  [data-testid="reels-phone-frame"].stage-card,
-  [data-testid="reels-phone-frame"] {
-    width: min(100%, 520px);
-    min-width: min(100%, 320px);
-    max-width: 520px;
-    height: min(86vh, 760px);
-    max-height: min(86vh, 760px);
-    flex: none;
-  }
-}
-
-@media (min-width: 1280px) {
-  [data-testid="reels-phone-frame"].stage-card,
-  [data-testid="reels-phone-frame"] {
-    width: min(100%, 560px);
-    max-width: 560px;
-  }
+[data-testid='reels-desktop-shell'] {
+  background: var(--cik-bg);
+  color: var(--cik-text);
 }
 
 .lumen-cream-panel {
@@ -342,7 +327,7 @@ html.scrolly-doc-scroll body {
   }
 }
 
-[data-testid="desktop-feed-side-rail"] {
+[data-testid='desktop-feed-side-rail'] {
   width: 44px;
   gap: var(--cik-space-12);
   border: 0 !important;
@@ -352,7 +337,7 @@ html.scrolly-doc-scroll body {
   backdrop-filter: none !important;
 }
 
-[data-testid="desktop-feed-side-rail"] > button {
+[data-testid='desktop-feed-side-rail'] > button {
   height: 44px;
   width: 44px;
   min-height: 44px;
@@ -361,21 +346,16 @@ html.scrolly-doc-scroll body {
   justify-content: center;
   background: var(--cik-bg-elevated);
   color: var(--cik-text);
-  border: 0;
+  border: 1px solid var(--cik-line);
   box-shadow: var(--cik-e1);
 }
 
-[data-testid="desktop-feed-side-rail"] > button span {
+[data-testid='desktop-feed-side-rail'] > button span {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
-}
-
-[data-testid='reels-desktop-shell'] {
-  background: var(--cik-bg) !important;
-  color: var(--cik-text) !important;
 }
 
 [data-testid='desktop-feed-prev'],
@@ -405,12 +385,12 @@ html.scrolly-doc-scroll body {
 
 @media (min-width: 1024px) {
   .cik-sheet {
-    border-radius: 1.5rem;
+    border-radius: 1rem;
   }
 }
 
 .cik-scrim {
-  background: rgb(63 29 48 / 0.32);
+  background: rgb(15 23 42 / 0.45);
 }
 
 .cik-toast {
@@ -418,7 +398,7 @@ html.scrolly-doc-scroll body {
 }
 
 .cik-skeleton {
-  background-color: var(--cik-pink);
+  background-color: var(--cik-surface-2);
   background-image: linear-gradient(
     90deg,
     transparent 0%,
@@ -436,13 +416,13 @@ html.scrolly-doc-scroll body {
 }
 
 .material-thin {
-  background: color-mix(in srgb, var(--cik-bg) 72%, transparent);
+  background: color-mix(in srgb, var(--cik-bg) 78%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
 }
 
 .material-thick {
-  background: color-mix(in srgb, var(--cik-bg) 88%, transparent);
+  background: color-mix(in srgb, var(--cik-bg) 92%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
 }
@@ -454,16 +434,18 @@ html.scrolly-doc-scroll body {
 @layer components {
   .cik-large-title {
     font-family: var(--font-display);
-    font-size: 2.125rem;
-    line-height: 2.5rem;
+    font-size: 2rem;
+    line-height: 2.375rem;
     font-weight: 800;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
   .cik-title-1 {
     font-family: var(--font-display);
-    font-size: 1.75rem;
-    line-height: 2.125rem;
+    font-size: 1.625rem;
+    line-height: 2rem;
     font-weight: 800;
+    letter-spacing: -0.02em;
     text-wrap: balance;
   }
   .cik-title-2 {
@@ -471,74 +453,67 @@ html.scrolly-doc-scroll body {
     font-size: 1.375rem;
     line-height: 1.75rem;
     font-weight: 700;
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
   .cik-title-3 {
     font-family: var(--font-display);
-    font-size: 1.25rem;
+    font-size: 1.1875rem;
     line-height: 1.5rem;
     font-weight: 700;
+    letter-spacing: -0.01em;
     text-wrap: balance;
   }
   .cik-headline {
     font-family: var(--font-text);
-    font-size: 1.0625rem;
+    font-size: 1rem;
     line-height: 1.375rem;
-    font-weight: 800;
+    font-weight: 700;
   }
   .cik-body {
     font-family: var(--font-text);
-    font-size: 1.0625rem;
+    font-size: 0.9375rem;
     line-height: 1.5rem;
-    font-weight: 600;
+    font-weight: 500;
     text-wrap: pretty;
   }
   .cik-callout {
     font-family: var(--font-text);
-    font-size: 1rem;
+    font-size: 0.9375rem;
     line-height: 1.375rem;
-    font-weight: 600;
+    font-weight: 500;
     text-wrap: pretty;
   }
   .cik-subhead {
     font-family: var(--font-text);
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
     line-height: 1.25rem;
-    font-weight: 600;
+    font-weight: 500;
   }
   .cik-footnote {
     font-family: var(--font-text);
     font-size: 0.8125rem;
     line-height: 1.125rem;
-    font-weight: 700;
+    font-weight: 600;
   }
   .cik-caption-1 {
     font-family: var(--font-text);
     font-size: 0.75rem;
     line-height: 1rem;
-    font-weight: 700;
+    font-weight: 600;
   }
   .cik-caption-2 {
     font-family: var(--font-text);
     font-size: 0.6875rem;
     line-height: 0.875rem;
-    font-weight: 700;
+    font-weight: 600;
   }
 }
 
 [data-fact-surface='true'] {
-  border: 4px solid var(--cik-sticker-rim);
-  border-radius: var(--cik-r-sticker);
-  box-shadow: var(--cik-e2);
-}
-
-@supports (corner-shape: squircle) {
-  .rounded-sticker,
-  .rounded-sheet,
-  .cik-sticker,
-  .cik-sheet {
-    corner-shape: squircle;
-  }
+  border: 1px solid var(--cik-line);
+  border-radius: 16px;
+  box-shadow: var(--cik-e1);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -580,99 +555,91 @@ html.scrolly-doc-scroll body {
   }
 }
 
-/* Editorial SaaS tactile surfaces and isolated story embed shells */
+/* Editorial Science glass & tactile controls */
 .scrolly-glass-surface {
-  background: color-mix(in srgb, var(--cik-surface) 84%, transparent);
-  border: 1px solid color-mix(in srgb, var(--cik-text) 9%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.45),
-    var(--cik-e1);
+  background: color-mix(in srgb, var(--cik-surface) 92%, transparent);
+  border: 1px solid var(--cik-line);
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  backdrop-filter: saturate(160%) blur(16px);
+  box-shadow: var(--cik-e1);
 }
 
 html.dark .scrolly-glass-surface {
-  background: color-mix(in srgb, var(--cik-surface) 78%, transparent);
-  border-color: rgb(255 255 255 / 0.1);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.08),
-    var(--cik-e1);
+  background: color-mix(in srgb, var(--cik-surface) 88%, transparent);
+  border-color: var(--cik-line);
+  box-shadow: var(--cik-e1);
 }
 
 .scrolly-glass-pill {
-  border: 1px solid color-mix(in srgb, var(--cik-text) 10%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(18px);
-  backdrop-filter: saturate(180%) blur(18px);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.45),
-    var(--cik-e1);
+  border: 1px solid var(--cik-line);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  backdrop-filter: saturate(160%) blur(14px);
+  box-shadow: var(--cik-e1);
 }
 
 html.dark .scrolly-glass-pill {
-  border-color: rgb(255 255 255 / 0.12);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.1),
-    var(--cik-e1);
+  border-color: var(--cik-line);
+  box-shadow: var(--cik-e1);
 }
 
 .scrolly-tactile {
   transition:
-    transform 160ms var(--ease-out),
-    background-color 180ms var(--ease-out),
-    border-color 180ms var(--ease-out),
-    box-shadow 180ms var(--ease-out),
-    opacity 160ms var(--ease-out);
+    transform 150ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    opacity 150ms var(--ease-out);
 }
 
 .scrolly-tactile:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .story-player-shell {
-  --story-accent: #C44569;
+  --story-accent: #4F46E5;
   --story-overlay: 0.58;
 }
 
 .story-player-shell[data-story-mode='dark'] {
-  --cik-bg: #14111C;
-  --cik-bg-elevated: #1E182B;
-  --cik-surface: #231D31;
-  --cik-surface-2: #2A223A;
-  --cik-text: #FAF7FF;
-  --cik-text-2: #D8D0E6;
-  --cik-text-3: #A69BBF;
-  --cik-line: rgb(255 255 255 / 0.14);
+  --cik-bg: #090D16;
+  --cik-bg-elevated: #111827;
+  --cik-surface: #111827;
+  --cik-surface-2: #1E293B;
+  --cik-text: #F8FAFC;
+  --cik-text-2: #94A3B8;
+  --cik-text-3: #64748B;
+  --cik-line: rgb(255 255 255 / 0.12);
   --cik-cta: var(--story-accent);
   --cik-on-cta: #FFFFFF;
-  --cik-pink: color-mix(in srgb, var(--story-accent) 24%, transparent);
-  --cik-mint: #143D33;
-  --cik-mint-text: #C3F7E4;
-  --cik-rose: #411824;
-  --cik-rose-text: #FFB8C8;
-  --cik-butter: #3D3115;
-  --cik-butter-text: #FFE8A3;
+  --cik-pink: color-mix(in srgb, var(--story-accent) 22%, transparent);
+  --cik-mint: #064E3B;
+  --cik-mint-text: #A7F3D0;
+  --cik-rose: #450A0A;
+  --cik-rose-text: #FECACA;
+  --cik-butter: #451A03;
+  --cik-butter-text: #FDE68A;
   background-color: var(--cik-bg);
   color: var(--cik-text);
 }
 
 .story-player-shell[data-story-mode='light'] {
-  --cik-bg: #FFF9FB;
+  --cik-bg: #F8FAFC;
   --cik-bg-elevated: #FFFFFF;
   --cik-surface: #FFFFFF;
-  --cik-surface-2: #F9EFF4;
-  --cik-text: #271522;
-  --cik-text-2: #5A3B4E;
-  --cik-text-3: #7D5D70;
-  --cik-line: rgb(63 29 48 / 0.14);
+  --cik-surface-2: #F1F5F9;
+  --cik-text: #0F172A;
+  --cik-text-2: #475569;
+  --cik-text-3: #64748B;
+  --cik-line: #E2E8F0;
   --cik-cta: var(--story-accent);
   --cik-on-cta: #FFFFFF;
-  --cik-pink: color-mix(in srgb, var(--story-accent) 14%, transparent);
-  --cik-mint: #DFF6EE;
-  --cik-mint-text: #0F5132;
-  --cik-rose: #FFE1E6;
-  --cik-rose-text: #8A1C33;
-  --cik-butter: #FFE8A3;
-  --cik-butter-text: #5C4300;
+  --cik-pink: color-mix(in srgb, var(--story-accent) 12%, transparent);
+  --cik-mint: #D1FAE5;
+  --cik-mint-text: #065F46;
+  --cik-rose: #FEE2E2;
+  --cik-rose-text: #991B1B;
+  --cik-butter: #FEF3C7;
+  --cik-butter-text: #92400E;
   background-color: var(--cik-bg);
   color: var(--cik-text);
 }
@@ -688,16 +655,16 @@ html.dark .scrolly-glass-pill {
 .story-stage-scrim {
   background: linear-gradient(
     to bottom,
-    rgb(12 10 18 / calc(var(--story-overlay, 0.58) * 0.22)) 0%,
+    rgb(9 13 22 / calc(var(--story-overlay, 0.58) * 0.22)) 0%,
     transparent 24%,
     transparent 48%,
-    rgb(12 10 18 / calc(var(--story-overlay, 0.58) * 0.64)) 72%,
-    rgb(12 10 18 / calc(min(0.92, var(--story-overlay, 0.58) + 0.14))) 100%
+    rgb(9 13 22 / calc(var(--story-overlay, 0.58) * 0.64)) 72%,
+    rgb(9 13 22 / calc(min(0.92, var(--story-overlay, 0.58) + 0.14))) 100%
   );
 }
 
 .story-surface-glass {
-  background: color-mix(in srgb, var(--cik-bg-elevated) 78%, transparent);
+  background: color-mix(in srgb, var(--cik-bg-elevated) 84%, transparent);
   border: 1px solid var(--cik-line);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
@@ -711,7 +678,7 @@ html.dark .scrolly-glass-pill {
 }
 
 .story-surface-editorial {
-  background: color-mix(in srgb, var(--cik-bg) 88%, transparent);
+  background: color-mix(in srgb, var(--cik-bg) 92%, transparent);
   border-top: 3px solid var(--story-accent, var(--cik-cta));
   border-left: 1px solid var(--cik-line);
   border-right: 1px solid var(--cik-line);
@@ -735,6 +702,6 @@ html.dark .scrolly-glass-pill {
 
 .story-hero-glow {
   background:
-    radial-gradient(circle at 22% 18%, color-mix(in srgb, var(--story-accent, #C44569) 24%, transparent), transparent 60%),
-    radial-gradient(circle at 82% 76%, color-mix(in srgb, var(--story-accent, #C44569) 14%, transparent), transparent 56%);
+    radial-gradient(circle at 22% 18%, color-mix(in srgb, var(--story-accent, #4F46E5) 20%, transparent), transparent 60%),
+    radial-gradient(circle at 82% 76%, color-mix(in srgb, var(--story-accent, #4F46E5) 12%, transparent), transparent 56%);
 }

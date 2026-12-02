@@ -50,25 +50,20 @@ export default function StickerAlbum({ lang, seenIds, allFacts, onBackToFeed }: 
   }
 
   return (
-    <div data-testid="profile-album" className="grid grid-cols-2 gap-3">
-      {facts.map((fact, index) => {
+    <div data-testid="profile-album" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {facts.map((fact) => {
         const meta = getCategoryMeta(fact.category);
-        const tilt = index % 2 === 0 ? -2 : 2;
         const fresh = freshIds.has(fact.id);
         return (
           <motion.article
             key={fact.id}
-            initial={fresh && !reduced ? { scale: 1.25, rotate: -6 } : false}
-            animate={
-              fresh && !reduced
-                ? { scale: [1.25, 0.92, 1], rotate: [-6, -2, tilt] }
-                : { scale: 1, rotate: tilt }
-            }
+            initial={fresh && !reduced ? { scale: 1.06, opacity: 0.7 } : false}
+            animate={{ scale: 1, opacity: 1 }}
             transition={reduced ? motionTiming.reducedFade : motionSpring.stickerSlap}
-            className="rounded-sticker border-4 border-cik-sticker-rim bg-cik-pink p-3 text-cik-text shadow-sticker"
+            className="rounded-2xl border border-cik-line bg-cik-surface p-4 text-cik-text shadow-sm transition-colors hover:border-indigo-300 dark:hover:border-indigo-500/40"
           >
-            <img src={meta.iconPath} alt="" width={40} height={40} className="h-10 w-10 object-contain" />
-            <p className="cik-footnote mt-2 line-clamp-2 text-cik-text">{fact[lang].title}</p>
+            <img src={meta.iconPath} alt="" width={36} height={36} className="h-9 w-9 object-contain" />
+            <p className="cik-footnote mt-2.5 line-clamp-2 font-semibold text-cik-text">{fact[lang].title}</p>
           </motion.article>
         );
       })}

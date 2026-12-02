@@ -91,12 +91,12 @@ for (const [name, tokens] of Object.entries(themes)) {
   }
 }
 
-test('light page background is the Çıkartma default', () => {
-  assert.equal(themes.light.bg, '#FFF4F7');
+test('light page background is the Editorial Science default', () => {
+  assert.equal(themes.light.bg, '#F8FAFC');
 });
 
-test('dark page background is the opt-in Çıkartma color', () => {
-  assert.equal(themes.dark.bg, '#1E1422');
+test('dark page background is the opt-in Midnight Slate color', () => {
+  assert.equal(themes.dark.bg, '#090D16');
 });
 
 test('z-index scale matches the spec', () => {

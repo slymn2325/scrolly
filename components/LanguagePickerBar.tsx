@@ -30,6 +30,7 @@ const LEGACY_LANG_STORAGE_KEY = 'scrolly_lang';
 const NATIVE_LANG_STORAGE_KEY = 'scrolly_native_lang';
 const TARGET_LANG_STORAGE_KEY = 'scrolly_target_lang';
 const CEFR_STORAGE_KEY = 'scrolly_cefr_level';
+const EXAM_TAG_STORAGE_KEY = 'scrolly_exam_tag';
 
 const CEFR_LEVELS: readonly CefrLevelFilter[] = ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
@@ -66,20 +67,20 @@ interface PickerCopy {
 const PICKER_COPY: Record<EnabledLanguageCode, PickerCopy> = {
   tr: {
     uiLangLabel: 'Arayüz Dili',
-    targetHeading: 'Hangi Dili Öğrenmek İstiyorsun?',
+    targetHeading: 'Öğrenmek İstediğin Dil (Language Lab)',
     targetSub: 'Site dilinden bağımsız öğrenme hedefi seç',
     cefrLabel: 'CEFR Seviyesi',
     allLevels: 'Tümü',
-    examPrefix: 'Hedef / Sınav',
+    examPrefix: 'Sınav Etiketi Filtresi',
     independentHint: 'Arayüz ve hedef dil birbirinden bağımsızdır',
   },
   en: {
     uiLangLabel: 'Interface Language',
-    targetHeading: 'Which Language Do You Want to Learn?',
+    targetHeading: 'Target Language (Language Lab)',
     targetSub: 'Pick any target language independently from site UI',
     cefrLabel: 'CEFR Level',
     allLevels: 'All',
-    examPrefix: 'Goal / Exam',
+    examPrefix: 'Exam Tag Filter',
     independentHint: 'UI language and target language are independent',
   },
   es: {
@@ -88,7 +89,7 @@ const PICKER_COPY: Record<EnabledLanguageCode, PickerCopy> = {
     targetSub: 'Elige tu idioma objetivo independientemente de la interfaz',
     cefrLabel: 'Nivel MCER',
     allLevels: 'Todos',
-    examPrefix: 'Meta / Examen',
+    examPrefix: 'Filtro de Examen',
     independentHint: 'El idioma de interfaz y el objetivo son independientes',
   },
   de: {
@@ -97,7 +98,7 @@ const PICKER_COPY: Record<EnabledLanguageCode, PickerCopy> = {
     targetSub: 'Wähle deine Lernsprache unabhängig von der App-Sprache',
     cefrLabel: 'GER-Niveau',
     allLevels: 'Alle',
-    examPrefix: 'Ziel / Prüfung',
+    examPrefix: 'Prüfungsfilter',
     independentHint: 'App-Sprache und Lernsprache sind unabhängig',
   },
   fr: {
@@ -106,7 +107,7 @@ const PICKER_COPY: Record<EnabledLanguageCode, PickerCopy> = {
     targetSub: "Choisis ta langue cible indépendamment de l'interface",
     cefrLabel: 'Niveau CECRL',
     allLevels: 'Tous',
-    examPrefix: 'Objectif / Examen',
+    examPrefix: 'Filtre Examen',
     independentHint: "La langue de l'app et la langue cible sont indépendantes",
   },
   it: {
@@ -115,7 +116,7 @@ const PICKER_COPY: Record<EnabledLanguageCode, PickerCopy> = {
     targetSub: "Scegli la lingua da studiare indipendentemente dall'interfaccia",
     cefrLabel: 'Livello QCER',
     allLevels: 'Tutti',
-    examPrefix: 'Obiettivo / Esame',
+    examPrefix: 'Filtro Esame',
     independentHint: 'Lingua UI e lingua di studio sono indipendenti',
   },
   pt: {
@@ -124,7 +125,7 @@ const PICKER_COPY: Record<EnabledLanguageCode, PickerCopy> = {
     targetSub: 'Escolha seu idioma-alvo independentemente da interface',
     cefrLabel: 'Nível CEFR',
     allLevels: 'Todos',
-    examPrefix: 'Meta / Exame',
+    examPrefix: 'Filtro de Exame',
     independentHint: 'Idioma da interface e idioma-alvo são independentes',
   },
   ja: {
@@ -133,7 +134,7 @@ const PICKER_COPY: Record<EnabledLanguageCode, PickerCopy> = {
     targetSub: '表示言語とは別に学習言語を自由に選べます',
     cefrLabel: 'CEFRレベル',
     allLevels: 'すべて',
-    examPrefix: '目標・試験',
+    examPrefix: '試験タグ',
     independentHint: '表示言語と学習言語は独立しています',
   },
   ko: {
@@ -142,7 +143,7 @@ const PICKER_COPY: Record<EnabledLanguageCode, PickerCopy> = {
     targetSub: '앱 언어와 별개로 학습할 언어를 선택하세요',
     cefrLabel: 'CEFR 레벨',
     allLevels: '전체',
-    examPrefix: '목표 / 시험',
+    examPrefix: '시험 태그',
     independentHint: 'UI 언어와 학습 언어는 독립적입니다',
   },
   ar: {
@@ -151,7 +152,7 @@ const PICKER_COPY: Record<EnabledLanguageCode, PickerCopy> = {
     targetSub: 'اختر لغة التعلّم بشكل مستقل عن لغة الواجهة',
     cefrLabel: 'مستوى CEFR',
     allLevels: 'الكل',
-    examPrefix: 'الهدف / الاختبار',
+    examPrefix: 'تصفية الاختبار',
     independentHint: 'لغة الواجهة ولغة التعلّم مستقلتان',
   },
   ru: {
@@ -160,7 +161,7 @@ const PICKER_COPY: Record<EnabledLanguageCode, PickerCopy> = {
     targetSub: 'Выберите изучаемый язык независимо от интерфейса',
     cefrLabel: 'Уровень CEFR',
     allLevels: 'Все',
-    examPrefix: 'Цель / Экзамен',
+    examPrefix: 'Фильтр экзаменов',
     independentHint: 'Язык интерфейса и изучаемый язык независимы',
   },
   zh: {
@@ -169,7 +170,7 @@ const PICKER_COPY: Record<EnabledLanguageCode, PickerCopy> = {
     targetSub: '可独立于界面语言自由选择目标语言',
     cefrLabel: 'CEFR 等级',
     allLevels: '全部',
-    examPrefix: '目标 / 考试',
+    examPrefix: '考试标签筛选',
     independentHint: '界面语言与学习语言相互独立',
   },
 };
@@ -320,6 +321,17 @@ export default function LanguagePickerBar({
     const cefrLevel = propCefrLevel ? normalizeCefrFilter(propCefrLevel) : stored.cefrLevel;
     return { uiLang, nativeLang, targetLang, cefrLevel };
   });
+  const [selectedExamTag, setSelectedExamTag] = useState<string>('ALL');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const saved = window.localStorage.getItem(EXAM_TAG_STORAGE_KEY);
+      if (saved) setSelectedExamTag(saved);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
 
   useEffect(() => {
     setSelection((prev) => {
@@ -369,7 +381,7 @@ export default function LanguagePickerBar({
   const uiMeta = getLanguageMeta(selection.uiLang);
   const targetMeta = getLanguageMeta(selection.targetLang);
   const activeExamTags = useMemo(
-    () => getSmartExamTagsForLang(selection.targetLang).slice(0, 3),
+    () => getSmartExamTagsForLang(selection.targetLang).slice(0, 6),
     [selection.targetLang]
   );
 
@@ -401,6 +413,12 @@ export default function LanguagePickerBar({
   };
 
   const handleSelectTargetLang = (code: EnabledLanguageCode) => {
+    setSelectedExamTag('ALL');
+    try {
+      window.localStorage.setItem(EXAM_TAG_STORAGE_KEY, 'ALL');
+    } catch {
+      // Ignore
+    }
     const next: LanguagePairSelection = {
       ...selection,
       targetLang: code,
@@ -416,6 +434,26 @@ export default function LanguagePickerBar({
     commitSelection(next, 'cefr');
   };
 
+  const handleSelectExamTag = (tag: string) => {
+    setSelectedExamTag(tag);
+    try {
+      window.localStorage.setItem(EXAM_TAG_STORAGE_KEY, tag);
+    } catch {
+      // Ignore
+    }
+    const normalized = tag.trim().toUpperCase();
+    if (
+      normalized === 'A1' ||
+      normalized === 'A2' ||
+      normalized === 'B1' ||
+      normalized === 'B2' ||
+      normalized === 'C1' ||
+      normalized === 'C2'
+    ) {
+      handleSelectCefr(normalized);
+    }
+  };
+
   const isCompact = variant === 'compact';
 
   return (
@@ -425,13 +463,11 @@ export default function LanguagePickerBar({
       data-target-lang={selection.targetLang}
       data-cefr={selection.cefrLevel}
       dir={uiMeta?.dir ?? 'ltr'}
-      className={`rounded-cik-lg border border-cik-line bg-cik-bg-elevated/95 text-cik-text shadow-e3 backdrop-blur-md ${
-        isCompact ? 'p-3' : 'p-4'
-      } ${className}`.trim()}
+      className={`space-y-5 text-cik-text ${className}`.trim()}
     >
       {/* Active pair summary + independent hint */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface-2 px-3 py-1 text-xs font-extrabold text-cik-text">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5">
+        <div className="inline-flex items-center gap-2 text-xs font-bold text-cik-text">
           <span>{getFlagEmojiForLang(selection.nativeLang)}</span>
           <span className="uppercase">{selection.nativeLang}</span>
           <span aria-hidden="true" className="text-cik-cta">
@@ -439,26 +475,33 @@ export default function LanguagePickerBar({
           </span>
           <span>{getFlagEmojiForLang(selection.targetLang)}</span>
           <span className="uppercase">{selection.targetLang}</span>
-          <span className="text-cik-text-2">· {selection.cefrLevel}</span>
+          <span className="rounded-md bg-cik-cta/10 px-1.5 py-0.5 text-[11px] font-bold text-cik-cta">
+            {selection.cefrLevel === 'ALL' ? copy.allLevels : selection.cefrLevel}
+          </span>
+          {selectedExamTag !== 'ALL' ? (
+            <span className="rounded-md bg-cik-butter px-1.5 py-0.5 text-[11px] font-bold text-cik-butter-text">
+              {selectedExamTag}
+            </span>
+          ) : null}
         </div>
-        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cik-text-2">
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-cik-text-2">
           <Sparkles className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
           <span>{copy.independentHint}</span>
         </span>
       </div>
 
-      {/* 1. Independent UI Language Switcher (All 12 enabled languages) */}
-      <div className="mb-3.5">
-        <div className="mb-1.5 flex items-center gap-1.5">
-          <Globe className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
-          <span className="text-xs font-extrabold uppercase tracking-wider text-cik-text-2">
+      {/* 1. Independent UI Language Switcher (12 languages in clean 4-col grid) */}
+      <div>
+        <div className="mb-2 flex items-center gap-1.5">
+          <Globe className="h-4 w-4 shrink-0 text-cik-cta" aria-hidden="true" />
+          <span className="text-xs font-bold uppercase tracking-wider text-cik-text-2">
             {copy.uiLangLabel}
           </span>
         </div>
         <div
           role="group"
           aria-label={copy.uiLangLabel}
-          className="no-scrollbar flex flex-wrap gap-1.5"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-4"
         >
           {ENABLED_LANGUAGES.map((langMeta) => {
             const code = langMeta.code as EnabledLanguageCode;
@@ -473,36 +516,36 @@ export default function LanguagePickerBar({
                   event.stopPropagation();
                   handleSelectUiLang(code);
                 }}
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-pill border px-2.5 py-1 text-xs font-bold transition ${
+                className={`inline-flex min-h-10 items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                   active
-                    ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-e1'
-                    : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-pink'
+                    ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-sm'
+                    : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
                 }`}
               >
-                <span aria-hidden="true">{getFlagEmojiForLang(code)}</span>
-                <span>{langMeta.nativeName}</span>
-                {active ? <Check className="h-3 w-3 shrink-0" aria-hidden="true" /> : null}
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span aria-hidden="true">{getFlagEmojiForLang(code)}</span>
+                  <span className="truncate">{langMeta.nativeName}</span>
+                </span>
+                {active ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* 2. Target Language Selector ("Hangi Dili Öğrenmek İstiyorsun?") */}
-      <div className="mb-3.5">
-        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+      {/* 2. Target Language Selector (Language Lab) */}
+      <div>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-extrabold text-cik-text">{copy.targetHeading}</h3>
+            <h3 className="text-sm font-bold text-cik-text">{copy.targetHeading}</h3>
             {!isCompact ? (
               <p className="text-xs text-cik-text-2">{copy.targetSub}</p>
             ) : null}
           </div>
           {targetMeta ? (
-            <div className="inline-flex items-center gap-1.5 rounded-pill bg-cik-butter px-2.5 py-0.5 text-[11px] font-bold text-cik-butter-text">
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-cik-butter px-2.5 py-1 text-[11px] font-bold text-cik-butter-text dark:border-amber-800">
               <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                {copy.examPrefix}: {activeExamTags.join(' · ')}
-              </span>
+              <span>{activeExamTags.slice(0, 3).join(' · ')}</span>
             </div>
           ) : null}
         </div>
@@ -510,9 +553,7 @@ export default function LanguagePickerBar({
         <div
           role="group"
           aria-label={copy.targetHeading}
-          className={`grid gap-1.5 ${
-            isCompact ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'
-          }`}
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4"
         >
           {ENABLED_LANGUAGES.map((langMeta) => {
             const code = langMeta.code as EnabledLanguageCode;
@@ -528,10 +569,10 @@ export default function LanguagePickerBar({
                   event.stopPropagation();
                   handleSelectTargetLang(code);
                 }}
-                className={`flex min-h-11 items-center justify-between gap-2 rounded-cik-md border px-2.5 py-1.5 text-left transition ${
+                className={`flex min-h-12 items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors ${
                   active
-                    ? 'border-cik-cta bg-cik-pink text-cik-text ring-2 ring-cik-focus'
-                    : 'border-cik-line bg-cik-surface-2 text-cik-text hover:bg-cik-pink/50'
+                    ? 'border-cik-cta bg-indigo-50 text-cik-text ring-1 ring-cik-cta dark:bg-indigo-500/15'
+                    : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
                 }`}
               >
                 <div className="min-w-0 flex-1">
@@ -539,9 +580,9 @@ export default function LanguagePickerBar({
                     <span className="text-base leading-none" aria-hidden="true">
                       {getFlagEmojiForLang(code)}
                     </span>
-                    <span className="truncate text-xs font-extrabold">{langMeta.nativeName}</span>
+                    <span className="truncate text-xs font-bold">{langMeta.nativeName}</span>
                   </div>
-                  <div className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-cik-text-2">
+                  <div className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-cik-text-2">
                     <span className="truncate">{langMeta.region}</span>
                     {examHint ? (
                       <>
@@ -560,34 +601,82 @@ export default function LanguagePickerBar({
         </div>
       </div>
 
-      {/* 3. CEFR Level Selector (A1-C2) */}
-      <div>
-        <span className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-cik-text-2">
-          {copy.cefrLabel}
-        </span>
-        <div role="group" aria-label={copy.cefrLabel} className="flex flex-wrap gap-1.5">
-          {CEFR_LEVELS.map((lvl) => {
-            const active = selection.cefrLevel === lvl;
-            return (
-              <button
-                key={`cefr-${lvl}`}
-                type="button"
-                aria-pressed={active}
-                data-testid={`picker-cefr-${lvl}`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  handleSelectCefr(lvl);
-                }}
-                className={`min-h-9 rounded-pill border px-3 py-1 text-xs font-extrabold transition ${
-                  active
-                    ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-e1'
-                    : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-pink'
-                }`}
-              >
-                {lvl === 'ALL' ? copy.allLevels : lvl}
-              </button>
-            );
-          })}
+      {/* 3. CEFR Level Selector + Exam Tag Filter */}
+      <div className="grid grid-cols-1 gap-4 border-t border-cik-line pt-4 sm:grid-cols-2">
+        <div>
+          <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-cik-text-2">
+            {copy.cefrLabel}
+          </span>
+          <div role="group" aria-label={copy.cefrLabel} className="flex flex-wrap gap-1.5">
+            {CEFR_LEVELS.map((lvl) => {
+              const active = selection.cefrLevel === lvl;
+              return (
+                <button
+                  key={`cefr-${lvl}`}
+                  type="button"
+                  aria-pressed={active}
+                  data-testid={`picker-cefr-${lvl}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    handleSelectCefr(lvl);
+                  }}
+                  className={`min-h-9 rounded-xl border px-3 py-1 text-xs font-bold transition-colors ${
+                    active
+                      ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-sm'
+                      : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
+                  }`}
+                >
+                  {lvl === 'ALL' ? copy.allLevels : lvl}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-cik-text-2">
+            {copy.examPrefix}
+          </span>
+          <div role="group" aria-label={copy.examPrefix} className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              aria-pressed={selectedExamTag === 'ALL'}
+              data-testid="picker-exam-ALL"
+              onClick={(event) => {
+                event.stopPropagation();
+                handleSelectExamTag('ALL');
+              }}
+              className={`min-h-9 rounded-xl border px-2.5 py-1 text-xs font-bold transition-colors ${
+                selectedExamTag === 'ALL'
+                  ? 'border-cik-cta bg-cik-cta/10 text-cik-cta'
+                  : 'border-cik-line bg-cik-surface text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-text'
+              }`}
+            >
+              {copy.allLevels}
+            </button>
+            {activeExamTags.map((tag) => {
+              const active = selectedExamTag === tag;
+              return (
+                <button
+                  key={`exam-${tag}`}
+                  type="button"
+                  aria-pressed={active}
+                  data-testid={`picker-exam-${tag}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    handleSelectExamTag(tag);
+                  }}
+                  className={`min-h-9 rounded-xl border px-2.5 py-1 text-xs font-bold transition-colors ${
+                    active
+                      ? 'border-cik-cta bg-cik-cta/10 text-cik-cta'
+                      : 'border-cik-line bg-cik-surface text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-text'
+                  }`}
+                >
+                  {tag}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>

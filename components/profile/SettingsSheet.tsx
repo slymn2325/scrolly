@@ -51,14 +51,14 @@ function Segment({
   onClick: () => void;
 }) {
   const look = selected
-    ? 'bg-cik-berry text-cik-on-berry shadow-sticker'
-    : 'bg-cik-surface-2 text-cik-text-2';
+    ? 'border border-cik-cta bg-cik-cta text-cik-on-cta shadow-sm'
+    : 'border border-cik-line bg-cik-surface-2 text-cik-text-2 hover:text-cik-text';
   return (
     <button
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`cik-footnote inline-flex h-11 min-w-11 flex-1 items-center justify-center rounded-pill px-3 ${look}`}
+      className={`cik-footnote inline-flex h-10 min-w-11 flex-1 items-center justify-center rounded-xl px-3 font-semibold transition-colors ${look}`}
     >
       {label}
     </button>
@@ -170,7 +170,7 @@ export default function SettingsSheet({
               {t.drawerResetConfirm}
             </p>
           ) : null}
-          <section className="overflow-hidden rounded-cik-lg bg-cik-surface shadow-e1">
+          <section className="overflow-hidden rounded-2xl border border-cik-line bg-cik-surface shadow-sm">
             <div className="flex flex-col gap-2 px-4 py-3">
               <p className="cik-headline text-cik-text">{copy.appearance}</p>
               <div className="flex gap-2">
@@ -188,7 +188,7 @@ export default function SettingsSheet({
             </div>
           </section>
 
-          <section className="overflow-hidden rounded-cik-lg bg-cik-surface shadow-e1">
+          <section className="overflow-hidden rounded-2xl border border-cik-line bg-cik-surface shadow-sm">
             <SwitchRow label={copy.sound} on={memory.soundEnabled} onClick={onToggleSound} />
             <div className="border-t border-cik-line">
               <SwitchRow label={copy.haptics} on={hapticsOn} onClick={onToggleHaptics} />
@@ -210,7 +210,7 @@ export default function SettingsSheet({
             </div>
           </section>
 
-          <section className="overflow-hidden rounded-cik-lg bg-cik-surface px-4 py-3 shadow-e1">
+          <section className="overflow-hidden rounded-2xl border border-cik-line bg-cik-surface px-4 py-3 shadow-sm">
             <p className="cik-headline text-cik-text">{copy.cookies}</p>
             <p className="cik-footnote mt-1 text-cik-text-2">
               {cookieChoice === 'granted' ? copy.cookiesOn : cookieChoice === 'denied' ? copy.cookiesOff : t.cookieText}
@@ -221,7 +221,7 @@ export default function SettingsSheet({
             </div>
           </section>
 
-          <section className="overflow-hidden rounded-cik-lg bg-cik-surface shadow-e1">
+          <section className="overflow-hidden rounded-2xl border border-cik-line bg-cik-surface shadow-sm">
             <div className="px-4 py-3">
               <p className="cik-headline text-cik-text">{copy.account}</p>
               {authEmail ? (
@@ -272,18 +272,18 @@ export default function SettingsSheet({
             </div>
           </section>
 
-          <section className="overflow-hidden rounded-cik-lg bg-cik-surface shadow-e1">
+          <section className="overflow-hidden rounded-2xl border border-cik-line bg-cik-surface shadow-sm">
             <button
               type="button"
               data-testid="settings-reset-memory-trigger"
               onClick={() => setConfirmReset(true)}
-              className="cik-headline flex min-h-[52px] w-full items-center px-4 text-left text-cik-rose-text"
+              className="cik-headline flex min-h-[52px] w-full items-center px-4 text-left text-cik-rose-text hover:bg-cik-surface-2"
             >
               {t.drawerReset}
             </button>
           </section>
 
-          <section className="overflow-hidden rounded-cik-lg bg-cik-surface shadow-e1">
+          <section className="overflow-hidden rounded-2xl border border-cik-line bg-cik-surface shadow-sm">
             <p className="cik-footnote px-4 pt-3 text-cik-text-2">{copy.legal}</p>
             <div className="flex flex-col">
               <Link

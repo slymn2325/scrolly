@@ -174,10 +174,8 @@ export default function DesktopFeedSideRail({
       data-mode={mode}
       className={
         mode === 'insight'
-          ? 'my-0 mt-0 mb-0 flex h-full min-h-0 w-full shrink-0 flex-col self-stretch lg:h-[min(86vh,760px)] lg:max-h-[min(86vh,760px)]'
-          : mode === 'actions'
-            ? 'hidden shrink-0 flex-col items-center justify-center self-center gap-3 lg:flex'
-            : 'hidden shrink-0 flex-col items-center justify-center self-center gap-3 lg:flex'
+          ? 'flex h-full min-h-0 w-full shrink-0 flex-col self-stretch'
+          : 'hidden shrink-0 flex-col items-center justify-center self-center gap-3 lg:flex'
       }
     >
       {showActions && (
@@ -270,16 +268,16 @@ export default function DesktopFeedSideRail({
           data-testid="desktop-info-shortcut-panel"
           data-theme={darkMode ? 'dark' : 'light'}
           data-scroll-contain="true"
-          className={`my-0 mt-0 mb-0 flex h-full w-full max-w-[320px] shrink-0 flex-col gap-4 overflow-y-auto rounded-[28px] bg-cik-surface p-5 text-cik-text shadow-e1 lg:h-[min(86vh,760px)] lg:max-h-[min(86vh,760px)] lg:rounded-[28px] ${
+          className={`flex h-full w-full shrink-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-5 text-cik-text shadow-sm ${
             mode === 'cluster' ? 'hidden xl:flex' : 'flex'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="cik-footnote inline-flex items-center rounded-pill bg-cik-berry px-3 py-1 text-cik-text">
+            <span className="cik-footnote inline-flex items-center rounded-xl bg-indigo-50 px-3 py-1 font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
               {slideSummary.badge}
             </span>
-            <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 rounded-pill bg-cik-butter px-3 py-1 text-cik-butter-text">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 rounded-xl bg-cik-butter px-2.5 py-1 text-cik-butter-text">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{slideSummary.xpLabel}</span>
             </span>
           </div>

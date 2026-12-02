@@ -21,7 +21,7 @@ export default function IconButton({ label, children, className = '', disabled, 
       disabled={disabled}
       whileTap={reduced || disabled ? undefined : { scale: 0.96 }}
       transition={pressTransition(reduced)}
-      className={`inline-flex h-11 w-11 items-center justify-center rounded-pill bg-cik-surface text-cik-text shadow-e1 ${className}`}
+      className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text shadow-sm transition-colors hover:bg-cik-surface-2 ${className}`}
       {...rest}
     >
       {children}

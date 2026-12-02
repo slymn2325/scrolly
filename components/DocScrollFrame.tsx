@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
-const DOCUMENT_SCROLL_ROUTES = new Set(['/contact', '/about', '/privacy', '/terms', '/create', '/studio']);
+const DOCUMENT_SCROLL_ROUTES = new Set(['/contact', '/about', '/privacy', '/terms', '/create', '/studio', '/daily']);
 
 export default function DocScrollFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '/';
@@ -25,11 +25,7 @@ export default function DocScrollFrame({ children }: { children: React.ReactNode
   return (
     <div
       data-doc-scroll={documentScroll ? 'true' : 'false'}
-      className={
-        documentScroll
-          ? 'h-auto min-h-[100dvh] overflow-y-auto'
-          : 'h-[100dvh] min-h-0 overflow-hidden'
-      }
+      className="min-h-[100dvh] w-full"
     >
       {children}
     </div>

@@ -12,6 +12,7 @@ import {
   Copy,
   Crown,
   Film,
+  Flame,
   LogIn,
   MessageCircle,
   Play,
@@ -20,6 +21,7 @@ import {
   ShieldAlert,
   Sparkles,
   Swords,
+  Trophy,
   UserMinus,
   Users,
   X,
@@ -91,6 +93,9 @@ interface DuelModalProps {
   lang: Language;
   defaultNickname?: string;
   playerId?: string;
+  userXp?: number;
+  weeklyXp?: number;
+  streakDays?: number;
   seedFact: FactCard;
   allFacts: FactCard[];
   incomingDuel?: DuelPayload | null;
@@ -249,6 +254,9 @@ export default function DuelModal({
   lang,
   defaultNickname,
   playerId: propPlayerId,
+  userXp = 0,
+  weeklyXp = 0,
+  streakDays = 0,
   seedFact,
   allFacts,
   incomingDuel = null,
@@ -1133,12 +1141,12 @@ export default function DuelModal({
 
   const reduced = useReducedMotion() === true;
   const shellClass = isPage
-    ? 'relative z-20 flex h-full min-h-0 w-full flex-1 flex-col bg-cik-bg text-cik-text'
-    : 'absolute inset-0 z-modal flex h-full w-full items-center justify-center bg-cik-text/30 p-4';
+    ? 'relative z-20 w-full flex-1 bg-cik-bg text-cik-text'
+    : 'fixed inset-0 z-modal flex h-full w-full items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm';
 
   const panelClass = isPage
-    ? 'relative flex h-full w-full flex-col overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+1rem)] md:px-6 lg:px-8 lg:pb-8 lg:pt-8'
-    : 'relative max-h-[84dvh] w-full max-w-xl overflow-y-auto rounded-sheet bg-cik-bg-elevated p-5 pb-[calc(env(safe-area-inset-bottom)+6rem)] text-cik-text shadow-e3';
+    ? 'relative mx-auto w-full max-w-5xl space-y-6 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-24 sm:px-6 lg:px-10 lg:py-8 lg:pb-12'
+    : 'relative max-h-[86dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated p-6 pb-8 text-cik-text shadow-2xl';
 
   if (!open) return null;
 
@@ -1170,10 +1178,10 @@ export default function DuelModal({
               </motion.button>
             )}
 
-            {/* Gamified Scrolla Header */}
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/20 via-fuchsia-500/20 to-amber-500/25 p-1.5 shadow-sm ring-1 ring-amber-400/35">
+            {/* Editorial Scrolla Header */}
+            <div className="flex items-center justify-between gap-3 border-b border-cik-line pb-5">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 p-1.5 shadow-sm ring-1 ring-indigo-200 dark:bg-indigo-500/15 dark:ring-indigo-500/30">
                   <img
                     src={STATE_ILLUSTRATION_PATHS.duelArena}
                     alt=""
@@ -1187,14 +1195,14 @@ export default function DuelModal({
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h2 className="font-display text-xl font-black tracking-tight text-cik-text">
+                    <h2 className="font-display text-2xl font-bold tracking-tight text-cik-text">
                       {t.duelTitle}
                     </h2>
-                    <span className="cik-caption-2 rounded-pill bg-cik-cta px-2 py-1 text-cik-on-cta">
+                    <span className="cik-caption-2 rounded-xl bg-cik-cta px-2.5 py-0.5 text-cik-on-cta">
                       {lang === 'tr' ? 'Canlı' : 'Live'}
                     </span>
                   </div>
-                  <p className="text-xs font-semibold text-cik-text-2">
+                  <p className="mt-0.5 text-sm text-cik-text-2">
                     {t.duelSubtitle}
                   </p>
                 </div>
@@ -1204,7 +1212,7 @@ export default function DuelModal({
             {errorMsg && (
               <div
                 data-testid="duel-error-banner"
-                className="mt-3 flex items-center gap-2 rounded-2xl border border-cik-line bg-cik-rose px-3 py-2 text-xs font-bold text-cik-rose-text"
+                className="flex items-center gap-2 rounded-2xl border border-cik-line bg-cik-rose px-4 py-2.5 text-xs font-bold text-cik-rose-text"
               >
                 <ShieldAlert className="h-4 w-4 shrink-0" />
                 <span>{errorMsg}</span>
@@ -1212,9 +1220,9 @@ export default function DuelModal({
             )}
 
             {phase === 'setup' && (
-              <div className="mt-4 flex flex-col gap-4">
-                <section className="space-y-4 rounded-cik-lg bg-cik-surface p-5 shadow-e1">
-                <h3 className="cik-title-3 text-cik-text">{t.duelCreateTitle}</h3>
+              <div className={`grid grid-cols-1 items-start gap-6 ${isPage ? 'lg:grid-cols-12' : ''}`}>
+                <section className={`space-y-4 rounded-2xl border border-cik-line bg-cik-surface p-6 shadow-sm ${isPage ? 'lg:col-span-7' : ''}`}>
+                <h3 className="font-display text-lg font-bold text-cik-text">{t.duelCreateTitle}</h3>
 
                 {/* Room Mode Toggle: 1v1 Duel vs Scrolla Arena (3-40 Players) */}
                 <div>
@@ -1407,7 +1415,7 @@ export default function DuelModal({
                               className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cik-focus ${
                                 active
                                   ? 'bg-cik-cta text-cik-on-cta'
-                                  : 'text-cik-text hover:bg-cik-pink/50'
+                                  : 'text-cik-text hover:bg-cik-surface-2'
                               }`}
                             >
                               <span className="flex min-w-0 items-center gap-2.5">
@@ -1480,79 +1488,156 @@ export default function DuelModal({
                 </div>
                 </section>
 
-                {/* Join existing room by code or invite link */}
-                <section className="space-y-4 rounded-cik-lg bg-cik-surface p-5 shadow-e1">
-                  <p className="cik-title-3 text-cik-text">{t.duelJoinTitle}</p>
-                  <div className="flex flex-wrap items-stretch gap-2 sm:flex-nowrap">
-                    <input
-                      type="text"
-                      value={joinCodeInput}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (/[/:?=.\s]/.test(val)) {
-                          const extracted = extractInviteCode(val, 'duel');
-                          if (isShortRoomCode(extracted)) {
-                            setJoinCodeInput(extracted);
+                {/* Right Column: Join by 6-Digit Code + How It Works + Recent Stats */}
+                <div className={`space-y-5 ${isPage ? 'lg:col-span-5' : ''}`}>
+                  <section className="space-y-4 rounded-2xl border border-cik-line bg-cik-surface p-6 shadow-sm">
+                    <p className="font-display text-lg font-bold text-cik-text">{t.duelJoinTitle}</p>
+                    <p className="text-xs leading-relaxed text-cik-text-2">
+                      {lang === 'tr'
+                        ? 'Arkadaşının paylaştığı 6 haneli oda kodunu veya davet linkini yapıştırarak anında masaya otur.'
+                        : 'Paste the 6-character room code or invite link shared by your opponent to join right away.'}
+                    </p>
+                    <div className="flex flex-wrap items-stretch gap-2 sm:flex-nowrap">
+                      <input
+                        type="text"
+                        value={joinCodeInput}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (/[/:?=.\s]/.test(val)) {
+                            const extracted = extractInviteCode(val, 'duel');
+                            if (isShortRoomCode(extracted)) {
+                              setJoinCodeInput(extracted);
+                              return;
+                            }
+                            setJoinCodeInput(val.slice(0, 300));
                             return;
                           }
                           setJoinCodeInput(val.slice(0, 300));
-                          return;
-                        }
-                        setJoinCodeInput(val.slice(0, 300));
-                      }}
-                      onPaste={(e) => {
-                        const pasted = e.clipboardData?.getData('text');
-                        if (!pasted) return;
-                        const extracted = extractInviteCode(pasted, 'duel');
-                        e.preventDefault();
-                        setJoinCodeInput(
-                          isShortRoomCode(extracted) ? extracted : pasted.trim().slice(0, 300)
-                        );
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
+                        }}
+                        onPaste={(e) => {
+                          const pasted = e.clipboardData?.getData('text');
+                          if (!pasted) return;
+                          const extracted = extractInviteCode(pasted, 'duel');
                           e.preventDefault();
-                          if (busyAction !== 'join' && joinCodeInput.trim().length > 0) {
-                            void joinRoomByCode(joinCodeInput);
+                          setJoinCodeInput(
+                            isShortRoomCode(extracted) ? extracted : pasted.trim().slice(0, 300)
+                          );
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (busyAction !== 'join' && joinCodeInput.trim().length > 0) {
+                              void joinRoomByCode(joinCodeInput);
+                            }
                           }
+                        }}
+                        placeholder={
+                          lang === 'tr' ? 'Kod veya davet linki (ör. K8M2P9)' : 'Code or invite link (e.g. K8M2P9)'
                         }
-                      }}
-                      placeholder={
-                        lang === 'tr' ? 'Kod veya davet linki (ör. K8M2P9)' : 'Code or invite link (e.g. K8M2P9)'
-                      }
-                      maxLength={300}
-                      data-testid="duel-join-code-input"
-                      aria-label={t.duelJoinTitle}
-                      className="h-11 min-w-0 flex-1 basis-[12rem] rounded-2xl border border-cik-line bg-cik-bg-elevated px-4 font-mono text-sm font-semibold text-cik-text focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
-                    />
-                    <button
-                      type="button"
-                      disabled={busyAction === 'join' || !joinCodeInput.trim()}
-                      data-testid="duel-join-code-btn"
-                      onClick={() => {
-                        if (busyAction === 'join') return;
-                        void joinRoomByCode(joinCodeInput);
-                      }}
-                      className={`flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold disabled:opacity-60 sm:w-auto ${
-                        isShortRoomCode(extractInviteCode(joinCodeInput, 'duel') || joinCodeInput)
-                          ? 'bg-cik-cta text-cik-on-cta shadow-sticker'
-                          : 'border border-cik-line bg-cik-bg-elevated text-cik-text shadow-sm'
-                      }`}
-                    >
-                      <LogIn size={20} strokeWidth={2} aria-hidden="true" />
-                      <span>{lang === 'tr' ? 'Katıl' : 'Join'}</span>
-                    </button>
-                  </div>
-                </section>
+                        maxLength={300}
+                        data-testid="duel-join-code-input"
+                        aria-label={t.duelJoinTitle}
+                        className="h-11 min-w-0 flex-1 basis-[12rem] rounded-xl border border-cik-line bg-cik-bg-elevated px-4 font-mono text-sm font-semibold text-cik-text focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
+                      />
+                      <button
+                        type="button"
+                        disabled={busyAction === 'join' || !joinCodeInput.trim()}
+                        data-testid="duel-join-code-btn"
+                        onClick={() => {
+                          if (busyAction === 'join') return;
+                          void joinRoomByCode(joinCodeInput);
+                        }}
+                        className={`flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 sm:w-auto ${
+                          isShortRoomCode(extractInviteCode(joinCodeInput, 'duel') || joinCodeInput)
+                            ? 'bg-cik-cta text-cik-on-cta shadow-sm'
+                            : 'border border-cik-line bg-cik-bg-elevated text-cik-text shadow-sm'
+                        }`}
+                      >
+                        <LogIn size={18} strokeWidth={2} aria-hidden="true" />
+                        <span>{lang === 'tr' ? 'Katıl' : 'Join'}</span>
+                      </button>
+                    </div>
+                  </section>
+
+                  <section className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
+                    <p className="text-xs font-bold uppercase tracking-wide text-cik-cta">
+                      {lang === 'tr' ? 'Nasıl Çalışır?' : 'How It Works'}
+                    </p>
+                    <ol className="mt-3 space-y-2.5 text-xs leading-relaxed text-cik-text-2">
+                      <li className="flex items-start gap-2.5">
+                        <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                          1
+                        </span>
+                        <span>
+                          {lang === 'tr'
+                            ? '1v1 Düello veya 3–40 kişilik canlı Arena odasını konu ve soru sayısıyla kur.'
+                            : 'Create a 1v1 Duel or 3–40 player Arena room with your chosen topic and question count.'}
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                          2
+                        </span>
+                        <span>
+                          {lang === 'tr'
+                            ? '6 haneli kodu veya davet linkini paylaş; tüm oyuncular aynı soru paketini çözer.'
+                            : 'Share the 6-digit code or link so every player answers the exact same curated pack.'}
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                          3
+                        </span>
+                        <span>
+                          {lang === 'tr'
+                            ? 'Hız ve doğru yanıt puanları toplanır; maç sonunda canlı podyum ve 9:16 Story kartı oluşur.'
+                            : 'Speed and accuracy earn XP; a live podium and 9:16 Story card unlock at finish.'}
+                        </span>
+                      </li>
+                    </ol>
+                  </section>
+
+                  <section className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
+                    <p className="text-xs font-bold uppercase tracking-wide text-cik-text-2">
+                      {lang === 'tr' ? 'Arena Profilin' : 'Your Arena Stats'}
+                    </p>
+                    <div className="mt-3 grid grid-cols-3 gap-2.5">
+                      <div className="rounded-xl border border-cik-line bg-cik-surface-2 p-3 text-center">
+                        <Trophy size={15} className="mx-auto text-cik-cta" aria-hidden="true" />
+                        <p className="tabular-nums mt-1 text-sm font-extrabold text-cik-text">
+                          {userXp.toLocaleString()}
+                        </p>
+                        <p className="text-[11px] text-cik-text-2">{lang === 'tr' ? 'Toplam XP' : 'Total XP'}</p>
+                      </div>
+                      <div className="rounded-xl border border-cik-line bg-cik-surface-2 p-3 text-center">
+                        <Flame size={15} className="mx-auto text-amber-500" aria-hidden="true" />
+                        <p className="tabular-nums mt-1 text-sm font-extrabold text-cik-text">
+                          {streakDays}
+                        </p>
+                        <p className="text-[11px] text-cik-text-2">{lang === 'tr' ? 'Seri' : 'Streak'}</p>
+                      </div>
+                      <div className="rounded-xl border border-cik-line bg-cik-surface-2 p-3 text-center">
+                        <Swords size={15} className="mx-auto text-emerald-600" aria-hidden="true" />
+                        <p className="tabular-nums mt-1 text-sm font-extrabold text-cik-text">
+                          {weeklyXp.toLocaleString()}
+                        </p>
+                        <p className="text-[11px] text-cik-text-2">
+                          {lang === 'tr' ? 'Haftalık XP' : 'Weekly XP'}
+                        </p>
+                      </div>
+                    </div>
+                  </section>
+                </div>
               </div>
             )}
 
             {phase === 'lobby' && activeRoom && (
-              <div className="mt-3 space-y-3 pb-6">
+              <div className={`grid grid-cols-1 items-start gap-6 ${isPage ? 'lg:grid-cols-12' : ''}`}>
+                <div className={`space-y-4 ${isPage ? 'lg:col-span-7' : ''}`}>
                 {/* Room code badge */}
                 <div
                   data-testid="duel-lobby-meta"
-                  className="flex items-center justify-between gap-4 rounded-cik-lg bg-cik-surface p-3.5 shadow-e1"
+                  className="flex items-center justify-between gap-4 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm"
                 >
                   <div>
                     <p className="cik-footnote text-cik-text-2">
@@ -1645,7 +1730,7 @@ export default function DuelModal({
                           {!isFinished && currentFact ? (
                             <div className="space-y-3 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-e1">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="rounded-pill bg-cik-pink px-3 py-1 text-xs font-black text-cik-cta">
+                                <span className="rounded-xl bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
                                   {lang === 'tr'
                                     ? `Tur ${activeRound} / ${activeRoom.questionCount}`
                                     : `Round ${activeRound} / ${activeRoom.questionCount}`}
@@ -1699,7 +1784,7 @@ export default function DuelModal({
                                             : isPicked
                                               ? 'border-cik-rose-text bg-cik-rose text-cik-rose-text'
                                               : 'border-cik-line bg-cik-surface-2 text-cik-text-2 opacity-70'
-                                          : 'border-cik-line bg-cik-bg-elevated text-cik-text hover:bg-cik-pink/40'
+                                              : 'border-cik-line bg-cik-bg-elevated text-cik-text hover:bg-cik-surface-2'
                                       }`}
                                     >
                                       <span>{opt}</span>
@@ -1783,7 +1868,7 @@ export default function DuelModal({
                                       key={p.id}
                                       className={`flex flex-col items-center justify-center rounded-2xl border p-2.5 text-center ${
                                         rankIdx === 0
-                                          ? 'border-cik-cta bg-cik-pink shadow-e1'
+                                          ? 'border-cik-cta bg-indigo-50 shadow-sm dark:bg-indigo-500/15'
                                           : 'border-cik-line bg-cik-bg-elevated'
                                       }`}
                                     >
@@ -1806,7 +1891,7 @@ export default function DuelModal({
                                   key={p.id}
                                   className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-bold ${
                                     p.id === myPlayerId
-                                      ? 'border-cik-cta bg-cik-pink/50 text-cik-text'
+                                      ? 'border-cik-cta bg-indigo-50/70 text-cik-text dark:bg-indigo-500/15'
                                       : 'border-cik-line bg-cik-surface-2 text-cik-text-2'
                                   }`}
                                 >
@@ -1854,7 +1939,7 @@ export default function DuelModal({
                 {/* Players list (2 slots in 1v1, up to 40 in Arena) */}
                 {(!activeIsArena || activeRoom.status !== 'started') && (
                   <>
-                <div data-testid="duel-lobby-players" className="max-h-72 space-y-2 overflow-y-auto pr-0.5">
+                <div data-testid="duel-lobby-players" className={isPage ? 'space-y-2' : 'max-h-72 space-y-2 overflow-y-auto pr-0.5'}>
                   {activeRoom.players.map((player) => {
                     const isMe = player.id === myPlayerId;
                     const playerIsHost = player.id === activeRoom.hostId;
@@ -1862,10 +1947,10 @@ export default function DuelModal({
                       <div
                         key={player.id}
                         data-testid={`duel-player-${player.id}`}
-                        className={`flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 ${
+                        className={`flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 ${
                           isMe
-                            ? 'border-cik-berry bg-cik-pink'
-                            : 'border-cik-line bg-cik-bg-elevated'
+                            ? 'border-cik-cta bg-indigo-50/70 dark:bg-indigo-500/15'
+                            : 'border-cik-line bg-cik-surface'
                         }`}
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
@@ -2025,43 +2110,6 @@ export default function DuelModal({
                       : `Players ready: ${readyCount}/2`}
                 </p>
 
-                {/* Collapsible GIPHY Reaction Drawer */}
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    data-testid="duel-reaction-drawer-toggle"
-                    onClick={() => {
-                      onButtonPop();
-                      setShowReactionDrawer((prev) => !prev);
-                    }}
-                    className="flex w-full items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-pink px-3.5 py-2 text-xs font-extrabold text-cik-text transition hover:bg-cik-surface"
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      <Film className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
-                      <span>{lang === 'tr' ? 'GIF ile Tepki Gönder' : 'Send Reaction GIF'}</span>
-                    </span>
-                    <span className="cik-caption-2 font-black text-cik-cta">
-                      {showReactionDrawer
-                        ? lang === 'tr'
-                          ? 'Gizle'
-                          : 'Hide'
-                        : lang === 'tr'
-                          ? 'Aç'
-                          : 'Open'}
-                    </span>
-                  </button>
-
-                  {showReactionDrawer && (
-                    <GiphyReactionPicker
-                      compact
-                      lang={lang}
-                      onSelectGif={handleSendReaction}
-                      recentReactions={lobbyReactions}
-                      sending={sendingReaction}
-                    />
-                  )}
-                </div>
-
                 {/* Host-only Start Button (requires 2 seated & both ready) */}
                 {isHost ? (
                   <motion.button
@@ -2070,7 +2118,7 @@ export default function DuelModal({
                     disabled={!allReady || activeRoom.status === 'countdown' || busyAction === 'start'}
                     onClick={() => void handleHostStart()}
                     data-testid="start-duel-btn"
-                    className="cik-headline flex w-full min-h-14 items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta shadow-sticker disabled:cursor-not-allowed disabled:opacity-40"
+                    className="cik-headline flex w-full min-h-12 items-center justify-center gap-2 rounded-xl bg-cik-cta px-4 text-cik-on-cta shadow-sm hover:bg-cik-cta-pressed disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Play className="h-4 w-4 shrink-0 fill-current" />
                     <span>
@@ -2094,7 +2142,7 @@ export default function DuelModal({
                 ) : (
                   <div
                     data-testid="duel-guest-wait-banner"
-                    className="rounded-full border border-cik-line bg-cik-pink px-4 py-3 text-center text-xs font-extrabold text-cik-text"
+                    className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-center text-xs font-bold text-cik-text dark:border-indigo-500/30 dark:bg-indigo-500/15"
                   >
                     {activeRoom.status === 'countdown' ? (
                       <span className="inline-flex items-center justify-center gap-1.5 tabular-nums">
@@ -2123,9 +2171,15 @@ export default function DuelModal({
                 )}
                   </>
                 )}
+                </div>
 
-                <div className="space-y-2.5 pt-1">
-                    <div className="rounded-2xl border border-cik-line bg-cik-surface-2 p-3">
+                {/* Right Lobby Column: Invite Link, GIF Reactions & Leave */}
+                <div className={`space-y-4 ${isPage ? 'lg:col-span-5' : ''}`}>
+                  <div className="space-y-3 rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
+                    <p className="text-xs font-bold uppercase tracking-wide text-cik-text-2">
+                      {lang === 'tr' ? 'Davet Bağlantısı' : 'Invite Link'}
+                    </p>
+                    <div className="rounded-xl border border-cik-line bg-cik-surface-2 p-3">
                       <p
                         data-testid="duel-link-preview"
                         className="truncate font-mono text-xs font-bold text-cik-text"
@@ -2139,10 +2193,10 @@ export default function DuelModal({
                       whileTap={{ scale: 0.94 }}
                       onClick={() => void handleCopyDuel()}
                       data-testid="copy-duel-link-btn"
-                      className={`flex w-full min-h-12 items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition-colors ${
+                      className={`flex w-full min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
                         copied
                           ? 'bg-cik-mint text-cik-mint-text'
-                          : 'border-2 border-cik-line bg-cik-bg-elevated text-cik-text hover:bg-cik-surface'
+                          : 'border border-cik-line bg-cik-bg-elevated text-cik-text hover:bg-cik-surface-2'
                       }`}
                     >
                       {copied ? <Check className="h-4 w-4 shrink-0" /> : <Copy className="h-4 w-4 shrink-0" />}
@@ -2156,7 +2210,7 @@ export default function DuelModal({
                         rel="noopener noreferrer"
                         whileTap={{ scale: 0.94 }}
                         onClick={onButtonPop}
-                        className="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl bg-cik-cta px-3 py-2.5 text-center text-xs font-extrabold text-cik-on-cta"
+                        className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-cik-cta px-3 py-2.5 text-center text-xs font-bold text-cik-on-cta"
                       >
                         <MessageCircle className="h-4 w-4 shrink-0" />
                         <span>{t.duelShareWhatsapp}</span>
@@ -2167,7 +2221,7 @@ export default function DuelModal({
                         rel="noopener noreferrer"
                         whileTap={{ scale: 0.94 }}
                         onClick={onButtonPop}
-                        className="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl bg-cik-text px-3 py-2.5 text-center text-xs font-extrabold text-cik-bg"
+                        className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-cik-text px-3 py-2.5 text-center text-xs font-bold text-cik-bg"
                       >
                         <Share2 className="h-4 w-4 shrink-0" />
                         <span>{t.duelShareX}</span>
@@ -2175,14 +2229,52 @@ export default function DuelModal({
                     </div>
                   </div>
 
-                <button
-                  type="button"
-                  data-testid="duel-back-setup-btn"
-                  onClick={() => void handleLeaveLobby()}
-                  className="w-full text-center cik-caption-2 font-extrabold text-cik-text-3 underline-offset-2 hover:underline"
-                >
-                  {lang === 'tr' ? 'Odadan ayrıl ve ayarlara dön' : 'Leave room & back to setup'}
-                </button>
+                  {/* Reactions drawer card */}
+                  <div className="space-y-2 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm">
+                    <button
+                      type="button"
+                      data-testid="duel-reaction-drawer-toggle"
+                      onClick={() => {
+                        onButtonPop();
+                        setShowReactionDrawer((prev) => !prev);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-xs font-bold text-cik-text transition hover:border-indigo-300 dark:hover:border-indigo-500/40"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Film className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
+                        <span>{lang === 'tr' ? 'GIF ile Tepki Gönder' : 'Send Reaction GIF'}</span>
+                      </span>
+                      <span className="cik-caption-2 font-black text-cik-cta">
+                        {showReactionDrawer
+                          ? lang === 'tr'
+                            ? 'Gizle'
+                            : 'Hide'
+                          : lang === 'tr'
+                            ? 'Aç'
+                            : 'Open'}
+                      </span>
+                    </button>
+
+                    {showReactionDrawer && (
+                      <GiphyReactionPicker
+                        compact
+                        lang={lang}
+                        onSelectGif={handleSendReaction}
+                        recentReactions={lobbyReactions}
+                        sending={sendingReaction}
+                      />
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="duel-back-setup-btn"
+                    onClick={() => void handleLeaveLobby()}
+                    className="w-full rounded-xl border border-cik-line bg-cik-surface px-4 py-2.5 text-center text-xs font-bold text-cik-text-2 transition hover:bg-cik-surface-2 hover:text-cik-text"
+                  >
+                    {lang === 'tr' ? 'Odadan ayrıl ve ayarlara dön' : 'Leave room & back to setup'}
+                  </button>
+                </div>
               </div>
             )}
           </motion.div>

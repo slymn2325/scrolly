@@ -375,7 +375,7 @@ export default function GuessBellCurve({
       initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduced ? 0.15 : 0.28 }}
-      className={`mt-2.5 rounded-cik-md border border-cik-line bg-cik-bg-elevated/95 p-3 text-cik-text shadow-e1 ${className}`.trim()}
+      className={`mt-2.5 rounded-xl border border-cik-line bg-cik-bg-elevated/95 p-3 text-cik-text shadow-sm ${className}`.trim()}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="cik-caption-1 text-cik-text-2">{copy.communityTitle}</span>
@@ -406,7 +406,7 @@ export default function GuessBellCurve({
           <defs>
             <linearGradient id={`bell-fill-${gradId}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--cik-cta)" stopOpacity="0.34" />
-              <stop offset="100%" stopColor="var(--cik-berry)" stopOpacity="0.04" />
+              <stop offset="100%" stopColor="var(--cik-mint-text)" stopOpacity="0.06" />
             </linearGradient>
           </defs>
 

@@ -223,7 +223,7 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
                 : { y: '100%', transition: sheetTransition(false, 'close') }
             }
             transition={isTouchDragging ? { duration: 0 } : sheetTransition(reduced, 'open')}
-            className="cik-sheet relative flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden bg-cik-surface text-cik-text outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none lg:inset-0 lg:m-auto lg:h-fit lg:max-h-[85vh] lg:max-w-md lg:rounded-3xl"
+            className="cik-sheet relative flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-cik-line bg-cik-surface text-cik-text shadow-e3 outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none lg:inset-0 lg:m-auto lg:h-fit lg:max-h-[85vh] lg:max-w-md lg:rounded-2xl"
           >
             <div
               data-sheet-drag-handle="true"

@@ -96,11 +96,11 @@ const COMMUNITY_TARGET_ACCURACY: Record<CategoryId, number> = {
   everyday_physics: 67,
 };
 
-const SVG_WIDTH = 420;
-const SVG_HEIGHT = 338;
-const CENTER_X = 210;
-const CENTER_Y = 169;
-const RADAR_RADIUS = 92;
+const SVG_WIDTH = 480;
+const SVG_HEIGHT = 400;
+const CENTER_X = 240;
+const CENTER_Y = 200;
+const RADAR_RADIUS = 128;
 const GRID_LEVELS = [20, 40, 60, 80, 100] as const;
 
 function polarCoords(
@@ -397,7 +397,7 @@ export default function TopicRadarChart({
       ? { label: radarCopy.tierSharp, cls: 'bg-cik-mint text-cik-mint-text' }
       : intuitionScore >= 65
         ? { label: radarCopy.tierCalibrated, cls: 'bg-cik-butter text-cik-butter-text' }
-        : { label: radarCopy.tierWarming, cls: 'bg-cik-pink text-cik-text' };
+        : { label: radarCopy.tierWarming, cls: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300' };
 
   const activeCategoryCount = useMemo(
     () => ALL_CATEGORY_ORDER.filter((id) => statsByCategory[id].hasPersonalAccuracy).length,
@@ -405,7 +405,7 @@ export default function TopicRadarChart({
   );
 
   return (
-    <div data-testid="topic-constellation" className="space-y-3 overflow-x-hidden">
+    <div data-testid="topic-constellation" className="space-y-4 overflow-x-hidden">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="cik-headline flex items-center gap-2 text-cik-text">
@@ -422,7 +422,7 @@ export default function TopicRadarChart({
             setShowAllCategories((prev) => !prev);
           }}
           data-testid="radar-axis-mode-toggle"
-          className="cik-caption-1 inline-flex min-h-9 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-cik-text-2 transition hover:border-cik-cta hover:text-cik-text"
+          className="cik-caption-1 inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface px-3 py-1 text-cik-text-2 transition hover:border-cik-cta hover:text-cik-text"
         >
           <span>
             {showAllCategories
@@ -435,7 +435,7 @@ export default function TopicRadarChart({
       {/* Overall Numerical Intuition Score Gauge & Badge */}
       <div
         data-testid="intuition-score-gauge"
-        className="flex items-center justify-between gap-3 rounded-cik-lg border border-cik-line bg-cik-surface p-4 shadow-e1"
+        className="flex items-center justify-between gap-3 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm"
       >
         <div className="flex min-w-0 items-center gap-3.5">
           <div className="relative flex h-16 w-16 shrink-0 items-center justify-center">
@@ -491,11 +491,11 @@ export default function TopicRadarChart({
       </div>
 
       {/* DataMB Style Card: Percentile Comparison Header + Dynamic N-Axis Curiosity Radar SVG */}
-      <div className="overflow-x-hidden rounded-sticker border border-cik-line bg-cik-surface p-4 shadow-e1">
+      <div className="overflow-x-hidden rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm">
         {/* 1. Compact DataMB Comparison Row */}
         <div
           data-testid="radar-percentile-table"
-          className="w-full overflow-x-auto overscroll-x-contain touch-pan-x rounded-cik-lg border border-cik-line bg-cik-surface-2 px-2 py-2.5"
+          className="w-full overflow-x-auto overscroll-x-contain touch-pan-x rounded-xl border border-cik-line bg-cik-surface-2 px-2 py-2.5"
         >
           <div
             className="grid items-center gap-1 text-center"
@@ -520,8 +520,10 @@ export default function TopicRadarChart({
                   onMouseLeave={() => setHoveredId(null)}
                   data-testid={`radar-table-col-${catId}`}
                   aria-label={meta.label[langCode] ?? meta.label[safeLang]}
-                  className={`cik-caption-2 flex min-h-11 flex-col items-center justify-center rounded-cik-sm px-1 py-1 transition-colors ${
-                    isSelected ? 'bg-cik-pink text-cik-text' : 'text-cik-text-2 hover:bg-cik-surface'
+                  className={`cik-caption-2 flex min-h-11 flex-col items-center justify-center rounded-lg px-1 py-1 transition-colors ${
+                    isSelected
+                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200'
+                      : 'text-cik-text-2 hover:bg-cik-surface'
                   }`}
                 >
                   <img
@@ -551,8 +553,10 @@ export default function TopicRadarChart({
                   key={`disc-${catId}`}
                   type="button"
                   onClick={() => handleSelectAxis(catId)}
-                  className={`cik-caption-2 mt-2 min-h-11 rounded-cik-sm px-1 py-1 tabular-nums ${
-                    isSelected ? 'bg-cik-pink text-cik-text' : 'text-cik-text'
+                  className={`cik-caption-2 mt-2 min-h-11 rounded-lg px-1 py-1 tabular-nums ${
+                    isSelected
+                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200'
+                      : 'text-cik-text'
                   }`}
                 >
                   {stat.discoveryPct}%
@@ -563,7 +567,7 @@ export default function TopicRadarChart({
 
             {/* Row 2: Accuracy / Community Target % */}
             <div className="flex items-center gap-1 pl-1 pt-1 text-left">
-              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-cik-berry" />
+              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-emerald-600" />
               <span className="cik-caption-2 leading-tight text-cik-text-2">{t.radarAccuracyRow}</span>
             </div>
             {activeAxes.map((catId) => {
@@ -574,8 +578,10 @@ export default function TopicRadarChart({
                   key={`acc-${catId}`}
                   type="button"
                   onClick={() => handleSelectAxis(catId)}
-                  className={`cik-caption-2 mt-1 min-h-11 rounded-cik-sm px-1 py-1 tabular-nums ${
-                    isSelected ? 'bg-cik-pink text-cik-text' : 'text-cik-text-2'
+                  className={`cik-caption-2 mt-1 min-h-11 rounded-lg px-1 py-1 tabular-nums ${
+                    isSelected
+                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200'
+                      : 'text-cik-text-2'
                   }`}
                 >
                   {stat.accuracyDisplayPct}%
@@ -626,7 +632,7 @@ export default function TopicRadarChart({
           <div className="w-full overflow-x-auto overscroll-x-contain">
             <div
               data-testid="topic-radar-svg-wrap"
-              className="relative mx-auto aspect-[420/338] w-full min-w-[290px] max-w-[min(100%,460px)] overflow-visible pb-2"
+              className="relative mx-auto aspect-[480/400] w-full min-w-[300px] max-w-[min(100%,520px)] overflow-visible pb-2"
             >
               <svg
                 viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
@@ -697,7 +703,7 @@ export default function TopicRadarChart({
                         : { type: 'spring', stiffness: 220, damping: 22 }
                     }
                   >
-                    {/* Accuracy Layer (Berry) */}
+                    {/* Accuracy Layer (Emerald) */}
                     <motion.polygon
                       initial={false}
                       animate={{ points: pinkPolygonPoints }}
@@ -706,8 +712,8 @@ export default function TopicRadarChart({
                           ? { duration: 0.1 }
                           : { type: 'spring', stiffness: 200, damping: 22 }
                       }
-                      fill="color-mix(in srgb, var(--cik-berry) 28%, transparent)"
-                      stroke="var(--cik-berry)"
+                      fill="color-mix(in srgb, var(--accent-success, #059669) 24%, transparent)"
+                      stroke="var(--accent-success, #059669)"
                       strokeWidth={2}
                       strokeLinejoin="round"
                     />
@@ -742,7 +748,7 @@ export default function TopicRadarChart({
                               : { type: 'spring', stiffness: 220, damping: 22 }
                           }
                           r={isSelected ? 4.8 : 4}
-                          fill="var(--cik-berry)"
+                          fill="var(--accent-success, #059669)"
                           stroke="var(--cik-sticker-rim)"
                           strokeWidth={1.2}
                           className="cursor-pointer"
@@ -805,7 +811,7 @@ export default function TopicRadarChart({
               {activeAxes.map((catId, idx) => {
                 const meta = getCategoryMeta(catId);
                 const isSelected = effectiveSelectedId === catId;
-                const labelRadius = activeAxes.length > 10 ? RADAR_RADIUS + 39 : RADAR_RADIUS + 34;
+                const labelRadius = activeAxes.length > 10 ? RADAR_RADIUS + 46 : RADAR_RADIUS + 38;
                 const { x, y } = polarCoords(idx, activeAxes.length, labelRadius);
                 const leftPct = Math.max(8, Math.min(92, ((CENTER_X + x) / SVG_WIDTH) * 100));
                 const topPct = Math.max(6, Math.min(94, ((CENTER_Y + y) / SVG_HEIGHT) * 100));
@@ -830,10 +836,10 @@ export default function TopicRadarChart({
                       left: `${leftPct.toFixed(2)}%`,
                       top: `${topPct.toFixed(2)}%`,
                     }}
-                    className={`cik-caption-2 absolute -translate-x-1/2 -translate-y-1/2 flex max-w-[6.25rem] items-center gap-1 rounded-pill border px-1.5 py-0.5 text-[10px] leading-tight shadow-e1 transition-colors ${
+                    className={`cik-caption-2 absolute -translate-x-1/2 -translate-y-1/2 flex max-w-[6.75rem] items-center gap-1 rounded-xl border px-2 py-0.5 text-[11px] leading-tight shadow-sm transition-colors ${
                       isSelected
-                        ? 'z-10 border-cik-berry bg-cik-pink text-cik-text'
-                        : 'border-cik-line bg-cik-surface text-cik-text-2 hover:border-cik-cta'
+                        ? 'z-10 border-cik-cta bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200'
+                        : 'border-cik-line bg-cik-surface text-cik-text-2 hover:border-cik-cta hover:text-cik-text'
                     }`}
                   >
                     <img
@@ -854,7 +860,7 @@ export default function TopicRadarChart({
       {/* 3. Selected Axis Info & Action Bar */}
       <div
         data-testid="radar-selected-info"
-        className="flex flex-col justify-between gap-3 rounded-cik-lg border border-cik-line bg-cik-surface-2 p-4 sm:flex-row sm:items-center"
+        className="flex flex-col justify-between gap-3 rounded-2xl border border-cik-line bg-cik-surface-2 p-4 sm:flex-row sm:items-center"
       >
         <div className="min-w-0 flex-1">
           <div className="cik-footnote flex flex-wrap items-center gap-2 text-cik-text">
@@ -866,7 +872,7 @@ export default function TopicRadarChart({
             />
             <span>{selectedMeta.label[langCode] ?? selectedMeta.label[safeLang]}</span>
             {selectedStats.hasBadge && (
-              <span className="cik-caption-2 inline-flex items-center gap-1 rounded-pill bg-cik-butter px-2 py-1 text-cik-butter-text">
+              <span className="cik-caption-2 inline-flex items-center gap-1 rounded-xl bg-cik-butter px-2 py-0.5 text-cik-butter-text">
                 <img
                   src={UI_ICON_PATHS.badgeStar}
                   alt=""
@@ -879,11 +885,11 @@ export default function TopicRadarChart({
           </div>
           <div className="cik-caption-2 mt-1 flex flex-wrap items-center gap-3 text-cik-text-2">
             <span className="inline-flex items-center gap-1 text-cik-text">
-              <Compass className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <Compass className="h-3 w-3 shrink-0 text-cik-cta" aria-hidden="true" />
               <span>{formattedDiscoverySummary}</span>
             </span>
             <span className="inline-flex items-center gap-1 text-cik-text-2">
-              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-cik-berry" />
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-600" />
               <span>{formattedAccuracySummary}</span>
             </span>
           </div>
@@ -897,7 +903,7 @@ export default function TopicRadarChart({
             onExploreCategory(effectiveSelectedId);
           }}
           data-testid="constellation-jump-btn"
-          className="cik-footnote inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta sm:w-auto"
+          className="cik-footnote inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-cik-cta px-4 text-cik-on-cta sm:w-auto"
         >
           <span>{t.constellationExploreCategoryBtn}</span>
         </motion.button>
