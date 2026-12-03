@@ -396,10 +396,10 @@ export default function MythFactSlide({
 
       {/* Main interactive stage */}
       <div
-        className={`relative z-content mx-auto flex h-full w-full max-w-lg flex-col justify-center gap-4 px-4 pt-6 ${
+        className={`relative z-content mx-auto flex h-full w-full max-w-lg flex-col justify-center gap-4 px-4 pt-14 lg:pt-6 ${
           cookieBannerVisible
-            ? 'pb-[calc(6rem+env(safe-area-inset-bottom)+64px)]'
-            : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'
+            ? 'pb-[calc(6rem+env(safe-area-inset-bottom)+64px)] md:pb-6'
+            : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6'
         }`}
       >
         {/* Top Meta Bar */}

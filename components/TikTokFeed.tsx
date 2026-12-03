@@ -8,8 +8,10 @@ import {
   Check,
   ChevronDown,
   Globe,
+  Moon,
   RefreshCw,
   Sparkles,
+  Sun,
 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import CategoryIcon from '@/components/CategoryIcon';
@@ -43,6 +45,7 @@ import {
   normalizeEnabledLanguage,
   type EnabledLanguageCode,
 } from '@/lib/languages';
+import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import type { SrsCardState } from '@/lib/srs';
 import type { FactCard, LocalizedContent } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
@@ -233,6 +236,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     onChangeVocabLevel,
     onOpenLanguageModal,
     onChangeLanguagePair,
+    onToggleDarkMode,
     onFlipCard,
     onBeforeSlideNavigate,
     onOpenDetail,
@@ -332,6 +336,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   const overlayLockedRef = useRef<boolean>(overlayLocked);
   overlayLockedRef.current = overlayLocked;
   const effectiveUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
+  const chrome = getUiChromeCopy(effectiveUiLang);
   const uiDir = getLanguageMeta(effectiveUiLang)?.dir ?? 'ltr';
   const activeCategoryMeta = getCategoryMeta(activeCategory);
   const activeGroupMeta = SUPER_GROUPS.find((g) => g.id === activeSuperGroup);
@@ -339,11 +344,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     activeCategory === 'all'
       ? activeSuperGroup !== 'all' && activeGroupMeta
         ? activeGroupMeta.label[effectiveUiLang] ?? activeGroupMeta.label[lang]
-        : effectiveUiLang === 'tr'
-          ? 'Kategori: Tümü'
-          : effectiveUiLang === 'en'
-            ? 'Category: All'
-            : activeGroupMeta?.label[effectiveUiLang] ?? 'Category: All'
+        : chrome.categoryAll
       : activeCategoryMeta.label[effectiveUiLang] ?? activeCategoryMeta.label[lang];
 
   useEffect(() => {
@@ -1283,13 +1284,30 @@ const isBlockingOverlayDomOpen = (): boolean =>
       data-theme={darkMode ? 'dark' : 'light'}
       className="relative mx-auto h-full w-full overflow-hidden bg-cik-bg text-cik-text"
     >
-      {/* Top HUD (mobile only — desktop uses ExploreTopHeader outside the 9:16 card). */}
+      {isCategoryDrawerOpen && !chromeBlocked ? (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-30 lg:hidden"
+          onClick={() => setIsCategoryDrawerOpen(false)}
+          onWheel={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          onTouchMove={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+        />
+      ) : null}
+
+      {/* Top HUD (mobile & tablet — desktop uses ExploreTopHeader outside the card). */}
       <header
         data-testid="feed-hud"
+        dir={uiDir}
         data-chrome-blocked={chromeBlocked ? 'true' : 'false'}
         inert={chromeBlocked ? true : undefined}
         aria-hidden={chromeBlocked || undefined}
-        className={`pointer-events-none absolute left-3 right-3 top-0 z-40 flex items-center justify-between gap-2 pt-[max(env(safe-area-inset-top),12px)] lg:hidden ${
+        className={`pointer-events-none absolute left-3 right-3 top-0 z-40 flex items-center justify-between gap-1.5 pt-[max(env(safe-area-inset-top),12px)] sm:gap-2 lg:hidden ${
           chromeBlocked
             ? 'pointer-events-none opacity-0'
             : hudTraveling
@@ -1297,7 +1315,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
               : 'opacity-100'
         }`}
       >
-        <BrandLogo size={36} id="feed-header-brand" className="pointer-events-none h-9 w-9 shrink-0 lg:hidden" />
+        <BrandLogo size={36} id="feed-header-brand" className="pointer-events-none hidden h-9 w-9 shrink-0 sm:block lg:hidden" />
         <div
           ref={categoryMenuRef}
           className={`relative min-w-0 shrink ${
@@ -1315,17 +1333,17 @@ const isBlockingOverlayDomOpen = (): boolean =>
             aria-haspopup="menu"
             aria-expanded={isCategoryDrawerOpen}
             data-testid="choose-category-btn"
-            className={`scrolly-tactile inline-flex h-9 min-w-0 max-w-[44vw] shrink items-center gap-1.5 overflow-hidden rounded-pill border border-cik-line bg-cik-surface/95 px-3 py-1.5 text-xs font-semibold leading-none text-cik-text shadow-e1 backdrop-blur-md lg:h-10 lg:max-w-[40vw] lg:gap-2 lg:px-3.5 lg:text-sm ${
+            className={`scrolly-tactile inline-flex h-9 min-w-0 max-w-[42vw] shrink items-center gap-1.5 overflow-hidden rounded-pill border border-cik-line bg-cik-surface/95 px-2.5 py-1.5 text-xs font-semibold leading-none text-cik-text shadow-e1 backdrop-blur-md sm:max-w-[220px] sm:px-3 ${
               chromeBlocked ? 'pointer-events-none' : 'pointer-events-auto'
             }`}
           >
-            <CategoryIcon id={activeCategory} size={14} className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
+            <CategoryIcon id={activeCategory} size={14} className="h-3.5 w-3.5 shrink-0" />
             <span className="min-w-0 truncate">{categoryTriggerLabel}</span>
             <ChevronDown
               size={14}
               strokeWidth={2.2}
               aria-hidden="true"
-              className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none lg:h-4 lg:w-4 ${
+              className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none ${
                 isCategoryDrawerOpen ? 'rotate-180' : ''
               }`}
             />
@@ -1334,17 +1352,17 @@ const isBlockingOverlayDomOpen = (): boolean =>
           {isCategoryDrawerOpen ? (
             <div
               role="menu"
-              aria-label={effectiveUiLang === 'tr' ? 'Konu Seç' : 'Choose Topic'}
+              aria-label={chrome.chooseTopic}
               data-testid="category-drawer"
               data-presentation="dropdown"
               data-scroll-contain="true"
               onWheel={(e) => e.stopPropagation()}
               onTouchMove={(e) => e.stopPropagation()}
-              className="scrollbar-thin overscroll-contain pointer-events-auto absolute left-0 top-full z-50 mt-2 max-h-[68dvh] w-72 overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 shadow-e3 backdrop-blur-md outline-none ring-0 focus:outline-none focus:ring-0"
+              className="scrollbar-thin overscroll-contain pointer-events-auto absolute left-0 top-full z-50 mt-2 max-h-[68dvh] w-72 max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 shadow-e3 backdrop-blur-md outline-none ring-0 focus:outline-none focus:ring-0"
             >
               <div
                 role="tablist"
-                aria-label={effectiveUiLang === 'tr' ? 'Kategori grupları' : 'Category groups'}
+                aria-label={chrome.categoryGroups}
                 className="no-scrollbar mb-2 flex items-center gap-1 overflow-x-auto border-b border-cik-line pb-2"
               >
                 {SUPER_GROUPS.map((group) => {
@@ -1446,34 +1464,51 @@ const isBlockingOverlayDomOpen = (): boolean =>
                 onOpenDailyTriple();
               }
             }}
-            aria-label={effectiveUiLang === 'tr' ? "Günün 3'lü Tahmini" : 'Daily Triple Guess'}
-            title={effectiveUiLang === 'tr' ? "Günün 3'lü Tahmini" : 'Daily Triple Guess'}
-            className="scrolly-tactile inline-flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-butter px-2.5 text-xs font-extrabold text-cik-butter-text shadow-e1 hover:opacity-90 lg:h-10 lg:px-3"
+            aria-label={chrome.dailyTriple}
+            title={chrome.dailyTriple}
+            className="scrolly-tactile inline-flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-butter px-2.5 text-xs font-extrabold text-cik-butter-text shadow-e1 hover:opacity-90"
           >
             <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="sm:hidden">{effectiveUiLang === 'tr' ? "3'lü" : 'Daily'}</span>
-            <span className="hidden sm:inline">
-              {effectiveUiLang === 'tr' ? "Günün 3'lü Tahmini" : 'Daily Triple'}
-            </span>
+            <span className="hidden sm:inline">{chrome.dailyTriple}</span>
           </Link>
           <Link
             href="/studio"
             data-testid="hud-create-studio-link"
-            aria-label={effectiveUiLang === 'tr' ? 'Hikâye Stüdyosu' : 'Creator Studio'}
-            title={effectiveUiLang === 'tr' ? 'Hikâye Stüdyosu' : 'Creator Studio'}
-            className="scrolly-tactile inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface/95 px-2.5 text-xs font-bold text-cik-cta shadow-e1 backdrop-blur-md hover:bg-cik-surface-2 lg:hidden"
+            aria-label={chrome.creatorStudio}
+            title={chrome.creatorStudio}
+            className="scrolly-tactile hidden h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface/95 px-2.5 text-xs font-bold text-cik-cta shadow-e1 backdrop-blur-md hover:bg-cik-surface-2 sm:inline-flex lg:hidden"
           >
             <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{effectiveUiLang === 'tr' ? 'Stüdyo' : 'Studio'}</span>
+            <span className="md:hidden">{effectiveUiLang === 'tr' ? 'Stüdyo' : 'Studio'}</span>
+            <span className="hidden md:inline">{chrome.creatorStudio}</span>
           </Link>
+          <button
+            type="button"
+            data-testid="mobile-theme-toggle-btn"
+            aria-label={darkMode ? chrome.switchToLight : chrome.switchToDark}
+            title={darkMode ? chrome.switchToLight : chrome.switchToDark}
+            disabled={chromeBlocked}
+            onClick={() => {
+              if (chromeBlocked) return;
+              onButtonPop();
+              onToggleDarkMode();
+            }}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface/95 text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2"
+          >
+            {darkMode ? (
+              <Sun className="h-4 w-4 text-cik-butter-text dark:text-cik-butter" aria-hidden="true" />
+            ) : (
+              <Moon className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+            )}
+          </button>
           <LanguageMenu
             uiLang={effectiveUiLang}
-            nativeLang={nativeLang}
             targetLang={targetLang}
             blocked={chromeBlocked}
             onOpenLanguageModal={onOpenLanguageModal}
           />
-          <NotificationsBell lang={lang} />
+          <NotificationsBell lang={lang} uiLang={effectiveUiLang} />
         </div>
       </header>
 
@@ -1505,43 +1540,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
                     : 'border-cik-line bg-cik-surface/95 text-cik-text hover:bg-cik-surface-2'
                 }`}
               >
-                {effectiveUiLang === 'tr' ? opt.labelTr : opt.labelEn}
-              </button>
-            );
-          })}
-        </nav>
-      ) : !chromeBlocked ? (
-        <nav
-          data-testid="super-group-filter-bar"
-          dir={uiDir}
-          aria-label={effectiveUiLang === 'tr' ? 'Kategori grupları' : 'Category super groups'}
-          className="no-scrollbar mask-fade-x pointer-events-auto absolute left-3 right-3 top-[calc(max(env(safe-area-inset-top),12px)+44px)] z-20 flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden"
-        >
-          {SUPER_GROUPS.map((group) => {
-            const selected = activeSuperGroup === group.id;
-            return (
-              <button
-                key={group.id}
-                type="button"
-                aria-pressed={selected}
-                data-testid={`super-group-${group.id}`}
-                onClick={() => {
-                  onButtonPop();
-                  setActiveSuperGroup(group.id);
-                  setDrawerSuperGroup(group.id);
-                  if (activeCategory !== 'all') {
-                    onSelectCategory('all');
-                  }
-                  scrollToSlide(0);
-                }}
-                className={`scrolly-tactile inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-extrabold shadow-e1 backdrop-blur-md transition ${
-                  selected
-                    ? 'border-cik-cta bg-cik-cta text-cik-on-cta'
-                    : 'border-cik-line bg-cik-surface/95 text-cik-text hover:bg-cik-surface-2'
-                }`}
-              >
-                <span aria-hidden="true">{group.emoji}</span>
-                <span>{group.label[effectiveUiLang] ?? group.label[lang]}</span>
+                {opt.id === 'all' ? chrome.allLevels : opt.labelEn}
               </button>
             );
           })}
@@ -1567,7 +1566,9 @@ const isBlockingOverlayDomOpen = (): boolean =>
         ref={scrollRef}
         data-testid="tiktok-feed-container"
         data-active-index={activeIndex}
-        className="tiktok-feed-scroll no-scrollbar h-full w-full overflow-y-scroll snap-y snap-mandatory"
+        className={`tiktok-feed-scroll no-scrollbar h-full w-full snap-y snap-mandatory ${
+          overlayLocked ? 'overflow-y-hidden touch-none' : 'overflow-y-scroll'
+        }`}
       >
         {slides.length === 0 ? (
           activeCategory === 'vocabulary' ? (
@@ -1849,29 +1850,23 @@ export default TikTokFeed;
 
 function LanguageMenu({
   uiLang,
-  nativeLang,
   targetLang,
   blocked,
   onOpenLanguageModal,
 }: {
   uiLang: EnabledLanguageCode;
-  nativeLang?: EnabledLanguageCode;
   targetLang?: EnabledLanguageCode;
   blocked: boolean;
   onOpenLanguageModal?: () => void;
 }) {
-  const label = uiLang === 'tr' ? 'Dil ve Öğrenme' : 'Language & Learning';
-  const pairBadge =
-    nativeLang && targetLang
-      ? `${nativeLang.toUpperCase()}→${targetLang.toUpperCase()}`
-      : uiLang.toUpperCase();
+  const chrome = getUiChromeCopy(uiLang);
 
   return (
     <button
       type="button"
       data-testid="mobile-lang-menu-btn"
-      aria-label={label}
-      title={label}
+      aria-label={chrome.langAndLearningAria}
+      title={chrome.langAndLearningAria}
       disabled={blocked}
       onClick={() => {
         if (blocked) return;
@@ -1881,10 +1876,18 @@ function LanguageMenu({
           window.dispatchEvent(new CustomEvent('scrolly-open-language-picker'));
         }
       }}
-      className="relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface/95 px-2.5 text-xs font-bold text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2"
+      className="relative inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-cik-line bg-cik-surface/95 px-2 text-[11px] font-extrabold tracking-wide text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2 sm:px-2.5"
     >
-      <Globe size={15} strokeWidth={2} aria-hidden="true" className="text-cik-cta" />
-      <span>{pairBadge}</span>
+      <Globe size={14} strokeWidth={2} aria-hidden="true" className="text-cik-cta" />
+      <span>{uiLang.toUpperCase()}</span>
+      {targetLang ? (
+        <>
+          <span aria-hidden="true" className="text-cik-cta">
+            →
+          </span>
+          <span>{targetLang.toUpperCase()}</span>
+        </>
+      ) : null}
     </button>
   );
 }

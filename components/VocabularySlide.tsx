@@ -950,8 +950,8 @@ export default function VocabularySlide({
   };
 
   const bottomPad = cookieBannerVisible
-    ? 'pb-[calc(5rem+env(safe-area-inset-bottom)+64px)] lg:pb-6'
-    : 'pb-[calc(5rem+env(safe-area-inset-bottom)+8px)] lg:pb-6';
+    ? 'pb-[calc(5rem+env(safe-area-inset-bottom)+64px)] md:pb-6'
+    : 'pb-[calc(5rem+env(safe-area-inset-bottom)+8px)] md:pb-6';
 
   const nuanceText = card.nuanceNative?.trim() || '';
 
@@ -1383,7 +1383,7 @@ export default function VocabularySlide({
               data-testid="vocab-quick-guess"
               data-scroll-contain="true"
               onClick={(event) => event.stopPropagation()}
-              className="max-h-[75dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-sheet border-t border-cik-line bg-cik-bg-elevated p-4 pb-[calc(env(safe-area-inset-bottom)+84px)] text-cik-text shadow-e3 lg:pb-6"
+              className="max-h-[75dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-sheet border-t border-cik-line bg-cik-bg-elevated p-4 pb-[calc(env(safe-area-inset-bottom)+84px)] text-cik-text shadow-e3 md:pb-6"
             >
               <div className="mx-auto mb-3 h-1.5 w-10 rounded-pill bg-cik-line" aria-hidden="true" />
               <div className="mb-3 flex items-start justify-between gap-2">
@@ -1490,7 +1490,9 @@ export default function VocabularySlide({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={reduced ? motionTiming.reducedFade : motionTiming.cardFade}
-            className="absolute inset-0 z-30 flex items-end justify-center bg-black/65 p-3 pb-[calc(env(safe-area-inset-bottom)+84px)] backdrop-blur-sm lg:items-center lg:pb-3"
+            className="absolute inset-0 z-30 flex items-end justify-center bg-black/65 p-3 pb-[calc(env(safe-area-inset-bottom)+84px)] backdrop-blur-sm md:items-center md:pb-3"
+            onWheel={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();
               setIsPairSwitcherOpen(false);

@@ -124,13 +124,30 @@ export default function NotificationsBell({
         </button>
 
         {menuOpen ? (
-          <div
-            role="menu"
-            aria-label={chrome.notifications}
-            data-testid="notifications-dropdown"
-            data-scroll-contain="true"
-            className="pointer-events-auto absolute right-0 top-full z-[90] mt-2 w-80 max-w-[calc(100vw-24px)] rounded-2xl border border-cik-line bg-cik-surface p-2.5 text-cik-text shadow-2xl outline-none ring-0 focus:outline-none focus:ring-0"
-          >
+          <>
+            <div
+              aria-hidden="true"
+              className="fixed inset-0 z-[80] lg:hidden"
+              onClick={() => setMenuOpen(false)}
+              onWheel={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              onTouchMove={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+            />
+            <div
+              role="menu"
+              aria-label={chrome.notifications}
+              data-testid="notifications-dropdown"
+              data-scroll-contain="true"
+              onWheel={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              onTouchMove={(e) => e.stopPropagation()}
+              className="scrollbar-thin overscroll-contain pointer-events-auto absolute right-0 top-full z-[90] mt-2 max-h-[70dvh] w-80 max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-2.5 text-cik-text shadow-2xl outline-none ring-0 focus:outline-none focus:ring-0"
+            >
             <div className="flex items-center justify-between gap-2 border-b border-cik-line px-2 pb-2 pt-1">
               <span className="text-xs font-extrabold">{chrome.notifications}</span>
               <button
@@ -189,6 +206,7 @@ export default function NotificationsBell({
               <ChevronRight size={14} strokeWidth={2.5} aria-hidden="true" />
             </button>
           </div>
+          </>
         ) : null}
       </div>
 

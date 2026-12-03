@@ -3084,14 +3084,14 @@ export default function HomeClient({
             onButtonPop={() => playPop(soundEnabled)}
           />
 
-          <div className="flex min-h-0 flex-1 items-center justify-center lg:px-6 lg:py-4">
+          <div className="flex min-h-0 flex-1 items-center justify-center md:px-4 md:pb-[5.25rem] md:pt-3 lg:px-6 lg:py-4">
             <div
               data-testid="reels-stage-row"
-              className="relative z-10 flex h-full w-full items-stretch justify-center lg:h-[calc(100vh-5.5rem)] lg:max-h-[780px] lg:flex-row lg:items-center lg:justify-center lg:gap-5 xl:gap-7"
+              className="relative z-10 flex h-full w-full items-stretch justify-center md:h-full md:max-h-[820px] lg:h-[calc(100vh-5.5rem)] lg:max-h-[780px] lg:flex-row lg:items-center lg:justify-center lg:gap-5 xl:gap-7"
             >
               <div
                 data-testid="reels-phone-frame"
-                className="stage-card relative z-10 flex h-[100dvh] w-full min-w-0 shrink-0 flex-col overflow-hidden bg-cik-bg text-cik-text lg:h-[calc(100vh-5.5rem)] lg:max-h-[780px] lg:w-[400px] xl:w-[440px] lg:rounded-2xl lg:border lg:border-cik-line lg:shadow-sm"
+                className="stage-card relative z-10 flex h-[100dvh] w-full min-w-0 shrink-0 flex-col overflow-hidden bg-cik-bg text-cik-text md:h-full md:max-h-[820px] md:w-[540px] md:rounded-2xl md:border md:border-cik-line md:shadow-sm lg:h-[calc(100vh-5.5rem)] lg:max-h-[780px] lg:w-[400px] xl:w-[440px]"
               >
                 <MiniOnboardingHint
                   visible={showExploreFeed && !showWelcome && !chromeBlocked && !miniOnboardingDismissed}

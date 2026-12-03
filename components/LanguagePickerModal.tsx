@@ -123,8 +123,10 @@ export default function LanguagePickerModal({
   return createPortal(
     <div
       data-testid="language-modal-backdrop"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+      className="overscroll-contain fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-4"
       onClick={onClose}
+      onWheel={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
     >
       <div
         ref={dialogRef}
@@ -136,7 +138,9 @@ export default function LanguagePickerModal({
         data-testid="lang-menu"
         data-scroll-contain="true"
         onClick={(event) => event.stopPropagation()}
-        className="relative max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-5 text-cik-text shadow-2xl outline-none sm:p-6"
+        onWheel={(event) => event.stopPropagation()}
+        onTouchMove={(event) => event.stopPropagation()}
+        className="overscroll-contain relative max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-4 text-cik-text shadow-2xl outline-none sm:p-6"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-4">
@@ -322,7 +326,7 @@ export default function LanguagePickerModal({
                 <div
                   role="group"
                   aria-label={chrome.cefrLevel}
-                  className="flex flex-nowrap items-center gap-1.5"
+                  className="grid grid-cols-4 gap-1.5 sm:flex sm:flex-nowrap sm:items-center"
                 >
                   {CEFR_LEVELS.map((lvl) => {
                     const active = cefrLevel === lvl;

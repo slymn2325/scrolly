@@ -904,11 +904,11 @@ export default function TikTokFactSlide({
             }}
             className={`pointer-events-auto flex min-h-0 flex-col gap-2 rounded-t-3xl border-t border-cik-line bg-cik-bg/95 pl-4 pr-14 pt-2.5 shadow-[0_-12px_36px_rgba(0,0,0,0.16)] backdrop-blur-xl transition-all duration-300 ease-out lg:pr-4 lg:pt-3 ${
               isExpanded
-                ? 'h-auto max-h-[84%] overflow-y-auto overscroll-y-contain pb-8 lg:pb-8 scrollbar-thin'
+                ? 'h-auto max-h-[84%] overflow-y-auto overscroll-y-contain pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-8 scrollbar-thin'
                 : `cursor-pointer overflow-hidden ${
                     cookieBannerVisible
-                      ? 'pb-[calc(5rem+env(safe-area-inset-bottom)+68px)] lg:pb-4'
-                      : 'pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-4'
+                      ? 'pb-[calc(5rem+env(safe-area-inset-bottom)+68px)] md:pb-4'
+                      : 'pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-4'
                   }`
             }`}
           >
@@ -1136,8 +1136,8 @@ export default function TikTokFactSlide({
             onDoubleClick={(e) => e.stopPropagation()}
             className={`absolute right-2 z-rail flex flex-col items-center gap-2 lg:hidden ${
               cookieBannerVisible
-                ? 'bottom-[calc(6rem+env(safe-area-inset-bottom)+68px)]'
-                : 'bottom-[calc(6rem+env(safe-area-inset-bottom))]'
+                ? 'bottom-[calc(6rem+env(safe-area-inset-bottom)+68px)] md:bottom-5'
+                : 'bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-5'
             }`}
           >
             <IconButton

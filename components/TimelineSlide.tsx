@@ -401,10 +401,10 @@ export default function TimelineSlide({
       </div>
 
       <div
-        className={`relative z-content mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pt-5 ${
+        className={`relative z-content mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pt-14 lg:pt-5 ${
           cookieBannerVisible
-            ? 'pb-[calc(6rem+env(safe-area-inset-bottom)+64px)]'
-            : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'
+            ? 'pb-[calc(6rem+env(safe-area-inset-bottom)+64px)] md:pb-6'
+            : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6'
         }`}
       >
         <div className="rounded-sticker border border-cik-line bg-cik-bg-elevated/95 p-5 shadow-e3 backdrop-blur-xl">

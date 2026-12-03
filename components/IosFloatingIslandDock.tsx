@@ -53,7 +53,7 @@ export default function IosFloatingIslandDock({
     <div
       data-testid="ios-floating-dock-shell"
       inert={chromeBlocked ? true : undefined}
-      className={`pointer-events-none fixed inset-x-0 bottom-0 z-dock mx-auto w-full max-w-md px-2.5 pb-[max(8px,env(safe-area-inset-bottom))] ${
+      className={`pointer-events-none fixed inset-x-0 bottom-0 z-dock mx-auto w-full max-w-md px-2.5 pb-[max(8px,env(safe-area-inset-bottom))] md:max-w-[540px] ${
         chromeBlocked ? 'pointer-events-none opacity-0' : ''
       }`}
     >
