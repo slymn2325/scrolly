@@ -140,6 +140,36 @@ function normalizeTurkishUnit(rawUnit: string): string {
   return trimmed;
 }
 
+const NON_EN_SINGULAR_UNITS: Record<string, string> = {
+  veces: 'vez',
+  meses: 'mes',
+  años: 'año',
+  días: 'día',
+  horas: 'hora',
+  minutos: 'minuto',
+  segundos: 'segundo',
+  latidos: 'latido',
+  corazones: 'corazón',
+  jahre: 'Jahr',
+  tage: 'Tag',
+  stunden: 'Stunde',
+  minuten: 'Minute',
+  sekunden: 'Sekunde',
+  schläge: 'Schlag',
+  herzen: 'Herz',
+};
+
+function formatNonEnNonTrUnit(value: number, numStr: string, rawUnit: string): string {
+  if (rawUnit.startsWith('-')) {
+    return `${numStr}${rawUnit}`;
+  }
+  const unitText =
+    Math.abs(value) === 1
+      ? NON_EN_SINGULAR_UNITS[rawUnit.toLocaleLowerCase()] ?? rawUnit
+      : rawUnit;
+  return COMPACT_SYMBOLS.has(unitText) ? `${numStr}${unitText}` : `${numStr} ${unitText}`;
+}
+
 /**
  * Formats a numeric value together with an appropriately inflected singular/plural unit.
  * - English: singular when Math.abs(value) === 1 (e.g. `1 heart`, `1 day`), plural otherwise (`0 hearts`, `2 hearts`).
@@ -166,11 +196,10 @@ export function formatUnit(
   }
 
   // Non-English, non-Turkish units come pre-localized (e.g. German "Herzen", Spanish "segundos");
-  // avoid English -s/-ies inflection that corrupts other languages' grammar.
+  // avoid English -s/-ies inflection while attaching "-mal"/"-fach" suffixes directly and handling
+  // singular count === 1 for common plural units.
   if (lang !== 'en') {
-    return COMPACT_SYMBOLS.has(trimmedSingular)
-      ? `${numStr}${trimmedSingular}`
-      : `${numStr} ${trimmedSingular}`;
+    return formatNonEnNonTrUnit(value, numStr, trimmedSingular);
   }
 
   const lower = trimmedSingular.toLowerCase();
@@ -219,7 +248,7 @@ export function formatValueWithUnit(
   }
 
   if (lang !== 'en') {
-    return COMPACT_SYMBOLS.has(trimmed) ? `${numStr}${trimmed}` : `${numStr} ${trimmed}`;
+    return formatNonEnNonTrUnit(value, numStr, trimmed);
   }
 
   const lower = trimmed.toLowerCase();

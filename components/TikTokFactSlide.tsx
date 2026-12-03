@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  BookOpen,
   Bookmark,
   ChevronDown,
   ChevronUp,
@@ -11,7 +12,6 @@ import {
   Heart,
   Info,
   Loader2,
-  RotateCw,
   Share,
   X,
 } from 'lucide-react';
@@ -39,7 +39,7 @@ import { safeExternalHref } from '@/utils/phoneticDisplay';
 import { markFactSeenInStorage } from '@/utils/seenFacts';
 import { recordSrsReviewAndSync } from '@/utils/srsQueue';
 import { resolveFallbackVisualQuery } from '@/utils/topicMotif';
-import { motionVideoUrl, staticPosterUrl } from '@/utils/cardMediaUrl';
+import { staticPosterUrl } from '@/utils/cardMediaUrl';
 import SpoilerRevealText from '@/components/SpoilerRevealText';
 import type { SpoilerTarget } from '@/utils/spoilerMask';
 
@@ -76,34 +76,17 @@ const INFLIGHT_MEDIA_PREFETCH = new Set<string>();
 
 function triggerMediaUrlPreload(
   rawUrl: string | null | undefined,
-  mediaType?: string | null,
+  _mediaType?: string | null,
   posterUrl?: string | null
 ): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const poster = staticPosterUrl(rawUrl, posterUrl);
-  const video = motionVideoUrl(rawUrl, mediaType);
 
   if (poster && !PRELOADED_MEDIA_URLS.has(poster)) {
     PRELOADED_MEDIA_URLS.add(poster);
     const img = new window.Image();
     img.decoding = 'async';
     img.src = poster;
-  }
-
-  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  if (video && !connection?.saveData && !PRELOADED_MEDIA_URLS.has(video)) {
-    PRELOADED_MEDIA_URLS.add(video);
-    const link = document.createElement('link');
-    link.rel = 'preload';
-    link.as = 'video';
-    link.href = video;
-    document.head.appendChild(link);
-
-    const probeVideo = document.createElement('video');
-    probeVideo.preload = 'metadata';
-    probeVideo.muted = true;
-    probeVideo.playsInline = true;
-    probeVideo.src = video;
   }
 }
 
@@ -280,12 +263,20 @@ export default function TikTokFactSlide({
   useEffect(() => {
     if (!isExpanded || !bottomSheetRef.current) return;
     const sheet = bottomSheetRef.current;
+    if (!localGuessLocked) {
+      sheet.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
     const timer = window.setTimeout(() => {
-      const targetTop = localGuessLocked
-        ? sheet.scrollHeight
-        : Math.max(0, sheet.scrollHeight - sheet.clientHeight);
-      if (targetTop > 0) {
-        sheet.scrollTo({ top: targetTop, behavior: 'smooth' });
+      const banner = sheet.querySelector<HTMLElement>('[data-testid="guess-result-banner"]');
+      if (!banner) return;
+      const sheetRect = sheet.getBoundingClientRect();
+      const bannerRect = banner.getBoundingClientRect();
+      if (bannerRect.bottom > sheetRect.bottom - 12) {
+        const delta = Math.min(bannerRect.bottom - sheetRect.bottom + 24, 140);
+        if (delta > 0) {
+          sheet.scrollBy({ top: delta, behavior: 'smooth' });
+        }
       }
     }, 160);
     return () => window.clearTimeout(timer);
@@ -578,7 +569,7 @@ export default function TikTokFactSlide({
   const baseDisplayLikes =
     typeof fact.likesCount === 'number' ? Math.max(0, fact.likesCount) : baseLikesCount;
   // Liked adds +1 locally; unlike removes that +1. Never tied to favorite/save.
-  const _displayLikes = Math.max(0, baseDisplayLikes + (isLiked ? 1 : 0));
+  const displayLikes = Math.max(0, baseDisplayLikes + (isLiked ? 1 : 0));
 
   useEffect(() => {
     if (!isFlipped && !cardOverlay) return;
@@ -893,9 +884,9 @@ export default function TikTokFactSlide({
                 void trackEvent(factSlug, fact.category, 'expand', { surface: 'bottom_sheet' });
               }
             }}
-            className={`pointer-events-auto flex min-h-0 flex-col gap-2 rounded-t-3xl border-t border-cik-line bg-cik-bg/95 pl-4 pr-14 pt-2.5 shadow-[0_-12px_36px_rgba(0,0,0,0.16)] backdrop-blur-xl transition-all duration-300 ease-out lg:pr-4 lg:pt-3 ${
+            className={`pointer-events-auto flex min-h-0 flex-col gap-2 rounded-t-3xl border-t border-cik-line bg-cik-bg/95 pl-4 pr-14 pt-0 shadow-[0_-12px_36px_rgba(0,0,0,0.16)] backdrop-blur-xl transition-all duration-300 ease-out lg:pr-4 ${
               isExpanded
-                ? 'h-auto max-h-[84%] overflow-y-auto overscroll-y-contain pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-8 scrollbar-thin'
+                ? 'h-auto max-h-[calc(100%-3.75rem)] md:max-h-[84%] overflow-y-auto overscroll-y-contain pb-[calc(6.25rem+env(safe-area-inset-bottom))] md:pb-7 scrollbar-thin'
                 : `cursor-pointer overflow-hidden ${
                     cookieBannerVisible
                       ? 'pb-[calc(5rem+env(safe-area-inset-bottom)+68px)] md:pb-4'
@@ -903,62 +894,64 @@ export default function TikTokFactSlide({
                   }`
             }`}
           >
-            <div
-              aria-hidden="true"
-              className="mx-auto mb-0.5 h-1 w-9 shrink-0 rounded-full bg-cik-line"
-            />
+            <div className="sticky top-0 z-10 -mx-1 shrink-0 bg-cik-bg/95 px-1 pb-1.5 pt-2.5 backdrop-blur-md lg:pt-3">
+              <div
+                aria-hidden="true"
+                className="mx-auto mb-1.5 h-1 w-9 shrink-0 rounded-full bg-cik-line"
+              />
 
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface px-2.5 py-0.5 text-[11px] font-medium leading-tight text-cik-text-2">
-                <img
-                  src={catMeta.iconPath}
-                  alt=""
-                  aria-hidden="true"
-                  width={12}
-                  height={12}
-                  loading="eager"
-                  decoding="sync"
-                  className="h-3 w-3 shrink-0 object-contain"
-                />
-                <span>{catMeta.label[effectiveUiLang] ?? catMeta.label[lang]}</span>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface px-2.5 py-0.5 text-[11px] font-medium leading-tight text-cik-text-2">
+                  <img
+                    src={catMeta.iconPath}
+                    alt=""
+                    aria-hidden="true"
+                    width={12}
+                    height={12}
+                    loading="eager"
+                    decoding="sync"
+                    className="h-3 w-3 shrink-0 object-contain"
+                  />
+                  <span>{catMeta.label[effectiveUiLang] ?? catMeta.label[lang]}</span>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="front-see-details-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onButtonPop();
+                    setCardOverlay('source');
+                  }}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  aria-label={chrome.sourceLabel}
+                  className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface px-2.5 py-0.5 text-[11px] font-medium leading-tight text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-cta"
+                >
+                  <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{chrome.sourceLabel}</span>
+                </button>
+
+                {isSrsReview ? (
+                  <span
+                    data-testid="srs-review-badge"
+                    className="inline-flex items-center gap-1 rounded-full border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold leading-tight text-cik-butter-text"
+                  >
+                    {srsBadgeLabel || (effectiveUiLang === 'tr' ? 'Tekrar Zamanı' : 'Review Time')}
+                  </span>
+                ) : null}
+
+                {isTranslating ? (
+                  <span
+                    data-testid="translating-badge"
+                    className="inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface px-2.5 py-0.5 text-[11px] font-medium leading-tight text-cik-text-2"
+                  >
+                    <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
+                    <span>{chrome.translatingLabel}</span>
+                  </span>
+                ) : null}
               </div>
-
-              <button
-                type="button"
-                data-testid="front-see-details-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onButtonPop();
-                  setCardOverlay('source');
-                }}
-                onDoubleClick={(e) => e.stopPropagation()}
-                onPointerDown={(e) => e.stopPropagation()}
-                onTouchStart={(e) => e.stopPropagation()}
-                aria-label={chrome.sourceLabel}
-                className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface px-2.5 py-0.5 text-[11px] font-medium leading-tight text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-cta"
-              >
-                <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>{chrome.sourceLabel}</span>
-              </button>
-
-              {isSrsReview ? (
-                <span
-                  data-testid="srs-review-badge"
-                  className="inline-flex items-center gap-1 rounded-full border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold leading-tight text-cik-butter-text"
-                >
-                  {srsBadgeLabel || (effectiveUiLang === 'tr' ? 'Tekrar Zamanı' : 'Review Time')}
-                </span>
-              ) : null}
-
-              {isTranslating ? (
-                <span
-                  data-testid="translating-badge"
-                  className="inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface px-2.5 py-0.5 text-[11px] font-medium leading-tight text-cik-text-2"
-                >
-                  <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
-                  <span>{chrome.translatingLabel}</span>
-                </span>
-              ) : null}
             </div>
 
             <button
@@ -1142,16 +1135,33 @@ export default function TikTokFactSlide({
                 : 'bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-5'
             }`}
           >
-            <IconButton
-              label={lang === 'tr' ? (isLiked ? 'Beğeniyi kaldır' : 'Beğen') : isLiked ? 'Unlike' : 'Like'}
-              aria-pressed={isLiked}
-              data-testid="card-like-btn"
-              data-liked={isLiked ? 'true' : 'false'}
-              onClick={handleToggleLikeClick}
-              className={isLiked ? 'bg-cik-cta text-cik-on-cta' : ''}
-            >
-              <Heart size={24} strokeWidth={2} className={isLiked ? 'fill-current' : ''} />
-            </IconButton>
+            <div className="flex flex-col items-center gap-0.5">
+              <IconButton
+                label={
+                  displayLikes > 0
+                    ? `${chrome.likeLabel} ${displayLikes}`
+                    : lang === 'tr'
+                      ? isLiked
+                        ? 'Beğeniyi kaldır'
+                        : 'Beğen'
+                      : isLiked
+                        ? 'Unlike'
+                        : 'Like'
+                }
+                aria-pressed={isLiked}
+                data-testid="card-like-btn"
+                data-liked={isLiked ? 'true' : 'false'}
+                onClick={handleToggleLikeClick}
+                className={isLiked ? 'bg-cik-cta text-cik-on-cta' : ''}
+              >
+                <Heart size={24} strokeWidth={2} className={isLiked ? 'fill-current' : ''} />
+              </IconButton>
+              {displayLikes > 0 ? (
+                <span className="cik-caption-2 cik-tabular text-cik-text-2">
+                  {displayLikes > 999 ? `${(displayLikes / 1000).toFixed(1)}k` : displayLikes}
+                </span>
+              ) : null}
+            </div>
             <IconButton
               label={t.favorite}
               aria-pressed={isFavorite}
@@ -1173,7 +1183,7 @@ export default function TikTokFactSlide({
                 openSharedDetail();
               }}
             >
-              <RotateCw size={24} strokeWidth={2} />
+              <BookOpen size={24} strokeWidth={2} />
             </IconButton>
             <IconButton label={t.shareFact} data-testid="card-share-btn" onClick={handleShareClick}>
               <Share size={24} strokeWidth={2} />

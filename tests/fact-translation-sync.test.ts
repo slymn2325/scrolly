@@ -198,6 +198,19 @@ test('formatValueWithUnit avoids English pluralization rules on non-TR/non-EN la
   assert.equal(formatValueWithUnit(8, 'latidos', 'es'), '8 latidos');
   assert.equal(formatValueWithUnit(8, 'Herzen', 'de'), '8 Herzen');
   assert.equal(formatValueWithUnit(1, 'latido', 'es'), '1 latido');
+  assert.equal(formatValueWithUnit(7, '-mal', 'de'), '7-mal');
+  assert.equal(formatValueWithUnit(1, 'veces', 'es'), '1 vez');
+  assert.equal(formatValueWithUnit(12, 'veces', 'es'), '12 veces');
+});
+
+test('localizeDisplayNickname translates default explorer names across enabled languages', async () => {
+  const { localizeDisplayNickname } = await import(
+    pathToFileURL(path.join(root, 'utils/userMemory.ts')).href
+  );
+
+  assert.equal(localizeDisplayNickname('Curiosity Explorer #929', 'es'), 'Explorador Curioso #929');
+  assert.equal(localizeDisplayNickname('Curiosity Explorer #929', 'de'), 'Wissensentdecker #929');
+  assert.equal(localizeDisplayNickname('Explorador Curioso #929', 'tr'), 'Merak Kaşifi #929');
 });
 
 test('getGeminiModelCandidates prioritizes active Gemini 3.6/3.5/2.5 chain and drops deprecated 2.0-flash', async () => {

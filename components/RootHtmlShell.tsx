@@ -105,7 +105,7 @@ export default function RootHtmlShell({ lang, jsonLd, children }: RootHtmlShellP
         </Script>
         {process.env.NODE_ENV === 'production' ? (
           <Script id="ms-clarity" strategy="afterInteractive">
-            {`(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window, document, "clarity", "script", "${CLARITY_ID}");`}
+            {`(function(){var started=false;function boot(){if(started)return;try{if(window.localStorage.getItem('scrolly_consent_v2')!=='granted')return;}catch(e){return;}started=true;try{(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];if(y&&y.parentNode){y.parentNode.insertBefore(t,y);}})(window,document,"clarity","script","${CLARITY_ID}");}catch(e){}}boot();try{window.addEventListener('scrolly-consent-updated',function(ev){if(ev&&ev.detail==='granted')boot();},{once:true});}catch(e){}})();`}
           </Script>
         ) : null}
       </body>

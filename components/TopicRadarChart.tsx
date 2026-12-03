@@ -464,7 +464,9 @@ export default function TopicRadarChart({
             </svg>
             <span
               data-testid="intuition-score-value"
-              className="cik-title-3 cik-tabular absolute text-cik-text"
+              className={`cik-tabular absolute font-bold leading-none tracking-tight text-cik-text ${
+                hasAnyPersonalAccuracy && intuitionScore >= 100 ? 'text-[13px]' : 'text-[15px]'
+              }`}
             >
               {hasAnyPersonalAccuracy ? (safeLang === 'tr' ? `%${intuitionScore}` : `${intuitionScore}%`) : '--'}
             </span>
@@ -492,103 +494,87 @@ export default function TopicRadarChart({
 
       {/* DataMB Style Card: Percentile Comparison Header + Dynamic N-Axis Curiosity Radar SVG */}
       <div className="overflow-x-hidden rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm">
-        {/* 1. Compact DataMB Comparison Row */}
+        {/* 1. Compact DataMB Comparison Tile Grid */}
         <div
           data-testid="radar-percentile-table"
-          className="w-full overflow-x-auto overscroll-x-contain touch-pan-x rounded-xl border border-cik-line bg-cik-surface-2 px-2 py-2.5"
+          className="w-full rounded-xl border border-cik-line bg-cik-surface-2 px-2.5 py-2.5"
         >
-          <div
-            className="grid items-center gap-1 text-center"
-            style={{
-              minWidth: `${Math.max(460, 120 + activeAxes.length * 52)}px`,
-              gridTemplateColumns: `minmax(76px,1.1fr) repeat(${activeAxes.length},minmax(44px,1fr)) minmax(44px,0.8fr)`,
-            }}
-          >
-            {/* Header Row */}
-            <div className="cik-caption-2 pl-1 text-left text-cik-text-3">
-              {hasAnyPersonalAccuracy ? 'LIVE' : 'DATA'}
+          {/* Legend + Always-Visible ORT. Summary Bar */}
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-cik-line pb-2">
+            <div className="flex flex-wrap items-center gap-2.5 text-left">
+              <span className="cik-caption-2 font-semibold text-cik-text-3">
+                {hasAnyPersonalAccuracy ? 'LIVE' : 'DATA'}
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-cik-text">
+                <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-cik-cta" />
+                <span>{t.radarDiscoveryRow}</span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-cik-text-2">
+                <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-emerald-600" />
+                <span>{t.radarAccuracyRow}</span>
+              </span>
             </div>
+            <span
+              data-testid="radar-avg-summary"
+              className="inline-flex items-center gap-1 rounded-lg border border-cik-line bg-cik-surface px-2 py-0.5 text-[11px] font-semibold tabular-nums text-cik-cta"
+            >
+              <span>{t.radarAvgCol}</span>
+              <span>
+                {avgDiscoveryPct}% / {avgAccuracyPct}%
+              </span>
+            </span>
+          </div>
+
+          {/* Responsive Category Tiles */}
+          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
             {activeAxes.map((catId) => {
               const meta = getCategoryMeta(catId);
+              const stat = statsByCategory[catId];
               const isSelected = effectiveSelectedId === catId;
               return (
                 <button
-                  key={`hdr-${catId}`}
+                  key={`tile-${catId}`}
                   type="button"
                   onClick={() => handleSelectAxis(catId)}
                   onMouseEnter={() => setHoveredId(catId)}
                   onMouseLeave={() => setHoveredId(null)}
                   data-testid={`radar-table-col-${catId}`}
                   aria-label={meta.label[langCode] ?? meta.label[safeLang]}
-                  className={`cik-caption-2 flex min-h-11 flex-col items-center justify-center rounded-lg px-1 py-1 transition-colors ${
+                  className={`flex min-h-11 min-w-0 flex-col items-center justify-center rounded-lg border px-1.5 py-1.5 text-center transition-colors ${
                     isSelected
-                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200'
-                      : 'text-cik-text-2 hover:bg-cik-surface'
+                      ? 'border-cik-cta bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200'
+                      : 'border-transparent bg-cik-surface text-cik-text-2 hover:border-cik-line hover:text-cik-text'
                   }`}
                 >
-                  <img
-                    src={meta.iconPath}
-                    alt=""
-                    aria-hidden="true"
-                    className="h-3.5 w-3.5 object-contain"
-                  />
-                  <span className="cik-caption-2 mt-1 leading-none">
-                    {SHORT_TABLE_LABELS[catId][safeLang]}
+                  <span className="flex w-full min-w-0 items-center justify-center gap-1">
+                    <img
+                      src={meta.iconPath}
+                      alt=""
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 shrink-0 object-contain"
+                    />
+                    <span
+                      className={`cik-caption-2 truncate font-medium leading-none ${
+                        isSelected ? 'text-indigo-700 dark:text-indigo-200' : 'text-cik-text'
+                      }`}
+                    >
+                      {SHORT_TABLE_LABELS[catId][safeLang]}
+                    </span>
+                  </span>
+                  <span className="mt-1 flex items-center justify-center gap-1 text-[11px] font-semibold tabular-nums leading-none">
+                    <span className={isSelected ? 'text-indigo-700 dark:text-indigo-200' : 'text-cik-cta'}>
+                      {stat.discoveryPct}%
+                    </span>
+                    <span aria-hidden="true" className="text-cik-text-3">
+                      ·
+                    </span>
+                    <span className={isSelected ? 'text-emerald-700 dark:text-emerald-200' : 'text-emerald-600 dark:text-emerald-400'}>
+                      {stat.accuracyDisplayPct}%
+                    </span>
                   </span>
                 </button>
               );
             })}
-            <div className="cik-caption-2 text-cik-text-2">{t.radarAvgCol}</div>
-
-            {/* Row 1: Discovery % */}
-            <div className="flex items-center gap-1 pl-1 pt-1.5 text-left">
-              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-cik-cta" />
-              <span className="cik-caption-2 leading-tight text-cik-text">{t.radarDiscoveryRow}</span>
-            </div>
-            {activeAxes.map((catId) => {
-              const stat = statsByCategory[catId];
-              const isSelected = effectiveSelectedId === catId;
-              return (
-                <button
-                  key={`disc-${catId}`}
-                  type="button"
-                  onClick={() => handleSelectAxis(catId)}
-                  className={`cik-caption-2 mt-2 min-h-11 rounded-lg px-1 py-1 tabular-nums ${
-                    isSelected
-                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200'
-                      : 'text-cik-text'
-                  }`}
-                >
-                  {stat.discoveryPct}%
-                </button>
-              );
-            })}
-            <div className="cik-caption-2 mt-2 tabular-nums text-cik-cta">{avgDiscoveryPct}%</div>
-
-            {/* Row 2: Accuracy / Community Target % */}
-            <div className="flex items-center gap-1 pl-1 pt-1 text-left">
-              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-emerald-600" />
-              <span className="cik-caption-2 leading-tight text-cik-text-2">{t.radarAccuracyRow}</span>
-            </div>
-            {activeAxes.map((catId) => {
-              const stat = statsByCategory[catId];
-              const isSelected = effectiveSelectedId === catId;
-              return (
-                <button
-                  key={`acc-${catId}`}
-                  type="button"
-                  onClick={() => handleSelectAxis(catId)}
-                  className={`cik-caption-2 mt-1 min-h-11 rounded-lg px-1 py-1 tabular-nums ${
-                    isSelected
-                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200'
-                      : 'text-cik-text-2'
-                  }`}
-                >
-                  {stat.accuracyDisplayPct}%
-                </button>
-              );
-            })}
-            <div className="cik-caption-2 mt-1 tabular-nums text-cik-cta">{avgAccuracyPct}%</div>
           </div>
         </div>
 

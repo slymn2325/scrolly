@@ -1221,14 +1221,12 @@ export default function VocabularySlide({
                   {card.definitionEn && card.definitionEn !== shortMeaning ? (
                     <p className="text-zinc-300">{card.definitionEn}</p>
                   ) : null}
+                  {nuanceText ? (
+                    <p className="pt-1 line-clamp-2 text-[11px] font-medium leading-snug text-zinc-300">
+                      {nuanceText}
+                    </p>
+                  ) : null}
                 </div>
-              ) : null}
-
-              {/* 1-line Cultural / Usage Nuance */}
-              {nuanceText ? (
-                <p className="mt-2 line-clamp-2 text-[11px] font-medium leading-snug text-zinc-300">
-                  {nuanceText}
-                </p>
               ) : null}
             </div>
 

@@ -306,7 +306,7 @@ export default function LanguagePickerModal({
                         </span>
                       </span>
                       <span
-                        className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                        className={`hidden shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none sm:inline-flex ${
                           active
                             ? 'bg-cik-cta text-cik-on-cta'
                             : 'bg-cik-surface text-cik-text-2 ring-1 ring-cik-line'

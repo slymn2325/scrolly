@@ -78,14 +78,18 @@ export default function ScrollyStoryPlayer({
   const hasReportedCompletionRef = useRef(false);
   const viewedSlidesRef = useRef<Set<number>>(new Set());
 
+  const isDemoOrPreviewStoryId = (id?: string): boolean =>
+    !id || id === 'preview' || id.startsWith('landing-demo-') || id.startsWith('demo-');
+
   const emitStoryEvent = (
     eventType: string,
     slideIndex: number,
     meta?: Record<string, unknown>
   ) => {
     onStoryEvent?.({ eventType, slideIndex, meta });
-    if (!storyId || storyId === 'preview') return;
-    void fetch(`/api/stories/${encodeURIComponent(storyId)}`, {
+    if (isDemoOrPreviewStoryId(storyId)) return;
+    const activeStoryId = storyId as string;
+    void fetch(`/api/stories/${encodeURIComponent(activeStoryId)}`, {
       method: 'POST',
       credentials: 'omit',
       headers: { 'Content-Type': 'application/json' },
@@ -114,8 +118,9 @@ export default function ScrollyStoryPlayer({
     setExpandedCardId(null);
     if (cards.length > 0 && !viewedSlidesRef.current.has(currentIndex)) {
       viewedSlidesRef.current.add(currentIndex);
-      if (storyId && storyId !== 'preview') {
-        void fetch(`/api/stories/${encodeURIComponent(storyId)}`, {
+      if (!isDemoOrPreviewStoryId(storyId)) {
+        const activeStoryId = storyId as string;
+        void fetch(`/api/stories/${encodeURIComponent(activeStoryId)}`, {
           method: 'POST',
           credentials: 'omit',
           headers: { 'Content-Type': 'application/json' },

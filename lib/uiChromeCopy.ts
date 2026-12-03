@@ -62,6 +62,7 @@ export interface UiChromeCopy {
   deepAnalysisFallback: string;
   translatingLabel: string;
   hiddenAnswerLabel: string;
+  keyboardLabel: string;
 }
 
 const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
@@ -113,6 +114,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
       'Bu kart için doğrulanmış bilimsel arka plan ve ek açıklamalar detay ekranında yer alır.',
     translatingLabel: 'Çevriliyor...',
     hiddenAnswerLabel: 'Gizli cevap',
+    keyboardLabel: 'Klavye',
   },
   en: {
     brandSub: 'Science & Lang',
@@ -162,6 +164,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
       'Verified scientific context and deeper notes for this discovery appear in detail view.',
     translatingLabel: 'Translating...',
     hiddenAnswerLabel: 'Hidden answer',
+    keyboardLabel: 'Keyboard',
   },
   es: {
     brandSub: 'Ciencia e Idioma',
@@ -169,7 +172,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     chooseTopic: 'Elegir tema',
     categoryGroups: 'Grupos de temas',
     dailyTriple: 'Triple Diario',
-    creatorStudio: 'Estudio de Historias',
+    creatorStudio: 'Estudio Story',
     newBadge: 'NUEVO',
     langSettingsTitle: 'Configuración de idioma',
     langAndLearningAria: 'Idioma y aprendizaje',
@@ -211,6 +214,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
       'El contexto científico verificado y las notas ampliadas están disponibles en el detalle.',
     translatingLabel: 'Traduciendo...',
     hiddenAnswerLabel: 'Respuesta oculta',
+    keyboardLabel: 'Teclado',
   },
   de: {
     brandSub: 'Wissen & Sprache',
@@ -260,6 +264,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
       'Geprüfter wissenschaftlicher Hintergrund und weitere Erklärungen stehen im Detailbereich.',
     translatingLabel: 'Übersetze...',
     hiddenAnswerLabel: 'Versteckte Antwort',
+    keyboardLabel: 'Tastatur',
   },
   fr: {
     brandSub: 'Science & Langue',
@@ -309,6 +314,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
       'Le contexte scientifique vérifié et les explications détaillées figurent dans la fiche.',
     translatingLabel: 'Traduction...',
     hiddenAnswerLabel: 'Réponse cachée',
+    keyboardLabel: 'Clavier',
   },
   it: {
     brandSub: 'Scienza e Lingue',
@@ -358,6 +364,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
       'Il contesto scientifico verificato e le note complete sono nella vista dettaglio.',
     translatingLabel: 'Traduzione...',
     hiddenAnswerLabel: 'Risposta nascosta',
+    keyboardLabel: 'Tastiera',
   },
   pt: {
     brandSub: 'Ciência e Idioma',
@@ -407,6 +414,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
       'Contexto científico verificado e explicações completas disponíveis na tela de detalhes.',
     translatingLabel: 'Traduzindo...',
     hiddenAnswerLabel: 'Resposta oculta',
+    keyboardLabel: 'Teclado',
   },
   ja: {
     brandSub: '科学と言語',
@@ -455,6 +463,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     deepAnalysisFallback: '検証済みの科学的背景と詳しい解説は詳細画面で確認できます。',
     translatingLabel: '翻訳中...',
     hiddenAnswerLabel: '隠された答え',
+    keyboardLabel: 'キーボード',
   },
   ko: {
     brandSub: '과학과 언어',
@@ -503,6 +512,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     deepAnalysisFallback: '검증된 과학적 배경과 상세 설명을 상세 보기에서 확인할 수 있습니다.',
     translatingLabel: '번역 중...',
     hiddenAnswerLabel: '숨겨진 정답',
+    keyboardLabel: '키보드',
   },
   ar: {
     brandSub: 'العلوم واللغات',
@@ -551,6 +561,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     deepAnalysisFallback: 'السياق العلمي الموثق والشرح التفصيلي متاحان في شاشة التفاصيل.',
     translatingLabel: 'جارٍ الترجمة...',
     hiddenAnswerLabel: 'إجابة مخفية',
+    keyboardLabel: 'لوحة المفاتيح',
   },
   ru: {
     brandSub: 'Наука и языки',
@@ -600,6 +611,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
       'Проверенный научный контекст и подробные пояснения доступны на экране деталей.',
     translatingLabel: 'Перевод...',
     hiddenAnswerLabel: 'Скрытый ответ',
+    keyboardLabel: 'Клавиатура',
   },
   zh: {
     brandSub: '科学与语言',
@@ -648,6 +660,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     deepAnalysisFallback: '已验证的科学背景与延伸解读可在详情页中查看。',
     translatingLabel: '翻译中...',
     hiddenAnswerLabel: '隐藏答案',
+    keyboardLabel: '键盘',
   },
 };
 

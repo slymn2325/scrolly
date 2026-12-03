@@ -19,13 +19,16 @@ import {
 import CategoryIcon from '@/components/CategoryIcon';
 import DailyTripleGame from '@/components/DailyTripleGame';
 import { IconButton } from '@/components/cikartma';
+import { getSyncUiStrings } from '@/i18n/lazyLoader';
 import {
   CATEGORIES,
+  getCategoryMeta,
   type CategoryId,
   type Language,
   translations,
 } from '@/i18n/translations';
 import type { DailyTripleBundle } from '@/lib/dailyTriple';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { LocalizedContent } from '@/types/fact';
 import { sheetTransition } from '@/lib/motion';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
@@ -86,10 +89,12 @@ export default function QuizHubModal({
   onClose,
   onButtonPop,
 }: QuizHubModalProps) {
-  const t = translations[lang];
+  const activeUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
+  const t = getSyncUiStrings(activeUiLang) ?? translations[lang];
   const isPage = presentation === 'page';
   const reduced = useReducedMotion() === true;
   const clampedRecent = Math.min(5, Math.max(0, recentCount));
+  const sprintSlotsFilled = dailyCompleted ? 5 : 0;
 
   useEscapeClose(open && !isPage, onClose);
 
@@ -164,7 +169,7 @@ export default function QuizHubModal({
     {
       id: 'vocabulary',
       testId: 'start-vocab-quiz-btn',
-      title: t.wordLabTitle,
+      title: getCategoryMeta('vocabulary').label[activeUiLang] ?? t.wordLabTitle,
       body: t.wordLabDesc,
       icon: <BookOpen size={22} strokeWidth={2} aria-hidden="true" />,
       meta: 'B1–C2',
@@ -174,17 +179,17 @@ export default function QuizHubModal({
 
   const rightSidebarColumn = (
     <div className="space-y-4">
-      {/* Daily Sprint 5/5 Card */}
+      {/* Daily Sprint Card */}
       <div className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-cik-cta">
             <Sparkles size={14} aria-hidden="true" />
-            <span>{lang === 'tr' ? 'Günlük Sprint' : 'Daily Sprint'}</span>
+            <span>{activeUiLang === 'tr' ? 'Günlük Sprint' : 'Daily Sprint'}</span>
           </span>
           <span className="tabular-nums rounded-xl bg-cik-butter px-2.5 py-0.5 text-xs font-bold text-cik-butter-text">
             {dailyCompleted
               ? `${t.dailySprintDoneBadge}${dailyBestScore > 0 ? ` · ${dailyBestScore} XP` : ''}`
-              : `${clampedRecent}/5`}
+              : '0/5'}
           </span>
         </div>
 
@@ -192,11 +197,9 @@ export default function QuizHubModal({
           data-testid="quiz-hub-progress-strip"
           className="cik-footnote cik-tabular mt-2.5 text-cik-text-2"
         >
-          {clampedRecent}/5
-          {' · '}
           {dailyCompleted
-            ? `${t.dailySprintDoneBadge}${dailyBestScore > 0 ? ` · ${dailyBestScore} XP` : ''}`
-            : t.dailySprintTitle}
+            ? `5/5 · ${t.dailySprintDoneBadge}${dailyBestScore > 0 ? ` · ${dailyBestScore} XP` : ''}`
+            : `0/5 · ${t.dailySprintTitle}`}
         </p>
 
         <div className="mt-3 flex items-center gap-1.5" aria-hidden="true">
@@ -204,7 +207,7 @@ export default function QuizHubModal({
             <span
               key={slot}
               className={`h-2 flex-1 rounded-full ${
-                slot < clampedRecent ? 'bg-cik-cta' : 'bg-cik-surface-2'
+                slot < sprintSlotsFilled ? 'bg-cik-cta' : 'bg-cik-surface-2'
               }`}
             />
           ))}
@@ -220,10 +223,10 @@ export default function QuizHubModal({
         >
           <span>
             {dailyCompleted
-              ? lang === 'tr'
+              ? activeUiLang === 'tr'
                 ? 'Hafıza Quizini Başlat'
                 : 'Start Memory Quiz'
-              : lang === 'tr'
+              : activeUiLang === 'tr'
                 ? 'Günlük Sprinti Çöz'
                 : 'Play Daily Sprint'}
           </span>
@@ -236,7 +239,7 @@ export default function QuizHubModal({
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-cik-text-2">
             <BarChart3 size={14} className="text-cik-cta" aria-hidden="true" />
-            <span>{lang === 'tr' ? 'Kategori İsabeti' : 'Category Accuracy'}</span>
+            <span>{activeUiLang === 'tr' ? 'Kategori İsabeti' : 'Category Accuracy'}</span>
           </span>
         </div>
 
@@ -247,10 +250,10 @@ export default function QuizHubModal({
                 <div className="flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-cik-text">
                     <CategoryIcon id={cat.id} size={14} />
-                    <span className="truncate">{cat.label[lang]}</span>
+                    <span className="truncate">{cat.label[activeUiLang] ?? cat.label[lang]}</span>
                   </span>
                   <span className="tabular-nums font-bold text-cik-text-2">
-                    %{avgPct} · {attempts}
+                    {activeUiLang === 'tr' ? `%${avgPct}` : `${avgPct}%`} · {attempts}
                   </span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-cik-surface-2">
@@ -264,7 +267,7 @@ export default function QuizHubModal({
           </div>
         ) : (
           <p className="mt-3 text-xs leading-relaxed text-cik-text-2">
-            {lang === 'tr'
+            {activeUiLang === 'tr'
               ? 'Quiz çözdükçe kategori bazlı isabet yüzdelerin burada görünecek.'
               : 'Your per-category accuracy stats will appear here as you answer quizzes.'}
           </p>
@@ -274,7 +277,7 @@ export default function QuizHubModal({
       {/* Quick Mode Switcher */}
       <div className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
         <p className="text-xs font-bold uppercase tracking-wide text-cik-text-2">
-          {lang === 'tr' ? 'Hızlı Geçiş' : 'Quick Switch'}
+          {activeUiLang === 'tr' ? 'Hızlı Geçiş' : 'Quick Switch'}
         </p>
         <div className="mt-3 flex flex-col gap-2">
           <button
@@ -304,7 +307,7 @@ export default function QuizHubModal({
           >
             <span className="inline-flex items-center gap-2">
               <CalendarCheck size={15} aria-hidden="true" />
-              <span>{lang === 'tr' ? "Günün 3'lü Tahmini" : 'Daily Triple'}</span>
+              <span>{activeUiLang === 'tr' ? "Günün 3'lü Tahmini" : 'Daily Triple'}</span>
             </span>
             <ArrowRight size={14} aria-hidden="true" />
           </button>

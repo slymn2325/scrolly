@@ -31,4 +31,9 @@ export function applyGoogleConsentChoice(choice: ConsentChoice): void {
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push(['consent', 'update', consentPayload]);
   }
+  try {
+    window.dispatchEvent(new CustomEvent('scrolly-consent-updated', { detail: choice }));
+  } catch {
+    // Ignore dispatch failures in restricted environments
+  }
 }

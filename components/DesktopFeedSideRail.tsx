@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import {
+  BookOpen,
   Bookmark,
   CheckCircle2,
   ChevronDown,
@@ -11,7 +12,6 @@ import {
   Keyboard,
   Loader2,
   Lock,
-  RotateCw,
   Share,
   Sparkles,
 } from 'lucide-react';
@@ -199,18 +199,25 @@ export default function DesktopFeedSideRail({
         aria-label={chrome.cardActionsAria}
       >
         {onLike && (
-          <IconButton
-            label={
-              likesCount > 0 ? `${chrome.likeLabel} ${likesCount}` : chrome.likeLabel
-            }
-            data-testid="desktop-action-like"
-            onClick={onLike}
-            disabled={!canLike}
-            aria-pressed={isLiked}
-            className={isLiked && canLike ? 'bg-cik-cta text-cik-on-cta' : 'disabled:opacity-40'}
-          >
-            <Heart size={24} strokeWidth={2} className={isLiked && canLike ? 'fill-current' : ''} />
-          </IconButton>
+          <div className="flex flex-col items-center gap-0.5">
+            <IconButton
+              label={
+                likesCount > 0 ? `${chrome.likeLabel} ${likesCount}` : chrome.likeLabel
+              }
+              data-testid="desktop-action-like"
+              onClick={onLike}
+              disabled={!canLike}
+              aria-pressed={isLiked}
+              className={isLiked && canLike ? 'bg-cik-cta text-cik-on-cta' : 'disabled:opacity-40'}
+            >
+              <Heart size={24} strokeWidth={2} className={isLiked && canLike ? 'fill-current' : ''} />
+            </IconButton>
+            {likesCount > 0 ? (
+              <span className="cik-caption-2 cik-tabular text-cik-text-2">
+                {likesCount > 999 ? `${(likesCount / 1000).toFixed(1)}k` : likesCount}
+              </span>
+            ) : null}
+          </div>
         )}
         {onSave && (
           <IconButton
@@ -233,7 +240,7 @@ export default function DesktopFeedSideRail({
             aria-pressed={isDetailOpen}
             className={isDetailOpen && canDetail ? 'bg-cik-cta/10 text-cik-cta' : 'disabled:opacity-40'}
           >
-            <RotateCw size={24} strokeWidth={2} />
+            <BookOpen size={24} strokeWidth={2} />
           </IconButton>
         )}
         {onShare && (
@@ -379,7 +386,7 @@ export default function DesktopFeedSideRail({
               {activeFact ? (
                 <MediaAttributionBadge
                   className="mt-2"
-                  lang={lang}
+                  lang={activeUiLang}
                   card={{
                     gifUrl: activeFact.gifUrl,
                     posterUrl: activeFact.posterUrl,
@@ -402,22 +409,22 @@ export default function DesktopFeedSideRail({
             >
               <span className="inline-flex items-center gap-2">
                 <Keyboard className="h-4 w-4" aria-hidden="true" />
-                <span>{lang === 'tr' ? 'Klavye' : 'Keyboard'}</span>
+                <span>{chrome.keyboardLabel}</span>
               </span>
               {shortcutsOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
             {shortcutsOpen && (
               <ul className="cik-caption-2 mt-2 space-y-2 text-cik-text-2">
                 <li className="flex items-center justify-between gap-2">
-                  <span>{lang === 'tr' ? 'Sonraki' : 'Next'}</span>
+                  <span>{chrome.nextCard}</span>
                   <kbd className="rounded-cik-sm bg-cik-bg-elevated px-2 py-1 font-mono text-cik-text">↓ J</kbd>
                 </li>
                 <li className="flex items-center justify-between gap-2">
-                  <span>{lang === 'tr' ? 'Önceki' : 'Previous'}</span>
+                  <span>{chrome.prevCard}</span>
                   <kbd className="rounded-cik-sm bg-cik-bg-elevated px-2 py-1 font-mono text-cik-text">↑ K</kbd>
                 </li>
                 <li className="flex items-center justify-between gap-2">
-                  <span>{lang === 'tr' ? 'Kartı çevir / Detay' : 'Flip / Detail'}</span>
+                  <span>{chrome.detailLabel}</span>
                   <kbd className="rounded-cik-sm bg-cik-bg-elevated px-2 py-1 font-mono text-cik-text">Space</kbd>
                 </li>
               </ul>

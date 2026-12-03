@@ -82,7 +82,9 @@ export default function DesktopLeftNav({
   const highlightedTab =
     activeRoute === 'home' ? (activeTab === 'language' ? 'explore' : activeTab) : null;
   const locale = activeUiLang;
-  const displayAccountLabel = accountLabel ? localizeDisplayNickname(accountLabel, lang) : null;
+  const displayAccountLabel = accountLabel
+    ? localizeDisplayNickname(accountLabel, activeUiLang)
+    : null;
 
   useEffect(() => {
     if (typeof document === 'undefined') return;

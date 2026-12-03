@@ -1,17 +1,20 @@
 'use client';
 
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
 import { Check, Copy, Download, Film, Loader2, MessageCircle, Share2, X } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import IconButton from '@/components/cikartma/IconButton';
 import Skeleton from '@/components/cikartma/Skeleton';
-import { type Language, translations } from '@/i18n/translations';
+import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
+import { type Language } from '@/i18n/translations';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { detectMediaProvider } from '@/lib/mediaProvider';
 import { fetchCardMediaFromApi } from '@/lib/telemetry';
 import { sheetDismiss, sheetTransition } from '@/lib/motion';
-import type { FactCard } from '@/types/fact';
+import type { FactCard, LocalizedContent } from '@/types/fact';
 import { motionVideoUrl, staticPosterUrl } from '@/utils/cardMediaUrl';
 import { getFactPrimarySlug, getFactUrl } from '@/utils/factsData';
 import { resolveFallbackVisualQuery } from '@/utils/topicMotif';
@@ -106,6 +109,9 @@ interface StoryShareModalProps {
   open: boolean;
   fact: FactCard | null;
   lang: Language;
+  uiLang?: EnabledLanguageCode | string;
+  uiStrings?: UiStrings;
+  translatedContent?: Partial<LocalizedContent> | null;
   onClose: () => void;
   onButtonPop: () => void;
 }
@@ -114,6 +120,9 @@ export default function StoryShareModal({
   open,
   fact,
   lang,
+  uiLang,
+  uiStrings,
+  translatedContent,
   onClose,
   onButtonPop,
 }: StoryShareModalProps) {
@@ -136,7 +145,22 @@ export default function StoryShareModal({
   const [gifStatusMsg, setGifStatusMsg] = useState<string | null>(null);
   const [showQuickShareMenu, setShowQuickShareMenu] = useState(false);
 
-  const t = translations[lang];
+  const activeUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
+  const baseLang: Language = activeUiLang === 'tr' ? 'tr' : 'en';
+  const t = uiStrings ?? getSyncUiStrings(activeUiLang);
+
+  const localized = useMemo(
+    () => (fact ? resolveClientFactContent(fact, activeUiLang, translatedContent) : null),
+    [fact, activeUiLang, translatedContent]
+  );
+
+  const localizedFact = useMemo<FactCard | null>(() => {
+    if (!fact || !localized) return fact;
+    return {
+      ...fact,
+      [baseLang]: localized,
+    };
+  }, [fact, localized, baseLang]);
 
   useEscapeClose(open, onClose);
 
@@ -250,7 +274,7 @@ export default function StoryShareModal({
   }, [open, mounted]);
 
   useEffect(() => {
-    if (!open || !fact) {
+    if (!open || !localizedFact) {
       setAsset(null);
       setShowQuickShareMenu(false);
       setGifStatusMsg(null);
@@ -264,7 +288,7 @@ export default function StoryShareModal({
     setGifStatusMsg(null);
     setOgStoryStatusMsg(null);
 
-    generateStoryCardImage(fact, lang)
+    generateStoryCardImage(localizedFact, baseLang)
       .then((res) => {
         if (!cancelled) {
           setAsset(res);
@@ -280,7 +304,7 @@ export default function StoryShareModal({
     return () => {
       cancelled = true;
     };
-  }, [open, fact, lang]);
+  }, [open, localizedFact, baseLang]);
 
   const triggerDownload = (dataUrl: string, fileName: string, showPngToast = true) => {
     const link = document.createElement('a');
@@ -296,15 +320,16 @@ export default function StoryShareModal({
   };
 
   const buildSharePayload = (targetFact: FactCard) => {
-    const localized = targetFact[lang];
+    const resolvedLocalized =
+      localized && targetFact.id === fact?.id ? localized : targetFact[baseLang];
     const origin =
       typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live';
     const isVocabFact = targetFact.sketchType === 'vocabulary';
     const shareUrl = isVocabFact
-      ? `${origin}${lang === 'en' ? '/en' : ''}/?category=vocabulary&vocab=${encodeURIComponent(targetFact.id)}`
-      : `${origin}${getFactUrl(targetFact, lang)}`;
-    const shareText = `${localized.title} · ${t.brandName}`;
-    return { localized, shareUrl, shareText };
+      ? `${origin}${baseLang === 'en' ? '/en' : ''}/?category=vocabulary&vocab=${encodeURIComponent(targetFact.id)}`
+      : `${origin}${getFactUrl(targetFact, baseLang)}`;
+    const shareText = `${resolvedLocalized.title} · ${t.brandName}`;
+    return { localized: resolvedLocalized, shareUrl, shareText };
   };
 
   const handleNativeShare = async () => {
@@ -353,33 +378,33 @@ export default function StoryShareModal({
     const slug = getFactPrimarySlug(fact);
     const isVocab = fact.sketchType === 'vocabulary';
     const ogUrl = isVocab
-      ? buildOgImagePath({ kind: 'learn', pair: 'tr-en', slug: fact.id || slug, lang }, 'story')
-      : buildOgImagePath({ kind: 'fact', slug, lang }, 'story');
-    const { localized, shareUrl, shareText } = buildSharePayload(fact);
+      ? buildOgImagePath({ kind: 'learn', pair: 'tr-en', slug: fact.id || slug, lang: baseLang }, 'story')
+      : buildOgImagePath({ kind: 'fact', slug, lang: activeUiLang }, 'story');
+    const { localized: shareLocalized, shareUrl, shareText } = buildSharePayload(fact);
 
     try {
       const result = await shareOrDownloadOgStoryImage({
         ogUrl,
         filename: `scrolly-9-16-${slug}.png`,
-        title: localized.title,
+        title: shareLocalized.title,
         text: shareText,
         url: shareUrl,
       });
 
       if (result.method === 'shared') {
         setOgStoryStatusMsg(
-          lang === 'tr' ? '9:16 Story paylaşıldı ✓' : '9:16 Story shared ✓',
+          activeUiLang === 'tr' ? '9:16 Story paylaşıldı ✓' : '9:16 Story shared ✓',
         );
       } else if (result.method === 'downloaded') {
         setDownloadedFeedback(true);
         setTimeout(() => setDownloadedFeedback(false), 2400);
         setShowQuickShareMenu(true);
         setOgStoryStatusMsg(
-          lang === 'tr' ? '9:16 Story PNG olarak indirildi ✓' : '9:16 Story PNG downloaded ✓',
+          activeUiLang === 'tr' ? '9:16 Story PNG olarak indirildi ✓' : '9:16 Story PNG downloaded ✓',
         );
       } else if (result.method === 'error') {
         setOgStoryStatusMsg(
-          lang === 'tr'
+          activeUiLang === 'tr'
             ? '9:16 Story hazırlanırken hata oluştu.'
             : 'Could not generate 9:16 Story PNG.',
         );
@@ -442,8 +467,8 @@ export default function StoryShareModal({
 
   const canonicalCopyUrl = fact
     ? fact.sketchType === 'vocabulary'
-      ? `${typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live'}${lang === 'en' ? '/en' : ''}/?category=vocabulary&vocab=${encodeURIComponent(fact.id)}`
-      : canonicalFactShareUrl(getFactPrimarySlug(fact), lang === 'en' ? 'en' : 'tr')
+      ? `${typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live'}${baseLang === 'en' ? '/en' : ''}/?category=vocabulary&vocab=${encodeURIComponent(fact.id)}`
+      : canonicalFactShareUrl(getFactPrimarySlug(fact), baseLang)
     : '';
 
   const handleCopyLink = async () => {
@@ -496,7 +521,7 @@ export default function StoryShareModal({
     videoUrl: fact.gifUrl,
   });
   const providerLabel = provider?.id === 'wikimedia' ? 'Wikimedia' : provider?.label;
-  const animatedGifBtnLabel = lang === 'tr' ? 'GIF paylaş' : 'Share GIF';
+  const animatedGifBtnLabel = activeUiLang === 'tr' ? 'GIF paylaş' : 'Share GIF';
 
   return createPortal(
     <AnimatePresence>
@@ -585,7 +610,9 @@ export default function StoryShareModal({
               )}
               {previewHasImage && (
                 <div className="absolute inset-x-0 bottom-0 bg-cik-text px-3 py-3">
-                  <p className="cik-caption-2 line-clamp-4 text-cik-bg">{fact[lang].title}</p>
+                  <p className="cik-caption-2 line-clamp-4 text-cik-bg">
+                    {localized?.title ?? fact[baseLang].title}
+                  </p>
                   <p className="cik-caption-2 mt-1 text-cik-bg">scrolly.live</p>
                   {providerLabel ? <p className="cik-caption-2 mt-1 text-cik-bg">{providerLabel}</p> : null}
                 </div>
@@ -617,48 +644,23 @@ export default function StoryShareModal({
                 type="button"
                 whileTap={reduced ? undefined : { scale: 0.96 }}
                 disabled={sharingOgStory}
-                aria-busy={sharingOgStory}
-                onClick={() => void handleShareOrDownloadOgStory()}
-                data-testid="story-og-share-btn"
+                aria-busy={sharingOgStory || generating}
+                onClick={() => {
+                  if (asset) {
+                    void handleNativeShare();
+                  } else {
+                    void handleShareOrDownloadOgStory();
+                  }
+                }}
+                data-testid="story-share-native-btn"
                 className="cik-headline flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
               >
-                {sharingOgStory ? (
+                {sharingOgStory || (generating && !asset) ? (
                   <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                 ) : (
                   <Share2 size={16} strokeWidth={2} aria-hidden="true" />
                 )}
-                <span>
-                  {sharingOgStory
-                    ? lang === 'tr'
-                      ? '9:16 Story hazırlanıyor...'
-                      : 'Preparing 9:16 Story...'
-                    : lang === 'tr'
-                      ? '9:16 Story Paylaş / İndir'
-                      : 'Share / Download 9:16 Story'}
-                </span>
-              </motion.button>
-
-              <motion.button
-                type="button"
-                whileTap={reduced ? undefined : { scale: 0.96 }}
-                disabled={!asset || generating}
-                aria-busy={generating}
-                onClick={handleNativeShare}
-                data-testid="story-share-native-btn"
-                className="cik-footnote flex h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-pink px-4 text-cik-text disabled:opacity-60"
-              >
-                {generating && !asset ? (
-                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <Share2 size={16} strokeWidth={2} aria-hidden="true" />
-                )}
-                <span>
-                  {generating && !asset
-                    ? lang === 'tr'
-                      ? 'Kart hazırlanıyor...'
-                      : 'Preparing card...'
-                    : t.storyShareNativeBtn}
-                </span>
+                <span>{t.storyShareNativeBtn}</span>
               </motion.button>
 
               {fact.gifUrl && (
@@ -671,7 +673,7 @@ export default function StoryShareModal({
                   className="cik-footnote flex h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface-2 px-4 text-cik-text disabled:opacity-40"
                 >
                   <Film size={16} strokeWidth={2} aria-hidden="true" />
-                  <span>{downloadingGif ? (lang === 'tr' ? 'Hazırlanıyor' : 'Preparing') : animatedGifBtnLabel}</span>
+                  <span>{downloadingGif ? t.storyGenerating : animatedGifBtnLabel}</span>
                 </motion.button>
               )}
 
@@ -679,23 +681,23 @@ export default function StoryShareModal({
                 <motion.button
                   type="button"
                   whileTap={reduced ? undefined : { scale: 0.96 }}
-                  disabled={!asset || generating}
-                  onClick={handleDownloadPng}
+                  disabled={sharingOgStory}
+                  onClick={() => {
+                    if (asset) {
+                      handleDownloadPng();
+                    } else {
+                      void handleShareOrDownloadOgStory();
+                    }
+                  }}
                   data-testid="story-download-btn"
                   className="cik-footnote flex h-11 items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-3 text-cik-text disabled:opacity-50"
                 >
-                  {generating && !asset ? (
+                  {sharingOgStory || (generating && !asset) ? (
                     <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                   ) : (
                     <Download size={16} strokeWidth={2} aria-hidden="true" />
                   )}
-                  <span>
-                    {generating && !asset
-                      ? lang === 'tr'
-                        ? 'Hazırlanıyor'
-                        : 'Preparing'
-                      : t.storyDownloadBtn}
-                  </span>
+                  <span>{t.storyDownloadBtn}</span>
                 </motion.button>
 
                 <motion.button

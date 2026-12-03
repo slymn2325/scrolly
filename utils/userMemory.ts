@@ -1,4 +1,5 @@
 import type { CategoryId, Language } from '@/i18n/translations';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { isAppearanceMode, resolveDocumentDark, type AppearanceMode } from '@/lib/theme';
 import { cryptoRandomUuid } from '@/utils/cryptoRandom';
 import { LEAGUE_SHIELD_MAP, type LeagueTierId } from '@/utils/icons8Assets';
@@ -302,23 +303,157 @@ export const SYSTEM_NICKNAME_PAIRS: ReadonlyArray<{ tr: string; en: string }> = 
   { tr: 'Kâşif', en: 'Explorer' },
 ];
 
+const MULTILINGUAL_NICKNAME_MAP: Record<string, Partial<Record<EnabledLanguageCode, string>>> = {
+  'Curiosity Explorer': {
+    es: 'Explorador Curioso',
+    de: 'Wissensentdecker',
+    fr: 'Explorateur Curieux',
+    it: 'Esploratore Curioso',
+    pt: 'Explorador Curioso',
+    ja: '知の探求者',
+    ko: '호기심 탐험가',
+    ar: 'مستكشف المعرفة',
+    ru: 'Искатель Знаний',
+    zh: '好奇探索者',
+  },
+  'Cosmic Fox': {
+    es: 'Zorro Cósmico',
+    de: 'Kosmischer Fuchs',
+    fr: 'Renard Cosmique',
+    it: 'Volpe Cosmica',
+    pt: 'Raposa Cósmica',
+    ja: '宇宙ギツネ',
+    ko: '우주 여우',
+    ar: 'الثعلب الكوني',
+    ru: 'Космический Лис',
+    zh: '宇宙狐',
+  },
+  'Data Explorer': {
+    es: 'Explorador de Datos',
+    de: 'Datenentdecker',
+    fr: 'Explorateur de Données',
+    it: 'Esploratore Dati',
+    pt: 'Explorador de Dados',
+    ja: 'データ探検家',
+    ko: '데이터 탐험가',
+    ar: 'مستكشف البيانات',
+    ru: 'Исследователь Данных',
+    zh: '数据探索者',
+  },
+  'Quantum Owl': {
+    es: 'Búho Cuántico',
+    de: 'Quanteneule',
+    fr: 'Hibou Quantique',
+    it: 'Gufo Quantistico',
+    pt: 'Coruja Quântica',
+    ja: '量子フクロウ',
+    ko: '양자 부엉이',
+    ar: 'البومة الكمومية',
+    ru: 'Квантовая Сова',
+    zh: '量子猫头鹰',
+  },
+  'Wonder Hunter': {
+    es: 'Cazador de Asombro',
+    de: 'Wunderjäger',
+    fr: 'Chasseur de Merveilles',
+    it: 'Cacciatore di Meraviglie',
+    pt: 'Caçador de Maravilhas',
+    ja: '驚異ハンター',
+    ko: '경이 헌터',
+    ar: 'صائد العجائب',
+    ru: 'Охотник за Чудесами',
+    zh: '奇观猎手',
+  },
+  'Star Voyager': {
+    es: 'Viajero Estelar',
+    de: 'Sternenreisender',
+    fr: 'Voyageur Stellaire',
+    it: 'Viaggiatore Stellare',
+    pt: 'Viajante Estelar',
+    ja: '星間航海者',
+    ko: '별의 항해자',
+    ar: 'مسافر النجوم',
+    ru: 'Звёздный Странник',
+    zh: '星际旅人',
+  },
+  'Nova Mind': {
+    es: 'Mente Nova',
+    de: 'Nova-Geist',
+    fr: 'Esprit Nova',
+    it: 'Mente Nova',
+    pt: 'Mente Nova',
+    ja: 'ノヴァマインド',
+    ko: '노바 마인드',
+    ar: 'عقل نوفا',
+    ru: 'Разум Нова',
+    zh: '新星思维',
+  },
+  'Fact Falcon': {
+    es: 'Halcón del Saber',
+    de: 'Faktenfalke',
+    fr: 'Faucon du Savoir',
+    it: 'Falco dei Fatti',
+    pt: 'Falcão dos Fatos',
+    ja: 'ファクト・ファルコン',
+    ko: '팩트 팔콘',
+    ar: 'صقر الحقائق',
+    ru: 'Сокол Фактов',
+    zh: '真相猎鹰',
+  },
+  'Time Traveler': {
+    es: 'Viajero del Tiempo',
+    de: 'Zeitreisender',
+    fr: 'Voyageur Temporel',
+    it: 'Viaggiatore del Tempo',
+    pt: 'Viajante do Tempo',
+    ja: 'タイムトラベラー',
+    ko: '시간 여행자',
+    ar: 'مسافر عبر الزمن',
+    ru: 'Путешественник во Времени',
+    zh: '时间旅人',
+  },
+  Explorer: {
+    es: 'Explorador',
+    de: 'Entdecker',
+    fr: 'Explorateur',
+    it: 'Esploratore',
+    pt: 'Explorador',
+    ja: '探求者',
+    ko: '탐험가',
+    ar: 'مستكشف',
+    ru: 'Исследователь',
+    zh: '探索者',
+  },
+};
+
 export function localizeDisplayNickname(
   name: string | undefined | null,
-  lang: Language
+  lang: Language | EnabledLanguageCode | string
 ): string {
   const trimmed = (name || '').trim();
   if (!trimmed) return '';
   const match = trimmed.match(/^(.+?)(\s*#\d+)?$/);
   if (!match) return trimmed;
   const base = match[1].trim();
+  const baseLowerTr = base.toLocaleLowerCase('tr-TR');
+  const baseLower = base.toLowerCase();
   const suffix = match[2] ? ` #${match[2].replace(/\D/g, '')}` : '';
-  const pair = SYSTEM_NICKNAME_PAIRS.find(
-    (p) =>
-      p.tr.toLocaleLowerCase('tr-TR') === base.toLocaleLowerCase('tr-TR') ||
-      p.en.toLowerCase() === base.toLowerCase()
-  );
+  const pair = SYSTEM_NICKNAME_PAIRS.find((p) => {
+    if (
+      p.tr.toLocaleLowerCase('tr-TR') === baseLowerTr ||
+      p.en.toLowerCase() === baseLower
+    ) {
+      return true;
+    }
+    const extra = MULTILINGUAL_NICKNAME_MAP[p.en];
+    return extra ? Object.values(extra).some((v) => v?.toLowerCase() === baseLower) : false;
+  });
   if (!pair) return trimmed;
-  return `${lang === 'en' ? pair.en : pair.tr}${suffix}`;
+  const targetLang = normalizeEnabledLanguage(lang) ?? (lang === 'en' ? 'en' : 'tr');
+  if (targetLang === 'tr') return `${pair.tr}${suffix}`;
+  if (targetLang === 'en') return `${pair.en}${suffix}`;
+  const localized = MULTILINGUAL_NICKNAME_MAP[pair.en]?.[targetLang] || pair.en;
+  return `${localized}${suffix}`;
 }
 
 export function getDefaultNickname(lang: Language, tagNumber: number): string {

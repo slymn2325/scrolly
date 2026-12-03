@@ -48,9 +48,9 @@ export default function NotificationsBell({
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const activeUiLang = normalizeEnabledLanguage(uiLang) ?? lang;
+  const noteLang: Language = activeUiLang === 'tr' ? 'tr' : 'en';
   const chrome = getUiChromeCopy(activeUiLang);
-  const notes = buildHomeNotes(lang);
-  const previewNotes = notes.slice(0, 5);
+  const notes = buildHomeNotes(noteLang);
   const unread = allRead ? 0 : notes.length;
   const label =
     unread > 0 ? `${chrome.notifications} (${unread})` : chrome.notifications;
@@ -160,7 +160,7 @@ export default function NotificationsBell({
             </div>
 
             <ul className="mt-1.5 flex flex-col gap-1">
-              {previewNotes.map((note) => (
+              {notes.map((note) => (
                 <li
                   key={note.id}
                   className={`flex items-start gap-2.5 rounded-xl px-2 py-2 transition-colors ${
@@ -196,9 +196,10 @@ export default function NotificationsBell({
             <button
               type="button"
               data-testid="notifications-see-all-btn"
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation();
                 setMenuOpen(false);
-                setSheetOpen(true);
+                requestAnimationFrame(() => setSheetOpen(true));
               }}
               className="mt-1.5 flex w-full items-center justify-between rounded-xl border-t border-cik-line px-2.5 py-2.5 text-xs font-extrabold text-cik-cta hover:bg-cik-surface-2 focus:outline-none"
             >
@@ -212,7 +213,7 @@ export default function NotificationsBell({
 
       <NotificationsSheet
         open={sheetOpen}
-        lang={lang}
+        lang={noteLang}
         uiLang={activeUiLang}
         notes={notes}
         allRead={allRead}

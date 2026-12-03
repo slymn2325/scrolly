@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import CookieBanner from '@/components/CookieBanner';
@@ -18,6 +17,7 @@ import ExploreTopHeader from '@/components/ExploreTopHeader';
 import IosFloatingIslandDock, { type DockTabId } from '@/components/IosFloatingIslandDock';
 import LanguagePickerModal from '@/components/LanguagePickerModal';
 import type { AuthTriggerSource } from '@/components/LazyAuthPrompt';
+import { isFirstVisitProfile } from '@/components/onboarding/firstVisit';
 import { GUESS_CORRECT_EVENT } from '@/components/celebrations/events';
 import { clearCelebrationFlags } from '@/components/celebrations/storage';
 import type { ActiveQuizMode } from '@/components/MemoryQuizCard';
@@ -617,7 +617,6 @@ export default function HomeClient({
   initialUiLang,
   initialUiStrings,
 }: HomeClientProps) {
-  const router = useRouter();
   const resolvedInitialUiLang: EnabledLanguageCode =
     normalizeEnabledLanguage(initialUiLang) ?? initialLang;
   const allFactsRef = useRef<FactCardType[]>(initialFacts);
@@ -638,8 +637,10 @@ export default function HomeClient({
     Record<string, Partial<LocalizedContent>>
   >({});
   const [translatingFactKeys, setTranslatingFactKeys] = useState<Record<string, boolean>>({});
+  const [translateRetryTick, setTranslateRetryTick] = useState(0);
   const inFlightTranslateRef = useRef<Set<string>>(new Set());
   const failedTranslateUntilRef = useRef<Map<string, number>>(new Map());
+  const translateRetryCountRef = useRef<Map<string, number>>(new Map());
   const translateCooldownUntilRef = useRef<number>(0);
   const isMountedRef = useRef<boolean>(true);
   const userTouchedLangPrefsRef = useRef<boolean>(false);
@@ -724,6 +725,7 @@ export default function HomeClient({
   const [authNudgeOpen, setAuthNudgeOpen] = useState(false);
   const [authTrigger, setAuthTrigger] = useState<AuthTriggerSource | string>('manual');
   const [miniOnboardingDismissed, setMiniOnboardingDismissed] = useState(true);
+  const [clientHydrated, setClientHydrated] = useState(false);
   const guestSaveNudgeShownRef = useRef(false);
 
   const dismissCardOverlays = useCallback(() => {
@@ -792,9 +794,13 @@ export default function HomeClient({
     let urlQueryLang: string | null = null;
     if (typeof window !== 'undefined') {
       urlQueryLang = new URLSearchParams(window.location.search).get('lang');
+      const normalizedUrlLang = normalizeEnabledLanguage(urlQueryLang);
       const cookieLang = readLanguageCookie();
-      if (urlQueryLang === 'en' || urlQueryLang === 'tr') {
-        loaded.lang = urlQueryLang;
+      if (normalizedUrlLang === 'en' || normalizedUrlLang === 'tr') {
+        loaded.lang = normalizedUrlLang;
+        saveUserMemory(loaded);
+      } else if (normalizedUrlLang) {
+        loaded.lang = 'en';
         saveUserMemory(loaded);
       } else if (initialLang === 'en' && cookieLang !== 'tr') {
         loaded.lang = 'en';
@@ -816,12 +822,11 @@ export default function HomeClient({
     const storedPrefs = readStoredLanguagePreferences(resolvedInitialUiLang);
     const cookieUiLang = readUiLanguageCookie();
     const resolvedClientUiLang: EnabledLanguageCode =
-      urlQueryLang === 'en' || urlQueryLang === 'tr'
-        ? urlQueryLang
-        : cookieUiLang ??
-          (initialLang === 'en' && storedPrefs.uiLang === 'tr'
-            ? 'en'
-            : storedPrefs.uiLang ?? (loaded.lang as EnabledLanguageCode));
+      normalizeEnabledLanguage(urlQueryLang) ??
+      cookieUiLang ??
+      (initialLang === 'en' && storedPrefs.uiLang === 'tr'
+        ? 'en'
+        : storedPrefs.uiLang ?? (loaded.lang as EnabledLanguageCode));
     const alignedNativeLang = resolvedClientUiLang;
     const alignedTargetLang =
       storedPrefs.targetLang === resolvedClientUiLang
@@ -997,6 +1002,7 @@ export default function HomeClient({
     } else {
       setSuppressInitialFactSync(false);
     }
+    setClientHydrated(true);
   }, [initialFacts, initialVocabulary, initialLang]);
 
   useEffect(() => {
@@ -1653,6 +1659,28 @@ export default function HomeClient({
         document.documentElement.lang = detail.uiLang;
         document.documentElement.dir = getUiDirection(detail.uiLang);
       }
+      if (typeof window !== 'undefined') {
+        const path = window.location.pathname;
+        if (path === '/' || path === '/en' || path === '/en/') {
+          const nextUrl = new URL(window.location.href);
+          nextUrl.searchParams.delete('fact');
+          if (detail.uiLang === 'en') {
+            nextUrl.pathname = '/en';
+            nextUrl.searchParams.delete('lang');
+          } else if (detail.uiLang === 'tr') {
+            nextUrl.pathname = '/';
+            nextUrl.searchParams.delete('lang');
+          } else {
+            nextUrl.pathname = '/';
+            nextUrl.searchParams.set('lang', detail.uiLang);
+          }
+          const nextHref = `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`;
+          const curHref = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+          if (nextHref !== curHref) {
+            window.history.replaceState(window.history.state, '', nextHref);
+          }
+        }
+      }
       void loadUiStringsForLang(detail.uiLang);
     };
     window.addEventListener(LANGUAGE_PREFS_CHANGED_EVENT, onExternalLangPrefs as EventListener);
@@ -1818,7 +1846,16 @@ export default function HomeClient({
           return;
         }
         if (!res.ok) {
-          failedTranslateUntilRef.current.set(cacheKey, Date.now() + 15_000);
+          const attempts = translateRetryCountRef.current.get(cacheKey) ?? 0;
+          if (attempts < 1) {
+            translateRetryCountRef.current.set(cacheKey, attempts + 1);
+            failedTranslateUntilRef.current.set(cacheKey, Date.now() + 950);
+            setTimeout(() => {
+              if (isMountedRef.current) setTranslateRetryTick((t) => t + 1);
+            }, 1000);
+          } else {
+            failedTranslateUntilRef.current.set(cacheKey, Date.now() + 15_000);
+          }
           return;
         }
         const json = (await res.json()) as {
@@ -1827,6 +1864,7 @@ export default function HomeClient({
         };
         if (json.ok && isValidFactTranslation(json.translation)) {
           failedTranslateUntilRef.current.delete(cacheKey);
+          translateRetryCountRef.current.delete(cacheKey);
           if (isMountedRef.current) {
             setFactTranslations((prev) => ({
               ...prev,
@@ -1834,10 +1872,28 @@ export default function HomeClient({
             }));
           }
         } else {
-          failedTranslateUntilRef.current.set(cacheKey, Date.now() + 15_000);
+          const attempts = translateRetryCountRef.current.get(cacheKey) ?? 0;
+          if (attempts < 1) {
+            translateRetryCountRef.current.set(cacheKey, attempts + 1);
+            failedTranslateUntilRef.current.set(cacheKey, Date.now() + 950);
+            setTimeout(() => {
+              if (isMountedRef.current) setTranslateRetryTick((t) => t + 1);
+            }, 1000);
+          } else {
+            failedTranslateUntilRef.current.set(cacheKey, Date.now() + 15_000);
+          }
         }
       } catch {
-        failedTranslateUntilRef.current.set(cacheKey, Date.now() + 15_000);
+        const attempts = translateRetryCountRef.current.get(cacheKey) ?? 0;
+        if (attempts < 1) {
+          translateRetryCountRef.current.set(cacheKey, attempts + 1);
+          failedTranslateUntilRef.current.set(cacheKey, Date.now() + 950);
+          setTimeout(() => {
+            if (isMountedRef.current) setTranslateRetryTick((t) => t + 1);
+          }, 1000);
+        } else {
+          failedTranslateUntilRef.current.set(cacheKey, Date.now() + 15_000);
+        }
       } finally {
         inFlightTranslateRef.current.delete(cacheKey);
         if (isMountedRef.current) {
@@ -1883,10 +1939,39 @@ export default function HomeClient({
     isExploreTranslationActive,
     isQuizDailyTranslationActive,
     factTranslations,
+    translateRetryTick,
   ]);
   const dailyCompleted =
     Boolean(memory.lastDailyQuizDate) && memory.lastDailyQuizDate === getTodayDateString();
   const showQuizDot = memory.cardsSinceLastQuiz >= 5 || !dailyCompleted;
+
+  const syncHomeLanguageUrl = (nextUi: EnabledLanguageCode) => {
+    if (typeof window === 'undefined') return;
+    const path = window.location.pathname;
+    const onHomePath = path === '/' || path === '/en' || path === '/en/';
+    if (!onHomePath) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('fact');
+    if (nextUi === 'en') {
+      url.pathname = '/en';
+      url.searchParams.delete('lang');
+    } else if (nextUi === 'tr') {
+      url.pathname = '/';
+      url.searchParams.delete('lang');
+    } else {
+      url.pathname = '/';
+      url.searchParams.set('lang', nextUi);
+    }
+    if (activeCategoryRef.current === 'vocabulary' && activeSlide?.type === 'vocabulary') {
+      url.searchParams.set('category', 'vocabulary');
+      url.searchParams.set('vocab', activeSlide.card.id);
+    }
+    const nextHref = `${url.pathname}${url.search}${url.hash}`;
+    const currentHref = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextHref !== currentHref) {
+      window.history.replaceState(window.history.state, '', nextHref);
+    }
+  };
 
   const handleChangeLang = (nextLang: Language) => {
     userTouchedLangPrefsRef.current = true;
@@ -1915,21 +2000,7 @@ export default function HomeClient({
       saveUserMemory(updated);
       return updated;
     });
-    if (typeof window === 'undefined') return;
-    const path = window.location.pathname;
-    const onEnHome = path === '/en' || path === '/en/';
-    const onTrHome = path === '/';
-    if (!onEnHome && !onTrHome) return;
-    if ((nextLang === 'en' && onEnHome) || (nextLang === 'tr' && onTrHome)) return;
-    const url = new URL(window.location.href);
-    url.pathname = nextLang === 'en' ? '/en' : '/';
-    url.searchParams.delete('fact');
-    url.searchParams.delete('lang');
-    if (activeCategoryRef.current === 'vocabulary' && activeSlide?.type === 'vocabulary') {
-      url.searchParams.set('category', 'vocabulary');
-      url.searchParams.set('vocab', activeSlide.card.id);
-    }
-    router.push(`${url.pathname}${url.search}${url.hash}`);
+    syncHomeLanguageUrl(nextLang);
   };
 
   const handleChangeUiLang = (nextUi: EnabledLanguageCode) => {
@@ -1965,6 +2036,7 @@ export default function HomeClient({
       saveUserMemory(updated);
       return updated;
     });
+    syncHomeLanguageUrl(nextUi);
   };
 
   const handleChangeLanguagePair = (next: LanguagePairSelection) => {
@@ -2828,14 +2900,22 @@ export default function HomeClient({
   }, [showToast]);
 
   const isExploreSubPageOpen = Boolean(shareModalData || showPwaGuideModal);
+  const showExploreFeed = (activeTab === 'explore' || activeTab === 'language') && !activeQuiz && !isExploreSubPageOpen;
+  const isOnboardingSheetOpen =
+    showExploreFeed &&
+    !showWelcome &&
+    !chromeBlocked &&
+    !miniOnboardingDismissed &&
+    isFirstVisitProfile(memory.xp);
   const cookieBannerVisible =
+    clientHydrated &&
     !memory.cookieAccepted &&
     activeTab === 'explore' &&
     !activeQuiz &&
     !showWelcome &&
+    !isOnboardingSheetOpen &&
     !isExploreSubPageOpen &&
     !chromeBlocked;
-  const showExploreFeed = (activeTab === 'explore' || activeTab === 'language') && !activeQuiz && !isExploreSubPageOpen;
 
   // Keep URL query params cleanly synchronized with active tab & category state
   useEffect(() => {
@@ -3279,8 +3359,10 @@ export default function HomeClient({
                     cardsSinceLastQuiz={memory.cardsSinceLastQuiz}
                     totalCardsViewed={Math.max(memory.totalSwipes, getTotalCardsViewed())}
                     cookieBannerVisible={cookieBannerVisible}
-                    isExploreVisible={showExploreFeed}
-                    isOverlayOpen={desktopCategoryOpen || langModalOpen || chromeBlocked}
+                    isExploreVisible={showExploreFeed && !showWelcome && !isOnboardingSheetOpen}
+                    isOverlayOpen={
+                      desktopCategoryOpen || langModalOpen || chromeBlocked || isOnboardingSheetOpen
+                    }
                     suppressUrlSync={suppressInitialFactSync}
                     initialSlideIndex={exploreSlideIndex}
                     onSelectCategory={handleSelectCategory}
@@ -3795,6 +3877,15 @@ export default function HomeClient({
           open
           fact={storyShareFact}
           lang={lang}
+          uiLang={uiLang}
+          uiStrings={uiStrings}
+          translatedContent={
+            uiLang !== 'tr' && uiLang !== 'en'
+              ? factTranslations[`${storyShareFact.id}::${uiLang}`] ??
+                storyShareFact.translations?.[uiLang] ??
+                null
+              : null
+          }
           onClose={() => setStoryShareFact(null)}
           onButtonPop={() => playPop(soundEnabled)}
         />

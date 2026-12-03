@@ -13,7 +13,6 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
-import BrandLogo from '@/components/BrandLogo';
 import CategoryIcon from '@/components/CategoryIcon';
 import Skeleton from '@/components/cikartma/Skeleton';
 import {
@@ -1317,10 +1316,9 @@ const isBlockingOverlayDomOpen = (): boolean =>
               : 'opacity-100'
         }`}
       >
-        <BrandLogo size={36} id="feed-header-brand" className="pointer-events-none hidden h-9 w-9 shrink-0 sm:block lg:hidden" />
         <div
           ref={categoryMenuRef}
-          className={`relative min-w-0 shrink ${
+          className={`relative min-w-0 max-w-fit flex-1 ${
             chromeBlocked ? 'pointer-events-none' : 'pointer-events-auto'
           }`}
         >
@@ -1335,7 +1333,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
             aria-haspopup="menu"
             aria-expanded={isCategoryDrawerOpen}
             data-testid="choose-category-btn"
-            className={`scrolly-tactile inline-flex h-9 min-w-0 max-w-[42vw] shrink items-center gap-1.5 overflow-hidden rounded-pill border border-cik-line bg-cik-surface/95 px-2.5 py-1.5 text-xs font-semibold leading-none text-cik-text shadow-e1 backdrop-blur-md sm:max-w-[220px] sm:px-3 ${
+            className={`scrolly-tactile inline-flex h-9 w-full min-w-0 max-w-[138px] items-center gap-1.5 overflow-hidden rounded-pill border border-cik-line bg-cik-surface/95 px-2.5 py-1.5 text-xs font-semibold leading-none text-cik-text shadow-e1 backdrop-blur-md sm:max-w-[200px] sm:px-3 ${
               chromeBlocked ? 'pointer-events-none' : 'pointer-events-auto'
             }`}
           >
@@ -1360,12 +1358,12 @@ const isBlockingOverlayDomOpen = (): boolean =>
               data-scroll-contain="true"
               onWheel={(e) => e.stopPropagation()}
               onTouchMove={(e) => e.stopPropagation()}
-              className="scrollbar-thin overscroll-contain pointer-events-auto absolute left-0 top-full z-50 mt-2 max-h-[68dvh] w-72 max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 shadow-e3 backdrop-blur-md outline-none ring-0 focus:outline-none focus:ring-0"
+              className="scrollbar-thin overscroll-contain pointer-events-auto absolute left-0 top-full z-50 mt-2 max-h-[68dvh] w-[min(21rem,calc(100vw-24px))] overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 shadow-e3 backdrop-blur-md outline-none ring-0 focus:outline-none focus:ring-0"
             >
               <div
                 role="tablist"
                 aria-label={chrome.categoryGroups}
-                className="no-scrollbar mb-2 flex items-center gap-1 overflow-x-auto border-b border-cik-line pb-2"
+                className="mb-2 grid grid-cols-2 gap-1 border-b border-cik-line pb-2"
               >
                 {SUPER_GROUPS.map((group) => {
                   const groupSelected = drawerSuperGroup === group.id;
@@ -1382,14 +1380,14 @@ const isBlockingOverlayDomOpen = (): boolean =>
                         onButtonPop();
                         setDrawerSuperGroup(group.id);
                       }}
-                      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border px-2.5 py-1 text-[11px] font-bold transition ${
+                      className={`inline-flex min-w-0 items-center justify-center gap-1 rounded-pill border px-2 py-1.5 text-[11px] font-bold transition ${
                         groupSelected
                           ? 'border-cik-cta bg-cik-cta text-cik-on-cta'
                           : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
                       }`}
                     >
-                      <span aria-hidden="true">{group.emoji}</span>
-                      <span>{group.label[effectiveUiLang] ?? group.label[lang]}</span>
+                      <span aria-hidden="true" className="shrink-0">{group.emoji}</span>
+                      <span className="truncate">{group.label[effectiveUiLang] ?? group.label[lang]}</span>
                     </button>
                   );
                 })}
@@ -1443,7 +1441,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
         </div>
 
         <div
-          className={`ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 ${
+          className={`ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5 ${
             chromeBlocked ? 'pointer-events-none' : 'pointer-events-auto'
           }`}
         >
@@ -1468,22 +1466,19 @@ const isBlockingOverlayDomOpen = (): boolean =>
             }}
             aria-label={chrome.dailyTriple}
             title={chrome.dailyTriple}
-            className="scrolly-tactile inline-flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-butter px-2.5 text-xs font-extrabold text-cik-butter-text shadow-e1 hover:opacity-90"
+            className="scrolly-tactile inline-flex h-9 shrink-0 items-center gap-1 rounded-pill border border-cik-line bg-cik-butter px-2 text-xs font-extrabold text-cik-butter-text shadow-e1 hover:opacity-90 sm:px-2.5"
           >
             <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="sm:hidden">{effectiveUiLang === 'tr' ? "3'lü" : 'Daily'}</span>
-            <span className="hidden sm:inline">{chrome.dailyTriple}</span>
+            <span>{effectiveUiLang === 'tr' ? "3'lü" : '3x'}</span>
           </Link>
           <Link
             href="/studio"
             data-testid="hud-create-studio-link"
             aria-label={chrome.creatorStudio}
             title={chrome.creatorStudio}
-            className="scrolly-tactile hidden h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface/95 px-2.5 text-xs font-bold text-cik-cta shadow-e1 backdrop-blur-md hover:bg-cik-surface-2 sm:inline-flex lg:hidden"
+            className="scrolly-tactile hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface/95 text-cik-cta shadow-e1 backdrop-blur-md hover:bg-cik-surface-2 md:inline-flex lg:hidden"
           >
-            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="md:hidden">{effectiveUiLang === 'tr' ? 'Stüdyo' : 'Studio'}</span>
-            <span className="hidden md:inline">{chrome.creatorStudio}</span>
+            <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
           </Link>
           <button
             type="button"
@@ -1499,7 +1494,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface/95 text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2"
           >
             {darkMode ? (
-              <Sun className="h-4 w-4 text-cik-butter-text dark:text-cik-butter" aria-hidden="true" />
+              <Sun className="h-4 w-4 text-cik-butter-text" aria-hidden="true" />
             ) : (
               <Moon className="h-4 w-4 text-cik-cta" aria-hidden="true" />
             )}
@@ -1883,9 +1878,9 @@ function LanguageMenu({
           window.dispatchEvent(new CustomEvent('scrolly-open-language-picker'));
         }
       }}
-      className="relative inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-cik-line bg-cik-surface/95 px-2 text-[11px] font-extrabold tracking-wide text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2 sm:px-2.5"
+      className="relative inline-flex h-9 shrink-0 items-center gap-0.5 rounded-xl border border-cik-line bg-cik-surface/95 px-1.5 text-[10px] font-extrabold tracking-wide text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2 sm:gap-1 sm:px-2.5 sm:text-[11px]"
     >
-      <Globe size={14} strokeWidth={2} aria-hidden="true" className="text-cik-cta" />
+      <Globe size={13} strokeWidth={2} aria-hidden="true" className="text-cik-cta sm:h-3.5 sm:w-3.5" />
       <span>{uiLang.toUpperCase()}</span>
       {targetLang ? (
         <>

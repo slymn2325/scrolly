@@ -3,8 +3,54 @@
 import React from 'react';
 import { BookOpen, Clapperboard, ImageIcon } from 'lucide-react';
 import PoweredByGiphyBadge from '@/components/PoweredByGiphyBadge';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { detectMediaProvider, type DetectableMediaCard, type MediaProviderId } from '@/lib/mediaProvider';
 import type { Language } from '@/i18n/translations';
+
+const PEXELS_CREDIT_COPY: Record<EnabledLanguageCode, string> = {
+  tr: 'Fotoğraf ve videolar: Pexels',
+  en: 'Photos & Videos provided by Pexels',
+  es: 'Fotos y vídeos de Pexels',
+  de: 'Fotos & Videos von Pexels',
+  fr: 'Photos et vidéos par Pexels',
+  it: 'Foto e video su Pexels',
+  pt: 'Fotos e vídeos por Pexels',
+  ja: '写真・動画提供: Pexels',
+  ko: '사진 및 동영상 제공: Pexels',
+  ar: 'الصور والفيديو عبر Pexels',
+  ru: 'Фото и видео: Pexels',
+  zh: '图片与视频由 Pexels 提供',
+};
+
+const PIXABAY_CREDIT_COPY: Record<EnabledLanguageCode, string> = {
+  tr: 'Görsel kaynağı: Pixabay',
+  en: 'Media via Pixabay',
+  es: 'Multimedia vía Pixabay',
+  de: 'Medien über Pixabay',
+  fr: 'Média via Pixabay',
+  it: 'Media via Pixabay',
+  pt: 'Mídia via Pixabay',
+  ja: 'メディア提供: Pixabay',
+  ko: '미디어 제공: Pixabay',
+  ar: 'الوسائط عبر Pixabay',
+  ru: 'Медиа: Pixabay',
+  zh: '媒体来源: Pixabay',
+};
+
+const MEDIA_LINK_COPY: Record<EnabledLanguageCode, string> = {
+  tr: 'Medya',
+  en: 'Media',
+  es: 'Ver medio',
+  de: 'Medien',
+  fr: 'Média',
+  it: 'Media',
+  pt: 'Mídia',
+  ja: 'メディア',
+  ko: '미디어',
+  ar: 'الوسائط',
+  ru: 'Медиа',
+  zh: '媒体',
+};
 
 export interface MediaAttributionInput extends DetectableMediaCard {
   mediaCredit?: string | null;
@@ -63,7 +109,7 @@ export default function MediaAttributionBadge({
   className = '',
 }: {
   card: MediaAttributionInput | null | undefined;
-  lang?: Language;
+  lang?: Language | EnabledLanguageCode | string;
   className?: string;
 }) {
   const provider = detectMediaProvider(card);
@@ -72,13 +118,15 @@ export default function MediaAttributionBadge({
   const mediaHref = firstHttps(card.videoUrl, card.mediaUrl, card.gifUrl, card.imageUrl, card.posterUrl);
   const author = (card.author || '').trim() || namedCredit(card.mediaCredit, provider.id);
   const license = (card.license || '').trim();
-  const uiLang = lang === 'en' ? 'en' : 'tr';
+  const uiLang: EnabledLanguageCode =
+    normalizeEnabledLanguage(lang) ?? (lang === 'en' ? 'en' : 'tr');
+  const giphyLang: Language = uiLang === 'tr' ? 'tr' : 'en';
 
   switch (provider.id) {
     case 'giphy':
       return (
         <AttributionRow provider="giphy" className={className}>
-          <PoweredByGiphyBadge compact lang={uiLang} />
+          <PoweredByGiphyBadge compact lang={giphyLang} />
         </AttributionRow>
       );
     case 'pexels':
@@ -93,12 +141,12 @@ export default function MediaAttributionBadge({
             rel="noopener noreferrer"
             className="cik-caption-2 min-w-0 text-cik-cta underline"
           >
-            Photos & Videos provided by Pexels
+            {PEXELS_CREDIT_COPY[uiLang] ?? PEXELS_CREDIT_COPY.en}
           </a>
           {author ? <span className="cik-caption-2 min-w-0">{author}</span> : null}
           {mediaHref ? (
             <a href={mediaHref} target="_blank" rel="noopener noreferrer" className="cik-caption-2 text-cik-cta underline">
-              {uiLang === 'tr' ? 'Medya' : 'Media'}
+              {MEDIA_LINK_COPY[uiLang] ?? MEDIA_LINK_COPY.en}
             </a>
           ) : null}
         </AttributionRow>
@@ -113,7 +161,7 @@ export default function MediaAttributionBadge({
             rel="noopener noreferrer"
             className="cik-caption-2 text-cik-cta underline"
           >
-            Media via Pixabay
+            {PIXABAY_CREDIT_COPY[uiLang] ?? PIXABAY_CREDIT_COPY.en}
           </a>
         </AttributionRow>
       );

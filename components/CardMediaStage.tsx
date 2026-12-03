@@ -146,7 +146,10 @@ export default function CardMediaStage({
   }, [isActive, showVideo, videoUrl]);
 
   return (
-    <div ref={rootRef} className="pointer-events-none absolute inset-0">
+    <div
+      ref={rootRef}
+      className="pointer-events-none absolute inset-0 bg-gradient-to-br from-cik-pink/55 via-cik-surface-2 to-cik-bg"
+    >
       {showPoster && poster ? (
         <Image
           src={poster}
@@ -154,7 +157,7 @@ export default function CardMediaStage({
           fill
           preload={preloadPoster}
           fetchPriority={preloadPoster ? 'high' : 'auto'}
-          loading={preloadPoster ? undefined : 'lazy'}
+          loading={preloadPoster ? undefined : isActive ? 'eager' : 'lazy'}
           sizes={CARD_IMAGE_SIZES}
           data-testid={testId}
           onError={() => {
@@ -175,7 +178,10 @@ export default function CardMediaStage({
           playsInline
           preload="none"
           data-testid="card-topic-video"
-          onError={() => setVideoFailed(true)}
+          onError={() => {
+            setVideoFailed(true);
+            if (posterFailed || !poster) onFailed?.();
+          }}
           className="pointer-events-none absolute inset-0 z-[3] h-full w-full rounded-none object-cover lg:rounded-t-[28px]"
         />
       ) : null}
