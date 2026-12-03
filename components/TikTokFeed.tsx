@@ -152,6 +152,7 @@ interface TikTokFeedProps {
   cefrLevel?: CefrLevelFilter;
   uiStrings?: UiStrings;
   factTranslations?: Record<string, Partial<LocalizedContent>>;
+  translatingFactKeys?: Record<string, boolean>;
   darkMode: boolean;
   soundEnabled: boolean;
   activeCategory: CategoryFilter;
@@ -218,6 +219,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     cefrLevel,
     uiStrings,
     factTranslations,
+    translatingFactKeys,
     darkMode,
     soundEnabled: _soundEnabled,
     activeCategory,
@@ -1755,8 +1757,13 @@ const isBlockingOverlayDomOpen = (): boolean =>
                     nativeLang={nativeLang}
                     uiStrings={uiStrings}
                     translatedContent={
-                      factTranslations?.[`${slide.fact.id}::${effectiveUiLang}`] ?? null
+                      factTranslations?.[`${slide.fact.id}::${effectiveUiLang}`] ??
+                      slide.fact.translations?.[effectiveUiLang] ??
+                      null
                     }
+                    isTranslating={Boolean(
+                      translatingFactKeys?.[`${slide.fact.id}::${effectiveUiLang}`]
+                    )}
                     vocabPool={effectiveClilVocabPool}
                     isSrsReview={Boolean(slide.isSrsReview)}
                     srsBadgeLabel={slide.srsBadgeLabel}

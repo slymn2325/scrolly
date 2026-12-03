@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Heart,
   Keyboard,
+  Loader2,
   Lock,
   RotateCw,
   Share,
@@ -18,10 +19,11 @@ import IconButton from '@/components/cikartma/IconButton';
 import MediaAttributionBadge from '@/components/MediaAttributionBadge';
 import type { FeedSlideItem } from '@/components/TikTokFeed';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { formatValueWithUnit } from '@/lib/formatUnit';
-import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
-import type { FactCard } from '@/types/fact';
+import type { FactCard, LocalizedContent } from '@/types/fact';
 import type { VocabPartOfSpeech } from '@/types/vocabulary';
 import { formatPhoneticForDisplay, safeExternalHref } from '@/utils/phoneticDisplay';
 
@@ -43,6 +45,8 @@ interface DesktopFeedSideRailProps {
   darkMode: boolean;
   activeFact?: FactCard | null;
   activeSlide?: FeedSlideItem | null;
+  translatedContent?: Partial<LocalizedContent> | null;
+  isTranslating?: boolean;
   isGuessLocked?: boolean;
   isLiked?: boolean;
   isSaved?: boolean;
@@ -67,6 +71,8 @@ export default function DesktopFeedSideRail({
   darkMode,
   activeFact,
   activeSlide,
+  translatedContent,
+  isTranslating = false,
   isGuessLocked = false,
   isLiked = false,
   isSaved = false,
@@ -82,6 +88,7 @@ export default function DesktopFeedSideRail({
   const showActions = mode === 'cluster' || mode === 'actions';
   const showInsight = mode === 'cluster' || mode === 'insight';
   const activeUiLang = normalizeEnabledLanguage(uiLang) ?? lang;
+  const uiDir = getLanguageMeta(activeUiLang)?.dir ?? 'ltr';
   const chrome = getUiChromeCopy(activeUiLang);
 
   const hasFact = Boolean(activeFact);
@@ -91,7 +98,9 @@ export default function DesktopFeedSideRail({
   const canDetail = Boolean(hasFact || isVocab);
   const canShare = Boolean(hasFact || isVocab);
   const catMeta = activeFact ? getCategoryMeta(activeFact.category) : null;
-  const localized = activeFact ? activeFact[lang] : null;
+  const localized = activeFact
+    ? resolveClientFactContent(activeFact, activeUiLang, translatedContent)
+    : null;
   const sourceName =
     localized?.sourceName ||
     activeFact?.sourceName ||
@@ -170,9 +179,7 @@ export default function DesktopFeedSideRail({
 
   const hintText = localized?.guessChallenge?.prompt
     ? localized.guessChallenge.prompt
-    : lang === 'tr'
-      ? 'İpucu cevabı söylemez. Tahminini kilitle, sonra detayı aç.'
-      : 'The hint does not give the answer. Lock a guess, then open detail.';
+    : chrome.hintFallback;
 
   return (
     <div
@@ -262,6 +269,7 @@ export default function DesktopFeedSideRail({
           data-testid="desktop-info-shortcut-panel"
           data-theme={darkMode ? 'dark' : 'light'}
           data-scroll-contain="true"
+          dir={uiDir}
           className={`flex h-full w-full shrink-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-5 text-cik-text shadow-sm ${
             mode === 'cluster' ? 'hidden xl:flex' : 'flex'
           }`}
@@ -277,9 +285,20 @@ export default function DesktopFeedSideRail({
           </div>
 
           <div>
-            <p data-testid="desktop-insight-heading" className="cik-caption-2 text-cik-text-2">
-              {chrome.contextLabel}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p data-testid="desktop-insight-heading" className="cik-caption-2 text-cik-text-2">
+                {chrome.contextLabel}
+              </p>
+              {isTranslating ? (
+                <span
+                  data-testid="translating-badge"
+                  className="inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface-2 px-2 py-0.5 text-[11px] font-medium text-cik-text-2"
+                >
+                  <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
+                  <span>{chrome.translatingLabel}</span>
+                </span>
+              ) : null}
+            </div>
             {slideSummary.kind === 'fact' ? (
               <div
                 data-testid={isAnalysisUnlocked ? 'desktop-insight-unlocked' : 'desktop-insight-locked'}
@@ -300,7 +319,7 @@ export default function DesktopFeedSideRail({
                             ? formatValueWithUnit(
                                 localized.guessChallenge.correctValue,
                                 localized.guessChallenge.unit,
-                                lang
+                                activeUiLang
                               )
                             : Array.isArray(localized.guessChallenge.options) &&
                                 typeof localized.guessChallenge.correctOptionIndex === 'number'
@@ -320,7 +339,7 @@ export default function DesktopFeedSideRail({
                       <p className="cik-subhead text-cik-text">{hintText}</p>
                     </div>
                     <p className="cik-caption-2 cik-tabular mt-2 text-cik-text-2">
-                      {lang === 'tr' ? `~${estimatedReadSec} sn` : `~${estimatedReadSec}s`}
+                      {activeUiLang === 'tr' ? `~${estimatedReadSec} sn` : `~${estimatedReadSec}s`}
                     </p>
                   </>
                 )}

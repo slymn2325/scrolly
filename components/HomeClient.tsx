@@ -78,6 +78,7 @@ import {
   normalizeEnabledLanguage,
   type EnabledLanguageCode,
 } from '@/lib/languages';
+import { isValidFactTranslation } from '@/lib/factTranslationClient';
 import {
   readLanguageCookie,
   readUiLanguageCookie,
@@ -636,9 +637,11 @@ export default function HomeClient({
   const [factTranslations, setFactTranslations] = useState<
     Record<string, Partial<LocalizedContent>>
   >({});
-  const pendingTranslateKeysRef = useRef<Set<string>>(new Set());
+  const [translatingFactKeys, setTranslatingFactKeys] = useState<Record<string, boolean>>({});
+  const inFlightTranslateRef = useRef<Set<string>>(new Set());
+  const failedTranslateUntilRef = useRef<Map<string, number>>(new Map());
   const translateCooldownUntilRef = useRef<number>(0);
-  const lastTranslateRequestAtRef = useRef<number>(0);
+  const isMountedRef = useRef<boolean>(true);
   const userTouchedLangPrefsRef = useRef<boolean>(false);
   const lastFetchedVocabKeyRef = useRef<string>('');
   const vocabFetchSeqRef = useRef<number>(0);
@@ -1634,6 +1637,18 @@ export default function HomeClient({
       setNativeLang(detail.uiLang);
       setTargetLang(nextTarget);
       setCefrLevel(detail.cefrLevel);
+      const nextBaseLang: Language = detail.uiLang === 'tr' ? 'tr' : 'en';
+      writeLanguageCookie(nextBaseLang);
+      setMemory((prev) => {
+        if (prev.lang === nextBaseLang) return prev;
+        const updated = {
+          ...prev,
+          lang: nextBaseLang,
+          nickname: localizeDisplayNickname(prev.nickname, nextBaseLang),
+        };
+        saveUserMemory(updated);
+        return updated;
+      });
       if (typeof document !== 'undefined') {
         document.documentElement.lang = detail.uiLang;
         document.documentElement.dir = getUiDirection(detail.uiLang);
@@ -1646,82 +1661,27 @@ export default function HomeClient({
     };
   }, [loadUiStringsForLang]);
 
-  const isExploreTranslationActive =
-    (activeTab === 'explore' || activeTab === 'language') &&
-    !activeQuiz &&
-    !shareModalData &&
-    !showPwaGuideModal;
-
-  // Rate-limited on-demand /api/facts/translate for active + lookahead cards when uiLang is beyond tr/en
   useEffect(() => {
-    if (uiLang === 'tr' || uiLang === 'en' || !isExploreTranslationActive) return;
-    const activeIdx = Math.max(0, exploreSlideIndex);
-    const candidates: FactCardType[] = [];
-    if (activeFact) candidates.push(activeFact);
-    for (const f of deckFacts.slice(activeIdx, activeIdx + 2)) {
-      if (!candidates.some((c) => c.id === f.id)) candidates.push(f);
-    }
-
-    const targetFact = candidates.find((fact) => {
-      const key = `${fact.id}::${uiLang}`;
-      if (fact.translations?.[uiLang]) return false;
-      if (factTranslations[key]) return false;
-      if (pendingTranslateKeysRef.current.has(key)) return false;
-      return true;
-    });
-    if (!targetFact) return;
-
-    const now = Date.now();
-    if (now < translateCooldownUntilRef.current) return;
-    const waitMs = Math.max(0, 750 - (now - lastTranslateRequestAtRef.current));
-
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      if (cancelled || uiLangRef.current !== uiLang) return;
-      const cacheKey = `${targetFact.id}::${uiLang}`;
-      if (pendingTranslateKeysRef.current.has(cacheKey)) return;
-      pendingTranslateKeysRef.current.add(cacheKey);
-      lastTranslateRequestAtRef.current = Date.now();
-      try {
-        const slug = targetFact.slug || targetFact.en.slug || targetFact.tr.slug || targetFact.id;
-        const res = await fetch('/api/facts/translate', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ slug, targetLang: uiLang }),
-        });
-        if (res.status === 429 || res.status === 503) {
-          const retryAfterHeader = Number(res.headers.get('Retry-After') || '30');
-          const backoffMs =
-            Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
-              ? Math.min(60_000, Math.max(10_000, retryAfterHeader * 1000))
-              : 30_000;
-          translateCooldownUntilRef.current = Date.now() + backoffMs;
-          return;
-        }
-        if (!res.ok) return;
-        const json = (await res.json()) as {
-          ok?: boolean;
-          translation?: Partial<LocalizedContent>;
-        };
-        if (json.ok && json.translation && !cancelled) {
-          setFactTranslations((prev) => ({
-            ...prev,
-            [cacheKey]: json.translation!,
-          }));
-        }
-      } catch {
-        // Ignore transient translation failures gracefully
-      } finally {
-        pendingTranslateKeysRef.current.delete(cacheKey);
-      }
-    }, waitMs);
-
+    isMountedRef.current = true;
     return () => {
-      cancelled = true;
-      clearTimeout(timer);
+      isMountedRef.current = false;
     };
-  }, [uiLang, exploreSlideIndex, activeFact, deckFacts, isExploreTranslationActive, factTranslations]);
+  }, []);
+
+  useEffect(() => {
+    if (!hasHydratedRef.current) return;
+    const expectedBaseLang: Language = uiLang === 'tr' ? 'tr' : 'en';
+    setMemory((prev) => {
+      if (prev.lang === expectedBaseLang) return prev;
+      const updated = {
+        ...prev,
+        lang: expectedBaseLang,
+        nickname: localizeDisplayNickname(prev.nickname, expectedBaseLang),
+      };
+      saveUserMemory(updated);
+      return updated;
+    });
+  }, [uiLang]);
 
   useEffect(() => {
     const theme = {
@@ -1757,6 +1717,173 @@ export default function HomeClient({
       facts: selectDailyTripleFactsFromPool(allFacts, utcToday),
     };
   }, [initialDailyTriple, allFacts]);
+
+  const isExploreTranslationActive =
+    (activeTab === 'explore' || activeTab === 'language') &&
+    !activeQuiz &&
+    !shareModalData &&
+    !showPwaGuideModal;
+
+  const isQuizDailyTranslationActive =
+    activeTab === 'quiz' && !activeQuiz && !shareModalData && !showPwaGuideModal;
+
+  // Immediate + lookahead (active + next 2 cards, detail modal, or daily triple) /api/facts/translate
+  useEffect(() => {
+    if (uiLang === 'tr' || uiLang === 'en') return;
+    if (!isExploreTranslationActive && !isQuizDailyTranslationActive && !activeDetailCard) {
+      return;
+    }
+
+    const now = Date.now();
+    if (now < translateCooldownUntilRef.current) return;
+
+    const candidates: FactCardType[] = [];
+    const pushCandidate = (fact?: FactCardType | null) => {
+      if (!fact) return;
+      if (!candidates.some((item) => item.id === fact.id)) {
+        candidates.push(fact);
+      }
+    };
+
+    if (activeDetailCard?.fact) {
+      pushCandidate(activeDetailCard.fact);
+    }
+
+    if (isExploreTranslationActive) {
+      pushCandidate(activeFact);
+      const activeDeckIdx = activeFact
+        ? deckFacts.findIndex((item) => item.id === activeFact.id)
+        : -1;
+      if (activeDeckIdx >= 0) {
+        for (const lookaheadFact of deckFacts.slice(activeDeckIdx + 1, activeDeckIdx + 3)) {
+          pushCandidate(lookaheadFact);
+        }
+      } else {
+        const startIdx = Math.max(0, exploreSlideIndex);
+        for (const lookaheadFact of deckFacts.slice(startIdx, startIdx + 3)) {
+          pushCandidate(lookaheadFact);
+        }
+      }
+    }
+
+    if (isQuizDailyTranslationActive) {
+      for (const dailyFact of dailyTripleData.facts) {
+        pushCandidate(dailyFact);
+      }
+    }
+
+    const requestLang = uiLang;
+    const missing = candidates
+      .filter((fact) => {
+        const key = `${fact.id}::${requestLang}`;
+        if (isValidFactTranslation(fact.translations?.[requestLang])) return false;
+        if (isValidFactTranslation(factTranslations[key])) return false;
+        if (inFlightTranslateRef.current.has(key)) return false;
+        const retryAt = failedTranslateUntilRef.current.get(key) ?? 0;
+        if (now < retryAt) return false;
+        return true;
+      })
+      .slice(0, 3);
+
+    if (missing.length === 0) return;
+
+    const queuedKeys = missing.map((fact) => `${fact.id}::${requestLang}`);
+    for (const key of queuedKeys) {
+      inFlightTranslateRef.current.add(key);
+    }
+    setTranslatingFactKeys((prev) => {
+      const next = { ...prev };
+      for (const key of queuedKeys) {
+        next[key] = true;
+      }
+      return next;
+    });
+
+    const translateSingle = async (targetFact: FactCardType, cacheKey: string) => {
+      try {
+        const slug = targetFact.slug || targetFact.en.slug || targetFact.tr.slug || targetFact.id;
+        const res = await fetch('/api/facts/translate', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug, targetLang: requestLang }),
+        });
+        if (res.status === 429 || res.status === 503) {
+          const retryAfterHeader = Number(res.headers.get('Retry-After') || '30');
+          const backoffMs =
+            Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
+              ? Math.min(60_000, Math.max(10_000, retryAfterHeader * 1000))
+              : 30_000;
+          translateCooldownUntilRef.current = Date.now() + backoffMs;
+          return;
+        }
+        if (!res.ok) {
+          failedTranslateUntilRef.current.set(cacheKey, Date.now() + 15_000);
+          return;
+        }
+        const json = (await res.json()) as {
+          ok?: boolean;
+          translation?: Partial<LocalizedContent>;
+        };
+        if (json.ok && isValidFactTranslation(json.translation)) {
+          failedTranslateUntilRef.current.delete(cacheKey);
+          if (isMountedRef.current) {
+            setFactTranslations((prev) => ({
+              ...prev,
+              [cacheKey]: json.translation!,
+            }));
+          }
+        } else {
+          failedTranslateUntilRef.current.set(cacheKey, Date.now() + 15_000);
+        }
+      } catch {
+        failedTranslateUntilRef.current.set(cacheKey, Date.now() + 15_000);
+      } finally {
+        inFlightTranslateRef.current.delete(cacheKey);
+        if (isMountedRef.current) {
+          setTranslatingFactKeys((prev) => {
+            if (!prev[cacheKey]) return prev;
+            const next = { ...prev };
+            delete next[cacheKey];
+            return next;
+          });
+        }
+      }
+    };
+
+    missing.forEach((targetFact, idx) => {
+      const cacheKey = `${targetFact.id}::${requestLang}`;
+      if (idx === 0) {
+        void translateSingle(targetFact, cacheKey);
+      } else {
+        setTimeout(() => {
+          if (!isMountedRef.current || uiLangRef.current !== requestLang) {
+            inFlightTranslateRef.current.delete(cacheKey);
+            if (isMountedRef.current) {
+              setTranslatingFactKeys((prev) => {
+                if (!prev[cacheKey]) return prev;
+                const next = { ...prev };
+                delete next[cacheKey];
+                return next;
+              });
+            }
+            return;
+          }
+          void translateSingle(targetFact, cacheKey);
+        }, idx * 150);
+      }
+    });
+  }, [
+    uiLang,
+    exploreSlideIndex,
+    activeFact,
+    deckFacts,
+    activeDetailCard,
+    dailyTripleData.facts,
+    isExploreTranslationActive,
+    isQuizDailyTranslationActive,
+    factTranslations,
+  ]);
   const dailyCompleted =
     Boolean(memory.lastDailyQuizDate) && memory.lastDailyQuizDate === getTodayDateString();
   const showQuizDot = memory.cardsSinceLastQuiz >= 5 || !dailyCompleted;
@@ -3140,6 +3267,7 @@ export default function HomeClient({
                     cefrLevel={cefrLevel}
                     uiStrings={uiStrings}
                     factTranslations={factTranslations}
+                    translatingFactKeys={translatingFactKeys}
                     darkMode={memory.darkMode}
                     soundEnabled={soundEnabled}
                     activeCategory={activeCategory}
@@ -3221,6 +3349,14 @@ export default function HomeClient({
                 key={`fact-detail-${activeDetailCard.fact.id}`}
                 fact={activeDetailCard.fact}
                 lang={lang}
+                uiLang={uiLang}
+                uiStrings={uiStrings}
+                translatedContent={
+                  uiLang !== 'tr' && uiLang !== 'en'
+                    ? factTranslations[`${activeDetailCard.fact.id}::${uiLang}`] ?? null
+                    : null
+                }
+                isTranslating={Boolean(translatingFactKeys[`${activeDetailCard.fact.id}::${uiLang}`])}
                 darkMode={isDark}
                 resolvedGifUrl={activeDetailCard.resolvedGifUrl}
                 onClose={() => setActiveDetailCard(null)}
@@ -3265,6 +3401,14 @@ export default function HomeClient({
                     mode="actions"
                     lang={lang}
                     uiLang={uiLang}
+                    translatedContent={
+                      activeFact && uiLang !== 'tr' && uiLang !== 'en'
+                        ? factTranslations[`${activeFact.id}::${uiLang}`] ?? null
+                        : null
+                    }
+                    isTranslating={Boolean(
+                      activeFact && translatingFactKeys[`${activeFact.id}::${uiLang}`]
+                    )}
                     darkMode={isDark}
                     activeFact={activeFact}
                     activeSlide={activeSlide}
@@ -3383,6 +3527,14 @@ export default function HomeClient({
                       mode="insight"
                       lang={lang}
                       uiLang={uiLang}
+                      translatedContent={
+                        activeFact && uiLang !== 'tr' && uiLang !== 'en'
+                          ? factTranslations[`${activeFact.id}::${uiLang}`] ?? null
+                          : null
+                      }
+                      isTranslating={Boolean(
+                        activeFact && translatingFactKeys[`${activeFact.id}::${uiLang}`]
+                      )}
                       darkMode={isDark}
                       activeFact={activeFact}
                       activeSlide={activeSlide}
@@ -3497,6 +3649,8 @@ export default function HomeClient({
               presentation="page"
               lang={lang}
               uiLang={uiLang}
+              factTranslations={factTranslations}
+              translatingFactKeys={translatingFactKeys}
               dailyCompleted={dailyCompleted}
               dailyBestScore={memory.dailyBestScore}
               recentCount={memory.recentFiveIds.length}

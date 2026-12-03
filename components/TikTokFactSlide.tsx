@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Heart,
   Info,
+  Loader2,
   RotateCw,
   Share,
   X,
@@ -20,9 +21,10 @@ import { ClilHighlightText, ClilWordDrawer } from '@/components/ClilWordDrawer';
 import IconButton from '@/components/cikartma/IconButton';
 import GuessWidget from '@/components/GuessWidget';
 import RelatedFactChain from '@/components/RelatedFactChain';
-import type { UiStrings } from '@/i18n/lazyLoader';
-import { getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
+import { getCategoryMeta, type Language } from '@/i18n/translations';
 import MediaAttributionBadge from '@/components/MediaAttributionBadge';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import { detectMediaProvider } from '@/lib/mediaProvider';
@@ -173,6 +175,7 @@ interface TikTokFactSlideProps {
   nativeLang?: EnabledLanguageCode | string;
   uiStrings?: UiStrings;
   translatedContent?: Partial<LocalizedContent> | null;
+  isTranslating?: boolean;
   allFacts?: FactCard[];
   seenIds?: string[];
   vocabPool?: VocabularyCard[];
@@ -215,6 +218,7 @@ export default function TikTokFactSlide({
   nativeLang,
   uiStrings,
   translatedContent,
+  isTranslating = false,
   allFacts,
   seenIds,
   vocabPool,
@@ -306,24 +310,11 @@ export default function TikTokFactSlide({
   const effectiveNativeLang: EnabledLanguageCode =
     normalizeEnabledLanguage(nativeLang) ?? effectiveUiLang;
   const uiDir = getLanguageMeta(effectiveUiLang)?.dir ?? 'ltr';
-  const t = uiStrings ?? translations[lang];
-  const baseLocalized = fact[lang];
-  const activeTranslation =
-    translatedContent ??
-    (effectiveUiLang !== 'tr' && effectiveUiLang !== 'en'
-      ? fact.translations?.[effectiveUiLang]
-      : undefined);
-  const localized = useMemo(() => {
-    if (!activeTranslation) return baseLocalized;
-    return {
-      ...baseLocalized,
-      title: activeTranslation.title || baseLocalized.title,
-      factText: activeTranslation.factText || baseLocalized.factText,
-      tag: activeTranslation.tag || baseLocalized.tag,
-      sourceName: activeTranslation.sourceName || baseLocalized.sourceName,
-      guessChallenge: activeTranslation.guessChallenge || baseLocalized.guessChallenge,
-    };
-  }, [activeTranslation, baseLocalized]);
+  const t = uiStrings ?? getSyncUiStrings(effectiveUiLang);
+  const localized = useMemo(
+    () => resolveClientFactContent(fact, effectiveUiLang, translatedContent),
+    [fact, effectiveUiLang, translatedContent]
+  );
   const catMeta = getCategoryMeta(fact.category);
   const factSlug = fact.slug || fact.en.slug || fact.tr.slug || fact.id;
   const isSpoilerRevealed = isGuessLocked || localGuessLocked || isFlipped;
@@ -943,11 +934,11 @@ export default function TikTokFactSlide({
                 onDoubleClick={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
                 onTouchStart={(e) => e.stopPropagation()}
-                aria-label={lang === 'tr' ? 'Kaynak' : 'Source'}
+                aria-label={chrome.sourceLabel}
                 className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface px-2.5 py-0.5 text-[11px] font-medium leading-tight text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-cta"
               >
                 <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>{t.sourceLabel}</span>
+                <span>{chrome.sourceLabel}</span>
               </button>
 
               {isSrsReview ? (
@@ -956,6 +947,16 @@ export default function TikTokFactSlide({
                   className="inline-flex items-center gap-1 rounded-full border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold leading-tight text-cik-butter-text"
                 >
                   {srsBadgeLabel || (effectiveUiLang === 'tr' ? 'Tekrar Zamanı' : 'Review Time')}
+                </span>
+              ) : null}
+
+              {isTranslating ? (
+                <span
+                  data-testid="translating-badge"
+                  className="inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface px-2.5 py-0.5 text-[11px] font-medium leading-tight text-cik-text-2"
+                >
+                  <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
+                  <span>{chrome.translatingLabel}</span>
                 </span>
               ) : null}
             </div>
@@ -989,7 +990,7 @@ export default function TikTokFactSlide({
                   text={localized.title}
                   target={spoilerTarget}
                   revealed={isSpoilerRevealed}
-                  badgeLabel={lang === 'tr' ? 'Gizli cevap' : 'Hidden answer'}
+                  badgeLabel={chrome.hiddenAnswerLabel}
                 />
               </h2>
             </button>
@@ -1038,7 +1039,7 @@ export default function TikTokFactSlide({
                       text={localized.factText}
                       target={spoilerTarget}
                       revealed={isSpoilerRevealed}
-                      badgeLabel={lang === 'tr' ? 'Gizli cevap' : 'Hidden answer'}
+                      badgeLabel={chrome.hiddenAnswerLabel}
                       renderPlain={
                         vocabPool && vocabPool.length > 0
                           ? (plain) => (
@@ -1071,6 +1072,7 @@ export default function TikTokFactSlide({
                       factId={fact.id}
                       challenge={localized.guessChallenge}
                       lang={lang}
+                      uiLang={effectiveUiLang}
                       initialAnsweredState={savedGuessResult}
                       onGuessLocked={(id) => {
                         markFactSeenInStorage(fact);
@@ -1219,21 +1221,21 @@ export default function TikTokFactSlide({
             <div
               role="dialog"
               aria-modal="true"
-              aria-label={lang === 'tr' ? 'Kaynak' : 'Source'}
+              aria-label={chrome.sourceLabel}
               data-testid="source-modal"
               className="relative w-full max-w-[420px] rounded-sheet border border-cik-line bg-cik-bg-elevated/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-cik-text shadow-e3 backdrop-blur-xl"
               onClick={(e) => e.stopPropagation()}
             >
               <button
                 type="button"
-                aria-label={lang === 'tr' ? 'Kapat' : 'Close'}
+                aria-label={chrome.closeLabel}
                 data-testid="source-modal-close"
                 onClick={() => setCardOverlay(null)}
                 className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-pill bg-cik-surface text-cik-text shadow-e1"
               >
                 <X className="h-4 w-4" />
               </button>
-              <p className="cik-footnote pr-12 text-cik-text-2">{t.sourceLabel}</p>
+              <p className="cik-footnote pr-12 text-cik-text-2">{chrome.sourceLabel}</p>
               <p className="cik-headline mt-2 text-cik-text" data-testid="fact-source-name">
                 {resolvedSourceName}
               </p>

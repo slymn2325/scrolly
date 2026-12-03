@@ -1,4 +1,5 @@
 import type { Language } from '@/i18n/translations';
+import type { EnabledLanguageCode } from '@/lib/languages';
 
 interface UnitPair {
   singular: string;
@@ -148,7 +149,7 @@ export function formatUnit(
   value: number,
   singular: string,
   plural?: string,
-  lang: Language = 'en'
+  lang: Language | EnabledLanguageCode | string = 'en'
 ): string {
   const numStr = formatNumericDisplay(value);
   const trimmedSingular = singular.trim();
@@ -162,6 +163,14 @@ export function formatUnit(
     const unit = normalizeTurkishUnit(trimmedSingular);
     if (!unit) return numStr;
     return COMPACT_SYMBOLS.has(unit) ? `${numStr}${unit}` : `${numStr} ${unit}`;
+  }
+
+  // Non-English, non-Turkish units come pre-localized (e.g. German "Herzen", Spanish "segundos");
+  // avoid English -s/-ies inflection that corrupts other languages' grammar.
+  if (lang !== 'en') {
+    return COMPACT_SYMBOLS.has(trimmedSingular)
+      ? `${numStr}${trimmedSingular}`
+      : `${numStr} ${trimmedSingular}`;
   }
 
   const lower = trimmedSingular.toLowerCase();
@@ -196,7 +205,7 @@ export function formatUnit(
 export function formatValueWithUnit(
   value: number,
   unit?: string,
-  lang: Language = 'en'
+  lang: Language | EnabledLanguageCode | string = 'en'
 ): string {
   const numStr = formatNumericDisplay(value);
   if (!unit || !unit.trim()) return numStr;
@@ -207,6 +216,10 @@ export function formatValueWithUnit(
   }
   if (lang === 'tr') {
     return formatUnit(value, trimmed, trimmed, 'tr');
+  }
+
+  if (lang !== 'en') {
+    return COMPACT_SYMBOLS.has(trimmed) ? `${numStr}${trimmed}` : `${numStr} ${trimmed}`;
   }
 
   const lower = trimmed.toLowerCase();

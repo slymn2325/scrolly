@@ -4,8 +4,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, HelpCircle, RotateCw, Sparkles, Target } from 'lucide-react';
 import GuessBellCurve, { type GuessDistributionPayload } from '@/components/GuessBellCurve';
+import { getSyncUiStrings } from '@/i18n/lazyLoader';
 import { FEED_EXPERIENCE_COPY, type Language, translations } from '@/i18n/translations';
 import { formatValueWithUnit } from '@/lib/formatUnit';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { motionSpring, pressTransition } from '@/lib/motion';
 import type { GuessChallenge } from '@/types/fact';
 import { vibrateTap } from '@/utils/haptics';
@@ -20,6 +22,7 @@ interface GuessWidgetProps {
   factId: string;
   challenge: GuessChallenge;
   lang: Language;
+  uiLang?: EnabledLanguageCode | string;
   hideFlipCta?: boolean;
   hideXpBadge?: boolean;
   onGuessAnswered: (
@@ -38,17 +41,20 @@ interface GuessWidgetProps {
   } | null;
 }
 
-function pluralizeUnit(value: number, unit: string | undefined, lang: Language): string {
-  if (!unit) return formatValueWithUnit(value, unit, lang);
-  const u = unit.trim();
-  if (lang === 'en') {
-    const lower = u.toLowerCase();
-    if (lower === 'heart' || lower === 'hearts') {
-      return `${value} ${value === 1 ? 'heart' : 'hearts'}`;
-    }
-  }
-  return formatValueWithUnit(value, unit, lang);
-}
+const LOCK_GUESS_LABELS: Record<EnabledLanguageCode, string> = {
+  tr: 'Tahmini kilitle',
+  en: 'Lock guess',
+  es: 'Fijar estimación',
+  de: 'Schätzung sperren',
+  fr: 'Valider l’estimation',
+  it: 'Blocca stima',
+  pt: 'Confirmar palpite',
+  ja: '予想を確定',
+  ko: '예측 확정',
+  ar: 'تثبيت التخمين',
+  ru: 'Зафиксировать',
+  zh: '锁定猜测',
+};
 
 function clampStep(value: number, min: number, max: number, step: number): number {
   const snapped = Math.round(value / step) * step;
@@ -60,6 +66,7 @@ export default function GuessWidget({
   factId,
   challenge,
   lang,
+  uiLang,
   hideFlipCta = false,
   hideXpBadge = false,
   onGuessAnswered,
@@ -68,8 +75,10 @@ export default function GuessWidget({
   onButtonPop,
   initialAnsweredState = null,
 }: GuessWidgetProps) {
-  const t = translations[lang];
-  const copy = FEED_EXPERIENCE_COPY[lang];
+  const activeUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
+  const baseLang: Language = activeUiLang === 'tr' ? 'tr' : 'en';
+  const t = getSyncUiStrings(activeUiLang) ?? translations[baseLang];
+  const copy = FEED_EXPERIENCE_COPY[baseLang];
   const reduced = useReducedMotion() === true;
 
   const isSlider = challenge.type === 'slider';
@@ -218,11 +227,11 @@ export default function GuessWidget({
     setSliderValue((current) => clampStep(current + direction * stepVal * steps, minVal, maxVal, stepVal));
   };
 
-  const sliderValueText = pluralizeUnit(sliderValue, challenge.unit, lang);
-  const minLabelText = pluralizeUnit(minVal, challenge.unit, lang);
-  const maxLabelText = pluralizeUnit(maxVal, challenge.unit, lang);
+  const sliderValueText = formatValueWithUnit(sliderValue, challenge.unit, activeUiLang);
+  const minLabelText = formatValueWithUnit(minVal, challenge.unit, activeUiLang);
+  const maxLabelText = formatValueWithUnit(maxVal, challenge.unit, activeUiLang);
   const correctDisplay = isSlider
-    ? pluralizeUnit(challenge.correctValue ?? initialSliderValue, challenge.unit, lang)
+    ? formatValueWithUnit(challenge.correctValue ?? initialSliderValue, challenge.unit, activeUiLang)
     : challenge.options?.[challenge.correctOptionIndex ?? 0] ?? '';
   const valueIsLong = sliderValueText.length > 16;
 
@@ -365,7 +374,7 @@ export default function GuessWidget({
               onDoubleClick={stop}
               className="cik-headline mx-auto mt-1 flex min-h-11 min-w-[160px] items-center justify-center rounded-pill border border-white/15 bg-cik-cta px-5 text-cik-on-cta shadow-sticker transition hover:brightness-105 active:shadow-sticker-press"
             >
-              {lang === 'tr' ? 'Tahmini kilitle' : 'Lock guess'}
+              {LOCK_GUESS_LABELS[activeUiLang] ?? LOCK_GUESS_LABELS.en}
             </motion.button>
           </div>
         ) : (
@@ -412,7 +421,7 @@ export default function GuessWidget({
                 {!hideXpBadge && (
                   <span className="cik-caption-2 cik-tabular inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-butter px-2 py-1 text-cik-butter-text">
                     <Sparkles className="h-3 w-3" aria-hidden="true" />+{earnedXp} XP
-                    {isSlider ? ` · ${lang === 'en' ? `${accuracyPct}%` : `%${accuracyPct}`}` : ''}
+                    {isSlider ? ` · ${activeUiLang === 'tr' ? `%${accuracyPct}` : `${accuracyPct}%`}` : ''}
                   </span>
                 )}
               </div>
@@ -447,7 +456,7 @@ export default function GuessWidget({
               unit={challenge.unit}
               userGuess={submittedGuessValue}
               correctValue={challenge.correctValue ?? initialSliderValue}
-              lang={lang}
+              lang={activeUiLang}
               preloadedDistribution={distribution}
             />
           )}

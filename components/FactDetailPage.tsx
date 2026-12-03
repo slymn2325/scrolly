@@ -8,6 +8,7 @@ import {
   BookOpen,
   CheckCircle2,
   ExternalLink,
+  Loader2,
   Sparkles,
   Zap,
 } from 'lucide-react';
@@ -15,9 +16,13 @@ import CardMediaStage from '@/components/CardMediaStage';
 import CategoryMotionArt from '@/components/CategoryMotionArt';
 import FactIcon from '@/components/FactIcon';
 import MediaAttributionBadge from '@/components/MediaAttributionBadge';
+import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import { getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
+import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { trackEvent } from '@/lib/telemetry';
-import type { FactCard } from '@/types/fact';
+import { getUiChromeCopy } from '@/lib/uiChromeCopy';
+import type { FactCard, LocalizedContent } from '@/types/fact';
 import { UI_ICON_PATHS } from '@/utils/fluentAssets';
 import { safeExternalHref } from '@/utils/phoneticDisplay';
 import {
@@ -25,9 +30,134 @@ import {
   buildStructuredDetailHighlights,
 } from '@/utils/topicMotif';
 
+interface DetailSectionCopy {
+  coreTakeaway: string;
+  focusQuestion: string;
+  causeEffect: string;
+  deepDive: string;
+  keyInsight: string;
+  quickCheck: string;
+  nextCard: string;
+}
+
+const DETAIL_SECTION_COPY: Record<EnabledLanguageCode, DetailSectionCopy> = {
+  tr: {
+    coreTakeaway: 'Hızlı Özet',
+    focusQuestion: 'Bilimsel Odak',
+    causeEffect: 'Neden / Sonuç',
+    deepDive: 'Derinlemesine Bilim Analizi',
+    keyInsight: 'Kilit Bilimsel İçgörü',
+    quickCheck: 'Hızlı Kavrama Testi',
+    nextCard: 'Sonraki Bilgiye Kaydır',
+  },
+  en: {
+    coreTakeaway: 'Core Takeaway',
+    focusQuestion: 'Focus Question',
+    causeEffect: 'Cause / Effect',
+    deepDive: 'Deep-Dive Science',
+    keyInsight: 'Key Scientific Insight',
+    quickCheck: 'Quick Knowledge Check',
+    nextCard: 'Next Discovery',
+  },
+  es: {
+    coreTakeaway: 'Resumen clave',
+    focusQuestion: 'Pregunta enfoque',
+    causeEffect: 'Causa / Efecto',
+    deepDive: 'Análisis científico',
+    keyInsight: 'Dato clave',
+    quickCheck: 'Comprobación rápida',
+    nextCard: 'Siguiente descubrimiento',
+  },
+  de: {
+    coreTakeaway: 'Kernaussage',
+    focusQuestion: 'Fokusfrage',
+    causeEffect: 'Ursache / Wirkung',
+    deepDive: 'Wissenschaftliche Analyse',
+    keyInsight: 'Zentrale Erkenntnis',
+    quickCheck: 'Kurz-Check',
+    nextCard: 'Nächste Entdeckung',
+  },
+  fr: {
+    coreTakeaway: 'Essentiel',
+    focusQuestion: 'Question clé',
+    causeEffect: 'Cause / Effet',
+    deepDive: 'Analyse approfondie',
+    keyInsight: 'Point clé',
+    quickCheck: 'Vérification rapide',
+    nextCard: 'Découverte suivante',
+  },
+  it: {
+    coreTakeaway: 'Sintesi rapida',
+    focusQuestion: 'Domanda chiave',
+    causeEffect: 'Causa / Effetto',
+    deepDive: 'Analisi scientifica',
+    keyInsight: 'Spunto chiave',
+    quickCheck: 'Verifica rapida',
+    nextCard: 'Prossima scoperta',
+  },
+  pt: {
+    coreTakeaway: 'Resumo rápido',
+    focusQuestion: 'Pergunta foco',
+    causeEffect: 'Causa / Efeito',
+    deepDive: 'Análise científica',
+    keyInsight: 'Insight científico',
+    quickCheck: 'Teste rápido',
+    nextCard: 'Próxima descoberta',
+  },
+  ja: {
+    coreTakeaway: '要点',
+    focusQuestion: '注目ポイント',
+    causeEffect: '原因と結果',
+    deepDive: '詳しい科学解説',
+    keyInsight: '重要な知見',
+    quickCheck: '理解チェック',
+    nextCard: '次の豆知識',
+  },
+  ko: {
+    coreTakeaway: '핵심 요약',
+    focusQuestion: '핵심 질문',
+    causeEffect: '원인 / 결과',
+    deepDive: '심층 과학 분석',
+    keyInsight: '핵심 통찰',
+    quickCheck: '빠른 확인 퀴즈',
+    nextCard: '다음 발견',
+  },
+  ar: {
+    coreTakeaway: 'الملخص السريع',
+    focusQuestion: 'السؤال المحوري',
+    causeEffect: 'السبب / النتيجة',
+    deepDive: 'تحليل علمي معمّق',
+    keyInsight: 'خلاصة علمية',
+    quickCheck: 'اختبار فهم سريع',
+    nextCard: 'الاكتشاف التالي',
+  },
+  ru: {
+    coreTakeaway: 'Краткий итог',
+    focusQuestion: 'Ключевой вопрос',
+    causeEffect: 'Причина / Следствие',
+    deepDive: 'Научный разбор',
+    keyInsight: 'Ключевой вывод',
+    quickCheck: 'Быстрая проверка',
+    nextCard: 'Следующее открытие',
+  },
+  zh: {
+    coreTakeaway: '核心摘要',
+    focusQuestion: '关键问题',
+    causeEffect: '因果机制',
+    deepDive: '深度科学解析',
+    keyInsight: '关键洞察',
+    quickCheck: '快速理解测试',
+    nextCard: '下一条知识',
+  },
+};
+
 interface FactDetailPageProps {
   fact: FactCard;
   lang: Language;
+  uiLang?: EnabledLanguageCode | string;
+  uiStrings?: UiStrings;
+  translatedContent?: Partial<LocalizedContent> | null;
+  isTranslating?: boolean;
   darkMode: boolean;
   resolvedGifUrl?: string | null;
   onClose: () => void;
@@ -46,6 +176,10 @@ interface FactDetailPageProps {
 export default function FactDetailPage({
   fact,
   lang,
+  uiLang,
+  uiStrings,
+  translatedContent,
+  isTranslating = false,
   darkMode,
   resolvedGifUrl,
   onClose,
@@ -86,8 +220,16 @@ export default function FactDetailPage({
     return () => window.removeEventListener('keydown', handleEsc);
   }, [onClose]);
 
-  const t = translations[lang];
-  const localized = fact[lang];
+  const activeUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
+  const baseLang: Language = activeUiLang === 'tr' ? 'tr' : 'en';
+  const uiDir = getLanguageMeta(activeUiLang)?.dir ?? 'ltr';
+  const chrome = getUiChromeCopy(activeUiLang);
+  const sectionCopy = DETAIL_SECTION_COPY[activeUiLang] ?? DETAIL_SECTION_COPY.en;
+  const t = uiStrings ?? getSyncUiStrings(activeUiLang) ?? translations[baseLang];
+  const localized = useMemo(
+    () => resolveClientFactContent(fact, activeUiLang, translatedContent),
+    [fact, activeUiLang, translatedContent]
+  );
   const catMeta = getCategoryMeta(fact.category);
   const effectiveGifUrl = resolvedGifUrl ?? fact.gifUrl ?? null;
 
@@ -101,9 +243,9 @@ export default function FactDetailPage({
           sourceHint: localized.sourceHint,
           quiz: localized.quiz,
         },
-        lang
+        baseLang
       ),
-    [localized.factText, localized.deepDiveDetail, localized.tag, localized.sourceHint, localized.quiz, lang]
+    [localized.factText, localized.deepDiveDetail, localized.tag, localized.sourceHint, localized.quiz, baseLang]
   );
 
   const detailHighlights = useMemo(
@@ -116,9 +258,9 @@ export default function FactDetailPage({
           sourceHint: localized.sourceHint,
           quiz: localized.quiz,
         },
-        lang
+        baseLang
       ),
-    [localized.factText, localized.deepDiveDetail, localized.tag, localized.sourceHint, localized.quiz, lang]
+    [localized.factText, localized.deepDiveDetail, localized.tag, localized.sourceHint, localized.quiz, baseLang]
   );
 
   const resolvedSourceName =
@@ -219,7 +361,7 @@ export default function FactDetailPage({
             className="inline-flex h-10 shrink-0 items-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-3.5 text-xs font-extrabold text-cik-text"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" />
-            <span>{lang === 'tr' ? 'Karta Dön' : 'Back to Card'}</span>
+            <span>{chrome.backToCard}</span>
           </button>
 
           <div className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-pill bg-cik-bg px-3 py-1.5 text-xs font-extrabold text-cik-text">
@@ -232,6 +374,7 @@ export default function FactDetailPage({
       {/* Scrollable Page Content */}
       <div
         ref={scrollBodyRef}
+        dir={uiDir}
         className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-24 pt-4 sm:px-5 lg:pb-16"
       >
         <div className="flex-1 space-y-4">
@@ -256,6 +399,15 @@ export default function FactDetailPage({
                     <Zap className="h-3 w-3" />
                     <span>{fact.readingTimeSec || 18}s · +15 XP</span>
                   </span>
+                  {isTranslating ? (
+                    <span
+                      data-testid="translating-badge"
+                      className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-0.5 cik-caption-2 font-bold text-cik-text-2"
+                    >
+                      <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
+                      <span>{chrome.translatingLabel}</span>
+                    </span>
+                  ) : null}
                 </div>
                 <h2 className="cik-title-1 mt-3 text-cik-text">
                   {localized.title}
@@ -328,7 +480,7 @@ export default function FactDetailPage({
                   decoding="async"
                   className="h-3.5 w-3.5 shrink-0 object-contain"
                 />
-                <span>{lang === 'tr' ? 'Hızlı Özet' : 'Core Takeaway'}</span>
+                <span>{sectionCopy.coreTakeaway}</span>
               </p>
               <p
                 className={`mt-1 text-xs font-semibold leading-relaxed ${
@@ -359,7 +511,7 @@ export default function FactDetailPage({
                   decoding="async"
                   className="h-3.5 w-3.5 shrink-0 object-contain"
                 />
-                <span>{lang === 'tr' ? 'Bilimsel Odak' : 'Focus Question'}</span>
+                <span>{sectionCopy.focusQuestion}</span>
               </p>
               <p
                 className={`mt-1 text-xs font-semibold leading-relaxed ${
@@ -375,7 +527,7 @@ export default function FactDetailPage({
                 className="col-span-full rounded-2xl border border-cik-line bg-cik-pink px-3.5 py-2.5 sm:col-span-2"
               >
                 <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-cta">
-                  {lang === 'tr' ? 'Neden / Sonuç' : 'Cause / Effect'}
+                  {sectionCopy.causeEffect}
                 </p>
                 <p className="mt-1 text-xs font-semibold leading-relaxed text-cik-text">
                   {causeEffectText}
@@ -406,7 +558,7 @@ export default function FactDetailPage({
                 decoding="async"
                 className="h-3.5 w-3.5 shrink-0 object-contain"
               />
-              <span>{lang === 'tr' ? 'Derinlemesine Bilim Analizi' : 'Deep-Dive Science'}</span>
+              <span>{sectionCopy.deepDive}</span>
             </p>
             <p
               data-testid="fact-detail-article"
@@ -440,7 +592,7 @@ export default function FactDetailPage({
                     darkMode ? 'text-cik-butter-text' : 'text-cik-butter-text'
                   }`}
                 >
-                  {lang === 'tr' ? 'Kilit Bilimsel İçgörü' : 'Key Scientific Insight'}
+                  {sectionCopy.keyInsight}
                 </p>
               </div>
               <p
@@ -470,7 +622,7 @@ export default function FactDetailPage({
                   }`}
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  <span>{lang === 'tr' ? 'Hızlı Kavrama Testi' : 'Quick Knowledge Check'}</span>
+                  <span>{sectionCopy.quickCheck}</span>
                 </span>
                 <span
                   className={`rounded-pill px-2 py-0.5 cik-caption-2 font-black ${
@@ -569,7 +721,7 @@ export default function FactDetailPage({
               <BookOpen className={`mt-0.5 h-4 w-4 shrink-0 ${darkMode ? 'text-cik-cta' : 'text-cik-cta'}`} />
               <div className="min-w-0 flex-1">
                 <span
-                  lang={lang}
+                  lang={activeUiLang}
                   className={`inline-flex items-center gap-1 cik-caption-2 font-black uppercase tracking-wider ${
                     darkMode ? 'text-cik-text' : 'text-cik-text'
                   }`}
@@ -615,7 +767,7 @@ export default function FactDetailPage({
             </div>
           </div>
           <MediaAttributionBadge
-            lang={lang}
+            lang={baseLang}
             card={{
               gifUrl: effectiveGifUrl,
               posterUrl: fact.posterUrl,
@@ -646,11 +798,7 @@ export default function FactDetailPage({
           data-testid="next-card-btn"
           className="flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-2xl bg-cik-cta px-4 text-xs font-extrabold text-cik-on-cta shadow-sticker"
         >
-          <span>
-            {lang === 'tr'
-              ? 'Sonraki Bilgiye Kaydır'
-              : t.tiktokNextSlideBtn.replace(/\s*↓\s*$/, '')}
-          </span>
+          <span>{sectionCopy.nextCard}</span>
           <ArrowDown className="h-4 w-4 shrink-0" />
         </motion.button>
       </div>

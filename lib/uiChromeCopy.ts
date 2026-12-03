@@ -60,6 +60,8 @@ export interface UiChromeCopy {
   hintFallback: string;
   verifiedSourceFallback: string;
   deepAnalysisFallback: string;
+  translatingLabel: string;
+  hiddenAnswerLabel: string;
 }
 
 const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
@@ -109,6 +111,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     verifiedSourceFallback: 'Doğrulanmış Bilimsel Kaynak',
     deepAnalysisFallback:
       'Bu kart için doğrulanmış bilimsel arka plan ve ek açıklamalar detay ekranında yer alır.',
+    translatingLabel: 'Çevriliyor...',
+    hiddenAnswerLabel: 'Gizli cevap',
   },
   en: {
     brandSub: 'Science & Lang',
@@ -156,6 +160,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     verifiedSourceFallback: 'Verified Scientific Source',
     deepAnalysisFallback:
       'Verified scientific context and deeper notes for this discovery appear in detail view.',
+    translatingLabel: 'Translating...',
+    hiddenAnswerLabel: 'Hidden answer',
   },
   es: {
     brandSub: 'Ciencia e Idioma',
@@ -203,6 +209,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     verifiedSourceFallback: 'Fuente científica verificada',
     deepAnalysisFallback:
       'El contexto científico verificado y las notas ampliadas están disponibles en el detalle.',
+    translatingLabel: 'Traduciendo...',
+    hiddenAnswerLabel: 'Respuesta oculta',
   },
   de: {
     brandSub: 'Wissen & Sprache',
@@ -250,6 +258,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     verifiedSourceFallback: 'Verifizierte wissenschaftliche Quelle',
     deepAnalysisFallback:
       'Geprüfter wissenschaftlicher Hintergrund und weitere Erklärungen stehen im Detailbereich.',
+    translatingLabel: 'Übersetze...',
+    hiddenAnswerLabel: 'Versteckte Antwort',
   },
   fr: {
     brandSub: 'Science & Langue',
@@ -297,6 +307,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     verifiedSourceFallback: 'Source scientifique vérifiée',
     deepAnalysisFallback:
       'Le contexte scientifique vérifié et les explications détaillées figurent dans la fiche.',
+    translatingLabel: 'Traduction...',
+    hiddenAnswerLabel: 'Réponse cachée',
   },
   it: {
     brandSub: 'Scienza e Lingue',
@@ -344,6 +356,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     verifiedSourceFallback: 'Fonte scientifica verificata',
     deepAnalysisFallback:
       'Il contesto scientifico verificato e le note complete sono nella vista dettaglio.',
+    translatingLabel: 'Traduzione...',
+    hiddenAnswerLabel: 'Risposta nascosta',
   },
   pt: {
     brandSub: 'Ciência e Idioma',
@@ -391,6 +405,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     verifiedSourceFallback: 'Fonte científica verificada',
     deepAnalysisFallback:
       'Contexto científico verificado e explicações completas disponíveis na tela de detalhes.',
+    translatingLabel: 'Traduzindo...',
+    hiddenAnswerLabel: 'Resposta oculta',
   },
   ja: {
     brandSub: '科学と言語',
@@ -437,6 +453,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     hintFallback: '予想を確定すると詳しい科学的解説が開きます。',
     verifiedSourceFallback: '検証済み科学ソース',
     deepAnalysisFallback: '検証済みの科学的背景と詳しい解説は詳細画面で確認できます。',
+    translatingLabel: '翻訳中...',
+    hiddenAnswerLabel: '隠された答え',
   },
   ko: {
     brandSub: '과학과 언어',
@@ -483,6 +501,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     hintFallback: '예측을 확정한 뒤 자세한 배경 설명을 확인해 보세요.',
     verifiedSourceFallback: '검증된 과학 출처',
     deepAnalysisFallback: '검증된 과학적 배경과 상세 설명을 상세 보기에서 확인할 수 있습니다.',
+    translatingLabel: '번역 중...',
+    hiddenAnswerLabel: '숨겨진 정답',
   },
   ar: {
     brandSub: 'العلوم واللغات',
@@ -529,6 +549,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     hintFallback: 'ثبت تخمينك أولًا ثم افتح التفاصيل العلمية.',
     verifiedSourceFallback: 'مصدر علمي موثق',
     deepAnalysisFallback: 'السياق العلمي الموثق والشرح التفصيلي متاحان في شاشة التفاصيل.',
+    translatingLabel: 'جارٍ الترجمة...',
+    hiddenAnswerLabel: 'إجابة مخفية',
   },
   ru: {
     brandSub: 'Наука и языки',
@@ -576,6 +598,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     verifiedSourceFallback: 'Проверенный научный источник',
     deepAnalysisFallback:
       'Проверенный научный контекст и подробные пояснения доступны на экране деталей.',
+    translatingLabel: 'Перевод...',
+    hiddenAnswerLabel: 'Скрытый ответ',
   },
   zh: {
     brandSub: '科学与语言',
@@ -622,6 +646,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     hintFallback: '先锁定你的数值猜测，即可解锁详细背景说明。',
     verifiedSourceFallback: '已验证科学来源',
     deepAnalysisFallback: '已验证的科学背景与延伸解读可在详情页中查看。',
+    translatingLabel: '翻译中...',
+    hiddenAnswerLabel: '隐藏答案',
   },
 };
 

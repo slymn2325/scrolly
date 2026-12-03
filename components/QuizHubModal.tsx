@@ -26,6 +26,7 @@ import {
   translations,
 } from '@/i18n/translations';
 import type { DailyTripleBundle } from '@/lib/dailyTriple';
+import type { LocalizedContent } from '@/types/fact';
 import { sheetTransition } from '@/lib/motion';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
 import { useEscapeClose } from '@/utils/useEscapeClose';
@@ -37,6 +38,8 @@ interface QuizHubModalProps {
   open: boolean;
   lang: Language;
   uiLang?: string;
+  factTranslations?: Record<string, Partial<LocalizedContent>>;
+  translatingFactKeys?: Record<string, boolean>;
   dailyCompleted: boolean;
   dailyBestScore: number;
   recentCount: number;
@@ -67,6 +70,8 @@ export default function QuizHubModal({
   open,
   lang,
   uiLang,
+  factTranslations,
+  translatingFactKeys,
   dailyCompleted,
   dailyBestScore,
   recentCount,
@@ -316,6 +321,9 @@ export default function QuizHubModal({
         puzzleNumber={dailyTriple.puzzleNumber}
         facts={dailyTriple.facts}
         initialLang={uiLang || lang}
+        uiLang={uiLang || lang}
+        factTranslations={factTranslations}
+        translatingFactKeys={translatingFactKeys}
         onStepReward={onDailyGuessReward}
         onCompleteBonusXp={onDailyTripleCompleteBonus}
       />

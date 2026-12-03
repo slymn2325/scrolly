@@ -11,6 +11,7 @@ import {
   Copy,
   Download,
   Flame,
+  Loader2,
   MessageCircle,
   Share2,
   Sparkles,
@@ -21,6 +22,7 @@ import DesktopLeftNav from '@/components/DesktopLeftNav';
 import GuessBellCurve from '@/components/GuessBellCurve';
 import SpoilerRevealText from '@/components/SpoilerRevealText';
 import { getCategoryMeta, type CategoryId, type Language } from '@/i18n/translations';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { formatValueWithUnit } from '@/lib/formatUnit';
 import {
   getLanguageMeta,
@@ -29,6 +31,7 @@ import {
 } from '@/lib/languages';
 import { motionSpring, pressTransition } from '@/lib/motion';
 import { getOrCreateDeviceId, trackEvent } from '@/lib/telemetry';
+import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import type { FactCard, LocalizedContent } from '@/types/fact';
 import {
   buildFactHref,
@@ -68,6 +71,9 @@ interface DailyTripleGameProps {
   puzzleNumber: number;
   facts: FactCard[];
   initialLang?: string;
+  uiLang?: EnabledLanguageCode | string;
+  factTranslations?: Record<string, Partial<LocalizedContent>>;
+  translatingFactKeys?: Record<string, boolean>;
   embedded?: boolean;
   onStepReward?: (
     xpAwarded: number,
@@ -437,25 +443,13 @@ function writeLocalState(next: StoredDailyTripleState): void {
   }
 }
 
-function resolveFactContent(fact: FactCard, code: EnabledLanguageCode): LocalizedContent {
-  const baseLang: Language = code === 'tr' ? 'tr' : 'en';
-  const base = fact[baseLang];
-  const translated = fact.translations?.[code];
-  if (!translated) return base;
-  return {
-    ...base,
-    title: translated.title || base.title,
-    factText: translated.factText || base.factText,
-    deepDiveDetail: translated.deepDiveDetail || base.deepDiveDetail,
-    guessChallenge: translated.guessChallenge
-      ? {
-          ...base.guessChallenge,
-          ...translated.guessChallenge,
-          type: base.guessChallenge?.type ?? 'slider',
-          prompt: translated.guessChallenge.prompt || base.guessChallenge?.prompt || base.title,
-        }
-      : base.guessChallenge,
-  };
+function resolveFactContent(
+  fact: FactCard,
+  code: EnabledLanguageCode,
+  factTranslations?: Record<string, Partial<LocalizedContent>>
+): LocalizedContent {
+  const cached = factTranslations?.[`${fact.id}::${code}`] ?? null;
+  return resolveClientFactContent(fact, code, cached);
 }
 
 function formatUtcCountdown(): string {
@@ -480,12 +474,16 @@ export default function DailyTripleGame({
   puzzleNumber,
   facts,
   initialLang = 'tr',
+  uiLang,
+  factTranslations,
+  translatingFactKeys,
   embedded = false,
   onStepReward,
   onCompleteBonusXp,
 }: DailyTripleGameProps) {
-  const langCode = normalizeEnabledLanguage(initialLang) ?? 'tr';
-  const unitLang: Language = langCode === 'en' ? 'en' : 'tr';
+  const langCode = normalizeEnabledLanguage(uiLang ?? initialLang) ?? 'tr';
+  const baseLang: Language = langCode === 'tr' ? 'tr' : 'en';
+  const chrome = getUiChromeCopy(langCode);
   const copy = DAILY_TRIPLE_COPY[langCode] ?? DAILY_TRIPLE_COPY.en;
   const dir = getLanguageMeta(langCode)?.dir ?? 'ltr';
   const reduced = useReducedMotion() === true;
@@ -520,7 +518,12 @@ export default function DailyTripleGame({
   }, [embedded]);
 
   const activeFact = facts[stepIdx] ?? facts[0];
-  const activeContent = activeFact ? resolveFactContent(activeFact, langCode) : null;
+  const activeContent = activeFact
+    ? resolveFactContent(activeFact, langCode, factTranslations)
+    : null;
+  const isActiveTranslating = Boolean(
+    activeFact && translatingFactKeys?.[`${activeFact.id}::${langCode}`]
+  );
   const activeChallenge = activeContent?.guessChallenge;
   const minVal = activeChallenge?.min ?? 0;
   const maxVal = activeChallenge?.max ?? 100;
@@ -809,9 +812,9 @@ export default function DailyTripleGame({
   };
 
   const catMeta = getCategoryMeta(activeFact.category);
-  const liveFormatted = formatValueWithUnit(sliderValue, activeChallenge.unit, unitLang);
-  const minFormatted = formatValueWithUnit(minVal, activeChallenge.unit, unitLang);
-  const maxFormatted = formatValueWithUnit(maxVal, activeChallenge.unit, unitLang);
+  const liveFormatted = formatValueWithUnit(sliderValue, activeChallenge.unit, langCode);
+  const minFormatted = formatValueWithUnit(minVal, activeChallenge.unit, langCode);
+  const maxFormatted = formatValueWithUnit(maxVal, activeChallenge.unit, langCode);
   const spoilerTarget =
     typeof activeChallenge.correctValue === 'number' && Number.isFinite(activeChallenge.correctValue)
       ? { correctValue: activeChallenge.correctValue, unit: activeChallenge.unit }
@@ -853,10 +856,10 @@ export default function DailyTripleGame({
       if (res.ok && res.method !== 'aborted') {
         setStoryMsg(
           res.method === 'shared'
-            ? unitLang === 'tr'
+            ? langCode === 'tr'
               ? '9:16 Story kartı paylaşıldı!'
               : '9:16 Story shared!'
-            : unitLang === 'tr'
+            : langCode === 'tr'
               ? '9:16 Story kartı indirildi!'
               : '9:16 Story downloaded!'
         );
@@ -951,8 +954,17 @@ export default function DailyTripleGame({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface-2 px-3 py-1 text-cik-text-2">
                   <span>{catMeta.emoji}</span>
-                  <span>{catMeta.label[langCode] ?? catMeta.label[unitLang]}</span>
+                  <span>{catMeta.label[langCode] ?? catMeta.label[baseLang]}</span>
                 </span>
+                {isActiveTranslating ? (
+                  <span
+                    data-testid="translating-badge"
+                    className="inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface-2 px-2.5 py-0.5 text-[11px] font-medium text-cik-text-2"
+                  >
+                    <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
+                    <span>{chrome.translatingLabel}</span>
+                  </span>
+                ) : null}
               </div>
 
               <h2 className="cik-title-2 mt-3 text-cik-text">
@@ -960,7 +972,7 @@ export default function DailyTripleGame({
                   text={activeContent.title}
                   target={spoilerTarget}
                   revealed={Boolean(currentLocked)}
-                  badgeLabel={langCode === 'en' ? 'Hidden answer' : 'Gizli cevap'}
+                  badgeLabel={chrome.hiddenAnswerLabel}
                 />
               </h2>
               <p className="cik-body mt-2 text-cik-text-2">
@@ -968,7 +980,7 @@ export default function DailyTripleGame({
                   text={activeContent.factText}
                   target={spoilerTarget}
                   revealed={Boolean(currentLocked)}
-                  badgeLabel={langCode === 'en' ? 'Hidden answer' : 'Gizli cevap'}
+                  badgeLabel={chrome.hiddenAnswerLabel}
                 />
               </p>
 
@@ -1040,11 +1052,11 @@ export default function DailyTripleGame({
                       <p className="cik-footnote mt-1.5">
                         {copy.actualLabel}:{' '}
                         <strong className="cik-tabular">
-                          {formatValueWithUnit(currentLocked.correctValue, activeChallenge.unit, unitLang)}
+                          {formatValueWithUnit(currentLocked.correctValue, activeChallenge.unit, langCode)}
                         </strong>{' '}
                         · {copy.yourGuessLabel}:{' '}
                         <strong className="cik-tabular">
-                          {formatValueWithUnit(currentLocked.guess, activeChallenge.unit, unitLang)}
+                          {formatValueWithUnit(currentLocked.guess, activeChallenge.unit, langCode)}
                         </strong>
                       </p>
                       {activeContent.deepDiveDetail && (
@@ -1092,7 +1104,7 @@ export default function DailyTripleGame({
                     data-testid="daily-triple-final-score"
                     className="cik-large-title cik-tabular mt-0.5 text-cik-cta"
                   >
-                    {unitLang === 'tr' ? `%${finalScore}` : `${finalScore}%`}
+                    {langCode === 'tr' ? `%${finalScore}` : `${finalScore}%`}
                   </p>
                   {avgIntuition !== null && (
                     <p className="cik-caption-2 mt-1 text-cik-text-2">
@@ -1117,7 +1129,7 @@ export default function DailyTripleGame({
                 {completedSteps.map((step, idx) => {
                   const fact = facts[idx];
                   if (!fact) return null;
-                  const content = resolveFactContent(fact, langCode);
+                  const content = resolveFactContent(fact, langCode, factTranslations);
                   const challenge = content.guessChallenge;
                   return (
                     <div
@@ -1130,19 +1142,19 @@ export default function DailyTripleGame({
                         </p>
                         <p className="cik-caption-2 cik-tabular mt-0.5 text-cik-text-2">
                           {copy.yourGuessLabel}:{' '}
-                          {formatValueWithUnit(step.guess, challenge?.unit, unitLang)} ·{' '}
+                          {formatValueWithUnit(step.guess, challenge?.unit, langCode)} ·{' '}
                           {copy.actualLabel}:{' '}
                           <strong>
-                            {formatValueWithUnit(step.correctValue, challenge?.unit, unitLang)}
+                            {formatValueWithUnit(step.correctValue, challenge?.unit, langCode)}
                           </strong>
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <span className="cik-caption-1 cik-tabular rounded-xl bg-cik-cta/10 px-2.5 py-1 font-bold text-cik-cta">
-                          {unitLang === 'tr' ? `%${step.accuracyPct}` : `${step.accuracyPct}%`}
+                          {langCode === 'tr' ? `%${step.accuracyPct}` : `${step.accuracyPct}%`}
                         </span>
                         <Link
-                          href={buildFactHref(step.slug, unitLang)}
+                          href={buildFactHref(step.slug, baseLang)}
                           className="cik-caption-2 inline-flex min-h-9 items-center rounded-xl border border-cik-line bg-cik-surface px-2.5 text-cik-text hover:border-cik-cta"
                         >
                           {copy.readFact}
@@ -1172,10 +1184,10 @@ export default function DailyTripleGame({
                   <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>
                     {storyBusy
-                      ? unitLang === 'tr'
+                      ? langCode === 'tr'
                         ? '9:16 Story hazırlanıyor...'
                         : 'Preparing 9:16 Story...'
-                      : unitLang === 'tr'
+                      : langCode === 'tr'
                         ? '9:16 Story Paylaş / İndir'
                         : 'Share / Download 9:16 Story'}
                   </span>
@@ -1261,7 +1273,7 @@ export default function DailyTripleGame({
       <DesktopLeftNav
         activeRoute="daily"
         activeTab="explore"
-        lang={unitLang}
+        lang={baseLang}
         darkMode={sidebarMem.darkMode}
         showQuizDot={false}
         xp={sidebarMem.xp}
