@@ -40,8 +40,8 @@
   --cik-focus: #4F46E5;
   --cik-sticker-rim: #E2E8F0;
 
-  --font-display: var(--font-display-face), var(--font-arabic-face), "Noto Sans Arabic", Tahoma, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-text: var(--font-text-face), var(--font-arabic-face), "Noto Sans Arabic", Tahoma, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-display-face), var(--font-arabic-face), "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", Tahoma, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-text: var(--font-text-face), var(--font-arabic-face), "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", Tahoma, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
   --cik-shadow-ink: 15 23 42;
@@ -208,6 +208,14 @@ html.dark body {
   color: var(--cik-text);
 }
 
+html.scrolly-theme-switching,
+html.scrolly-theme-switching *,
+html.scrolly-theme-switching *::before,
+html.scrolly-theme-switching *::after {
+  transition-duration: 0ms !important;
+  transition-delay: 0ms !important;
+}
+
 html.dark .cik-scrim {
   background: rgb(2 6 23 / 0.65);
 }
@@ -271,9 +279,23 @@ html.dark [data-fact-surface='true'] p {
   scroll-snap-stop: always;
   height: 100dvh;
   min-height: 100dvh;
-  contain: layout style paint;
+  contain: layout style;
   user-select: none;
   -webkit-user-select: none;
+}
+
+.tiktok-feed-scroll .reels-slide {
+  height: 100%;
+  min-height: 100%;
+  flex: 0 0 100%;
+}
+
+.story-slide {
+  height: 100%;
+  min-height: 100%;
+  max-height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
 }
 
 @media (min-width: 1024px) {
@@ -305,7 +327,7 @@ html.scrolly-doc-scroll body {
 }
 
 .font-arabic {
-  font-family: var(--font-arabic-face), "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+  font-family: var(--font-arabic-face), "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", "Tahoma", "Segoe UI", system-ui, sans-serif;
 }
 
 .mask-fade-x {
@@ -405,7 +427,8 @@ html.dark .scrollbar-thin {
   backdrop-filter: none !important;
 }
 
-[data-testid='desktop-feed-side-rail'] > button {
+[data-testid='desktop-feed-side-rail'] > button,
+[data-testid='desktop-feed-side-rail'] > div > button {
   height: 44px;
   width: 44px;
   min-height: 44px;
@@ -416,12 +439,14 @@ html.dark .scrollbar-thin {
   box-shadow: var(--cik-e1);
 }
 
-[data-testid='desktop-feed-side-rail'] > button:not([aria-pressed='true']) {
-  background: var(--cik-bg-elevated);
+[data-testid='desktop-feed-side-rail'] > button:not([aria-pressed='true']),
+[data-testid='desktop-feed-side-rail'] > div > button:not([aria-pressed='true']) {
+  background-color: var(--cik-bg-elevated);
   color: var(--cik-text);
 }
 
-[data-testid='desktop-feed-side-rail'] > button span {
+[data-testid='desktop-feed-side-rail'] > button span,
+[data-testid='desktop-feed-side-rail'] > div > button span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -432,7 +457,7 @@ html.dark .scrollbar-thin {
 [data-testid='desktop-feed-prev'],
 [data-testid='desktop-feed-next'] {
   color: var(--cik-text);
-  background: var(--cik-bg-elevated);
+  background-color: var(--cik-bg-elevated);
 }
 
 .cik-sticker {

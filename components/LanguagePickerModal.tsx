@@ -247,7 +247,7 @@ export default function LanguagePickerModal({
                         lang={langMeta.code}
                         className={
                           code === 'ar'
-                            ? 'font-arabic truncate text-sm font-bold leading-none'
+                            ? 'font-arabic truncate text-sm font-bold leading-normal'
                             : 'truncate text-xs font-bold leading-none'
                         }
                       >
@@ -298,7 +298,7 @@ export default function LanguagePickerModal({
                           lang={langMeta.code}
                           className={
                             code === 'ar'
-                              ? 'font-arabic truncate text-sm font-bold leading-none'
+                              ? 'font-arabic truncate text-sm font-bold leading-normal'
                               : 'truncate text-xs font-bold leading-none'
                           }
                         >

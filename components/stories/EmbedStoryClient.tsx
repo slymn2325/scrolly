@@ -27,6 +27,8 @@ export default function EmbedStoryClient({ story }: EmbedStoryClientProps) {
           sourceUrl={story.sourceUrl}
           language={story.language}
           theme={story.theme}
+          ctaConfig={story.ctaConfig}
+          brandTheme={story.brandTheme}
           cards={story.cards}
           onCompleteStory={handleCompleteStory}
         />

@@ -3,14 +3,29 @@
 import React, { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
-const DOCUMENT_SCROLL_ROUTES = new Set(['/contact', '/about', '/privacy', '/terms', '/create', '/studio', '/daily']);
+const DOCUMENT_SCROLL_ROUTES = new Set([
+  '/contact',
+  '/about',
+  '/privacy',
+  '/terms',
+  '/hakkimizda',
+  '/gizlilik-politikasi',
+  '/kullanim-kosullari',
+  '/iletisim',
+  '/create',
+  '/studio',
+  '/daily',
+]);
 
 export default function DocScrollFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '/';
   const documentScroll =
     DOCUMENT_SCROLL_ROUTES.has(pathname) ||
     pathname.startsWith('/create/') ||
-    pathname.startsWith('/studio/');
+    pathname.startsWith('/studio/') ||
+    pathname.startsWith('/kart/') ||
+    pathname.startsWith('/kategori/') ||
+    pathname.startsWith('/kelime/');
 
   useEffect(() => {
     const root = document.documentElement;

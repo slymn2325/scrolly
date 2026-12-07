@@ -23,13 +23,25 @@ import {
   interleaveFactsByCategory,
 } from '@/utils/factsData';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
+import {
+  getTurkishCategoryHref,
+  getTurkishFactHref,
+  getTurkishWordHref,
+} from '@/utils/turkishSeo';
 
 const TRUST_LINKS = [
-  { href: '/?tab=quiz&mode=daily', tr: "Günün 3'lü Tahmini", en: 'Daily Triple Guess' },
-  { href: '/about', tr: 'Hakkımızda', en: 'About Us' },
-  { href: '/privacy', tr: 'Gizlilik ve Çerez Politikası', en: 'Privacy Policy' },
-  { href: '/terms', tr: 'Kullanım Koşulları', en: 'Terms of Use' },
-  { href: '/contact', tr: 'İletişim', en: 'Contact' },
+  { hrefTr: '/?tab=quiz&mode=daily', hrefEn: '/en?tab=quiz&mode=daily', tr: "Günün 3'lü Tahmini", en: 'Daily Triple Guess' },
+  { hrefTr: '/hakkimizda', hrefEn: '/about?lang=en', tr: 'Hakkımızda', en: 'About Us' },
+  { hrefTr: '/gizlilik-politikasi', hrefEn: '/privacy?lang=en', tr: 'Gizlilik Politikası', en: 'Privacy Policy' },
+  { hrefTr: '/kullanim-kosullari', hrefEn: '/terms?lang=en', tr: 'Kullanım Koşulları', en: 'Terms of Use' },
+  { hrefTr: '/iletisim', hrefEn: '/contact?lang=en', tr: 'İletişim', en: 'Contact' },
+] as const;
+
+const MAIN_HUB_DIRECTORY = [
+  { href: '/kategori/bilim-evren', label: 'Bilim & Evren' },
+  { href: '/kategori/zihin-toplum', label: 'Zihin & Toplum' },
+  { href: '/kategori/dil-kultur', label: 'Dil & Kültür' },
+  { href: '/kategori/kelime-laboratuvari', label: 'Kelime Laboratuvarı (Word Lab)' },
 ] as const;
 
 export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
@@ -114,21 +126,25 @@ export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
         <h2>Scrolly Platform &amp; Editorial Index</h2>
         <ul>
           {TRUST_LINKS.map((item) => (
-            <li key={item.href}>
-              <Link
-                href={
-                  isEn
-                    ? item.href.startsWith('/?')
-                      ? `/en${item.href.slice(1)}`
-                      : `${item.href}?lang=en`
-                    : item.href
-                }
-              >
+            <li key={item.hrefTr}>
+              <Link href={isEn ? item.hrefEn : item.hrefTr}>
                 {isEn ? item.en : `${item.tr} / ${item.en}`}
               </Link>
             </li>
           ))}
         </ul>
+        {!isEn ? (
+          <>
+            <h3>Ana Koleksiyonlar</h3>
+            <ul>
+              {MAIN_HUB_DIRECTORY.map((hub) => (
+                <li key={hub.href}>
+                  <Link href={hub.href}>{hub.label}</Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
         <h3>{isEn ? 'Topic hubs' : 'Konu Kategorileri / Topic Hubs'}</h3>
         <ul>
           {CATEGORY_ROUTE_SLUGS.map((catSlug) => {
@@ -136,7 +152,7 @@ export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
             const meta = getCategoryMeta(catId);
             return (
               <li key={catSlug}>
-                <Link href={buildCategoryHref(catSlug, lang)}>
+                <Link href={isEn ? buildCategoryHref(catSlug, lang) : getTurkishCategoryHref(catId)}>
                   {isEn ? meta.label.en : `${meta.label.tr} / ${meta.label.en}`}
                 </Link>
               </li>
@@ -149,13 +165,27 @@ export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
             const slug = getFactPrimarySlug(fact);
             return (
               <li key={fact.id}>
-                <Link href={buildFactHref(slug, lang)}>
+                <Link href={isEn ? buildFactHref(slug, lang) : getTurkishFactHref(fact)}>
                   {isEn ? fact.en.title : `${fact.tr.title} — ${fact.en.title}`}
                 </Link>
               </li>
             );
           })}
         </ul>
+        {!isEn && initialVocabulary.length > 0 ? (
+          <>
+            <h3>Word Lab Kelimeleri</h3>
+            <ul>
+              {initialVocabulary.slice(0, 12).map((vocab) => (
+                <li key={vocab.id}>
+                  <Link href={getTurkishWordHref(vocab)}>
+                    {vocab.word} — {vocab.meaningTr}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
       </nav>
     </>
   );

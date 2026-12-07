@@ -22,7 +22,15 @@ export default function SpoilerRevealText({
   badgeLabel = 'Hidden answer',
   renderPlain,
 }: SpoilerRevealTextProps) {
-  const segments = useMemo(() => splitSpoilerSegments(text, target), [text, target]);
+  const segments = useMemo(() => {
+    const raw = splitSpoilerSegments(text, target);
+    return raw.map((seg, i) => {
+      if (!seg.isSpoiler && i > 0 && raw[i - 1]?.isSpoiler) {
+        return { ...seg, text: seg.text.replace(/^\s+(?=['’])/, '') };
+      }
+      return seg;
+    });
+  }, [text, target]);
   const hasSpoiler = segments.some((seg) => seg.isSpoiler);
 
   if (!hasSpoiler) {
@@ -31,40 +39,43 @@ export default function SpoilerRevealText({
 
   return (
     <>
-      {segments.map((seg, idx) =>
-        seg.isSpoiler ? (
-          <span
-            key={`sp-${idx}`}
-            data-testid="spoiler-segment"
-            data-revealed={revealed ? 'true' : 'false'}
-            className="relative mx-0.5 inline-flex items-baseline justify-center align-baseline"
-          >
+      {segments.map((seg, idx) => {
+        if (seg.isSpoiler) {
+          const prevText = idx > 0 ? segments[idx - 1]?.text ?? '' : '';
+          const nextText = idx < segments.length - 1 ? segments[idx + 1]?.text ?? '' : '';
+          const omitLeftMargin = !prevText || /(?:^|\s|[(«"“%])$/.test(prevText);
+          const omitRightMargin = !nextText || /^['’.,:;!?%)\]\s]/.test(nextText);
+          const marginCls = `${omitLeftMargin ? 'ml-0' : 'ml-0.5'} ${omitRightMargin ? 'mr-0' : 'mr-0.5'}`;
+
+          return (
             <span
-              aria-hidden={!revealed}
-              className={`rounded-md transition-all duration-300 ease-out ${
-                revealed
-                  ? 'border border-cik-mint-text/40 bg-cik-mint px-1.5 py-0.5 font-extrabold text-cik-mint-text opacity-100'
-                  : 'pointer-events-none min-w-[3.6em] select-none px-1 text-center opacity-35 blur-sm'
-              }`}
+              key={`sp-${idx}`}
+              data-testid="spoiler-segment"
+              data-revealed={revealed ? 'true' : 'false'}
+              className={`relative inline-flex items-baseline justify-center align-baseline ${marginCls}`.trim()}
             >
-              {seg.text}
+              {revealed ? (
+                <span className="inline-flex items-center rounded-md border border-cik-mint-text/40 bg-cik-mint px-1.5 py-0.5 font-extrabold text-cik-mint-text transition-all duration-300 ease-out">
+                  {seg.text}
+                </span>
+              ) : (
+                <span
+                  data-testid="spoiler-mask-badge"
+                  aria-label={badgeLabel}
+                  className="inline-flex items-center justify-center whitespace-nowrap rounded-md border border-cik-cta/35 bg-cik-surface px-1.5 py-0.5 text-[0.76em] font-extrabold leading-none tracking-wide text-cik-cta shadow-sm"
+                >
+                  {SPOILER_MASK}
+                </span>
+              )}
             </span>
-            {!revealed ? (
-              <span
-                data-testid="spoiler-mask-badge"
-                aria-label={badgeLabel}
-                className="pointer-events-none absolute inset-0 inline-flex items-center justify-center whitespace-nowrap rounded-md border border-cik-cta/35 bg-cik-surface/95 px-1.5 text-[0.76em] font-extrabold leading-none tracking-wide text-cik-cta shadow-sm"
-              >
-                {SPOILER_MASK}
-              </span>
-            ) : null}
-          </span>
-        ) : (
+          );
+        }
+        return (
           <React.Fragment key={`pl-${idx}`}>
             {renderPlain ? renderPlain(seg.text, `pl-${idx}`) : seg.text}
           </React.Fragment>
-        )
-      )}
+        );
+      })}
     </>
   );
 }

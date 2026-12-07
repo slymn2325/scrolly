@@ -13,6 +13,7 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
+import AdSlot, { ADS_ENABLED } from '@/components/AdSlot';
 import CategoryIcon from '@/components/CategoryIcon';
 import Skeleton from '@/components/cikartma/Skeleton';
 import {
@@ -21,7 +22,6 @@ import {
 } from '@/components/LanguagePickerBar';
 import MythFactSlide from '@/components/MythFactSlide';
 import NotificationsBell from '@/components/NotificationsBell';
-import NativeAdSlide from '@/components/NativeAdSlide';
 import QuizCtaSlide from '@/components/QuizCtaSlide';
 import TikTokFactSlide, {
   preloadFactCardMedia,
@@ -226,7 +226,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     vocabLevelFilter: controlledVocabLevelFilter,
     favoriteIds,
     cardsSinceLastQuiz,
-    totalCardsViewed = 0,
+    totalCardsViewed: _totalCardsViewed = 0,
     cookieBannerVisible = false,
     isExploreVisible = true,
     isOverlayOpen = false,
@@ -279,6 +279,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   const lastProgrammaticStepRef = useRef<{ index: number; at: number } | null>(null);
   const programmaticTargetRef = useRef<{ index: number; until: number } | null>(null);
   const snapVerifyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const snapScrollEndCleanupRef = useRef<(() => void) | null>(null);
   const prevCategoryRef = useRef<CategoryFilter>(activeCategory);
   const gestureLockUntilRef = useRef<number>(0);
   const wheelAccumRef = useRef<number>(0);
@@ -500,7 +501,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
       if (position % 13 === 0) {
         items.push({ type: 'quizCta', key: `quiz-cta-${ctaCount}-${idx}`, ctaIndex: ctaCount });
         ctaCount += 1;
-      } else if (position >= 7 && (position - 7) % 13 === 0) {
+      } else if (ADS_ENABLED && position % 6 === 0) {
         items.push({ type: 'ad', key: `ad-${adCount}-${idx}`, adIndex: adCount });
         adCount += 1;
       }
@@ -756,6 +757,50 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     return activeIndexRef.current;
   }, []);
 
+  const getSlideScrollTop = useCallback((container: HTMLElement, index: number): number => {
+    const targetNode = container.querySelector<HTMLElement>(`[data-slide-index="${index}"]`);
+    if (targetNode) {
+      return targetNode.offsetTop;
+    }
+    return index * (container.clientHeight || window.innerHeight || 1);
+  }, []);
+
+  const findNearestSlideIndex = useCallback((container: HTMLElement): number => {
+    const count = slidesRef.current.length;
+    if (count === 0) return 0;
+    const scrollTop = container.scrollTop;
+    const nodes = container.querySelectorAll<HTMLElement>('[data-slide-index]');
+    if (nodes.length > 0) {
+      let bestIdx = -1;
+      let bestDist = Infinity;
+      nodes.forEach((node) => {
+        const parsed = Number(node.dataset.slideIndex);
+        if (!Number.isFinite(parsed)) return;
+        const dist = Math.abs(node.offsetTop - scrollTop);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = parsed;
+        }
+      });
+      if (bestIdx >= 0) {
+        return Math.max(0, Math.min(count - 1, bestIdx));
+      }
+    }
+    const height = container.clientHeight || 1;
+    return Math.max(0, Math.min(count - 1, Math.round(scrollTop / height)));
+  }, []);
+
+  const clearProgrammaticScrollSync = useCallback(() => {
+    if (snapVerifyTimerRef.current) {
+      clearTimeout(snapVerifyTimerRef.current);
+      snapVerifyTimerRef.current = null;
+    }
+    if (snapScrollEndCleanupRef.current) {
+      snapScrollEndCleanupRef.current();
+      snapScrollEndCleanupRef.current = null;
+    }
+  }, []);
+
   const scrollToSlide = useCallback(
     (targetIndex: number) => {
       onBeforeSlideNavigateRef.current?.();
@@ -770,42 +815,46 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
         cancelAnimationFrame(scrollAnimRef.current.raf);
         scrollAnimRef.current = null;
       }
-      if (snapVerifyTimerRef.current) {
-        clearTimeout(snapVerifyTimerRef.current);
-        snapVerifyTimerRef.current = null;
-      }
-      container.style.scrollSnapType = '';
+      clearProgrammaticScrollSync();
+
       const reduced =
         typeof window !== 'undefined' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       programmaticTargetRef.current = {
         index: clamped,
-        until: Date.now() + (reduced ? 100 : 480),
+        until: Date.now() + (reduced ? 150 : 750),
       };
-      requestAnimationFrame(() => {
-        const currentEl = scrollRef.current;
-        if (!currentEl) return;
-        const h = currentEl.clientHeight || window.innerHeight;
-        currentEl.scrollTo({
-          top: clamped * h,
-          behavior: reduced ? 'auto' : 'smooth',
-        });
+
+      const targetTop = getSlideScrollTop(container, clamped);
+      container.scrollTo({
+        top: targetTop,
+        behavior: reduced ? 'auto' : 'smooth',
       });
-      snapVerifyTimerRef.current = setTimeout(() => {
-        snapVerifyTimerRef.current = null;
+
+      const reconcileAlignment = () => {
+        clearProgrammaticScrollSync();
         const currentEl = scrollRef.current;
         if (currentEl) {
-          const h = currentEl.clientHeight || window.innerHeight;
-          const exactTop = clamped * h;
-          if (Math.abs(currentEl.scrollTop - exactTop) > 2) {
+          const exactTop = getSlideScrollTop(currentEl, clamped);
+          if (Math.abs(currentEl.scrollTop - exactTop) > 1) {
             currentEl.scrollTo({ top: exactTop, behavior: 'auto' });
           }
         }
         programmaticTargetRef.current = null;
-      }, reduced ? 40 : 440);
+      };
+
+      const onScrollEnd = () => {
+        reconcileAlignment();
+      };
+      container.addEventListener('scrollend', onScrollEnd, { once: true });
+      snapScrollEndCleanupRef.current = () => {
+        container.removeEventListener('scrollend', onScrollEnd);
+      };
+      snapVerifyTimerRef.current = setTimeout(reconcileAlignment, reduced ? 80 : 700);
+
       scheduleSlideSettle(clamped);
     },
-    [slides.length, scheduleSlideSettle]
+    [slides.length, scheduleSlideSettle, getSlideScrollTop, clearProgrammaticScrollSync]
   );
 
   useImperativeHandle(
@@ -1196,12 +1245,36 @@ const isBlockingOverlayDomOpen = (): boolean =>
     return () => window.removeEventListener('scrolly-chrome-block', onChromeBlock as EventListener);
   }, []);
 
-  // Deference + snap-settle safety + instant right-rail sync on manual scroll
+  // Deference + snap-settle safety + instant right-rail sync on manual scroll & resize
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     let frame = 0;
     let settleSnapTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const snapManualSettle = () => {
+      if (settleSnapTimer) {
+        clearTimeout(settleSnapTimer);
+        settleSnapTimer = null;
+      }
+      const pendingTarget = programmaticTargetRef.current;
+      if (pendingTarget && Date.now() < pendingTarget.until) {
+        return;
+      }
+      const count = slidesRef.current.length;
+      if (count === 0) return;
+      const nearest = findNearestSlideIndex(el);
+      const targetTop = getSlideScrollTop(el, nearest);
+      if (Math.abs(el.scrollTop - targetTop) > 2) {
+        el.scrollTo({ top: targetTop, behavior: 'auto' });
+      }
+      if (nearest !== activeIndexRef.current) {
+        activeIndexRef.current = nearest;
+        setActiveIndex(nearest);
+        scheduleSlideSettle(nearest);
+      }
+    };
+
     const update = () => {
       frame = 0;
       const height = el.clientHeight || 1;
@@ -1211,7 +1284,8 @@ const isBlockingOverlayDomOpen = (): boolean =>
 
       const pendingTarget = programmaticTargetRef.current;
       if (pendingTarget && Date.now() < pendingTarget.until) {
-        if (Math.abs(el.scrollTop - pendingTarget.index * height) <= 3) {
+        const expectedTop = getSlideScrollTop(el, pendingTarget.index);
+        if (Math.abs(el.scrollTop - expectedTop) <= 2) {
           programmaticTargetRef.current = null;
         }
         return;
@@ -1219,7 +1293,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
 
       const count = slidesRef.current.length;
       if (count > 0) {
-        const nearest = Math.max(0, Math.min(count - 1, Math.round(el.scrollTop / height)));
+        const nearest = findNearestSlideIndex(el);
         if (nearest !== activeIndexRef.current) {
           activeIndexRef.current = nearest;
           setActiveIndex((prev) => (prev === nearest ? prev : nearest));
@@ -1227,43 +1301,44 @@ const isBlockingOverlayDomOpen = (): boolean =>
         }
       }
     };
+
     const onScroll = () => {
       if (!frame) {
         frame = window.requestAnimationFrame(update);
       }
+      const pendingTarget = programmaticTargetRef.current;
+      if (pendingTarget && Date.now() < pendingTarget.until) {
+        return;
+      }
       if (settleSnapTimer) clearTimeout(settleSnapTimer);
-      settleSnapTimer = setTimeout(() => {
-        settleSnapTimer = null;
-        const pendingTarget = programmaticTargetRef.current;
-        if (pendingTarget && Date.now() < pendingTarget.until) {
-          return;
-        }
-        const height = el.clientHeight || 1;
-        const count = slidesRef.current.length;
-        if (count === 0) return;
-        const nearest = Math.max(0, Math.min(count - 1, Math.round(el.scrollTop / height)));
-        const targetTop = nearest * height;
-        if (Math.abs(el.scrollTop - targetTop) > 4) {
-          el.scrollTo({ top: targetTop, behavior: 'smooth' });
-        }
-        if (nearest !== activeIndexRef.current) {
-          activeIndexRef.current = nearest;
-          setActiveIndex(nearest);
-          scheduleSlideSettle(nearest);
-        }
-      }, 130);
+      settleSnapTimer = setTimeout(snapManualSettle, 240);
     };
-    el.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      el.removeEventListener('scroll', onScroll);
-      if (frame) window.cancelAnimationFrame(frame);
-      if (settleSnapTimer) clearTimeout(settleSnapTimer);
-      if (snapVerifyTimerRef.current) {
-        clearTimeout(snapVerifyTimerRef.current);
-        snapVerifyTimerRef.current = null;
+
+    const onResize = () => {
+      const pendingTarget = programmaticTargetRef.current;
+      const alignIdx =
+        pendingTarget && Date.now() < pendingTarget.until
+          ? pendingTarget.index
+          : activeIndexRef.current;
+      const exactTop = getSlideScrollTop(el, alignIdx);
+      if (Math.abs(el.scrollTop - exactTop) > 1) {
+        el.scrollTo({ top: exactTop, behavior: 'auto' });
       }
     };
-  }, [scheduleSlideSettle]);
+
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    ro?.observe(el);
+    el.addEventListener('scroll', onScroll, { passive: true });
+    el.addEventListener('scrollend', snapManualSettle, { passive: true });
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      el.removeEventListener('scrollend', snapManualSettle);
+      ro?.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+      if (settleSnapTimer) clearTimeout(settleSnapTimer);
+      clearProgrammaticScrollSync();
+    };
+  }, [scheduleSlideSettle, findNearestSlideIndex, getSlideScrollTop, clearProgrammaticScrollSync]);
 
   // Ambient accent + active fact/slide notification for desktop stage & side panel
   useEffect(() => {
@@ -1563,7 +1638,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
         ref={scrollRef}
         data-testid="tiktok-feed-container"
         data-active-index={activeIndex}
-        className={`tiktok-feed-scroll no-scrollbar h-full w-full snap-y snap-mandatory ${
+        className={`tiktok-feed-scroll no-scrollbar relative flex h-full w-full flex-col snap-y snap-mandatory ${
           overlayLocked ? 'overflow-y-hidden touch-none' : 'overflow-y-scroll'
         }`}
       >
@@ -1828,16 +1903,26 @@ const isBlockingOverlayDomOpen = (): boolean =>
                   }}
                 />
               ) : (
-                <NativeAdSlide
-                  lang={lang}
-                  adIndex={slide.adIndex}
-                  totalCardsViewed={totalCardsViewed}
-                  cookieBannerVisible={cookieBannerVisible}
-                  onSkip={() => {
-                    onButtonPop();
-                    scrollToSlide(slideIdx + 1);
-                  }}
-                />
+                <div
+                  data-testid="feed-ad-slide"
+                  onClick={(e) => e.stopPropagation()}
+                  className="reels-slide relative flex h-full w-full shrink-0 flex-col items-center justify-center bg-cik-bg px-5 py-16 text-cik-text"
+                >
+                  <div className="w-full max-w-xl space-y-4">
+                    <AdSlot variant="in-feed" lang={lang} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onButtonPop();
+                        scrollToSlide(slideIdx + 1);
+                      }}
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text shadow-e1 hover:bg-cik-surface-2"
+                    >
+                      <span>{lang === 'tr' ? 'Akışa Devam Et' : 'Continue Scrolling'}</span>
+                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
           );

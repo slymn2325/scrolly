@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
   ArrowDown,
@@ -24,7 +25,9 @@ import { trackEvent } from '@/lib/telemetry';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import type { FactCard, LocalizedContent } from '@/types/fact';
 import { UI_ICON_PATHS } from '@/utils/fluentAssets';
+import { buildFactHref, getFactPrimarySlug } from '@/utils/factsData';
 import { safeExternalHref } from '@/utils/phoneticDisplay';
+import { getTurkishFactHref } from '@/utils/turkishSeo';
 import {
   buildFactDetailArticle,
   buildStructuredDetailHighlights,
@@ -153,6 +156,7 @@ const DETAIL_SECTION_COPY: Record<EnabledLanguageCode, DetailSectionCopy> = {
 
 interface FactDetailPageProps {
   fact: FactCard;
+  isOpen?: boolean;
   lang: Language;
   uiLang?: EnabledLanguageCode | string;
   uiStrings?: UiStrings;
@@ -175,6 +179,7 @@ interface FactDetailPageProps {
  */
 export default function FactDetailPage({
   fact,
+  isOpen = true,
   lang,
   uiLang,
   uiStrings,
@@ -207,9 +212,22 @@ export default function FactDetailPage({
     setIsTouchDragging(false);
     touchStartYRef.current = null;
     startedOnHeaderRef.current = false;
+    if (scrollBodyRef.current) {
+      scrollBodyRef.current.scrollTop = 0;
+    }
   }, [fact.id]);
 
   useEffect(() => {
+    if (!isOpen) return;
+    setDragY(0);
+    setIsTouchDragging(false);
+    if (scrollBodyRef.current) {
+      scrollBodyRef.current.scrollTop = 0;
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -218,7 +236,7 @@ export default function FactDetailPage({
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [onClose]);
+  }, [isOpen, onClose]);
 
   const activeUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
   const baseLang: Language = activeUiLang === 'tr' ? 'tr' : 'en';
@@ -323,7 +341,7 @@ export default function FactDetailPage({
   return (
     <motion.div
       key={`detail-page-${fact.id}`}
-      data-testid="fact-card-back"
+      data-testid={isOpen ? 'fact-card-back' : 'fact-card-back-standby'}
       data-card-view="detail"
       data-presentation="page"
       data-theme={darkMode ? 'dark' : 'light'}
@@ -332,9 +350,8 @@ export default function FactDetailPage({
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
-      initial={{ opacity: 0.96, y: 8 }}
-      animate={{ opacity: 1, y: dragY }}
-      exit={{ opacity: 0, transition: { duration: 0.01 } }}
+      initial={false}
+      animate={{ opacity: 1, y: isOpen ? dragY : 0 }}
       transition={isTouchDragging ? { duration: 0 } : { duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
       className="relative z-hud flex h-full w-full flex-col overflow-hidden bg-cik-bg text-cik-text outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none"
     >
@@ -435,7 +452,7 @@ export default function FactDetailPage({
                   posterUrl={fact.posterUrl}
                   mediaType={fact.mediaType}
                   mediaSource={fact.mediaSource}
-                  isActive
+                  isActive={isOpen}
                   title={localized.title}
                   failed={gifFailed}
                   onFailed={() => setGifFailed(true)}
@@ -451,7 +468,7 @@ export default function FactDetailPage({
                   iconName={fact.iconName}
                   emoji={fact.emoji ?? catMeta.emoji}
                   lang={lang}
-                  isActive
+                  isActive={isOpen}
                 />
               </div>
             )}
@@ -764,6 +781,17 @@ export default function FactDetailPage({
                   {localized.sourceHint}
                 </span>
               )}
+              <Link
+                href={
+                  baseLang === 'en'
+                    ? buildFactHref(getFactPrimarySlug(fact), 'en')
+                    : getTurkishFactHref(fact)
+                }
+                data-testid="detail-permanent-link"
+                className="inline-flex min-h-11 items-center gap-1 rounded-pill border border-cik-line bg-cik-bg px-3 py-1 cik-caption-2 font-extrabold text-cik-text hover:border-cik-cta"
+              >
+                <span>{baseLang === 'en' ? 'Permanent Card →' : 'Kalıcı Kart Sayfası →'}</span>
+              </Link>
             </div>
           </div>
           <MediaAttributionBadge

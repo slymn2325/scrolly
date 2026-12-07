@@ -18,6 +18,7 @@ import {
   Target,
   Users,
 } from 'lucide-react';
+import AdSlot from '@/components/AdSlot';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
 import GuessBellCurve from '@/components/GuessBellCurve';
 import SpoilerRevealText from '@/components/SpoilerRevealText';
@@ -1250,6 +1251,8 @@ export default function DailyTripleGame({
                   {copy.nextPuzzleIn}: <strong>{countdown}</strong>
                 </span>
               </div>
+
+              <AdSlot variant="result-banner" lang={baseLang} />
             </motion.section>
           )}
     </>

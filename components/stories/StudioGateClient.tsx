@@ -86,7 +86,7 @@ export default function StudioGateClient({
   }, [refreshSession]);
 
   return (
-    <div className="flex min-h-[100dvh] w-full bg-cik-bg text-cik-text">
+    <div className="flex min-h-[100dvh] w-full min-w-0 overflow-x-hidden bg-cik-bg text-cik-text">
       <DesktopLeftNav
         activeRoute="studio"
         activeTab="explore"
@@ -98,9 +98,11 @@ export default function StudioGateClient({
         accountLabel={sessionUser?.nickname ?? sidebarMem.nickname}
         accountEmail={sessionUser?.email ?? null}
         onBindEmail={sessionUser ? undefined : () => setAuthModalOpen(true)}
+        collapsible={Boolean(sessionUser)}
+        defaultCollapsed={Boolean(sessionUser)}
       />
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 overflow-x-hidden">
         {checkingSession ? (
           <main className="flex min-h-[100dvh] items-center justify-center bg-cik-bg text-cik-text">
             <div className="flex items-center gap-2.5 rounded-xl border border-cik-line bg-cik-surface px-4 py-2.5 text-xs font-bold text-cik-text-2 shadow-sm">

@@ -73,10 +73,16 @@ export default function ScrollyStoryPlayer({
       }
     >
   >({});
-  const [failedMediaIds, setFailedMediaIds] = useState<Record<string, boolean>>({});
+  const [mediaAttemptByKey, setMediaAttemptByKey] = useState<Record<string, number>>({});
+  const [loadedMediaKeys, setLoadedMediaKeys] = useState<Record<string, boolean>>({});
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const hasReportedCompletionRef = useRef(false);
   const viewedSlidesRef = useRef<Set<number>>(new Set());
+  const programmaticTargetRef = useRef<number | null>(null);
+  const programmaticLockUntilRef = useRef<number>(0);
+  const scrollSyncRafRef = useRef<number | null>(null);
+  const snapVerifyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const snapScrollEndCleanupRef = useRef<(() => void) | null>(null);
 
   const isDemoOrPreviewStoryId = (id?: string): boolean =>
     !id || id === 'preview' || id.startsWith('landing-demo-') || id.startsWith('demo-');
@@ -103,10 +109,13 @@ export default function ScrollyStoryPlayer({
     0,
     Math.min(Math.max(0, cards.length - 1), controlled ? activeCardIndex : internalIndex)
   );
+  const currentIndexRef = useRef(currentIndex);
+  currentIndexRef.current = currentIndex;
 
   useEffect(() => {
     setAnswersByCardId({});
-    setFailedMediaIds({});
+    setMediaAttemptByKey({});
+    setLoadedMediaKeys({});
     setExpandedCardId(null);
     setNewsletterEmail('');
     setNewsletterSubmitted(false);
@@ -131,6 +140,76 @@ export default function ScrollyStoryPlayer({
     }
   }, [currentIndex, cards.length, storyId]);
 
+  const clearScrollSync = () => {
+    if (scrollSyncRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(scrollSyncRafRef.current);
+      scrollSyncRafRef.current = null;
+    }
+    if (snapVerifyTimerRef.current) {
+      clearTimeout(snapVerifyTimerRef.current);
+      snapVerifyTimerRef.current = null;
+    }
+    if (snapScrollEndCleanupRef.current) {
+      snapScrollEndCleanupRef.current();
+      snapScrollEndCleanupRef.current = null;
+    }
+    if (scrollContainerRef.current && scrollContainerRef.current.style.scrollSnapType === 'none') {
+      scrollContainerRef.current.style.scrollSnapType = '';
+    }
+  };
+
+  const getStorySlideTop = (el: HTMLElement, idx: number): number => {
+    const node = el.querySelector<HTMLElement>(`[data-story-slide-index="${idx}"]`);
+    if (node) return node.offsetTop;
+    return idx * (el.clientHeight || 1);
+  };
+
+  useEffect(() => clearScrollSync, []);
+
+  const scrollContainerToSlide = (targetIdx: number, behavior: 'smooth' | 'auto') => {
+    const el = scrollContainerRef.current;
+    if (!el || el.clientHeight <= 0) return;
+
+    clearScrollSync();
+    const targetTop = getStorySlideTop(el, targetIdx);
+    programmaticTargetRef.current = targetIdx;
+    programmaticLockUntilRef.current = Date.now() + (behavior === 'smooth' ? 900 : 250);
+    el.style.scrollSnapType = 'none';
+    el.scrollTo({ top: targetTop, behavior });
+
+    const reconcile = () => {
+      if (snapVerifyTimerRef.current) {
+        clearTimeout(snapVerifyTimerRef.current);
+        snapVerifyTimerRef.current = null;
+      }
+      if (snapScrollEndCleanupRef.current) {
+        snapScrollEndCleanupRef.current();
+        snapScrollEndCleanupRef.current = null;
+      }
+      const currentEl = scrollContainerRef.current;
+      if (currentEl) {
+        const exactTop = getStorySlideTop(currentEl, targetIdx);
+        if (Math.abs(currentEl.scrollTop - exactTop) > 1) {
+          currentEl.scrollTop = exactTop;
+        }
+        currentEl.style.scrollSnapType = '';
+      }
+      programmaticLockUntilRef.current = Date.now() + 180;
+      programmaticTargetRef.current = null;
+    };
+
+    if (behavior === 'auto') {
+      scrollSyncRafRef.current = requestAnimationFrame(reconcile);
+      return;
+    }
+
+    el.addEventListener('scrollend', reconcile, { once: true });
+    snapScrollEndCleanupRef.current = () => {
+      el.removeEventListener('scrollend', reconcile);
+    };
+    snapVerifyTimerRef.current = setTimeout(reconcile, 560);
+  };
+
   const setActiveSlide = (nextIdx: number) => {
     const clamped = Math.max(0, Math.min(Math.max(0, cards.length - 1), nextIdx));
     setExpandedCardId(null);
@@ -138,24 +217,67 @@ export default function ScrollyStoryPlayer({
       setInternalIndex(clamped);
     }
     onActiveCardChange?.(clamped);
-    const el = scrollContainerRef.current;
-    if (el && el.clientHeight > 0) {
-      el.scrollTo({
-        top: clamped * el.clientHeight,
-        behavior: 'smooth',
-      });
-    }
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scrollContainerToSlide(clamped, reduced ? 'auto' : 'smooth');
   };
 
   useEffect(() => {
-    if (typeof activeCardIndex !== 'number') return;
-    const el = scrollContainerRef.current;
-    if (!el || el.clientHeight <= 0) return;
-    const targetTop = Math.max(0, Math.min(cards.length - 1, activeCardIndex)) * el.clientHeight;
-    if (Math.abs(el.scrollTop - targetTop) > 12) {
-      el.scrollTo({ top: targetTop, behavior: 'smooth' });
+    if (!controlled) return;
+    if (scrollSyncRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(scrollSyncRafRef.current);
+      scrollSyncRafRef.current = null;
     }
-  }, [activeCardIndex, cards.length]);
+    const clamped = Math.max(0, Math.min(Math.max(0, cards.length - 1), activeCardIndex));
+    const elNow = scrollContainerRef.current;
+    if (elNow && elNow.clientHeight > 0) {
+      const immediateTop = getStorySlideTop(elNow, clamped);
+      if (Math.abs(elNow.scrollTop - immediateTop) > 2) {
+        programmaticTargetRef.current = clamped;
+        programmaticLockUntilRef.current = Date.now() + 900;
+      }
+    }
+    scrollSyncRafRef.current = requestAnimationFrame(() => {
+      scrollSyncRafRef.current = null;
+      const el = scrollContainerRef.current;
+      if (!el || el.clientHeight <= 0) return;
+      const targetTop = getStorySlideTop(el, clamped);
+      if (Math.abs(el.scrollTop - targetTop) > 2) {
+        const distance = Math.abs(el.scrollTop - targetTop);
+        const reduced =
+          typeof window !== 'undefined' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const behavior: 'smooth' | 'auto' =
+          reduced || distance > el.clientHeight * 1.15 ? 'auto' : 'smooth';
+        scrollContainerToSlide(clamped, behavior);
+      } else {
+        programmaticTargetRef.current = null;
+      }
+    });
+    return () => {
+      if (scrollSyncRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(scrollSyncRafRef.current);
+        scrollSyncRafRef.current = null;
+      }
+    };
+  }, [controlled, activeCardIndex, cards.length]);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (el.clientHeight <= 0) return;
+      if (programmaticTargetRef.current !== null) return;
+      const exactTop = getStorySlideTop(el, currentIndexRef.current);
+      if (Math.abs(el.scrollTop - exactTop) > 2) {
+        programmaticLockUntilRef.current = Date.now() + 180;
+        el.scrollTop = exactTop;
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const quizCards = cards.filter((c) => c.quizEnabled !== false);
   const answeredQuizCount = quizCards.filter((c) => Boolean(answersByCardId[c.id])).length;
@@ -177,8 +299,28 @@ export default function ScrollyStoryPlayer({
   const handleContainerScroll = () => {
     const el = scrollContainerRef.current;
     if (!el || el.clientHeight <= 0 || cards.length === 0) return;
-    const idx = Math.max(0, Math.min(cards.length - 1, Math.round(el.scrollTop / el.clientHeight)));
-    if (idx !== currentIndex) {
+    if (programmaticTargetRef.current !== null || Date.now() < programmaticLockUntilRef.current) {
+      return;
+    }
+    const slides = el.querySelectorAll<HTMLElement>('[data-story-slide-index]');
+    let closestIdx = Math.max(
+      0,
+      Math.min(cards.length - 1, Math.round(el.scrollTop / el.clientHeight))
+    );
+    if (slides.length > 0) {
+      let bestDist = Infinity;
+      slides.forEach((slide) => {
+        const rawIdx = Number(slide.dataset.storySlideIndex);
+        if (!Number.isFinite(rawIdx)) return;
+        const dist = Math.abs(slide.offsetTop - el.scrollTop);
+        if (dist < bestDist) {
+          bestDist = dist;
+          closestIdx = rawIdx;
+        }
+      });
+    }
+    const idx = Math.max(0, Math.min(cards.length - 1, closestIdx));
+    if (idx !== currentIndexRef.current) {
       if (!controlled) setInternalIndex(idx);
       onActiveCardChange?.(idx);
     }
@@ -200,7 +342,8 @@ export default function ScrollyStoryPlayer({
       : theme.surfaceStyle === 'editorial'
         ? 'story-surface-editorial'
         : 'story-surface-glass';
-  const alignClass = theme.textAlign === 'center' ? 'text-center items-center' : 'text-left items-start';
+  const isCentered = theme.textAlign === 'center';
+  const alignClass = isCentered ? 'text-center items-center' : 'text-left items-start';
   const fontClass =
     theme.fontStyle === 'editorial'
       ? 'story-font-editorial'
@@ -275,7 +418,7 @@ export default function ScrollyStoryPlayer({
                 {brandTheme?.brandName ? `${brandTheme.brandName} · ` : ''}
                 {title || (language === 'tr' ? 'İnteraktif Hikâye' : 'Interactive Story')}
               </p>
-              <p className="cik-caption-2 text-cik-text-2">
+              <p data-testid="story-slide-counter" className="cik-caption-2 text-cik-text-2">
                 {cards.length > 0
                   ? `${currentIndex + 1} / ${cards.length}${
                       quizCards.length > 0
@@ -306,66 +449,110 @@ export default function ScrollyStoryPlayer({
       </header>
 
       {/* Full-Bleed GIF / Gradient Snap Stage */}
-      <div
-        ref={scrollContainerRef}
-        onScroll={handleContainerScroll}
-        className="tiktok-feed-scroll no-scrollbar relative min-h-0 flex-1 overflow-y-auto snap-y snap-mandatory"
-      >
-        {cards.length === 0 ? (
-          <div className="flex h-full items-center justify-center p-6 text-center text-sm font-semibold text-cik-text-2">
-            {language === 'tr'
-              ? 'Önizleme için soldan içerik üretin veya boş kart ekleyin.'
-              : 'Generate from a URL or add a blank card on the left to preview.'}
-          </div>
-        ) : (
-          cards.map((card, idx) => {
-            const mediaOk = Boolean(card.mediaUrl) && !failedMediaIds[card.id];
-            const isVideo = mediaOk && /\.(mp4|webm|mov)(?:$|[?#])/i.test(card.mediaUrl);
-            const gradientBg = getStoryGradientCss(card.gradientId, idx);
-            const quizActive = card.quizEnabled !== false;
-            const isExpanded = expandedCardId === card.id;
-            const challenge: GuessChallenge = {
-              type: 'binary',
-              prompt: card.question,
-              options: card.options,
-              correctOptionIndex: card.correctIndex,
-            };
-            const existingAnswer = answersByCardId[card.id] ?? null;
-            const safeCtaUrl = safeExternalHref(card.ctaUrl || undefined);
+      <div className="relative min-h-0 flex-1 w-full">
+        <div
+          ref={scrollContainerRef}
+          data-testid="scrolly-story-scroll"
+          onScroll={handleContainerScroll}
+          className="tiktok-feed-scroll no-scrollbar absolute inset-0 h-full w-full overflow-y-auto snap-y snap-mandatory"
+        >
+          {cards.length === 0 ? (
+            <div className="flex h-full items-center justify-center p-6 text-center text-sm font-semibold text-cik-text-2">
+              {language === 'tr'
+                ? 'Önizleme için soldan içerik üretin veya boş kart ekleyin.'
+                : 'Generate from a URL or add a blank card on the left to preview.'}
+            </div>
+          ) : (
+            cards.map((card, idx) => {
+              const candidateUrls = Array.from(
+                new Set(
+                  [
+                    card.mediaUrl,
+                    ...(card.mediaAlternatives?.map((alt) => alt.url) ?? []),
+                  ].filter((u): u is string => Boolean(u && /^https:\/\//i.test(u)))
+                )
+              );
+              const baseMediaKey = `${card.id}::${card.mediaUrl || ''}`;
+              const attempt = mediaAttemptByKey[baseMediaKey] ?? 0;
+              const resolvedMediaUrl = candidateUrls[attempt] || '';
+              const loadedMediaKey = `${card.id}::${resolvedMediaUrl}`;
+              const mediaLoaded = Boolean(loadedMediaKeys[loadedMediaKey]);
+              const isVideo =
+                Boolean(resolvedMediaUrl) &&
+                /\.(mp4|webm|mov)(?:$|[?#])/i.test(resolvedMediaUrl);
+              const posterUrl =
+                card.mediaAlternatives?.find((alt) => alt.posterUrl)?.posterUrl || undefined;
+              const gradientBg = getStoryGradientCss(card.gradientId, idx);
+              const quizActive = card.quizEnabled !== false;
+              const isExpanded = expandedCardId === card.id;
+              const challenge: GuessChallenge = {
+                type: 'binary',
+                prompt: card.question,
+                options: card.options,
+                correctOptionIndex: card.correctIndex,
+              };
+              const existingAnswer = answersByCardId[card.id] ?? null;
+              const safeCtaUrl = safeExternalHref(card.ctaUrl || undefined);
+              const handleMediaLoad = () => {
+                setLoadedMediaKeys((prev) =>
+                  prev[loadedMediaKey] ? prev : { ...prev, [loadedMediaKey]: true }
+                );
+              };
+              const handleMediaErr = () => {
+                setMediaAttemptByKey((prev) => ({
+                  ...prev,
+                  [baseMediaKey]: attempt + 1,
+                }));
+              };
 
-            return (
-              <section
-                key={card.id}
-                aria-label={`${idx + 1}. ${card.headline}`}
-                style={{ background: gradientBg }}
-                className="relative flex h-full min-h-full w-full shrink-0 snap-start snap-always flex-col justify-between overflow-hidden"
-              >
-                {/* Layer 1: Full-Bleed GIF / Video / Image Media Stage */}
-                {mediaOk ? (
-                  isVideo ? (
-                    <video
-                      src={card.mediaUrl}
-                      autoPlay
-                      loop
-                      muted
-                      playsInline
-                      onError={() =>
-                        setFailedMediaIds((prev) => ({ ...prev, [card.id]: true }))
-                      }
-                      className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+              return (
+                <section
+                  key={card.id}
+                  data-story-slide-index={idx}
+                  aria-label={`${idx + 1}. ${card.headline}`}
+                  style={{ background: gradientBg }}
+                  className="story-slide relative flex h-full w-full snap-start snap-always flex-col justify-between overflow-hidden"
+                >
+                  {/* Layer 1: Full-Bleed GIF / Video / Image Media Stage */}
+                  {resolvedMediaUrl && !mediaLoaded ? (
+                    <div
+                      aria-hidden="true"
+                      className="cik-skeleton pointer-events-none absolute inset-0 opacity-35"
                     />
-                  ) : (
-                    <img
-                      src={card.mediaUrl}
-                      alt={card.headline}
-                      loading={idx === 0 ? 'eager' : 'lazy'}
-                      onError={() =>
-                        setFailedMediaIds((prev) => ({ ...prev, [card.id]: true }))
-                      }
-                      className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-                    />
-                  )
-                ) : null}
+                  ) : null}
+                  {resolvedMediaUrl ? (
+                    isVideo ? (
+                      <video
+                        src={resolvedMediaUrl}
+                        poster={posterUrl}
+                        preload={idx === 0 ? 'auto' : 'metadata'}
+                        autoPlay
+                        loop
+                        muted
+                        playsInline
+                        onLoadedData={handleMediaLoad}
+                        onError={handleMediaErr}
+                        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                      />
+                    ) : (
+                      <img
+                        ref={(node) => {
+                          if (node && node.complete && node.naturalWidth > 0 && !loadedMediaKeys[loadedMediaKey]) {
+                            handleMediaLoad();
+                          }
+                        }}
+                        src={resolvedMediaUrl}
+                        alt={card.headline}
+                        loading={idx <= 1 ? 'eager' : 'lazy'}
+                        fetchPriority={idx === 0 ? 'high' : 'auto'}
+                        decoding={idx === 0 ? 'sync' : 'async'}
+                        referrerPolicy="no-referrer"
+                        onLoad={handleMediaLoad}
+                        onError={handleMediaErr}
+                        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                      />
+                    )
+                  ) : null}
 
                 {/* Layer 2: Soft Top + Bottom Scrim Keeping Upper 45-50% Media Open */}
                 <div
@@ -404,10 +591,10 @@ export default function ScrollyStoryPlayer({
                       e.stopPropagation();
                       if (!isExpanded) setExpandedCardId(card.id);
                     }}
-                    className={`pointer-events-auto mt-auto flex min-h-0 w-full flex-col gap-2 rounded-t-3xl border-t border-cik-line px-4 pt-2 backdrop-blur-xl transition-all duration-300 ease-out ${sheetSurfaceClass} ${alignClass} ${
+                    className={`pointer-events-auto relative z-10 mt-auto flex min-h-0 w-full flex-col gap-2 rounded-t-3xl border-t border-cik-line px-4 pt-2 backdrop-blur-xl transition-[max-height,padding] duration-300 ease-out ${sheetSurfaceClass} ${alignClass} ${
                       isExpanded
-                        ? 'scrollbar-thin max-h-[72%] overflow-y-auto overscroll-y-contain pb-3.5'
-                        : 'max-h-[48%] cursor-pointer overflow-hidden pb-3'
+                        ? 'scrollbar-thin max-h-[88%] overflow-y-auto overscroll-y-contain pb-5'
+                        : 'max-h-[58%] cursor-pointer overflow-hidden pb-3'
                     }`}
                   >
                     <button
@@ -462,22 +649,30 @@ export default function ScrollyStoryPlayer({
 
                     <p
                       className={`w-full text-xs font-semibold leading-relaxed text-cik-text-2 sm:text-[13px] ${
-                        isExpanded ? '' : 'line-clamp-3'
+                        isExpanded ? '' : 'line-clamp-2'
                       }`}
                     >
                       {card.body}
                     </p>
 
                     {!isExpanded ? (
-                      <div className="flex w-full items-center pt-0.5">
+                      <div
+                        className={`relative z-20 flex w-full shrink-0 items-center pt-0.5 ${
+                          isCentered ? 'justify-center' : 'justify-start'
+                        }`}
+                      >
                         <button
                           type="button"
                           data-testid="story-sheet-expand-btn"
+                          onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
+                            e.preventDefault();
                             e.stopPropagation();
                             setExpandedCardId(card.id);
                           }}
-                          className="scrolly-tactile inline-flex min-h-8 items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-e1 hover:bg-cik-cta/10"
+                          className={`scrolly-tactile pointer-events-auto relative z-20 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-e1 hover:bg-cik-cta/10 ${
+                            isCentered ? 'mx-auto' : ''
+                          }`}
                         >
                           <span>
                             {quizActive
@@ -493,17 +688,14 @@ export default function ScrollyStoryPlayer({
                     ) : null}
 
                     {/* Expanded Region: Optional CTA + Quick Guess + Completion */}
-                    <div
-                      className={`grid w-full transition-all duration-300 ease-out ${
-                        isExpanded
-                          ? 'grid-rows-[1fr] opacity-100'
-                          : 'pointer-events-none grid-rows-[0fr] opacity-0'
-                      }`}
-                    >
-                      <div className="min-h-0 overflow-hidden">
-                        <div className="flex flex-col gap-2.5 pt-1 text-left">
+                    {isExpanded ? (
+                      <div
+                        className={`flex w-full flex-col gap-2 pb-1 pt-1 ${
+                          isCentered ? 'items-center text-center' : 'items-stretch text-left'
+                        }`}
+                      >
                           {card.ctaLabel && safeCtaUrl ? (
-                            <div className={`flex w-full ${theme.textAlign === 'center' ? 'justify-center' : 'justify-start'}`}>
+                            <div className={`flex w-full ${isCentered ? 'justify-center' : 'justify-start'}`}>
                               <a
                                 href={safeCtaUrl}
                                 target="_blank"
@@ -522,7 +714,9 @@ export default function ScrollyStoryPlayer({
                           {idx === cards.length - 1 && finalCtaActive ? (
                             <div
                               data-testid="story-final-cta"
-                              className="space-y-2 rounded-2xl border border-cik-line bg-cik-surface p-3 shadow-e1"
+                              className={`w-full space-y-2 rounded-2xl border border-cik-line bg-cik-surface p-3 shadow-e1 ${
+                                isCentered ? 'text-center' : 'text-left'
+                              }`}
                             >
                               {ctaConfig?.description ? (
                                 <p className="text-[11px] font-bold text-cik-text-2">
@@ -601,6 +795,8 @@ export default function ScrollyStoryPlayer({
                               lang={language}
                               hideFlipCta
                               hideXpBadge
+                              compact
+                              textAlign={theme.textAlign ?? 'left'}
                               initialAnsweredState={
                                 existingAnswer
                                   ? {
@@ -633,7 +829,7 @@ export default function ScrollyStoryPlayer({
                           {allCompleted && idx === cards.length - 1 ? (
                             <div
                               data-testid="story-completion-banner"
-                              className="flex items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-mint px-3.5 py-2.5 text-cik-mint-text shadow-e1"
+                              className="flex w-full items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-mint px-3.5 py-2.5 text-cik-mint-text shadow-e1"
                             >
                               <span className="flex items-center gap-2 text-xs font-extrabold">
                                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -658,14 +854,14 @@ export default function ScrollyStoryPlayer({
                             </div>
                           ) : null}
                         </div>
-                      </div>
-                    </div>
+                    ) : null}
                   </div>
                 </div>
               </section>
             );
           })
         )}
+        </div>
       </div>
 
       {/* Fixed Bottom Controls Strip: Prev · Powered by Scrolly.live · Next/Replay */}
@@ -673,9 +869,14 @@ export default function ScrollyStoryPlayer({
         <button
           type="button"
           disabled={cards.length === 0 || currentIndex === 0}
-          onClick={() => setActiveSlide(currentIndex - 1)}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setActiveSlide(currentIndex - 1);
+          }}
           data-testid="story-prev-btn"
-          className="scrolly-tactile inline-flex min-h-8 shrink-0 items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 text-[11px] font-bold text-cik-text disabled:cursor-not-allowed disabled:bg-cik-bg/80 disabled:text-cik-muted"
+          className="scrolly-tactile pointer-events-auto relative z-20 inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 text-[11px] font-bold text-cik-text disabled:cursor-not-allowed disabled:bg-cik-bg/80 disabled:text-cik-muted"
         >
           <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{language === 'tr' ? 'Önceki' : 'Prev'}</span>
@@ -700,9 +901,14 @@ export default function ScrollyStoryPlayer({
         {allCompleted && currentIndex >= cards.length - 1 ? (
           <button
             type="button"
-            onClick={resetReplay}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              resetReplay();
+            }}
             data-testid="story-replay-btn"
-            className="scrolly-tactile story-accent-bg inline-flex min-h-8 shrink-0 items-center gap-1 rounded-pill px-2.5 text-[11px] font-extrabold text-cik-on-cta shadow-e1"
+            className="scrolly-tactile story-accent-bg pointer-events-auto relative z-20 inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-pill px-2.5 text-[11px] font-extrabold text-cik-on-cta shadow-e1"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             <span>{language === 'tr' ? 'Tekrar' : 'Replay'}</span>
@@ -711,9 +917,14 @@ export default function ScrollyStoryPlayer({
           <button
             type="button"
             disabled={cards.length === 0 || currentIndex >= cards.length - 1}
-            onClick={() => setActiveSlide(currentIndex + 1)}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setActiveSlide(currentIndex + 1);
+            }}
             data-testid="story-next-btn"
-            className="scrolly-tactile inline-flex min-h-8 shrink-0 items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 text-[11px] font-bold text-cik-text disabled:cursor-not-allowed disabled:bg-cik-bg/80 disabled:text-cik-muted"
+            className="scrolly-tactile pointer-events-auto relative z-20 inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 text-[11px] font-bold text-cik-text disabled:cursor-not-allowed disabled:bg-cik-bg/80 disabled:text-cik-muted"
           >
             <span>{language === 'tr' ? 'Sonraki' : 'Next'}</span>
             <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />

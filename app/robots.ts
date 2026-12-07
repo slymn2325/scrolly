@@ -13,6 +13,13 @@ const AI_AND_SEARCH_BOTS = [
 
 const PUBLIC_ALLOW_PATHS = [
   '/',
+  '/kart/',
+  '/kategori/',
+  '/kelime/',
+  '/hakkimizda',
+  '/gizlilik-politikasi',
+  '/kullanim-kosullari',
+  '/iletisim',
   '/fact/',
   '/category/',
   '/collections/',
@@ -24,7 +31,16 @@ const PUBLIC_ALLOW_PATHS = [
   '/api/indexnow-key',
 ];
 
-const PRIVATE_DISALLOW_PATHS = ['/api/auth/', '/api/profile/', '/studio/edit/', '/api/'];
+const PRIVATE_DISALLOW_PATHS = [
+  '/api/auth/',
+  '/api/profile/',
+  '/studio/edit/',
+  '/api/',
+  '/embed/',
+  '/duello/',
+  '/en/duel/',
+  '/challenge/',
+];
 
 export default function robots(): MetadataRoute.Robots {
   return {

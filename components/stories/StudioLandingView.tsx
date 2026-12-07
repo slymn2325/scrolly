@@ -74,6 +74,18 @@ export default function StudioLandingView({
   const [waitlistError, setWaitlistError] = useState<string | null>(null);
   const [waitlistDone, setWaitlistDone] = useState(false);
 
+  useEffect(() => {
+    if (!waitlistOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setWaitlistOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [waitlistOpen]);
+
   const handleSubmitWaitlist = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!waitlistName.trim()) {
@@ -603,18 +615,23 @@ export default function StudioLandingView({
           role="dialog"
           aria-modal="true"
           aria-label={isTr ? 'Pro Bekleme Listesi' : 'Pro Waitlist'}
-          className="cik-scrim fixed inset-0 z-modal flex items-center justify-center p-4"
+          className="cik-scrim pointer-events-auto fixed inset-0 z-[100] flex items-center justify-center p-4"
           onClick={() => setWaitlistOpen(false)}
         >
           <div
-            className="relative w-full max-w-md rounded-3xl border border-cik-line bg-cik-bg-elevated p-6 text-cik-text shadow-e3"
+            className="pointer-events-auto relative z-10 w-full max-w-md rounded-3xl border border-cik-line bg-cik-bg-elevated p-6 text-cik-text shadow-e3"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               aria-label={isTr ? 'Kapat' : 'Close'}
-              onClick={() => setWaitlistOpen(false)}
-              className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-pill bg-cik-surface-2 text-cik-text"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setWaitlistOpen(false);
+              }}
+              className="pointer-events-auto absolute right-4 top-4 z-20 flex h-10 w-10 cursor-pointer items-center justify-center rounded-pill bg-cik-surface-2 text-cik-text hover:bg-cik-surface"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

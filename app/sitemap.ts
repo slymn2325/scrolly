@@ -18,16 +18,23 @@ import {
 import { indexableFactSlug } from '@/lib/indexableFacts';
 import { ENABLED_LANG_CODES } from '@/lib/languages';
 import { getAllLearnPageEntries } from '@/lib/learnPages';
+import {
+  getAllTurkishWordEntries,
+  getIndexableTurkishFacts,
+} from '@/lib/turkishSeoServer';
 import { CATEGORY_ROUTE_SLUGS, categoryRouteSlugToId } from '@/utils/factsData';
+import { TURKISH_CATEGORY_HUBS } from '@/utils/turkishSeo';
 
 export const revalidate = 3600;
 
 const STATIC_COPY_UPDATED = new Date('2026-11-29T00:00:00.000Z');
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [entries, learnEntries] = await Promise.all([
+  const [entries, learnEntries, trFactEntries, trWordEntries] = await Promise.all([
     getAllFactsWithTimestampsServer(),
     getAllLearnPageEntries(),
+    getIndexableTurkishFacts(),
+    getAllTurkishWordEntries(),
   ]);
 
   const homeLastModified =
@@ -114,6 +121,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         },
       },
     },
+    {
+      url: `${CANONICAL_ORIGIN}/hakkimizda`,
+      lastModified: STATIC_COPY_UPDATED,
+      changeFrequency: 'monthly',
+      priority: 0.5,
+    },
+    {
+      url: `${CANONICAL_ORIGIN}/gizlilik-politikasi`,
+      lastModified: STATIC_COPY_UPDATED,
+      changeFrequency: 'monthly',
+      priority: 0.5,
+    },
+    {
+      url: `${CANONICAL_ORIGIN}/kullanim-kosullari`,
+      lastModified: STATIC_COPY_UPDATED,
+      changeFrequency: 'monthly',
+      priority: 0.5,
+    },
+    {
+      url: `${CANONICAL_ORIGIN}/iletisim`,
+      lastModified: STATIC_COPY_UPDATED,
+      changeFrequency: 'monthly',
+      priority: 0.5,
+    },
   ];
 
   const collectionRoutes: MetadataRoute.Sitemap = THEMATIC_COLLECTIONS.map((collection) => ({
@@ -199,8 +230,32 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
+  const turkishCategoryRoutes: MetadataRoute.Sitemap = TURKISH_CATEGORY_HUBS.map((hub) => ({
+    url: `${CANONICAL_ORIGIN}/kategori/${encodeURIComponent(hub.slug)}`,
+    lastModified: homeLastModified,
+    changeFrequency: 'weekly',
+    priority: hub.kind === 'supergroup' || hub.kind === 'vocabulary' ? 0.85 : 0.8,
+  }));
+
+  const turkishKartRoutes: MetadataRoute.Sitemap = trFactEntries.map((entry) => ({
+    url: `${CANONICAL_ORIGIN}/kart/${encodeURIComponent(entry.kartSlug)}`,
+    lastModified: entry.updatedAt,
+    changeFrequency: 'weekly',
+    priority: 0.8,
+  }));
+
+  const turkishKelimeRoutes: MetadataRoute.Sitemap = trWordEntries.map((entry) => ({
+    url: `${CANONICAL_ORIGIN}/kelime/${encodeURIComponent(entry.slug)}`,
+    lastModified: STATIC_COPY_UPDATED,
+    changeFrequency: 'weekly',
+    priority: 0.75,
+  }));
+
   return [
     ...staticRoutes,
+    ...turkishCategoryRoutes,
+    ...turkishKartRoutes,
+    ...turkishKelimeRoutes,
     ...collectionRoutes,
     ...categoryRoutes,
     ...factRoutes,

@@ -7,8 +7,34 @@ import SiteTrustFooter from '@/components/SiteTrustFooter';
 import type { Language } from '@/i18n/translations';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
 
+type TrustRoutePath =
+  | '/about'
+  | '/terms'
+  | '/contact'
+  | '/hakkimizda'
+  | '/gizlilik-politikasi'
+  | '/kullanim-kosullari'
+  | '/iletisim';
+
+const ENGLISH_EQUIVALENT_PATH: Record<TrustRoutePath, '/about' | '/privacy' | '/terms' | '/contact'> = {
+  '/about': '/about',
+  '/terms': '/terms',
+  '/contact': '/contact',
+  '/hakkimizda': '/about',
+  '/gizlilik-politikasi': '/privacy',
+  '/kullanim-kosullari': '/terms',
+  '/iletisim': '/contact',
+};
+
+const TURKISH_CANONICAL_PATHS = new Set<TrustRoutePath>([
+  '/hakkimizda',
+  '/gizlilik-politikasi',
+  '/kullanim-kosullari',
+  '/iletisim',
+]);
+
 interface TrustPageShellProps {
-  routePath: '/about' | '/terms' | '/contact';
+  routePath: TrustRoutePath;
   lang: Language;
   badge: string;
   title: string;
@@ -32,6 +58,14 @@ export default function TrustPageShell({
 }: TrustPageShellProps) {
   const isEn = lang === 'en';
   const langHref = (code: 'tr' | 'en') => {
+    if (TURKISH_CANONICAL_PATHS.has(routePath)) {
+      const target = code === 'tr' ? routePath : ENGLISH_EQUIVALENT_PATH[routePath];
+      const params = new URLSearchParams();
+      if (code === 'en') params.set('lang', 'en');
+      if (returnToProfile) params.set('from', 'profile');
+      const qs = params.toString();
+      return qs ? `${target}?${qs}` : target;
+    }
     const params = new URLSearchParams({ lang: code });
     if (returnToProfile) params.set('from', 'profile');
     return `${routePath}?${params.toString()}`;

@@ -7,6 +7,7 @@ import {
   CATEGORY_ROUTE_SLUGS,
   categoryRouteSlugToId,
 } from '@/utils/factsData';
+import { getTurkishCategoryHref } from '@/utils/turkishSeo';
 
 interface SiteTrustFooterProps {
   lang?: Language;
@@ -23,15 +24,24 @@ export default function SiteTrustFooter({
   const trustLinks = isEn
     ? [
         { href: `/about${langSuffix}`, label: 'About' },
-        { href: '/privacy', label: 'Privacy' },
+        { href: `/privacy${langSuffix}`, label: 'Privacy' },
         { href: `/terms${langSuffix}`, label: 'Terms' },
         { href: `/contact${langSuffix}`, label: 'Contact' },
       ]
     : [
-        { href: '/about', label: 'Hakkımızda' },
-        { href: '/privacy', label: 'Gizlilik' },
-        { href: '/terms', label: 'Koşullar' },
-        { href: '/contact', label: 'İletişim' },
+        { href: '/hakkimizda', label: 'Hakkımızda' },
+        { href: '/gizlilik-politikasi', label: 'Gizlilik Politikası' },
+        { href: '/kullanim-kosullari', label: 'Kullanım Koşulları' },
+        { href: '/iletisim', label: 'İletişim' },
+      ];
+
+  const mainHubLinks = isEn
+    ? []
+    : [
+        { href: '/kategori/bilim-evren', label: 'Bilim & Evren' },
+        { href: '/kategori/zihin-toplum', label: 'Zihin & Toplum' },
+        { href: '/kategori/dil-kultur', label: 'Dil & Kültür' },
+        { href: '/kategori/kelime-laboratuvari', label: 'Word Lab' },
       ];
 
   return (
@@ -73,13 +83,22 @@ export default function SiteTrustFooter({
           <span lang={isEn ? 'en' : 'tr'} className="cik-caption-1 text-cik-text-2">
             {isEn ? 'Topics' : 'Konular'}
           </span>
+          {mainHubLinks.map((hub) => (
+            <Link
+              key={hub.href}
+              href={hub.href}
+              className="cik-footnote inline-flex h-11 items-center rounded-pill border border-cik-cta/30 bg-cik-pink px-3 font-extrabold text-cik-cta"
+            >
+              {hub.label}
+            </Link>
+          ))}
           {CATEGORY_ROUTE_SLUGS.map((slug) => {
             const catId = categoryRouteSlugToId(slug)!;
             const meta = getCategoryMeta(catId);
             return (
               <Link
                 key={slug}
-                href={buildCategoryHref(slug, isEn ? 'en' : 'tr')}
+                href={isEn ? buildCategoryHref(slug, 'en') : getTurkishCategoryHref(catId)}
                 className="cik-footnote inline-flex h-11 items-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-3 text-cik-text"
               >
                 <img

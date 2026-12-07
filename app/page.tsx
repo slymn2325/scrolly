@@ -1,13 +1,21 @@
+import type { Metadata } from 'next';
 import { preload } from 'react-dom';
 import { getImageProps } from 'next/image';
 import HomeScreen from '@/components/HomeScreen';
-import { buildHomeMetadata } from '@/lib/homeMetadata';
+import { buildFeedRouteMetadata } from '@/lib/homeMetadata';
 import { getAllFactsServer } from '@/lib/db';
 import { staticPosterUrl } from '@/utils/cardMediaUrl';
 import { interleaveFactsByCategory } from '@/utils/factsData';
 
 export const dynamic = 'force-dynamic';
-export const metadata = buildHomeMetadata('tr');
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  return buildFeedRouteMetadata('tr', await searchParams);
+}
 
 const CARD_IMAGE_SIZES =
   '(min-width: 1280px) 560px, (min-width: 1024px) 520px, (min-width: 768px) 720px, 390px';

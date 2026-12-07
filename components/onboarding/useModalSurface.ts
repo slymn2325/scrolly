@@ -61,10 +61,12 @@ export function useModalSurface(open: boolean, onClose: () => void) {
   useEffect(() => {
     if (!open) return;
     const layer = layerRef.current;
+    if (!layer) return;
     const changed: HTMLElement[] = [];
     Array.from(document.body.children).forEach((node) => {
       if (!(node instanceof HTMLElement)) return;
-      if (layer && node === layer) return;
+      if (node === layer || node.contains(layer)) return;
+      if (node.dataset.cikLayer === 'auth-modal') return;
       if (node.hasAttribute('inert')) return;
       node.setAttribute('inert', '');
       changed.push(node);

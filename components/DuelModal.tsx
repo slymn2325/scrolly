@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import AdSlot from '@/components/AdSlot';
 import { Toast } from '@/components/cikartma';
 import {
   Bot,
@@ -1928,6 +1929,9 @@ export default function DuelModal({
                               <p className="text-center text-xs font-bold text-cik-mint-text">
                                 {podiumShareMsg}
                               </p>
+                            ) : null}
+                            {isFinished ? (
+                              <AdSlot variant="result-banner" lang={lang} className="mt-2" />
                             ) : null}
                           </div>
                         </>

@@ -108,17 +108,18 @@ export default function FullBleedReelsCanvas({
 
     const drawBackground = (w: number, h: number) => {
       const g = ctx.createLinearGradient(0, 0, w, h);
+      const isDark = document.documentElement.classList.contains('dark');
       const paint = getComputedStyle(document.documentElement);
       const wash = paint.getPropertyValue('--cik-bg').trim();
       const deep = paint.getPropertyValue('--cik-bg-elevated').trim();
       g.addColorStop(0, wash || 'transparent');
-      g.addColorStop(0.45, `rgba(${rgb.r},${rgb.g},${rgb.b},0.28)`);
+      g.addColorStop(0.45, `rgba(${rgb.r},${rgb.g},${rgb.b},${isDark ? 0.28 : 0.16})`);
       g.addColorStop(1, deep || 'transparent');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
       const vg = ctx.createRadialGradient(w * 0.5, h * 0.35, h * 0.1, w * 0.5, h * 0.5, h * 0.85);
       vg.addColorStop(0, 'rgba(0,0,0,0)');
-      vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+      vg.addColorStop(1, isDark ? 'rgba(0,0,0,0.48)' : 'rgba(15,23,42,0.08)');
       ctx.fillStyle = vg;
       ctx.fillRect(0, 0, w, h);
     };
@@ -890,16 +891,31 @@ export default function FullBleedReelsCanvas({
       if (isActive) rafRef.current = requestAnimationFrame(tick);
     };
 
+    const drawStaticFrame = () => {
+      const rect = wrap.getBoundingClientRect();
+      drawBackground(rect.width, rect.height);
+      drawMotif(rect.width, rect.height, tRef.current, 0);
+    };
+
     if (isActive) {
       rafRef.current = requestAnimationFrame(tick);
     } else {
-      const rect = wrap.getBoundingClientRect();
-      drawBackground(rect.width, rect.height);
-      drawMotif(rect.width, rect.height, 0, 0);
+      drawStaticFrame();
     }
+
+    const onThemeChange = () => {
+      if (!isActive) {
+        drawStaticFrame();
+      }
+    };
+    window.addEventListener('scrolly-theme-applied', onThemeChange);
+    const mo = new MutationObserver(onThemeChange);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
     return () => {
       running = false;
+      window.removeEventListener('scrolly-theme-applied', onThemeChange);
+      mo.disconnect();
       ro.disconnect();
       cancelAnimationFrame(rafRef.current);
     };

@@ -41,3 +41,43 @@ export function applyAppearance<T extends DocumentThemeInput>(
   const next = { ...state, appearance, themeCustomized: true as const };
   return { ...next, darkMode: resolveDocumentDark(next, prefersDark) };
 }
+
+let themeSwitchRaf = 0;
+
+/**
+ * Synchronously toggles root theme classes/attributes, suppresses lingering CSS
+ * color transitions for one paint cycle, and forces style recalc so Chromium
+ * repaints color-mix / backdrop surfaces cleanly without stale dark frames.
+ */
+export function applyDocumentThemeSync(wantDark: boolean): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  if (themeSwitchRaf && typeof window !== 'undefined') {
+    window.cancelAnimationFrame(themeSwitchRaf);
+    themeSwitchRaf = 0;
+  }
+
+  root.classList.add('scrolly-theme-switching');
+  root.classList.toggle('dark', wantDark);
+  const mode = wantDark ? 'dark' : 'light';
+  root.dataset.theme = mode;
+  root.style.colorScheme = mode;
+  if (document.body) {
+    document.body.setAttribute('data-theme', mode);
+  }
+
+  // Force synchronous style/layout flush before removing transition guard
+  void root.offsetHeight;
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('scrolly-theme-applied', { detail: { dark: wantDark } }));
+    themeSwitchRaf = window.requestAnimationFrame(() => {
+      themeSwitchRaf = window.requestAnimationFrame(() => {
+        root.classList.remove('scrolly-theme-switching');
+        themeSwitchRaf = 0;
+      });
+    });
+  } else {
+    root.classList.remove('scrolly-theme-switching');
+  }
+}

@@ -268,7 +268,7 @@ export default function CategoryMotionArt({
       data-testid="category-motion-art"
       data-category={category}
       style={{
-        background: `radial-gradient(circle at 50% 34%, ${accentColor}38 0%, #0D0D14 58%, #07070A 100%)`,
+        background: `radial-gradient(circle at 50% 34%, ${accentColor}30 0%, var(--cik-surface-2) 58%, var(--cik-bg) 100%)`,
       }}
       className="absolute inset-0 z-0 overflow-hidden"
     >

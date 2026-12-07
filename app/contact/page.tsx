@@ -154,8 +154,8 @@ export default async function ContactPage({ searchParams }: PageProps) {
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
           {isEn
-            ? 'Scrolly does not maintain personal user accounts or store email/password profiles. Anonymous device reading progress stored locally in your browser can be cleared immediately via "Reset Memory" inside your Explorer Diploma screen. Full details are available on our Privacy Policy page.'
-            : 'Scrolly kişisel hesap veya e-posta/şifre profili tutmaz. Tarayıcınızda anonim olarak saklanan okuma geçmişinizi dilediğiniz zaman Kaşif Diploması ekranındaki "Hafızayı Sıfırla" seçeneğiyle silebilirsiniz. Detaylar için Gizlilik Politikamızı inceleyebilirsiniz.'}
+            ? 'By default Scrolly stores anonymous reading progress locally in your browser, which you can clear anytime via "Reset Memory" inside your Explorer Diploma screen. If you linked an email via passwordless OTP, you can request account data removal at contact@scrolly.live. Full details are available on our Privacy Policy page.'
+            : 'Scrolly varsayılan olarak anonim okuma geçmişinizi yalnızca tarayıcınızda saklar; bunu Kaşif Diploması ekranındaki "Hafızayı Sıfırla" seçeneğiyle anında silebilirsiniz. Şifresiz OTP ile bağladığınız hesapların silinmesi için contact@scrolly.live üzerinden talep iletebilirsiniz.'}
         </p>
       </section>
 

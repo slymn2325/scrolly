@@ -314,6 +314,16 @@ const nextConfig = {
         statusCode: 301,
       },
       {
+        source: '/create',
+        destination: '/studio',
+        statusCode: 308,
+      },
+      {
+        source: '/create/:path*',
+        destination: '/studio',
+        statusCode: 308,
+      },
+      {
         source: '/tr/fact/:slug',
         destination: '/fact/:slug',
         statusCode: 301,

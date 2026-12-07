@@ -16,6 +16,7 @@ import {
   Share2,
   Swords,
 } from 'lucide-react';
+import AdSlot from '@/components/AdSlot';
 import { Button, Toast } from '@/components/cikartma';
 import { motionSpring } from '@/lib/motion';
 import type { DuelChallengeConfig } from '@/components/DuelModal';
@@ -885,6 +886,8 @@ export default function ShareResultModal({
             <ArrowRight size={20} strokeWidth={2} aria-hidden="true" />
           </Button>
         </div>
+
+        <AdSlot variant="result-banner" lang={lang} className="mt-4" />
       </motion.div>
       <Toast
         message={

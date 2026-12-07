@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Flame, Mail, Moon, Sparkles, Sun, WifiOff } from 'lucide-react';
+import { Flame, Mail, Moon, PanelLeftClose, PanelLeftOpen, Sparkles, Sun, WifiOff } from 'lucide-react';
 import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import { type Language } from '@/i18n/translations';
 import {
@@ -11,6 +11,7 @@ import {
   type EnabledLanguageCode,
 } from '@/lib/languages';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
+import { applyDocumentThemeSync } from '@/lib/theme';
 import type { DockTabId } from '@/utils/fluentAssets';
 import BrandLogo from '@/components/BrandLogo';
 import Icon from '@/components/cikartma/Icon';
@@ -33,6 +34,8 @@ export interface DesktopLeftNavProps {
   onSelectTab?: (tab: DockTabId) => void;
   onToggleDarkMode?: () => void;
   onBindEmail?: () => void;
+  collapsible?: boolean;
+  defaultCollapsed?: boolean;
 }
 
 const PRIMARY_TABS: Array<{
@@ -70,9 +73,13 @@ export default function DesktopLeftNav({
   onSelectTab,
   onToggleDarkMode,
   onBindEmail,
+  collapsible = false,
+  defaultCollapsed = false,
 }: DesktopLeftNavProps) {
   const isOffline = useVerifiedOfflineStatus();
   const [domDark, setDomDark] = useState(darkMode);
+  const [collapsed, setCollapsed] = useState<boolean>(Boolean(collapsible && defaultCollapsed));
+  const isCollapsed = Boolean(collapsible && collapsed);
   const isGuest = !accountEmail;
   const effectiveDark = onToggleDarkMode ? darkMode : domDark;
   const activeUiLang = normalizeEnabledLanguage(uiLang) ?? lang;
@@ -91,6 +98,10 @@ export default function DesktopLeftNav({
     setDomDark(document.documentElement.classList.contains('dark'));
   }, [darkMode]);
 
+  useEffect(() => {
+    setCollapsed(Boolean(collapsible && defaultCollapsed));
+  }, [collapsible, defaultCollapsed]);
+
   const handleToggleTheme = () => {
     if (onToggleDarkMode) {
       onToggleDarkMode();
@@ -99,7 +110,7 @@ export default function DesktopLeftNav({
     }
     if (typeof document === 'undefined') return;
     const nextDark = !document.documentElement.classList.contains('dark');
-    document.documentElement.classList.toggle('dark', nextDark);
+    applyDocumentThemeSync(nextDark);
     setDomDark(nextDark);
     try {
       const mem = loadUserMemory();
@@ -115,7 +126,9 @@ export default function DesktopLeftNav({
   };
 
   const navItemCls = (active: boolean) =>
-    `scrolly-tactile relative flex min-h-[44px] items-center justify-start gap-3 rounded-xl px-3 text-sm font-semibold transition-colors ${
+    `scrolly-tactile relative flex min-h-[44px] items-center ${
+      isCollapsed ? 'justify-center px-0' : 'justify-start gap-3 px-3'
+    } rounded-xl text-sm font-semibold transition-colors ${
       active
         ? 'border border-cik-cta/30 bg-cik-cta/10 text-cik-cta'
         : 'border border-transparent text-cik-text-2 hover:bg-cik-surface hover:text-cik-text'
@@ -132,7 +145,7 @@ export default function DesktopLeftNav({
             <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-cik-cta ring-2 ring-[var(--bg-subtle)]" />
           ) : null}
         </span>
-        <span className="truncate">{label}</span>
+        {!isCollapsed ? <span className="truncate">{label}</span> : null}
       </>
     );
 
@@ -168,38 +181,99 @@ export default function DesktopLeftNav({
 
   const studioActive = activeRoute === 'studio';
 
+  const collapseLabel = isCollapsed
+    ? activeUiLang === 'en'
+      ? 'Expand navigation'
+      : 'Menüyü genişlet'
+    : activeUiLang === 'en'
+      ? 'Collapse navigation'
+      : 'Menüyü daralt';
+
   return (
     <aside
       data-testid="desktop-left-nav"
+      data-collapsed={isCollapsed ? 'true' : 'false'}
       data-theme={effectiveDark ? 'dark' : 'light'}
       lang={locale}
       dir={uiDir}
-      className="no-scrollbar relative z-content hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-cik-line bg-[var(--bg-subtle)] px-3.5 py-5 text-cik-text lg:sticky lg:top-0 lg:flex lg:h-screen lg:self-start"
+      className={`no-scrollbar relative z-content hidden h-screen shrink-0 flex-col overflow-y-auto border-r border-cik-line bg-[var(--bg-subtle)] text-cik-text transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen lg:self-start ${
+        isCollapsed ? 'w-[68px] px-2 py-4' : 'w-64 px-3.5 py-5'
+      }`}
     >
       {/* Top Brand + Compact Theme Switcher */}
-      <div className="mb-5 flex items-center justify-between gap-2 px-1.5">
-        <Link href={activeUiLang === 'en' ? '/en' : '/'} className="flex min-w-0 items-center gap-2.5">
-          <BrandLogo size={36} id="desktop-nav-brand" />
-          <div className="min-w-0">
-            <p className="font-display text-base font-extrabold tracking-tight text-cik-text">Scrolly</p>
-            <p className="text-[11px] font-medium text-cik-text-2">{chrome.brandSub}</p>
+      {isCollapsed ? (
+        <div className="mb-4 flex flex-col items-center gap-2">
+          <Link
+            href={activeUiLang === 'en' ? '/en' : '/'}
+            title="Scrolly"
+            className="flex items-center justify-center rounded-xl p-1"
+          >
+            <BrandLogo size={32} id="desktop-nav-brand" />
+          </Link>
+          <button
+            type="button"
+            data-testid="sidebar-theme-toggle"
+            onClick={handleToggleTheme}
+            aria-label={effectiveDark ? chrome.switchToLight : chrome.switchToDark}
+            title={effectiveDark ? chrome.lightModeLabel : chrome.darkModeLabel}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text shadow-sm transition-colors hover:bg-cik-surface-2"
+          >
+            {effectiveDark ? (
+              <Sun className="h-4 w-4 text-cik-butter-text" aria-hidden="true" />
+            ) : (
+              <Moon className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
+            data-testid="desktop-nav-collapse-toggle"
+            onClick={() => setCollapsed(false)}
+            aria-label={collapseLabel}
+            title={collapseLabel}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text-2 transition-colors hover:bg-cik-surface-2 hover:text-cik-text"
+          >
+            <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : (
+        <div className="mb-5 flex items-center justify-between gap-2 px-1.5">
+          <Link href={activeUiLang === 'en' ? '/en' : '/'} className="flex min-w-0 items-center gap-2.5">
+            <BrandLogo size={36} id="desktop-nav-brand" />
+            <div className="min-w-0">
+              <p className="font-display text-base font-extrabold tracking-tight text-cik-text">Scrolly</p>
+              <p className="text-[11px] font-medium text-cik-text-2">{chrome.brandSub}</p>
+            </div>
+          </Link>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {collapsible ? (
+              <button
+                type="button"
+                data-testid="desktop-nav-collapse-toggle"
+                onClick={() => setCollapsed(true)}
+                aria-label={collapseLabel}
+                title={collapseLabel}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text-2 shadow-sm transition-colors hover:bg-cik-surface-2 hover:text-cik-text"
+              >
+                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              data-testid="sidebar-theme-toggle"
+              onClick={handleToggleTheme}
+              aria-label={effectiveDark ? chrome.switchToLight : chrome.switchToDark}
+              title={effectiveDark ? chrome.lightModeLabel : chrome.darkModeLabel}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text shadow-sm transition-colors hover:bg-cik-surface-2"
+            >
+              {effectiveDark ? (
+                <Sun className="h-4 w-4 text-cik-butter-text" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+              )}
+            </button>
           </div>
-        </Link>
-        <button
-          type="button"
-          data-testid="sidebar-theme-toggle"
-          onClick={handleToggleTheme}
-          aria-label={effectiveDark ? chrome.switchToLight : chrome.switchToDark}
-          title={effectiveDark ? chrome.lightModeLabel : chrome.darkModeLabel}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text shadow-sm transition-colors hover:bg-cik-surface-2"
-        >
-          {effectiveDark ? (
-            <Sun className="h-4 w-4 text-cik-butter-text" aria-hidden="true" />
-          ) : (
-            <Moon className="h-4 w-4 text-cik-cta" aria-hidden="true" />
-          )}
-        </button>
-      </div>
+        </div>
+      )}
 
       {/* Ordered Navigation: Keşfet, Quiz, Sıralama, Scrolla, Profil, Hikâye Stüdyosu */}
       <nav className="flex flex-1 flex-col gap-1" aria-label={chrome.chooseTopic}>
@@ -210,69 +284,136 @@ export default function DesktopLeftNav({
           data-testid="desktop-nav-create"
           aria-current={studioActive ? 'page' : undefined}
           title={chrome.creatorStudio}
-          className={`mt-1 ${navItemCls(studioActive)} justify-between`}
+          className={`mt-1 ${navItemCls(studioActive)} ${isCollapsed ? '' : 'justify-between'}`}
         >
-          <span className="flex min-w-0 items-center gap-3">
+          {isCollapsed ? (
             <Sparkles
               className="h-5 w-5 shrink-0 text-cik-cta"
               aria-hidden="true"
             />
-            <span className="truncate">{chrome.creatorStudio}</span>
-          </span>
-          <span className="shrink-0 rounded-md bg-cik-cta/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-cik-cta">
-            {chrome.newBadge}
-          </span>
+          ) : (
+            <>
+              <span className="flex min-w-0 items-center gap-3">
+                <Sparkles
+                  className="h-5 w-5 shrink-0 text-cik-cta"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{chrome.creatorStudio}</span>
+              </span>
+              <span className="shrink-0 rounded-md bg-cik-cta/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-cik-cta">
+                {chrome.newBadge}
+              </span>
+            </>
+          )}
         </Link>
       </nav>
 
       {/* Bottom Compact Session Summary */}
-      <div className="mt-auto space-y-2.5 border-t border-cik-line pt-4">
-        {isOffline ? (
-          <div
-            data-testid="desktop-offline-badge"
-            className="flex min-h-10 items-center gap-2 rounded-xl border border-cik-mint-text/30 bg-cik-mint px-3 text-xs font-semibold text-cik-mint-text"
-          >
-            <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{chrome.offlineLabel}</span>
-          </div>
-        ) : null}
-        <div
-          data-testid="desktop-session-box"
-          className="rounded-2xl border border-cik-line bg-cik-surface p-3.5 shadow-sm"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold tabular-nums text-cik-butter-text">
-              <Flame className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                {streakDays} {chrome.dayShort}
-              </span>
-            </span>
-            <span className="rounded-lg bg-cik-cta/10 px-2 py-0.5 text-xs font-bold tabular-nums text-cik-cta">
-              {xp.toLocaleString(locale)} XP
-            </span>
-          </div>
-          <p
-            data-testid="desktop-account-status"
-            className="mt-2 truncate text-xs font-medium text-cik-text-2"
-            title={accountEmail || displayAccountLabel || undefined}
-          >
-            {accountEmail || displayAccountLabel
-              ? displayAccountLabel || accountEmail
-              : chrome.guestSession}
-          </p>
-          {isGuest && onBindEmail ? (
-            <button
-              type="button"
-              data-testid="desktop-bind-email-btn"
-              onClick={onBindEmail}
-              className="mt-2.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-cik-cta px-3 text-xs font-semibold text-cik-on-cta transition-colors hover:bg-accent-hover"
+      {isCollapsed ? (
+        <div className="mt-auto flex flex-col items-center gap-2 border-t border-cik-line pt-3">
+          {isOffline ? (
+            <span
+              data-testid="desktop-offline-badge"
+              title={chrome.offlineLabel}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-cik-mint-text/30 bg-cik-mint text-cik-mint-text"
             >
-              <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="leading-none">{chrome.saveProgress}</span>
-            </button>
+              <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </span>
           ) : null}
+          <div
+            data-testid="desktop-session-box"
+            title={`${streakDays} ${chrome.dayShort} · ${xp.toLocaleString(locale)} XP`}
+            className="flex w-full flex-col items-center gap-1 rounded-xl border border-cik-line bg-cik-surface px-1 py-2 text-center shadow-sm"
+          >
+            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold tabular-nums text-cik-butter-text">
+              <Flame className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>{streakDays}</span>
+            </span>
+            <span className="rounded bg-cik-cta/10 px-1 py-0.5 text-[10px] font-extrabold tabular-nums text-cik-cta">
+              {xp}
+            </span>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="mt-auto space-y-2.5 border-t border-cik-line pt-4">
+          {isOffline ? (
+            <div
+              data-testid="desktop-offline-badge"
+              className="flex min-h-10 items-center gap-2 rounded-xl border border-cik-mint-text/30 bg-cik-mint px-3 text-xs font-semibold text-cik-mint-text"
+            >
+              <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{chrome.offlineLabel}</span>
+            </div>
+          ) : null}
+          <div
+            data-testid="desktop-session-box"
+            className="rounded-2xl border border-cik-line bg-cik-surface p-3.5 shadow-sm"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold tabular-nums text-cik-butter-text">
+                <Flame className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {streakDays} {chrome.dayShort}
+                </span>
+              </span>
+              <span className="rounded-lg bg-cik-cta/10 px-2 py-0.5 text-xs font-bold tabular-nums text-cik-cta">
+                {xp.toLocaleString(locale)} XP
+              </span>
+            </div>
+            <p
+              data-testid="desktop-account-status"
+              className="mt-2 truncate text-xs font-medium text-cik-text-2"
+              title={accountEmail || displayAccountLabel || undefined}
+            >
+              {accountEmail || displayAccountLabel
+                ? displayAccountLabel || accountEmail
+                : chrome.guestSession}
+            </p>
+            {isGuest && onBindEmail ? (
+              <button
+                type="button"
+                data-testid="desktop-bind-email-btn"
+                onClick={onBindEmail}
+                className="mt-2.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-cik-cta px-3 text-xs font-semibold text-cik-on-cta transition-colors hover:bg-accent-hover"
+              >
+                <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="leading-none">{chrome.saveProgress}</span>
+              </button>
+            ) : null}
+          </div>
+
+          <nav
+            aria-label={activeUiLang === 'en' ? 'Legal & Info' : 'Yasal & Kurumsal'}
+            data-testid="desktop-legal-links"
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-1 text-[11px] font-semibold text-cik-text-2"
+          >
+            <Link
+              href={activeUiLang === 'en' ? '/about?lang=en' : '/hakkimizda'}
+              className="hover:text-cik-cta hover:underline"
+            >
+              {activeUiLang === 'en' ? 'About' : 'Hakkımızda'}
+            </Link>
+            <Link
+              href={activeUiLang === 'en' ? '/privacy?lang=en' : '/gizlilik-politikasi'}
+              className="hover:text-cik-cta hover:underline"
+            >
+              {activeUiLang === 'en' ? 'Privacy' : 'Gizlilik'}
+            </Link>
+            <Link
+              href={activeUiLang === 'en' ? '/terms?lang=en' : '/kullanim-kosullari'}
+              className="hover:text-cik-cta hover:underline"
+            >
+              {activeUiLang === 'en' ? 'Terms' : 'Koşullar'}
+            </Link>
+            <Link
+              href={activeUiLang === 'en' ? '/contact?lang=en' : '/iletisim'}
+              className="hover:text-cik-cta hover:underline"
+            >
+              {activeUiLang === 'en' ? 'Contact' : 'İletişim'}
+            </Link>
+          </nav>
+        </div>
+      )}
     </aside>
   );
 }

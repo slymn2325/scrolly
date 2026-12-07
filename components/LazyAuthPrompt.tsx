@@ -189,6 +189,7 @@ export default function LazyAuthPrompt({
   onAuthenticated,
 }: LazyAuthPromptProps) {
   const reduced = useReducedMotion() === true;
+  const [mounted, setMounted] = useState(false);
   const [nudgeHost, setNudgeHost] = useState<HTMLElement | null>(null);
   const [step, setStep] = useState<'email' | 'code' | 'merge-choice'>('email');
   const [email, setEmail] = useState('');
@@ -202,6 +203,10 @@ export default function LazyAuthPrompt({
   const [guestSummary, setGuestSummary] = useState<AccountProgressSummary | null>(null);
 
   useEscapeClose(open, onCloseModal);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -355,7 +360,7 @@ export default function LazyAuthPrompt({
     'border border-cik-line bg-cik-surface-2 text-cik-text placeholder:text-cik-text-3';
 
   const nudge =
-    nudgeOpen && !open && nudgePlacement === 'page-top' && nudgeHost
+    mounted && nudgeOpen && !open && nudgePlacement === 'page-top' && nudgeHost
       ? createPortal(
           <motion.div
             key="lazy-auth-nudge"
@@ -398,7 +403,7 @@ export default function LazyAuthPrompt({
         )
       : null;
 
-  const portalRoot = typeof document !== 'undefined' ? document.body : null;
+  const portalRoot = mounted ? document.body : null;
 
   return (
     <>
@@ -414,27 +419,36 @@ export default function LazyAuthPrompt({
                   aria-labelledby="lazy-auth-title"
                   data-testid="lazy-auth-prompt"
                   data-cik-layer="auth-modal"
-                  className="pointer-events-auto fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-4"
+                  className="pointer-events-auto fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4"
                 >
                   <div
                     aria-hidden="true"
-                    className="cik-scrim fixed inset-0 z-0"
-                    onClick={onCloseModal}
+                    className="cik-scrim absolute inset-0 z-0"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCloseModal();
+                    }}
                   />
                   <motion.div
                     initial={reduced ? { opacity: 0 } : { y: '100%' }}
                     animate={reduced ? { opacity: 1 } : { y: 0 }}
                     exit={reduced ? { opacity: 0 } : { y: '100%' }}
                     transition={reduced ? { duration: 0.15 } : { type: 'spring', stiffness: 380, damping: 38 }}
+                    onClick={(e) => e.stopPropagation()}
                     className={`cik-sheet pointer-events-auto relative z-10 max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 shadow-e3 ${surfaceClass}`}
                     style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}
                   >
                     <button
                       type="button"
                       data-testid="lazy-auth-close-btn"
-                      onClick={onCloseModal}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onCloseModal();
+                      }}
                       aria-label={lang === 'tr' ? 'Kapat' : 'Close'}
-                      className="absolute right-4 top-4 z-20 inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-pill bg-cik-surface-2 text-cik-text"
+                      className="pointer-events-auto absolute right-4 top-4 z-30 inline-flex h-11 w-11 cursor-pointer touch-manipulation items-center justify-center rounded-pill bg-cik-surface-2 text-cik-text transition-colors hover:bg-cik-surface"
                     >
                       <X size={20} strokeWidth={2} aria-hidden="true" />
                     </button>

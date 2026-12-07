@@ -25,6 +25,8 @@ interface GuessWidgetProps {
   uiLang?: EnabledLanguageCode | string;
   hideFlipCta?: boolean;
   hideXpBadge?: boolean;
+  compact?: boolean;
+  textAlign?: 'left' | 'center';
   onGuessAnswered: (
     xpAwarded: number,
     isAccurate: boolean,
@@ -69,6 +71,8 @@ export default function GuessWidget({
   uiLang,
   hideFlipCta = false,
   hideXpBadge = false,
+  compact = false,
+  textAlign = 'left',
   onGuessAnswered,
   onGuessLocked,
   onRequestFlip,
@@ -256,7 +260,9 @@ export default function GuessWidget({
       onDoubleClick={stop}
       onPointerDown={stop}
       onTouchStart={stop}
-      className="pointer-events-auto rounded-cik-md border border-cik-line bg-cik-surface-2/95 p-3 text-cik-text shadow-e1 backdrop-blur-md transition-colors"
+      className={`pointer-events-auto w-full rounded-cik-md border border-cik-line bg-cik-surface-2 text-cik-text shadow-e1 ${
+        submitted ? 'p-2' : compact ? 'p-2.5' : 'p-3'
+      }`}
     >
       <style>{`
         .guess-range {
@@ -303,9 +309,17 @@ export default function GuessWidget({
           box-shadow: var(--cik-e1);
         }
       `}</style>
-      <p className="cik-callout mb-2 flex items-start gap-2 text-cik-text">
-        <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-cik-text-2" aria-hidden="true" />
-        <span className="min-w-0 flex-1 leading-snug">{challenge.prompt}</span>
+      <p
+        className={`flex items-start gap-1.5 text-cik-text ${
+          textAlign === 'center' ? 'justify-center text-center' : 'text-left'
+        } ${
+          submitted ? 'mb-1 text-xs font-semibold leading-snug' : compact ? 'cik-footnote mb-1.5 font-bold' : 'cik-callout mb-2'
+        }`}
+      >
+        <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cik-text-2" aria-hidden="true" />
+        <span className={textAlign === 'center' ? 'min-w-0 leading-snug' : 'min-w-0 flex-1 leading-snug'}>
+          {challenge.prompt}
+        </span>
       </p>
 
       {!submitted ? (
@@ -314,7 +328,7 @@ export default function GuessWidget({
             <p
               data-testid="guess-live-value"
               title={sliderValueText}
-              className={`cik-tabular mx-auto max-w-full truncate text-center text-cik-text ${
+              className={`cik-tabular mx-auto max-w-full whitespace-nowrap truncate text-center text-cik-text ${
                 valueIsLong ? 'cik-title-3' : 'cik-title-2'
               }`}
             >
@@ -378,7 +392,10 @@ export default function GuessWidget({
             </motion.button>
           </div>
         ) : (
-          <div data-testid="guess-binary-grid" className="grid grid-cols-1 gap-2">
+          <div
+            data-testid="guess-binary-grid"
+            className={`grid grid-cols-1 ${compact ? 'gap-1.5' : 'gap-2'}`}
+          >
             {binaryOptions.map((opt, idx) => (
               <motion.button
                 key={`${factId}-opt-${idx}`}
@@ -388,7 +405,9 @@ export default function GuessWidget({
                 data-testid={`guess-binary-${idx}`}
                 onClick={(e) => handleBinaryPick(e, idx)}
                 onDoubleClick={stop}
-                className="cik-headline flex min-h-11 items-center justify-center rounded-cik-md border border-cik-line bg-cik-bg-elevated/95 px-3 py-2 text-center text-cik-text shadow-e1 transition hover:border-cik-cta/50 hover:bg-cik-surface"
+                className={`flex items-center justify-center rounded-cik-md border border-cik-line bg-cik-bg-elevated/95 px-3 text-center text-cik-text shadow-e1 transition hover:border-cik-cta/50 hover:bg-cik-surface ${
+                  compact ? 'min-h-10 py-1.5 text-xs font-extrabold' : 'cik-headline min-h-11 py-2'
+                }`}
               >
                 <span>{opt}</span>
               </motion.button>
@@ -404,14 +423,14 @@ export default function GuessWidget({
             data-testid="guess-result-banner"
             role="status"
             aria-live="polite"
-            className={`flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-cik-md border px-3 py-2 backdrop-blur-sm ${
+            className={`flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-cik-md border px-2.5 py-1.5 ${
               accurate
                 ? 'border-cik-mint-text/20 bg-cik-mint text-cik-mint-text'
                 : 'border-cik-rose-text/20 bg-cik-rose text-cik-rose-text'
             }`}
           >
             <div className="min-w-0 flex-1">
-              <div className="cik-footnote flex flex-wrap items-center gap-2">
+              <div className="cik-footnote flex flex-wrap items-center gap-1.5">
                 {tier === 'spotOn' ? (
                   <Target className="h-4 w-4 shrink-0" aria-hidden="true" />
                 ) : (
@@ -419,14 +438,14 @@ export default function GuessWidget({
                 )}
                 <span className="min-w-0 leading-snug">{tierMessage}</span>
                 {!hideXpBadge && (
-                  <span className="cik-caption-2 cik-tabular inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-butter px-2 py-1 text-cik-butter-text">
+                  <span className="cik-caption-2 cik-tabular inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-butter px-2 py-0.5 text-cik-butter-text">
                     <Sparkles className="h-3 w-3" aria-hidden="true" />+{earnedXp} XP
                     {isSlider ? ` · ${activeUiLang === 'tr' ? `%${accuracyPct}` : `${accuracyPct}%`}` : ''}
                   </span>
                 )}
               </div>
-              <p className="cik-footnote mt-1">
-                {t.guessReveal}: <span className="font-extrabold">{correctDisplay}</span>
+              <p className="cik-footnote mt-0.5">
+                {t.guessReveal}: <span className="whitespace-nowrap font-extrabold">{correctDisplay}</span>
               </p>
             </div>
 
@@ -440,9 +459,9 @@ export default function GuessWidget({
                 }}
                 onPointerDown={(e) => e.stopPropagation()}
                 onDoubleClick={stop}
-                className="cik-footnote inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-bg-elevated px-3 text-cik-text shadow-e1 transition hover:bg-cik-surface active:scale-[0.97] sm:w-auto"
+                className="cik-footnote inline-flex min-h-9 w-full shrink-0 items-center justify-center gap-1.5 rounded-pill border border-cik-line bg-cik-bg-elevated px-2.5 py-1 text-cik-text shadow-e1 transition hover:bg-cik-surface active:scale-[0.97] sm:min-h-8 sm:w-auto"
               >
-                <RotateCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <RotateCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{t.guessFlipCta}</span>
               </button>
             )}

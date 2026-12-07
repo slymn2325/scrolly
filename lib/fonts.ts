@@ -22,11 +22,19 @@ export const fontText = Inter({
 
 export const fontArabic = Noto_Sans_Arabic({
   subsets: ['arabic'],
-  weight: ['400', '500', '700'],
   display: 'swap',
+  adjustFontFallback: false,
   variable: '--font-arabic-face',
-  fallback: ['Tahoma', 'Arial', 'sans-serif'],
-  preload: false,
+  fallback: [
+    'Noto Sans Arabic',
+    'Noto Naskh Arabic',
+    'Geeza Pro',
+    'Tahoma',
+    'Segoe UI',
+    'system-ui',
+    'sans-serif',
+  ],
+  preload: true,
 });
 
 export const fontVariableClassName = `${fontDisplay.variable} ${fontText.variable} ${fontArabic.variable}`;

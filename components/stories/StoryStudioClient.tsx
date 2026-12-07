@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlignCenter,
@@ -75,9 +75,120 @@ const INITIAL_QUOTA: StoryQuotaSummary = {
   dailyGlobalRemaining: 50,
 };
 
+const SAMPLE_STORY_URL = 'https://science.nasa.gov/venus/venus-facts/';
+const SAMPLE_TEXT_TR =
+  'Venüs kendi ekseni etrafında 243 Dünya günü süren bir dönüş yaparken Güneş çevresindeki yörüngesini 225 Dünya gününde tamamlar. Nötron yıldızları saniyede 700 defaya kadar dönebilir. Denizel fitoplanktonlar Dünya oksijeninin yaklaşık %50-80 oranındaki kısmını üretir. Antik Roma betonu sönmemiş kireç sayesinde suyla temas ettiğinde çatlaklarını kendi kendine onarabilir. İnsan korneası damarsız tek şeffaf dokudur ve oksijeni doğrudan havadan alır.';
+const SAMPLE_TEXT_EN =
+  'Venus takes 243 Earth days to rotate once on its axis, making its day longer than its 225-day orbit around the Sun. Millisecond pulsars can spin up to 700 times per second. Oceanic phytoplankton produce roughly 50 to 80 percent of Earth’s oxygen. Ancient Roman marine concrete self-heals hairline cracks through hot-mixed lime clasts. The human cornea contains no blood vessels and absorbs oxygen directly from air.';
+
+function StudioGifTile({
+  item,
+  activeMedia,
+  onSelect,
+}: {
+  item: StudioGifChoice;
+  activeMedia: boolean;
+  onSelect: () => void;
+}) {
+  const candidates = useMemo(() => {
+    const list = [item.previewUrl, item.url].filter((u) => Boolean(u));
+    return Array.from(new Set(list));
+  }, [item.previewUrl, item.url]);
+
+  const [srcIndex, setSrcIndex] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  const activeSrc = candidates[srcIndex] || item.url;
+  const isVideoPreview = /\.(mp4|webm|mov)(?:$|[?#])/i.test(activeSrc);
+
+  useEffect(() => {
+    setSrcIndex(0);
+    setLoaded(false);
+    setFailed(false);
+  }, [item.id, item.url, item.previewUrl]);
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, [activeSrc]);
+
+  const handleMediaError = () => {
+    if (srcIndex + 1 < candidates.length) {
+      setSrcIndex((prev) => prev + 1);
+      setLoaded(false);
+      return;
+    }
+    setFailed(true);
+    setLoaded(true);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={`group relative h-24 w-full min-w-0 overflow-hidden rounded-xl border bg-cik-surface-2 text-left transition ${
+        activeMedia
+          ? 'border-cik-cta ring-2 ring-cik-cta'
+          : 'border-cik-line hover:border-cik-cta/60'
+      }`}
+    >
+      {!loaded && !failed ? (
+        <span
+          aria-hidden="true"
+          data-testid="studio-gif-skeleton"
+          className="cik-skeleton pointer-events-none absolute inset-0"
+        />
+      ) : null}
+
+      {failed ? (
+        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-cik-surface-2 to-cik-surface text-cik-text-3">
+          <ImagePlus className="h-5 w-5" aria-hidden="true" />
+        </div>
+      ) : isVideoPreview ? (
+        <video
+          src={activeSrc}
+          muted
+          loop
+          autoPlay
+          playsInline
+          onLoadedData={() => setLoaded(true)}
+          onError={handleMediaError}
+          className={`h-full w-full object-cover transition-opacity duration-200 ${
+            loaded ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      ) : (
+        <img
+          ref={imgRef}
+          src={activeSrc}
+          alt={item.title}
+          loading="eager"
+          referrerPolicy="no-referrer"
+          onLoad={() => setLoaded(true)}
+          onError={handleMediaError}
+          className={`h-full w-full object-cover transition-opacity duration-200 ${
+            loaded ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      )}
+      <span className="absolute inset-x-0 bottom-0 truncate bg-cik-bg/85 px-2 py-1 text-[10px] font-bold text-cik-text backdrop-blur-sm">
+        {item.title}
+      </span>
+    </button>
+  );
+}
+
 function makeEmptyCard(lang: StoryLanguage, idx: number): StoryCardItem {
+  const uniqueSuffix =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8)
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   return {
-    id: `card-${Date.now()}-${idx}`,
+    id: `card-${uniqueSuffix}-${idx}`,
     headline: lang === 'tr' ? `Yeni Kart ${idx + 1}` : `New Card ${idx + 1}`,
     body:
       lang === 'tr'
@@ -115,7 +226,8 @@ export default function StoryStudioClient({
   const [language, setLanguage] = useState<StoryLanguage>(initialLanguage);
   const [editingStoryId, setEditingStoryId] = useState<string | null>(null);
   const [inputType, setInputType] = useState<'url' | 'text'>('text');
-  const [inputContent, setInputContent] = useState('');
+  const [textInputContent, setTextInputContent] = useState('');
+  const [urlInputContent, setUrlInputContent] = useState('');
   const [cardCount, setCardCount] = useState<number>(5);
   const [title, setTitle] = useState<string>(
     initialLanguage === 'tr' ? 'Kozmik Zaman & Okyanuslar' : 'Cosmic Time & Ocean Biology'
@@ -141,7 +253,9 @@ export default function StoryStudioClient({
   const [cards, setCards] = useState<StoryCardItem[]>(
     LANDING_DEMO_CARDS[initialLanguage].slice(0, 2)
   );
-  const [activePreviewIndex, setActivePreviewIndex] = useState<number>(0);
+  const [selectedCardId, setSelectedCardId] = useState<string>(
+    () => LANDING_DEMO_CARDS[initialLanguage][0]?.id ?? ''
+  );
 
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
   const [mobilePane, setMobilePane] = useState<MobilePane>('cards');
@@ -170,6 +284,11 @@ export default function StoryStudioClient({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const isTr = language === 'tr';
+  const activePreviewIndex = useMemo(() => {
+    if (cards.length === 0) return 0;
+    const idx = cards.findIndex((c) => c.id === selectedCardId);
+    return idx >= 0 ? idx : 0;
+  }, [cards, selectedCardId]);
   const activeCard = cards[activePreviewIndex] ?? cards[0] ?? null;
 
   const loadDashboard = useCallback(async () => {
@@ -238,25 +357,28 @@ export default function StoryStudioClient({
     }
     onLanguageChange?.(nextLang);
     if (!editingStoryId && cards.length === 2 && cards[0]?.id === 'demo-1') {
-      setCards(LANDING_DEMO_CARDS[nextLang].slice(0, 2));
+      const nextCards = LANDING_DEMO_CARDS[nextLang].slice(0, 2);
+      setCards(nextCards);
       setTitle(
         nextLang === 'tr' ? 'Kozmik Zaman & Okyanuslar' : 'Cosmic Time & Ocean Biology'
+      );
+      setSelectedCardId((curr) =>
+        nextCards.some((c) => c.id === curr) ? curr : (nextCards[0]?.id ?? '')
       );
     }
   };
 
   const handleFillSample = () => {
-    setInputType('text');
-    setInputContent(
-      isTr
-        ? 'Venüs kendi ekseni etrafında 243 Dünya gününde dönerken Güneş çevresindeki yörüngesini 225 günde tamamlar. Nötron yıldızları saniyede 700 defaya kadar dönebilir. Denizel fitoplanktonlar Dünya oksijeninin yaklaşık %50-80 oranındaki kısmını üretir. Antik Roma betonu sönmemiş kireç sayesinde suyla temas ettiğinde çatlaklarını kendi kendine onarabilir. İnsan korneası damarsız tek şeffaf dokudur ve oksijeni doğrudan havadan alır.'
-        : 'Venus takes 243 Earth days to rotate once on its axis, making its day longer than its 225-day orbit. Millisecond pulsars can spin up to 700 times per second. Oceanic phytoplankton produce roughly 50 to 80 percent of Earth’s oxygen. Ancient Roman marine concrete self-heals hairline cracks through hot-mixed lime clasts. The human cornea contains no blood vessels and absorbs oxygen directly from air.'
-    );
+    if (inputType === 'url') {
+      setUrlInputContent(SAMPLE_STORY_URL);
+    } else {
+      setTextInputContent(isTr ? SAMPLE_TEXT_TR : SAMPLE_TEXT_EN);
+    }
     setErrorMsg(null);
   };
 
   const handleGenerate = async () => {
-    const cleanInput = inputContent.trim();
+    const cleanInput = (inputType === 'url' ? urlInputContent : textInputContent).trim();
     if (!cleanInput) {
       setErrorMsg(
         isTr
@@ -318,7 +440,7 @@ export default function StoryStudioClient({
       if (data.draft.ctaConfig) {
         setCtaConfig((prev) => ({ ...prev, ...data.draft!.ctaConfig }));
       }
-      setActivePreviewIndex(0);
+      setSelectedCardId(data.draft.cards[0]?.id ?? '');
       setPublishedResult(null);
       setStatusMsg(
         isTr
@@ -454,7 +576,7 @@ export default function StoryStudioClient({
     setAllowEmbed(story.allowEmbed !== false);
     setAllowedDomainsInput((story.allowedEmbedDomains || []).join(', '));
     setCards(story.cards);
-    setActivePreviewIndex(0);
+    setSelectedCardId(story.cards[0]?.id ?? '');
     setInspectorTab('content');
     setMobilePane('preview');
 
@@ -519,13 +641,15 @@ export default function StoryStudioClient({
     setIsPublic(true);
     setAllowEmbed(true);
     setAllowedDomainsInput('');
-    setCards([makeEmptyCard(language, 0)]);
-    setActivePreviewIndex(0);
+    const nextCard = makeEmptyCard(language, 0);
+    setCards([nextCard]);
+    setSelectedCardId(nextCard.id);
     setInspectorTab('content');
   };
 
   const handleSelectAlternativeMedia = async () => {
     if (!activeCard || matchingAlternatives) return;
+    const targetCardId = activeCard.id;
     setMatchingAlternatives(true);
     setErrorMsg(null);
     const searchQuery =
@@ -607,7 +731,7 @@ export default function StoryStudioClient({
         const currentIdx = choices.findIndex((c) => c.url === activeCard.mediaUrl);
         const nextChoice = choices[(currentIdx + 1) % choices.length];
         if (nextChoice) {
-          updateCard(activePreviewIndex, {
+          updateCardById(targetCardId, {
             mediaUrl: nextChoice.url,
             mediaAlternatives: choices.map((c) => ({
               url: c.url,
@@ -633,14 +757,14 @@ export default function StoryStudioClient({
     }
   };
 
-  const updateCard = (index: number, patch: Partial<StoryCardItem>) => {
-    setCards((prev) => prev.map((c, i) => (i === index ? { ...c, ...patch } : c)));
+  const updateCardById = (cardId: string, patch: Partial<StoryCardItem>) => {
+    setCards((prev) => prev.map((c) => (c.id === cardId ? { ...c, ...patch } : c)));
   };
 
-  const updateOption = (cardIndex: number, optIndex: number, value: string) => {
+  const updateOptionById = (cardId: string, optIndex: number, value: string) => {
     setCards((prev) =>
-      prev.map((card, i) => {
-        if (i !== cardIndex) return card;
+      prev.map((card) => {
+        if (card.id !== cardId) return card;
         const nextOptions = [...card.options];
         nextOptions[optIndex] = value;
         return { ...card, options: nextOptions };
@@ -648,10 +772,10 @@ export default function StoryStudioClient({
     );
   };
 
-  const addOptionToActiveCard = (cardIndex: number) => {
+  const addOptionToCardById = (cardId: string) => {
     setCards((prev) =>
-      prev.map((card, i) => {
-        if (i !== cardIndex || card.options.length >= 4) return card;
+      prev.map((card) => {
+        if (card.id !== cardId || card.options.length >= 4) return card;
         return {
           ...card,
           options: [
@@ -663,10 +787,10 @@ export default function StoryStudioClient({
     );
   };
 
-  const removeOptionFromActiveCard = (cardIndex: number, optIndex: number) => {
+  const removeOptionFromCardById = (cardId: string, optIndex: number) => {
     setCards((prev) =>
-      prev.map((card, i) => {
-        if (i !== cardIndex || card.options.length <= 2) return card;
+      prev.map((card) => {
+        if (card.id !== cardId || card.options.length <= 2) return card;
         const nextOptions = card.options.filter((_, idx) => idx !== optIndex);
         const nextCorrect = Math.min(card.correctIndex, nextOptions.length - 1);
         return { ...card, options: nextOptions, correctIndex: nextCorrect };
@@ -676,39 +800,49 @@ export default function StoryStudioClient({
 
   const moveCard = (index: number, direction: -1 | 1) => {
     const nextIndex = index + direction;
-    if (nextIndex < 0 || nextIndex >= cards.length) return;
+    const movingCard = cards[index];
+    if (!movingCard || nextIndex < 0 || nextIndex >= cards.length) return;
     setCards((prev) => {
       const copy = [...prev];
       [copy[index], copy[nextIndex]] = [copy[nextIndex], copy[index]];
       return copy;
     });
-    setActivePreviewIndex(nextIndex);
+    setSelectedCardId(movingCard.id);
   };
 
   const duplicateCard = (index: number) => {
     if (cards.length >= 12) return;
     const source = cards[index];
     if (!source) return;
+    const uniqueSuffix =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().slice(0, 8)
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const copy: StoryCardItem = {
       ...source,
-      id: `card-${Date.now()}-copy`,
+      id: `card-${uniqueSuffix}-copy`,
       options: [...source.options],
     };
     setCards((prev) => [...prev.slice(0, index + 1), copy, ...prev.slice(index + 1)]);
-    setActivePreviewIndex(index + 1);
+    setSelectedCardId(copy.id);
   };
 
   const deleteCard = (index: number) => {
     if (cards.length <= 1) return;
-    setCards((prev) => prev.filter((_, i) => i !== index));
-    setActivePreviewIndex((curr) => Math.max(0, Math.min(curr, cards.length - 2)));
+    const removedCard = cards[index];
+    const nextCards = cards.filter((_, i) => i !== index);
+    setCards(nextCards);
+    if (removedCard && selectedCardId === removedCard.id) {
+      const fallback = nextCards[Math.min(index, nextCards.length - 1)];
+      if (fallback) setSelectedCardId(fallback.id);
+    }
   };
 
   const addBlankCard = () => {
     if (cards.length >= 12) return;
-    const nextIdx = cards.length;
-    setCards((prev) => [...prev, makeEmptyCard(language, nextIdx)]);
-    setActivePreviewIndex(nextIdx);
+    const newCard = makeEmptyCard(language, cards.length);
+    setCards((prev) => [...prev, newCard]);
+    setSelectedCardId(newCard.id);
     setInspectorTab('content');
   };
 
@@ -728,10 +862,10 @@ export default function StoryStudioClient({
   };
 
   return (
-    <div className="min-h-[100dvh] bg-cik-bg text-cik-text">
+    <div className="min-h-[100dvh] w-full min-w-0 overflow-x-hidden bg-cik-bg text-cik-text">
       {/* Studio Top Bar */}
       <header className="material-thin sticky top-0 z-hud border-b border-cik-line">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        <div className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-wrap items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
           <div className="flex items-center gap-3">
             <Link
               href="/"
@@ -859,7 +993,7 @@ export default function StoryStudioClient({
         </div>
       </header>
 
-      <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6">
+      <div className="mx-auto w-full min-w-0 max-w-[1440px] px-3 pt-4 sm:px-5">
         {errorMsg ? (
           <div
             role="alert"
@@ -879,10 +1013,10 @@ export default function StoryStudioClient({
       </div>
 
       {/* Canva-Style 3-Panel Studio Workspace */}
-      <div className="mx-auto grid max-w-[1440px] gap-5 px-4 pb-10 sm:px-6 lg:grid-cols-[330px_minmax(360px,430px)_minmax(340px,1fr)]">
+      <div className="mx-auto grid w-full max-w-[1440px] gap-4 px-3 pb-10 sm:px-5 lg:grid-cols-[minmax(250px,295px)_minmax(320px,375px)_minmax(0,1fr)] xl:grid-cols-[minmax(280px,315px)_minmax(345px,395px)_minmax(0,1fr)] 2xl:grid-cols-[320px_400px_minmax(0,1fr)] xl:gap-5">
         {/* LEFT PANEL: AI Generator + Card Deck List */}
         <section
-          className={`space-y-4 ${
+          className={`min-w-0 space-y-4 ${
             mobilePane === 'cards' ? 'block' : 'hidden lg:block'
           }`}
         >
@@ -936,6 +1070,7 @@ export default function StoryStudioClient({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
+                      data-testid="studio-sample-btn"
                       onClick={handleFillSample}
                       className="text-[11px] font-extrabold text-cik-cta underline"
                     >
@@ -958,23 +1093,23 @@ export default function StoryStudioClient({
                   <input
                     type="url"
                     data-testid="studio-url-input"
-                    value={inputContent}
-                    onChange={(e) => setInputContent(e.target.value)}
+                    value={urlInputContent}
+                    onChange={(e) => setUrlInputContent(e.target.value)}
                     placeholder="https://science.nasa.gov/..."
-                    className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3"
+                    className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3"
                   />
                 ) : (
                   <textarea
                     rows={3}
                     data-testid="studio-text-input"
-                    value={inputContent}
-                    onChange={(e) => setInputContent(e.target.value)}
+                    value={textInputContent}
+                    onChange={(e) => setTextInputContent(e.target.value)}
                     placeholder={
                       isTr
                         ? 'Makale veya bülten metnini buraya yapıştırın...'
                         : 'Paste article or newsletter text...'
                     }
-                    className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3"
+                    className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3"
                   />
                 )}
 
@@ -1029,11 +1164,13 @@ export default function StoryStudioClient({
 
             <div className="scrollbar-thin max-h-[420px] space-y-2 overflow-y-auto pr-0.5">
               {cards.map((card, idx) => {
-                const selected = idx === activePreviewIndex;
+                const selected = card.id === activeCard?.id;
                 return (
                   <div
                     key={card.id}
-                    onClick={() => setActivePreviewIndex(idx)}
+                    data-testid={`studio-card-row-${idx}`}
+                    data-selected={selected ? 'true' : 'false'}
+                    onClick={() => setSelectedCardId(card.id)}
                     className={`group flex cursor-pointer items-center gap-2.5 rounded-2xl border p-2.5 transition ${
                       selected
                         ? 'border-cik-cta bg-cik-cta/10'
@@ -1135,7 +1272,7 @@ export default function StoryStudioClient({
 
         {/* CENTER PANEL: Live Interactive Phone Stage + Embed Box */}
         <section
-          className={`space-y-4 ${
+          className={`min-w-0 space-y-4 ${
             mobilePane === 'preview' ? 'block' : 'hidden lg:block'
           }`}
         >
@@ -1158,7 +1295,7 @@ export default function StoryStudioClient({
                 </span>
               )}
             </div>
-            <div className="h-[590px] w-full">
+            <div className="h-[620px] w-full">
               <ScrollyStoryPlayer
                 storyId={editingStoryId || undefined}
                 title={title}
@@ -1169,7 +1306,12 @@ export default function StoryStudioClient({
                 brandTheme={brandTheme}
                 cards={cards}
                 activeCardIndex={activePreviewIndex}
-                onActiveCardChange={setActivePreviewIndex}
+                onActiveCardChange={(idx) => {
+                  const nextCard = cards[idx];
+                  if (nextCard && nextCard.id !== selectedCardId) {
+                    setSelectedCardId(nextCard.id);
+                  }
+                }}
               />
             </div>
           </div>
@@ -1242,13 +1384,13 @@ export default function StoryStudioClient({
 
         {/* RIGHT PANEL: Canva-Style Inspector + My Stories */}
         <aside
-          className={`space-y-4 ${
+          className={`min-w-0 space-y-4 ${
             mobilePane === 'inspector' ? 'block' : 'hidden lg:block'
           }`}
         >
-          <div className="scrolly-glass-surface rounded-3xl p-4">
+          <div className="scrolly-glass-surface min-w-0 rounded-3xl p-4">
             {/* Inspector Tabs */}
-            <div className="mb-4 grid grid-cols-4 gap-1 rounded-2xl border border-cik-line bg-cik-surface-2 p-1">
+            <div className="mb-4 flex items-center gap-1 rounded-2xl border border-cik-line bg-cik-surface-2 p-1">
               {(
                 [
                   { id: 'content', icon: Type, label: isTr ? 'İçerik' : 'Content' },
@@ -1268,8 +1410,11 @@ export default function StoryStudioClient({
                     key={tab.id}
                     type="button"
                     data-testid={`studio-inspector-tab-${tab.id}`}
+                    title={tab.label}
                     onClick={() => setInspectorTab(tab.id)}
-                    className={`flex items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-extrabold transition ${
+                    className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-extrabold transition ${
+                      tab.id === 'stories' ? 'flex-[1.35]' : 'flex-1'
+                    } ${
                       active
                         ? 'bg-cik-cta text-cik-on-cta shadow-e1'
                         : 'text-cik-text-2 hover:text-cik-text'
@@ -1284,9 +1429,9 @@ export default function StoryStudioClient({
 
             {/* TAB 1: CONTENT & QUIZ */}
             {inspectorTab === 'content' && activeCard ? (
-              <div className="space-y-4">
+              <div className="min-w-0 space-y-4">
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  <label className="space-y-1">
+                  <label className="min-w-0 space-y-1">
                     <span className="cik-caption-1 block text-cik-text-2">
                       {isTr ? 'Hikâye Başlığı' : 'Deck Title'}
                     </span>
@@ -1296,14 +1441,14 @@ export default function StoryStudioClient({
                       value={title}
                       maxLength={140}
                       onChange={(e) => setTitle(e.target.value)}
-                      className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-bold text-cik-text"
+                      className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-bold text-cik-text"
                     />
                   </label>
-                  <label className="space-y-1">
+                  <label className="min-w-0 space-y-1">
                     <span className="cik-caption-1 block text-cik-text-2">
                       {isTr ? 'Kaynak Linki' : 'Source URL'}
                     </span>
-                    <div className="flex gap-1.5">
+                    <div className="flex min-w-0 gap-1.5">
                       <input
                         type="url"
                         value={sourceUrl}
@@ -1317,7 +1462,7 @@ export default function StoryStudioClient({
                           disabled={generating || quota.aiMonthlyRemaining <= 0}
                           onClick={async () => {
                             setInputType('url');
-                            setInputContent(sourceUrl.trim());
+                            setUrlInputContent(sourceUrl.trim());
                             setGenerating(true);
                             setErrorMsg(null);
                             try {
@@ -1354,7 +1499,7 @@ export default function StoryStudioClient({
                                 if (data.draft.ctaConfig) {
                                   setCtaConfig((prev) => ({ ...prev, ...data.draft!.ctaConfig }));
                                 }
-                                setActivePreviewIndex(0);
+                                setSelectedCardId(data.draft.cards[0]?.id ?? '');
                                 setStatusMsg(
                                   isTr
                                     ? `${data.draft.cards.length} kart URL’den üretildi.`
@@ -1376,7 +1521,7 @@ export default function StoryStudioClient({
                   </label>
                 </div>
 
-                <div className="space-y-2.5 border-t border-cik-line pt-3">
+                <div className="min-w-0 space-y-2.5 border-t border-cik-line pt-3">
                   <p className="cik-caption-1 text-cik-cta">
                     {isTr
                       ? `Seçili Kart #${activePreviewIndex + 1}`
@@ -1384,23 +1529,25 @@ export default function StoryStudioClient({
                   </p>
                   <input
                     type="text"
+                    data-testid="studio-card-headline-input"
                     value={activeCard.headline}
                     maxLength={140}
                     placeholder={isTr ? 'Kart başlığı' : 'Card headline'}
                     onChange={(e) =>
-                      updateCard(activePreviewIndex, { headline: e.target.value })
+                      updateCardById(activeCard.id, { headline: e.target.value })
                     }
-                    className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-sm font-bold text-cik-text"
+                    className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-sm font-bold text-cik-text"
                   />
                   <textarea
                     rows={3}
+                    data-testid="studio-card-body-input"
                     value={activeCard.body}
                     maxLength={520}
                     placeholder={isTr ? 'Kısa açıklama metni' : 'Takeaway body copy'}
                     onChange={(e) =>
-                      updateCard(activePreviewIndex, { body: e.target.value })
+                      updateCardById(activeCard.id, { body: e.target.value })
                     }
-                    className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text-2"
+                    className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text-2"
                   />
                   <input
                     type="text"
@@ -1408,14 +1555,14 @@ export default function StoryStudioClient({
                     maxLength={100}
                     placeholder={isTr ? 'Kaynak etiketi' : 'Source badge label'}
                     onChange={(e) =>
-                      updateCard(activePreviewIndex, { sourceLabel: e.target.value })
+                      updateCardById(activeCard.id, { sourceLabel: e.target.value })
                     }
-                    className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text-2"
+                    className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text-2"
                   />
                 </div>
 
                 {/* Quick Guess Toggle + Editor */}
-                <div className="space-y-2.5 rounded-2xl border border-cik-line bg-cik-surface-2 p-3">
+                <div className="min-w-0 space-y-2.5 rounded-2xl border border-cik-line bg-cik-surface-2 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-cik-text">
                       <HelpCircle className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
@@ -1426,7 +1573,7 @@ export default function StoryStudioClient({
                       role="switch"
                       aria-checked={activeCard.quizEnabled !== false}
                       onClick={() =>
-                        updateCard(activePreviewIndex, {
+                        updateCardById(activeCard.id, {
                           quizEnabled: activeCard.quizEnabled === false,
                         })
                       }
@@ -1447,46 +1594,46 @@ export default function StoryStudioClient({
                   </div>
 
                   {activeCard.quizEnabled !== false ? (
-                    <div className="space-y-2">
+                    <div className="min-w-0 space-y-2">
                       <input
                         type="text"
                         value={activeCard.question}
                         maxLength={220}
                         placeholder={isTr ? 'Soru metni' : 'Question text'}
                         onChange={(e) =>
-                          updateCard(activePreviewIndex, { question: e.target.value })
+                          updateCardById(activeCard.id, { question: e.target.value })
                         }
-                        className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-bold text-cik-text"
+                        className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-bold text-cik-text"
                       />
                       {activeCard.options.map((opt, optIdx) => (
-                        <div key={`${activeCard.id}-opt-${optIdx}`} className="flex items-center gap-1.5">
+                        <div key={`${activeCard.id}-opt-${optIdx}`} className="flex min-w-0 items-center gap-1.5">
                           <input
                             type="radio"
                             name={`correct-${activeCard.id}`}
                             aria-label={`${isTr ? 'Doğru şık' : 'Correct'} ${optIdx + 1}`}
                             checked={activeCard.correctIndex === optIdx}
                             onChange={() =>
-                              updateCard(activePreviewIndex, { correctIndex: optIdx })
+                              updateCardById(activeCard.id, { correctIndex: optIdx })
                             }
-                            className="h-4 w-4 accent-cik-cta"
+                            className="h-4 w-4 shrink-0 accent-cik-cta"
                           />
                           <input
                             type="text"
                             value={opt}
                             maxLength={120}
                             onChange={(e) =>
-                              updateOption(activePreviewIndex, optIdx, e.target.value)
+                              updateOptionById(activeCard.id, optIdx, e.target.value)
                             }
-                            className="flex-1 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-1.5 text-xs font-semibold text-cik-text"
+                            className="min-w-0 flex-1 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-1.5 text-xs font-semibold text-cik-text"
                           />
                           {activeCard.options.length > 2 ? (
                             <button
                               type="button"
                               aria-label={isTr ? 'Şıkkı sil' : 'Remove option'}
                               onClick={() =>
-                                removeOptionFromActiveCard(activePreviewIndex, optIdx)
+                                removeOptionFromCardById(activeCard.id, optIdx)
                               }
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-cik-rose-text hover:bg-cik-rose"
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-cik-rose-text hover:bg-cik-rose"
                             >
                               <Trash2 className="h-3 w-3" aria-hidden="true" />
                             </button>
@@ -1496,7 +1643,7 @@ export default function StoryStudioClient({
                       {activeCard.options.length < 4 ? (
                         <button
                           type="button"
-                          onClick={() => addOptionToActiveCard(activePreviewIndex)}
+                          onClick={() => addOptionToCardById(activeCard.id)}
                           className="text-[11px] font-extrabold text-cik-cta underline"
                         >
                           {isTr ? '+ Şık Ekle' : '+ Add Option'}
@@ -1507,7 +1654,7 @@ export default function StoryStudioClient({
                 </div>
 
                 {/* Optional CTA Button */}
-                <div className="space-y-2 rounded-2xl border border-cik-line bg-cik-surface-2 p-3">
+                <div className="min-w-0 space-y-2 rounded-2xl border border-cik-line bg-cik-surface-2 p-3">
                   <p className="cik-caption-1 text-cik-text-2">
                     {isTr ? 'Kart Altı CTA Butonu (Opsiyonel)' : 'Card CTA Button (Optional)'}
                   </p>
@@ -1517,19 +1664,19 @@ export default function StoryStudioClient({
                       maxLength={60}
                       value={activeCard.ctaLabel || ''}
                       onChange={(e) =>
-                        updateCard(activePreviewIndex, { ctaLabel: e.target.value })
+                        updateCardById(activeCard.id, { ctaLabel: e.target.value })
                       }
                       placeholder={isTr ? 'Örn: Makaleyi Oku' : 'e.g. Read Full Guide'}
-                      className="rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-xs font-semibold text-cik-text"
+                      className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-xs font-semibold text-cik-text"
                     />
                     <input
                       type="url"
                       value={activeCard.ctaUrl || ''}
                       onChange={(e) =>
-                        updateCard(activePreviewIndex, { ctaUrl: e.target.value })
+                        updateCardById(activeCard.id, { ctaUrl: e.target.value })
                       }
                       placeholder="https://..."
-                      className="rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-xs font-semibold text-cik-text"
+                      className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-xs font-semibold text-cik-text"
                     />
                   </div>
                 </div>
@@ -1538,9 +1685,9 @@ export default function StoryStudioClient({
 
             {/* TAB 2: MEDIA & GIF PICKER */}
             {inspectorTab === 'media' && activeCard ? (
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 space-y-4">
+                <div className="min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="cik-caption-1 text-cik-text-2">
                       {isTr ? 'GIF / Video Ara & Değiştir' : 'Search & Swap GIF / Video'}
                     </p>
@@ -1549,7 +1696,7 @@ export default function StoryStudioClient({
                       data-testid="studio-alt-media-btn"
                       disabled={matchingAlternatives}
                       onClick={() => void handleSelectAlternativeMedia()}
-                      className="scrolly-tactile inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-pink px-2.5 py-1 text-[11px] font-extrabold text-cik-cta disabled:opacity-50"
+                      className="scrolly-tactile inline-flex shrink-0 items-center gap-1 rounded-pill border border-cik-line bg-cik-pink px-2.5 py-1 text-[11px] font-extrabold text-cik-cta disabled:opacity-50"
                     >
                       {matchingAlternatives ? (
                         <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -1566,7 +1713,7 @@ export default function StoryStudioClient({
                       e.preventDefault();
                       void searchStudioGifChoices(gifQuery);
                     }}
-                    className="flex gap-2"
+                    className="flex min-w-0 gap-2"
                   >
                     <input
                       type="text"
@@ -1579,7 +1726,7 @@ export default function StoryStudioClient({
                     <button
                       type="submit"
                       disabled={gifLoading}
-                      className="scrolly-tactile inline-flex min-h-9 items-center gap-1 rounded-xl bg-cik-cta px-3 text-xs font-extrabold text-cik-on-cta"
+                      className="scrolly-tactile inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl bg-cik-cta px-3 text-xs font-extrabold text-cik-on-cta"
                     >
                       {gifLoading ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -1591,60 +1738,36 @@ export default function StoryStudioClient({
                   </form>
 
                   <div className="grid grid-cols-2 gap-2 pt-1">
-                    {gifResults.map((item) => {
-                      const activeMedia = activeCard.mediaUrl === item.url;
-                      const isVideoPreview = /\.(mp4|webm|mov)(?:$|[?#])/i.test(
-                        item.previewUrl || item.url
-                      );
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() =>
-                            updateCard(activePreviewIndex, { mediaUrl: item.url })
-                          }
-                          className={`group relative h-24 overflow-hidden rounded-xl border text-left transition ${
-                            activeMedia
-                              ? 'border-cik-cta ring-2 ring-cik-cta'
-                              : 'border-cik-line hover:border-cik-cta/60'
-                          }`}
-                        >
-                          {isVideoPreview ? (
-                            <video
-                              src={item.url}
-                              muted
-                              loop
-                              autoPlay
-                              playsInline
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <img
-                              src={item.previewUrl || item.url}
-                              alt={item.title}
-                              loading="lazy"
-                              className="h-full w-full object-cover"
-                            />
-                          )}
-                          <span className="absolute inset-x-0 bottom-0 truncate bg-cik-bg/85 px-2 py-1 text-[10px] font-bold text-cik-text backdrop-blur-sm">
-                            {item.title}
-                          </span>
-                        </button>
-                      );
-                    })}
+                    {gifLoading
+                      ? Array.from({ length: 6 }, (_, skeletonIdx) => (
+                          <div
+                            key={`gif-skeleton-${skeletonIdx}`}
+                            data-testid="studio-gif-loading-skeleton"
+                            aria-hidden="true"
+                            className="cik-skeleton h-24 w-full rounded-xl border border-cik-line"
+                          />
+                        ))
+                      : gifResults.map((item) => (
+                          <StudioGifTile
+                            key={item.id}
+                            item={item}
+                            activeMedia={activeCard.mediaUrl === item.url}
+                            onSelect={() => updateCardById(activeCard.id, { mediaUrl: item.url })}
+                          />
+                        ))}
                   </div>
                 </div>
 
-                <div className="space-y-2 border-t border-cik-line pt-3">
-                  <div className="flex items-center justify-between">
+                <div className="min-w-0 space-y-2 border-t border-cik-line pt-3">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="cik-caption-1 text-cik-text-2">
                       {isTr ? 'Özel Görsel / GIF URL' : 'Custom Media URL (https)'}
                     </span>
                     {activeCard.mediaUrl ? (
                       <button
                         type="button"
-                        onClick={() => updateCard(activePreviewIndex, { mediaUrl: '' })}
-                        className="text-[11px] font-extrabold text-cik-rose-text underline"
+                        onClick={() => updateCardById(activeCard.id, { mediaUrl: '' })}
+                        className="shrink-0 text-[11px] font-extrabold text-cik-rose-text underline"
                       >
                         {isTr ? 'Görseli Kaldır' : 'Remove Media'}
                       </button>
@@ -1654,14 +1777,14 @@ export default function StoryStudioClient({
                     type="url"
                     value={activeCard.mediaUrl}
                     onChange={(e) =>
-                      updateCard(activePreviewIndex, { mediaUrl: e.target.value })
+                      updateCardById(activeCard.id, { mediaUrl: e.target.value })
                     }
                     placeholder="https://media.giphy.com/..."
-                    className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
+                    className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
                   />
                 </div>
 
-                <div className="space-y-2 border-t border-cik-line pt-3">
+                <div className="min-w-0 space-y-2 border-t border-cik-line pt-3">
                   <p className="cik-caption-1 text-cik-text-2">
                     {isTr ? 'Premium Arka Plan Degradeleri' : 'Premium Gradient Presets'}
                   </p>
@@ -1673,10 +1796,10 @@ export default function StoryStudioClient({
                           key={preset.id}
                           type="button"
                           onClick={() =>
-                            updateCard(activePreviewIndex, { gradientId: preset.id })
+                            updateCardById(activeCard.id, { gradientId: preset.id })
                           }
                           style={{ background: preset.css }}
-                          className={`relative h-14 rounded-xl border transition ${
+                          className={`relative h-14 min-w-0 rounded-xl border transition ${
                             activeGrad
                               ? 'border-cik-cta ring-2 ring-cik-cta'
                               : 'border-cik-line opacity-90 hover:opacity-100'
@@ -1695,7 +1818,7 @@ export default function StoryStudioClient({
 
             {/* TAB 3: CANVA-STYLE DESIGN & THEME */}
             {inspectorTab === 'design' ? (
-              <div className="space-y-4">
+              <div className="min-w-0 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="cik-caption-1 text-cik-text-2">
                     {isTr ? 'Tema Modu' : 'Color Mode'}
@@ -1768,7 +1891,7 @@ export default function StoryStudioClient({
                         onClick={() =>
                           setTheme((prev) => ({ ...prev, surfaceStyle: opt.id }))
                         }
-                        className={`rounded-xl border py-2 text-xs font-extrabold transition ${
+                        className={`min-w-0 truncate rounded-xl border px-2 py-2 text-xs font-extrabold transition ${
                           (theme.surfaceStyle ?? 'glass') === opt.id
                             ? 'border-cik-cta bg-cik-pink text-cik-cta'
                             : 'border-cik-line bg-cik-surface text-cik-text-2'
@@ -1780,8 +1903,8 @@ export default function StoryStudioClient({
                   </div>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
+                <div className="grid gap-3 xl:grid-cols-2">
+                  <div className="min-w-0 space-y-1.5">
                     <span className="cik-caption-1 block text-cik-text-2">
                       {isTr ? 'Metin Hizalama' : 'Alignment'}
                     </span>
@@ -1791,13 +1914,13 @@ export default function StoryStudioClient({
                         onClick={() =>
                           setTheme((prev) => ({ ...prev, textAlign: 'left' }))
                         }
-                        className={`inline-flex items-center justify-center gap-1 rounded-xl border py-2 text-xs font-bold ${
+                        className={`inline-flex min-w-0 items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-bold ${
                           (theme.textAlign ?? 'left') === 'left'
                             ? 'border-cik-cta bg-cik-pink text-cik-cta'
                             : 'border-cik-line bg-cik-surface text-cik-text-2'
                         }`}
                       >
-                        <AlignLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                        <AlignLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>{isTr ? 'Sol' : 'Left'}</span>
                       </button>
                       <button
@@ -1805,19 +1928,19 @@ export default function StoryStudioClient({
                         onClick={() =>
                           setTheme((prev) => ({ ...prev, textAlign: 'center' }))
                         }
-                        className={`inline-flex items-center justify-center gap-1 rounded-xl border py-2 text-xs font-bold ${
+                        className={`inline-flex min-w-0 items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-bold ${
                           theme.textAlign === 'center'
                             ? 'border-cik-cta bg-cik-pink text-cik-cta'
                             : 'border-cik-line bg-cik-surface text-cik-text-2'
                         }`}
                       >
-                        <AlignCenter className="h-3.5 w-3.5" aria-hidden="true" />
+                        <AlignCenter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>{isTr ? 'Orta' : 'Center'}</span>
                       </button>
                     </div>
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div className="min-w-0 space-y-1.5">
                     <span className="cik-caption-1 block text-cik-text-2">
                       {isTr ? 'Yazı Tipi' : 'Typography'}
                     </span>
@@ -1835,7 +1958,7 @@ export default function StoryStudioClient({
                           onClick={() =>
                             setTheme((prev) => ({ ...prev, fontStyle: f.id }))
                           }
-                          className={`rounded-xl border py-2 text-[11px] font-bold ${
+                          className={`min-w-0 truncate rounded-xl border px-1.5 py-2 text-[11px] font-bold ${
                             (theme.fontStyle ?? 'modern') === f.id
                               ? 'border-cik-cta bg-cik-pink text-cik-cta'
                               : 'border-cik-line bg-cik-surface text-cik-text-2'
@@ -1994,7 +2117,7 @@ export default function StoryStudioClient({
                         setBrandTheme((prev) => ({ ...prev, brandName: e.target.value }))
                       }
                       placeholder={isTr ? 'Marka / Yayın Adı' : 'Brand / Publisher Name'}
-                      className="rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
+                      className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
                     />
                     <input
                       type="url"
@@ -2003,7 +2126,7 @@ export default function StoryStudioClient({
                         setBrandTheme((prev) => ({ ...prev, logoUrl: e.target.value }))
                       }
                       placeholder={isTr ? 'Logo URL (https://...)' : 'Logo URL (https://...)'}
-                      className="rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
+                      className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
                     />
                   </div>
                   <div className="flex items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-surface-2 px-3 py-2">
@@ -2146,7 +2269,7 @@ export default function StoryStudioClient({
 
             {/* TAB 4: MY STORIES DASHBOARD */}
             {inspectorTab === 'stories' ? (
-              <div className="space-y-3" data-testid="studio-my-stories-list">
+              <div className="min-w-0 space-y-3" data-testid="studio-my-stories-list">
                 <div className="flex items-center justify-between">
                   <p className="cik-caption-1 text-cik-text-2">
                     {isTr
@@ -2184,7 +2307,7 @@ export default function StoryStudioClient({
                       return (
                         <article
                           key={story.id}
-                          className="space-y-2.5 rounded-2xl border border-cik-line bg-cik-surface-2 p-3"
+                          className="min-w-0 space-y-2.5 overflow-hidden rounded-2xl border border-cik-line bg-cik-surface-2 p-3"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
@@ -2226,27 +2349,27 @@ export default function StoryStudioClient({
                           {story.analytics ? (
                             <div
                               data-testid={`studio-analytics-${story.id}`}
-                              className="space-y-2 rounded-xl border border-cik-line bg-cik-surface p-2.5"
+                              className="min-w-0 space-y-2 rounded-xl border border-cik-line bg-cik-surface p-2.5"
                             >
                               <div className="grid grid-cols-3 gap-1.5 text-center">
-                                <div className="rounded-lg bg-cik-surface-2 px-2 py-1">
-                                  <p className="text-[10px] font-bold text-cik-text-3">
+                                <div className="min-w-0 rounded-lg bg-cik-surface-2 px-1.5 py-1">
+                                  <p className="truncate text-[10px] font-bold text-cik-text-3">
                                     {isTr ? 'Tahmin Katılım' : 'Guess Rate'}
                                   </p>
                                   <p className="font-mono text-xs font-black text-cik-cta">
                                     %{story.analytics.guessParticipationRate}
                                   </p>
                                 </div>
-                                <div className="rounded-lg bg-cik-surface-2 px-2 py-1">
-                                  <p className="text-[10px] font-bold text-cik-text-3">
+                                <div className="min-w-0 rounded-lg bg-cik-surface-2 px-1.5 py-1">
+                                  <p className="truncate text-[10px] font-bold text-cik-text-3">
                                     {isTr ? 'CTA Tıklama' : 'CTA Click'}
                                   </p>
                                   <p className="font-mono text-xs font-black text-cik-mint-text">
                                     %{story.analytics.ctaClickRate}
                                   </p>
                                 </div>
-                                <div className="rounded-lg bg-cik-surface-2 px-2 py-1">
-                                  <p className="text-[10px] font-bold text-cik-text-3">
+                                <div className="min-w-0 rounded-lg bg-cik-surface-2 px-1.5 py-1">
+                                  <p className="truncate text-[10px] font-bold text-cik-text-3">
                                     {isTr ? 'Abone / Tık' : 'Signups / Clicks'}
                                   </p>
                                   <p className="font-mono text-xs font-black text-cik-text">

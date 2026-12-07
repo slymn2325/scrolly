@@ -131,7 +131,16 @@ export async function proxy(request: NextRequest) {
     normalizeAppLocale(request.cookies.get(LANG_COOKIE_NAME)?.value);
   const isBot = isSearchOrAiBot(request.headers.get('user-agent'));
   const isTurkishCanonicalPath =
-    pathname === '/' || pathname.startsWith('/fact/') || pathname.startsWith('/category/');
+    pathname === '/' ||
+    pathname.startsWith('/fact/') ||
+    pathname.startsWith('/category/') ||
+    pathname.startsWith('/kart/') ||
+    pathname.startsWith('/kategori/') ||
+    pathname.startsWith('/kelime/') ||
+    pathname === '/hakkimizda' ||
+    pathname === '/gizlilik-politikasi' ||
+    pathname === '/kullanim-kosullari' ||
+    pathname === '/iletisim';
 
   const detectedLang: AppLocale = isBot
     ? explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : cookieLang ?? 'tr')
@@ -161,7 +170,11 @@ export async function proxy(request: NextRequest) {
   }
 
   const isCanonicalFactOrCategory =
-    pathname.startsWith('/fact/') || pathname.startsWith('/category/');
+    pathname.startsWith('/fact/') ||
+    pathname.startsWith('/category/') ||
+    pathname.startsWith('/kart/') ||
+    pathname.startsWith('/kategori/') ||
+    pathname.startsWith('/kelime/');
   const scrollyLang: AppLocale = isBot
     ? explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : cookieLang ?? 'tr')
     : isCanonicalFactOrCategory && explicitUrlLang === null

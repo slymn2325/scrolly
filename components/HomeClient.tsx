@@ -22,6 +22,8 @@ import { GUESS_CORRECT_EVENT } from '@/components/celebrations/events';
 import { clearCelebrationFlags } from '@/components/celebrations/storage';
 import type { ActiveQuizMode } from '@/components/MemoryQuizCard';
 import OfflineManager from '@/components/OfflineManager';
+import FactDetailPage from '@/components/FactDetailPage';
+import StoryShareModal from '@/components/StoryShareModal';
 import PwaInstallPrompt, {
   checkIsStandalone,
   clearPwaDismissed,
@@ -85,7 +87,12 @@ import {
   writeLanguageCookie,
   writeUiLanguageCookie,
 } from '@/lib/locale';
-import { applyAppearance, resolveDocumentDark, type AppearanceMode } from '@/lib/theme';
+import {
+  applyAppearance,
+  applyDocumentThemeSync,
+  resolveDocumentDark,
+  type AppearanceMode,
+} from '@/lib/theme';
 import {
   fetchFactsFromApiWithCache,
   fetchPaginatedFactsFromApi,
@@ -214,11 +221,9 @@ const DiplomaProfileModal = dynamic(() => import('@/components/DiplomaProfileMod
   ssr: false,
   loading: () => <StageLoadingSkeleton />,
 });
-const StoryShareModal = dynamic(() => import('@/components/StoryShareModal'), { ssr: false });
 const ShareResultModal = dynamic(() => import('@/components/ShareResultModal'), { ssr: false });
 const WelcomeExploreModal = dynamic(() => import('@/components/WelcomeExploreModal'), { ssr: false });
 const MiniOnboardingHint = dynamic(() => import('@/components/MiniOnboardingHint'), { ssr: false });
-const FactDetailPage = dynamic(() => import('@/components/FactDetailPage'), { ssr: false });
 const PwaInstallGuideModal = dynamic(() => import('@/components/PwaInstallGuideModal'), { ssr: false });
 const DesktopFeedSideRail = dynamic(() => import('@/components/DesktopFeedSideRail'), { ssr: false });
 const LazyAuthPrompt = dynamic(() => import('@/components/LazyAuthPrompt'), { ssr: false });
@@ -545,7 +550,7 @@ function syncDocumentTheme(
   if (typeof document === 'undefined') return;
   const prefersDark =
     typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  document.documentElement.classList.toggle('dark', resolveDocumentDark(theme, prefersDark));
+  applyDocumentThemeSync(resolveDocumentDark(theme, prefersDark));
   document.documentElement.lang = lang;
   document.documentElement.dir = getUiDirection(lang);
 }
@@ -1711,7 +1716,7 @@ export default function HomeClient({
     });
   }, [uiLang]);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const theme = {
       darkMode: memory.darkMode,
       themeCustomized: memory.themeCustomized,
@@ -2070,14 +2075,12 @@ export default function HomeClient({
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const currentDark = resolveDocumentDark(memoryRef.current, prefersDark);
+    const nextDark = !currentDark;
+    applyDocumentThemeSync(nextDark);
     setMemory((prev) => {
-      const currentDark = resolveDocumentDark(prev, prefersDark);
-      const nextDark = !currentDark;
       const updated = applyAppearance(prev, nextDark ? 'dark' : 'light', nextDark);
       saveUserMemory(updated);
-      if (typeof document !== 'undefined') {
-        document.documentElement.classList.toggle('dark', nextDark);
-      }
       return updated;
     });
   };
@@ -2100,6 +2103,11 @@ export default function HomeClient({
       if (mode !== 'light' && mode !== 'dark' && mode !== 'system') return;
       const prefersDark =
         typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const nextDark = resolveDocumentDark(
+        { ...memoryRef.current, appearance: mode, themeCustomized: true },
+        prefersDark,
+      );
+      applyDocumentThemeSync(nextDark);
       setMemory((prev) => {
         const updated = applyAppearance(prev, mode, prefersDark);
         saveUserMemory(updated);
@@ -3334,134 +3342,170 @@ export default function HomeClient({
                   onButtonPop={() => playPop(soundEnabled)}
                 />
 
-                <div className="relative h-full min-h-0 w-full flex-1">
-                  <TikTokFeed
-                    ref={feedRef}
-                    deckFacts={deckFacts}
-                    allFacts={allFacts}
-                    seenIds={memory.seenIds}
-                    lang={lang}
-                    uiLang={uiLang}
-                    nativeLang={nativeLang}
-                    targetLang={targetLang}
-                    cefrLevel={cefrLevel}
-                    uiStrings={uiStrings}
-                    factTranslations={factTranslations}
-                    translatingFactKeys={translatingFactKeys}
-                    darkMode={memory.darkMode}
-                    soundEnabled={soundEnabled}
-                    activeCategory={activeCategory}
-                    activeSuperGroup={activeSuperGroup}
-                    vocabLevelFilter={vocabLevelFilter}
-                    favoriteIds={mergedSavedFactIds}
-                    streakDays={memory.streakDays}
-                    xp={memory.xp}
-                    cardsSinceLastQuiz={memory.cardsSinceLastQuiz}
-                    totalCardsViewed={Math.max(memory.totalSwipes, getTotalCardsViewed())}
-                    cookieBannerVisible={cookieBannerVisible}
-                    isExploreVisible={showExploreFeed && !showWelcome && !isOnboardingSheetOpen}
-                    isOverlayOpen={
-                      desktopCategoryOpen || langModalOpen || chromeBlocked || isOnboardingSheetOpen
-                    }
-                    suppressUrlSync={suppressInitialFactSync}
-                    initialSlideIndex={exploreSlideIndex}
-                    onSelectCategory={handleSelectCategory}
-                    onChangeSuperGroup={setActiveSuperGroup}
-                    onChangeVocabLevel={setVocabLevelFilter}
-                    onOpenLanguageModal={() => setLangModalOpen((prev) => !prev)}
-                    onChangeLang={handleChangeLang}
-                    onChangeUiLang={handleChangeUiLang}
-                    onChangeLanguagePair={handleChangeLanguagePair}
-            onToggleDarkMode={handleToggleDarkMode}
-            onToggleSound={handleToggleSound}
-            onFlipCard={handleFlipCard}
-            onBeforeSlideNavigate={dismissCardOverlays}
-            onOpenDetail={(fact, resolvedGifUrl) => setActiveDetailCard({ fact, resolvedGifUrl })}
-            onDoubleTapLike={handleDoubleTapLike}
-            onDwellRead={handleDwellRead}
-            onMarkFactSeen={(fact) => {
-              setMemory((prev) => markFactIdSeen(prev, fact.id));
-            }}
-            onOpenDuelFromCard={handleOpenDuelFromCard}
-            onOpenStoryShare={handleOpenStoryShare}
-            onOpenShareVocab={(card) =>
-              handleOpenStoryShare(
-                vocabCardToFactCard(
-                  card,
-                  mergedVocabulary.length > 0 ? mergedVocabulary : getVocabularyFacts()
-                )
-              )
-            }
-            onGuessReward={handleGuessReward}
-            onGuessLocked={handleGuessLocked}
-            lockedFactIds={lockedFactIds}
-            vocabularyCards={mergedVocabulary}
-            clilVocabPool={clilVocabPool}
-            vocabLoading={vocabLoading}
-            onRetryVocab={() => void fetchVocabForPair(nativeLang, targetLang, cefrLevel, true, 0)}
-            onToggleFavorite={handleToggleFavorite}
-            onOpenQuizHub={handleOpenQuizHub}
-            onOpenDailyTriple={handleOpenDailyTriple}
-            onButtonPop={() => playPop(soundEnabled)}
-            onSlideIndexChange={(idx) => {
-              activeSlideIndexRef.current = idx;
-              setExploreSlideIndex(idx);
-              setMaxSwipedCards((prev) => Math.max(prev, idx));
-              persistFeedSession(activeCategoryRef.current, deckFactsRef.current, idx);
-            }}
-            onActiveFactChange={setActiveFact}
-            onActiveSlideChange={setActiveSlide}
-            onEarnXp={(xpAmount) => {
-              setMemory((prev) => addUserXp(prev, xpAmount, 'vocab'));
-            }}
-            onSuccessSound={() => playDing(soundEnabled)}
-            onWrongSound={() => playWrong(soundEnabled)}
-            onSelectRelatedFact={handleSelectRelatedFact}
-            onSeriesCompleted={handleSeriesCompleted}
-          />
-        </div>
+                <div className="perspective-1000 relative h-full min-h-0 w-full flex-1">
+                  {(() => {
+                    const isDetailFlipped = Boolean(activeDetailCard);
+                    const rearDetailFact = activeDetailCard?.fact ?? activeFact;
+                    const rearGifUrl =
+                      activeDetailCard?.resolvedGifUrl ?? rearDetailFact?.gifUrl ?? null;
+                    return (
+                      <div
+                        data-testid="card-3d-flipper"
+                        data-flipped={isDetailFlipped ? 'true' : 'false'}
+                        className="preserve-3d relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                        style={{
+                          transform: isDetailFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                        }}
+                      >
+                        <div
+                          className="backface-hidden absolute inset-0 h-full w-full overflow-hidden bg-cik-bg"
+                          style={{ transform: 'rotateY(0deg) translateZ(1px)' }}
+                          inert={isDetailFlipped ? true : undefined}
+                          aria-hidden={isDetailFlipped || undefined}
+                        >
+                          <TikTokFeed
+                            ref={feedRef}
+                            deckFacts={deckFacts}
+                            allFacts={allFacts}
+                            seenIds={memory.seenIds}
+                            lang={lang}
+                            uiLang={uiLang}
+                            nativeLang={nativeLang}
+                            targetLang={targetLang}
+                            cefrLevel={cefrLevel}
+                            uiStrings={uiStrings}
+                            factTranslations={factTranslations}
+                            translatingFactKeys={translatingFactKeys}
+                            darkMode={isDark}
+                            soundEnabled={soundEnabled}
+                            activeCategory={activeCategory}
+                            activeSuperGroup={activeSuperGroup}
+                            vocabLevelFilter={vocabLevelFilter}
+                            favoriteIds={mergedSavedFactIds}
+                            streakDays={memory.streakDays}
+                            xp={memory.xp}
+                            cardsSinceLastQuiz={memory.cardsSinceLastQuiz}
+                            totalCardsViewed={Math.max(memory.totalSwipes, getTotalCardsViewed())}
+                            cookieBannerVisible={cookieBannerVisible}
+                            isExploreVisible={showExploreFeed && !showWelcome && !isOnboardingSheetOpen}
+                            isOverlayOpen={
+                              desktopCategoryOpen ||
+                              langModalOpen ||
+                              chromeBlocked ||
+                              isOnboardingSheetOpen ||
+                              isDetailFlipped
+                            }
+                            suppressUrlSync={suppressInitialFactSync}
+                            initialSlideIndex={exploreSlideIndex}
+                            onSelectCategory={handleSelectCategory}
+                            onChangeSuperGroup={setActiveSuperGroup}
+                            onChangeVocabLevel={setVocabLevelFilter}
+                            onOpenLanguageModal={() => setLangModalOpen((prev) => !prev)}
+                            onChangeLang={handleChangeLang}
+                            onChangeUiLang={handleChangeUiLang}
+                            onChangeLanguagePair={handleChangeLanguagePair}
+                            onToggleDarkMode={handleToggleDarkMode}
+                            onToggleSound={handleToggleSound}
+                            onFlipCard={handleFlipCard}
+                            onBeforeSlideNavigate={dismissCardOverlays}
+                            onOpenDetail={(fact, resolvedGifUrl) =>
+                              setActiveDetailCard({ fact, resolvedGifUrl })
+                            }
+                            onDoubleTapLike={handleDoubleTapLike}
+                            onDwellRead={handleDwellRead}
+                            onMarkFactSeen={(fact) => {
+                              setMemory((prev) => markFactIdSeen(prev, fact.id));
+                            }}
+                            onOpenDuelFromCard={handleOpenDuelFromCard}
+                            onOpenStoryShare={handleOpenStoryShare}
+                            onOpenShareVocab={(card) =>
+                              handleOpenStoryShare(
+                                vocabCardToFactCard(
+                                  card,
+                                  mergedVocabulary.length > 0 ? mergedVocabulary : getVocabularyFacts()
+                                )
+                              )
+                            }
+                            onGuessReward={handleGuessReward}
+                            onGuessLocked={handleGuessLocked}
+                            lockedFactIds={lockedFactIds}
+                            vocabularyCards={mergedVocabulary}
+                            clilVocabPool={clilVocabPool}
+                            vocabLoading={vocabLoading}
+                            onRetryVocab={() =>
+                              void fetchVocabForPair(nativeLang, targetLang, cefrLevel, true, 0)
+                            }
+                            onToggleFavorite={handleToggleFavorite}
+                            onOpenQuizHub={handleOpenQuizHub}
+                            onOpenDailyTriple={handleOpenDailyTriple}
+                            onButtonPop={() => playPop(soundEnabled)}
+                            onSlideIndexChange={(idx) => {
+                              activeSlideIndexRef.current = idx;
+                              setExploreSlideIndex(idx);
+                              setMaxSwipedCards((prev) => Math.max(prev, idx));
+                              persistFeedSession(activeCategoryRef.current, deckFactsRef.current, idx);
+                            }}
+                            onActiveFactChange={setActiveFact}
+                            onActiveSlideChange={setActiveSlide}
+                            onEarnXp={(xpAmount) => {
+                              setMemory((prev) => addUserXp(prev, xpAmount, 'vocab'));
+                            }}
+                            onSuccessSound={() => playDing(soundEnabled)}
+                            onWrongSound={() => playWrong(soundEnabled)}
+                            onSelectRelatedFact={handleSelectRelatedFact}
+                            onSeriesCompleted={handleSeriesCompleted}
+                          />
+                        </div>
 
-        {activeDetailCard && (
-          <div
-            data-testid="detail-modal-backdrop"
-            className="absolute inset-0 z-50 flex h-full w-full flex-col bg-cik-bg outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none"
-          >
-            <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-cik-bg text-cik-text outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none">
-              <FactDetailPage
-                key={`fact-detail-${activeDetailCard.fact.id}`}
-                fact={activeDetailCard.fact}
-                lang={lang}
-                uiLang={uiLang}
-                uiStrings={uiStrings}
-                translatedContent={
-                  uiLang !== 'tr' && uiLang !== 'en'
-                    ? factTranslations[`${activeDetailCard.fact.id}::${uiLang}`] ?? null
-                    : null
-                }
-                isTranslating={Boolean(translatingFactKeys[`${activeDetailCard.fact.id}::${uiLang}`])}
-                darkMode={isDark}
-                resolvedGifUrl={activeDetailCard.resolvedGifUrl}
-                onClose={() => setActiveDetailCard(null)}
-                onNextCard={() => {
-                  setActiveDetailCard(null);
-                  requestAnimationFrame(() => {
-                    feedRef.current?.scrollToNext();
-                  });
-                }}
-                onOpenDuel={(fact) => {
-                  setActiveDetailCard(null);
-                  handleOpenDuelFromCard(fact);
-                }}
-                onButtonPop={() => playPop(soundEnabled)}
-                onEarnXp={(xpAmount) => {
-                  setMemory((prev) => addUserXp(prev, xpAmount, 'detail'));
-                }}
-                onSuccessSound={() => playDing(soundEnabled)}
-                onWrongSound={() => playWrong(soundEnabled)}
-              />
-            </div>
-          </div>
-        )}
+                        <div
+                          data-testid={isDetailFlipped ? 'detail-modal-backdrop' : 'detail-back-stage'}
+                          className="backface-hidden absolute inset-0 flex h-full w-full flex-col overflow-hidden bg-cik-bg text-cik-text outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none"
+                          style={{ transform: 'rotateY(180deg) translateZ(1px)' }}
+                          inert={!isDetailFlipped ? true : undefined}
+                          aria-hidden={!isDetailFlipped || undefined}
+                        >
+                          {rearDetailFact ? (
+                            <FactDetailPage
+                              key={`fact-detail-${rearDetailFact.id}`}
+                              fact={rearDetailFact}
+                              isOpen={isDetailFlipped}
+                              lang={lang}
+                              uiLang={uiLang}
+                              uiStrings={uiStrings}
+                              translatedContent={
+                                uiLang !== 'tr' && uiLang !== 'en'
+                                  ? factTranslations[`${rearDetailFact.id}::${uiLang}`] ?? null
+                                  : null
+                              }
+                              isTranslating={Boolean(
+                                translatingFactKeys[`${rearDetailFact.id}::${uiLang}`]
+                              )}
+                              darkMode={isDark}
+                              resolvedGifUrl={rearGifUrl}
+                              onClose={() => setActiveDetailCard(null)}
+                              onNextCard={() => {
+                                setActiveDetailCard(null);
+                                requestAnimationFrame(() => {
+                                  feedRef.current?.scrollToNext();
+                                });
+                              }}
+                              onOpenDuel={(fact) => {
+                                setActiveDetailCard(null);
+                                handleOpenDuelFromCard(fact);
+                              }}
+                              onButtonPop={() => playPop(soundEnabled)}
+                              onEarnXp={(xpAmount) => {
+                                setMemory((prev) => addUserXp(prev, xpAmount, 'detail'));
+                              }}
+                              onSuccessSound={() => playDing(soundEnabled)}
+                              onWrongSound={() => playWrong(soundEnabled)}
+                            />
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
 
                 {showExploreFeed && usingLocalFallback && (
                   <div
@@ -3872,24 +3916,22 @@ export default function HomeClient({
         />
       ) : null}
 
-      {storyShareFact && (
-        <StoryShareModal
-          open
-          fact={storyShareFact}
-          lang={lang}
-          uiLang={uiLang}
-          uiStrings={uiStrings}
-          translatedContent={
-            uiLang !== 'tr' && uiLang !== 'en'
-              ? factTranslations[`${storyShareFact.id}::${uiLang}`] ??
-                storyShareFact.translations?.[uiLang] ??
-                null
-              : null
-          }
-          onClose={() => setStoryShareFact(null)}
-          onButtonPop={() => playPop(soundEnabled)}
-        />
-      )}
+      <StoryShareModal
+        open={Boolean(storyShareFact)}
+        fact={storyShareFact}
+        lang={lang}
+        uiLang={uiLang}
+        uiStrings={uiStrings}
+        translatedContent={
+          storyShareFact && uiLang !== 'tr' && uiLang !== 'en'
+            ? factTranslations[`${storyShareFact.id}::${uiLang}`] ??
+              storyShareFact.translations?.[uiLang] ??
+              null
+            : null
+        }
+        onClose={() => setStoryShareFact(null)}
+        onButtonPop={() => playPop(soundEnabled)}
+      />
 
       <LanguagePickerModal
         open={langModalOpen}

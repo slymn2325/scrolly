@@ -104,7 +104,7 @@ export default function ExploreTopHeader({
     <header
       data-testid="explore-top-header"
       dir={uiDir}
-      className="relative z-40 hidden h-14 w-full shrink-0 items-center justify-between gap-4 border-b border-cik-line bg-cik-surface/95 px-6 backdrop-blur-md lg:flex"
+      className="relative z-40 hidden h-14 w-full shrink-0 items-center justify-between gap-4 border-b border-cik-line bg-cik-surface px-6 lg:flex"
     >
       {/* Left: Single Category Picker */}
       <div ref={menuRef} className="relative z-50 shrink-0">
@@ -118,7 +118,7 @@ export default function ExploreTopHeader({
             onButtonPop();
             setDrawerOpen((prev) => !prev);
           }}
-          className="inline-flex h-9 items-center gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-3 text-xs font-semibold text-cik-text transition-colors hover:border-cik-cta/50"
+          className="inline-flex h-9 items-center gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-3 text-xs font-semibold text-cik-text hover:border-cik-cta/50"
         >
           <CategoryIcon id={activeCategory} size={15} />
           <span className="max-w-[180px] truncate">{categoryLabel}</span>

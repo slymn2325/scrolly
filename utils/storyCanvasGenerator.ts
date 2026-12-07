@@ -568,8 +568,8 @@ export async function generateStoryCardImage(
       .toLowerCase()
       .replace(/[^a-z0-9-_]+/g, '-')
       .replace(/^-+|-+$/g, '') || fact.id;
-  const dataUrl = canvas.toDataURL('image/png');
   const blob = await canvasToBlob(canvas);
+  const dataUrl = URL.createObjectURL(blob);
   const file = new File([blob], `scrolly-story-${safeSlug}.png`, { type: 'image/png' });
 
   return { blob, file, dataUrl };

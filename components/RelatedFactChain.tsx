@@ -212,7 +212,7 @@ export default function RelatedFactChain({
     <div
       dir={dir}
       data-testid="related-fact-chain"
-      className={`rounded-cik-md border border-cik-line bg-cik-surface-2/95 p-2.5 text-cik-text shadow-e1 ${className}`.trim()}
+      className={`rounded-cik-md border border-cik-line bg-cik-surface-2 p-2 text-cik-text shadow-e1 ${className}`.trim()}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
@@ -223,7 +223,7 @@ export default function RelatedFactChain({
           }}
           aria-expanded={expanded}
           data-testid="related-chain-toggle"
-          className="cik-caption-1 inline-flex min-h-8 items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-cik-cta transition hover:brightness-95"
+          className="cik-caption-1 inline-flex min-h-7 items-center gap-1.5 rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta transition hover:brightness-95"
         >
           <span>{copy.relatedStrip(relatedCards.length)}</span>
           {expanded ? (

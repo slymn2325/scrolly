@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   BookOpen,
   Bookmark,
@@ -25,7 +26,9 @@ import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } f
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import type { FactCard, LocalizedContent } from '@/types/fact';
 import type { VocabPartOfSpeech } from '@/types/vocabulary';
+import { buildFactHref, getFactPrimarySlug } from '@/utils/factsData';
 import { formatPhoneticForDisplay, safeExternalHref } from '@/utils/phoneticDisplay';
+import { getTurkishFactHref, getTurkishWordHref } from '@/utils/turkishSeo';
 
 const PART_OF_SPEECH_LABELS: Record<VocabPartOfSpeech, { tr: string; en: string }> = {
   isim: { tr: 'İsim', en: 'Noun' },
@@ -321,19 +324,21 @@ export default function DesktopFeedSideRail({
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>
                           {`${chrome.answerPrefix}: `}
-                          {localized.guessChallenge.type === 'slider' &&
-                          typeof localized.guessChallenge.correctValue === 'number'
-                            ? formatValueWithUnit(
-                                localized.guessChallenge.correctValue,
-                                localized.guessChallenge.unit,
-                                activeUiLang
-                              )
-                            : Array.isArray(localized.guessChallenge.options) &&
-                                typeof localized.guessChallenge.correctOptionIndex === 'number'
-                              ? localized.guessChallenge.options[
-                                  localized.guessChallenge.correctOptionIndex
-                                ] ?? '—'
-                              : '—'}
+                          <span className="whitespace-nowrap">
+                            {localized.guessChallenge.type === 'slider' &&
+                            typeof localized.guessChallenge.correctValue === 'number'
+                              ? formatValueWithUnit(
+                                  localized.guessChallenge.correctValue,
+                                  localized.guessChallenge.unit,
+                                  activeUiLang
+                                )
+                              : Array.isArray(localized.guessChallenge.options) &&
+                                  typeof localized.guessChallenge.correctOptionIndex === 'number'
+                                ? localized.guessChallenge.options[
+                                    localized.guessChallenge.correctOptionIndex
+                                  ] ?? '—'
+                                : '—'}
+                          </span>
                         </span>
                       </div>
                     ) : null}
@@ -384,6 +389,21 @@ export default function DesktopFeedSideRail({
                 <p className="cik-footnote mt-1 text-cik-text">{sourceName}</p>
               )}
               {activeFact ? (
+                <Link
+                  href={
+                    activeUiLang === 'en'
+                      ? buildFactHref(getFactPrimarySlug(activeFact), 'en')
+                      : getTurkishFactHref(activeFact)
+                  }
+                  data-testid="desktop-rail-permanent-link"
+                  className="cik-footnote mt-2 inline-flex items-center gap-1 font-extrabold text-cik-cta hover:underline"
+                >
+                  <span>
+                    {activeUiLang === 'en' ? 'Open permanent card →' : 'Kalıcı kart sayfasını aç →'}
+                  </span>
+                </Link>
+              ) : null}
+              {activeFact ? (
                 <MediaAttributionBadge
                   className="mt-2"
                   lang={activeUiLang}
@@ -398,6 +418,24 @@ export default function DesktopFeedSideRail({
               ) : null}
             </div>
           )}
+
+          {isVocab && activeSlide?.type === 'vocabulary' ? (
+            <div className="rounded-cik-md bg-cik-surface-2 px-3 py-3">
+              <p className="cik-caption-2 text-cik-text-2">
+                {activeUiLang === 'en' ? 'Permanent Page' : 'Kalıcı Kelime Sayfası'}
+              </p>
+              <Link
+                href={getTurkishWordHref(activeSlide.card)}
+                data-testid="desktop-rail-word-link"
+                className="cik-footnote mt-1 inline-flex items-center gap-1 font-extrabold text-cik-cta hover:underline"
+              >
+                <span>
+                  {activeSlide.card.word} —{' '}
+                  {activeUiLang === 'en' ? 'Open word guide →' : 'Kelime sayfasını aç →'}
+                </span>
+              </Link>
+            </div>
+          ) : null}
 
           <div className="rounded-cik-md bg-cik-surface-2 px-3 py-3">
             <button

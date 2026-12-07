@@ -255,10 +255,10 @@ function catmullRomSpline(points: Array<{ x: number; y: number }>): string {
 }
 
 const SVG_W = 320;
-const SVG_H = 104;
+const SVG_H = 60;
 const PAD_X = 14;
-const PAD_TOP = 16;
-const BASELINE_Y = 82;
+const PAD_TOP = 8;
+const BASELINE_Y = 44;
 
 export default function GuessBellCurve({
   slug,
@@ -387,7 +387,7 @@ export default function GuessBellCurve({
       initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduced ? 0.15 : 0.28 }}
-      className={`mt-2.5 rounded-xl border border-cik-line bg-cik-bg-elevated/95 p-3 text-cik-text shadow-sm ${className}`.trim()}
+      className={`mt-1 rounded-xl border border-cik-line bg-cik-bg-elevated p-1.5 text-cik-text shadow-sm ${className}`.trim()}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="cik-caption-1 text-cik-text-2">{copy.communityTitle}</span>
@@ -402,13 +402,13 @@ export default function GuessBellCurve({
       {percentile !== null && (
         <p
           data-testid="guess-bell-percentile"
-          className="cik-footnote mt-1.5 inline-flex items-center rounded-pill bg-cik-butter px-2.5 py-1 text-cik-butter-text"
+          className="cik-footnote mt-0.5 inline-flex items-center rounded-pill bg-cik-butter px-2 py-0.5 text-cik-butter-text"
         >
           {copy.percentile(percentile)}
         </p>
       )}
 
-      <div className="mt-2 w-full">
+      <div className="mt-0.5 w-full">
         <svg
           viewBox={`0 0 ${SVG_W} ${SVG_H}`}
           className="block h-auto w-full overflow-visible"
@@ -526,31 +526,31 @@ export default function GuessBellCurve({
       </div>
 
       {/* Compact legend */}
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-cik-line pt-2">
+      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-t border-cik-line pt-1">
         {formattedUser && (
-          <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1.5 text-cik-text">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-cik-cta" aria-hidden="true" />
+          <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 text-cik-text">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-cik-cta" aria-hidden="true" />
             <span>
-              {copy.yourGuess}: <strong>{formattedUser}</strong>
+              {copy.yourGuess}: <strong className="whitespace-nowrap">{formattedUser}</strong>
             </span>
           </span>
         )}
-        <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1.5 text-cik-text-2">
+        <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 text-cik-text-2">
           <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full border border-cik-text-2 bg-cik-bg-elevated"
+            className="h-2 w-2 shrink-0 rounded-full border border-cik-text-2 bg-cik-bg-elevated"
             aria-hidden="true"
           />
           <span>
-            {copy.medianLabel}: <strong>{formattedMedian}</strong>
+            {copy.medianLabel}: <strong className="whitespace-nowrap">{formattedMedian}</strong>
           </span>
         </span>
-        <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1.5 text-cik-mint-text">
+        <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 text-cik-mint-text">
           <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full border border-cik-mint-text bg-cik-mint"
+            className="h-2 w-2 shrink-0 rounded-full border border-cik-mint-text bg-cik-mint"
             aria-hidden="true"
           />
           <span>
-            {copy.actualLabel}: <strong>{formattedActual}</strong>
+            {copy.actualLabel}: <strong className="whitespace-nowrap">{formattedActual}</strong>
           </span>
         </span>
       </div>

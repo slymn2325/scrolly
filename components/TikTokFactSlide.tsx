@@ -827,7 +827,7 @@ export default function TikTokFactSlide({
       onTouchStart={() => setIsDragging(true)}
       onTouchEnd={() => setIsDragging(false)}
       style={{
-        contain: 'layout style paint',
+        contain: 'layout style',
         willChange: isFlipping || isDragging ? 'transform' : 'auto',
       }}
       className="relative flex h-full min-h-full w-full shrink-0 flex-col overflow-hidden select-none bg-cik-bg text-cik-text"
@@ -884,9 +884,15 @@ export default function TikTokFactSlide({
                 void trackEvent(factSlug, fact.category, 'expand', { surface: 'bottom_sheet' });
               }
             }}
-            className={`pointer-events-auto flex min-h-0 flex-col gap-2 rounded-t-3xl border-t border-cik-line bg-cik-bg/95 pl-4 pr-14 pt-0 shadow-[0_-12px_36px_rgba(0,0,0,0.16)] backdrop-blur-xl transition-all duration-300 ease-out lg:pr-4 ${
+            className={`pointer-events-auto flex min-h-0 flex-col rounded-t-3xl border-t border-cik-line bg-cik-bg pl-4 pr-14 pt-0 shadow-[0_-12px_36px_rgba(0,0,0,0.16)] transition-[max-height,padding] duration-300 ease-out lg:pr-4 ${
+              isExpanded && isSpoilerRevealed ? 'gap-1' : 'gap-2'
+            } ${
               isExpanded
-                ? 'h-auto max-h-[calc(100%-3.75rem)] md:max-h-[84%] overflow-y-auto overscroll-y-contain pb-[calc(6.25rem+env(safe-area-inset-bottom))] md:pb-7 scrollbar-thin'
+                ? `h-auto max-h-[calc(100%-2.5rem)] md:max-h-[90%] overflow-y-auto overscroll-y-contain scrollbar-thin ${
+                    isSpoilerRevealed
+                      ? 'pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-2.5'
+                      : 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-3.5'
+                  }`
                 : `cursor-pointer overflow-hidden ${
                     cookieBannerVisible
                       ? 'pb-[calc(5rem+env(safe-area-inset-bottom)+68px)] md:pb-4'
@@ -894,10 +900,16 @@ export default function TikTokFactSlide({
                   }`
             }`}
           >
-            <div className="sticky top-0 z-10 -mx-1 shrink-0 bg-cik-bg/95 px-1 pb-1.5 pt-2.5 backdrop-blur-md lg:pt-3">
+            <div
+              className={`sticky top-0 z-10 -mx-1 shrink-0 bg-cik-bg px-1 ${
+                isExpanded && isSpoilerRevealed ? 'pb-0.5 pt-1.5' : 'pb-1.5 pt-2.5 lg:pt-3'
+              }`}
+            >
               <div
                 aria-hidden="true"
-                className="mx-auto mb-1.5 h-1 w-9 shrink-0 rounded-full bg-cik-line"
+                className={`mx-auto h-1 w-9 shrink-0 rounded-full bg-cik-line ${
+                  isExpanded && isSpoilerRevealed ? 'mb-1' : 'mb-1.5'
+                }`}
               />
 
               <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -1010,7 +1022,7 @@ export default function TikTokFactSlide({
             )}
 
             {isExpanded ? (
-              <div className="flex flex-col gap-2.5 pt-0.5">
+              <div className={`flex flex-col ${isSpoilerRevealed ? 'gap-1 pt-0' : 'gap-2.5 pt-0.5'}`}>
                 <div
                   data-testid="fact-details-drawer"
                   onClick={(e) => {
@@ -1053,14 +1065,16 @@ export default function TikTokFactSlide({
                   </p>
                   <span
                     data-testid="fact-collapse-hint"
-                    className="cik-caption-2 mt-1.5 inline-flex items-center gap-1 font-bold text-cik-cta"
+                    className={`cik-caption-2 inline-flex items-center gap-1 font-bold text-cik-cta ${
+                      isSpoilerRevealed ? 'mt-0.5' : 'mt-1.5'
+                    }`}
                   >
                     {chrome.collapse}
                   </span>
                 </div>
 
                 {localized.guessChallenge && (
-                  <div className="pt-0.5">
+                  <div className={isSpoilerRevealed ? 'pt-0' : 'pt-0.5'}>
                     <GuessWidget
                       factId={fact.id}
                       challenge={localized.guessChallenge}
@@ -1115,7 +1129,7 @@ export default function TikTokFactSlide({
                       seenIds={seenIds}
                       onSelectFact={onSelectRelatedFact}
                       onSeriesCompleted={onSeriesCompleted}
-                      className="mt-1"
+                      className={isSpoilerRevealed ? 'mt-0' : 'mt-1'}
                     />
                   </div>
                 ) : null}
@@ -1222,7 +1236,7 @@ export default function TikTokFactSlide({
         createPortal(
           <div
             data-testid="source-modal-backdrop"
-            className="cik-scrim fixed inset-0 z-[60] flex items-end justify-center px-4 pt-4 pb-24 sm:items-center sm:p-4"
+            className="cik-scrim pointer-events-auto fixed inset-0 z-[100] flex items-end justify-center px-4 pt-4 pb-24 sm:items-center sm:p-4"
             onClick={(e) => {
               e.stopPropagation();
               setCardOverlay(null);
@@ -1233,15 +1247,20 @@ export default function TikTokFactSlide({
               aria-modal="true"
               aria-label={chrome.sourceLabel}
               data-testid="source-modal"
-              className="relative w-full max-w-[420px] rounded-sheet border border-cik-line bg-cik-bg-elevated/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-cik-text shadow-e3 backdrop-blur-xl"
+              className="pointer-events-auto relative z-10 w-full max-w-[420px] rounded-sheet border border-cik-line bg-cik-bg-elevated/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-cik-text shadow-e3 backdrop-blur-xl"
               onClick={(e) => e.stopPropagation()}
             >
               <button
                 type="button"
                 aria-label={chrome.closeLabel}
                 data-testid="source-modal-close"
-                onClick={() => setCardOverlay(null)}
-                className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-pill bg-cik-surface text-cik-text shadow-e1"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setCardOverlay(null);
+                }}
+                className="pointer-events-auto absolute right-3 top-3 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill bg-cik-surface text-cik-text shadow-e1"
               >
                 <X className="h-4 w-4" />
               </button>

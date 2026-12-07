@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
 import { Check, Copy, Download, Film, Loader2, MessageCircle, Share2, X } from 'lucide-react';
@@ -17,17 +17,14 @@ import { sheetDismiss, sheetTransition } from '@/lib/motion';
 import type { FactCard, LocalizedContent } from '@/types/fact';
 import { motionVideoUrl, staticPosterUrl } from '@/utils/cardMediaUrl';
 import { getFactPrimarySlug, getFactUrl } from '@/utils/factsData';
+import { getTurkishFactHref, getTurkishWordHref } from '@/utils/turkishSeo';
 import { resolveFallbackVisualQuery } from '@/utils/topicMotif';
 import {
   buildOgImagePath,
   canonicalFactShareUrl,
   shareOrDownloadOgStoryImage,
 } from '@/utils/viralShare';
-import {
-  fetchProxiedMediaFile,
-  type GeneratedCanvasAsset,
-  generateStoryCardImage,
-} from '@/utils/storyCanvasGenerator';
+import type { GeneratedCanvasAsset } from '@/utils/storyCanvasGenerator';
 import { useEscapeClose } from '@/utils/useEscapeClose';
 
 const FOCUSABLE =
@@ -214,17 +211,6 @@ export default function StoryShareModal({
     };
   }, [open]);
 
-  useLayoutEffect(() => {
-    if (!open) return;
-    const backdrop = document.querySelector<HTMLElement>('[data-testid="story-share-backdrop"]');
-    if (!backdrop) return;
-    const previous = backdrop.style.visibility;
-    backdrop.style.visibility = 'hidden';
-    return () => {
-      backdrop.style.visibility = previous;
-    };
-  }, [open]);
-
   useEffect(() => {
     if (!open || !mounted) return;
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -260,10 +246,12 @@ export default function StoryShareModal({
   useEffect(() => {
     if (!open || !mounted) return;
     const layer = layerRef.current;
+    if (!layer) return;
     const changed: HTMLElement[] = [];
     Array.from(document.body.children).forEach((node) => {
       if (!(node instanceof HTMLElement)) return;
-      if (layer && node === layer) return;
+      if (node === layer || node.contains(layer)) return;
+      if (node.dataset.cikLayer === 'auth-modal') return;
       if (node.hasAttribute('inert')) return;
       node.setAttribute('inert', '');
       changed.push(node);
@@ -275,7 +263,11 @@ export default function StoryShareModal({
 
   useEffect(() => {
     if (!open || !localizedFact) {
-      setAsset(null);
+      setAsset((prev) => {
+        if (prev?.dataUrl?.startsWith('blob:')) URL.revokeObjectURL(prev.dataUrl);
+        return null;
+      });
+      setGenerating(false);
       setShowQuickShareMenu(false);
       setGifStatusMsg(null);
       setOgStoryStatusMsg(null);
@@ -283,26 +275,42 @@ export default function StoryShareModal({
     }
 
     let cancelled = false;
+    let producedUrl: string | null = null;
     setGenerating(true);
     setShowQuickShareMenu(false);
     setGifStatusMsg(null);
     setOgStoryStatusMsg(null);
 
-    generateStoryCardImage(localizedFact, baseLang)
-      .then((res) => {
-        if (!cancelled) {
-          setAsset(res);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setAsset(null);
-      })
-      .finally(() => {
-        if (!cancelled) setGenerating(false);
-      });
+    const frameId = window.requestAnimationFrame(() => {
+      void import('@/utils/storyCanvasGenerator')
+        .then(({ generateStoryCardImage }) => generateStoryCardImage(localizedFact, baseLang))
+        .then((res) => {
+          if (cancelled) {
+            if (res.dataUrl.startsWith('blob:')) URL.revokeObjectURL(res.dataUrl);
+            return;
+          }
+          producedUrl = res.dataUrl;
+          setAsset((prev) => {
+            if (prev?.dataUrl && prev.dataUrl !== res.dataUrl && prev.dataUrl.startsWith('blob:')) {
+              URL.revokeObjectURL(prev.dataUrl);
+            }
+            return res;
+          });
+        })
+        .catch(() => {
+          if (!cancelled) setAsset(null);
+        })
+        .finally(() => {
+          if (!cancelled) setGenerating(false);
+        });
+    });
 
     return () => {
       cancelled = true;
+      window.cancelAnimationFrame(frameId);
+      if (producedUrl?.startsWith('blob:')) {
+        URL.revokeObjectURL(producedUrl);
+      }
     };
   }, [open, localizedFact, baseLang]);
 
@@ -326,8 +334,12 @@ export default function StoryShareModal({
       typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live';
     const isVocabFact = targetFact.sketchType === 'vocabulary';
     const shareUrl = isVocabFact
-      ? `${origin}${baseLang === 'en' ? '/en' : ''}/?category=vocabulary&vocab=${encodeURIComponent(targetFact.id)}`
-      : `${origin}${getFactUrl(targetFact, baseLang)}`;
+      ? baseLang === 'tr' && resolvedLocalized.title
+        ? `${origin}${getTurkishWordHref(resolvedLocalized.title)}`
+        : `${origin}${baseLang === 'en' ? '/en' : ''}/?category=vocabulary&vocab=${encodeURIComponent(targetFact.id)}`
+      : baseLang === 'tr'
+        ? `${origin}${getTurkishFactHref(targetFact)}`
+        : `${origin}${getFactUrl(targetFact, baseLang)}`;
     const shareText = `${resolvedLocalized.title} · ${t.brandName}`;
     return { localized: resolvedLocalized, shareUrl, shareText };
   };
@@ -423,6 +435,7 @@ export default function StoryShareModal({
     const slug = getFactPrimarySlug(fact);
 
     try {
+      const { fetchProxiedMediaFile } = await import('@/utils/storyCanvasGenerator');
       const media = await fetchProxiedMediaFile(fact.gifUrl, slug);
       try {
         if (
@@ -528,13 +541,16 @@ export default function StoryShareModal({
       <div
         ref={layerRef}
         data-cik-layer="sheet"
-        className="fixed inset-0 z-50 flex items-end justify-center"
+        className="pointer-events-auto fixed inset-0 z-[100] flex items-end justify-center"
         role="presentation"
       >
         <motion.div
-          className="cik-scrim absolute inset-0"
+          className="cik-scrim absolute inset-0 z-0"
           aria-hidden="true"
-          onClick={onClose}
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose();
+          }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: sheetTransition(reduced, 'close') }}
@@ -547,6 +563,7 @@ export default function StoryShareModal({
           aria-labelledby={titleId}
           tabIndex={-1}
           data-testid="story-share-modal"
+          onClick={(e) => e.stopPropagation()}
           drag={reduced ? false : 'y'}
           dragControls={dragControls}
           dragListener={false}
@@ -567,7 +584,7 @@ export default function StoryShareModal({
               : { y: '100%', transition: sheetTransition(false, 'close') }
           }
           transition={sheetTransition(reduced, 'open')}
-          className="cik-sheet relative flex max-h-[calc(100dvh-64px)] w-full max-w-lg flex-col bg-cik-surface text-cik-text"
+          className="cik-sheet pointer-events-auto relative z-10 flex max-h-[calc(100dvh-64px)] w-full max-w-lg flex-col bg-cik-surface text-cik-text"
         >
           <div
             className="flex h-11 w-full items-center justify-center"
@@ -586,7 +603,17 @@ export default function StoryShareModal({
             <span className="cik-footnote inline-flex h-8 shrink-0 items-center rounded-pill bg-cik-pink px-3 text-cik-text">
               9:16
             </span>
-            <IconButton label={t.sheetClose} data-testid="story-close-btn" onClick={onClose} className="shrink-0">
+            <IconButton
+              label={t.sheetClose}
+              data-testid="story-close-btn"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onClose();
+              }}
+              className="relative z-20 shrink-0 cursor-pointer pointer-events-auto"
+            >
               <X size={20} strokeWidth={2} aria-hidden="true" />
             </IconButton>
           </div>
