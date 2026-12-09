@@ -20,6 +20,8 @@ next-env.d.ts
 .env.test.local
 .env.production.local
 !.env.example
+.env.sentry-build-plugin
+.sentryclirc
 
 # Testing, coverage & local verification artifacts
 /coverage
