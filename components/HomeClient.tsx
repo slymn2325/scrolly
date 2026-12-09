@@ -232,6 +232,7 @@ const WELCOME_DISMISS_KEY = 'scrolly_welcome_dismissed_v1';
 const NICKNAME_ASKED_KEY = 'scrolly_nickname_asked_v1';
 const VALUE_PROP_DISMISSED_KEY = 'scrolly_value_prop_dismissed_v1';
 const MINI_ONBOARDING_DISMISSED_KEY = 'scrolly_mini_onboarding_dismissed_v1';
+const TOPIC_CUE_DISMISSED_KEY = 'scrolly_topic_cue_dismissed_v1';
 const DIAGRAM_INTERACTED_STORAGE_KEY = 'scrolly_diagram_interacted';
 const AUTH_NUDGE_DISMISS_KEY = 'scrolly_auth_nudge_dismissed_until';
 const AUTH_NUDGE_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
@@ -273,6 +274,18 @@ function persistMiniOnboardingDismissed(): void {
 
 function clearMiniOnboardingDismissed(): void {
   removeStorageFlag(MINI_ONBOARDING_DISMISSED_KEY);
+}
+
+function readTopicCueDismissed(): boolean {
+  return readStorageFlag(TOPIC_CUE_DISMISSED_KEY);
+}
+
+function persistTopicCueDismissed(): void {
+  writeStorageFlag(TOPIC_CUE_DISMISSED_KEY);
+}
+
+function clearTopicCueDismissed(): void {
+  removeStorageFlag(TOPIC_CUE_DISMISSED_KEY);
 }
 
 function readValuePropDismissed(): boolean {
@@ -730,6 +743,12 @@ export default function HomeClient({
   const [authNudgeOpen, setAuthNudgeOpen] = useState(false);
   const [authTrigger, setAuthTrigger] = useState<AuthTriggerSource | string>('manual');
   const [miniOnboardingDismissed, setMiniOnboardingDismissed] = useState(true);
+  const [firstVisitCueEligible, setFirstVisitCueEligible] = useState(false);
+  const [topicCueDismissed, setTopicCueDismissed] = useState(true);
+  const [hasOpenedCategoryPicker, setHasOpenedCategoryPicker] = useState(false);
+  const topicCueShownAtSlideRef = useRef<number | null>(null);
+  const firstInteractionTrackedRef = useRef(false);
+  const firstVisitCueActiveRef = useRef(false);
   const [clientHydrated, setClientHydrated] = useState(false);
   const guestSaveNudgeShownRef = useRef(false);
 
@@ -821,7 +840,10 @@ export default function HomeClient({
     const seededSaved = seedSavedFactsIfUnset(loaded.favoriteIds);
     setSavedIds(seededSaved.length > 0 ? seededSaved : loadSavedFactIds());
     setSavedVocabWords(loadSavedVocabNotebook().map((entry) => entry.word.toLowerCase()));
-    setMiniOnboardingDismissed(readMiniOnboardingDismissed());
+    const dismissedMini = readMiniOnboardingDismissed();
+    setMiniOnboardingDismissed(dismissedMini);
+    setFirstVisitCueEligible(!dismissedMini && isFirstVisitProfile(loaded.xp));
+    setTopicCueDismissed(readTopicCueDismissed());
     setValuePropDismissed(readValuePropDismissed());
     hasHydratedRef.current = true;
     const storedPrefs = readStoredLanguagePreferences(resolvedInitialUiLang);
@@ -2162,6 +2184,11 @@ export default function HomeClient({
     activeSlideIndexRef.current = 0;
     setExploreSlideIndex(0);
     setActiveCategory(cat);
+    if (cat !== 'all') {
+      setHasOpenedCategoryPicker(true);
+      persistTopicCueDismissed();
+      setTopicCueDismissed(true);
+    }
     setActiveTab((prev) => (prev === 'language' ? 'explore' : prev));
 
     if (typeof window !== 'undefined') {
@@ -2265,9 +2292,55 @@ export default function HomeClient({
     [soundEnabled]
   );
 
-  const handleGuessLocked = useCallback((factId: string) => {
-    setLockedFactIds((prev) => (prev[factId] ? prev : { ...prev, [factId]: true }));
+  const dismissFirstVisitCue = useCallback(
+    (reason: 'manual' | 'swipe' | 'expand' | 'guess' = 'manual', fact?: FactCardType | null) => {
+      const targetFact = fact ?? activeFact ?? deckFactsRef.current[0];
+      const slug = targetFact?.slug || targetFact?.id || 'onboarding';
+      const category = targetFact?.category || activeCategoryRef.current || 'general';
+      persistMiniOnboardingDismissed();
+      setMiniOnboardingDismissed(true);
+      void trackEvent(slug, category, 'onboarding_cue_dismissed', { reason });
+    },
+    [activeFact]
+  );
+
+  const handleFirstVisitCueShown = useCallback(() => {
+    const targetFact = activeFact ?? deckFactsRef.current[0];
+    const slug = targetFact?.slug || targetFact?.id || 'onboarding';
+    const category = targetFact?.category || activeCategoryRef.current || 'general';
+    void trackEvent(slug, category, 'onboarding_cue_shown', { surface: 'first_card_pill' });
+  }, [activeFact]);
+
+  const recordFirstOnboardingInteraction = useCallback(
+    (action: 'swipe' | 'expand' | 'guess', fact?: FactCardType | null) => {
+      if (firstVisitCueEligible && !firstInteractionTrackedRef.current) {
+        firstInteractionTrackedRef.current = true;
+        const targetFact = fact ?? activeFact ?? deckFactsRef.current[0];
+        const slug = targetFact?.slug || targetFact?.id || 'onboarding';
+        const category = targetFact?.category || activeCategoryRef.current || 'general';
+        void trackEvent(slug, category, 'onboarding_first_interaction', { action });
+      }
+      if (firstVisitCueActiveRef.current) {
+        dismissFirstVisitCue(action, fact);
+      }
+    },
+    [activeFact, dismissFirstVisitCue, firstVisitCueEligible]
+  );
+
+  const handleCategoryPickerOpened = useCallback(() => {
+    setHasOpenedCategoryPicker(true);
+    persistTopicCueDismissed();
+    setTopicCueDismissed(true);
   }, []);
+
+  const handleGuessLocked = useCallback(
+    (factId: string) => {
+      setLockedFactIds((prev) => (prev[factId] ? prev : { ...prev, [factId]: true }));
+      const matched = deckFactsRef.current.find((f) => f.id === factId) ?? activeFact;
+      recordFirstOnboardingInteraction('guess', matched);
+    },
+    [activeFact, recordFirstOnboardingInteraction]
+  );
 
   const handleGuessReward = useCallback(
     (xpAmount: number, accurate: boolean, category?: CategoryId, accuracyPct?: number) => {
@@ -2793,6 +2866,7 @@ export default function HomeClient({
     clearValuePropDismissed();
     clearAuthNudgeDismissed();
     clearMiniOnboardingDismissed();
+    clearTopicCueDismissed();
     clearCelebrationFlags();
     try {
       window.localStorage.removeItem(DIAGRAM_INTERACTED_STORAGE_KEY);
@@ -2810,6 +2884,11 @@ export default function HomeClient({
 
     setMemory(fresh);
     setMiniOnboardingDismissed(false);
+    setFirstVisitCueEligible(true);
+    setTopicCueDismissed(false);
+    setHasOpenedCategoryPicker(false);
+    topicCueShownAtSlideRef.current = null;
+    firstInteractionTrackedRef.current = false;
     setValuePropDismissed(false);
     setAuthNudgeOpen(false);
     setSavedIds([]);
@@ -2909,19 +2988,32 @@ export default function HomeClient({
 
   const isExploreSubPageOpen = Boolean(shareModalData || showPwaGuideModal);
   const showExploreFeed = (activeTab === 'explore' || activeTab === 'language') && !activeQuiz && !isExploreSubPageOpen;
-  const isOnboardingSheetOpen =
+  const showFirstVisitCue =
+    clientHydrated &&
     showExploreFeed &&
     !showWelcome &&
     !chromeBlocked &&
     !miniOnboardingDismissed &&
-    isFirstVisitProfile(memory.xp);
+    firstVisitCueEligible;
+  firstVisitCueActiveRef.current = showFirstVisitCue;
+  const showTopicPromptChip =
+    clientHydrated &&
+    showExploreFeed &&
+    !showWelcome &&
+    !chromeBlocked &&
+    !topicCueDismissed &&
+    !hasOpenedCategoryPicker &&
+    activeCategory === 'all' &&
+    exploreSlideIndex >= 2;
+  if (showTopicPromptChip && topicCueShownAtSlideRef.current === null) {
+    topicCueShownAtSlideRef.current = exploreSlideIndex;
+  }
   const cookieBannerVisible =
     clientHydrated &&
     !memory.cookieAccepted &&
     activeTab === 'explore' &&
     !activeQuiz &&
     !showWelcome &&
-    !isOnboardingSheetOpen &&
     !isExploreSubPageOpen &&
     !chromeBlocked;
 
@@ -3270,11 +3362,14 @@ export default function HomeClient({
           <ExploreTopHeader
             lang={lang}
             uiLang={uiLang}
+            uiStrings={uiStrings}
             targetLang={targetLang}
             activeCategory={activeCategory}
             activeSuperGroup={activeSuperGroup}
             langModalOpen={langModalOpen}
+            showTopicPromptChip={showTopicPromptChip}
             onCategoryDrawerOpenChange={setDesktopCategoryOpen}
+            onCategoryPickerOpened={handleCategoryPickerOpened}
             onSelectCategory={(cat) => {
               if (cat === 'all') {
                 setActiveSuperGroup('all');
@@ -3308,27 +3403,7 @@ export default function HomeClient({
                 data-testid="reels-phone-frame"
                 className="stage-card relative z-10 flex h-[100dvh] w-full min-w-0 shrink-0 flex-col overflow-hidden bg-cik-bg text-cik-text md:h-full md:max-h-[820px] md:w-[540px] md:rounded-2xl md:border md:border-cik-line md:shadow-sm lg:h-[calc(100vh-5.5rem)] lg:max-h-[780px] lg:w-[400px] xl:w-[440px]"
               >
-                <MiniOnboardingHint
-                  visible={showExploreFeed && !showWelcome && !chromeBlocked && !miniOnboardingDismissed}
-                  xp={memory.xp}
-                  lang={lang}
-                  darkMode={isDark}
-                  cookieAccepted={memory.cookieAccepted}
-                  onSelectCategory={handleSelectCategory}
-                  onConsent={() => {
-                    vibrateTap(12);
-                    playPop(soundEnabled);
-                    setMemory((prev) => {
-                      const updated = { ...prev, cookieAccepted: true };
-                      saveUserMemory(updated);
-                      return updated;
-                    });
-                  }}
-                  onDismiss={() => {
-                    persistMiniOnboardingDismissed();
-                    setMiniOnboardingDismissed(true);
-                  }}
-                />
+                <MiniOnboardingHint lang={lang} />
 
                 <PwaInstallPrompt
                   key={`pwa-${clientResetEpoch}`}
@@ -3387,12 +3462,17 @@ export default function HomeClient({
                             cardsSinceLastQuiz={memory.cardsSinceLastQuiz}
                             totalCardsViewed={Math.max(memory.totalSwipes, getTotalCardsViewed())}
                             cookieBannerVisible={cookieBannerVisible}
-                            isExploreVisible={showExploreFeed && !showWelcome && !isOnboardingSheetOpen}
+                            showFirstVisitCue={showFirstVisitCue}
+                            onFirstVisitCueShown={handleFirstVisitCueShown}
+                            onDismissFirstVisitCue={() => dismissFirstVisitCue('manual')}
+                            onFirstCardExpand={(fact) => recordFirstOnboardingInteraction('expand', fact)}
+                            showTopicPromptChip={showTopicPromptChip}
+                            onCategoryPickerOpened={handleCategoryPickerOpened}
+                            isExploreVisible={showExploreFeed && !showWelcome}
                             isOverlayOpen={
                               desktopCategoryOpen ||
                               langModalOpen ||
                               chromeBlocked ||
-                              isOnboardingSheetOpen ||
                               isDetailFlipped
                             }
                             suppressUrlSync={suppressInitialFactSync}
@@ -3444,6 +3524,16 @@ export default function HomeClient({
                               setExploreSlideIndex(idx);
                               setMaxSwipedCards((prev) => Math.max(prev, idx));
                               persistFeedSession(activeCategoryRef.current, deckFactsRef.current, idx);
+                              if (idx > 0) {
+                                recordFirstOnboardingInteraction('swipe');
+                              }
+                              if (
+                                topicCueShownAtSlideRef.current !== null &&
+                                idx > topicCueShownAtSlideRef.current + 1
+                              ) {
+                                persistTopicCueDismissed();
+                                setTopicCueDismissed(true);
+                              }
                             }}
                             onActiveFactChange={setActiveFact}
                             onActiveSlideChange={setActiveSlide}

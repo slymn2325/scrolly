@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { CalendarCheck, Check, ChevronDown, Globe } from 'lucide-react';
 import CategoryIcon from '@/components/CategoryIcon';
 import NotificationsBell from '@/components/NotificationsBell';
+import TopicPromptChip from '@/components/onboarding/TopicPromptChip';
+import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import {
   getCategoriesBySuperGroup,
   getCategoryMeta,
@@ -23,11 +25,14 @@ import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 interface ExploreTopHeaderProps {
   lang: Language;
   uiLang: EnabledLanguageCode;
+  uiStrings?: UiStrings;
   targetLang: EnabledLanguageCode;
   activeCategory: CategoryFilter;
   activeSuperGroup: CategorySuperGroupId;
   langModalOpen?: boolean;
+  showTopicPromptChip?: boolean;
   onCategoryDrawerOpenChange?: (open: boolean) => void;
+  onCategoryPickerOpened?: () => void;
   onSelectCategory: (cat: CategoryFilter) => void;
   onSelectSuperGroup: (group: CategorySuperGroupId) => void;
   onOpenLanguageModal: () => void;
@@ -38,11 +43,14 @@ interface ExploreTopHeaderProps {
 export default function ExploreTopHeader({
   lang,
   uiLang,
+  uiStrings,
   targetLang,
   activeCategory,
   activeSuperGroup,
   langModalOpen = false,
+  showTopicPromptChip = false,
   onCategoryDrawerOpenChange,
+  onCategoryPickerOpened,
   onSelectCategory,
   onSelectSuperGroup,
   onOpenLanguageModal,
@@ -116,7 +124,11 @@ export default function ExploreTopHeader({
           aria-expanded={drawerOpen}
           onClick={() => {
             onButtonPop();
-            setDrawerOpen((prev) => !prev);
+            setDrawerOpen((prev) => {
+              const next = !prev;
+              if (next) onCategoryPickerOpened?.();
+              return next;
+            });
           }}
           className="inline-flex h-9 items-center gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-3 text-xs font-semibold text-cik-text hover:border-cik-cta/50"
         >
@@ -211,6 +223,19 @@ export default function ExploreTopHeader({
             </div>
           </div>
         ) : null}
+
+        <div className="pointer-events-none absolute left-0 top-full mt-2">
+          <TopicPromptChip
+            testId="desktop-topic-prompt-chip"
+            visible={Boolean(showTopicPromptChip && !drawerOpen && activeCategory !== 'vocabulary')}
+            label={(uiStrings ?? getSyncUiStrings(activeUiLang)).onboardingPickTopicsChip}
+            onOpenTopics={() => {
+              onButtonPop();
+              onCategoryPickerOpened?.();
+              setDrawerOpen(true);
+            }}
+          />
+        </div>
       </div>
 
       {/* Right: Daily Triple, Single-Line Code Badge Language Button, Notifications */}

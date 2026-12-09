@@ -78,7 +78,7 @@ export default function CookieBanner({
     <AnimatePresence>
       {visible && (
         <div
-          className="pointer-events-none fixed inset-x-0 z-dock px-4"
+          className="pointer-events-none fixed inset-x-0 z-dock px-4 lg:left-auto lg:right-6 lg:px-0"
           style={{ bottom: `${bottomPx}px` }}
         >
           <motion.aside
@@ -88,7 +88,7 @@ export default function CookieBanner({
             transition={motionTiming.reducedFade}
             aria-label={lang === 'tr' ? 'Çerez bildirimi' : 'Cookie notice'}
             data-testid="cookie-banner"
-            className="material-thick pointer-events-auto mx-auto flex min-h-11 w-full max-w-lg flex-wrap items-center gap-2 rounded-pill px-3 py-1.5 shadow-e1 sm:flex-nowrap"
+            className="material-thick pointer-events-auto mx-auto flex min-h-11 w-full max-w-lg flex-wrap items-center gap-2 rounded-pill px-3 py-1.5 shadow-e1 sm:flex-nowrap lg:mx-0 lg:w-auto lg:max-w-[380px]"
           >
             <p className="cik-caption-1 min-w-0 flex-1 truncate pl-1 text-cik-text">{t.cookieText}</p>
             <Link

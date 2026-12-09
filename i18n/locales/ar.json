@@ -261,5 +261,8 @@
   "leagueUpTitle": "انتقلت إلى دوري جديد",
   "streakUpTitle": "سلسلة 7 أيام",
   "streakUpBody": "سبعة أيام متتالية. بطاقة واحدة غداً تحافظ عليها.",
-  "celebrationContinue": "متابعة"
+  "celebrationContinue": "متابعة",
+  "onboardingSwipeCue": "اسحب للأعلى للبطاقة التالية · اضغط اقرأ المزيد للتخمين",
+  "onboardingSwipeCueDismissAria": "إخفاء التلميح",
+  "onboardingPickTopicsChip": "اختر مواضيعك"
 }

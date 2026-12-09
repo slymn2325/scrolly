@@ -261,5 +261,8 @@
   "leagueUpTitle": "Você subiu de liga",
   "streakUpTitle": "Sequência de 7 dias",
   "streakUpBody": "Sete dias seguidos. Um cartão amanhã mantém a série.",
-  "celebrationContinue": "Continuar"
+  "celebrationContinue": "Continuar",
+  "onboardingSwipeCue": "Deslize para cima · Toque em Ler mais para palpitar",
+  "onboardingSwipeCueDismissAria": "Dispensar dica",
+  "onboardingPickTopicsChip": "Escolha seus temas"
 }

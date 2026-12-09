@@ -261,5 +261,8 @@
   "leagueUpTitle": "Новая лига!",
   "streakUpTitle": "Серия 7 дней",
   "streakUpBody": "Семь дней подряд. Завтра достаточно одной карточки.",
-  "celebrationContinue": "Продолжить"
+  "celebrationContinue": "Продолжить",
+  "onboardingSwipeCue": "Смахните вверх · Нажмите Подробнее, чтобы угадать",
+  "onboardingSwipeCueDismissAria": "Скрыть подсказку",
+  "onboardingPickTopicsChip": "Выбрать темы"
 }

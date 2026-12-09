@@ -261,5 +261,8 @@
   "leagueUpTitle": "Nouvelle ligue atteinte",
   "streakUpTitle": "Série de 7 jours",
   "streakUpBody": "Sept jours de suite. Une carte demain la maintient.",
-  "celebrationContinue": "Continuer"
+  "celebrationContinue": "Continuer",
+  "onboardingSwipeCue": "Glissez vers le haut · Touchez Lire plus pour deviner",
+  "onboardingSwipeCueDismissAria": "Masquer l’indice",
+  "onboardingPickTopicsChip": "Choisir vos thèmes"
 }

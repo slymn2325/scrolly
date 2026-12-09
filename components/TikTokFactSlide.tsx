@@ -20,6 +20,7 @@ import CategoryMotionArt from '@/components/CategoryMotionArt';
 import { ClilHighlightText, ClilWordDrawer } from '@/components/ClilWordDrawer';
 import IconButton from '@/components/cikartma/IconButton';
 import GuessWidget from '@/components/GuessWidget';
+import FirstVisitCuePill from '@/components/onboarding/FirstVisitCuePill';
 import RelatedFactChain from '@/components/RelatedFactChain';
 import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
@@ -170,6 +171,10 @@ interface TikTokFactSlideProps {
   isActive?: boolean;
   isGuessLocked?: boolean;
   cookieBannerVisible?: boolean;
+  showFirstVisitCue?: boolean;
+  onFirstVisitCueShown?: () => void;
+  onDismissFirstVisitCue?: () => void;
+  onCardExpand?: (fact: FactCard) => void;
   onFlip: (fact: FactCard) => void;
   onDoubleTapLike: (fact: FactCard) => void;
   onDwellRead: (fact: FactCard) => void;
@@ -213,6 +218,10 @@ export default function TikTokFactSlide({
   isActive = true,
   isGuessLocked = false,
   cookieBannerVisible = false,
+  showFirstVisitCue = false,
+  onFirstVisitCueShown,
+  onDismissFirstVisitCue,
+  onCardExpand,
   onFlip: _onFlip,
   onDoubleTapLike,
   onDwellRead,
@@ -870,6 +879,17 @@ export default function TikTokFactSlide({
             isFlipped ? 'hidden' : ''
           }`}
         >
+          {isFirstCard ? (
+            <FirstVisitCuePill
+              visible={Boolean(showFirstVisitCue && isActive && !isExpanded)}
+              label={t.onboardingSwipeCue}
+              dismissAriaLabel={t.onboardingSwipeCueDismissAria}
+              dir={uiDir}
+              onShown={onFirstVisitCueShown}
+              onDismiss={() => onDismissFirstVisitCue?.()}
+            />
+          ) : null}
+
           <div
             ref={bottomSheetRef}
             data-testid="fact-bottom-sheet"
@@ -881,6 +901,7 @@ export default function TikTokFactSlide({
               if (!isExpanded) {
                 onButtonPop();
                 setIsExpanded(true);
+                onCardExpand?.(fact);
                 void trackEvent(factSlug, fact.category, 'expand', { surface: 'bottom_sheet' });
               }
             }}
@@ -976,6 +997,7 @@ export default function TikTokFactSlide({
                 setIsExpanded((prev) => {
                   const next = !prev;
                   if (next) {
+                    onCardExpand?.(fact);
                     void trackEvent(factSlug, fact.category, 'expand', { surface: 'headline' });
                   }
                   return next;
@@ -1008,6 +1030,7 @@ export default function TikTokFactSlide({
                   e.stopPropagation();
                   onButtonPop();
                   setIsExpanded(true);
+                  onCardExpand?.(fact);
                   void trackEvent(factSlug, fact.category, 'expand', { surface: 'expand_hint' });
                 }}
                 onDoubleClick={(e) => e.stopPropagation()}

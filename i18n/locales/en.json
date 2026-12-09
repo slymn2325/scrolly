@@ -261,5 +261,8 @@
   "leagueUpTitle": "You moved up a league",
   "streakUpTitle": "7-day streak",
   "streakUpBody": "Seven days in a row. One card tomorrow keeps it.",
-  "celebrationContinue": "Continue"
+  "celebrationContinue": "Continue",
+  "onboardingSwipeCue": "Swipe up for next card · Tap Read more to guess",
+  "onboardingSwipeCueDismissAria": "Dismiss hint",
+  "onboardingPickTopicsChip": "Pick your topics"
 }

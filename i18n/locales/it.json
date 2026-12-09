@@ -261,5 +261,8 @@
   "leagueUpTitle": "Sei salito di lega",
   "streakUpTitle": "Serie di 7 giorni",
   "streakUpBody": "Sette giorni di fila. Una scheda domani la mantiene.",
-  "celebrationContinue": "Continua"
+  "celebrationContinue": "Continua",
+  "onboardingSwipeCue": "Scorri in alto · Tocca Leggi di più per indovinare",
+  "onboardingSwipeCueDismissAria": "Chiudi suggerimento",
+  "onboardingPickTopicsChip": "Scegli i tuoi temi"
 }

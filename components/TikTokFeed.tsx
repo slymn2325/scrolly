@@ -22,6 +22,7 @@ import {
 } from '@/components/LanguagePickerBar';
 import MythFactSlide from '@/components/MythFactSlide';
 import NotificationsBell from '@/components/NotificationsBell';
+import TopicPromptChip from '@/components/onboarding/TopicPromptChip';
 import QuizCtaSlide from '@/components/QuizCtaSlide';
 import TikTokFactSlide, {
   preloadFactCardMedia,
@@ -29,7 +30,7 @@ import TikTokFactSlide, {
 } from '@/components/TikTokFactSlide';
 import TimelineSlide from '@/components/TimelineSlide';
 import VocabularySlide from '@/components/VocabularySlide';
-import type { UiStrings } from '@/i18n/lazyLoader';
+import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import {
   getCategoriesBySuperGroup,
   getCategoryMeta,
@@ -163,6 +164,12 @@ interface TikTokFeedProps {
   cardsSinceLastQuiz: number;
   totalCardsViewed?: number;
   cookieBannerVisible?: boolean;
+  showFirstVisitCue?: boolean;
+  onFirstVisitCueShown?: () => void;
+  onDismissFirstVisitCue?: () => void;
+  onFirstCardExpand?: (fact: FactCard) => void;
+  showTopicPromptChip?: boolean;
+  onCategoryPickerOpened?: () => void;
   isExploreVisible?: boolean;
   isOverlayOpen?: boolean;
   suppressUrlSync?: boolean;
@@ -228,6 +235,12 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     cardsSinceLastQuiz,
     totalCardsViewed: _totalCardsViewed = 0,
     cookieBannerVisible = false,
+    showFirstVisitCue = false,
+    onFirstVisitCueShown,
+    onDismissFirstVisitCue,
+    onFirstCardExpand,
+    showTopicPromptChip = false,
+    onCategoryPickerOpened,
     isExploreVisible = true,
     isOverlayOpen = false,
     suppressUrlSync = false,
@@ -1403,7 +1416,11 @@ const isBlockingOverlayDomOpen = (): boolean =>
             whileTap={chromeBlocked ? undefined : { scale: 0.96 }}
             onClick={() => {
               onButtonPop();
-              setIsCategoryDrawerOpen((prev) => !prev);
+              setIsCategoryDrawerOpen((prev) => {
+                const next = !prev;
+                if (next) onCategoryPickerOpened?.();
+                return next;
+              });
             }}
             aria-haspopup="menu"
             aria-expanded={isCategoryDrawerOpen}
@@ -1513,6 +1530,23 @@ const isBlockingOverlayDomOpen = (): boolean =>
               </div>
             </div>
           ) : null}
+
+          <div className="pointer-events-none absolute left-0 top-full mt-2">
+            <TopicPromptChip
+              visible={Boolean(
+                showTopicPromptChip &&
+                  !isCategoryDrawerOpen &&
+                  !chromeBlocked &&
+                  activeCategory !== 'vocabulary'
+              )}
+              label={(uiStrings ?? getSyncUiStrings(effectiveUiLang)).onboardingPickTopicsChip}
+              onOpenTopics={() => {
+                onButtonPop();
+                onCategoryPickerOpened?.();
+                setIsCategoryDrawerOpen(true);
+              }}
+            />
+          </div>
         </div>
 
         <div
@@ -1843,6 +1877,10 @@ const isBlockingOverlayDomOpen = (): boolean =>
                     isActive={effectiveSlideActive}
                     isGuessLocked={Boolean(lockedFactIds?.[slide.fact.id])}
                     cookieBannerVisible={cookieBannerVisible}
+                    showFirstVisitCue={slide.factIndex === 0 && showFirstVisitCue}
+                    onFirstVisitCueShown={onFirstVisitCueShown}
+                    onDismissFirstVisitCue={onDismissFirstVisitCue}
+                    onCardExpand={onFirstCardExpand}
                     onFlip={onFlipCard}
                     onOpenDetail={onOpenDetail}
                     onDoubleTapLike={onDoubleTapLike}

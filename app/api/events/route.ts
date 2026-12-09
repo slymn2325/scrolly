@@ -57,6 +57,9 @@ const EVENT_XP_WEIGHTS: Record<string, number> = {
   share: 15,
   duel: 25,
   profile_sync: 0,
+  onboarding_cue_shown: 0,
+  onboarding_first_interaction: 0,
+  onboarding_cue_dismissed: 0,
 };
 
 /** Event types that award XP at most once per (device, fact_slug, type). */

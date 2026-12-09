@@ -261,5 +261,8 @@
   "leagueUpTitle": "联赛晋级啦",
   "streakUpTitle": "7 天连胜",
   "streakUpBody": "连续七天打卡。明天读一张卡片即可延续。",
-  "celebrationContinue": "继续"
+  "celebrationContinue": "继续",
+  "onboardingSwipeCue": "上滑看下一张 · 点击展开参与竞猜",
+  "onboardingSwipeCueDismissAria": "关闭提示",
+  "onboardingPickTopicsChip": "选择你的主题"
 }

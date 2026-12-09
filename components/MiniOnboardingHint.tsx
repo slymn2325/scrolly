@@ -1,13 +1,11 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import CelebrationHost from '@/components/celebrations/CelebrationHost';
-import { isFirstVisitProfile } from '@/components/onboarding/firstVisit';
-import OnboardingFlow from '@/components/onboarding/OnboardingFlow';
-import type { CategoryFilter, Language } from '@/i18n/translations';
-import type { ConsentChoice } from '@/utils/consent';
+import type { Language } from '@/i18n/translations';
 
 export const MINI_ONBOARDING_DISMISSED_KEY = 'scrolly_mini_onboarding_dismissed_v1';
+export const TOPIC_CUE_DISMISSED_KEY = 'scrolly_topic_cue_dismissed_v1';
 
 export function readMiniOnboardingDismissed(): boolean {
   if (typeof window === 'undefined') return true;
@@ -37,52 +35,14 @@ export function clearMiniOnboardingDismissed(): void {
 }
 
 interface MiniOnboardingHintProps {
-  visible: boolean;
-  xp: number;
   lang: Language;
-  darkMode?: boolean;
-  onDismiss: () => void;
-  cookieAccepted?: boolean;
-  onSelectCategory?: (category: CategoryFilter) => void;
-  onConsent?: (choice: ConsentChoice) => void;
 }
 
-export default function MiniOnboardingHint({
-  visible,
-  xp,
-  lang,
-  darkMode: _darkMode = true,
-  onDismiss,
-  cookieAccepted = false,
-  onSelectCategory,
-  onConsent,
-}: MiniOnboardingHintProps) {
-  const latched = useRef(false);
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!visible || readMiniOnboardingDismissed()) {
-      latched.current = false;
-      setOpen(false);
-      return;
-    }
-    if (latched.current || isFirstVisitProfile(xp)) {
-      latched.current = true;
-      setOpen(true);
-    }
-  }, [visible, xp]);
-
-  return (
-    <>
-      <CelebrationHost lang={lang} />
-      <OnboardingFlow
-        open={open}
-        lang={lang}
-        cookieAccepted={cookieAccepted}
-        onDismiss={onDismiss}
-        onSelectCategory={onSelectCategory}
-        onConsent={onConsent}
-      />
-    </>
-  );
+/**
+ * Keeps CelebrationHost mounted on the Explore view without auto-opening a
+ * blocking onboarding modal. First-visit guidance is now rendered inline via
+ * non-blocking feed cues (FirstVisitCuePill and TopicPromptChip).
+ */
+export default function MiniOnboardingHint({ lang }: MiniOnboardingHintProps) {
+  return <CelebrationHost lang={lang} />;
 }

@@ -1,5 +1,4 @@
-export { default as OnboardingFlow } from './OnboardingFlow';
-export { default as SliderDemo } from './SliderDemo';
-export { default as CategoryPick } from './CategoryPick';
-export { default as ConsentStrip } from './ConsentStrip';
+export { default as FirstVisitCuePill } from './FirstVisitCuePill';
+export { default as TopicPromptChip } from './TopicPromptChip';
+export { isFirstVisitProfile } from './firstVisit';
 export { usePrefersReducedMotion } from './usePrefersReducedMotion';

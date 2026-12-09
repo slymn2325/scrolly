@@ -261,5 +261,8 @@
   "leagueUpTitle": "리그 승급!",
   "streakUpTitle": "7일 연속 달성",
   "streakUpBody": "7일 연속 방문했습니다. 내일도 카드 1장이면 이어집니다.",
-  "celebrationContinue": "계속"
+  "celebrationContinue": "계속",
+  "onboardingSwipeCue": "위로 스와이프해 다음 카드 · 더보기로 추측하기",
+  "onboardingSwipeCueDismissAria": "힌트 닫기",
+  "onboardingPickTopicsChip": "관심 주제 고르기"
 }

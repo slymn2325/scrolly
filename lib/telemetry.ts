@@ -18,7 +18,10 @@ export type TelemetryEventType =
   | 'card_dwell'
   | 'share'
   | 'duel'
-  | 'profile_sync';
+  | 'profile_sync'
+  | 'onboarding_cue_shown'
+  | 'onboarding_first_interaction'
+  | 'onboarding_cue_dismissed';
 
 export interface ProfileSyncPayload {
   xp?: number;

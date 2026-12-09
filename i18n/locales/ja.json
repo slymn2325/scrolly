@@ -261,5 +261,8 @@
   "leagueUpTitle": "リーグ昇格！",
   "streakUpTitle": "7日連続達成",
   "streakUpBody": "7日連続です。明日も1枚読めば継続できます。",
-  "celebrationContinue": "続ける"
+  "celebrationContinue": "続ける",
+  "onboardingSwipeCue": "上にスワイプで次へ · 続きを読むで予想に挑戦",
+  "onboardingSwipeCueDismissAria": "ヒントを閉じる",
+  "onboardingPickTopicsChip": "トピックを選ぶ"
 }

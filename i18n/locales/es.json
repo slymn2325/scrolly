@@ -261,5 +261,8 @@
   "leagueUpTitle": "Subiste de liga",
   "streakUpTitle": "Racha de 7 días",
   "streakUpBody": "Siete días seguidos. Una tarjeta mañana la mantiene.",
-  "celebrationContinue": "Continuar"
+  "celebrationContinue": "Continuar",
+  "onboardingSwipeCue": "Desliza hacia arriba · Toca Leer más para adivinar",
+  "onboardingSwipeCueDismissAria": "Ocultar sugerencia",
+  "onboardingPickTopicsChip": "Elige tus temas"
 }
