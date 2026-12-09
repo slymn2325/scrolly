@@ -39,7 +39,7 @@ import { buildStructuredDetailHighlights } from '@/utils/topicMotif';
 import { useEscapeClose } from '@/utils/useEscapeClose';
 import { speakVocabularyText } from '@/utils/vocabNotebook';
 
-export type ActiveQuizMode = 'memory' | 'daily' | 'weekly' | 'duel' | 'vocabulary';
+export type ActiveQuizMode = 'memory' | 'daily' | 'weekly' | 'duel' | 'vocabulary' | 'srs_review';
 
 interface MemoryQuizCardProps {
   questions: QuizQuestionItem[];
@@ -51,6 +51,11 @@ interface MemoryQuizCardProps {
   onTickSound: (urgent: boolean) => void;
   onButtonPop: () => void;
   onStepXp?: (xpDelta: number, category: string) => void;
+  onAnswer?: (entry: {
+    itemId: string;
+    itemType: 'fact' | 'vocab';
+    isCorrect: boolean;
+  }) => void;
   onComplete: (
     results: boolean[],
     sourceCategories: string[],
@@ -66,7 +71,7 @@ interface MemoryQuizCardProps {
 
 function getDefaultDuration(mode: ActiveQuizMode): number {
   if (mode === 'weekly') return 90;
-  if (mode === 'daily' || mode === 'vocabulary') return 60;
+  if (mode === 'daily' || mode === 'vocabulary' || mode === 'srs_review') return 60;
   return 45;
 }
 
@@ -108,6 +113,10 @@ interface EffectiveQuizEntry {
     meaningTr: string;
     exampleEn: string;
     exampleTr: string;
+  };
+  srsItem?: {
+    itemType: 'fact' | 'vocab';
+    itemId: string;
   };
 }
 
@@ -293,6 +302,7 @@ export default function MemoryQuizCard({
   onTickSound,
   onButtonPop,
   onStepXp,
+  onAnswer,
   onComplete,
   onSkip,
 }: MemoryQuizCardProps) {
@@ -376,10 +386,10 @@ export default function MemoryQuizCard({
 
     return questions.map((item, idx) => {
       const matchedVocab = vocabMap.get(item.fact.id);
-      if (matchedVocab) {
-        return buildVocabQuizEntry(matchedVocab, poolVocab, idx, seedKey);
-      }
-      return factToEffectiveQuizEntry(item.fact);
+      const baseEntry = matchedVocab
+        ? buildVocabQuizEntry(matchedVocab, poolVocab, idx, seedKey)
+        : factToEffectiveQuizEntry(item.fact);
+      return item.srsItem ? { ...baseEntry, srsItem: item.srsItem } : baseEntry;
     });
   }, [questions, duelConfig, quizMode, vocabularyPool]);
 
@@ -489,6 +499,13 @@ export default function MemoryQuizCard({
       vibrateTap(8);
       setSelectedOption(optionIdx);
       const correct = optionIdx === prepared.correctIndex;
+      onAnswer?.({
+        itemId: currentEntry.srsItem?.itemId ?? currentEntry.id,
+        itemType:
+          currentEntry.srsItem?.itemType ??
+          (currentEntry.sourceCategory === 'vocabulary' ? 'vocab' : 'fact'),
+        isCorrect: correct,
+      });
       void trackEvent(
         currentEntry.id,
         currentEntry.sourceCategory,
@@ -523,6 +540,7 @@ export default function MemoryQuizCard({
       comboStreak,
       onAnswerSound,
       onStepXp,
+      onAnswer,
       quizMode,
     ]
   );
@@ -686,7 +704,11 @@ export default function MemoryQuizCard({
         ? t.weeklyMarathonTitle
         : quizMode === 'vocabulary'
           ? t.wordLabTitle
-          : t.quizBadge;
+          : quizMode === 'srs_review'
+            ? lang === 'tr'
+              ? 'Tekrar Zamanı'
+              : 'Due Reviews'
+            : t.quizBadge;
   const optionLetters = ['A', 'B', 'C', 'D'] as const;
   const multiplierLabel = formatComboMultiplier(comboStreak);
   const topicExplanation =

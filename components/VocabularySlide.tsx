@@ -15,6 +15,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import AccessibleLoopVideo from '@/components/AccessibleLoopVideo';
 import CategoryMotionArt from '@/components/CategoryMotionArt';
 import {
   highlightTargetWordInSentence,
@@ -28,10 +29,9 @@ import LanguagePickerBar, {
 } from '@/components/LanguagePickerBar';
 import IconButton from '@/components/cikartma/IconButton';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
+import { getSyncUiStrings } from '@/i18n/lazyLoader';
 import {
-  FEED_EXPERIENCE_COPY,
   getCategoryMeta,
-  translations,
   type Language,
 } from '@/i18n/translations';
 import {
@@ -481,7 +481,7 @@ function toast(text: string) {
   window.dispatchEvent(new CustomEvent('scrolly-toast', { detail: { text } }));
 }
 
-export default function VocabularySlide({
+const VocabularySlide = React.memo(function VocabularySlide({
   card,
   vocabPool,
   lang,
@@ -501,7 +501,6 @@ export default function VocabularySlide({
 }: VocabularySlideProps) {
   const reduced = useReducedMotion() === true;
   const rootRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
 
   const [storedPrefs, setStoredPrefs] = useState<LanguagePairSelection>(() =>
     readStoredLanguagePreferences(propUiLang ?? lang)
@@ -528,9 +527,9 @@ export default function VocabularySlide({
   const filterNativeLang: EnabledLanguageCode =
     normalizeEnabledLanguage(propNativeLang) ?? storedPrefs.nativeLang ?? effectiveUiLang;
 
-  const copy = FEED_EXPERIENCE_COPY[lang];
+  const t = getSyncUiStrings(effectiveUiLang);
+  const copy = t;
   const slideCopy = SLIDE_UI_COPY[effectiveUiLang] ?? SLIDE_UI_COPY.en;
-  const t = translations[lang];
 
   const targetMeta = useMemo(
     () => getLanguageMeta(cardTargetLang),
@@ -650,16 +649,6 @@ export default function VocabularySlide({
   }, [isActive]);
 
   const shouldPlayVideo = isActive && isVisibleInViewport;
-
-  useEffect(() => {
-    const node = videoRef.current;
-    if (!node) return;
-    if (shouldPlayVideo) {
-      void node.play().catch(() => undefined);
-    } else {
-      node.pause();
-    }
-  }, [shouldPlayVideo, videoFailed]);
 
   useEffect(() => {
     if (!isActive) {
@@ -976,8 +965,7 @@ export default function VocabularySlide({
       {/* Layer 1: Fullscreen 9:16 Immersive Media + CategoryMotionArt dark gradient fallback */}
       <div
         data-testid="vocab-media-stage"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-black"
+        className="pointer-events-none absolute inset-0 overflow-hidden bg-black"
       >
         <CategoryMotionArt
           category="etymology"
@@ -987,30 +975,31 @@ export default function VocabularySlide({
           variant="hero"
           isActive={shouldPlayVideo}
           lang={effectiveUiLang}
+          showMotionControl={!mp4Url && !imgUrl}
+          motionControlClassName="absolute right-3 top-[calc(max(env(safe-area-inset-top),12px)+92px)] z-20 lg:right-4 lg:top-4"
           topicText={card.word}
           tag={examTag}
         />
 
         {mp4Url ? (
-          <video
-            ref={videoRef}
+          <AccessibleLoopVideo
             src={mp4Url}
             poster={posterUrl}
-            autoPlay={shouldPlayVideo}
-            muted
-            loop
-            playsInline
+            active={shouldPlayVideo}
+            lang={effectiveUiLang}
             onError={() => setVideoFailed(true)}
-            className="absolute inset-0 z-[1] h-full w-full object-cover"
+            buttonClassName="absolute right-3 top-[calc(max(env(safe-area-inset-top),12px)+92px)] z-20 lg:right-4 lg:top-4"
+            className="pointer-events-none absolute inset-0 z-[1] h-full w-full object-cover"
           />
         ) : imgUrl ? (
           <img
             src={imgUrl}
             alt={card.word}
+            aria-hidden="true"
             loading={priority ? 'eager' : 'lazy'}
             decoding="async"
             onError={() => setImgFailed(true)}
-            className="absolute inset-0 z-[1] h-full w-full object-cover"
+            className="pointer-events-none absolute inset-0 z-[1] h-full w-full object-cover"
           />
         ) : null}
       </div>
@@ -1546,4 +1535,6 @@ export default function VocabularySlide({
       </AnimatePresence>
     </div>
   );
-}
+});
+
+export default VocabularySlide;

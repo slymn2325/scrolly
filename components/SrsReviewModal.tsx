@@ -76,9 +76,99 @@ interface SessionGradeStats {
 
 const GRADE_ORDER: SrsReviewGrade[] = ['again', 'hard', 'good', 'easy'];
 
+const INTERVAL_UNIT_SUFFIX: Record<Language, string> = {
+  tr: 'g',
+  en: 'd',
+};
+
+interface SrsReviewCopy {
+  title: string;
+  closeAria: string;
+  formatCounter: (current: number, total: number) => string;
+  reviewTime: string;
+  requeued: string;
+  vocabTag: string;
+  factTag: string;
+  playAudio: string;
+  revealPrompt: string;
+  revealBtn: string;
+  recallQuestion: string;
+  grades: Record<SrsReviewGrade, string>;
+  completeTitle: string;
+  formatCompleteSubtitle: (count: number) => string;
+  emptyTitle: string;
+  emptySubtitle: string;
+  doneBtn: string;
+  backBtn: string;
+  selectVocabMeaning: (content: ResolvedVocabData) => string;
+  formatFallbackMeta: (repetitions: number, intervalDays: number) => string;
+}
+
+const SRS_REVIEW_COPY: Record<Language, SrsReviewCopy> = {
+  tr: {
+    title: 'Aralıklı Tekrar',
+    closeAria: 'Tekrarı kapat',
+    formatCounter: (current, total) => `${current} / ${total}`,
+    reviewTime: 'Tekrar Zamanı',
+    requeued: 'Tekrar Sırada',
+    vocabTag: 'Kelime',
+    factTag: 'Bilgi Kartı',
+    playAudio: 'Telaffuzu dinle',
+    revealPrompt: 'Cevabı açmadan önce hatırlamaya çalış.',
+    revealBtn: 'Cevabı Göster',
+    recallQuestion: 'Bunu ne kadar iyi hatırladın?',
+    grades: {
+      again: 'Tekrar',
+      hard: 'Zor',
+      good: 'İyi',
+      easy: 'Kolay',
+    },
+    completeTitle: 'Oturum Tamamlandı!',
+    formatCompleteSubtitle: (count) => `Bugün ${count} kartı başarıyla tekrar ettin.`,
+    emptyTitle: 'Tüm Tekrarlar Tamam!',
+    emptySubtitle:
+      'Şu an vadesi gelen tekrar kartı yok. Bilgi kartı veya kelime kaydettikçe kuyruğun dolacak.',
+    doneBtn: 'Tamam',
+    backBtn: 'Profile Dön',
+    selectVocabMeaning: (content) => content.meaningTr || content.definitionEn,
+    formatFallbackMeta: (repetitions, intervalDays) =>
+      `Tekrar sayısı: ${repetitions} • Aralık: ${intervalDays}g`,
+  },
+  en: {
+    title: 'Spaced Repetition Review',
+    closeAria: 'Close review',
+    formatCounter: (current, total) => `${current} of ${total}`,
+    reviewTime: 'Review Time',
+    requeued: 'Retry',
+    vocabTag: 'Vocabulary',
+    factTag: 'Fact',
+    playAudio: 'Play pronunciation',
+    revealPrompt: 'Try to recall the answer before revealing.',
+    revealBtn: 'Reveal Answer',
+    recallQuestion: 'How well did you recall this?',
+    grades: {
+      again: 'Again',
+      hard: 'Hard',
+      good: 'Good',
+      easy: 'Easy',
+    },
+    completeTitle: 'Session Complete!',
+    formatCompleteSubtitle: (count) =>
+      `You reviewed ${count} card${count === 1 ? '' : 's'} today.`,
+    emptyTitle: 'All Caught Up!',
+    emptySubtitle:
+      'No due cards right now. Save facts or vocabulary words to build your review queue.',
+    doneBtn: 'Done',
+    backBtn: 'Back to Profile',
+    selectVocabMeaning: (content) => content.definitionEn || content.meaningTr,
+    formatFallbackMeta: (repetitions, intervalDays) =>
+      `Repetitions: ${repetitions} • Interval: ${intervalDays}d`,
+  },
+};
+
 function formatIntervalLabel(days: number, lang: Language): string {
   const safeDays = Math.max(1, Math.round(days));
-  return lang === 'tr' ? `${safeDays}g` : `${safeDays}d`;
+  return `${safeDays}${INTERVAL_UNIT_SUFFIX[lang]}`;
 }
 
 function buildFactLookup(allFacts: FactCard[]): Map<string, FactCard> {
@@ -152,8 +242,9 @@ function resolveCardContent(
   } else {
     const fact = factLookup.get(state.itemId);
     if (fact) {
-      const localized = lang === 'tr' ? fact.tr : fact.en;
-      const fallbackLocalized = lang === 'tr' ? fact.en : fact.tr;
+      const fallbackLang: Language = lang === 'tr' ? 'en' : 'tr';
+      const localized = fact[lang];
+      const fallbackLocalized = fact[fallbackLang];
       const title = localized?.title || fallbackLocalized?.title || state.itemId;
       const prompt =
         localized?.guessChallenge?.prompt ||
@@ -341,60 +432,7 @@ export default function SrsReviewModal({
         : Math.max(8, Math.round((completedCount / initialTotal) * 100))
       : 0;
 
-  const copy =
-    lang === 'tr'
-      ? {
-          title: 'Aralıklı Tekrar',
-          closeAria: 'Tekrarı kapat',
-          counter: `${displayIndex} / ${initialTotal}`,
-          reviewTime: 'Tekrar Zamanı',
-          requeued: 'Tekrar Sırada',
-          vocabTag: 'Kelime',
-          factTag: 'Bilgi Kartı',
-          playAudio: 'Telaffuzu dinle',
-          revealPrompt: 'Cevabı açmadan önce hatırlamaya çalış.',
-          revealBtn: 'Cevabı Göster',
-          recallQuestion: 'Bunu ne kadar iyi hatırladın?',
-          grades: {
-            again: 'Tekrar',
-            hard: 'Zor',
-            good: 'İyi',
-            easy: 'Kolay',
-          },
-          completeTitle: 'Oturum Tamamlandı!',
-          completeSubtitle: `Bugün ${completedCount} kartı başarıyla tekrar ettin.`,
-          emptyTitle: 'Tüm Tekrarlar Tamam!',
-          emptySubtitle:
-            'Şu an vadesi gelen tekrar kartı yok. Bilgi kartı veya kelime kaydettikçe kuyruğun dolacak.',
-          doneBtn: 'Tamam',
-          backBtn: 'Profile Dön',
-        }
-      : {
-          title: 'Spaced Repetition Review',
-          closeAria: 'Close review',
-          counter: `${displayIndex} of ${initialTotal}`,
-          reviewTime: 'Review Time',
-          requeued: 'Retry',
-          vocabTag: 'Vocabulary',
-          factTag: 'Fact',
-          playAudio: 'Play pronunciation',
-          revealPrompt: 'Try to recall the answer before revealing.',
-          revealBtn: 'Reveal Answer',
-          recallQuestion: 'How well did you recall this?',
-          grades: {
-            again: 'Again',
-            hard: 'Hard',
-            good: 'Good',
-            easy: 'Easy',
-          },
-          completeTitle: 'Session Complete!',
-          completeSubtitle: `You reviewed ${completedCount} card${completedCount === 1 ? '' : 's'} today.`,
-          emptyTitle: 'All Caught Up!',
-          emptySubtitle:
-            'No due cards right now. Save facts or vocabulary words to build your review queue.',
-          doneBtn: 'Done',
-          backBtn: 'Back to Profile',
-        };
+  const copy = SRS_REVIEW_COPY[lang];
 
   const gradeStyles: Record<SrsReviewGrade, string> = {
     again:
@@ -456,10 +494,8 @@ export default function SrsReviewModal({
                       className="tabular-nums text-[13px] font-semibold text-cik-text-2"
                     >
                       {isComplete
-                        ? lang === 'tr'
-                          ? `${initialTotal} / ${initialTotal}`
-                          : `${initialTotal} of ${initialTotal}`
-                        : copy.counter}
+                        ? copy.formatCounter(initialTotal, initialTotal)
+                        : copy.formatCounter(displayIndex, initialTotal)}
                     </p>
                   ) : null}
                 </div>
@@ -524,7 +560,9 @@ export default function SrsReviewModal({
                   <h3 className="font-display text-2xl font-bold text-cik-text">
                     {copy.completeTitle}
                   </h3>
-                  <p className="text-sm text-cik-text-2">{copy.completeSubtitle}</p>
+                  <p className="text-sm text-cik-text-2">
+                    {copy.formatCompleteSubtitle(completedCount)}
+                  </p>
                 </div>
                 <div className="grid w-full grid-cols-4 gap-2 pt-2">
                   {GRADE_ORDER.map((grade) => (
@@ -623,9 +661,7 @@ export default function SrsReviewModal({
                       className="flex flex-col gap-2.5 pb-1"
                     >
                       <p className="text-base font-semibold leading-snug text-cik-text">
-                        {lang === 'tr'
-                          ? currentContent.meaningTr || currentContent.definitionEn
-                          : currentContent.definitionEn || currentContent.meaningTr}
+                        {copy.selectVocabMeaning(currentContent)}
                       </p>
                       {currentContent.exampleEn ? (
                         <p className="text-[15px] leading-[22px] text-cik-text-2">
@@ -663,9 +699,10 @@ export default function SrsReviewModal({
                   ) : (
                     <div data-testid="srs-revealed-answer" className="pb-1">
                       <p className="text-sm text-cik-text-2">
-                        {lang === 'tr'
-                          ? `Tekrar sayısı: ${currentItem.state.repetitions} • Aralık: ${currentItem.state.intervalDays}g`
-                          : `Repetitions: ${currentItem.state.repetitions} • Interval: ${currentItem.state.intervalDays}d`}
+                        {copy.formatFallbackMeta(
+                          currentItem.state.repetitions,
+                          currentItem.state.intervalDays
+                        )}
                       </p>
                     </div>
                   )}

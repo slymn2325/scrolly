@@ -11,6 +11,7 @@ import {
   type ScrollaRoom,
   type ScrollaRoomStatus,
 } from '@/lib/duelStore';
+import { startGuardedPolling } from '@/utils/guardedPolling';
 import { pickSeededFacts } from '@/utils/seededRandom';
 
 export type {
@@ -305,11 +306,15 @@ export async function createScrollaRoom(params: {
 export async function fetchScrollaRoom(
   code: string,
   playerId: string,
-  options?: { etag?: string }
+  options?: { etag?: string; signal?: AbortSignal }
 ): Promise<ScrollaApiResult> {
   const cleanCode = normalizeRoomCode(code);
   if (cleanCode.length !== 6) {
     return { ok: false, error: 'invalid_code', status: 400 };
+  }
+  const signal = options?.signal;
+  if (signal?.aborted) {
+    return { ok: false, error: 'aborted' };
   }
   try {
     const headers: Record<string, string> = {};
@@ -318,7 +323,7 @@ export async function fetchScrollaRoom(
     }
     const res = await fetch(
       `/api/duels/${encodeURIComponent(cleanCode)}?playerId=${encodeURIComponent(playerId)}`,
-      { cache: 'no-store', credentials: 'same-origin', headers }
+      { cache: 'no-store', credentials: 'same-origin', headers, signal }
     );
     const nextEtag = res.headers.get('etag') ?? options?.etag;
     if (res.status === 304) {
@@ -345,7 +350,10 @@ export async function fetchScrollaRoom(
       status: res.status,
       etag: nextEtag ?? undefined,
     };
-  } catch {
+  } catch (err) {
+    if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {
+      return { ok: false, error: 'aborted' };
+    }
     return { ok: false, error: 'network_error' };
   }
 }
@@ -374,41 +382,41 @@ export function subscribeToScrollaRoom(
 
   let closed = false;
   let etag: string | undefined;
-  let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+  let stopFallbackPoller: (() => void) | null = null;
   let eventSource: EventSource | null = null;
 
   const stopFallbackPolling = () => {
-    if (fallbackTimer !== null) {
-      clearInterval(fallbackTimer);
-      fallbackTimer = null;
-    }
-  };
-
-  const runFallbackPoll = async () => {
-    if (closed || callbacks.shouldSkipPoll?.()) return;
-    const res = await fetchScrollaRoom(cleanCode, playerId, { etag });
-    if (closed) return;
-    if (res.etag) etag = res.etag;
-    if (res.notModified) return;
-    if (res.kicked) {
-      callbacks.onKicked?.();
-      return;
-    }
-    if (res.status === 404) {
-      callbacks.onDeleted?.();
-      return;
-    }
-    if (res.ok && res.room) {
-      callbacks.onRoom(res.room, res.serverNowMs ?? Date.now());
+    if (stopFallbackPoller !== null) {
+      stopFallbackPoller();
+      stopFallbackPoller = null;
     }
   };
 
   const startFallbackPolling = () => {
-    if (closed || fallbackTimer !== null) return;
-    void runFallbackPoll();
-    fallbackTimer = setInterval(() => {
-      void runFallbackPoll();
-    }, 2500);
+    if (closed || stopFallbackPoller !== null) return;
+    stopFallbackPoller = startGuardedPolling({
+      intervalMs: 2500,
+      immediate: true,
+      run: async (signal) => {
+        if (closed) return false;
+        if (callbacks.shouldSkipPoll?.()) return;
+        const res = await fetchScrollaRoom(cleanCode, playerId, { etag, signal });
+        if (closed || signal.aborted || res.error === 'aborted') return;
+        if (res.etag) etag = res.etag;
+        if (res.notModified) return;
+        if (res.kicked) {
+          callbacks.onKicked?.();
+          return false;
+        }
+        if (res.status === 404) {
+          callbacks.onDeleted?.();
+          return false;
+        }
+        if (res.ok && res.room) {
+          callbacks.onRoom(res.room, res.serverNowMs ?? Date.now());
+        }
+      },
+    });
   };
 
   if (typeof EventSource !== 'undefined') {
