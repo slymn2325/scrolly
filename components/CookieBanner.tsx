@@ -28,7 +28,7 @@ export default function CookieBanner({
   const t = translations[lang];
   const reduced = useReducedMotion() === true;
   const [showChoices, setShowChoices] = useState(false);
-  const [bottomPx, setBottomPx] = useState(80);
+  const [dockBottomPx, setDockBottomPx] = useState<number | null>(null);
   const acceptLabel = lang === 'tr' ? 'Kabul et' : 'Accept';
   const settingsLabel = lang === 'tr' ? 'Ayarlar' : 'Settings';
   const declineLabel = lang === 'tr' ? 'Reddet' : 'Decline';
@@ -56,8 +56,8 @@ export default function CookieBanner({
       const hasVisibleDock = Boolean(dockRect && dockRect.height > 0 && dockRect.top > 0);
       const next = hasVisibleDock
         ? Math.max(16, Math.round(view - (dockRect!.top - 8)))
-        : 20;
-      setBottomPx((prev) => (prev === next ? prev : next));
+        : null;
+      setDockBottomPx((prev) => (prev === next ? prev : next));
     };
     const schedule = () => {
       if (frame) return;
@@ -78,8 +78,8 @@ export default function CookieBanner({
     <AnimatePresence>
       {visible && (
         <div
-          className="pointer-events-none fixed inset-x-0 z-dock px-4"
-          style={{ bottom: `${bottomPx}px` }}
+          className="pointer-events-none fixed inset-x-0 bottom-5 z-dock px-4 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:px-0"
+          style={dockBottomPx !== null ? { bottom: `${dockBottomPx}px` } : undefined}
         >
           <motion.aside
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
@@ -88,43 +88,49 @@ export default function CookieBanner({
             transition={motionTiming.reducedFade}
             aria-label={lang === 'tr' ? 'Çerez bildirimi' : 'Cookie notice'}
             data-testid="cookie-banner"
-            className="material-thick pointer-events-auto mx-auto flex min-h-11 w-full max-w-lg flex-wrap items-center gap-2 rounded-pill px-3 py-1.5 shadow-e1 sm:flex-nowrap"
+            className="material-thick pointer-events-auto mx-auto flex min-h-11 w-full max-w-lg flex-wrap items-center gap-2 rounded-pill px-3 py-1.5 shadow-e1 sm:flex-nowrap lg:mx-0 lg:w-[304px] lg:max-w-[calc(100vw-3rem)] lg:flex-col lg:items-stretch lg:gap-2.5 lg:rounded-cik-lg lg:p-3.5 lg:shadow-e3"
           >
-            <p className="cik-caption-1 min-w-0 flex-1 truncate pl-1 text-cik-text">{t.cookieText}</p>
-            <Link
-              href={lang === 'en' ? '/privacy?lang=en' : '/privacy'}
-              data-testid="cookie-privacy-link"
-              className="cik-caption-1 shrink-0 px-1.5 text-cik-text-2 underline"
-            >
-              {lang === 'tr' ? 'Gizlilik' : 'Privacy'}
-            </Link>
-            <button
-              type="button"
-              onClick={onAccept}
-              data-testid="cookie-accept-btn"
-              className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill bg-cik-cta px-3 text-cik-on-cta"
-            >
-              {acceptLabel}
-            </button>
-            {showChoices && onDecline ? (
-              <button
-                type="button"
-                onClick={onDecline}
-                data-testid="cookie-decline-btn"
-                className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill px-3 text-cik-cta"
+            <p className="cik-caption-1 min-w-0 flex-1 truncate pl-1 text-cik-text lg:flex-none lg:overflow-visible lg:whitespace-normal lg:text-pretty lg:pl-0 lg:leading-snug">
+              {t.cookieText}
+            </p>
+            <div className="flex shrink-0 items-center gap-1.5 lg:w-full lg:justify-between">
+              <Link
+                href={lang === 'en' ? '/privacy?lang=en' : '/privacy'}
+                data-testid="cookie-privacy-link"
+                className="cik-caption-1 inline-flex h-11 shrink-0 items-center px-1.5 text-cik-text-2 underline lg:px-1"
               >
-                {declineLabel}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowChoices(true)}
-                data-testid="cookie-settings-btn"
-                className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill px-3 text-cik-cta"
-              >
-                {settingsLabel}
-              </button>
-            )}
+                {lang === 'tr' ? 'Gizlilik' : 'Privacy'}
+              </Link>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {showChoices && onDecline ? (
+                  <button
+                    type="button"
+                    onClick={onDecline}
+                    data-testid="cookie-decline-btn"
+                    className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill px-3 text-cik-cta"
+                  >
+                    {declineLabel}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowChoices(true)}
+                    data-testid="cookie-settings-btn"
+                    className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill px-3 text-cik-cta"
+                  >
+                    {settingsLabel}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onAccept}
+                  data-testid="cookie-accept-btn"
+                  className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill bg-cik-cta px-3.5 text-cik-on-cta"
+                >
+                  {acceptLabel}
+                </button>
+              </div>
+            </div>
           </motion.aside>
         </div>
       )}
