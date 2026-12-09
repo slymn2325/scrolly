@@ -95,13 +95,15 @@ export default function NotificationsSheet({
   return (
     <Sheet open={open} title={title} onClose={onClose}>
       <div data-testid="notification-center" className="flex flex-col gap-3">
-        <button
-          type="button"
-          onClick={onMarkAll}
-          className="cik-footnote inline-flex h-11 items-center text-cik-cta"
-        >
-          {chrome.markAllRead}
-        </button>
+        {notes.length > 0 && !allRead ? (
+          <button
+            type="button"
+            onClick={onMarkAll}
+            className="cik-footnote inline-flex h-11 items-center text-cik-cta"
+          >
+            {chrome.markAllRead}
+          </button>
+        ) : null}
         {notes.length === 0 ? (
           <EmptyState
             title={lang === 'tr' ? 'Bildirim yok' : 'Nothing new'}
