@@ -52,6 +52,24 @@ declare global {
 
 let syncListenersRegistered = false;
 let isFlushingQueue = false;
+let lastProfileSyncWarnAt = 0;
+
+function notifyProfileSyncUnavailable(): void {
+  if (typeof window === 'undefined') return;
+  const now = Date.now();
+  if (now - lastProfileSyncWarnAt < 60_000) return;
+  lastProfileSyncWarnAt = now;
+  const isEn = typeof document !== 'undefined' && document.documentElement?.lang === 'en';
+  window.dispatchEvent(
+    new CustomEvent('scrolly-toast', {
+      detail: {
+        text: isEn
+          ? 'Progress saved on this device, but server sync is temporarily unavailable.'
+          : 'İlerleme bu cihaza kaydedildi ancak sunucu eşitlemesi geçici olarak başarısız oldu.',
+      },
+    })
+  );
+}
 
 function generateUuid(): string {
   return cryptoRandomUuid();
@@ -473,12 +491,17 @@ export async function syncProfileToApi(payload: {
       body,
       keepalive: body.length < 48_000,
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status >= 500) {
+        notifyProfileSyncUnavailable();
+      }
+      return null;
+    }
     const json = (await res.json()) as {
       ok?: boolean;
       profile?: RemoteProfileSnapshot | null;
     };
-    return json.profile ?? null;
+    return json.ok ? (json.profile ?? null) : null;
   } catch {
     return null;
   }

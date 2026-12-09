@@ -10,6 +10,7 @@ import {
   type UnifiedCardType,
 } from '@/lib/aiCardGenerator';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { resolveFactGraphLinks } from '@/lib/factGraphLinker';
 import { checkPostgresRowLimitGuard } from '@/lib/herokuCardScheduler';
 import { getDefaultTargetLang, normalizeEnabledLanguage } from '@/lib/languages';
 import {
@@ -271,6 +272,12 @@ export async function POST(request: Request) {
 
             const primary = fact.media?.primary ?? null;
             const alternatives = fact.media ? toMediaAlternativeArray(fact.media.alternatives) : [];
+            const graphLinks = await resolveFactGraphLinks(pool, {
+              slug: fact.slug,
+              category: fact.category,
+              titleEn: fact.title_en,
+              summaryEn: fact.summary_en,
+            });
 
             const insRes = await pool.query<{ id: number }>(
               `INSERT INTO facts (
@@ -282,7 +289,8 @@ export async function POST(request: Request) {
                 quiz_tr, quiz_en, source_name, source_url, likes_count,
                 translations, card_type, verification_status,
                 media_alternatives, visual_intent_queries,
-                myth_fact_payload, timeline_payload
+                myth_fact_payload, timeline_payload,
+                related_slugs, series_slug
               ) VALUES (
                 $1, $2, $3, $4, $5, $6,
                 $7, $8, $9, $10,
@@ -292,7 +300,8 @@ export async function POST(request: Request) {
                 $24::jsonb, $25::jsonb, $26, $27, 0,
                 $28::jsonb, $29, $30,
                 $31::jsonb, $32::jsonb,
-                $33::jsonb, $34::jsonb
+                $33::jsonb, $34::jsonb,
+                $35::text[], $36
               )
               ON CONFLICT (slug) DO NOTHING
               RETURNING id`,
@@ -331,6 +340,8 @@ export async function POST(request: Request) {
                 JSON.stringify(fact.visual_intent_queries),
                 fact.myth_fact_payload ? JSON.stringify(fact.myth_fact_payload) : null,
                 fact.timeline_payload ? JSON.stringify(fact.timeline_payload) : null,
+                graphLinks.relatedSlugs,
+                graphLinks.seriesSlug,
               ]
             );
             if ((insRes.rowCount ?? 0) > 0) {
