@@ -18,9 +18,11 @@ export const SHORT_EXAM_BADGE: Record<EnabledLanguageCode, string> = {
 export interface UiChromeCopy {
   brandSub: string;
   categoryAll: string;
+  categoryAllShort: string;
   chooseTopic: string;
   categoryGroups: string;
   dailyTriple: string;
+  dailyTripleShort: string;
   creatorStudio: string;
   newBadge: string;
   langSettingsTitle: string;
@@ -69,9 +71,11 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
   tr: {
     brandSub: 'Bilim & Dil',
     categoryAll: 'Kategori: Tümü',
+    categoryAllShort: 'Tümü',
     chooseTopic: 'Konu Seç',
     categoryGroups: 'Kategori grupları',
     dailyTriple: "Günün 3'lü Tahmini",
+    dailyTripleShort: "Günün 3'lüsü",
     creatorStudio: 'Hikâye Stüdyosu',
     newBadge: 'YENİ',
     langSettingsTitle: 'Dil Ayarları',
@@ -119,9 +123,11 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
   en: {
     brandSub: 'Science & Lang',
     categoryAll: 'Category: All',
+    categoryAllShort: 'All Topics',
     chooseTopic: 'Choose Topic',
     categoryGroups: 'Category groups',
     dailyTriple: 'Daily Triple',
+    dailyTripleShort: 'Daily Triple',
     creatorStudio: 'Creator Studio',
     newBadge: 'NEW',
     langSettingsTitle: 'Language Settings',
@@ -169,9 +175,11 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
   es: {
     brandSub: 'Ciencia e Idioma',
     categoryAll: 'Categoría: Todo',
+    categoryAllShort: 'Todo',
     chooseTopic: 'Elegir tema',
     categoryGroups: 'Grupos de temas',
     dailyTriple: 'Triple Diario',
+    dailyTripleShort: 'Triple Diario',
     creatorStudio: 'Estudio Story',
     newBadge: 'NUEVO',
     langSettingsTitle: 'Configuración de idioma',
@@ -219,9 +227,11 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
   de: {
     brandSub: 'Wissen & Sprache',
     categoryAll: 'Kategorie: Alle',
+    categoryAllShort: 'Alle',
     chooseTopic: 'Thema wählen',
     categoryGroups: 'Themengruppen',
     dailyTriple: 'Tages-Triple',
+    dailyTripleShort: 'Tages-Triple',
     creatorStudio: 'Story-Studio',
     newBadge: 'NEU',
     langSettingsTitle: 'Spracheinstellungen',
@@ -269,9 +279,11 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
   fr: {
     brandSub: 'Science & Langue',
     categoryAll: 'Catégorie : Tout',
+    categoryAllShort: 'Tout',
     chooseTopic: 'Choisir un thème',
     categoryGroups: 'Groupes de thèmes',
     dailyTriple: 'Triple du Jour',
+    dailyTripleShort: 'Triple du Jour',
     creatorStudio: 'Studio Story',
     newBadge: 'NOUVEAU',
     langSettingsTitle: 'Paramètres de langue',
@@ -319,9 +331,11 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
   it: {
     brandSub: 'Scienza e Lingue',
     categoryAll: 'Categoria: Tutto',
+    categoryAllShort: 'Tutto',
     chooseTopic: 'Scegli tema',
     categoryGroups: 'Gruppi di temi',
     dailyTriple: 'Tripla del Giorno',
+    dailyTripleShort: 'Tripla del Giorno',
     creatorStudio: 'Studio Storie',
     newBadge: 'NUOVO',
     langSettingsTitle: 'Impostazioni lingua',
@@ -369,9 +383,11 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
   pt: {
     brandSub: 'Ciência e Idioma',
     categoryAll: 'Categoria: Tudo',
+    categoryAllShort: 'Tudo',
     chooseTopic: 'Escolher tema',
     categoryGroups: 'Grupos de temas',
     dailyTriple: 'Triplo Diário',
+    dailyTripleShort: 'Triplo Diário',
     creatorStudio: 'Estúdio de Histórias',
     newBadge: 'NOVO',
     langSettingsTitle: 'Configurações de idioma',
@@ -419,9 +435,11 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
   ja: {
     brandSub: '科学と言語',
     categoryAll: 'カテゴリ: すべて',
+    categoryAllShort: 'すべて',
     chooseTopic: 'トピックを選択',
     categoryGroups: 'グループ',
     dailyTriple: '今日の3問',
+    dailyTripleShort: '今日の3問',
     creatorStudio: 'ストーリースタジオ',
     newBadge: 'NEW',
     langSettingsTitle: '言語設定',
@@ -468,9 +486,11 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
   ko: {
     brandSub: '과학과 언어',
     categoryAll: '카테고리: 전체',
+    categoryAllShort: '전체',
     chooseTopic: '주제 선택',
     categoryGroups: '주제 그룹',
     dailyTriple: '오늘의 3문제',
+    dailyTripleShort: '오늘의 3문제',
     creatorStudio: '스토리 스튜디오',
     newBadge: 'NEW',
     langSettingsTitle: '언어 설정',
@@ -517,9 +537,11 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
   ar: {
     brandSub: 'العلوم واللغات',
     categoryAll: 'التصنيف: الكل',
+    categoryAllShort: 'الكل',
     chooseTopic: 'اختر موضوعًا',
     categoryGroups: 'المجموعات',
     dailyTriple: 'تحدي الثلاثي اليومي',
+    dailyTripleShort: 'الثلاثي اليومي',
     creatorStudio: 'استوديو القصص',
     newBadge: 'جديد',
     langSettingsTitle: 'إعدادات اللغة',
@@ -566,9 +588,11 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
   ru: {
     brandSub: 'Наука и языки',
     categoryAll: 'Категория: Все',
+    categoryAllShort: 'Все',
     chooseTopic: 'Выбрать тему',
     categoryGroups: 'Группы тем',
     dailyTriple: 'Тройка дня',
+    dailyTripleShort: 'Тройка дня',
     creatorStudio: 'Студия историй',
     newBadge: 'NEW',
     langSettingsTitle: 'Настройки языка',
@@ -616,9 +640,11 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
   zh: {
     brandSub: '科学与语言',
     categoryAll: '分类：全部',
+    categoryAllShort: '全部',
     chooseTopic: '选择主题',
     categoryGroups: '主题分组',
     dailyTriple: '每日三题',
+    dailyTripleShort: '每日三题',
     creatorStudio: '故事工作室',
     newBadge: '新',
     langSettingsTitle: '语言设置',

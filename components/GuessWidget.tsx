@@ -260,8 +260,8 @@ export default function GuessWidget({
       onDoubleClick={stop}
       onPointerDown={stop}
       onTouchStart={stop}
-      className={`pointer-events-auto w-full rounded-cik-md border border-cik-line bg-cik-surface-2 text-cik-text shadow-e1 ${
-        submitted ? 'p-2' : compact ? 'p-2.5' : 'p-3'
+      className={`pointer-events-auto w-full touch-pan-y rounded-cik-md border border-cik-line bg-cik-surface-2 text-cik-text shadow-e1 ${
+        submitted ? 'p-2' : compact ? 'rounded-2xl p-2.5' : 'p-3'
       }`}
     >
       <style>{`
@@ -274,12 +274,15 @@ export default function GuessWidget({
           background: transparent;
           cursor: pointer;
         }
+        .guess-range.guess-range-compact {
+          height: 36px;
+        }
         .guess-range:focus-visible {
           outline: 3px solid var(--cik-focus);
           outline-offset: 2px;
         }
         .guess-range::-webkit-slider-runnable-track {
-          height: 4px;
+          height: 5px;
           border-radius: 999px;
           background: var(--cik-line);
         }
@@ -288,14 +291,14 @@ export default function GuessWidget({
           appearance: none;
           height: 28px;
           width: 28px;
-          margin-top: -12px;
+          margin-top: -11.5px;
           border-radius: 999px;
           border: 2px solid var(--cik-bg-elevated);
           background: var(--cik-cta);
           box-shadow: var(--cik-e1);
         }
         .guess-range::-moz-range-track {
-          height: 4px;
+          height: 5px;
           border-radius: 999px;
           background: var(--cik-line);
           border: 0;
@@ -311,73 +314,124 @@ export default function GuessWidget({
       `}</style>
       <p
         className={`flex items-start gap-1.5 text-cik-text ${
-          textAlign === 'center' ? 'justify-center text-center' : 'text-left'
+          textAlign === 'center' || compact ? 'justify-center text-center' : 'text-left'
         } ${
-          submitted ? 'mb-1 text-xs font-semibold leading-snug' : compact ? 'cik-footnote mb-1.5 font-bold' : 'cik-callout mb-2'
+          submitted ? 'mb-1 text-xs font-semibold leading-snug' : compact ? 'mb-1 text-xs font-semibold leading-snug' : 'cik-callout mb-2'
         }`}
       >
-        <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cik-text-2" aria-hidden="true" />
-        <span className={textAlign === 'center' ? 'min-w-0 leading-snug' : 'min-w-0 flex-1 leading-snug'}>
+        {!compact && <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cik-text-2" aria-hidden="true" />}
+        <span className={textAlign === 'center' || compact ? 'min-w-0 leading-snug' : 'min-w-0 flex-1 leading-snug'}>
           {challenge.prompt}
         </span>
       </p>
 
       {!submitted ? (
         isSlider ? (
-          <div className="flex flex-col gap-2">
+          <div className={`flex flex-col ${compact ? 'gap-1' : 'gap-2'}`}>
             <p
               data-testid="guess-live-value"
               title={sliderValueText}
-              className={`cik-tabular mx-auto max-w-full whitespace-nowrap truncate text-center text-cik-text ${
-                valueIsLong ? 'cik-title-3' : 'cik-title-2'
+              className={`cik-tabular mx-auto max-w-full whitespace-nowrap truncate text-center ${
+                compact
+                  ? `font-extrabold text-cik-cta ${valueIsLong ? 'text-base' : 'text-lg leading-tight'}`
+                  : `text-cik-text ${valueIsLong ? 'cik-title-3' : 'cik-title-2'}`
               }`}
             >
               {sliderValueText}
             </p>
-            <input
-              type="range"
-              min={minVal}
-              max={maxVal}
-              step={stepVal}
-              value={sliderValue}
-              aria-label={copy.guessSliderAriaLabel}
-              aria-valuemin={minVal}
-              aria-valuemax={maxVal}
-              aria-valuenow={sliderValue}
-              aria-valuetext={sliderValueText}
-              data-testid="guess-slider-input"
-              onClick={stop}
-              onDoubleClick={stop}
-              onPointerDown={stop}
-              onTouchStart={stop}
-              onKeyDown={(e) => {
-                if (
-                  e.key !== 'ArrowLeft' &&
-                  e.key !== 'ArrowRight' &&
-                  e.key !== 'ArrowUp' &&
-                  e.key !== 'ArrowDown'
-                ) {
-                  return;
-                }
-                e.preventDefault();
-                e.stopPropagation();
-                const direction = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1;
-                nudgeSlider(direction, e.shiftKey ? 10 : 1);
-              }}
-              onChange={(e) => {
-                e.stopPropagation();
-                setSliderValue(clampStep(Number(e.target.value), minVal, maxVal, stepVal));
-              }}
-              className="guess-range"
-            />
-            <div className="flex items-start justify-between gap-3">
-              <span data-testid="guess-min" className="cik-footnote min-w-0 truncate text-cik-text-2">
-                {minLabelText}
-              </span>
-              <span data-testid="guess-max" className="cik-footnote min-w-0 truncate text-right text-cik-text-2">
-                {maxLabelText}
-              </span>
-            </div>
+            {compact ? (
+              <div className="flex items-center gap-2">
+                <span data-testid="guess-min" className="cik-footnote shrink-0 font-semibold text-cik-text-2">
+                  {minLabelText}
+                </span>
+                <input
+                  type="range"
+                  min={minVal}
+                  max={maxVal}
+                  step={stepVal}
+                  value={sliderValue}
+                  aria-label={copy.guessSliderAriaLabel}
+                  aria-valuemin={minVal}
+                  aria-valuemax={maxVal}
+                  aria-valuenow={sliderValue}
+                  aria-valuetext={sliderValueText}
+                  data-testid="guess-slider-input"
+                  onClick={stop}
+                  onDoubleClick={stop}
+                  onPointerDown={stop}
+                  onTouchStart={stop}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key !== 'ArrowLeft' &&
+                      e.key !== 'ArrowRight' &&
+                      e.key !== 'ArrowUp' &&
+                      e.key !== 'ArrowDown'
+                    ) {
+                      return;
+                    }
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const direction = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1;
+                    nudgeSlider(direction, e.shiftKey ? 10 : 1);
+                  }}
+                  onChange={(e) => {
+                    e.stopPropagation();
+                    setSliderValue(clampStep(Number(e.target.value), minVal, maxVal, stepVal));
+                  }}
+                  className="guess-range guess-range-compact min-w-0 flex-1"
+                />
+                <span data-testid="guess-max" className="cik-footnote shrink-0 text-right font-semibold text-cik-text-2">
+                  {maxLabelText}
+                </span>
+              </div>
+            ) : (
+              <>
+                <input
+                  type="range"
+                  min={minVal}
+                  max={maxVal}
+                  step={stepVal}
+                  value={sliderValue}
+                  aria-label={copy.guessSliderAriaLabel}
+                  aria-valuemin={minVal}
+                  aria-valuemax={maxVal}
+                  aria-valuenow={sliderValue}
+                  aria-valuetext={sliderValueText}
+                  data-testid="guess-slider-input"
+                  onClick={stop}
+                  onDoubleClick={stop}
+                  onPointerDown={stop}
+                  onTouchStart={stop}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key !== 'ArrowLeft' &&
+                      e.key !== 'ArrowRight' &&
+                      e.key !== 'ArrowUp' &&
+                      e.key !== 'ArrowDown'
+                    ) {
+                      return;
+                    }
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const direction = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1;
+                    nudgeSlider(direction, e.shiftKey ? 10 : 1);
+                  }}
+                  onChange={(e) => {
+                    e.stopPropagation();
+                    setSliderValue(clampStep(Number(e.target.value), minVal, maxVal, stepVal));
+                  }}
+                  className="guess-range"
+                />
+                <div className="flex items-start justify-between gap-3">
+                  <span data-testid="guess-min" className="cik-footnote min-w-0 truncate text-cik-text-2">
+                    {minLabelText}
+                  </span>
+                  <span data-testid="guess-max" className="cik-footnote min-w-0 truncate text-right text-cik-text-2">
+                    {maxLabelText}
+                  </span>
+                </div>
+              </>
+            )}
 
             <motion.button
               type="button"
@@ -386,7 +440,9 @@ export default function GuessWidget({
               data-testid="guess-submit-btn"
               onClick={handleSliderSubmit}
               onDoubleClick={stop}
-              className="cik-headline mx-auto mt-1 flex min-h-11 min-w-[160px] items-center justify-center rounded-pill border border-white/15 bg-cik-cta px-5 text-cik-on-cta shadow-sticker transition hover:brightness-105 active:shadow-sticker-press"
+              className={`cik-headline mx-auto flex items-center justify-center rounded-pill border border-white/15 bg-cik-cta px-5 text-cik-on-cta shadow-sticker transition hover:brightness-105 active:shadow-sticker-press ${
+                compact ? 'mt-0.5 min-h-10 w-full text-[13px] font-semibold' : 'mt-1 min-h-11 min-w-[160px]'
+              }`}
             >
               {LOCK_GUESS_LABELS[activeUiLang] ?? LOCK_GUESS_LABELS.en}
             </motion.button>

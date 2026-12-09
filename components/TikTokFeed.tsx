@@ -8,10 +8,8 @@ import {
   Check,
   ChevronDown,
   Globe,
-  Moon,
   RefreshCw,
   Sparkles,
-  Sun,
 } from 'lucide-react';
 import AdSlot, { ADS_ENABLED } from '@/components/AdSlot';
 import CategoryIcon from '@/components/CategoryIcon';
@@ -237,7 +235,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     onChangeVocabLevel,
     onOpenLanguageModal,
     onChangeLanguagePair,
-    onToggleDarkMode,
+    onToggleDarkMode: _onToggleDarkMode,
     onFlipCard,
     onBeforeSlideNavigate,
     onOpenDetail,
@@ -346,7 +344,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     activeCategory === 'all'
       ? activeSuperGroup !== 'all' && activeGroupMeta
         ? activeGroupMeta.label[effectiveUiLang] ?? activeGroupMeta.label[lang]
-        : chrome.categoryAll
+        : chrome.categoryAllShort
       : activeCategoryMeta.label[effectiveUiLang] ?? activeCategoryMeta.label[lang];
 
   useEffect(() => {
@@ -1408,12 +1406,12 @@ const isBlockingOverlayDomOpen = (): boolean =>
             aria-haspopup="menu"
             aria-expanded={isCategoryDrawerOpen}
             data-testid="choose-category-btn"
-            className={`scrolly-tactile inline-flex h-9 w-full min-w-0 max-w-[138px] items-center gap-1.5 overflow-hidden rounded-pill border border-cik-line bg-cik-surface/95 px-2.5 py-1.5 text-xs font-semibold leading-none text-cik-text shadow-e1 backdrop-blur-md sm:max-w-[200px] sm:px-3 ${
+            className={`scrolly-tactile inline-flex h-9 max-w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-pill border border-cik-line bg-cik-surface/95 px-2.5 py-1.5 text-xs font-semibold leading-none text-cik-text shadow-e1 backdrop-blur-md sm:px-3 ${
               chromeBlocked ? 'pointer-events-none' : 'pointer-events-auto'
             }`}
           >
             <CategoryIcon id={activeCategory} size={14} className="h-3.5 w-3.5 shrink-0" />
-            <span className="min-w-0 truncate">{categoryTriggerLabel}</span>
+            <span className="min-w-0 truncate whitespace-nowrap">{categoryTriggerLabel}</span>
             <ChevronDown
               size={14}
               strokeWidth={2.2}
@@ -1541,10 +1539,10 @@ const isBlockingOverlayDomOpen = (): boolean =>
             }}
             aria-label={chrome.dailyTriple}
             title={chrome.dailyTriple}
-            className="scrolly-tactile inline-flex h-9 shrink-0 items-center gap-1 rounded-pill border border-cik-line bg-cik-butter px-2 text-xs font-extrabold text-cik-butter-text shadow-e1 hover:opacity-90 sm:px-2.5"
+            className="scrolly-tactile inline-flex h-9 shrink-0 items-center gap-1 rounded-pill border border-cik-line bg-cik-butter px-2.5 text-xs font-extrabold text-cik-butter-text shadow-e1 hover:opacity-90"
           >
             <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{effectiveUiLang === 'tr' ? "3'lü" : '3x'}</span>
+            <span className="whitespace-nowrap">{chrome.dailyTripleShort}</span>
           </Link>
           <Link
             href="/studio"
@@ -1555,25 +1553,6 @@ const isBlockingOverlayDomOpen = (): boolean =>
           >
             <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
           </Link>
-          <button
-            type="button"
-            data-testid="mobile-theme-toggle-btn"
-            aria-label={darkMode ? chrome.switchToLight : chrome.switchToDark}
-            title={darkMode ? chrome.switchToLight : chrome.switchToDark}
-            disabled={chromeBlocked}
-            onClick={() => {
-              if (chromeBlocked) return;
-              onButtonPop();
-              onToggleDarkMode();
-            }}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface/95 text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2"
-          >
-            {darkMode ? (
-              <Sun className="h-4 w-4 text-cik-butter-text" aria-hidden="true" />
-            ) : (
-              <Moon className="h-4 w-4 text-cik-cta" aria-hidden="true" />
-            )}
-          </button>
           <LanguageMenu
             uiLang={effectiveUiLang}
             targetLang={targetLang}
@@ -1963,7 +1942,7 @@ function LanguageMenu({
           window.dispatchEvent(new CustomEvent('scrolly-open-language-picker'));
         }
       }}
-      className="relative inline-flex h-9 shrink-0 items-center gap-0.5 rounded-xl border border-cik-line bg-cik-surface/95 px-1.5 text-[10px] font-extrabold tracking-wide text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2 sm:gap-1 sm:px-2.5 sm:text-[11px]"
+      className="relative inline-flex h-9 shrink-0 items-center gap-0.5 rounded-pill border border-cik-line bg-cik-surface/95 px-2 text-[10px] font-extrabold tracking-wide text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2 sm:gap-1 sm:px-2.5 sm:text-[11px]"
     >
       <Globe size={13} strokeWidth={2} aria-hidden="true" className="text-cik-cta sm:h-3.5 sm:w-3.5" />
       <span>{uiLang.toUpperCase()}</span>

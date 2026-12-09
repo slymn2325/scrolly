@@ -655,39 +655,83 @@ export default function ScrollyStoryPlayer({
                       {card.body}
                     </p>
 
-                    {!isExpanded ? (
-                      <div
-                        className={`relative z-20 flex w-full shrink-0 items-center pt-0.5 ${
-                          isCentered ? 'justify-center' : 'justify-start'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          data-testid="story-sheet-expand-btn"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setExpandedCardId(card.id);
-                          }}
-                          className={`scrolly-tactile pointer-events-auto relative z-20 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-e1 hover:bg-cik-cta/10 ${
-                            isCentered ? 'mx-auto' : ''
+                    {(() => {
+                      const hasCardCta = Boolean(card.ctaLabel && safeCtaUrl);
+                      const hasFinalCta = idx === cards.length - 1 && finalCtaActive;
+                      const hasCompletion = allCompleted && idx === cards.length - 1;
+                      const hasLongCopy =
+                        (card.body?.trim().length ?? 0) > 95 ||
+                        (card.headline?.trim().length ?? 0) > 65;
+                      const needsExpand = hasLongCopy || hasCardCta || hasFinalCta || hasCompletion;
+                      if (isExpanded || !needsExpand) return null;
+                      return (
+                        <div
+                          className={`relative z-20 flex w-full shrink-0 items-center pt-0.5 ${
+                            isCentered ? 'justify-center' : 'justify-start'
                           }`}
                         >
-                          <span>
-                            {quizActive
-                              ? language === 'tr'
-                                ? 'Tahmin Et / Genişlet ▴'
-                                : 'Guess / Expand ▴'
-                              : language === 'tr'
-                                ? 'Genişlet ▴'
-                                : 'Expand ▴'}
-                          </span>
-                        </button>
+                          <button
+                            type="button"
+                            data-testid="story-sheet-expand-btn"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setExpandedCardId(card.id);
+                            }}
+                            className={`scrolly-tactile pointer-events-auto relative z-20 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-e1 hover:bg-cik-cta/10 ${
+                              isCentered ? 'mx-auto' : ''
+                            }`}
+                          >
+                            <span>
+                              {language === 'tr' ? 'Devamını gör ▴' : 'Read more ▴'}
+                            </span>
+                          </button>
+                        </div>
+                      );
+                    })()}
+
+                    {quizActive ? (
+                      <div className="w-full pt-0.5">
+                        <GuessWidget
+                          factId={`${storyId || 'preview'}-${card.id}`}
+                          challenge={challenge}
+                          lang={language}
+                          hideFlipCta
+                          hideXpBadge
+                          compact
+                          textAlign={theme.textAlign ?? 'left'}
+                          initialAnsweredState={
+                            existingAnswer
+                              ? {
+                                  tier: existingAnswer.tier,
+                                  earnedXp: existingAnswer.earnedXp,
+                                  accuracyPct: existingAnswer.accuracyPct,
+                                }
+                              : null
+                          }
+                          onGuessAnswered={(xpAwarded, isAccurate, details) => {
+                            const tier: 'spotOn' | 'close' | 'participated' = isAccurate
+                              ? 'spotOn'
+                              : 'participated';
+                            setAnswersByCardId((prev) => ({
+                              ...prev,
+                              [card.id]: {
+                                tier,
+                                earnedXp: xpAwarded,
+                                accuracyPct: details.accuracyPct,
+                                correct: isAccurate,
+                              },
+                            }));
+                            emitStoryEvent('guess_answer', idx, { correct: isAccurate });
+                          }}
+                          onRequestFlip={() => {}}
+                          onButtonPop={() => {}}
+                        />
                       </div>
                     ) : null}
 
-                    {/* Expanded Region: Optional CTA + Quick Guess + Completion */}
+                    {/* Expanded Region: Optional CTA + Completion */}
                     {isExpanded ? (
                       <div
                         className={`flex w-full flex-col gap-2 pb-1 pt-1 ${
@@ -786,44 +830,6 @@ export default function ScrollyStoryPlayer({
                                 </a>
                               ) : null}
                             </div>
-                          ) : null}
-
-                          {quizActive ? (
-                            <GuessWidget
-                              factId={`${storyId || 'preview'}-${card.id}`}
-                              challenge={challenge}
-                              lang={language}
-                              hideFlipCta
-                              hideXpBadge
-                              compact
-                              textAlign={theme.textAlign ?? 'left'}
-                              initialAnsweredState={
-                                existingAnswer
-                                  ? {
-                                      tier: existingAnswer.tier,
-                                      earnedXp: existingAnswer.earnedXp,
-                                      accuracyPct: existingAnswer.accuracyPct,
-                                    }
-                                  : null
-                              }
-                              onGuessAnswered={(xpAwarded, isAccurate, details) => {
-                                const tier: 'spotOn' | 'close' | 'participated' = isAccurate
-                                  ? 'spotOn'
-                                  : 'participated';
-                                setAnswersByCardId((prev) => ({
-                                  ...prev,
-                                  [card.id]: {
-                                    tier,
-                                    earnedXp: xpAwarded,
-                                    accuracyPct: details.accuracyPct,
-                                    correct: isAccurate,
-                                  },
-                                }));
-                                emitStoryEvent('guess_answer', idx, { correct: isAccurate });
-                              }}
-                              onRequestFlip={() => {}}
-                              onButtonPop={() => {}}
-                            />
                           ) : null}
 
                           {allCompleted && idx === cards.length - 1 ? (
