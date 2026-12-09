@@ -274,7 +274,7 @@ export default function SingleFactView({
     setUserNickname(state.nickname);
     setIsFavorite(state.favoriteIds.includes(fact.id));
     if (!hasExplicitLang && (state.lang === 'tr' || state.lang === 'en')) {
-      setLang(state.lang);
+      setLang(state.lang === 'en' ? 'en' : 'tr');
     }
     if (!trackedDetailViewRef.current) {
       trackedDetailViewRef.current = true;
@@ -652,11 +652,12 @@ export default function SingleFactView({
   const pageDir = activeLangMeta?.dir ?? 'ltr';
   const categoryHref = buildCategoryHref(categorySlug, lang);
   const canonicalPath = buildFactHref(primarySlug, lang);
-  const homeHref = lang === 'tr' ? '/' : lang === 'en' ? '/en' : `/?lang=${lang}`;
+  const safeLangParam = encodeURIComponent(normalizeEnabledLanguage(lang) ?? 'tr');
+  const homeHref = lang === 'tr' ? '/' : lang === 'en' ? '/en' : `/?lang=${safeLangParam}`;
   const feedOpenHref =
     lang === 'tr'
       ? `/?fact=${encodeURIComponent(primarySlug)}`
-      : `/?fact=${encodeURIComponent(primarySlug)}&lang=${lang}`;
+      : `/?fact=${encodeURIComponent(primarySlug)}&lang=${safeLangParam}`;
   const optionLetters = ['A', 'B', 'C'] as const;
 
   return (
