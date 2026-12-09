@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
@@ -11,6 +11,7 @@ import {
   CalendarCheck,
   CheckCircle2,
   Flame,
+  RefreshCw,
   Sparkles,
   Timer,
   Trophy,
@@ -32,10 +33,15 @@ import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/langua
 import type { LocalizedContent } from '@/types/fact';
 import { sheetTransition } from '@/lib/motion';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/fluentAssets';
+import {
+  getDueLocalSrsItems,
+  SRS_UPDATED_EVENT,
+  syncDueSrsItemsFromApi,
+} from '@/utils/srsQueue';
 import { useEscapeClose } from '@/utils/useEscapeClose';
 import { normalizeCategoryAccuracy, type UserMemoryState } from '@/utils/userMemory';
 
-export type QuizModeChoice = 'daily' | 'weekly' | 'memory' | 'vocabulary';
+export type QuizModeChoice = 'daily' | 'weekly' | 'memory' | 'vocabulary' | 'srs_review';
 
 interface QuizHubModalProps {
   open: boolean;
@@ -95,8 +101,32 @@ export default function QuizHubModal({
   const reduced = useReducedMotion() === true;
   const clampedRecent = Math.min(5, Math.max(0, recentCount));
   const sprintSlotsFilled = dailyCompleted ? 5 : 0;
+  const [dueCount, setDueCount] = useState(0);
 
   useEscapeClose(open && !isPage, onClose);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let cancelled = false;
+    const refreshDueCount = () => {
+      if (!cancelled) {
+        setDueCount(getDueLocalSrsItems().length);
+      }
+    };
+    refreshDueCount();
+    if (open) {
+      void syncDueSrsItemsFromApi().then((items) => {
+        if (!cancelled) setDueCount(items.length);
+      });
+    }
+    window.addEventListener(SRS_UPDATED_EVENT, refreshDueCount);
+    window.addEventListener('storage', refreshDueCount);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(SRS_UPDATED_EVENT, refreshDueCount);
+      window.removeEventListener('storage', refreshDueCount);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -126,6 +156,17 @@ export default function QuizHubModal({
 
   if (!open) return null;
 
+  const isTr = activeUiLang === 'tr';
+  const dueReviewsTitle = isTr ? 'Tekrar Zamanı' : 'Due Reviews';
+  const dueBadgeText =
+    dueCount > 0
+      ? isTr
+        ? `${dueCount} bekleyen`
+        : `${dueCount} due`
+      : isTr
+        ? 'Hepsi tamam'
+        : 'All caught up';
+
   const modes: Array<{
     id: QuizModeChoice;
     testId: string;
@@ -135,6 +176,22 @@ export default function QuizHubModal({
     meta?: string;
     tone: string;
   }> = [
+    {
+      id: 'srs_review',
+      testId: 'start-srs-review-btn',
+      title: dueReviewsTitle,
+      body:
+        dueCount > 0
+          ? isTr
+            ? 'Vadesi gelen kelimeleri ve kaçırdığın kartları hemen tekrar et.'
+            : 'Practice overdue vocabulary and missed fact cards on demand.'
+          : isTr
+            ? 'Bugün bekleyen tekrar kartın yok. İstersen hızlı bir hafıza pratiği yapabilirsin.'
+            : "You're caught up on due reviews. Practice a quick memory drill anytime.",
+      icon: <RefreshCw size={22} strokeWidth={2} aria-hidden="true" />,
+      meta: dueBadgeText,
+      tone: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300',
+    },
     {
       id: 'daily',
       testId: 'start-daily-sprint-btn',
@@ -282,6 +339,31 @@ export default function QuizHubModal({
         <div className="mt-3 flex flex-col gap-2">
           <button
             type="button"
+            data-testid="quick-switch-srs-review-btn"
+            onClick={() => {
+              onButtonPop();
+              onSelectMode(dueCount > 0 ? 'srs_review' : 'memory');
+            }}
+            className="inline-flex min-h-10 w-full items-center justify-between rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 text-xs font-semibold text-cik-text transition-colors hover:border-indigo-300 dark:hover:border-indigo-500/40"
+          >
+            <span className="inline-flex items-center gap-2">
+              <RefreshCw size={15} className="text-cik-cta" aria-hidden="true" />
+              <span>{dueReviewsTitle}</span>
+            </span>
+            <span
+              data-testid="quick-switch-srs-due-badge"
+              className={`tabular-nums rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                dueCount > 0
+                  ? 'bg-cik-butter text-cik-butter-text'
+                  : 'bg-cik-mint text-cik-mint-text'
+              }`}
+            >
+              {dueBadgeText}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               onButtonPop();
               onSelectMode('memory');
@@ -332,9 +414,80 @@ export default function QuizHubModal({
       />
     ) : null;
 
+  const dueReviewMode = modes.find((mode) => mode.id === 'srs_review');
+  const gridModes = modes.filter((mode) => mode.id !== 'srs_review');
+
+  const dueReviewsBanner = dueReviewMode ? (
+    <div
+      data-testid="quiz-hub-due-reviews-card"
+      data-due-count={dueCount}
+      className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm transition-shadow hover:shadow-md sm:p-6"
+    >
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="flex items-start gap-4">
+          <span
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${dueReviewMode.tone}`}
+          >
+            {dueReviewMode.icon}
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h3 className="font-display text-lg font-bold text-cik-text">
+                {dueReviewMode.title}
+              </h3>
+              <span
+                data-testid="quiz-hub-due-count-badge"
+                className={`tabular-nums inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                  dueCount > 0
+                    ? 'bg-cik-butter text-cik-butter-text'
+                    : 'bg-cik-mint text-cik-mint-text'
+                }`}
+              >
+                {dueCount === 0 ? (
+                  <CheckCircle2 size={13} strokeWidth={2.2} aria-hidden="true" />
+                ) : null}
+                {dueBadgeText}
+              </span>
+            </div>
+            <p className="mt-1 text-sm leading-relaxed text-cik-text-2">
+              {dueReviewMode.body}
+            </p>
+          </div>
+        </div>
+
+        <motion.button
+          type="button"
+          whileTap={reduced ? undefined : { scale: 0.98 }}
+          transition={sheetTransition(reduced, 'close')}
+          data-testid={dueReviewMode.testId}
+          onClick={() => {
+            onButtonPop();
+            onSelectMode(dueCount > 0 ? 'srs_review' : 'memory');
+          }}
+          className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition-colors ${focusRing} ${
+            dueCount > 0
+              ? 'bg-cik-cta text-cik-on-cta hover:bg-cik-cta-pressed'
+              : 'border border-cik-line bg-cik-surface-2 text-cik-text hover:border-indigo-300 hover:text-cik-cta dark:hover:border-indigo-500/40'
+          }`}
+        >
+          <span>
+            {dueCount > 0
+              ? isTr
+                ? 'Tekrara Başla'
+                : 'Start Review'
+              : isTr
+                ? 'Hafıza Pratiği'
+                : 'Practice Memory'}
+          </span>
+          <ArrowRight size={16} aria-hidden="true" />
+        </motion.button>
+      </div>
+    </div>
+  ) : null;
+
   const modesGrid = (
     <div className={`grid gap-4 ${isPage ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
-      {modes.map((mode) => (
+      {gridModes.map((mode) => (
         <motion.button
           key={mode.id}
           type="button"
@@ -433,6 +586,7 @@ export default function QuizHubModal({
       {isPage ? (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-8">
+            {dueReviewsBanner}
             {dailyTripleBlock}
             {modesGrid}
           </div>
@@ -440,6 +594,7 @@ export default function QuizHubModal({
         </div>
       ) : (
         <div className="space-y-5">
+          {dueReviewsBanner}
           {rightSidebarColumn}
           {dailyTripleBlock}
           {modesGrid}

@@ -3,11 +3,14 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ChevronRight, Compass, Home, Sparkles } from 'lucide-react';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import { getCategoryMeta } from '@/i18n/translations';
+import { buildThinGuardedCategoryHreflang } from '@/lib/factMultilingual';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
 import { getAllTurkishWordEntries, getIndexableTurkishFacts } from '@/lib/turkishSeoServer';
 import { fitDocumentTitle } from '@/utils/factSeo';
+import { categoryIdToRouteSlug } from '@/utils/factsData';
 import { CATEGORY_SUB_ICON_MAP } from '@/utils/fluentAssets';
 import {
   MAIN_TURKISH_SUPER_GROUP_SLUGS,
@@ -43,16 +46,30 @@ export async function generateMetadata({ params }: KategoriPageProps): Promise<M
   const title = fitDocumentTitle(hub.seoTitle);
   const description = hub.seoDescription;
 
+  let languages: Record<string, string> = {
+    tr: canonicalUrl,
+    'x-default': canonicalUrl,
+  };
+  if (hub.kind === 'topic' && hub.categoryIds.length === 1) {
+    const topicCategoryId = hub.categoryIds[0];
+    const englishSlug = categoryIdToRouteSlug(topicCategoryId);
+    const allFacts = await getIndexableTurkishFacts();
+    const topicFacts = allFacts
+      .filter((entry) => entry.fact.category === topicCategoryId)
+      .map((entry) => entry.fact);
+    const reciprocal = buildThinGuardedCategoryHreflang(topicFacts, englishSlug, 1);
+    if (reciprocal) {
+      languages = reciprocal;
+    }
+  }
+
   return {
     title,
     description,
     keywords: [hub.name, 'Scrolly', 'bilgi kartları', 'hızlı tahmin', 'quiz'],
     alternates: {
       canonical: canonicalUrl,
-      languages: {
-        tr: canonicalUrl,
-        'x-default': canonicalUrl,
-      },
+      languages,
     },
     openGraph: {
       title,
@@ -196,7 +213,7 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[54rem] space-y-6 px-4 pt-6">
+        <MainLandmark className="mx-auto max-w-[54rem] space-y-6 px-4 pt-6">
           <nav
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text-2"
@@ -391,7 +408,7 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
               </div>
             </section>
           ) : null}
-        </main>
+        </MainLandmark>
 
         <SiteTrustFooter lang="tr" />
       </div>

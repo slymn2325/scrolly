@@ -92,22 +92,27 @@ export async function loadUiStrings(
     return cached;
   }
 
-  let pending = inFlightLoads.get(code);
-  if (!pending) {
-    pending = importLocaleJson(code)
-      .then((raw) => {
-        const merged = mergeWithFallback(raw);
-        localeCache.set(code, merged);
-        return merged;
-      })
-      .catch(() => translations.en as UiStrings)
-      .finally(() => {
-        inFlightLoads.delete(code);
-      });
-    inFlightLoads.set(code, pending);
+  let baseStrings: UiStrings;
+  if (code === 'tr' || code === 'en') {
+    baseStrings = translations[code] as UiStrings;
+  } else {
+    let pending = inFlightLoads.get(code);
+    if (!pending) {
+      pending = importLocaleJson(code)
+        .then((raw) => {
+          const merged = mergeWithFallback(raw);
+          localeCache.set(code, merged);
+          return merged;
+        })
+        .catch(() => translations.en as UiStrings)
+        .finally(() => {
+          inFlightLoads.delete(code);
+        });
+      inFlightLoads.set(code, pending);
+    }
+    baseStrings = await pending;
   }
 
-  const baseStrings = await pending;
   if (!overrides) {
     return baseStrings;
   }
@@ -124,4 +129,13 @@ export function preloadUiStrings(lang: string): void {
 
 export function getUiDirection(lang: string): 'ltr' | 'rtl' {
   return getLanguageMeta(lang)?.dir ?? 'ltr';
+}
+
+export function formatUiString(
+  template: string,
+  params: Record<string, string | number>
+): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
+    key in params ? String(params[key]) : match
+  );
 }
