@@ -39,7 +39,7 @@ import { buildStructuredDetailHighlights } from '@/utils/topicMotif';
 import { useEscapeClose } from '@/utils/useEscapeClose';
 import { speakVocabularyText } from '@/utils/vocabNotebook';
 
-export type ActiveQuizMode = 'memory' | 'daily' | 'weekly' | 'duel' | 'vocabulary';
+export type ActiveQuizMode = 'memory' | 'daily' | 'weekly' | 'duel' | 'vocabulary' | 'srs_review';
 
 interface MemoryQuizCardProps {
   questions: QuizQuestionItem[];
@@ -51,6 +51,11 @@ interface MemoryQuizCardProps {
   onTickSound: (urgent: boolean) => void;
   onButtonPop: () => void;
   onStepXp?: (xpDelta: number, category: string) => void;
+  onAnswer?: (entry: {
+    itemId: string;
+    itemType: 'fact' | 'vocab';
+    isCorrect: boolean;
+  }) => void;
   onComplete: (
     results: boolean[],
     sourceCategories: string[],
@@ -58,14 +63,15 @@ interface MemoryQuizCardProps {
     elapsedSec: number,
     usedQuestionIds: string[],
     usedSnapshots?: ChallengeQuestionSnapshot[],
-    awardedStepXp?: number
+    awardedStepXp?: number,
+    selectedOptionIndices?: (number | null)[]
   ) => void;
   onSkip: () => void;
 }
 
 function getDefaultDuration(mode: ActiveQuizMode): number {
   if (mode === 'weekly') return 90;
-  if (mode === 'daily' || mode === 'vocabulary') return 60;
+  if (mode === 'daily' || mode === 'vocabulary' || mode === 'srs_review') return 60;
   return 45;
 }
 
@@ -107,6 +113,10 @@ interface EffectiveQuizEntry {
     meaningTr: string;
     exampleEn: string;
     exampleTr: string;
+  };
+  srsItem?: {
+    itemType: 'fact' | 'vocab';
+    itemId: string;
   };
 }
 
@@ -292,6 +302,7 @@ export default function MemoryQuizCard({
   onTickSound,
   onButtonPop,
   onStepXp,
+  onAnswer,
   onComplete,
   onSkip,
 }: MemoryQuizCardProps) {
@@ -304,6 +315,7 @@ export default function MemoryQuizCard({
   const [timeLeft, setTimeLeft] = useState(initialTotalSeconds);
   const [totalBudgetUsed, setTotalBudgetUsed] = useState(initialTotalSeconds);
   const [results, setResults] = useState<boolean[]>([]);
+  const [selectedOptionIndices, setSelectedOptionIndices] = useState<(number | null)[]>([]);
   const [comboStreak, setComboStreak] = useState(0);
   const [totalScore, setTotalScore] = useState(0);
   const [rewardUsed, setRewardUsed] = useState(false);
@@ -374,10 +386,10 @@ export default function MemoryQuizCard({
 
     return questions.map((item, idx) => {
       const matchedVocab = vocabMap.get(item.fact.id);
-      if (matchedVocab) {
-        return buildVocabQuizEntry(matchedVocab, poolVocab, idx, seedKey);
-      }
-      return factToEffectiveQuizEntry(item.fact);
+      const baseEntry = matchedVocab
+        ? buildVocabQuizEntry(matchedVocab, poolVocab, idx, seedKey)
+        : factToEffectiveQuizEntry(item.fact);
+      return item.srsItem ? { ...baseEntry, srsItem: item.srsItem } : baseEntry;
     });
   }, [questions, duelConfig, quizMode, vocabularyPool]);
 
@@ -390,7 +402,7 @@ export default function MemoryQuizCard({
 
   const prepared = useMemo(() => {
     if (!currentEntry || !localized) {
-      return { options: [] as string[], correctIndex: 0 };
+      return { options: [] as string[], correctIndex: 0, originalIndices: [] as number[] };
     }
     return prepareQuizOptions(localized.quiz, `${currentEntry.id}-${lang}`);
   }, [localized, currentEntry, lang]);
@@ -487,6 +499,13 @@ export default function MemoryQuizCard({
       vibrateTap(8);
       setSelectedOption(optionIdx);
       const correct = optionIdx === prepared.correctIndex;
+      onAnswer?.({
+        itemId: currentEntry.srsItem?.itemId ?? currentEntry.id,
+        itemType:
+          currentEntry.srsItem?.itemType ??
+          (currentEntry.sourceCategory === 'vocabulary' ? 'vocab' : 'fact'),
+        isCorrect: correct,
+      });
       void trackEvent(
         currentEntry.id,
         currentEntry.sourceCategory,
@@ -521,6 +540,7 @@ export default function MemoryQuizCard({
       comboStreak,
       onAnswerSound,
       onStepXp,
+      onAnswer,
       quizMode,
     ]
   );
@@ -543,7 +563,7 @@ export default function MemoryQuizCard({
   };
 
   const finishQuiz = useCallback(
-    (finalResults: boolean[]) => {
+    (finalResults: boolean[], finalSelectedIndices: (number | null)[]) => {
       const correctSoFar = finalResults.filter(Boolean).length;
       const speedBonus = correctSoFar > 0 && timeLeft > 0 ? timeLeft * 5 : 0;
       const finalScore = totalScore + speedBonus;
@@ -581,7 +601,8 @@ export default function MemoryQuizCard({
         elapsedSec,
         usedIds,
         usedSnapshots,
-        awardedStepXpRef.current
+        awardedStepXpRef.current,
+        finalSelectedIndices
       );
     },
     [timeLeft, totalScore, totalBudgetUsed, effectiveQuestions, onComplete]
@@ -593,6 +614,9 @@ export default function MemoryQuizCard({
     onButtonPop();
 
     const updatedResults = [...results, isCorrect];
+    const canonicalSelected =
+      selectedOption !== null ? (prepared.originalIndices[selectedOption] ?? null) : null;
+    const updatedSelectedIndices = [...selectedOptionIndices, canonicalSelected];
 
     if (timedOut || isLastQuestion) {
       const padded =
@@ -602,11 +626,19 @@ export default function MemoryQuizCard({
               ...Array(effectiveQuestions.length - updatedResults.length).fill(false),
             ]
           : updatedResults;
-      finishQuiz(padded);
+      const paddedSelected =
+        updatedSelectedIndices.length < effectiveQuestions.length
+          ? [
+              ...updatedSelectedIndices,
+              ...Array(effectiveQuestions.length - updatedSelectedIndices.length).fill(null),
+            ]
+          : updatedSelectedIndices;
+      finishQuiz(padded, paddedSelected);
       return;
     }
 
     setResults(updatedResults);
+    setSelectedOptionIndices(updatedSelectedIndices);
     setSelectedOption(null);
     setLastGainedXp(0);
     setCurrentIndex((prev) => prev + 1);
@@ -615,6 +647,9 @@ export default function MemoryQuizCard({
     onButtonPop,
     results,
     isCorrect,
+    selectedOption,
+    prepared.originalIndices,
+    selectedOptionIndices,
     timedOut,
     isLastQuestion,
     effectiveQuestions.length,
@@ -669,7 +704,11 @@ export default function MemoryQuizCard({
         ? t.weeklyMarathonTitle
         : quizMode === 'vocabulary'
           ? t.wordLabTitle
-          : t.quizBadge;
+          : quizMode === 'srs_review'
+            ? lang === 'tr'
+              ? 'Tekrar Zamanı'
+              : 'Due Reviews'
+            : t.quizBadge;
   const optionLetters = ['A', 'B', 'C', 'D'] as const;
   const multiplierLabel = formatComboMultiplier(comboStreak);
   const topicExplanation =

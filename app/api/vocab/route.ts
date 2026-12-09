@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
+import { consumeAiDailyBudget } from '@/lib/aiBudget';
 import {
   generateUnifiedCards,
   getAiGenerationToken,
   type GeneratedLanguagePayload,
 } from '@/lib/aiCardGenerator';
+import { resolveStudioOrSecretAuth } from '@/lib/aiCardGeneratorAuth';
 import {
   ensureSchema,
   getPool,
@@ -19,6 +21,7 @@ import {
 import { isSearchOrAiBot, resolveApiAppLocale } from '@/lib/locale';
 import { matchMedia3Layer, toMediaAlternativeArray } from '@/lib/mediaMatcher';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
+import { readJsonBodyWithLimit } from '@/lib/requestSecurity';
 import type { VocabularyCard } from '@/types/vocabulary';
 
 export const dynamic = 'force-dynamic';
@@ -257,6 +260,75 @@ async function enrichMediaAndPersistBatch(cards: VocabularyCard[]): Promise<Voca
   return enriched;
 }
 
+async function loadCachedVocabularyForPair(params: {
+  nativeLang: EnabledLanguageCode;
+  targetLang: EnabledLanguageCode;
+  cefr: string;
+  limit: number;
+}): Promise<{
+  source: string;
+  mergedCards: VocabularyCard[];
+  pairCardCount: number;
+}> {
+  const { nativeLang, targetLang, cefr, limit } = params;
+  const dbResult = await getVocabularyCardsFilteredServer({
+    nativeLang,
+    targetLang,
+    cefrLevel: cefr === 'ALL' ? undefined : cefr,
+    limit,
+  });
+
+  const filteredDbCards = dbResult.vocabulary.filter(
+    (c) =>
+      (c.targetLang || 'en').toLowerCase() === targetLang &&
+      (c.nativeLang || 'tr').toLowerCase() === nativeLang &&
+      matchesCefr(c.cefrLevel, cefr)
+  );
+
+  let mergedCards: VocabularyCard[] = [...filteredDbCards];
+  if (mergedCards.length === 0 && targetLang !== 'en') {
+    const targetFallback = await getVocabularyCardsFilteredServer({
+      targetLang,
+      cefrLevel: cefr === 'ALL' ? undefined : cefr,
+      limit,
+    });
+    const genuineTargetCards = targetFallback.vocabulary.filter(
+      (c) =>
+        (c.targetLang || 'en').toLowerCase() === targetLang &&
+        (c.nativeLang || 'tr').toLowerCase() !== targetLang &&
+        matchesCefr(c.cefrLevel, cefr)
+    );
+    mergedCards = [...genuineTargetCards];
+  }
+  if (targetLang === 'en') {
+    const staticFiltered = getVocabularyFacts().filter((c) => matchesCefr(c.cefrLevel, cefr));
+    if (nativeLang === 'tr' || mergedCards.length === 0) {
+      const seenWords = new Set(mergedCards.map((c) => c.word.trim().toLowerCase()));
+      for (const seed of staticFiltered) {
+        const key = seed.word.trim().toLowerCase();
+        if (!key || seenWords.has(key)) continue;
+        seenWords.add(key);
+        mergedCards.push({
+          ...seed,
+          targetLang: 'en',
+          nativeLang: seed.nativeLang || 'tr',
+        });
+      }
+    }
+  }
+
+  const pairCardCount =
+    targetLang === 'en' && nativeLang === 'tr'
+      ? mergedCards.length
+      : filteredDbCards.length;
+
+  return {
+    source: dbResult.source,
+    mergedCards,
+    pairCardCount,
+  };
+}
+
 export async function GET(request: Request) {
   const ip = extractClientIp(request);
   const rl = checkRateLimit(`vocab_get:${ip}`, 120, 60_000);
@@ -316,149 +388,267 @@ export async function GET(request: Request) {
         ? Math.min(200, Math.floor(parsedLimit))
         : 60;
 
-    const dbResult = await getVocabularyCardsFilteredServer({
+    const { source, mergedCards } = await loadCachedVocabularyForPair({
       nativeLang,
       targetLang,
-      cefrLevel: cefr === 'ALL' ? undefined : cefr,
+      cefr,
       limit,
     });
 
-    const filteredDbCards = dbResult.vocabulary.filter(
-      (c) =>
-        (c.targetLang || 'en').toLowerCase() === targetLang &&
-        (c.nativeLang || 'tr').toLowerCase() === nativeLang &&
-        matchesCefr(c.cefrLevel, cefr)
-    );
-
-    let mergedCards: VocabularyCard[] = [...filteredDbCards];
-    if (mergedCards.length === 0 && targetLang !== 'en') {
-      const targetFallback = await getVocabularyCardsFilteredServer({
+    const finalCards = mergedCards.slice(0, limit);
+    return NextResponse.json(
+      {
+        ok: true,
+        source,
+        nativeLang,
         targetLang,
-        cefrLevel: cefr === 'ALL' ? undefined : cefr,
-        limit,
-      });
-      const genuineTargetCards = targetFallback.vocabulary.filter(
-        (c) =>
-          (c.targetLang || 'en').toLowerCase() === targetLang &&
-          (c.nativeLang || 'tr').toLowerCase() !== targetLang &&
-          matchesCefr(c.cefrLevel, cefr)
-      );
-      mergedCards = [...genuineTargetCards];
-    }
-    if (targetLang === 'en') {
-      const staticFiltered = getVocabularyFacts().filter((c) => matchesCefr(c.cefrLevel, cefr));
-      if (nativeLang === 'tr' || mergedCards.length === 0) {
-        const seenWords = new Set(mergedCards.map((c) => c.word.trim().toLowerCase()));
-        for (const seed of staticFiltered) {
-          const key = seed.word.trim().toLowerCase();
-          if (!key || seenWords.has(key)) continue;
-          seenWords.add(key);
-          mergedCards.push({
-            ...seed,
-            targetLang: 'en',
-            nativeLang: seed.nativeLang || 'tr',
-          });
-        }
+        cefr,
+        total: mergedCards.length,
+        generating: false,
+        cards: finalCards,
+      },
+      { status: 200, headers: NO_STORE_HEADERS }
+    );
+  } catch (err) {
+    console.error('[GET /api/vocab] Error:', err);
+    return NextResponse.json(
+      { ok: false, error: 'vocab_unavailable' },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  if (isSearchOrAiBot(request.headers.get('user-agent'))) {
+    return NextResponse.json(
+      { ok: false, error: 'bot_forbidden' },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  const auth = await resolveStudioOrSecretAuth(request);
+  if (!auth.ok) return auth.response;
+
+  const ip = extractClientIp(request);
+  const rateKey =
+    auth.mode === 'secret'
+      ? `vocab_gen:secret:${ip}`
+      : `vocab_gen:user:${auth.user.id}:${ip}`;
+  const genRl = checkRateLimit(rateKey, auth.mode === 'secret' ? 30 : 8, 10 * 60_000);
+  if (!genRl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: 'rate_limited' },
+      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(genRl.retryAfterSec) } }
+    );
+  }
+
+  const parsed = await readJsonBodyWithLimit<Record<string, unknown>>(request, 16 * 1024, {
+    allowEmpty: true,
+  });
+  if (!parsed.ok) {
+    return NextResponse.json(
+      { ok: false, error: parsed.error },
+      { status: parsed.status, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  try {
+    const body = parsed.data;
+    const rawNative = typeof body.nativeLang === 'string' ? body.nativeLang : null;
+    const rawTarget = typeof body.targetLang === 'string' ? body.targetLang : null;
+    const rawCefr = typeof body.cefr === 'string' ? body.cefr : null;
+    const rawLimit = body.limit !== undefined && body.limit !== null ? Number(body.limit) : 60;
+
+    let nativeLang: EnabledLanguageCode;
+    if (rawNative !== null && rawNative.trim().length > 0) {
+      const clean = rawNative.trim().toLowerCase();
+      if (!isEnabledLanguage(clean)) {
+        return NextResponse.json(
+          { ok: false, error: 'unsupported_native_lang' },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
       }
+      nativeLang = clean;
+    } else {
+      nativeLang = resolveApiAppLocale(request);
     }
 
-    const pairCardCount =
-      targetLang === 'en' && nativeLang === 'tr'
-        ? mergedCards.length
-        : filteredDbCards.length;
+    let targetLang: EnabledLanguageCode;
+    if (rawTarget !== null && rawTarget.trim().length > 0) {
+      const clean = rawTarget.trim().toLowerCase();
+      if (!isEnabledLanguage(clean)) {
+        return NextResponse.json(
+          { ok: false, error: 'unsupported_target_lang' },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      targetLang = clean;
+    } else {
+      targetLang = getDefaultTargetLang(nativeLang);
+    }
 
-    const isBot = isSearchOrAiBot(request.headers.get('user-agent'));
+    const cefr = (rawCefr || 'ALL').trim().toUpperCase();
+    if (!VALID_CEFR_FILTERS.has(cefr)) {
+      return NextResponse.json(
+        { ok: false, error: 'invalid_cefr' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const limit =
+      Number.isFinite(rawLimit) && rawLimit > 0
+        ? Math.min(200, Math.floor(rawLimit))
+        : 60;
+
+    const cached = await loadCachedVocabularyForPair({
+      nativeLang,
+      targetLang,
+      cefr,
+      limit,
+    });
+    let mergedCards = cached.mergedCards;
+
+    if (cached.pairCardCount >= 10 || nativeLang === targetLang) {
+      return NextResponse.json(
+        {
+          ok: true,
+          source: cached.source,
+          nativeLang,
+          targetLang,
+          cefr,
+          total: mergedCards.length,
+          cached: true,
+          generating: false,
+          cards: mergedCards.slice(0, limit),
+        },
+        { status: 200, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const aiToken = getAiGenerationToken();
+    if (!aiToken) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'ai_provider_unconfigured',
+          nativeLang,
+          targetLang,
+          cefr,
+          generating: false,
+          cards: mergedCards.slice(0, limit),
+        },
+        { status: 503, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const pairKey = `${nativeLang}::${targetLang}::${cefr}`;
+    const cooldownMap = getPairCooldownMap();
+    const lastGenAt = cooldownMap.get(pairKey) ?? 0;
+    const inFlightMap = getPairInFlightMap();
+    const existingInFlight = inFlightMap.get(pairKey);
+    const effectiveCooldownMs =
+      mergedCards.length === 0 ? EMPTY_PAIR_COOLDOWN_MS : PAIR_COOLDOWN_MS;
     let generating = false;
 
-    if (!isBot && pairCardCount < 10 && nativeLang !== targetLang && aiToken) {
-      const cooldownMap = getPairCooldownMap();
-      const lastGenAt = cooldownMap.get(pairKey) ?? 0;
-      const inFlightMap = getPairInFlightMap();
-      const existingInFlight = inFlightMap.get(pairKey);
-      const effectiveCooldownMs =
-        mergedCards.length === 0 ? EMPTY_PAIR_COOLDOWN_MS : PAIR_COOLDOWN_MS;
-
-      if (existingInFlight) {
-        generating = true;
-        if (mergedCards.length === 0) {
-          const generated = await Promise.race([
-            existingInFlight,
-            sleep(BOUNDED_EMPTY_GEN_WAIT_MS).then(() => [] as VocabularyCard[]),
-          ]);
-          if (generated.length > 0) {
-            mergedCards = [...generated, ...mergedCards];
-            generating = false;
-          }
+    if (existingInFlight) {
+      generating = true;
+      if (mergedCards.length === 0) {
+        const generated = await Promise.race([
+          existingInFlight,
+          sleep(BOUNDED_EMPTY_GEN_WAIT_MS).then(() => [] as VocabularyCard[]),
+        ]);
+        if (generated.length > 0) {
+          mergedCards = [...generated, ...mergedCards];
+          generating = false;
         }
-      } else if (Date.now() - lastGenAt >= effectiveCooldownMs) {
-        const genRl = checkRateLimit(`vocab_gen:${ip}`, 8, 10 * 60_000);
-        if (genRl.allowed) {
-          cooldownMap.set(pairKey, Date.now());
-          generating = true;
-          const isColdEmptyPair = mergedCards.length === 0;
-          const recentDbWords = await loadRecentWordsForPair(targetLang, nativeLang);
-          const existingWords = Array.from(
-            new Set([
-              ...recentDbWords,
-              ...mergedCards.map((c) => c.word.trim()).filter(Boolean),
-            ])
-          ).slice(0, RECENT_WORD_DEDUP_LIMIT);
-
-          const initialCount = isColdEmptyPair ? FAST_FIRST_BATCH_SIZE : MICRO_BATCH_SIZE;
-          const task = generateUnifiedCards({
-            cardType: 'language',
+      }
+    } else if (Date.now() - lastGenAt >= effectiveCooldownMs) {
+      const budget = await consumeAiDailyBudget({ userId: auth.user?.id ?? null });
+      if (!budget.allowed) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: 'ai_budget_exhausted',
+            reason: budget.reason,
             nativeLang,
             targetLang,
-            cefrLevel: cefr === 'ALL' ? 'B1' : cefr,
-            count: initialCount,
-            existingWords,
-          })
-            .then((result) => {
-              const mapped = result.languageCards.map(mapGeneratedLanguageToVocabCard);
-              return mapped.length > 0 ? enrichMediaAndPersistBatch(mapped) : [];
-            })
-            .then((persisted) => {
-              if (isColdEmptyPair && persisted.length > 0) {
-                const fillExclude = Array.from(
-                  new Set([
-                    ...existingWords,
-                    ...persisted.map((c) => c.word.trim()).filter(Boolean),
-                  ])
-                ).slice(0, RECENT_WORD_DEDUP_LIMIT);
-                void generateUnifiedCards({
-                  cardType: 'language',
-                  nativeLang,
-                  targetLang,
-                  cefrLevel: cefr === 'ALL' ? 'B1' : cefr,
-                  count: BACKGROUND_FILL_BATCH_SIZE,
-                  existingWords: fillExclude,
-                })
-                  .then((bgResult) => {
-                    const bgMapped = bgResult.languageCards.map(mapGeneratedLanguageToVocabCard);
-                    return bgMapped.length > 0 ? enrichMediaAndPersistBatch(bgMapped) : [];
-                  })
-                  .catch(() => []);
-              }
-              return persisted;
-            })
-            .catch(() => [] as VocabularyCard[])
-            .finally(() => {
-              inFlightMap.delete(pairKey);
-            });
-          inFlightMap.set(pairKey, task);
+            cefr,
+            generating: false,
+            cards: mergedCards.slice(0, limit),
+          },
+          {
+            status: 429,
+            headers: { ...NO_STORE_HEADERS, 'Retry-After': String(budget.retryAfterSec) },
+          }
+        );
+      }
 
-          if (isColdEmptyPair) {
-            const generated = await Promise.race([
-              task,
-              sleep(BOUNDED_EMPTY_GEN_WAIT_MS).then(() => [] as VocabularyCard[]),
-            ]);
-            if (generated.length > 0) {
-              mergedCards = [...generated, ...mergedCards];
-              generating = false;
+      cooldownMap.set(pairKey, Date.now());
+      generating = true;
+      const isColdEmptyPair = mergedCards.length === 0;
+      const recentDbWords = await loadRecentWordsForPair(targetLang, nativeLang);
+      const existingWords = Array.from(
+        new Set([
+          ...recentDbWords,
+          ...mergedCards.map((c) => c.word.trim()).filter(Boolean),
+        ])
+      ).slice(0, RECENT_WORD_DEDUP_LIMIT);
+
+      const initialCount = isColdEmptyPair ? FAST_FIRST_BATCH_SIZE : MICRO_BATCH_SIZE;
+      const userIdForBg = auth.user?.id ?? null;
+      const task = generateUnifiedCards({
+        cardType: 'language',
+        nativeLang,
+        targetLang,
+        cefrLevel: cefr === 'ALL' ? 'B1' : cefr,
+        count: initialCount,
+        existingWords,
+      })
+        .then((result) => {
+          const mapped = result.languageCards.map(mapGeneratedLanguageToVocabCard);
+          return mapped.length > 0 ? enrichMediaAndPersistBatch(mapped) : [];
+        })
+        .then(async (persisted) => {
+          if (isColdEmptyPair && persisted.length > 0) {
+            const bgBudget = await consumeAiDailyBudget({ userId: userIdForBg });
+            if (bgBudget.allowed) {
+              const fillExclude = Array.from(
+                new Set([
+                  ...existingWords,
+                  ...persisted.map((c) => c.word.trim()).filter(Boolean),
+                ])
+              ).slice(0, RECENT_WORD_DEDUP_LIMIT);
+              void generateUnifiedCards({
+                cardType: 'language',
+                nativeLang,
+                targetLang,
+                cefrLevel: cefr === 'ALL' ? 'B1' : cefr,
+                count: BACKGROUND_FILL_BATCH_SIZE,
+                existingWords: fillExclude,
+              })
+                .then((bgResult) => {
+                  const bgMapped = bgResult.languageCards.map(mapGeneratedLanguageToVocabCard);
+                  return bgMapped.length > 0 ? enrichMediaAndPersistBatch(bgMapped) : [];
+                })
+                .catch(() => []);
             }
           }
+          return persisted;
+        })
+        .catch(() => [] as VocabularyCard[])
+        .finally(() => {
+          inFlightMap.delete(pairKey);
+        });
+      inFlightMap.set(pairKey, task);
+
+      if (isColdEmptyPair) {
+        const generated = await Promise.race([
+          task,
+          sleep(BOUNDED_EMPTY_GEN_WAIT_MS).then(() => [] as VocabularyCard[]),
+        ]);
+        if (generated.length > 0) {
+          mergedCards = [...generated, ...mergedCards];
+          generating = false;
         }
       }
     }
@@ -467,7 +657,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         ok: true,
-        source: dbResult.source,
+        source: cached.source,
         nativeLang,
         targetLang,
         cefr,
@@ -478,7 +668,7 @@ export async function GET(request: Request) {
       { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.error('[GET /api/vocab] Error:', err);
+    console.error('[POST /api/vocab] Error:', err);
     return NextResponse.json(
       { ok: false, error: 'vocab_unavailable' },
       { status: 500, headers: NO_STORE_HEADERS }

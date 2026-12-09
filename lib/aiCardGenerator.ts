@@ -1,4 +1,3 @@
-import dns from 'node:dns/promises';
 import {
   getDefaultTargetLang,
   getLanguageMeta,
@@ -11,9 +10,9 @@ import {
   sanitizeVisualIntentQuery,
   type VisualIntentQueries,
 } from '@/lib/mediaMatcher';
-import { isBlockedMediaHost } from '@/lib/mediaProxyPolicy';
 import { extractPlainTextFromHtml } from '@/lib/htmlText';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
+import { fetchPublicText, resolvePublicHttpTarget } from '@/lib/safePublicFetch';
 import type {
   CategoryId,
   FactQuizContent,
@@ -379,39 +378,104 @@ export function isRootOrGenericUrl(urlStr: string): boolean {
   }
 }
 
+const SOURCE_URL_POLICY_ERROR_CODES = new Set([
+  'invalid_source_url',
+  'unsupported_protocol',
+  'credentials_not_allowed',
+  'port_not_allowed',
+  'blocked_private_host',
+  'blocked_private_ip',
+  'dns_resolution_failed',
+  'too_many_redirects',
+  'root-or-invalid-url',
+  'redirected-to-root-homepage',
+]);
+
+function isSourceUrlPolicyViolation(reason?: string): boolean {
+  return Boolean(reason && SOURCE_URL_POLICY_ERROR_CODES.has(reason));
+}
+
 export async function verifySourceUrlLive(
   urlStr: string,
   timeoutMs = SOURCE_VERIFY_TIMEOUT_MS
 ): Promise<{ ok: boolean; status: number; finalUrl: string; reason?: string }> {
   const cleanUrl = String(urlStr || '').trim();
-  if (!/^https:\/\/[^\s]+$/i.test(cleanUrl) || isRootOrGenericUrl(cleanUrl)) {
+  if (!cleanUrl || /\s/.test(cleanUrl)) {
+    return { ok: false, status: 0, finalUrl: cleanUrl, reason: 'invalid_source_url' };
+  }
+  if (isRootOrGenericUrl(cleanUrl)) {
     return { ok: false, status: 0, finalUrl: cleanUrl, reason: 'root-or-invalid-url' };
   }
 
+  let initialUrl: URL;
+  try {
+    initialUrl = await assertPublicHttpTarget(cleanUrl, { requireHttps: true });
+  } catch (err) {
+    const code = err instanceof Error ? err.message : 'invalid_source_url';
+    return {
+      ok: false,
+      status: 0,
+      finalUrl: cleanUrl,
+      reason: SOURCE_URL_POLICY_ERROR_CODES.has(code) ? code : 'invalid_source_url',
+    };
+  }
+
+  const effectiveTimeoutMs = Math.max(1, Math.min(timeoutMs, 5000));
+  const deadline = Date.now() + effectiveTimeoutMs;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, 5000));
+  const timer = setTimeout(() => controller.abort(), effectiveTimeoutMs);
   const headers = {
     'User-Agent': 'ScrollyFactVerifier/1.0 (+https://scrolly.live)',
     Accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
   };
 
-  try {
-    let res = await fetch(cleanUrl, {
-      method: 'HEAD',
-      redirect: 'follow',
-      signal: controller.signal,
-      headers,
-    });
-    if (res.status === 405 || res.status === 403 || res.status === 501) {
-      res = await fetch(cleanUrl, {
-        method: 'GET',
-        redirect: 'follow',
+  const followVerifiedRedirects = async (
+    startUrl: URL,
+    method: 'HEAD' | 'GET'
+  ): Promise<{ res: Response; finalUrl: string }> => {
+    let currentUrl = startUrl;
+    for (let hop = 0; hop <= 3; hop += 1) {
+      if (controller.signal.aborted || Date.now() >= deadline) {
+        throw new Error('timeout');
+      }
+      const res = await fetch(currentUrl.toString(), {
+        method,
+        redirect: 'manual',
         signal: controller.signal,
         headers,
       });
+
+      if (res.status >= 300 && res.status < 400) {
+        await res.body?.cancel().catch(() => {});
+        const location = res.headers.get('location');
+        if (!location || hop === 3) {
+          throw new Error('too_many_redirects');
+        }
+        let nextUrl: URL;
+        try {
+          nextUrl = new URL(location, currentUrl);
+        } catch {
+          throw new Error('invalid_source_url');
+        }
+        currentUrl = await assertPublicHttpTarget(nextUrl.toString(), { requireHttps: true });
+        continue;
+      }
+
+      return { res, finalUrl: currentUrl.toString() };
     }
-    const finalUrl = String(res.url || cleanUrl).trim();
-    if (res.status >= 200 && res.status < 400) {
+    throw new Error('too_many_redirects');
+  };
+
+  try {
+    let attempt = await followVerifiedRedirects(initialUrl, 'HEAD');
+    if (attempt.res.status === 405 || attempt.res.status === 403 || attempt.res.status === 501) {
+      await attempt.res.body?.cancel().catch(() => {});
+      attempt = await followVerifiedRedirects(initialUrl, 'GET');
+    }
+    const { res, finalUrl } = attempt;
+    await res.body?.cancel().catch(() => {});
+
+    if (res.status >= 200 && res.status < 300) {
       if (isRootOrGenericUrl(finalUrl)) {
         return {
           ok: false,
@@ -424,11 +488,20 @@ export async function verifySourceUrlLive(
     }
     return { ok: false, status: res.status, finalUrl, reason: `http-${res.status}` };
   } catch (err) {
+    const isAbort =
+      controller.signal.aborted ||
+      (err instanceof Error && (err.name === 'AbortError' || err.message === 'timeout'));
+    const code = err instanceof Error ? err.message : '';
+    const safeReason = SOURCE_URL_POLICY_ERROR_CODES.has(code)
+      ? code
+      : isAbort
+        ? 'timeout'
+        : 'network-error';
     return {
       ok: false,
       status: 0,
       finalUrl: cleanUrl,
-      reason: err instanceof Error ? err.message : 'network-error',
+      reason: safeReason,
     };
   } finally {
     clearTimeout(timer);
@@ -464,74 +537,16 @@ function decodeHtmlEntities(input: string): string {
   );
 }
 
-async function assertPublicHttpTarget(rawUrl: string): Promise<URL> {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    throw new Error('invalid_source_url');
-  }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error('unsupported_protocol');
-  }
-  if (parsed.username !== '' || parsed.password !== '') {
-    throw new Error('credentials_not_allowed');
-  }
-  if (parsed.port !== '' && parsed.port !== '80' && parsed.port !== '443') {
-    throw new Error('port_not_allowed');
-  }
-  if (isBlockedMediaHost(parsed.hostname)) {
-    throw new Error('blocked_private_host');
-  }
-
-  const lookupResults = await dns.lookup(parsed.hostname, { all: true }).catch(() => null);
-  if (!lookupResults || lookupResults.length === 0) {
-    throw new Error('dns_resolution_failed');
-  }
-  for (const record of lookupResults) {
-    if (isBlockedMediaHost(record.address)) {
-      throw new Error('blocked_private_ip');
-    }
-  }
-  return parsed;
+async function assertPublicHttpTarget(
+  rawUrl: string,
+  options?: { requireHttps?: boolean }
+): Promise<URL> {
+  const resolved = await resolvePublicHttpTarget(rawUrl, {
+    invalidUrlErrorCode: 'invalid_source_url',
+    requireHttps: options?.requireHttps,
+  });
+  return resolved.url;
 }
-
-async function readBoundedBytesText(response: Response, maxBytes: number): Promise<string> {
-  if (!response.body) {
-    return (await response.text()).slice(0, maxBytes);
-  }
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value || value.byteLength === 0) continue;
-    const remaining = maxBytes - total;
-    if (remaining <= 0) {
-      await reader.cancel().catch(() => {});
-      break;
-    }
-    if (value.byteLength > remaining) {
-      chunks.push(value.subarray(0, remaining));
-      total += remaining;
-      await reader.cancel().catch(() => {});
-      break;
-    }
-    chunks.push(value);
-    total += value.byteLength;
-  }
-
-  const combined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder('utf-8', { fatal: false }).decode(combined);
-}
-
 function truncateUtf8ToBytes(text: string, maxBytes: number): string {
   const buf = Buffer.from(text, 'utf8');
   if (buf.byteLength <= maxBytes) return text;
@@ -544,70 +559,39 @@ export async function fetchAndSanitizeSourceUrl(rawUrl: string): Promise<{
   pageTitle: string;
   text: string;
 }> {
-  let currentUrl = await assertPublicHttpTarget(rawUrl);
-  const deadline = Date.now() + SOURCE_FETCH_TIMEOUT_MS;
+  const fetched = await fetchPublicText(rawUrl, {
+    maxBytes: SOURCE_HTML_MAX_DOWNLOAD_BYTES,
+    maxRedirects: 3,
+    timeoutMs: SOURCE_FETCH_TIMEOUT_MS,
+    userAgent: 'ScrollyCardGenerator/1.0 (+https://scrolly.live)',
+    invalidUrlErrorCode: 'invalid_source_url',
+    httpStatusErrorPrefix: 'source_http_',
+    fetchFailedErrorCode: 'source_fetch_failed',
+  });
 
-  for (let hop = 0; hop <= 3; hop += 1) {
-    const remainingMs = Math.max(800, deadline - Date.now());
-    const res = await fetch(currentUrl.toString(), {
-      method: 'GET',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(Math.min(SOURCE_FETCH_TIMEOUT_MS, remainingMs)),
-      headers: {
-        Accept: 'text/html, text/plain;q=0.9, application/xhtml+xml;q=0.8',
-        'User-Agent': 'ScrollyCardGenerator/1.0 (+https://scrolly.live)',
-      },
-    });
-
-    if (res.status >= 300 && res.status < 400) {
-      const location = res.headers.get('location');
-      if (!location || hop === 3) throw new Error('too_many_redirects');
-      const nextUrl = new URL(location, currentUrl);
-      currentUrl = await assertPublicHttpTarget(nextUrl.toString());
-      continue;
-    }
-
-    if (!res.ok) {
-      throw new Error(`source_http_${res.status}`);
-    }
-
-    const contentType = (res.headers.get('content-type') || '').toLowerCase();
-    if (
-      contentType &&
-      !contentType.includes('text/html') &&
-      !contentType.includes('text/plain') &&
-      !contentType.includes('application/xhtml+xml')
-    ) {
-      throw new Error('unsupported_content_type');
-    }
-
-    const rawBody = await readBoundedBytesText(res, SOURCE_HTML_MAX_DOWNLOAD_BYTES);
-    let pageTitle = '';
-    let stripped = rawBody;
-    if (!contentType.includes('text/plain')) {
-      const extracted = extractPlainTextFromHtml(rawBody);
-      pageTitle = sanitizeDisplayText(decodeHtmlEntities(extracted.rawTitle), 140);
-      stripped = extracted.plainText;
-    }
-
-    const cleanText = truncateUtf8ToBytes(
-      decodeHtmlEntities(stripped).replace(/\s+/g, ' ').trim(),
-      SOURCE_FETCH_MAX_TEXT_BYTES
-    );
-
-    if (cleanText.length < 60) {
-      throw new Error('insufficient_source_text');
-    }
-
-    return {
-      finalUrl: currentUrl.toString(),
-      hostLabel: currentUrl.hostname.replace(/^www\./i, ''),
-      pageTitle,
-      text: cleanText,
-    };
+  let pageTitle = '';
+  let stripped = fetched.body;
+  if (!fetched.contentType.includes('text/plain')) {
+    const extracted = extractPlainTextFromHtml(fetched.body);
+    pageTitle = sanitizeDisplayText(decodeHtmlEntities(extracted.rawTitle), 140);
+    stripped = extracted.plainText;
   }
 
-  throw new Error('source_fetch_failed');
+  const cleanText = truncateUtf8ToBytes(
+    decodeHtmlEntities(stripped).replace(/\s+/g, ' ').trim(),
+    SOURCE_FETCH_MAX_TEXT_BYTES
+  );
+
+  if (cleanText.length < 60) {
+    throw new Error('insufficient_source_text');
+  }
+
+  return {
+    finalUrl: fetched.finalUrl,
+    hostLabel: fetched.hostLabel,
+    pageTitle,
+    text: cleanText,
+  };
 }
 
 function extractJsonCandidate(rawText: string): Record<string, unknown> | null {
@@ -978,7 +962,7 @@ Return a JSON object: { "cards": [ ... ] } where each item has EXACTLY these key
   return { systemPrompt, userPrompt };
 }
 
-function buildFactFamilyPrompt(input: {
+export function buildFactFamilyPrompt(input: {
   cardType: 'fact' | 'myth_fact' | 'timeline';
   count: number;
   categories: CategoryId[];
@@ -1441,11 +1425,12 @@ async function validateFactCandidate(
     } else if (
       options.allowNeedsReview &&
       (check.status === 401 || check.status === 403 || check.status === 0) &&
-      !isRootOrGenericUrl(chosenSourceUrl)
+      !isRootOrGenericUrl(chosenSourceUrl) &&
+      !isSourceUrlPolicyViolation(check.reason)
     ) {
       verificationStatus = 'needs_review';
     } else {
-      // Never publish broken/404/root links
+      // Never publish broken/404/root links or policy-violating URLs
       return null;
     }
   }
@@ -1575,6 +1560,9 @@ export async function generateUnifiedCards(
       pageTitle: extracted.pageTitle,
       charCount: extracted.text.length,
     };
+  } else if (resolvedSourceUrl) {
+    const validatedUrl = await assertPublicHttpTarget(resolvedSourceUrl, { requireHttps: true });
+    resolvedSourceUrl = validatedUrl.toString();
   }
 
   if (cardType === 'language') {

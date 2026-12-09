@@ -6,9 +6,42 @@ import type { FactCard } from '@/types/fact';
 import { enrichFactWithGuessChallenge, getFactPrimarySlug } from '@/utils/factsData';
 import { getAllFacts } from '@/utils/factsServerData';
 
+export interface SeedFactsCache {
+  facts: FactCard[];
+  byKey: ReadonlyMap<string, FactCard>;
+  byId: ReadonlyMap<string, FactCard>;
+}
+
 declare global {
   var __scrollyPgPool: Pool | undefined;
   var __scrollySchemaReadyPromise: Promise<void> | undefined;
+  var __scrollySeedFactsCache: SeedFactsCache | undefined;
+}
+
+export async function closePool(): Promise<void> {
+  if (globalThis.__scrollyPgPool) {
+    const pool = globalThis.__scrollyPgPool;
+    globalThis.__scrollyPgPool = undefined;
+    globalThis.__scrollySchemaReadyPromise = undefined;
+    await pool.end().catch(() => {});
+  }
+}
+
+export function invalidateFactsSnapshotCache(): void {
+  const cache = (globalThis as { __scrollyFactsSnapshotCache?: { invalidate?: () => void } })
+    .__scrollyFactsSnapshotCache;
+  cache?.invalidate?.();
+}
+
+export function invalidateVocabularySnapshotCache(): void {
+  const cache = (globalThis as { __scrollyVocabularySnapshotCache?: { invalidate?: () => void } })
+    .__scrollyVocabularySnapshotCache;
+  cache?.invalidate?.();
+}
+
+export function invalidateFeedSnapshotCaches(): void {
+  invalidateFactsSnapshotCache();
+  invalidateVocabularySnapshotCache();
 }
 
 /** Stable Postgres advisory-lock key for one-time schema/index migrations (not per-request). */
@@ -73,7 +106,7 @@ export function hasDatabaseUrl(): boolean {
   return Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim().length > 0);
 }
 
-function resolveSslConfig(connectionString: string) {
+export function resolveSslConfig(connectionString: string) {
   if (process.env.DATABASE_CA_CERT) {
     return { rejectUnauthorized: true, ca: process.env.DATABASE_CA_CERT };
   }
@@ -114,7 +147,7 @@ export function getPool(): Pool {
   return globalThis.__scrollyPgPool;
 }
 
-const FACT_SHARD_FILES = [
+export const FACT_SHARD_FILES = [
   'space.json',
   'nature.json',
   'human_body.json',
@@ -155,7 +188,11 @@ function readFactJsonArraySafe(filePath: string): FactCard[] {
   }
 }
 
-export function loadSeedFactsFromDisk(): FactCard[] {
+export function getSeedFactsCache(): SeedFactsCache {
+  if (globalThis.__scrollySeedFactsCache) {
+    return globalThis.__scrollySeedFactsCache;
+  }
+
   const cwd = process.cwd();
   const shardCards: FactCard[] = [];
 
@@ -173,6 +210,8 @@ export function loadSeedFactsFromDisk(): FactCard[] {
 
   const merged: FactCard[] = [];
   const seenKeys = new Set<string>();
+  const byKey = new Map<string, FactCard>();
+  const byId = new Map<string, FactCard>();
 
   for (const rawCard of [...baseFacts, ...generatedFacts]) {
     const enriched = enrichFactWithGuessChallenge(rawCard);
@@ -188,19 +227,62 @@ export function loadSeedFactsFromDisk(): FactCard[] {
     if (keys.some((k) => seenKeys.has(k))) continue;
     keys.forEach((k) => seenKeys.add(k));
 
-    merged.push({
+    const normalized: FactCard = {
       ...enriched,
       slug: primarySlug,
       sketchType: enriched.sketchType || enriched.id,
-    });
+    };
+    merged.push(normalized);
+
+    if (normalized.en?.slug && !byKey.has(normalized.en.slug)) {
+      byKey.set(normalized.en.slug, normalized);
+    }
+    if (normalized.tr?.slug && !byKey.has(normalized.tr.slug)) {
+      byKey.set(normalized.tr.slug, normalized);
+    }
+    if (normalized.id && !byKey.has(normalized.id)) {
+      byKey.set(normalized.id, normalized);
+    }
+    if (normalized.id && !byId.has(normalized.id)) {
+      byId.set(normalized.id, normalized);
+    }
   }
 
-  return merged;
+  Object.freeze(merged);
+
+  const cached: SeedFactsCache = {
+    facts: merged,
+    byKey,
+    byId,
+  };
+  globalThis.__scrollySeedFactsCache = cached;
+  return cached;
 }
 
-async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
+export function getSeedFactLookupMap(): ReadonlyMap<string, FactCard> {
+  return getSeedFactsCache().byKey;
+}
+
+export function loadSeedFactsFromDisk(): FactCard[] {
+  return getSeedFactsCache().facts;
+}
+
+export async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
   const initialFacts = loadSeedFactsFromDisk();
   const initialSlugs = initialFacts.map((fact) => getFactPrimarySlug(fact));
+  const mythSlugs = initialFacts
+    .filter((fact) => fact.cardType === 'myth_fact' || fact.cardType === 'myth_buster' || Boolean(fact.mythFact))
+    .map((fact) => getFactPrimarySlug(fact));
+  const timelineSlugs = initialFacts
+    .filter((fact) => fact.cardType === 'timeline' || (Array.isArray(fact.timelineEvents) && fact.timelineEvents.length >= 3))
+    .map((fact) => getFactPrimarySlug(fact));
+  const seriesSlugs = initialFacts
+    .filter((fact) => typeof fact.seriesSlug === 'string' && fact.seriesSlug.trim().length > 0)
+    .map((fact) => getFactPrimarySlug(fact));
+  const relatedLinkSlugs = initialFacts
+    .filter((fact) => Array.isArray(fact.relatedSlugs) && fact.relatedSlugs.length > 0)
+    .map((fact) => getFactPrimarySlug(fact));
+
   const checkRes = await pool.query<{
     total: number;
     stats_count: number;
@@ -213,10 +295,18 @@ async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
        COUNT(*) FILTER (WHERE slug = ANY($1::text[]))::INT AS seeded_static_count,
        COUNT(*) FILTER (
          WHERE slug = ANY($1::text[])
-           AND (visual_query IS NULL OR quiz_tr IS NULL OR quiz_en IS NULL)
+           AND (
+             visual_query IS NULL
+             OR quiz_tr IS NULL
+             OR quiz_en IS NULL
+             OR (slug = ANY($2::text[]) AND (myth_fact_payload IS NULL OR card_type IS DISTINCT FROM 'myth_fact'))
+             OR (slug = ANY($3::text[]) AND (timeline_payload IS NULL OR card_type IS DISTINCT FROM 'timeline'))
+             OR (slug = ANY($4::text[]) AND (series_slug IS NULL OR TRIM(series_slug) = ''))
+             OR (slug = ANY($5::text[]) AND (related_slugs IS NULL OR COALESCE(array_length(related_slugs, 1), 0) = 0))
+           )
        )::INT AS missing_static_fields
      FROM facts`,
-    [initialSlugs]
+    [initialSlugs, mythSlugs, timelineSlugs, seriesSlugs, relatedLinkSlugs]
   );
   const {
     total = 0,
@@ -277,8 +367,20 @@ async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
         quiz_tr = COALESCE(EXCLUDED.quiz_tr, facts.quiz_tr),
         quiz_en = COALESCE(EXCLUDED.quiz_en, facts.quiz_en),
         translations = COALESCE(NULLIF(facts.translations, '{}'::jsonb), EXCLUDED.translations),
-        card_type = COALESCE(NULLIF(TRIM(facts.card_type), ''), EXCLUDED.card_type),
-        verification_status = COALESCE(NULLIF(TRIM(facts.verification_status), ''), EXCLUDED.verification_status)`,
+        card_type = CASE
+          WHEN EXCLUDED.card_type IS NOT NULL AND TRIM(EXCLUDED.card_type) <> '' AND EXCLUDED.card_type <> 'fact'
+            THEN EXCLUDED.card_type
+          ELSE COALESCE(NULLIF(TRIM(facts.card_type), ''), EXCLUDED.card_type)
+        END,
+        verification_status = COALESCE(NULLIF(TRIM(facts.verification_status), ''), EXCLUDED.verification_status),
+        related_slugs = CASE
+          WHEN facts.related_slugs IS NULL OR COALESCE(array_length(facts.related_slugs, 1), 0) = 0
+            THEN EXCLUDED.related_slugs
+          ELSE facts.related_slugs
+        END,
+        series_slug = COALESCE(NULLIF(TRIM(facts.series_slug), ''), EXCLUDED.series_slug),
+        myth_fact_payload = COALESCE(facts.myth_fact_payload, EXCLUDED.myth_fact_payload),
+        timeline_payload = COALESCE(facts.timeline_payload, EXCLUDED.timeline_payload)`,
       [
         slug,
         fact.category,
@@ -438,9 +540,47 @@ export async function ensureSchema(): Promise<void> {
       `);
 
       await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_fact_events_device_slug_type
+          ON fact_events (device_id, fact_slug, event_type);
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS growth_events (
+          id BIGSERIAL PRIMARY KEY,
+          device_id TEXT NOT NULL,
+          user_id TEXT,
+          event_slug TEXT NOT NULL,
+          category TEXT NOT NULL DEFAULT 'general',
+          event_type TEXT NOT NULL,
+          meta JSONB DEFAULT '{}'::jsonb,
+          acquisition_source TEXT,
+          acquisition_medium TEXT,
+          acquisition_campaign TEXT,
+          created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `);
+
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_growth_events_created_type
+          ON growth_events (created_at DESC, event_type);
+      `);
+
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_growth_events_device_slug_type
+          ON growth_events (device_id, event_slug, event_type);
+      `);
+
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_growth_events_user_id
+          ON growth_events (user_id, created_at DESC)
+          WHERE user_id IS NOT NULL;
+      `);
+
+      await pool.query(`
         CREATE TABLE IF NOT EXISTS users (
           id TEXT PRIMARY KEY,
           email TEXT UNIQUE NOT NULL,
+          plan TEXT NOT NULL DEFAULT 'starter',
           nickname TEXT DEFAULT '',
           xp INT DEFAULT 0,
           weekly_xp INT DEFAULT 0,
@@ -457,11 +597,19 @@ export async function ensureSchema(): Promise<void> {
           category_accuracy JSONB DEFAULT '{}'::jsonb,
           badges JSONB DEFAULT '[]'::jsonb,
           linked_device_ids JSONB DEFAULT '[]'::jsonb,
+          acquisition_source TEXT,
+          acquisition_medium TEXT,
+          acquisition_campaign TEXT,
+          acquisition_ref TEXT,
+          landing_path TEXT,
+          referrer_host TEXT,
+          first_touch_attribution JSONB,
           created_at TIMESTAMPTZ DEFAULT NOW(),
           updated_at TIMESTAMPTZ DEFAULT NOW()
         );
       `);
 
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'starter';`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname TEXT DEFAULT '';`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS xp INT DEFAULT 0;`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS weekly_xp INT DEFAULT 0;`);
@@ -482,6 +630,17 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS canonical_email TEXT;`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS guest_merged_at TIMESTAMPTZ;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS acquisition_source TEXT;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS acquisition_medium TEXT;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS acquisition_campaign TEXT;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS acquisition_ref TEXT;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS landing_path TEXT;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS referrer_host TEXT;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS first_touch_attribution JSONB;`);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_users_created_source
+          ON users (created_at DESC, acquisition_source);
+      `);
       await pool.query(`
         UPDATE users
         SET canonical_email = LOWER(TRIM(email))
@@ -500,9 +659,14 @@ export async function ensureSchema(): Promise<void> {
           token_hash TEXT UNIQUE NOT NULL,
           expires_at TIMESTAMPTZ NOT NULL,
           last_seen_at TIMESTAMPTZ DEFAULT NOW(),
-          created_at TIMESTAMPTZ DEFAULT NOW()
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          pending_merge_guest_id TEXT,
+          pending_merge_meta JSONB
         );
       `);
+
+      await pool.query(`ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS pending_merge_guest_id TEXT;`);
+      await pool.query(`ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS pending_merge_meta JSONB;`);
 
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_user_sessions_token_hash
@@ -512,6 +676,16 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id
           ON user_sessions (user_id);
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS guest_merges (
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          guest_device_id TEXT NOT NULL,
+          mode TEXT NOT NULL,
+          completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (user_id, guest_device_id)
+        );
       `);
 
       await pool.query(`
@@ -565,6 +739,14 @@ export async function ensureSchema(): Promise<void> {
           category_weights JSONB DEFAULT '{}'::jsonb,
           category_accuracy JSONB DEFAULT '{}'::jsonb,
           badges JSONB DEFAULT '[]'::jsonb,
+          acquisition_source TEXT,
+          acquisition_medium TEXT,
+          acquisition_campaign TEXT,
+          acquisition_ref TEXT,
+          landing_path TEXT,
+          referrer_host TEXT,
+          first_touch_attribution JSONB,
+          created_at TIMESTAMPTZ DEFAULT NOW(),
           updated_at TIMESTAMPTZ DEFAULT NOW()
         );
       `);
@@ -588,8 +770,20 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS active_target_lang TEXT DEFAULT 'en';`);
       await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_digest_opt_in BOOLEAN DEFAULT FALSE;`);
       await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_digest_last_sent_at TIMESTAMPTZ;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS acquisition_source TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS acquisition_medium TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS acquisition_campaign TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS acquisition_ref TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS landing_path TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS referrer_host TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS first_touch_attribution JSONB;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();`);
       await pool.query(`ALTER TABLE profiles ALTER COLUMN streak SET DEFAULT 0;`);
       await pool.query(`ALTER TABLE profiles ALTER COLUMN username SET DEFAULT '';`);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_profiles_created_source
+          ON profiles (created_at DESC, acquisition_source);
+      `);
 
       await pool.query(`
         CREATE TABLE IF NOT EXISTS user_srs_queue (
@@ -721,6 +915,44 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS round_seconds INT DEFAULT 20;`);
       await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS current_round INT DEFAULT 0;`);
       await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS max_players INT DEFAULT 40;`);
+      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS answer_key JSONB NOT NULL DEFAULT '{}'::jsonb;`);
+      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT FALSE;`);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_duel_rooms_public_lobby
+          ON duel_rooms (is_public, status, updated_at DESC)
+          WHERE is_public = TRUE;
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS duel_match_history (
+          id BIGSERIAL PRIMARY KEY,
+          room_code TEXT NOT NULL UNIQUE,
+          mode TEXT NOT NULL DEFAULT '1v1',
+          category TEXT NOT NULL DEFAULT 'all',
+          question_count INT NOT NULL DEFAULT 5,
+          host_id TEXT NOT NULL,
+          winner_id TEXT,
+          winner_name TEXT,
+          participants JSONB NOT NULL DEFAULT '[]'::jsonb,
+          participant_ids TEXT[] NOT NULL DEFAULT '{}'::text[],
+          participant_actor_keys TEXT[] NOT NULL DEFAULT '{}'::text[],
+          started_at TIMESTAMPTZ,
+          finished_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_duel_match_history_finished_at
+          ON duel_match_history (finished_at DESC);
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_duel_match_history_participant_ids
+          ON duel_match_history USING GIN (participant_ids);
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_duel_match_history_actor_keys
+          ON duel_match_history USING GIN (participant_actor_keys);
+      `);
 
       await pool.query(`
         CREATE TABLE IF NOT EXISTS vocabulary_cards (
@@ -924,6 +1156,26 @@ export async function ensureSchema(): Promise<void> {
       `);
 
       await pool.query(`
+        CREATE TABLE IF NOT EXISTS challenge_attempts (
+          id BIGSERIAL PRIMARY KEY,
+          challenge_code TEXT NOT NULL REFERENCES challenges(code) ON DELETE CASCADE,
+          challenger_nickname TEXT NOT NULL,
+          actor_key TEXT,
+          score INT NOT NULL DEFAULT 0,
+          correct_count INT NOT NULL DEFAULT 0,
+          total_questions INT NOT NULL DEFAULT 5,
+          elapsed_sec INT NOT NULL DEFAULT 0,
+          selected_option_indices JSONB NOT NULL DEFAULT '[]'::jsonb,
+          answers JSONB NOT NULL DEFAULT '[]'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_challenge_attempts_code_score
+          ON challenge_attempts (challenge_code, score DESC, elapsed_sec ASC, created_at ASC);
+      `);
+
+      await pool.query(`
         CREATE TABLE IF NOT EXISTS daily_guess_attempts (
           id BIGSERIAL PRIMARY KEY,
           guess_date TEXT NOT NULL,
@@ -1026,6 +1278,13 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
       await pool.query(`
+        CREATE TABLE IF NOT EXISTS ai_daily_usage (
+          bucket_key TEXT PRIMARY KEY,
+          count INT NOT NULL DEFAULT 0,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
         CREATE TABLE IF NOT EXISTS story_events (
           id BIGSERIAL PRIMARY KEY,
           story_id TEXT NOT NULL,
@@ -1039,6 +1298,29 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_story_events_story_created
           ON story_events (story_id, created_at DESC);
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS studio_pro_waitlist (
+          id BIGSERIAL PRIMARY KEY,
+          user_id TEXT,
+          email TEXT NOT NULL,
+          canonical_email TEXT NOT NULL,
+          name TEXT DEFAULT '',
+          trigger_source TEXT NOT NULL DEFAULT 'unknown',
+          currency TEXT NOT NULL DEFAULT 'USD',
+          country_code TEXT NOT NULL DEFAULT 'US',
+          language TEXT NOT NULL DEFAULT 'tr',
+          organization TEXT DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_studio_pro_waitlist_canonical_email
+          ON studio_pro_waitlist (canonical_email, created_at DESC);
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_studio_pro_waitlist_created_at
+          ON studio_pro_waitlist (created_at DESC);
       `);
 
       // Auto-recover crashed dyno locks left behind after unexpected restarts
@@ -1142,7 +1424,6 @@ export async function ensureSchema(): Promise<void> {
 
   return globalThis.__scrollySchemaReadyPromise;
 }
-
 async function seedInitialVocabularyIfMissing(pool: Pool): Promise<void> {
   const staticCards = getVocabularyFacts();
   if (staticCards.length === 0) return;
@@ -1220,14 +1501,5 @@ async function seedInitialVocabularyIfMissing(pool: Pool): Promise<void> {
         card.nuanceNative || null,
       ]
     );
-  }
-}
-
-export async function closePool(): Promise<void> {
-  const pool = globalThis.__scrollyPgPool;
-  globalThis.__scrollyPgPool = undefined;
-  globalThis.__scrollySchemaReadyPromise = undefined;
-  if (pool) {
-    await pool.end().catch(() => {});
   }
 }

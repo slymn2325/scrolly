@@ -1,8 +1,10 @@
 /**
  * Lightweight Node 22 ESM loader hook for running TypeScript pipeline modules
- * directly from CLI scripts with `--experimental-strip-types --import`.
+ * directly from CLI scripts with either `--import ./scripts/ts-alias-loader.mjs`
+ * or `registerTsAliasLoader()`.
  *
  * Resolves:
+ *   - `next/server` -> `next/server.js`
  *   - `@/*` path aliases from tsconfig.json (`./*`)
  *   - Extensionless TS/JS/JSON imports and directory index files
  *   - Unattributed `.json` module imports (converted to ESM default export)
@@ -18,6 +20,8 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
 const RESOLVE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.mjs', '.js', '.json'];
+
+let registered = false;
 
 function tryResolveFile(basePath) {
   try {
@@ -54,6 +58,10 @@ function tryResolveFile(basePath) {
 }
 
 export function resolve(specifier, context, nextResolve) {
+  if (specifier === 'next/server') {
+    return nextResolve('next/server.js', context);
+  }
+
   if (specifier.startsWith('@/')) {
     const targetPath = path.join(ROOT_DIR, specifier.slice(2));
     const resolvedUrl = tryResolveFile(targetPath);
@@ -90,8 +98,15 @@ export function load(url, context, nextLoad) {
   return nextLoad(url, context);
 }
 
-if (typeof moduleApi.registerHooks === 'function') {
-  moduleApi.registerHooks({ resolve, load });
-} else if (isMainThread && typeof moduleApi.register === 'function') {
-  moduleApi.register(import.meta.url);
+export function registerTsAliasLoader() {
+  if (registered) return;
+  registered = true;
+
+  if (typeof moduleApi.registerHooks === 'function') {
+    moduleApi.registerHooks({ resolve, load });
+  } else if (isMainThread && typeof moduleApi.register === 'function') {
+    moduleApi.register(import.meta.url);
+  }
 }
+
+registerTsAliasLoader();

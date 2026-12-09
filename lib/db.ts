@@ -2,12 +2,23 @@ import { cache } from 'react';
 import type { Language } from '@/i18n/translations';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import {
+  closePool,
   ensureSchema,
+  FACT_SHARD_FILES,
   getPool,
+  getSeedFactLookupMap,
+  getSeedFactsCache,
   hasDatabaseUrl,
+  invalidateFactsSnapshotCache,
+  invalidateFeedSnapshotCaches,
+  invalidateVocabularySnapshotCache,
   loadSeedFactsFromDisk,
+  resolveSslConfig,
+  seedInitialFactsIfEmpty,
 } from '@/lib/dbCore';
+import { FeedSnapshotCache } from '@/lib/feedSnapshotCache';
 import { formatValueWithUnit } from '@/lib/formatUnit';
+import { computeSm2NextState, normalizeSrsItemType } from '@/lib/srs';
 import type {
   CategoryId,
   FactCard,
@@ -23,7 +34,20 @@ import type { VocabPartOfSpeech, VocabularyCard } from '@/types/vocabulary';
 import { getFactPrimarySlug, isRetiredDuplicateFact } from '@/utils/factsData';
 import { LEGACY_SLUG_TO_FACT_ID } from '@/utils/factsServerData';
 
-export { ensureSchema, getPool, hasDatabaseUrl, loadSeedFactsFromDisk };
+export {
+  closePool,
+  ensureSchema,
+  FACT_SHARD_FILES,
+  getPool,
+  getSeedFactLookupMap,
+  hasDatabaseUrl,
+  invalidateFactsSnapshotCache,
+  invalidateFeedSnapshotCaches,
+  invalidateVocabularySnapshotCache,
+  loadSeedFactsFromDisk,
+  resolveSslConfig,
+  seedInitialFactsIfEmpty,
+};
 
 export interface DbFactRow {
   id: number;
@@ -213,6 +237,12 @@ const CATEGORY_VISUAL_DEFAULTS: Record<
   },
 };
 
+const FEED_SNAPSHOT_TTL_MS = 60_000;
+
+declare global {
+  var __scrollyFactsSnapshotCache: FeedSnapshotCache<ServerFactsFetchResult> | undefined;
+  var __scrollyVocabularySnapshotCache: FeedSnapshotCache<ServerVocabularyFetchResult> | undefined;
+}
 
 export const initDb = ensureSchema;
 
@@ -729,15 +759,33 @@ function parseStringArray(raw: unknown): string[] | undefined {
   return out.length > 0 ? out : undefined;
 }
 
-export function mapDbRowToFactCard(row: DbFactRow, preloadedSeedFacts?: FactCard[]): FactCard {
-  const staticFacts = preloadedSeedFacts ?? loadSeedFactsFromDisk();
-  const staticMatch = staticFacts.find(
-    (item) =>
-      item.en.slug === row.slug ||
-      item.tr.slug === row.slug ||
-      item.id === row.slug ||
-      item.id === row.sketch_type
-  );
+export function mapDbRowToFactCard(
+  row: DbFactRow,
+  preloadedSeedFacts?: FactCard[] | ReadonlyMap<string, FactCard>
+): FactCard {
+  const seedCache = getSeedFactsCache();
+  let staticMatch: FactCard | undefined;
+  if (!preloadedSeedFacts || preloadedSeedFacts === seedCache.facts) {
+    staticMatch =
+      (row.slug ? seedCache.byKey.get(row.slug) : undefined) ??
+      (row.sketch_type ? seedCache.byId.get(row.sketch_type) : undefined);
+  } else if (preloadedSeedFacts instanceof Map) {
+    staticMatch =
+      (row.slug ? preloadedSeedFacts.get(row.slug) : undefined) ??
+      (row.sketch_type ? preloadedSeedFacts.get(row.sketch_type) : undefined);
+  } else if (Array.isArray(preloadedSeedFacts)) {
+    staticMatch = preloadedSeedFacts.find(
+      (item) =>
+        item.en.slug === row.slug ||
+        item.tr.slug === row.slug ||
+        item.id === row.slug ||
+        item.id === row.sketch_type
+    );
+  } else {
+    staticMatch =
+      (row.slug ? preloadedSeedFacts.get(row.slug) : undefined) ??
+      (row.sketch_type ? preloadedSeedFacts.get(row.sketch_type) : undefined);
+  }
 
   const likesCount = Math.max(0, Number(row.likes_count ?? 0));
   const createdAt =
@@ -1005,62 +1053,90 @@ function buildStaticServerEntries(seedFacts = loadSeedFactsFromDisk()): ServerFa
   }));
 }
 
+function getFactsSnapshotCache(): FeedSnapshotCache<ServerFactsFetchResult> {
+  if (!globalThis.__scrollyFactsSnapshotCache) {
+    globalThis.__scrollyFactsSnapshotCache = new FeedSnapshotCache<ServerFactsFetchResult>({
+      ttlMs: FEED_SNAPSHOT_TTL_MS,
+      shouldCache: (result) => !hasDatabaseUrl() || result.source === 'postgres',
+    });
+  }
+  return globalThis.__scrollyFactsSnapshotCache;
+}
+
+function getVocabularySnapshotCache(): FeedSnapshotCache<ServerVocabularyFetchResult> {
+  if (!globalThis.__scrollyVocabularySnapshotCache) {
+    globalThis.__scrollyVocabularySnapshotCache = new FeedSnapshotCache<ServerVocabularyFetchResult>({
+      ttlMs: FEED_SNAPSHOT_TTL_MS,
+      shouldCache: (result) => !hasDatabaseUrl() || result.source === 'postgres',
+    });
+  }
+  return globalThis.__scrollyVocabularySnapshotCache;
+}
+
+async function loadFactsWithSourceUncached(): Promise<ServerFactsFetchResult> {
+  const seedCache = getSeedFactsCache();
+  const staticEntries = buildStaticServerEntries(seedCache.facts);
+
+  if (!hasDatabaseUrl()) {
+    Object.freeze(staticEntries);
+    return Object.freeze({ source: 'local' as const, entries: staticEntries });
+  }
+
+  try {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      await ensureSchema();
+    }
+    const pool = getPool();
+    const result = await pool.query<DbFactRow>(
+      'SELECT * FROM facts ORDER BY created_at DESC, id DESC'
+    );
+
+    if (result.rows.length === 0) {
+      Object.freeze(staticEntries);
+      return Object.freeze({ source: 'postgres' as const, entries: staticEntries });
+    }
+
+    const seenKeys = new Set<string>();
+    const combined: ServerFactEntry[] = [];
+
+    for (const row of result.rows) {
+      const card = mapDbRowToFactCard(row, seedCache.facts);
+      if (isRetiredDuplicateFact(card)) continue;
+      const updatedAt = parseTimestamp(row.created_at ?? card.createdAt);
+      const keys = [
+        row.slug,
+        getFactPrimarySlug(card),
+        card.id,
+        card.en.slug,
+        card.tr.slug,
+      ].filter(Boolean);
+      keys.forEach((k) => seenKeys.add(k));
+      combined.push({ fact: card, updatedAt });
+    }
+
+    for (const entry of staticEntries) {
+      const f = entry.fact;
+      if (isRetiredDuplicateFact(f)) continue;
+      const keys = [getFactPrimarySlug(f), f.id, f.en.slug, f.tr.slug].filter(Boolean);
+      const alreadyPresent = keys.some((k) => seenKeys.has(k));
+      if (!alreadyPresent) {
+        keys.forEach((k) => seenKeys.add(k));
+        combined.push(entry);
+      }
+    }
+
+    Object.freeze(combined);
+    return Object.freeze({ source: 'postgres' as const, entries: combined });
+  } catch (err) {
+    console.error('[lib/db] fetchFactsWithSourceServer fallback to static facts:', err);
+    Object.freeze(staticEntries);
+    return Object.freeze({ source: 'local' as const, entries: staticEntries });
+  }
+}
+
 export const fetchFactsWithSourceServer = cache(
   async (): Promise<ServerFactsFetchResult> => {
-    const seedFacts = loadSeedFactsFromDisk();
-    const staticEntries = buildStaticServerEntries(seedFacts);
-
-    if (!hasDatabaseUrl()) {
-      return { source: 'local', entries: staticEntries };
-    }
-
-    try {
-      if (process.env.NEXT_PHASE !== 'phase-production-build') {
-        await ensureSchema();
-      }
-      const pool = getPool();
-      const result = await pool.query<DbFactRow>(
-        'SELECT * FROM facts ORDER BY created_at DESC, id DESC'
-      );
-
-      if (result.rows.length === 0) {
-        return { source: 'postgres', entries: staticEntries };
-      }
-
-      const seenKeys = new Set<string>();
-      const combined: ServerFactEntry[] = [];
-
-      for (const row of result.rows) {
-        const card = mapDbRowToFactCard(row, seedFacts);
-        if (isRetiredDuplicateFact(card)) continue;
-        const updatedAt = parseTimestamp(row.created_at ?? card.createdAt);
-        const keys = [
-          row.slug,
-          getFactPrimarySlug(card),
-          card.id,
-          card.en.slug,
-          card.tr.slug,
-        ].filter(Boolean);
-        keys.forEach((k) => seenKeys.add(k));
-        combined.push({ fact: card, updatedAt });
-      }
-
-      for (const entry of staticEntries) {
-        const f = entry.fact;
-        if (isRetiredDuplicateFact(f)) continue;
-        const keys = [getFactPrimarySlug(f), f.id, f.en.slug, f.tr.slug].filter(Boolean);
-        const alreadyPresent = keys.some((k) => seenKeys.has(k));
-        if (!alreadyPresent) {
-          keys.forEach((k) => seenKeys.add(k));
-          combined.push(entry);
-        }
-      }
-
-      return { source: 'postgres', entries: combined };
-    } catch (err) {
-      console.error('[lib/db] fetchFactsWithSourceServer fallback to static facts:', err);
-      return { source: 'local', entries: staticEntries };
-    }
+    return getFactsSnapshotCache().getOrLoad(loadFactsWithSourceUncached);
   }
 );
 
@@ -1245,11 +1321,12 @@ export interface ServerVocabularyFetchResult {
 }
 
 /**
- * Reads fresh vocabulary cards on every call (no cross-request cache) so cards written by the
- * scheduled generator appear without redeploying. Postgres rows win over static cards that share
- * the same lowercase word or id.
+ * Reads vocabulary cards via the shared 60-second in-process TTL snapshot cache with
+ * single-flight coalescing. Call `invalidateVocabularySnapshotCache()` after writes so newly
+ * generated cards appear immediately without redeploying. Postgres rows win over static cards
+ * that share the same lowercase word or id.
  */
-export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabularyFetchResult> {
+async function loadVocabularyWithSourceUncached(): Promise<ServerVocabularyFetchResult> {
   const staticCards = getVocabularyFacts();
   const staticByWord = new Map<string, VocabularyCard>();
   for (const card of staticCards) {
@@ -1285,11 +1362,12 @@ export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabular
         ...(gifQuery ? { gifQuery } : {}),
       });
     }
+    Object.freeze(merged);
     return merged;
   };
 
   if (!hasDatabaseUrl()) {
-    return { source: 'local', vocabulary: mergeCards([]) };
+    return Object.freeze({ source: 'local' as const, vocabulary: mergeCards([]) });
   }
 
   try {
@@ -1312,11 +1390,15 @@ export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabular
     const dbCards = res.rows
       .map(mapDbVocabularyRow)
       .filter((card): card is VocabularyCard => card !== null);
-    return { source: 'postgres', vocabulary: mergeCards(dbCards) };
+    return Object.freeze({ source: 'postgres' as const, vocabulary: mergeCards(dbCards) });
   } catch (err) {
     console.error('[lib/db] fetchVocabularyWithSourceServer fallback to static vocabulary:', err);
-    return { source: 'local', vocabulary: mergeCards([]) };
+    return Object.freeze({ source: 'local' as const, vocabulary: mergeCards([]) });
   }
+}
+
+export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabularyFetchResult> {
+  return getVocabularySnapshotCache().getOrLoad(loadVocabularyWithSourceUncached);
 }
 
 // =========================================================================
@@ -1674,16 +1756,20 @@ export async function getFactTranslationsServer(
 
 export async function upsertFactTranslationsServer(
   slug: string,
-  translations: Record<string, unknown>
+  translations: Record<string, unknown>,
+  options?: { preserveExisting?: boolean }
 ): Promise<boolean> {
   const cleanSlug = slug.trim();
   if (!cleanSlug || !hasDatabaseUrl()) return false;
   try {
     await ensureSchema();
     const pool = getPool();
+    const mergeExpr = options?.preserveExisting
+      ? "$2::jsonb || COALESCE(facts.translations, '{}'::jsonb)"
+      : "COALESCE(facts.translations, '{}'::jsonb) || $2::jsonb";
     const res = await pool.query(
       `UPDATE facts
-       SET translations = COALESCE(facts.translations, '{}'::jsonb) || $2::jsonb
+       SET translations = ${mergeExpr}
        WHERE slug = $1`,
       [cleanSlug, JSON.stringify(translations)]
     );
@@ -1860,8 +1946,8 @@ export async function getDueSrsItemsServer(
     );
     return res.rows.map(mapDbSrsRow);
   } catch (err) {
-    console.warn('[lib/db] getDueSrsItemsServer failed:', err);
-    return [];
+    console.error('[lib/db] getDueSrsItemsServer failed:', err);
+    throw err;
   }
 }
 
@@ -1869,7 +1955,7 @@ export async function upsertSrsReviewServer(
   input: UpsertSrsReviewInput
 ): Promise<SrsQueueItem | null> {
   const deviceId = input.deviceId.trim();
-  const itemType = input.itemType.trim() || 'vocabulary';
+  const itemType = normalizeSrsItemType(input.itemType);
   const itemId = input.itemId.trim();
   if (!deviceId || !itemId || !hasDatabaseUrl()) return null;
 
@@ -1884,40 +1970,51 @@ export async function upsertSrsReviewServer(
       [deviceId, itemType, itemId]
     );
     const existing = existingRes.rows[0];
-    let ef = existing ? Number(existing.ease_factor ?? 2.5) : 2.5;
-    let reps = existing ? Number(existing.repetitions ?? 0) : 0;
-    let interval = existing ? Number(existing.interval_days ?? 1) : 1;
-
-    if (q < 3) {
-      reps = 0;
-      interval = 1;
-    } else {
-      if (reps === 0) interval = 1;
-      else if (reps === 1) interval = 6;
-      else interval = Math.max(1, Math.round(interval * ef));
-      reps += 1;
-    }
-    ef = Math.max(1.3, Number((ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))).toFixed(2)));
-    const nextReviewAt = new Date(Date.now() + interval * 24 * 60 * 60 * 1000).toISOString();
+    const nextState = computeSm2NextState(
+      existing
+        ? {
+            itemType: normalizeSrsItemType(existing.item_type),
+            itemId: existing.item_id,
+            easeFactor: Number(existing.ease_factor ?? 2.5),
+            intervalDays: Number(existing.interval_days ?? 1),
+            repetitions: Number(existing.repetitions ?? 0),
+            nextReviewAt: parseTimestamp(existing.next_review_at).toISOString(),
+            lastReviewedAt: existing.last_reviewed_at
+              ? parseTimestamp(existing.last_reviewed_at).toISOString()
+              : null,
+            createdAt: parseTimestamp(existing.created_at).toISOString(),
+          }
+        : { itemType, itemId },
+      q
+    );
 
     const res = await pool.query<DbSrsRow>(
       `INSERT INTO user_srs_queue (
          device_id, item_type, item_id, ease_factor, interval_days,
          repetitions, next_review_at, last_reviewed_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, NOW())
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8::timestamptz)
        ON CONFLICT (device_id, item_type, item_id) DO UPDATE SET
          ease_factor = EXCLUDED.ease_factor,
          interval_days = EXCLUDED.interval_days,
          repetitions = EXCLUDED.repetitions,
          next_review_at = EXCLUDED.next_review_at,
-         last_reviewed_at = NOW()
+         last_reviewed_at = EXCLUDED.last_reviewed_at
        RETURNING *`,
-      [deviceId, itemType, itemId, ef, interval, reps, nextReviewAt]
+      [
+        deviceId,
+        itemType,
+        itemId,
+        nextState.easeFactor,
+        nextState.intervalDays,
+        nextState.repetitions,
+        nextState.nextReviewAt,
+        nextState.lastReviewedAt,
+      ]
     );
     return res.rows[0] ? mapDbSrsRow(res.rows[0]) : null;
   } catch (err) {
-    console.warn('[lib/db] upsertSrsReviewServer failed:', err);
-    return null;
+    console.error('[lib/db] upsertSrsReviewServer failed:', err);
+    throw err;
   }
 }
 
