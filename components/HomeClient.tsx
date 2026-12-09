@@ -58,7 +58,12 @@ import {
 } from '@/i18n/translations';
 import type { AuthUserDto } from '@/types/auth';
 import type { ChallengeQuestionSnapshot } from '@/types/challenge';
-import type { LocalizedContent } from '@/types/fact';
+import {
+  hasFactLocaleSummary,
+  hasFullFactDetail,
+  type FactProjectionLang,
+  type LocalizedContent,
+} from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
 import {
   AUTH_CHANGED_EVENT,
@@ -94,6 +99,7 @@ import {
   type AppearanceMode,
 } from '@/lib/theme';
 import {
+  fetchFactsByIdsFromApi,
   fetchFactsFromApiWithCache,
   fetchPaginatedFactsFromApi,
   fetchProfileFromApi,
@@ -378,17 +384,75 @@ async function syncLanguageProfileFields(payload: {
   }
 }
 
-function mergeFactsById(base: FactCardType[], incoming: FactCardType[]): FactCardType[] {
-  const seen = new Set<string>();
-  const merged: FactCardType[] = [];
+function mergeLocalizedContent(
+  existing?: LocalizedContent,
+  incoming?: LocalizedContent
+): LocalizedContent | undefined {
+  if (!existing) return incoming;
+  if (!incoming) return existing;
+  const hasIncomingDetail =
+    typeof incoming.deepDiveDetail === 'string' && incoming.deepDiveDetail.length > 0;
+  const hasIncomingQuiz = Boolean(
+    incoming.quiz &&
+      typeof incoming.quiz.question === 'string' &&
+      Array.isArray(incoming.quiz.options) &&
+      incoming.quiz.options.length >= 2
+  );
+  return {
+    ...existing,
+    ...incoming,
+    ...(hasIncomingDetail
+      ? { deepDiveDetail: incoming.deepDiveDetail }
+      : existing.deepDiveDetail !== undefined
+        ? { deepDiveDetail: existing.deepDiveDetail }
+        : {}),
+    ...(hasIncomingQuiz
+      ? { quiz: incoming.quiz }
+      : existing.quiz !== undefined
+        ? { quiz: existing.quiz }
+        : {}),
+  };
+}
 
-  for (const item of [...incoming, ...base]) {
-    if (!seen.has(item.id)) {
-      seen.add(item.id);
-      merged.push(item);
+function mergeFactCard(existing: FactCardType, incoming: FactCardType): FactCardType {
+  const mergedTr = mergeLocalizedContent(existing.tr, incoming.tr);
+  const mergedEn = mergeLocalizedContent(existing.en, incoming.en);
+  const mergedTranslations =
+    existing.translations || incoming.translations
+      ? { ...(existing.translations ?? {}), ...(incoming.translations ?? {}) }
+      : undefined;
+  return {
+    ...existing,
+    ...incoming,
+    ...(mergedTr ? { tr: mergedTr } : {}),
+    ...(mergedEn ? { en: mergedEn } : {}),
+    ...(mergedTranslations ? { translations: mergedTranslations } : {}),
+  };
+}
+
+function mergeFactsById(base: FactCardType[], incoming: FactCardType[]): FactCardType[] {
+  const byId = new Map<string, FactCardType>();
+  const order: string[] = [];
+
+  for (const item of base) {
+    if (!byId.has(item.id)) {
+      order.push(item.id);
+      byId.set(item.id, item);
+    } else {
+      byId.set(item.id, mergeFactCard(byId.get(item.id)!, item));
     }
   }
-  return merged;
+
+  for (const item of incoming) {
+    if (!byId.has(item.id)) {
+      order.push(item.id);
+      byId.set(item.id, item);
+    } else {
+      byId.set(item.id, mergeFactCard(byId.get(item.id)!, item));
+    }
+  }
+
+  return order.map((id) => byId.get(id)!);
 }
 
 const FEED_SESSION_STORAGE_KEY = 'scrolly_feed_session_v1';
@@ -594,7 +658,7 @@ function normalizeCategoryParam(raw: string | null): CategoryFilter | null {
 function hasFactSlugMatch(pool: FactCardType[], targetSlug: string | null): boolean {
   if (!targetSlug) return false;
   return pool.some(
-    (f) => f.slug === targetSlug || f.tr.slug === targetSlug || f.en.slug === targetSlug || f.id === targetSlug
+    (f) => f.slug === targetSlug || f.tr?.slug === targetSlug || f.en?.slug === targetSlug || f.id === targetSlug
   );
 }
 
@@ -608,7 +672,7 @@ function promoteFactToFront(
   const match = pool.find(
     (f) =>
       (category === 'all' || f.category === category) &&
-      (f.slug === targetSlug || f.tr.slug === targetSlug || f.en.slug === targetSlug || f.id === targetSlug)
+      (f.slug === targetSlug || f.tr?.slug === targetSlug || f.en?.slug === targetSlug || f.id === targetSlug)
   );
   if (!match) return deck;
   return [match, ...deck.filter((f) => f.id !== match.id)];
@@ -625,6 +689,9 @@ export default function HomeClient({
   const resolvedInitialUiLang: EnabledLanguageCode =
     normalizeEnabledLanguage(initialUiLang) ?? initialLang;
   const allFactsRef = useRef<FactCardType[]>(initialFacts);
+  const hydratedFullFactsRef = useRef<Map<string, FactCardType>>(new Map());
+  const inFlightHydrationRef = useRef<Map<string, Promise<FactCardType[]>>>(new Map());
+  const requestedVocabIdRef = useRef<string | null>(null);
   const [allFacts, setAllFacts] = useState<FactCardType[]>(initialFacts);
   const [dbVocabulary, setDbVocabulary] = useState<VocabularyCard[]>(() => initialVocabulary ?? []);
   const [uiLang, setUiLang] = useState<EnabledLanguageCode>(resolvedInitialUiLang);
@@ -740,6 +807,137 @@ export default function HomeClient({
       window.dispatchEvent(new CustomEvent('scrolly-close-card-overlays'));
     }
   }, []);
+
+  const hydrateFactsByIds = useCallback(
+    async (
+      rawIds: string[],
+      targetLang: FactProjectionLang = 'all',
+      fields: 'full' | 'summary' = 'full'
+    ): Promise<FactCardType[]> => {
+      const uniqueIds = Array.from(new Set(rawIds.map((id) => id.trim()).filter(Boolean)));
+      if (uniqueIds.length === 0) return [];
+
+      const byId = new Map<string, FactCardType>();
+      for (const f of allFactsRef.current) {
+        byId.set(f.id, f);
+      }
+      for (const [id, cached] of hydratedFullFactsRef.current.entries()) {
+        const prev = byId.get(id);
+        byId.set(id, prev ? mergeFactCard(prev, cached) : cached);
+      }
+
+      const needsFetch = (id: string): boolean => {
+        const current = byId.get(id);
+        if (!current) return true;
+        if (fields === 'full') {
+          return !hasFullFactDetail(current, targetLang);
+        }
+        if (targetLang === 'all') {
+          return !hasFactLocaleSummary(current, 'tr') || !hasFactLocaleSummary(current, 'en');
+        }
+        return !hasFactLocaleSummary(current, targetLang);
+      };
+
+      const missingIds = uniqueIds.filter(needsFetch);
+      if (missingIds.length > 0) {
+        const CHUNK_SIZE = 60;
+        const fetchedAll: FactCardType[] = [];
+
+        for (let i = 0; i < missingIds.length; i += CHUNK_SIZE) {
+          const chunk = missingIds.slice(i, i + CHUNK_SIZE);
+          const inflightKey = `${fields}:${targetLang}:${chunk.join(',')}`;
+          let req = inFlightHydrationRef.current.get(inflightKey);
+          if (!req) {
+            req = fetchFactsByIdsFromApi(chunk, { fields, lang: targetLang })
+              .then((res) => res ?? [])
+              .finally(() => {
+                inFlightHydrationRef.current.delete(inflightKey);
+              });
+            inFlightHydrationRef.current.set(inflightKey, req);
+          }
+          const chunkResult = await req;
+          if (chunkResult.length > 0) {
+            fetchedAll.push(...chunkResult);
+          }
+        }
+
+        if (fetchedAll.length > 0) {
+          const incomingById = new Map<string, FactCardType>();
+          for (const item of fetchedAll) {
+            const prev = byId.get(item.id);
+            const mergedItem = prev ? mergeFactCard(prev, item) : item;
+            byId.set(item.id, mergedItem);
+            incomingById.set(item.id, mergedItem);
+            if (fields === 'full') {
+              hydratedFullFactsRef.current.set(item.id, mergedItem);
+            }
+          }
+
+          const nextAll = mergeFactsById(allFactsRef.current, fetchedAll);
+          allFactsRef.current = nextAll;
+
+          if (isMountedRef.current) {
+            setAllFacts(nextAll);
+            setDeckFacts((prevDeck) => {
+              let changed = false;
+              const nextDeck = prevDeck.map((item) => {
+                const updated = incomingById.get(item.id);
+                if (!updated) return item;
+                changed = true;
+                return mergeFactCard(item, updated);
+              });
+              return changed ? nextDeck : prevDeck;
+            });
+            setActiveFact((prev) => {
+              if (!prev) return prev;
+              const updated = incomingById.get(prev.id);
+              return updated ? mergeFactCard(prev, updated) : prev;
+            });
+            setSeedFact((prev) => {
+              if (!prev) return prev;
+              const updated = incomingById.get(prev.id);
+              return updated ? mergeFactCard(prev, updated) : prev;
+            });
+            setActiveDetailCard((prev) => {
+              if (!prev) return prev;
+              const updated = incomingById.get(prev.fact.id);
+              return updated ? { ...prev, fact: mergeFactCard(prev.fact, updated) } : prev;
+            });
+          }
+        }
+      }
+
+      return uniqueIds
+        .map((id) => byId.get(id))
+        .filter((item): item is FactCardType => Boolean(item));
+    },
+    []
+  );
+
+  const ensureLoadedFactsForLocale = useCallback(
+    async (nextLang: 'tr' | 'en') => {
+      const currentDeck = deckFactsRef.current;
+      const activeIdx = Math.max(0, activeSlideIndexRef.current);
+      const priorityFacts = currentDeck.slice(Math.max(0, activeIdx - 2), activeIdx + 20);
+      const priorityIds = priorityFacts
+        .filter((f) => !hasFactLocaleSummary(f, nextLang))
+        .map((f) => f.id);
+
+      if (priorityIds.length > 0) {
+        await hydrateFactsByIds(priorityIds, nextLang, 'summary');
+      }
+
+      const prioritySet = new Set(priorityIds);
+      const remainingIds = allFactsRef.current
+        .filter((f) => !prioritySet.has(f.id) && !hasFactLocaleSummary(f, nextLang))
+        .map((f) => f.id);
+
+      if (remainingIds.length > 0) {
+        void hydrateFactsByIds(remainingIds, nextLang, 'summary');
+      }
+    },
+    [hydrateFactsByIds]
+  );
 
   const activeCardKey =
     activeSlide?.type === 'fact'
@@ -914,23 +1112,25 @@ export default function HomeClient({
     if (effectiveInitialCategory === 'vocabulary') {
       restoredFeedSessionRef.current = null;
       activeCategoryRef.current = 'vocabulary';
+      requestedVocabIdRef.current = requestedVocabId;
       setActiveCategory('vocabulary');
       setDeckFacts([]);
       setActiveFact(null);
       const vocabBase =
         initialVocabulary && initialVocabulary.length > 0
           ? initialVocabulary
-          : getVocabularyFacts();
-      const targetIdx = requestedVocabId
-        ? Math.max(
-            0,
-            vocabBase.findIndex(
-              (c) =>
-                c.id === requestedVocabId ||
-                c.word.toLowerCase() === requestedVocabId.toLowerCase()
+          : [];
+      const targetIdx =
+        requestedVocabId && vocabBase.length > 0
+          ? Math.max(
+              0,
+              vocabBase.findIndex(
+                (c) =>
+                  c.id === requestedVocabId ||
+                  c.word.toLowerCase() === requestedVocabId.toLowerCase()
+              )
             )
-          )
-        : 0;
+          : 0;
       activeSlideIndexRef.current = targetIdx;
       setExploreSlideIndex(targetIdx);
       setSuppressInitialFactSync(false);
@@ -1155,22 +1355,34 @@ export default function HomeClient({
       const FIRST_PAGE_LIMIT = 30;
       const PAGE_SIZE = 200;
       const MAX_PAGES = 20;
+      const activeApiLang: 'tr' | 'en' = uiLangRef.current === 'tr' ? 'tr' : 'en';
       let workingPool: FactCardType[] | undefined;
       let loadedAnyPage = false;
-      let offset = 0;
+      let offset = initialFacts.length;
+
+      if (activeApiLang !== initialLang && initialFacts.length > 0) {
+        void hydrateFactsByIds(
+          initialFacts.map((f) => f.id),
+          activeApiLang,
+          'summary'
+        );
+      }
 
       for (let page = 0; page < MAX_PAGES && !cancelled; page += 1) {
         const limit = page === 0 ? FIRST_PAGE_LIMIT : PAGE_SIZE;
-        const pageRes = await fetchPaginatedFactsFromApi({ offset, limit });
+        const pageRes = await fetchPaginatedFactsFromApi({
+          offset,
+          limit,
+          fields: 'summary',
+          lang: activeApiLang,
+          includeVocabulary: false,
+        });
         if (!pageRes || pageRes.facts.length === 0 || cancelled) {
           break;
         }
         if (!loadedAnyPage) {
           loadedAnyPage = true;
           setUsingLocalFallback(false);
-          if (pageRes.vocabulary && pageRes.vocabulary.length > 0) {
-            setDbVocabulary(pageRes.vocabulary);
-          }
         }
         workingPool = applyFactBatch(pageRes.facts) ?? workingPool;
         offset += pageRes.facts.length;
@@ -1238,10 +1450,16 @@ export default function HomeClient({
         const { pickSeededFacts } = await import('@/utils/seededRandom');
         const quizDate = linkedQuizDate || getTodayDateString();
         const dailyFacts = pickSeededFacts(activePool, 5, `daily-${quizDate}`);
+        const hydratedDaily = await hydrateFactsByIds(
+          dailyFacts.map((f) => f.id),
+          'all',
+          'full'
+        );
+        const resolvedDaily = hydratedDaily.length > 0 ? hydratedDaily : dailyFacts;
         setActiveQuiz({
           key: `daily-url-${quizDate}-${Date.now()}`,
           mode: 'daily',
-          questions: dailyFacts.map((fact) => ({ fact })),
+          questions: resolvedDaily.map((fact) => ({ fact })),
           quizDate,
         });
         setActiveTab('quiz');
@@ -1464,7 +1682,7 @@ export default function HomeClient({
       Boolean(authUserRef.current);
     if (!hasActivity) return;
 
-    const activeSlug = seedFact?.slug || seedFact?.en.slug || seedFact?.tr.slug || seedFact?.id || 'profile';
+    const activeSlug = seedFact?.slug || seedFact?.en?.slug || seedFact?.tr?.slug || seedFact?.id || 'profile';
     const syncTimer = setTimeout(() => {
       void trackEvent(
         activeSlug,
@@ -1628,10 +1846,44 @@ export default function HomeClient({
     if (uiLang !== 'tr' && uiLang !== 'en') {
       void loadUiStringsForLang(uiLang);
     }
-    if (targetLang !== 'en' || nativeLang !== 'tr' || cefrLevel !== 'ALL' || activeCategory === 'vocabulary') {
+    if (
+      targetLang !== 'en' ||
+      nativeLang !== 'tr' ||
+      cefrLevel !== 'ALL' ||
+      activeCategory === 'vocabulary' ||
+      Boolean(requestedVocabIdRef.current)
+    ) {
       void fetchVocabForPair(nativeLang, targetLang, cefrLevel);
     }
   }, [uiLang, nativeLang, targetLang, cefrLevel, activeCategory, loadUiStringsForLang, fetchVocabForPair]);
+
+  // Idle-prefetch full detail & quiz fields for the active card so flips and DesktopFeedSideRail are instant
+  useEffect(() => {
+    if (!activeFact?.id) return;
+    const targetLang: 'tr' | 'en' = uiLang === 'tr' ? 'tr' : 'en';
+    if (hasFullFactDetail(activeFact, targetLang)) return;
+
+    let cancelled = false;
+    const factId = activeFact.id;
+    const run = () => {
+      if (cancelled) return;
+      void hydrateFactsByIds([factId], targetLang, 'full');
+    };
+
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(run, { timeout: 1200 });
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback(idleId);
+      };
+    }
+
+    const timer = setTimeout(run, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [activeFact, uiLang, hydrateFactsByIds]);
 
   useEffect(() => {
     const onExternalLangPrefs = (event: Event) => {
@@ -1687,12 +1939,13 @@ export default function HomeClient({
         }
       }
       void loadUiStringsForLang(detail.uiLang);
+      void ensureLoadedFactsForLocale(nextBaseLang);
     };
     window.addEventListener(LANGUAGE_PREFS_CHANGED_EVENT, onExternalLangPrefs as EventListener);
     return () => {
       window.removeEventListener(LANGUAGE_PREFS_CHANGED_EVENT, onExternalLangPrefs as EventListener);
     };
-  }, [loadUiStringsForLang]);
+  }, [loadUiStringsForLang, ensureLoadedFactsForLocale]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -1834,7 +2087,7 @@ export default function HomeClient({
 
     const translateSingle = async (targetFact: FactCardType, cacheKey: string) => {
       try {
-        const slug = targetFact.slug || targetFact.en.slug || targetFact.tr.slug || targetFact.id;
+        const slug = targetFact.slug || targetFact.en?.slug || targetFact.tr?.slug || targetFact.id;
         const res = await fetch('/api/facts/translate', {
           method: 'POST',
           credentials: 'same-origin',
@@ -2006,6 +2259,10 @@ export default function HomeClient({
       return updated;
     });
     syncHomeLanguageUrl(nextLang);
+    void ensureLoadedFactsForLocale(nextLang);
+    if (activeDetailCard?.fact) {
+      void hydrateFactsByIds([activeDetailCard.fact.id], nextLang, 'full');
+    }
   };
 
   const handleChangeUiLang = (nextUi: EnabledLanguageCode) => {
@@ -2217,7 +2474,15 @@ export default function HomeClient({
     if (cat !== 'all' && cat !== 'vocabulary') {
       const currentCount = allFactsRef.current.filter((f) => f.category === cat).length;
       if (currentCount < 10) {
-        void fetchPaginatedFactsFromApi({ offset: 0, limit: 60, category: cat }).then((res) => {
+        const activeApiLang: 'tr' | 'en' = uiLangRef.current === 'tr' ? 'tr' : 'en';
+        void fetchPaginatedFactsFromApi({
+          offset: 0,
+          limit: 60,
+          category: cat,
+          fields: 'summary',
+          lang: activeApiLang,
+          includeVocabulary: false,
+        }).then((res) => {
           if (!res || res.facts.length === 0) return;
           const merged = mergeFactsById(allFactsRef.current, res.facts);
           allFactsRef.current = merged;
@@ -2261,8 +2526,10 @@ export default function HomeClient({
       vibrateFlip(12);
       playWhoosh(soundEnabled);
       setMemory((prev) => boostCategoryWeight(prev, fact.category, 1));
+      const targetLang: 'tr' | 'en' = uiLangRef.current === 'tr' ? 'tr' : 'en';
+      void hydrateFactsByIds([fact.id], targetLang, 'full');
     },
-    [soundEnabled]
+    [soundEnabled, hydrateFactsByIds]
   );
 
   const handleGuessLocked = useCallback((factId: string) => {
@@ -2330,7 +2597,7 @@ export default function HomeClient({
       }
       setSavedIds(loadSavedFactIds());
 
-      const factSlug = fact.slug || fact.en.slug || fact.tr.slug || fact.id;
+      const factSlug = fact.slug || fact.en?.slug || fact.tr?.slug || fact.id;
       void trackEvent(factSlug, fact.category, nextSaved ? 'save' : 'unsave', {
         item_type: 'fact',
       });
@@ -2418,26 +2685,60 @@ export default function HomeClient({
         if (choice === 'daily') {
           const quizDate = getTodayDateString();
           const dailyFacts = seeded.pickSeededFacts(pool, 5, `daily-${quizDate}`);
+          const hydratedDaily = await hydrateFactsByIds(
+            dailyFacts.map((f) => f.id),
+            'all',
+            'full'
+          );
+          const resolvedDaily = hydratedDaily.length > 0 ? hydratedDaily : dailyFacts;
           setActiveQuiz({
             key: `daily-${quizDate}-${Date.now()}`,
             mode: 'daily',
-            questions: dailyFacts.map((fact) => ({ fact })),
+            questions: resolvedDaily.map((fact) => ({ fact })),
             quizDate,
           });
           return;
         }
         if (choice === 'weekly') {
           const weeklyFacts = seeded.pickSeededFacts(pool, 10, seeded.getWeeklySeedKey());
+          const hydratedWeekly = await hydrateFactsByIds(
+            weeklyFacts.map((f) => f.id),
+            'all',
+            'full'
+          );
+          const resolvedWeekly = hydratedWeekly.length > 0 ? hydratedWeekly : weeklyFacts;
           setActiveQuiz({
             key: `weekly-${Date.now()}`,
             mode: 'weekly',
-            questions: weeklyFacts.map((fact) => ({ fact })),
+            questions: resolvedWeekly.map((fact) => ({ fact })),
           });
           return;
         }
         if (choice === 'vocabulary') {
-          const vocabPool =
-            vocabAlreadyLoaded.length > 0 ? vocabAlreadyLoaded : getVocabularyFacts();
+          let vocabPool = vocabAlreadyLoaded;
+          if (vocabPool.length === 0) {
+            try {
+              const params = new URLSearchParams({
+                nativeLang,
+                targetLang,
+                cefr: cefrLevel,
+                limit: '60',
+              });
+              const res = await fetch(`/api/vocab?${params.toString()}`);
+              if (res.ok) {
+                const json = (await res.json()) as { ok?: boolean; cards?: VocabularyCard[] };
+                if (json.ok && Array.isArray(json.cards) && json.cards.length > 0) {
+                  vocabPool = json.cards;
+                  setDbVocabulary((prev) => [...json.cards!, ...prev]);
+                }
+              }
+            } catch {
+              // Fall back to bundled vocabulary cards below
+            }
+          }
+          if (vocabPool.length === 0) {
+            vocabPool = getVocabularyFacts();
+          }
           const pickedVocab = seeded.pickSeededFacts(
             vocabPool,
             5,
@@ -2452,8 +2753,37 @@ export default function HomeClient({
           });
           return;
         }
+        const candidateIds: string[] = [];
+        const seenCandidate = new Set<string>();
+        const pushCandidateId = (id?: string) => {
+          if (!id || seenCandidate.has(id)) return;
+          seenCandidate.add(id);
+          candidateIds.push(id);
+        };
+        for (const id of recentIds) pushCandidateId(id);
+        pushCandidateId(seed?.id);
+        if (seed?.category) {
+          for (const f of pool) {
+            if (f.category === seed.category) {
+              pushCandidateId(f.id);
+              if (candidateIds.length >= 10) break;
+            }
+          }
+        }
+        for (const f of pool) {
+          pushCandidateId(f.id);
+          if (candidateIds.length >= 12) break;
+        }
+        const hydratedCandidates = await hydrateFactsByIds(candidateIds, 'all', 'full');
+        const hydratedSeed = seed
+          ? hydratedCandidates.find((f) => f.id === seed.id) ?? seed
+          : undefined;
         const { generateMemoryQuizFromRecent } = await import('@/utils/recommendation');
-        const memQuestions = generateMemoryQuizFromRecent(recentIds, pool, seed);
+        const memQuestions = generateMemoryQuizFromRecent(
+          recentIds,
+          hydratedCandidates.length > 0 ? hydratedCandidates : pool,
+          hydratedSeed
+        );
         setActiveQuiz({
           key: `memory-${Date.now()}`,
           mode: 'memory',
@@ -2518,11 +2848,17 @@ export default function HomeClient({
           }
         }
         duelFacts = duelFacts.slice(0, questionCount);
+        const hydratedDuel = await hydrateFactsByIds(
+          duelFacts.map((f) => f.id),
+          'all',
+          'full'
+        );
+        const resolvedDuel = hydratedDuel.length > 0 ? hydratedDuel : duelFacts;
 
         setActiveQuiz({
           key: `duel-${config.duelId || Date.now()}`,
           mode: 'duel',
-          questions: duelFacts.map((fact) => ({ fact })),
+          questions: resolvedDuel.map((fact) => ({ fact })),
           duelConfig: config,
         });
       } finally {
@@ -2615,30 +2951,34 @@ export default function HomeClient({
     const fallbackSnapshots: ChallengeQuestionSnapshot[] =
       usedSnapshots && usedSnapshots.length > 0
         ? usedSnapshots
-        : (finishedSession?.questions ?? []).map((item) => ({
-            id: item.fact.id,
-            category: item.fact.category,
-            emoji: item.fact.emoji,
-            ...(item.fact.sourceName ? { sourceName: item.fact.sourceName } : {}),
-            tr: {
-              title: item.fact.tr.title,
-              ...(item.fact.tr.tag ? { tag: item.fact.tr.tag } : {}),
-              factText: item.fact.tr.factText,
-              ...(item.fact.tr.deepDiveDetail ? { deepDiveDetail: item.fact.tr.deepDiveDetail } : {}),
-              ...(item.fact.tr.sourceHint ? { sourceHint: item.fact.tr.sourceHint } : {}),
-              ...(item.fact.tr.sourceName ? { sourceName: item.fact.tr.sourceName } : {}),
-              quiz: item.fact.tr.quiz,
-            },
-            en: {
-              title: item.fact.en.title,
-              ...(item.fact.en.tag ? { tag: item.fact.en.tag } : {}),
-              factText: item.fact.en.factText,
-              ...(item.fact.en.deepDiveDetail ? { deepDiveDetail: item.fact.en.deepDiveDetail } : {}),
-              ...(item.fact.en.sourceHint ? { sourceHint: item.fact.en.sourceHint } : {}),
-              ...(item.fact.en.sourceName ? { sourceName: item.fact.en.sourceName } : {}),
-              quiz: item.fact.en.quiz,
-            },
-          }));
+        : (finishedSession?.questions ?? []).map((item) => {
+            const tr = item.fact.tr ?? item.fact.en;
+            const en = item.fact.en ?? item.fact.tr;
+            return {
+              id: item.fact.id,
+              category: item.fact.category,
+              emoji: item.fact.emoji,
+              ...(item.fact.sourceName ? { sourceName: item.fact.sourceName } : {}),
+              tr: {
+                title: tr?.title ?? '',
+                ...(tr?.tag ? { tag: tr.tag } : {}),
+                factText: tr?.factText ?? '',
+                ...(tr?.deepDiveDetail ? { deepDiveDetail: tr.deepDiveDetail } : {}),
+                ...(tr?.sourceHint ? { sourceHint: tr.sourceHint } : {}),
+                ...(tr?.sourceName ? { sourceName: tr.sourceName } : {}),
+                quiz: tr?.quiz ?? en?.quiz,
+              },
+              en: {
+                title: en?.title ?? '',
+                ...(en?.tag ? { tag: en.tag } : {}),
+                factText: en?.factText ?? '',
+                ...(en?.deepDiveDetail ? { deepDiveDetail: en.deepDiveDetail } : {}),
+                ...(en?.sourceHint ? { sourceHint: en.sourceHint } : {}),
+                ...(en?.sourceName ? { sourceName: en.sourceName } : {}),
+                quiz: en?.quiz ?? tr?.quiz,
+              },
+            };
+          });
 
     setActiveQuiz(null);
     setShareModalData({
@@ -3092,6 +3432,21 @@ export default function HomeClient({
     return out;
   }, [mergedVocabulary, dbVocabulary, initialVocabulary]);
 
+  useEffect(() => {
+    const targetVocabId = requestedVocabIdRef.current;
+    if (!targetVocabId || activeCategory !== 'vocabulary' || mergedVocabulary.length === 0) {
+      return;
+    }
+    const targetIdx = mergedVocabulary.findIndex(
+      (c) => c.id === targetVocabId || c.word.toLowerCase() === targetVocabId.toLowerCase()
+    );
+    requestedVocabIdRef.current = null;
+    if (targetIdx >= 0) {
+      activeSlideIndexRef.current = targetIdx;
+      setExploreSlideIndex(targetIdx);
+    }
+  }, [activeCategory, mergedVocabulary]);
+
   const handleSelectRelatedFact = useCallback(
     (relatedFact: FactCardType) => {
       vibrateTap(10);
@@ -3408,9 +3763,11 @@ export default function HomeClient({
                             onToggleSound={handleToggleSound}
                             onFlipCard={handleFlipCard}
                             onBeforeSlideNavigate={dismissCardOverlays}
-                            onOpenDetail={(fact, resolvedGifUrl) =>
-                              setActiveDetailCard({ fact, resolvedGifUrl })
-                            }
+                            onOpenDetail={(fact, resolvedGifUrl) => {
+                              setActiveDetailCard({ fact, resolvedGifUrl });
+                              const targetLang: 'tr' | 'en' = uiLangRef.current === 'tr' ? 'tr' : 'en';
+                              void hydrateFactsByIds([fact.id], targetLang, 'full');
+                            }}
                             onDoubleTapLike={handleDoubleTapLike}
                             onDwellRead={handleDwellRead}
                             onMarkFactSeen={(fact) => {
@@ -3611,6 +3968,8 @@ export default function HomeClient({
                         vibrateFlip(12);
                         playWhoosh(soundEnabled);
                         setActiveDetailCard({ fact: activeFact, resolvedGifUrl: activeFact.gifUrl ?? null });
+                        const targetLang: 'tr' | 'en' = uiLangRef.current === 'tr' ? 'tr' : 'en';
+                        void hydrateFactsByIds([activeFact.id], targetLang, 'full');
                         return;
                       }
                       if (activeSlide?.type === 'vocabulary') {
@@ -3810,6 +4169,7 @@ export default function HomeClient({
             incomingDuel={incomingDuel}
             initialRoomCode={incomingRoomCode}
             onClearRoomCode={() => setIncomingRoomCode(null)}
+            onEnsureFactsHydrated={(ids) => hydrateFactsByIds(ids, 'all', 'full')}
             onStartDuel={handleStartDuel}
             onClose={closeOverlayToExplore}
             onButtonPop={() => playPop(soundEnabled)}

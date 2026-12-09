@@ -220,7 +220,7 @@ export function categoryIdToRouteSlug(category: CategoryId | string): CategoryRo
 }
 
 export function getFactPrimarySlug(fact: FactCard): string {
-  return fact.slug || fact.en.slug || fact.tr.slug || fact.id;
+  return fact.slug || fact.en?.slug || fact.tr?.slug || fact.id;
 }
 
 export function isRetiredDuplicateSlug(slug: string): boolean {

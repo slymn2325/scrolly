@@ -287,29 +287,45 @@ export async function fetchPaginatedFactsFromApi(options?: {
   offset?: number;
   limit?: number;
   category?: string;
+  fields?: 'summary' | 'full';
+  lang?: 'tr' | 'en' | 'all';
+  includeVocabulary?: boolean;
+  ids?: string[];
 }): Promise<PaginatedFactsResult | null> {
   if (typeof window === 'undefined') return null;
   const offset = Math.max(0, options?.offset ?? 0);
-  const limit = Math.max(1, Math.min(500, options?.limit ?? 25));
+  const limit = Math.max(1, Math.min(500, options?.limit ?? 30));
   const category = options?.category;
+  const fields = options?.fields ?? 'summary';
+  const lang = options?.lang;
+  const includeVocabulary = Boolean(options?.includeVocabulary);
+  const ids = options?.ids?.filter(Boolean);
 
-  const params = new URLSearchParams({
-    offset: String(offset),
-    limit: String(limit),
-  });
-  if (category && category !== 'all' && category !== 'vocabulary') {
-    params.set('category', category);
+  const params = new URLSearchParams();
+  if (ids && ids.length > 0) {
+    params.set('ids', ids.join(','));
+  } else {
+    params.set('offset', String(offset));
+    params.set('limit', String(limit));
+    if (category && category !== 'all' && category !== 'vocabulary') {
+      params.set('category', category);
+    }
   }
+  params.set('fields', fields);
+  if (lang) {
+    params.set('lang', lang);
+  }
+  params.set('includeVocabulary', includeVocabulary ? '1' : '0');
 
   try {
     const res = await fetch(`/api/facts?${params.toString()}`, {
       method: 'GET',
-      cache: 'no-store',
     });
     if (res.ok) {
       const data = (await res.json()) as Partial<PaginatedFactsResult> & { vocabulary?: unknown };
       if (Array.isArray(data.facts)) {
-        const vocabulary = sanitizeApiVocabulary(data.vocabulary);
+        const vocabulary =
+          data.vocabulary !== undefined ? sanitizeApiVocabulary(data.vocabulary) : undefined;
         return {
           facts: data.facts,
           ...(vocabulary ? { vocabulary } : {}),
@@ -326,6 +342,24 @@ export async function fetchPaginatedFactsFromApi(options?: {
   }
 
   return null;
+}
+
+export async function fetchFactsByIdsFromApi(
+  ids: string[],
+  options?: {
+    fields?: 'summary' | 'full';
+    lang?: 'tr' | 'en' | 'all';
+  }
+): Promise<FactCard[] | null> {
+  const uniqueIds = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
+  if (uniqueIds.length === 0) return [];
+  const res = await fetchPaginatedFactsFromApi({
+    ids: uniqueIds,
+    fields: options?.fields ?? 'full',
+    lang: options?.lang ?? 'all',
+    includeVocabulary: false,
+  });
+  return res?.facts ?? null;
 }
 
 export async function fetchFactsFromApiWithCache(): Promise<FactCard[] | null> {

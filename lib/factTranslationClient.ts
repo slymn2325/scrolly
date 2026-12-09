@@ -33,11 +33,12 @@ export function resolveClientFactContent(
   translatedContent?: TranslatedFactFields | null
 ): LocalizedContent {
   const code = normalizeEnabledLanguage(uiLang) ?? (uiLang === 'en' ? 'en' : 'tr');
+  const fallbackBase = (fact.en ?? fact.tr) as LocalizedContent;
   if (code === 'tr' || code === 'en') {
-    return fact[code];
+    return (fact[code] ?? fallbackBase) as LocalizedContent;
   }
 
-  const base = fact.en;
+  const base = fallbackBase;
   const inlineCandidate = fact.translations?.[code] as TranslatedFactFields | undefined;
   const override = isValidFactTranslation(translatedContent)
     ? translatedContent
@@ -53,7 +54,7 @@ export function resolveClientFactContent(
   const teaserTitle = override.teaserTitle?.trim() || title || base.teaserTitle || base.title;
   const factText = override.factText!.trim();
   const deepDiveDetail =
-    override.deepDiveDetail?.trim() || override.detail?.trim() || base.deepDiveDetail;
+    override.deepDiveDetail?.trim() || override.detail?.trim() || base.deepDiveDetail || '';
   const tag = override.tag?.trim() || base.tag;
   const sourceHint = override.sourceHint?.trim() || base.sourceHint;
   const sourceName =
@@ -64,6 +65,7 @@ export function resolveClientFactContent(
     base.sourceHint;
   const sourceUrl = override.sourceUrl?.trim() || base.sourceUrl || fact.sourceUrl;
 
+  const baseQuiz = base.quiz;
   const rawOptions = Array.isArray(override.quiz?.options)
     ? override.quiz!.options
         .map((opt) => (typeof opt === 'string' ? opt.trim() : ''))
@@ -72,16 +74,16 @@ export function resolveClientFactContent(
   const options: [string, string, string] =
     rawOptions.length === 3
       ? [rawOptions[0], rawOptions[1], rawOptions[2]]
-      : base.quiz.options;
+      : (baseQuiz?.options ?? ['', '', '']);
   const rawIdx = override.quiz?.correctIndex;
   const correctIndex: 0 | 1 | 2 =
-    rawIdx === 0 || rawIdx === 1 || rawIdx === 2 ? rawIdx : base.quiz.correctIndex;
+    rawIdx === 0 || rawIdx === 1 || rawIdx === 2 ? rawIdx : (baseQuiz?.correctIndex ?? 0);
 
   const quiz = {
-    question: override.quiz?.question?.trim() || base.quiz.question,
+    question: override.quiz?.question?.trim() || baseQuiz?.question || '',
     options,
     correctIndex,
-    explanation: override.quiz?.explanation?.trim() || base.quiz.explanation,
+    explanation: override.quiz?.explanation?.trim() || baseQuiz?.explanation,
   };
 
   let guessChallenge = base.guessChallenge;

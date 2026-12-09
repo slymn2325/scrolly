@@ -103,6 +103,7 @@ interface DuelModalProps {
   initialRoomCode?: string | null;
   onClearRoomCode?: () => void;
   presentation?: 'modal' | 'page';
+  onEnsureFactsHydrated?: (ids: string[]) => Promise<FactCard[]>;
   onStartDuel: (config: DuelChallengeConfig) => void;
   onClose: () => void;
   onButtonPop: () => void;
@@ -264,6 +265,7 @@ export default function DuelModal({
   initialRoomCode = null,
   onClearRoomCode,
   presentation = 'modal',
+  onEnsureFactsHydrated,
   onStartDuel,
   onClose,
   onButtonPop,
@@ -1060,6 +1062,10 @@ export default function DuelModal({
     () => (activeRoom ? resolveFactsByIds(allFacts, activeRoom.cardIds) : []),
     [activeRoom, allFacts]
   );
+  useEffect(() => {
+    if (!open || !activeRoom?.cardIds?.length || !onEnsureFactsHydrated) return;
+    void onEnsureFactsHydrated(activeRoom.cardIds);
+  }, [open, activeRoom?.cardIds, onEnsureFactsHydrated]);
   const arenaStandings = useMemo(
     () => (activeRoom ? getArenaStandings(activeRoom) : []),
     [activeRoom]
@@ -1762,13 +1768,14 @@ export default function DuelModal({
                               </div>
 
                               <p className="text-sm font-extrabold leading-snug text-cik-text">
-                                {currentFact[lang].quiz.question}
+                                {(currentFact[lang] ?? currentFact.en ?? currentFact.tr)?.quiz?.question ?? ''}
                               </p>
 
                               <div className="space-y-2">
-                                {currentFact[lang].quiz.options.map((opt, optIdx) => {
+                                {((currentFact[lang] ?? currentFact.en ?? currentFact.tr)?.quiz?.options ?? []).map((opt, optIdx) => {
                                   const isPicked = chosenOpt === optIdx;
-                                  const isCorrectOpt = currentFact[lang].quiz.correctIndex === optIdx;
+                                  const isCorrectOpt =
+                                    (currentFact[lang] ?? currentFact.en ?? currentFact.tr)?.quiz?.correctIndex === optIdx;
                                   const revealed = chosenOpt !== undefined || roundRemainingSec <= 0;
                                   return (
                                     <button

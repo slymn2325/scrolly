@@ -180,7 +180,7 @@ export function resolveFactsByIds(allFacts: FactCard[], ids: string[]): FactCard
   return ids
     .map((id) => {
       const direct = allFacts.find(
-        (f) => f.id === id || f.slug === id || f.en.slug === id || f.tr.slug === id
+        (f) => f.id === id || f.slug === id || f.en?.slug === id || f.tr?.slug === id
       );
       if (direct) return direct;
       const vocab = VOCABULARY_FACTS.find(
@@ -229,7 +229,7 @@ export function resolveDuelPackItems(
     }
 
     const fact = allFacts.find(
-      (f) => f.id === id || f.slug === id || f.en.slug === id || f.tr.slug === id
+      (f) => f.id === id || f.slug === id || f.en?.slug === id || f.tr?.slug === id
     );
     if (fact) {
       const title = (fact[lang]?.teaserTitle || fact[lang]?.title || '').trim();

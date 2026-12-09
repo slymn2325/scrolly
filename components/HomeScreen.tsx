@@ -14,6 +14,7 @@ import {
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { LANG_COOKIE_NAME, UI_LANG_COOKIE_NAME } from '@/lib/locale';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
+import { projectFactCardSummary, type FactCard } from '@/types/fact';
 import {
   buildCategoryHref,
   buildFactHref,
@@ -22,7 +23,6 @@ import {
   getFactPrimarySlug,
   interleaveFactsByCategory,
 } from '@/utils/factsData';
-import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 import {
   getTurkishCategoryHref,
   getTurkishFactHref,
@@ -45,12 +45,14 @@ const MAIN_HUB_DIRECTORY = [
 ] as const;
 
 export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
-  const [cookieStore, hdrs, allFacts, { vocabulary: rawVocabulary }] = await Promise.all([
+  const isEn = lang === 'en';
+  const [cookieStore, hdrs, allFacts, vocabResult] = await Promise.all([
     cookies(),
     headers(),
     getAllFactsServer(),
-    fetchVocabularyWithSourceServer(),
+    isEn ? Promise.resolve({ vocabulary: [] }) : fetchVocabularyWithSourceServer(),
   ]);
+  const seoVocabularyLinks = vocabResult.vocabulary.slice(0, 12);
   const initialUiLang: EnabledLanguageCode =
     normalizeEnabledLanguage(cookieStore.get(UI_LANG_COOKIE_NAME)?.value) ||
     normalizeEnabledLanguage(hdrs.get('x-scrolly-lang')) ||
@@ -60,11 +62,9 @@ export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
     initialUiLang !== 'tr' && initialUiLang !== 'en'
       ? await loadUiStrings(initialUiLang).catch(() => undefined)
       : undefined;
-  const initialFacts = interleaveFactsByCategory(allFacts).slice(0, 36);
-  const initialVocabulary = rawVocabulary.map((card) => ({
-    ...card,
-    phonetic: formatPhoneticForDisplay(card.phonetic),
-  }));
+  const initialFacts = interleaveFactsByCategory(allFacts)
+    .slice(0, 12)
+    .map((fact) => projectFactCardSummary(fact, lang)) as FactCard[];
   const utcToday = getUtcTodayIso();
   const seedPool = loadSeedFactsFromDisk().filter(isValidDailyTripleFact);
   const dailyTripleFacts = selectDailyTripleFactsFromPool(
@@ -76,7 +76,6 @@ export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
     puzzleNumber: getDailyTriplePuzzleNumber(utcToday),
     facts: dailyTripleFacts,
   };
-  const isEn = lang === 'en';
   const homeWebPageJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
@@ -116,7 +115,6 @@ export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
       </section>
       <HomeClient
         initialFacts={initialFacts}
-        initialVocabulary={initialVocabulary}
         initialDailyTriple={initialDailyTriple}
         initialLang={lang}
         initialUiLang={initialUiLang}
@@ -172,11 +170,11 @@ export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
             );
           })}
         </ul>
-        {!isEn && initialVocabulary.length > 0 ? (
+        {!isEn && seoVocabularyLinks.length > 0 ? (
           <>
             <h3>Word Lab Kelimeleri</h3>
             <ul>
-              {initialVocabulary.slice(0, 12).map((vocab) => (
+              {seoVocabularyLinks.map((vocab) => (
                 <li key={vocab.id}>
                   <Link href={getTurkishWordHref(vocab)}>
                     {vocab.word} — {vocab.meaningTr}

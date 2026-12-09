@@ -136,6 +136,13 @@ function factToEffectiveQuizEntry(
 ): EffectiveQuizEntry {
   const rawCategory = fact.category as string;
   const isVocabCat = forceVocabularyCategory || rawCategory === 'vocabulary';
+  const tr = fact.tr ?? fact.en;
+  const en = fact.en ?? fact.tr;
+  const emptyQuiz = {
+    question: '',
+    options: ['', '', ''] as [string, string, string],
+    correctIndex: 0 as const,
+  };
   return {
     id: fact.id,
     displayCategory: isVocabCat ? 'vocabulary' : fact.category,
@@ -143,24 +150,24 @@ function factToEffectiveQuizEntry(
     emoji: fact.emoji ?? getCategoryMeta(isVocabCat ? 'vocabulary' : rawCategory).emoji,
     sourceName: fact.sourceName,
     tr: {
-      title: fact.tr.title,
-      tag: fact.tr.tag,
-      factText: fact.tr.factText,
-      deepDiveDetail: fact.tr.deepDiveDetail,
-      sourceHint: fact.tr.sourceHint,
-      sourceName: fact.tr.sourceName,
-      guessChallenge: fact.tr.guessChallenge,
-      quiz: fact.tr.quiz,
+      title: tr?.title ?? '',
+      tag: tr?.tag,
+      factText: tr?.factText ?? '',
+      deepDiveDetail: tr?.deepDiveDetail ?? '',
+      sourceHint: tr?.sourceHint ?? '',
+      sourceName: tr?.sourceName,
+      guessChallenge: tr?.guessChallenge,
+      quiz: tr?.quiz ?? en?.quiz ?? emptyQuiz,
     },
     en: {
-      title: fact.en.title,
-      tag: fact.en.tag,
-      factText: fact.en.factText,
-      deepDiveDetail: fact.en.deepDiveDetail,
-      sourceHint: fact.en.sourceHint,
-      sourceName: fact.en.sourceName,
-      guessChallenge: fact.en.guessChallenge,
-      quiz: fact.en.quiz,
+      title: en?.title ?? '',
+      tag: en?.tag,
+      factText: en?.factText ?? '',
+      deepDiveDetail: en?.deepDiveDetail ?? '',
+      sourceHint: en?.sourceHint ?? '',
+      sourceName: en?.sourceName,
+      guessChallenge: en?.guessChallenge,
+      quiz: en?.quiz ?? tr?.quiz ?? emptyQuiz,
     },
   };
 }

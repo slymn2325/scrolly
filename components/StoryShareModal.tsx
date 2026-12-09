@@ -185,9 +185,9 @@ export default function StoryShareModal({
       fact.visualQuery?.trim() ||
       resolveFallbackVisualQuery({
         category: fact.category,
-        title: fact.en.title,
-        factText: fact.en.factText,
-        tag: fact.en.tag,
+        title: fact.en?.title || fact.tr?.title || '',
+        factText: fact.en?.factText || fact.tr?.factText || '',
+        tag: fact.en?.tag || fact.tr?.tag,
       });
     void fetchCardMediaFromApi(query, getFactPrimarySlug(fact), false).then((media) => {
       if (cancelled) return;
@@ -507,9 +507,9 @@ export default function StoryShareModal({
         fact.visualQuery?.trim() ||
         resolveFallbackVisualQuery({
           category: fact.category,
-          title: fact.en.title,
-          factText: fact.en.factText,
-          tag: fact.en.tag,
+          title: fact.en?.title || fact.tr?.title || '',
+          factText: fact.en?.factText || fact.tr?.factText || '',
+          tag: fact.en?.tag || fact.tr?.tag,
         });
       void fetchCardMediaFromApi(query, getFactPrimarySlug(fact), false).then((media) => {
         const next = stillFromMedia(media?.url, media?.posterUrl, media?.mediaType);

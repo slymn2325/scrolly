@@ -686,7 +686,7 @@ export default function FactDetailPage({
                         onButtonPop();
                         setMiniQuizChoice(idx);
                         const right = idx === localized.quiz.correctIndex;
-                        const factSlug = fact.slug || fact.en.slug || fact.tr.slug || fact.id;
+                        const factSlug = fact.slug || fact.en?.slug || fact.tr?.slug || fact.id;
                         void trackEvent(factSlug, fact.category, 'quiz_answer', {
                           correct: right,
                           category: fact.category,
