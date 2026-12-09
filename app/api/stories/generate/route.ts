@@ -109,13 +109,16 @@ export async function POST(request: Request) {
       language,
       cardCount,
     });
-    const updatedQuota = await consumeAiGenerationCredit(user.id);
+    const quota =
+      generated.mode === 'llm'
+        ? await consumeAiGenerationCredit(user.id)
+        : quotaCheck.quota;
     return NextResponse.json(
       {
         ok: true,
         mode: generated.mode,
         draft: generated.draft,
-        quota: updatedQuota,
+        quota,
       },
       { headers: NO_STORE_HEADERS }
     );
