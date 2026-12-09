@@ -12,7 +12,10 @@ import {
 } from '@/lib/locale';
 import { sanitizeInternalRedirectPath, verifySameOriginRequest } from '@/lib/originPolicy';
 import { buildEmbedContentSecurityPolicy, getStoryEmbedPolicy } from '@/lib/stories';
+import { resolveFactByKartSlug } from '@/lib/turkishSeoServer';
+import { categoryIdToRouteSlug } from '@/utils/factsData';
 import { looksLikeIpaPhonetic } from '@/utils/phoneticDisplay';
+import { findTurkishCategoryHub } from '@/utils/turkishSeo';
 
 function urlPrefixLanguageForRequest(pathname: string): AppLocale | null {
   for (const code of ENABLED_LANG_CODES) {
@@ -28,21 +31,38 @@ function queryLanguageForRequest(request: NextRequest): AppLocale | null {
 }
 
 /** `?lang={code}` on a path that already has a localized URL becomes that URL. */
-function localizedPathFor(pathname: string, lang: AppLocale): string | null {
+async function localizedPathFor(pathname: string, lang: AppLocale): Promise<string | null> {
   if (lang === 'tr') return null;
   if (pathname === '/') return `/${lang}`;
   const fact = /^\/fact\/([^/]+)$/u.exec(pathname);
   if (fact?.[1]) return `/${lang}/fact/${fact[1]}`;
   const category = /^\/category\/([^/]+)$/u.exec(pathname);
   if (category?.[1]) return `/${lang}/category/${category[1]}`;
+  const kart = /^\/kart\/([^/]+)$/u.exec(pathname);
+  if (kart?.[1]) {
+    const resolved = await resolveFactByKartSlug(kart[1]).catch(() => null);
+    if (resolved) {
+      return `/${lang}/fact/${encodeURIComponent(resolved.entry.primarySlug)}`;
+    }
+    return `/${lang}/fact/${kart[1]}`;
+  }
+  const kategori = /^\/kategori\/([^/]+)$/u.exec(pathname);
+  if (kategori?.[1]) {
+    const matched = findTurkishCategoryHub(kategori[1]);
+    if (matched?.hub.kind === 'topic' && matched.hub.categoryIds.length === 1) {
+      const englishSlug = categoryIdToRouteSlug(matched.hub.categoryIds[0]);
+      return `/${lang}/category/${encodeURIComponent(englishSlug)}`;
+    }
+    return `/${lang}`;
+  }
   return null;
 }
 
-function redirectLocalizedQuery(request: NextRequest): NextResponse | null {
+async function redirectLocalizedQuery(request: NextRequest): Promise<NextResponse | null> {
   const url = request.nextUrl;
   const queryLang = normalizeAppLocale(url.searchParams.get('lang'));
   if (!queryLang || queryLang === 'tr') return null;
-  const candidate = localizedPathFor(url.pathname, queryLang);
+  const candidate = await localizedPathFor(url.pathname, queryLang);
   if (!candidate) return null;
   const pathname = sanitizeInternalRedirectPath(candidate, '');
   if (!pathname || !pathname.startsWith('/') || pathname.startsWith('//')) return null;
@@ -93,6 +113,25 @@ function setUiLangCookie(
   });
 }
 
+export function isTurkishDefaultCanonicalPath(pathname: string): boolean {
+  return (
+    pathname === '/studio' ||
+    pathname === '/contact' ||
+    pathname === '/about' ||
+    pathname === '/privacy' ||
+    pathname === '/terms' ||
+    pathname === '/hakkimizda' ||
+    pathname === '/gizlilik-politikasi' ||
+    pathname === '/kullanim-kosullari' ||
+    pathname === '/iletisim' ||
+    pathname.startsWith('/fact/') ||
+    pathname.startsWith('/category/') ||
+    pathname.startsWith('/kart/') ||
+    pathname.startsWith('/kategori/') ||
+    pathname.startsWith('/kelime/')
+  );
+}
+
 export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith('/api/')) {
     const isIframeCompletionPost =
@@ -121,7 +160,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(vocabDest, 301);
   }
 
-  const redirected = redirectLocalizedQuery(request);
+  const redirected = await redirectLocalizedQuery(request);
   if (redirected) return redirected;
 
   const { pathname } = request.nextUrl;
@@ -132,17 +171,8 @@ export async function proxy(request: NextRequest) {
     normalizeAppLocale(request.cookies.get(UI_LANG_COOKIE_NAME)?.value) ??
     normalizeAppLocale(request.cookies.get(LANG_COOKIE_NAME)?.value);
   const isBot = isSearchOrAiBot(request.headers.get('user-agent'));
-  const isTurkishCanonicalPath =
-    pathname === '/' ||
-    pathname.startsWith('/fact/') ||
-    pathname.startsWith('/category/') ||
-    pathname.startsWith('/kart/') ||
-    pathname.startsWith('/kategori/') ||
-    pathname.startsWith('/kelime/') ||
-    pathname === '/hakkimizda' ||
-    pathname === '/gizlilik-politikasi' ||
-    pathname === '/kullanim-kosullari' ||
-    pathname === '/iletisim';
+  const isTurkishDefaultCanonical = isTurkishDefaultCanonicalPath(pathname);
+  const isTurkishCanonicalPath = pathname === '/' || isTurkishDefaultCanonical;
 
   const detectedLang: AppLocale = isBot
     ? explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : cookieLang ?? 'tr')
@@ -171,15 +201,9 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  const isCanonicalFactOrCategory =
-    pathname.startsWith('/fact/') ||
-    pathname.startsWith('/category/') ||
-    pathname.startsWith('/kart/') ||
-    pathname.startsWith('/kategori/') ||
-    pathname.startsWith('/kelime/');
   const scrollyLang: AppLocale = isBot
     ? explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : cookieLang ?? 'tr')
-    : isCanonicalFactOrCategory && explicitUrlLang === null
+    : isTurkishDefaultCanonical && explicitUrlLang === null
       ? 'tr'
       : detectedLang;
 

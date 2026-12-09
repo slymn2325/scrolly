@@ -25,7 +25,11 @@ import {
   getAllTurkishWordEntries,
   getIndexableTurkishFacts,
 } from '@/lib/turkishSeoServer';
-import { CATEGORY_ROUTE_SLUGS, categoryRouteSlugToId } from '@/utils/factsData';
+import {
+  CATEGORY_ROUTE_SLUGS,
+  categoryIdToRouteSlug,
+  categoryRouteSlugToId,
+} from '@/utils/factsData';
 import { TURKISH_CATEGORY_HUBS } from '@/utils/turkishSeo';
 
 export const revalidate = 3600;
@@ -150,22 +154,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  const learnRoutes: MetadataRoute.Sitemap = learnEntries.map((entry) => {
-    const url = `${CANONICAL_ORIGIN}/learn/${encodeURIComponent(entry.pair)}/${encodeURIComponent(entry.wordSlug)}`;
-    return {
-      url,
-      lastModified: STATIC_COPY_UPDATED,
-      changeFrequency: 'weekly',
-      priority: entry.isShowcase ? 0.8 : 0.6,
-      alternates: {
-        languages: {
-          [entry.nativeLang]: url,
-          'x-default': url,
+  const learnRoutes: MetadataRoute.Sitemap = learnEntries
+    .filter((entry) => entry.pair !== 'tr-en')
+    .map((entry) => {
+      const url = `${CANONICAL_ORIGIN}/learn/${encodeURIComponent(entry.pair)}/${encodeURIComponent(entry.wordSlug)}`;
+      return {
+        url,
+        lastModified: STATIC_COPY_UPDATED,
+        changeFrequency: 'weekly',
+        priority: entry.isShowcase ? 0.8 : 0.6,
+        alternates: {
+          languages: {
+            [entry.nativeLang]: url,
+            'x-default': url,
+          },
         },
-      },
-    };
-  });
+      };
+    });
 
+  const categoryFactsById = new Map<string, typeof entries>();
   const categoryRoutes: MetadataRoute.Sitemap = CATEGORY_ROUTE_SLUGS.flatMap((slug) => {
     const categoryId = categoryRouteSlugToId(slug);
     const seenSlugs = new Set<string>();
@@ -176,6 +183,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       seenSlugs.add(factSlug);
       return true;
     });
+    if (categoryId) {
+      categoryFactsById.set(categoryId, categoryEntries);
+    }
     if (categoryEntries.length === 0) return [];
 
     const categoryFacts = categoryEntries.map((e) => e.fact);
@@ -189,6 +199,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const languages = buildThinGuardedCategoryHreflang(categoryFacts, slug, page);
       const alternates = languages ? { languages } : undefined;
       for (const code of ENABLED_LANG_CODES) {
+        if (code === 'tr') continue;
         if (!hasCategoryTranslatedContent(categoryFacts, code)) continue;
         routes.push({
           url: buildCategoryCanonicalUrlForLang(slug, code, page),
@@ -202,50 +213,103 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return routes;
   });
 
+  const kartSlugByPrimarySlug = new Map(
+    trFactEntries.map((entry) => [entry.primarySlug, entry.kartSlug])
+  );
+
   const seenFactUrls = new Set<string>();
   const factRoutes: MetadataRoute.Sitemap = [];
 
   for (const { fact, updatedAt } of entries) {
     const primarySlug = indexableFactSlug(fact);
     if (!primarySlug) continue;
-    const languages = buildThinGuardedFactHreflang(fact, primarySlug);
+    const kartSlug = kartSlugByPrimarySlug.get(primarySlug);
+    const languages = buildThinGuardedFactHreflang(fact, primarySlug, kartSlug);
     const alternates = languages ? { languages } : undefined;
 
     for (const code of ENABLED_LANG_CODES) {
+      if (code === 'tr') continue;
       if (!hasFactTranslatedContent(fact, code)) continue;
-      const url = buildFactCanonicalUrlForLang(primarySlug, code);
+      const url = buildFactCanonicalUrlForLang(primarySlug, code, kartSlug);
       if (seenFactUrls.has(url)) continue;
       seenFactUrls.add(url);
       factRoutes.push({
         url,
         lastModified: updatedAt,
         changeFrequency: 'weekly',
-        priority: code === 'tr' || code === 'en' ? 0.7 : 0.6,
+        priority: code === 'en' ? 0.7 : 0.6,
         ...(alternates ? { alternates } : {}),
       });
     }
   }
 
-  const turkishCategoryRoutes: MetadataRoute.Sitemap = TURKISH_CATEGORY_HUBS.map((hub) => ({
-    url: `${CANONICAL_ORIGIN}/kategori/${encodeURIComponent(hub.slug)}`,
-    lastModified: homeLastModified,
-    changeFrequency: 'weekly',
-    priority: hub.kind === 'supergroup' || hub.kind === 'vocabulary' ? 0.85 : 0.8,
-  }));
+  const turkishCategoryRoutes: MetadataRoute.Sitemap = TURKISH_CATEGORY_HUBS.map((hub) => {
+    const url = `${CANONICAL_ORIGIN}/kategori/${encodeURIComponent(hub.slug)}`;
+    let languages: Record<string, string> = {
+      tr: url,
+      'x-default': url,
+    };
+    let lastModified = homeLastModified;
+    if (hub.kind === 'topic' && hub.categoryIds.length === 1) {
+      const topicCatId = hub.categoryIds[0];
+      const topicEntries = categoryFactsById.get(topicCatId) ?? [];
+      if (topicEntries.length > 0) {
+        lastModified =
+          latestContentDate(topicEntries.map((entry) => entry.updatedAt)) ?? homeLastModified;
+        const englishSlug = categoryIdToRouteSlug(topicCatId);
+        const reciprocal = buildThinGuardedCategoryHreflang(
+          topicEntries.map((e) => e.fact),
+          englishSlug,
+          1
+        );
+        if (reciprocal) {
+          languages = reciprocal;
+        }
+      }
+    }
+    return {
+      url,
+      lastModified,
+      changeFrequency: 'weekly',
+      priority: hub.kind === 'supergroup' || hub.kind === 'vocabulary' ? 0.85 : 0.8,
+      alternates: { languages },
+    };
+  });
 
-  const turkishKartRoutes: MetadataRoute.Sitemap = trFactEntries.map((entry) => ({
-    url: `${CANONICAL_ORIGIN}/kart/${encodeURIComponent(entry.kartSlug)}`,
-    lastModified: entry.updatedAt,
-    changeFrequency: 'weekly',
-    priority: 0.8,
-  }));
+  const turkishKartRoutes: MetadataRoute.Sitemap = trFactEntries.map((entry) => {
+    const url = `${CANONICAL_ORIGIN}/kart/${encodeURIComponent(entry.kartSlug)}`;
+    const languages = buildThinGuardedFactHreflang(
+      entry.fact,
+      entry.primarySlug,
+      entry.kartSlug
+    ) ?? {
+      tr: url,
+      'x-default': url,
+    };
+    return {
+      url,
+      lastModified: entry.updatedAt,
+      changeFrequency: 'weekly',
+      priority: 0.8,
+      alternates: { languages },
+    };
+  });
 
-  const turkishKelimeRoutes: MetadataRoute.Sitemap = trWordEntries.map((entry) => ({
-    url: `${CANONICAL_ORIGIN}/kelime/${encodeURIComponent(entry.slug)}`,
-    lastModified: STATIC_COPY_UPDATED,
-    changeFrequency: 'weekly',
-    priority: 0.75,
-  }));
+  const turkishKelimeRoutes: MetadataRoute.Sitemap = trWordEntries.map((entry) => {
+    const url = `${CANONICAL_ORIGIN}/kelime/${encodeURIComponent(entry.slug)}`;
+    return {
+      url,
+      lastModified: STATIC_COPY_UPDATED,
+      changeFrequency: 'weekly',
+      priority: 0.75,
+      alternates: {
+        languages: {
+          tr: url,
+          'x-default': url,
+        },
+      },
+    };
+  });
 
   return [
     ...staticRoutes,
