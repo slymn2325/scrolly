@@ -160,7 +160,6 @@ import {
   getLeagueInfo,
   getTodayDateString,
   getTopCategory,
-  getTotalCardsViewed,
   loadUserMemory,
   localizeDisplayNickname,
   markFactIdSeen,
@@ -675,6 +674,7 @@ export default function HomeClient({
   memoryRef.current = memory;
   const activeSlideIndexRef = useRef(0);
   const [exploreSlideIndex, setExploreSlideIndex] = useState(0);
+  const [restoreSlideIndex, setRestoreSlideIndex] = useState(0);
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
   const [activeSuperGroup, setActiveSuperGroup] = useState<CategorySuperGroupId>('all');
   const [vocabLevelFilter, setVocabLevelFilter] = useState<VocabLevelFilter>('all');
@@ -713,6 +713,13 @@ export default function HomeClient({
     fact: FactCardType;
     resolvedGifUrl?: string | null;
   } | null>(null);
+  const [closingDetailCard, setClosingDetailCard] = useState<{
+    fact: FactCardType;
+    resolvedGifUrl?: string | null;
+  } | null>(null);
+  const activeDetailCardRef = useRef(activeDetailCard);
+  activeDetailCardRef.current = activeDetailCard;
+  const detailCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [maxSwipedCards, setMaxSwipedCards] = useState(0);
   const [manualPwaOpen, setManualPwaOpen] = useState(false);
   const [showPwaGuideModal, setShowPwaGuideModal] = useState(false);
@@ -754,13 +761,69 @@ export default function HomeClient({
     setMiniOnboardingDismissed(true);
   }, []);
 
-  const dismissCardOverlays = useCallback(() => {
+  const clearDetailCloseTimer = useCallback(() => {
+    if (detailCloseTimerRef.current) {
+      clearTimeout(detailCloseTimerRef.current);
+      detailCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const handleOpenDetail = useCallback(
+    (fact: FactCardType, resolvedGifUrl?: string | null) => {
+      clearDetailCloseTimer();
+      setClosingDetailCard(null);
+      setActiveDetailCard({ fact, resolvedGifUrl });
+    },
+    [clearDetailCloseTimer]
+  );
+
+  const handleCloseDetail = useCallback(() => {
+    clearDetailCloseTimer();
+    const current = activeDetailCardRef.current;
     setActiveDetailCard(null);
+    if (!current) {
+      setClosingDetailCard(null);
+      return;
+    }
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      setClosingDetailCard(null);
+      return;
+    }
+    setClosingDetailCard(current);
+    detailCloseTimerRef.current = setTimeout(() => {
+      detailCloseTimerRef.current = null;
+      setClosingDetailCard(null);
+    }, 520);
+  }, [clearDetailCloseTimer]);
+
+  const handleDetailFlipTransitionEnd = useCallback(
+    (event: React.TransitionEvent<HTMLDivElement>) => {
+      if (event.target !== event.currentTarget || event.propertyName !== 'transform') return;
+      if (!activeDetailCardRef.current) {
+        clearDetailCloseTimer();
+        setClosingDetailCard(null);
+      }
+    },
+    [clearDetailCloseTimer]
+  );
+
+  useEffect(() => {
+    return () => {
+      clearDetailCloseTimer();
+    };
+  }, [clearDetailCloseTimer]);
+
+  const dismissCardOverlays = useCallback(() => {
+    handleCloseDetail();
     setStoryShareFact(null);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('scrolly-close-card-overlays'));
     }
-  }, []);
+  }, [handleCloseDetail]);
 
   const activeCardKey =
     activeSlide?.type === 'fact'
@@ -808,11 +871,11 @@ export default function HomeClient({
       }
       e.preventDefault();
       e.stopPropagation();
-      setActiveDetailCard(null);
+      handleCloseDetail();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [activeDetailCard]);
+  }, [activeDetailCard, handleCloseDetail]);
 
   // Resolve local state + ?tab= / ?category= / ?vocab= / ?fact= / ?room= synchronously before first paint
   useIsomorphicLayoutEffect(() => {
@@ -947,6 +1010,7 @@ export default function HomeClient({
         : 0;
       activeSlideIndexRef.current = targetIdx;
       setExploreSlideIndex(targetIdx);
+      setRestoreSlideIndex(targetIdx);
       setSuppressInitialFactSync(false);
       return;
     }
@@ -977,6 +1041,7 @@ export default function HomeClient({
       );
       activeSlideIndexRef.current = clampedIdx;
       setExploreSlideIndex(clampedIdx);
+      setRestoreSlideIndex(clampedIdx);
       setDeckFacts(initialDeck);
       if (initialDeck[clampedIdx]) {
         setSeedFact(initialDeck[clampedIdx]);
@@ -1001,6 +1066,7 @@ export default function HomeClient({
       );
       activeSlideIndexRef.current = 0;
       setExploreSlideIndex(0);
+      setRestoreSlideIndex(0);
       setDeckFacts(initialDeck);
       if (initialDeck[0]) {
         setSeedFact(initialDeck[0]);
@@ -1074,6 +1140,7 @@ export default function HomeClient({
         setDeckFacts(rebuiltDeck);
         activeSlideIndexRef.current = clampedIdx;
         setExploreSlideIndex(clampedIdx);
+        setRestoreSlideIndex(clampedIdx);
         if (rebuiltDeck[clampedIdx]) {
           setSeedFact(rebuiltDeck[clampedIdx]);
           setActiveFact(rebuiltDeck[clampedIdx]);
@@ -2005,97 +2072,106 @@ export default function HomeClient({
     }
   };
 
-  const handleChangeLang = (nextLang: Language) => {
-    userTouchedLangPrefsRef.current = true;
-    vibrateTap(12);
-    playPop(soundEnabled);
-    uiLangRef.current = nextLang;
-    writeLanguageCookie(nextLang);
-    writeUiLanguageCookie(nextLang);
-    setUiLang(nextLang);
-    setUiStrings(getSyncUiStrings(nextLang));
-    void loadUiStringsForLang(nextLang);
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = nextLang === 'en' ? 'en' : 'tr';
-      document.documentElement.dir = 'ltr';
-    }
-    setNativeLang(nextLang);
-    if (targetLang === nextLang) {
-      setTargetLang(getDefaultTargetLang(nextLang));
-    }
-    setMemory((prev) => {
-      const updated = {
-        ...prev,
-        lang: nextLang,
-        nickname: localizeDisplayNickname(prev.nickname, nextLang),
-      };
-      saveUserMemory(updated);
-      return updated;
-    });
-    syncHomeLanguageUrl(nextLang);
-  };
+  const handleChangeLang = useCallback(
+    (nextLang: Language) => {
+      userTouchedLangPrefsRef.current = true;
+      vibrateTap(12);
+      playPop(soundEnabled);
+      uiLangRef.current = nextLang;
+      writeLanguageCookie(nextLang);
+      writeUiLanguageCookie(nextLang);
+      setUiLang(nextLang);
+      setUiStrings(getSyncUiStrings(nextLang));
+      void loadUiStringsForLang(nextLang);
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = nextLang === 'en' ? 'en' : 'tr';
+        document.documentElement.dir = 'ltr';
+      }
+      setNativeLang(nextLang);
+      if (targetLang === nextLang) {
+        setTargetLang(getDefaultTargetLang(nextLang));
+      }
+      setMemory((prev) => {
+        const updated = {
+          ...prev,
+          lang: nextLang,
+          nickname: localizeDisplayNickname(prev.nickname, nextLang),
+        };
+        saveUserMemory(updated);
+        return updated;
+      });
+      syncHomeLanguageUrl(nextLang);
+    },
+    [soundEnabled, targetLang]
+  );
 
-  const handleChangeUiLang = (nextUi: EnabledLanguageCode) => {
-    userTouchedLangPrefsRef.current = true;
-    vibrateTap(10);
-    playPop(soundEnabled);
-    uiLangRef.current = nextUi;
-    writeUiLanguageCookie(nextUi);
-    setUiLang(nextUi);
-    setUiStrings(getSyncUiStrings(nextUi));
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = nextUi;
-      document.documentElement.dir = getUiDirection(nextUi);
-    }
-    setNativeLang(nextUi);
-    if (targetLang === nextUi) {
-      setTargetLang(getDefaultTargetLang(nextUi));
-    }
-    void loadUiStringsForLang(nextUi);
-    if (nextUi === 'tr' || nextUi === 'en') {
-      handleChangeLang(nextUi);
-      return;
-    }
-    const baseLang: Language = 'en';
-    writeLanguageCookie(baseLang);
-    setMemory((prev) => {
-      if (prev.lang === baseLang) return prev;
-      const updated = {
-        ...prev,
-        lang: baseLang,
-        nickname: localizeDisplayNickname(prev.nickname, baseLang),
-      };
-      saveUserMemory(updated);
-      return updated;
-    });
-    syncHomeLanguageUrl(nextUi);
-  };
+  const handleChangeUiLang = useCallback(
+    (nextUi: EnabledLanguageCode) => {
+      userTouchedLangPrefsRef.current = true;
+      vibrateTap(10);
+      playPop(soundEnabled);
+      uiLangRef.current = nextUi;
+      writeUiLanguageCookie(nextUi);
+      setUiLang(nextUi);
+      setUiStrings(getSyncUiStrings(nextUi));
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = nextUi;
+        document.documentElement.dir = getUiDirection(nextUi);
+      }
+      setNativeLang(nextUi);
+      if (targetLang === nextUi) {
+        setTargetLang(getDefaultTargetLang(nextUi));
+      }
+      void loadUiStringsForLang(nextUi);
+      if (nextUi === 'tr' || nextUi === 'en') {
+        handleChangeLang(nextUi);
+        return;
+      }
+      const baseLang: Language = 'en';
+      writeLanguageCookie(baseLang);
+      setMemory((prev) => {
+        if (prev.lang === baseLang) return prev;
+        const updated = {
+          ...prev,
+          lang: baseLang,
+          nickname: localizeDisplayNickname(prev.nickname, baseLang),
+        };
+        saveUserMemory(updated);
+        return updated;
+      });
+      syncHomeLanguageUrl(nextUi);
+    },
+    [handleChangeLang, soundEnabled, targetLang]
+  );
 
-  const handleChangeLanguagePair = (next: LanguagePairSelection) => {
-    userTouchedLangPrefsRef.current = true;
-    const nextTarget =
-      next.targetLang === next.uiLang ? getDefaultTargetLang(next.uiLang) : next.targetLang;
-    setNativeLang(next.uiLang);
-    setTargetLang(nextTarget);
-    setCefrLevel(next.cefrLevel);
-    if (
-      next.cefrLevel === 'ALL' ||
-      next.cefrLevel === 'A1' ||
-      next.cefrLevel === 'A2' ||
-      next.cefrLevel === 'B1' ||
-      next.cefrLevel === 'B2' ||
-      next.cefrLevel === 'C1' ||
-      next.cefrLevel === 'C2'
-    ) {
-      setVocabLevelFilter(next.cefrLevel === 'ALL' ? 'all' : next.cefrLevel);
-    }
-    void fetchVocabForPair(next.uiLang, nextTarget, next.cefrLevel, true);
-    if (next.uiLang !== uiLangRef.current) {
-      handleChangeUiLang(next.uiLang);
-    }
-  };
+  const handleChangeLanguagePair = useCallback(
+    (next: LanguagePairSelection) => {
+      userTouchedLangPrefsRef.current = true;
+      const nextTarget =
+        next.targetLang === next.uiLang ? getDefaultTargetLang(next.uiLang) : next.targetLang;
+      setNativeLang(next.uiLang);
+      setTargetLang(nextTarget);
+      setCefrLevel(next.cefrLevel);
+      if (
+        next.cefrLevel === 'ALL' ||
+        next.cefrLevel === 'A1' ||
+        next.cefrLevel === 'A2' ||
+        next.cefrLevel === 'B1' ||
+        next.cefrLevel === 'B2' ||
+        next.cefrLevel === 'C1' ||
+        next.cefrLevel === 'C2'
+      ) {
+        setVocabLevelFilter(next.cefrLevel === 'ALL' ? 'all' : next.cefrLevel);
+      }
+      void fetchVocabForPair(next.uiLang, nextTarget, next.cefrLevel, true);
+      if (next.uiLang !== uiLangRef.current) {
+        handleChangeUiLang(next.uiLang);
+      }
+    },
+    [fetchVocabForPair, handleChangeUiLang]
+  );
 
-  const handleToggleDarkMode = () => {
+  const handleToggleDarkMode = useCallback(() => {
     vibrateTap(12);
     playPop(soundEnabled);
     const prefersDark =
@@ -2110,9 +2186,9 @@ export default function HomeClient({
       saveUserMemory(updated);
       return updated;
     });
-  };
+  }, [soundEnabled]);
 
-  const handleToggleSound = () => {
+  const handleToggleSound = useCallback(() => {
     vibrateTap(12);
     setMemory((prev) => {
       const nextSound = !prev.soundEnabled;
@@ -2121,7 +2197,7 @@ export default function HomeClient({
       if (nextSound) playPop(true);
       return updated;
     });
-  };
+  }, []);
 
   useEffect(() => {
     const onTheme = () => handleToggleDarkMode();
@@ -2177,98 +2253,102 @@ export default function HomeClient({
     setAuthNudgeOpen(true);
   }, []);
 
-  const handleSelectCategory = (cat: CategoryFilter) => {
-    vibrateTap(12);
-    playPop(soundEnabled);
-    setActiveDetailCard(null);
-    setShowPwaGuideModal(false);
-    restoredFeedSessionRef.current = null;
-    requestedFactSlugRef.current = null;
-    setSuppressInitialFactSync(false);
-    activeCategoryRef.current = cat;
-    activeSlideIndexRef.current = 0;
-    setExploreSlideIndex(0);
-    setActiveCategory(cat);
-    setActiveTab((prev) => (prev === 'language' ? 'explore' : prev));
+  const handleSelectCategory = useCallback(
+    (cat: CategoryFilter) => {
+      vibrateTap(12);
+      playPop(soundEnabled);
+      handleCloseDetail();
+      setShowPwaGuideModal(false);
+      restoredFeedSessionRef.current = null;
+      requestedFactSlugRef.current = null;
+      setSuppressInitialFactSync(false);
+      activeCategoryRef.current = cat;
+      activeSlideIndexRef.current = 0;
+      setExploreSlideIndex(0);
+      setRestoreSlideIndex(0);
+      setActiveCategory(cat);
+      setActiveTab((prev) => (prev === 'language' ? 'explore' : prev));
 
-    if (typeof window !== 'undefined') {
-      try {
-        const currentUrl = new URL(window.location.href);
-        currentUrl.searchParams.delete('fact');
-        currentUrl.searchParams.delete('vocab');
-        if (cat !== 'vocabulary') {
-          currentUrl.searchParams.delete('level');
-        }
-        if (cat === 'all') {
-          currentUrl.searchParams.delete('category');
-        } else {
-          currentUrl.searchParams.set('category', cat);
-        }
-        window.history.replaceState(
-          window.history.state,
-          '',
-          `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`
-        );
-      } catch {
-        // Ignore history API errors in restricted webviews
-      }
-    }
-
-    const prevMem = memoryRef.current;
-    const nextMem =
-      cat !== 'all' && cat !== 'vocabulary'
-        ? boostCategoryWeight(prevMem, cat, 1)
-        : prevMem;
-    if (nextMem !== prevMem) {
-      setMemory(nextMem);
-    }
-
-    const newDeck = buildPersonalizedDeck(
-      allFactsRef.current,
-      cat,
-      nextMem.seenIds,
-      nextMem.categoryWeights,
-      true
-    );
-    setDeckFacts(newDeck);
-    persistFeedSession(cat, newDeck, 0);
-    if (cat === 'vocabulary') {
-      setActiveFact(null);
-    } else if (newDeck[0]) {
-      setSeedFact(newDeck[0]);
-      setActiveFact(newDeck[0]);
-    }
-
-    feedRef.current?.scrollToTop();
-
-    if (cat !== 'all' && cat !== 'vocabulary') {
-      const currentCount = allFactsRef.current.filter((f) => f.category === cat).length;
-      if (currentCount < 10) {
-        void fetchPaginatedFactsFromApi({ offset: 0, limit: 60, category: cat }).then((res) => {
-          if (!res || res.facts.length === 0) return;
-          const merged = mergeFactsById(allFactsRef.current, res.facts);
-          allFactsRef.current = merged;
-          setAllFacts(merged);
-          if (activeCategoryRef.current === cat) {
-            const mem = loadUserMemory();
-            const refreshed = buildPersonalizedDeck(
-              merged,
-              cat,
-              mem.seenIds,
-              mem.categoryWeights,
-              true
-            );
-            setDeckFacts(refreshed);
-            persistFeedSession(cat, refreshed, 0);
-            if (refreshed[0]) {
-              setSeedFact(refreshed[0]);
-              setActiveFact(refreshed[0]);
-            }
+      if (typeof window !== 'undefined') {
+        try {
+          const currentUrl = new URL(window.location.href);
+          currentUrl.searchParams.delete('fact');
+          currentUrl.searchParams.delete('vocab');
+          if (cat !== 'vocabulary') {
+            currentUrl.searchParams.delete('level');
           }
-        });
+          if (cat === 'all') {
+            currentUrl.searchParams.delete('category');
+          } else {
+            currentUrl.searchParams.set('category', cat);
+          }
+          window.history.replaceState(
+            window.history.state,
+            '',
+            `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`
+          );
+        } catch {
+          // Ignore history API errors in restricted webviews
+        }
       }
-    }
-  };
+
+      const prevMem = memoryRef.current;
+      const nextMem =
+        cat !== 'all' && cat !== 'vocabulary'
+          ? boostCategoryWeight(prevMem, cat, 1)
+          : prevMem;
+      if (nextMem !== prevMem) {
+        setMemory(nextMem);
+      }
+
+      const newDeck = buildPersonalizedDeck(
+        allFactsRef.current,
+        cat,
+        nextMem.seenIds,
+        nextMem.categoryWeights,
+        true
+      );
+      setDeckFacts(newDeck);
+      persistFeedSession(cat, newDeck, 0);
+      if (cat === 'vocabulary') {
+        setActiveFact(null);
+      } else if (newDeck[0]) {
+        setSeedFact(newDeck[0]);
+        setActiveFact(newDeck[0]);
+      }
+
+      feedRef.current?.scrollToTop();
+
+      if (cat !== 'all' && cat !== 'vocabulary') {
+        const currentCount = allFactsRef.current.filter((f) => f.category === cat).length;
+        if (currentCount < 10) {
+          void fetchPaginatedFactsFromApi({ offset: 0, limit: 60, category: cat }).then((res) => {
+            if (!res || res.facts.length === 0) return;
+            const merged = mergeFactsById(allFactsRef.current, res.facts);
+            allFactsRef.current = merged;
+            setAllFacts(merged);
+            if (activeCategoryRef.current === cat) {
+              const mem = loadUserMemory();
+              const refreshed = buildPersonalizedDeck(
+                merged,
+                cat,
+                mem.seenIds,
+                mem.categoryWeights,
+                true
+              );
+              setDeckFacts(refreshed);
+              persistFeedSession(cat, refreshed, 0);
+              if (refreshed[0]) {
+                setSeedFact(refreshed[0]);
+                setActiveFact(refreshed[0]);
+              }
+            }
+          });
+        }
+      }
+    },
+    [handleCloseDetail, soundEnabled]
+  );
 
   const handleDwellRead = useCallback((fact: FactCardType) => {
     setSeedFact(fact);
@@ -2515,7 +2595,7 @@ export default function HomeClient({
       if (detail?.tab !== 'diploma') return;
       if (detail.section === 'vocab') setNotebookFocus((current) => current + 1);
       setActiveQuiz(null);
-      setActiveDetailCard(null);
+      handleCloseDetail();
       setStoryShareFact(null);
       setShareModalData(null);
       setActiveTab('diploma');
@@ -2526,7 +2606,7 @@ export default function HomeClient({
       window.removeEventListener('scrolly-quiz-replay', onReplay);
       window.removeEventListener('scrolly-open-tab', onOpenTab);
     };
-  }, []);
+  }, [handleCloseDetail]);
 
   const handleStartDuel = (config: DuelChallengeConfig) => {
     vibrateTap(12);
@@ -2698,6 +2778,7 @@ export default function HomeClient({
     if (refreshed[0]) setSeedFact(refreshed[0]);
     activeSlideIndexRef.current = 0;
     setExploreSlideIndex(0);
+    setRestoreSlideIndex(0);
     persistFeedSession(activeCategoryRef.current, refreshed, 0);
     requestAnimationFrame(() => feedRef.current?.scrollToTop());
   }, []);
@@ -2849,7 +2930,7 @@ export default function HomeClient({
     setActiveQuiz(null);
     setShareModalData(null);
     setStoryShareFact(null);
-    setActiveDetailCard(null);
+    handleCloseDetail();
     setManualPwaOpen(false);
     setShowPwaGuideModal(false);
     setShowWelcome(false);
@@ -2857,6 +2938,7 @@ export default function HomeClient({
     activeCategoryRef.current = 'all';
     activeSlideIndexRef.current = 0;
     setExploreSlideIndex(0);
+    setRestoreSlideIndex(0);
     setActiveCategory('all');
     setActiveTab('explore');
     const cleanDeck = buildPersonalizedDeck(allFactsRef.current, 'all', [], fresh.categoryWeights, true);
@@ -3120,6 +3202,75 @@ export default function HomeClient({
     () => Array.from(new Set([...savedIds, ...memory.favoriteIds])),
     [savedIds, memory.favoriteIds]
   );
+
+  const handleOpenLanguageModal = useCallback(() => {
+    setLangModalOpen((prev) => !prev);
+  }, []);
+
+  const handleMarkFactSeen = useCallback((fact: FactCardType) => {
+    setMemory((prev) => markFactIdSeen(prev, fact.id));
+  }, []);
+
+  const handleOpenShareVocab = useCallback(
+    (card: VocabularyCard) => {
+      handleOpenStoryShare(
+        vocabCardToFactCard(
+          card,
+          mergedVocabulary.length > 0 ? mergedVocabulary : getVocabularyFacts()
+        )
+      );
+    },
+    [handleOpenStoryShare, mergedVocabulary]
+  );
+
+  const handleRetryVocab = useCallback(() => {
+    void fetchVocabForPair(nativeLang, targetLang, cefrLevel, true, 0);
+  }, [fetchVocabForPair, nativeLang, targetLang, cefrLevel]);
+
+  const handleButtonPop = useCallback(() => {
+    playPop(soundEnabled);
+  }, [soundEnabled]);
+
+  const handleSlideIndexChange = useCallback((idx: number) => {
+    activeSlideIndexRef.current = idx;
+    setExploreSlideIndex(idx);
+    setMaxSwipedCards((prev) => Math.max(prev, idx));
+    if (idx > 0) {
+      handleFirstCardInteraction();
+    }
+    persistFeedSession(activeCategoryRef.current, deckFactsRef.current, idx);
+  }, [handleFirstCardInteraction]);
+
+  const handleEarnVocabXp = useCallback((xpAmount: number) => {
+    setMemory((prev) => addUserXp(prev, xpAmount, 'vocab'));
+  }, []);
+
+  const handleEarnDetailXp = useCallback((xpAmount: number) => {
+    setMemory((prev) => addUserXp(prev, xpAmount, 'detail'));
+  }, []);
+
+  const handleSuccessSound = useCallback(() => {
+    playDing(soundEnabled);
+  }, [soundEnabled]);
+
+  const handleWrongSound = useCallback(() => {
+    playWrong(soundEnabled);
+  }, [soundEnabled]);
+
+  const handleDetailNextCard = useCallback(() => {
+    handleCloseDetail();
+    requestAnimationFrame(() => {
+      feedRef.current?.scrollToNext();
+    });
+  }, [handleCloseDetail]);
+
+  const handleDetailOpenDuel = useCallback(
+    (fact: FactCardType) => {
+      handleCloseDetail();
+      handleOpenDuelFromCard(fact);
+    },
+    [handleCloseDetail, handleOpenDuelFromCard]
+  );
   const isCurrentSlideSaved = activeFact
     ? mergedSavedFactIds.includes(activeFact.id)
     : activeSlide?.type === 'vocabulary'
@@ -3335,13 +3486,15 @@ export default function HomeClient({
                 <div className="perspective-1000 relative h-full min-h-0 w-full flex-1">
                   {(() => {
                     const isDetailFlipped = Boolean(activeDetailCard);
-                    const rearDetailFact = activeDetailCard?.fact ?? activeFact;
+                    const displayedDetailCard = activeDetailCard ?? closingDetailCard;
+                    const rearDetailFact = displayedDetailCard?.fact ?? null;
                     const rearGifUrl =
-                      activeDetailCard?.resolvedGifUrl ?? rearDetailFact?.gifUrl ?? null;
+                      displayedDetailCard?.resolvedGifUrl ?? rearDetailFact?.gifUrl ?? null;
                     return (
                       <div
                         data-testid="card-3d-flipper"
                         data-flipped={isDetailFlipped ? 'true' : 'false'}
+                        onTransitionEnd={handleDetailFlipTransitionEnd}
                         className="preserve-3d relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
                         style={{
                           transform: isDetailFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
@@ -3372,10 +3525,7 @@ export default function HomeClient({
                             activeSuperGroup={activeSuperGroup}
                             vocabLevelFilter={vocabLevelFilter}
                             favoriteIds={mergedSavedFactIds}
-                            streakDays={memory.streakDays}
-                            xp={memory.xp}
                             cardsSinceLastQuiz={memory.cardsSinceLastQuiz}
-                            totalCardsViewed={Math.max(memory.totalSwipes, getTotalCardsViewed())}
                             cookieBannerVisible={cookieBannerVisible}
                             isExploreVisible={showExploreFeed && !showWelcome}
                             isOverlayOpen={
@@ -3385,11 +3535,11 @@ export default function HomeClient({
                               isDetailFlipped
                             }
                             suppressUrlSync={suppressInitialFactSync}
-                            initialSlideIndex={exploreSlideIndex}
+                            initialSlideIndex={restoreSlideIndex}
                             onSelectCategory={handleSelectCategory}
                             onChangeSuperGroup={setActiveSuperGroup}
                             onChangeVocabLevel={setVocabLevelFilter}
-                            onOpenLanguageModal={() => setLangModalOpen((prev) => !prev)}
+                            onOpenLanguageModal={handleOpenLanguageModal}
                             onChangeLang={handleChangeLang}
                             onChangeUiLang={handleChangeUiLang}
                             onChangeLanguagePair={handleChangeLanguagePair}
@@ -3398,53 +3548,30 @@ export default function HomeClient({
                             onCardExpand={handleFirstCardInteraction}
                             onFlipCard={handleFlipCard}
                             onBeforeSlideNavigate={dismissCardOverlays}
-                            onOpenDetail={(fact, resolvedGifUrl) =>
-                              setActiveDetailCard({ fact, resolvedGifUrl })
-                            }
+                            onOpenDetail={handleOpenDetail}
                             onDoubleTapLike={handleDoubleTapLike}
                             onDwellRead={handleDwellRead}
-                            onMarkFactSeen={(fact) => {
-                              setMemory((prev) => markFactIdSeen(prev, fact.id));
-                            }}
+                            onMarkFactSeen={handleMarkFactSeen}
                             onOpenDuelFromCard={handleOpenDuelFromCard}
                             onOpenStoryShare={handleOpenStoryShare}
-                            onOpenShareVocab={(card) =>
-                              handleOpenStoryShare(
-                                vocabCardToFactCard(
-                                  card,
-                                  mergedVocabulary.length > 0 ? mergedVocabulary : getVocabularyFacts()
-                                )
-                              )
-                            }
+                            onOpenShareVocab={handleOpenShareVocab}
                             onGuessReward={handleGuessReward}
                             onGuessLocked={handleGuessLocked}
                             lockedFactIds={lockedFactIds}
                             vocabularyCards={mergedVocabulary}
                             clilVocabPool={clilVocabPool}
                             vocabLoading={vocabLoading}
-                            onRetryVocab={() =>
-                              void fetchVocabForPair(nativeLang, targetLang, cefrLevel, true, 0)
-                            }
+                            onRetryVocab={handleRetryVocab}
                             onToggleFavorite={handleToggleFavorite}
                             onOpenQuizHub={handleOpenQuizHub}
                             onOpenDailyTriple={handleOpenDailyTriple}
-                            onButtonPop={() => playPop(soundEnabled)}
-                            onSlideIndexChange={(idx) => {
-                              activeSlideIndexRef.current = idx;
-                              setExploreSlideIndex(idx);
-                              setMaxSwipedCards((prev) => Math.max(prev, idx));
-                              if (idx > 0) {
-                                handleFirstCardInteraction();
-                              }
-                              persistFeedSession(activeCategoryRef.current, deckFactsRef.current, idx);
-                            }}
+                            onButtonPop={handleButtonPop}
+                            onSlideIndexChange={handleSlideIndexChange}
                             onActiveFactChange={setActiveFact}
                             onActiveSlideChange={setActiveSlide}
-                            onEarnXp={(xpAmount) => {
-                              setMemory((prev) => addUserXp(prev, xpAmount, 'vocab'));
-                            }}
-                            onSuccessSound={() => playDing(soundEnabled)}
-                            onWrongSound={() => playWrong(soundEnabled)}
+                            onEarnXp={handleEarnVocabXp}
+                            onSuccessSound={handleSuccessSound}
+                            onWrongSound={handleWrongSound}
                             onSelectRelatedFact={handleSelectRelatedFact}
                             onSeriesCompleted={handleSeriesCompleted}
                           />
@@ -3475,23 +3602,13 @@ export default function HomeClient({
                               )}
                               darkMode={isDark}
                               resolvedGifUrl={rearGifUrl}
-                              onClose={() => setActiveDetailCard(null)}
-                              onNextCard={() => {
-                                setActiveDetailCard(null);
-                                requestAnimationFrame(() => {
-                                  feedRef.current?.scrollToNext();
-                                });
-                              }}
-                              onOpenDuel={(fact) => {
-                                setActiveDetailCard(null);
-                                handleOpenDuelFromCard(fact);
-                              }}
-                              onButtonPop={() => playPop(soundEnabled)}
-                              onEarnXp={(xpAmount) => {
-                                setMemory((prev) => addUserXp(prev, xpAmount, 'detail'));
-                              }}
-                              onSuccessSound={() => playDing(soundEnabled)}
-                              onWrongSound={() => playWrong(soundEnabled)}
+                              onClose={handleCloseDetail}
+                              onNextCard={handleDetailNextCard}
+                              onOpenDuel={handleDetailOpenDuel}
+                              onButtonPop={handleButtonPop}
+                              onEarnXp={handleEarnDetailXp}
+                              onSuccessSound={handleSuccessSound}
+                              onWrongSound={handleWrongSound}
                             />
                           ) : null}
                         </div>
@@ -3601,13 +3718,13 @@ export default function HomeClient({
                       if (activeDetailCard) {
                         vibrateFlip(12);
                         playWhoosh(soundEnabled);
-                        setActiveDetailCard(null);
+                        handleCloseDetail();
                         return;
                       }
                       if (activeFact) {
                         vibrateFlip(12);
                         playWhoosh(soundEnabled);
-                        setActiveDetailCard({ fact: activeFact, resolvedGifUrl: activeFact.gifUrl ?? null });
+                        handleOpenDetail(activeFact, activeFact.gifUrl ?? null);
                         return;
                       }
                       if (activeSlide?.type === 'vocabulary') {

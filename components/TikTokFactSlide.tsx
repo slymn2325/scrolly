@@ -193,7 +193,23 @@ interface HeartBurst {
   y: number;
 }
 
-export default function TikTokFactSlide({
+export function areTikTokFactSlidePropsEqual(
+  prev: TikTokFactSlideProps,
+  next: TikTokFactSlideProps
+): boolean {
+  const prevKeys = Object.keys(prev) as Array<keyof TikTokFactSlideProps>;
+  const nextKeys = Object.keys(next) as Array<keyof TikTokFactSlideProps>;
+  if (prevKeys.length !== nextKeys.length) return false;
+  const bothInactive = !prev.isActive && !next.isActive;
+  for (let i = 0; i < prevKeys.length; i += 1) {
+    const key = prevKeys[i];
+    if (key === 'seenIds' && bothInactive) continue;
+    if (!Object.is(prev[key], next[key])) return false;
+  }
+  return true;
+}
+
+const TikTokFactSlide = React.memo(function TikTokFactSlide({
   fact,
   lang,
   uiLang,
@@ -1310,4 +1326,6 @@ export default function TikTokFactSlide({
       </div>
     </div>
   );
-}
+}, areTikTokFactSlidePropsEqual);
+
+export default TikTokFactSlide;

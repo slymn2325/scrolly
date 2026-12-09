@@ -481,7 +481,7 @@ function toast(text: string) {
   window.dispatchEvent(new CustomEvent('scrolly-toast', { detail: { text } }));
 }
 
-export default function VocabularySlide({
+const VocabularySlide = React.memo(function VocabularySlide({
   card,
   vocabPool,
   lang,
@@ -1535,4 +1535,6 @@ export default function VocabularySlide({
       </AnimatePresence>
     </div>
   );
-}
+});
+
+export default VocabularySlide;
