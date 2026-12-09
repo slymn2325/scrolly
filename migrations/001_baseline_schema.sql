@@ -1,6 +1,6 @@
 -- 001_baseline_schema.sql
 -- Canonical PostgreSQL baseline schema for Scrolly.
--- Consolidates all 22 tables, 29 indexes, and 1 view (fact_engagement_summary).
+-- Consolidates all 28 tables, 42 indexes, and 1 view (fact_engagement_summary).
 -- Fully idempotent so both fresh databases and legacy ensureSchema-provisioned
 -- production databases can be migrated/baselined safely with zero data loss.
 
@@ -125,6 +125,9 @@ CREATE INDEX IF NOT EXISTS idx_fact_events_slug_type
 CREATE INDEX IF NOT EXISTS idx_fact_events_device
   ON public.fact_events (device_id, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS idx_fact_events_device_slug_type
+  ON public.fact_events (device_id, fact_slug, event_type);
+
 -- Deduplicate legacy rows before creating the partial unique index (only if index does not yet exist)
 DO $$
 BEGIN
@@ -152,11 +155,39 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_fact_events_xp_once
     AND TRIM(fact_slug) <> '';
 
 -- ============================================================================
--- 5. users
+-- 5. growth_events
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.growth_events (
+  id BIGSERIAL PRIMARY KEY,
+  device_id TEXT NOT NULL,
+  user_id TEXT,
+  event_slug TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'general',
+  event_type TEXT NOT NULL,
+  meta JSONB DEFAULT '{}'::jsonb,
+  acquisition_source TEXT,
+  acquisition_medium TEXT,
+  acquisition_campaign TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_growth_events_created_type
+  ON public.growth_events (created_at DESC, event_type);
+
+CREATE INDEX IF NOT EXISTS idx_growth_events_device_slug_type
+  ON public.growth_events (device_id, event_slug, event_type);
+
+CREATE INDEX IF NOT EXISTS idx_growth_events_user_id
+  ON public.growth_events (user_id, created_at DESC)
+  WHERE user_id IS NOT NULL;
+
+-- ============================================================================
+-- 6. users
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.users (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
+  plan TEXT NOT NULL DEFAULT 'starter',
   nickname TEXT DEFAULT '',
   xp INT DEFAULT 0,
   weekly_xp INT DEFAULT 0,
@@ -173,6 +204,13 @@ CREATE TABLE IF NOT EXISTS public.users (
   category_accuracy JSONB DEFAULT '{}'::jsonb,
   badges JSONB DEFAULT '[]'::jsonb,
   linked_device_ids JSONB DEFAULT '[]'::jsonb,
+  acquisition_source TEXT,
+  acquisition_medium TEXT,
+  acquisition_campaign TEXT,
+  acquisition_ref TEXT,
+  landing_path TEXT,
+  referrer_host TEXT,
+  first_touch_attribution JSONB,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   canonical_email TEXT,
@@ -180,6 +218,7 @@ CREATE TABLE IF NOT EXISTS public.users (
 );
 
 ALTER TABLE public.users
+  ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'starter',
   ADD COLUMN IF NOT EXISTS nickname TEXT DEFAULT '',
   ADD COLUMN IF NOT EXISTS xp INT DEFAULT 0,
   ADD COLUMN IF NOT EXISTS weekly_xp INT DEFAULT 0,
@@ -199,7 +238,17 @@ ALTER TABLE public.users
   ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW(),
   ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW(),
   ADD COLUMN IF NOT EXISTS canonical_email TEXT,
-  ADD COLUMN IF NOT EXISTS guest_merged_at TIMESTAMPTZ;
+  ADD COLUMN IF NOT EXISTS guest_merged_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS acquisition_source TEXT,
+  ADD COLUMN IF NOT EXISTS acquisition_medium TEXT,
+  ADD COLUMN IF NOT EXISTS acquisition_campaign TEXT,
+  ADD COLUMN IF NOT EXISTS acquisition_ref TEXT,
+  ADD COLUMN IF NOT EXISTS landing_path TEXT,
+  ADD COLUMN IF NOT EXISTS referrer_host TEXT,
+  ADD COLUMN IF NOT EXISTS first_touch_attribution JSONB;
+
+CREATE INDEX IF NOT EXISTS idx_users_created_source
+  ON public.users (created_at DESC, acquisition_source);
 
 UPDATE public.users
 SET canonical_email = LOWER(TRIM(email))
@@ -210,7 +259,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_users_canonical_email
   WHERE canonical_email IS NOT NULL AND TRIM(canonical_email) <> '';
 
 -- ============================================================================
--- 6. user_sessions
+-- 7. user_sessions
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.user_sessions (
   id TEXT PRIMARY KEY,
@@ -218,14 +267,31 @@ CREATE TABLE IF NOT EXISTS public.user_sessions (
   token_hash TEXT UNIQUE NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
   last_seen_at TIMESTAMPTZ DEFAULT NOW(),
-  created_at TIMESTAMPTZ DEFAULT NOW()
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  pending_merge_guest_id TEXT,
+  pending_merge_meta JSONB
 );
+
+ALTER TABLE public.user_sessions
+  ADD COLUMN IF NOT EXISTS pending_merge_guest_id TEXT,
+  ADD COLUMN IF NOT EXISTS pending_merge_meta JSONB;
 
 CREATE INDEX IF NOT EXISTS idx_user_sessions_token_hash
   ON public.user_sessions (token_hash);
 
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id
   ON public.user_sessions (user_id);
+
+-- ============================================================================
+-- 8. guest_merges
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.guest_merges (
+  user_id TEXT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  guest_device_id TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, guest_device_id)
+);
 
 -- ============================================================================
 -- 7. auth_otps
@@ -276,6 +342,14 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   category_weights JSONB DEFAULT '{}'::jsonb,
   category_accuracy JSONB DEFAULT '{}'::jsonb,
   badges JSONB DEFAULT '[]'::jsonb,
+  acquisition_source TEXT,
+  acquisition_medium TEXT,
+  acquisition_campaign TEXT,
+  acquisition_ref TEXT,
+  landing_path TEXT,
+  referrer_host TEXT,
+  first_touch_attribution JSONB,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   ui_lang TEXT,
   native_lang TEXT,
@@ -304,10 +378,21 @@ ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS learning_langs TEXT[] DEFAULT '{"en"}',
   ADD COLUMN IF NOT EXISTS active_target_lang TEXT DEFAULT 'en',
   ADD COLUMN IF NOT EXISTS weekly_digest_opt_in BOOLEAN DEFAULT FALSE,
-  ADD COLUMN IF NOT EXISTS weekly_digest_last_sent_at TIMESTAMPTZ;
+  ADD COLUMN IF NOT EXISTS weekly_digest_last_sent_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS acquisition_source TEXT,
+  ADD COLUMN IF NOT EXISTS acquisition_medium TEXT,
+  ADD COLUMN IF NOT EXISTS acquisition_campaign TEXT,
+  ADD COLUMN IF NOT EXISTS acquisition_ref TEXT,
+  ADD COLUMN IF NOT EXISTS landing_path TEXT,
+  ADD COLUMN IF NOT EXISTS referrer_host TEXT,
+  ADD COLUMN IF NOT EXISTS first_touch_attribution JSONB,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
 
 ALTER TABLE public.profiles ALTER COLUMN streak SET DEFAULT 0;
 ALTER TABLE public.profiles ALTER COLUMN username SET DEFAULT '';
+
+CREATE INDEX IF NOT EXISTS idx_profiles_created_source
+  ON public.profiles (created_at DESC, acquisition_source);
 
 CREATE INDEX IF NOT EXISTS idx_profiles_xp
   ON public.profiles (xp DESC);
@@ -441,7 +526,9 @@ CREATE TABLE IF NOT EXISTS public.duel_rooms (
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   round_seconds INT DEFAULT 20,
   current_round INT DEFAULT 0,
-  max_players INT DEFAULT 40
+  max_players INT DEFAULT 40,
+  answer_key JSONB NOT NULL DEFAULT '{}'::jsonb,
+  is_public BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 ALTER TABLE public.duel_rooms
@@ -451,7 +538,42 @@ ALTER TABLE public.duel_rooms
   ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW(),
   ADD COLUMN IF NOT EXISTS round_seconds INT DEFAULT 20,
   ADD COLUMN IF NOT EXISTS current_round INT DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS max_players INT DEFAULT 40;
+  ADD COLUMN IF NOT EXISTS max_players INT DEFAULT 40,
+  ADD COLUMN IF NOT EXISTS answer_key JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE INDEX IF NOT EXISTS idx_duel_rooms_public_lobby
+  ON public.duel_rooms (is_public, status, updated_at DESC)
+  WHERE is_public = TRUE;
+
+-- ============================================================================
+-- duel_match_history
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.duel_match_history (
+  id BIGSERIAL PRIMARY KEY,
+  room_code TEXT NOT NULL UNIQUE,
+  mode TEXT NOT NULL DEFAULT '1v1',
+  category TEXT NOT NULL DEFAULT 'all',
+  question_count INT NOT NULL DEFAULT 5,
+  host_id TEXT NOT NULL,
+  winner_id TEXT,
+  winner_name TEXT,
+  participants JSONB NOT NULL DEFAULT '[]'::jsonb,
+  participant_ids TEXT[] NOT NULL DEFAULT '{}'::text[],
+  participant_actor_keys TEXT[] NOT NULL DEFAULT '{}'::text[],
+  started_at TIMESTAMPTZ,
+  finished_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_duel_match_history_finished_at
+  ON public.duel_match_history (finished_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_duel_match_history_participant_ids
+  ON public.duel_match_history USING GIN (participant_ids);
+
+CREATE INDEX IF NOT EXISTS idx_duel_match_history_actor_keys
+  ON public.duel_match_history USING GIN (participant_actor_keys);
 
 -- ============================================================================
 -- 12. vocabulary_cards
@@ -657,6 +779,26 @@ CREATE INDEX IF NOT EXISTS idx_challenges_created_at
   ON public.challenges (created_at DESC);
 
 -- ============================================================================
+-- challenge_attempts
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.challenge_attempts (
+  id BIGSERIAL PRIMARY KEY,
+  challenge_code TEXT NOT NULL REFERENCES public.challenges(code) ON DELETE CASCADE,
+  challenger_nickname TEXT NOT NULL,
+  actor_key TEXT,
+  score INT NOT NULL DEFAULT 0,
+  correct_count INT NOT NULL DEFAULT 0,
+  total_questions INT NOT NULL DEFAULT 5,
+  elapsed_sec INT NOT NULL DEFAULT 0,
+  selected_option_indices JSONB NOT NULL DEFAULT '[]'::jsonb,
+  answers JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_challenge_attempts_code_score
+  ON public.challenge_attempts (challenge_code, score DESC, elapsed_sec ASC, created_at ASC);
+
+-- ============================================================================
 -- 17. daily_guess_attempts
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.daily_guess_attempts (
@@ -756,7 +898,16 @@ CREATE TABLE IF NOT EXISTS public.story_usage (
 );
 
 -- ============================================================================
--- 22. story_events
+-- ai_daily_usage
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.ai_daily_usage (
+  bucket_key TEXT PRIMARY KEY,
+  count INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ============================================================================
+-- story_events
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.story_events (
   id BIGSERIAL PRIMARY KEY,
@@ -770,6 +921,29 @@ CREATE TABLE IF NOT EXISTS public.story_events (
 
 CREATE INDEX IF NOT EXISTS idx_story_events_story_created
   ON public.story_events (story_id, created_at DESC);
+
+-- ============================================================================
+-- studio_pro_waitlist
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.studio_pro_waitlist (
+  id BIGSERIAL PRIMARY KEY,
+  user_id TEXT,
+  email TEXT NOT NULL,
+  canonical_email TEXT NOT NULL,
+  name TEXT DEFAULT '',
+  trigger_source TEXT NOT NULL DEFAULT 'unknown',
+  currency TEXT NOT NULL DEFAULT 'USD',
+  country_code TEXT NOT NULL DEFAULT 'US',
+  language TEXT NOT NULL DEFAULT 'tr',
+  organization TEXT DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_studio_pro_waitlist_canonical_email
+  ON public.studio_pro_waitlist (canonical_email, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_studio_pro_waitlist_created_at
+  ON public.studio_pro_waitlist (created_at DESC);
 
 -- ============================================================================
 -- View: fact_engagement_summary

@@ -1,18 +1,17 @@
 import { NextResponse } from 'next/server';
 import {
   getDueSrsItemsServer,
-  getPool,
   hasDatabaseUrl,
   upsertSrsReviewServer,
 } from '@/lib/db';
-import { isValidDeviceId } from '@/lib/dbActions';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
+  applyAuthorizedDeviceCookie,
   enforceSameOrigin,
   readJsonBodyWithLimit,
-  readSignedDeviceIdFromRequest,
-  setSignedDeviceCookie,
+  resolveAuthorizedDeviceId,
 } from '@/lib/requestSecurity';
+import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 import {
   computeSm2NextState,
   gradeToQuality,
@@ -54,11 +53,9 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const rawQueryDevice = url.searchParams.get('deviceId');
-  const boundDevice = readSignedDeviceIdFromRequest(request);
-  const deviceId =
-    boundDevice ??
-    (isValidDeviceId(rawQueryDevice) ? rawQueryDevice.trim().slice(0, 128) : null);
+  const auth = await resolveAuthorizedDeviceId(request, url.searchParams.get('deviceId'));
+  if (!auth.ok) return auth.response;
+  const deviceId = auth.deviceId;
 
   if (!deviceId) {
     return NextResponse.json(
@@ -116,11 +113,12 @@ export async function GET(request: Request) {
       { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.warn('[GET /api/srs] Degraded cleanly:', err);
-    return NextResponse.json(
-      { ok: true, source: 'memory', items: [] },
-      { status: 200, headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/srs',
+      method: 'GET',
+      errorCode: 'srs_unavailable',
+      error: err,
+    });
   }
 }
 
@@ -146,10 +144,10 @@ export async function POST(request: Request) {
   }
 
   const body = parsed.data;
-  const boundDevice = readSignedDeviceIdFromRequest(request);
   const rawDeviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
-  const deviceId =
-    boundDevice ?? (isValidDeviceId(rawDeviceId) ? rawDeviceId.slice(0, 128) : '');
+  const auth = await resolveAuthorizedDeviceId(request, rawDeviceId);
+  if (!auth.ok) return auth.response;
+  const deviceId = auth.deviceId ?? '';
 
   const itemId = typeof body.itemId === 'string' ? body.itemId.trim().slice(0, 160) : '';
   if (!deviceId || !itemId) {
@@ -186,33 +184,9 @@ export async function POST(request: Request) {
         { ok: true, source: 'memory', item: nextItem },
         { status: 200, headers: NO_STORE_HEADERS }
       );
-      if (!boundDevice && isValidDeviceId(deviceId)) {
-        setSignedDeviceCookie(response, deviceId, request);
-      }
+      applyAuthorizedDeviceCookie(response, auth, request);
       return response;
     }
-
-    const existingItems = await getDueSrsItemsServer(deviceId, {
-      itemType,
-      includeFuture: true,
-      limit: 200,
-    });
-    const existing = existingItems.find((row) => row.itemId === itemId) ?? null;
-    const sm2State = computeSm2NextState(
-      existing
-        ? {
-            itemType: normalizeSrsItemType(existing.itemType),
-            itemId: existing.itemId,
-            easeFactor: existing.easeFactor,
-            intervalDays: existing.intervalDays,
-            repetitions: existing.repetitions,
-            nextReviewAt: existing.nextReviewAt,
-            lastReviewedAt: existing.lastReviewedAt,
-            createdAt: existing.createdAt,
-          }
-        : { itemType, itemId },
-      qualityInput
-    );
 
     const saved = await upsertSrsReviewServer({
       deviceId,
@@ -221,51 +195,31 @@ export async function POST(request: Request) {
       quality: qualityInput,
     });
 
-    // Align Postgres schedule with the 1 -> 3 -> 7 -> 21 day SM-2 ladder
-    try {
-      const pool = getPool();
-      await pool.query(
-        `UPDATE user_srs_queue
-         SET ease_factor = $4,
-             interval_days = $5,
-             repetitions = $6,
-             next_review_at = $7::timestamptz
-         WHERE device_id = $1 AND item_type = $2 AND item_id = $3`,
-        [
-          deviceId,
-          itemType,
-          itemId,
-          sm2State.easeFactor,
-          sm2State.intervalDays,
-          sm2State.repetitions,
-          sm2State.nextReviewAt,
-        ]
-      );
-    } catch {
-      // Keep upsertSrsReviewServer result if custom update skipped
-    }
-
     const resultItem: SrsCardState = saved
       ? {
-          ...sm2State,
+          itemType: normalizeSrsItemType(saved.itemType),
+          itemId: saved.itemId,
+          easeFactor: saved.easeFactor,
+          intervalDays: saved.intervalDays,
+          repetitions: saved.repetitions,
+          nextReviewAt: saved.nextReviewAt,
+          lastReviewedAt: saved.lastReviewedAt,
           createdAt: saved.createdAt,
         }
-      : sm2State;
+      : computeSm2NextState({ itemType, itemId }, qualityInput);
 
     const response = NextResponse.json(
       { ok: true, source: 'postgres', item: resultItem },
       { status: 200, headers: NO_STORE_HEADERS }
     );
-    if (!boundDevice && isValidDeviceId(deviceId)) {
-      setSignedDeviceCookie(response, deviceId, request);
-    }
+    applyAuthorizedDeviceCookie(response, auth, request);
     return response;
   } catch (err) {
-    console.warn('[POST /api/srs] Fallback to stateless SM-2:', err);
-    const fallbackItem = computeSm2NextState({ itemType, itemId }, qualityInput);
-    return NextResponse.json(
-      { ok: true, source: 'memory', item: fallbackItem },
-      { status: 200, headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/srs',
+      method: 'POST',
+      errorCode: 'srs_save_failed',
+      error: err,
+    });
   }
 }

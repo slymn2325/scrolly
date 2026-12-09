@@ -106,7 +106,7 @@ flowchart LR
 
 ## Hızlı Başlangıç
 
-**Gereksinim:** Node.js 22+
+**Gereksinim:** Node.js 22.x
 
 ```bash
 npm ci
@@ -142,6 +142,7 @@ Değerleri yalnızca yerelde `.env.local` içine veya barındırma ortamına (He
 | **Medya** | `PEXELS_API_KEY`, `PIXABAY_API_KEY`, `GIPHY_API_KEY` | İsteğe bağlı | Video/GIF eşleştirme kaynakları (Wikimedia anahtar gerektirmez) |
 | **E-posta** | `RESEND_API_KEY`, `EMAIL_FROM`, `CONTACT_RECEIVER_EMAIL` | Üretimde | Şifresiz OTP girişi ve iletişim bildirimleri |
 | **Analitik** | `NEXT_PUBLIC_CLARITY_ID`, `NEXT_PUBLIC_GTM_ID` | İsteğe bağlı | Microsoft Clarity ve Google Tag Manager kimlikleri |
+| **Hata Takibi** | `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Üretimde | `@sentry/nextjs` hata izleme, source map yükleme ve uyarı kuralları (`scripts/configure-sentry-alerts.mjs`) |
 
 ---
 

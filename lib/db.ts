@@ -4,7 +4,9 @@ import { cache } from 'react';
 import { Pool } from 'pg';
 import type { Language } from '@/i18n/translations';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
+import { FeedSnapshotCache } from '@/lib/feedSnapshotCache';
 import { formatValueWithUnit } from '@/lib/formatUnit';
+import { computeSm2NextState, normalizeSrsItemType } from '@/lib/srs';
 import type {
   CategoryId,
   FactCard,
@@ -208,15 +210,26 @@ const CATEGORY_VISUAL_DEFAULTS: Record<
   },
 };
 
+interface SeedFactsCache {
+  facts: FactCard[];
+  byKey: ReadonlyMap<string, FactCard>;
+  byId: ReadonlyMap<string, FactCard>;
+}
+
+const FEED_SNAPSHOT_TTL_MS = 60_000;
+
 declare global {
   var __scrollyPgPool: Pool | undefined;
+  var __scrollySeedFactsCache: SeedFactsCache | undefined;
+  var __scrollyFactsSnapshotCache: FeedSnapshotCache<ServerFactsFetchResult> | undefined;
+  var __scrollyVocabularySnapshotCache: FeedSnapshotCache<ServerVocabularyFetchResult> | undefined;
 }
 
 export function hasDatabaseUrl(): boolean {
   return Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim().length > 0);
 }
 
-function resolveSslConfig(connectionString: string) {
+export function resolveSslConfig(connectionString: string) {
   if (process.env.DATABASE_CA_CERT) {
     return { rejectUnauthorized: true, ca: process.env.DATABASE_CA_CERT };
   }
@@ -298,7 +311,11 @@ function readFactJsonArraySafe(filePath: string): FactCard[] {
   }
 }
 
-export function loadSeedFactsFromDisk(): FactCard[] {
+function getSeedFactsCache(): SeedFactsCache {
+  if (globalThis.__scrollySeedFactsCache) {
+    return globalThis.__scrollySeedFactsCache;
+  }
+
   const cwd = process.cwd();
   const shardCards: FactCard[] = [];
 
@@ -316,6 +333,8 @@ export function loadSeedFactsFromDisk(): FactCard[] {
 
   const merged: FactCard[] = [];
   const seenKeys = new Set<string>();
+  const byKey = new Map<string, FactCard>();
+  const byId = new Map<string, FactCard>();
 
   for (const rawCard of [...baseFacts, ...generatedFacts]) {
     const enriched = enrichFactWithGuessChallenge(rawCard);
@@ -331,14 +350,198 @@ export function loadSeedFactsFromDisk(): FactCard[] {
     if (keys.some((k) => seenKeys.has(k))) continue;
     keys.forEach((k) => seenKeys.add(k));
 
-    merged.push({
+    const normalized: FactCard = {
       ...enriched,
       slug: primarySlug,
       sketchType: enriched.sketchType || enriched.id,
-    });
+    };
+    merged.push(normalized);
+
+    if (normalized.en?.slug && !byKey.has(normalized.en.slug)) {
+      byKey.set(normalized.en.slug, normalized);
+    }
+    if (normalized.tr?.slug && !byKey.has(normalized.tr.slug)) {
+      byKey.set(normalized.tr.slug, normalized);
+    }
+    if (normalized.id && !byKey.has(normalized.id)) {
+      byKey.set(normalized.id, normalized);
+    }
+    if (normalized.id && !byId.has(normalized.id)) {
+      byId.set(normalized.id, normalized);
+    }
   }
 
-  return merged;
+  Object.freeze(merged);
+
+  const cached: SeedFactsCache = {
+    facts: merged,
+    byKey,
+    byId,
+  };
+  globalThis.__scrollySeedFactsCache = cached;
+  return cached;
+}
+
+export function getSeedFactLookupMap(): ReadonlyMap<string, FactCard> {
+  return getSeedFactsCache().byKey;
+}
+
+export function loadSeedFactsFromDisk(): FactCard[] {
+  return getSeedFactsCache().facts;
+}
+
+export async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
+  const initialFacts = loadSeedFactsFromDisk();
+  const initialSlugs = initialFacts.map((fact) => getFactPrimarySlug(fact));
+  const mythSlugs = initialFacts
+    .filter((fact) => fact.cardType === 'myth_fact' || fact.cardType === 'myth_buster' || Boolean(fact.mythFact))
+    .map((fact) => getFactPrimarySlug(fact));
+  const timelineSlugs = initialFacts
+    .filter((fact) => fact.cardType === 'timeline' || (Array.isArray(fact.timelineEvents) && fact.timelineEvents.length >= 3))
+    .map((fact) => getFactPrimarySlug(fact));
+  const seriesSlugs = initialFacts
+    .filter((fact) => typeof fact.seriesSlug === 'string' && fact.seriesSlug.trim().length > 0)
+    .map((fact) => getFactPrimarySlug(fact));
+  const relatedLinkSlugs = initialFacts
+    .filter((fact) => Array.isArray(fact.relatedSlugs) && fact.relatedSlugs.length > 0)
+    .map((fact) => getFactPrimarySlug(fact));
+
+  const checkRes = await pool.query<{
+    total: number;
+    stats_count: number;
+    seeded_static_count: number;
+    missing_static_fields: number;
+  }>(
+    `SELECT
+       COUNT(*)::INT AS total,
+       COUNT(*) FILTER (WHERE category = 'statistics')::INT AS stats_count,
+       COUNT(*) FILTER (WHERE slug = ANY($1::text[]))::INT AS seeded_static_count,
+       COUNT(*) FILTER (
+         WHERE slug = ANY($1::text[])
+           AND (
+             visual_query IS NULL
+             OR quiz_tr IS NULL
+             OR quiz_en IS NULL
+             OR (slug = ANY($2::text[]) AND (myth_fact_payload IS NULL OR card_type IS DISTINCT FROM 'myth_fact'))
+             OR (slug = ANY($3::text[]) AND (timeline_payload IS NULL OR card_type IS DISTINCT FROM 'timeline'))
+             OR (slug = ANY($4::text[]) AND (series_slug IS NULL OR TRIM(series_slug) = ''))
+             OR (slug = ANY($5::text[]) AND (related_slugs IS NULL OR COALESCE(array_length(related_slugs, 1), 0) = 0))
+           )
+       )::INT AS missing_static_fields
+     FROM facts`,
+    [initialSlugs, mythSlugs, timelineSlugs, seriesSlugs, relatedLinkSlugs]
+  );
+  const {
+    total = 0,
+    stats_count = 0,
+    seeded_static_count = 0,
+    missing_static_fields = 0,
+  } = checkRes.rows[0] ?? {};
+  if (
+    total > 0 &&
+    stats_count > 0 &&
+    seeded_static_count >= initialSlugs.length &&
+    missing_static_fields === 0
+  ) {
+    return;
+  }
+
+  for (let idx = 0; idx < initialFacts.length; idx += 1) {
+    const fact = initialFacts[idx];
+    const slug = getFactPrimarySlug(fact);
+    const guessTr = fact.tr.guessChallenge;
+    const guessEn = fact.en.guessChallenge;
+    const minVal = typeof guessEn?.min === 'number' ? guessEn.min : 0;
+    const maxVal = typeof guessEn?.max === 'number' ? guessEn.max : 100;
+    const answerVal =
+      typeof guessEn?.correctValue === 'number'
+        ? guessEn.correctValue
+        : guessEn?.type === 'binary'
+          ? 1
+          : 50;
+    const createdIso =
+      typeof fact.createdAt === 'string' && !Number.isNaN(Date.parse(fact.createdAt))
+        ? new Date(fact.createdAt).toISOString()
+        : null;
+
+    await pool.query(
+      `INSERT INTO facts (
+        slug, category, title_tr, title_en, summary_tr, summary_en,
+        detail_tr, detail_en, question_tr, question_en,
+        unit_tr, unit_en, min_val, max_val, answer_val,
+        sketch_type, visual_query, gif_url, gif_query, quiz_tr, quiz_en,
+        source_name, source_url, likes_count, created_at,
+        translations, card_type, verification_status, related_slugs,
+        media_alternatives, visual_intent_queries, series_slug, myth_fact_payload, timeline_payload
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6,
+        $7, $8, $9, $10,
+        $11, $12, $13, $14, $15,
+        $16, $17, $18, $19, $20::jsonb, $21::jsonb,
+        $22, $23, 0, COALESCE($25::timestamptz, NOW() - ($24 * INTERVAL '1 second')),
+        $26::jsonb, $27, $28, $29::text[],
+        $30::jsonb, $31::jsonb, $32, $33::jsonb, $34::jsonb
+      )
+      ON CONFLICT (slug) DO UPDATE SET
+        category = EXCLUDED.category,
+        visual_query = COALESCE(facts.visual_query, EXCLUDED.visual_query),
+        gif_url = COALESCE(facts.gif_url, EXCLUDED.gif_url),
+        gif_query = COALESCE(facts.gif_query, EXCLUDED.gif_query),
+        quiz_tr = COALESCE(EXCLUDED.quiz_tr, facts.quiz_tr),
+        quiz_en = COALESCE(EXCLUDED.quiz_en, facts.quiz_en),
+        translations = COALESCE(NULLIF(facts.translations, '{}'::jsonb), EXCLUDED.translations),
+        card_type = CASE
+          WHEN EXCLUDED.card_type IS NOT NULL AND TRIM(EXCLUDED.card_type) <> '' AND EXCLUDED.card_type <> 'fact'
+            THEN EXCLUDED.card_type
+          ELSE COALESCE(NULLIF(TRIM(facts.card_type), ''), EXCLUDED.card_type)
+        END,
+        verification_status = COALESCE(NULLIF(TRIM(facts.verification_status), ''), EXCLUDED.verification_status),
+        related_slugs = CASE
+          WHEN facts.related_slugs IS NULL OR COALESCE(array_length(facts.related_slugs, 1), 0) = 0
+            THEN EXCLUDED.related_slugs
+          ELSE facts.related_slugs
+        END,
+        series_slug = COALESCE(NULLIF(TRIM(facts.series_slug), ''), EXCLUDED.series_slug),
+        myth_fact_payload = COALESCE(facts.myth_fact_payload, EXCLUDED.myth_fact_payload),
+        timeline_payload = COALESCE(facts.timeline_payload, EXCLUDED.timeline_payload)`,
+      [
+        slug,
+        fact.category,
+        fact.tr.title,
+        fact.en.title,
+        fact.tr.factText,
+        fact.en.factText,
+        fact.tr.deepDiveDetail,
+        fact.en.deepDiveDetail,
+        guessTr?.prompt || fact.tr.quiz?.question || fact.tr.title,
+        guessEn?.prompt || fact.en.quiz?.question || fact.en.title,
+        guessTr?.unit || '',
+        guessEn?.unit || '',
+        minVal,
+        maxVal,
+        answerVal,
+        fact.id,
+        fact.visualQuery || null,
+        fact.gifUrl || null,
+        fact.gifQuery || fact.visualQuery || null,
+        fact.tr.quiz ? JSON.stringify(fact.tr.quiz) : null,
+        fact.en.quiz ? JSON.stringify(fact.en.quiz) : null,
+        fact.en.sourceName || fact.sourceName || fact.en.sourceHint || '',
+        fact.en.sourceUrl || fact.sourceUrl || '',
+        idx + 1,
+        createdIso,
+        JSON.stringify(fact.translations ?? {}),
+        fact.cardType || 'fact',
+        fact.verificationStatus || 'verified',
+        Array.isArray(fact.relatedSlugs) ? fact.relatedSlugs : [],
+        JSON.stringify(Array.isArray(fact.mediaAlternatives) ? fact.mediaAlternatives : []),
+        JSON.stringify(fact.visualIntentQueries ?? {}),
+        fact.seriesSlug || null,
+        fact.mythFact ? JSON.stringify(fact.mythFact) : null,
+        fact.timelineEvents ? JSON.stringify(fact.timelineEvents) : null,
+      ]
+    );
+  }
 }
 
 function sanitizeSourceUrl(url?: string | null): string | undefined {
@@ -854,15 +1057,33 @@ function parseStringArray(raw: unknown): string[] | undefined {
   return out.length > 0 ? out : undefined;
 }
 
-export function mapDbRowToFactCard(row: DbFactRow, preloadedSeedFacts?: FactCard[]): FactCard {
-  const staticFacts = preloadedSeedFacts ?? loadSeedFactsFromDisk();
-  const staticMatch = staticFacts.find(
-    (item) =>
-      item.en.slug === row.slug ||
-      item.tr.slug === row.slug ||
-      item.id === row.slug ||
-      item.id === row.sketch_type
-  );
+export function mapDbRowToFactCard(
+  row: DbFactRow,
+  preloadedSeedFacts?: FactCard[] | ReadonlyMap<string, FactCard>
+): FactCard {
+  const seedCache = getSeedFactsCache();
+  let staticMatch: FactCard | undefined;
+  if (!preloadedSeedFacts || preloadedSeedFacts === seedCache.facts) {
+    staticMatch =
+      (row.slug ? seedCache.byKey.get(row.slug) : undefined) ??
+      (row.sketch_type ? seedCache.byId.get(row.sketch_type) : undefined);
+  } else if (preloadedSeedFacts instanceof Map) {
+    staticMatch =
+      (row.slug ? preloadedSeedFacts.get(row.slug) : undefined) ??
+      (row.sketch_type ? preloadedSeedFacts.get(row.sketch_type) : undefined);
+  } else if (Array.isArray(preloadedSeedFacts)) {
+    staticMatch = preloadedSeedFacts.find(
+      (item) =>
+        item.en.slug === row.slug ||
+        item.tr.slug === row.slug ||
+        item.id === row.slug ||
+        item.id === row.sketch_type
+    );
+  } else {
+    staticMatch =
+      (row.slug ? preloadedSeedFacts.get(row.slug) : undefined) ??
+      (row.sketch_type ? preloadedSeedFacts.get(row.sketch_type) : undefined);
+  }
 
   const likesCount = Math.max(0, Number(row.likes_count ?? 0));
   const createdAt =
@@ -1130,59 +1351,100 @@ function buildStaticServerEntries(seedFacts = loadSeedFactsFromDisk()): ServerFa
   }));
 }
 
+function getFactsSnapshotCache(): FeedSnapshotCache<ServerFactsFetchResult> {
+  if (!globalThis.__scrollyFactsSnapshotCache) {
+    globalThis.__scrollyFactsSnapshotCache = new FeedSnapshotCache<ServerFactsFetchResult>({
+      ttlMs: FEED_SNAPSHOT_TTL_MS,
+      shouldCache: (result) => !hasDatabaseUrl() || result.source === 'postgres',
+    });
+  }
+  return globalThis.__scrollyFactsSnapshotCache;
+}
+
+function getVocabularySnapshotCache(): FeedSnapshotCache<ServerVocabularyFetchResult> {
+  if (!globalThis.__scrollyVocabularySnapshotCache) {
+    globalThis.__scrollyVocabularySnapshotCache = new FeedSnapshotCache<ServerVocabularyFetchResult>({
+      ttlMs: FEED_SNAPSHOT_TTL_MS,
+      shouldCache: (result) => !hasDatabaseUrl() || result.source === 'postgres',
+    });
+  }
+  return globalThis.__scrollyVocabularySnapshotCache;
+}
+
+export function invalidateFactsSnapshotCache(): void {
+  globalThis.__scrollyFactsSnapshotCache?.invalidate();
+}
+
+export function invalidateVocabularySnapshotCache(): void {
+  globalThis.__scrollyVocabularySnapshotCache?.invalidate();
+}
+
+export function invalidateFeedSnapshotCaches(): void {
+  invalidateFactsSnapshotCache();
+  invalidateVocabularySnapshotCache();
+}
+
+async function loadFactsWithSourceUncached(): Promise<ServerFactsFetchResult> {
+  const seedCache = getSeedFactsCache();
+  const staticEntries = buildStaticServerEntries(seedCache.facts);
+
+  if (!hasDatabaseUrl()) {
+    Object.freeze(staticEntries);
+    return Object.freeze({ source: 'local' as const, entries: staticEntries });
+  }
+
+  try {
+    const pool = getPool();
+    const result = await pool.query<DbFactRow>(
+      'SELECT * FROM facts ORDER BY created_at DESC, id DESC'
+    );
+
+    if (result.rows.length === 0) {
+      Object.freeze(staticEntries);
+      return Object.freeze({ source: 'postgres' as const, entries: staticEntries });
+    }
+
+    const seenKeys = new Set<string>();
+    const combined: ServerFactEntry[] = [];
+
+    for (const row of result.rows) {
+      const card = mapDbRowToFactCard(row, seedCache.facts);
+      if (isRetiredDuplicateFact(card)) continue;
+      const updatedAt = parseTimestamp(row.created_at ?? card.createdAt);
+      const keys = [
+        row.slug,
+        getFactPrimarySlug(card),
+        card.id,
+        card.en.slug,
+        card.tr.slug,
+      ].filter(Boolean);
+      keys.forEach((k) => seenKeys.add(k));
+      combined.push({ fact: card, updatedAt });
+    }
+
+    for (const entry of staticEntries) {
+      const f = entry.fact;
+      if (isRetiredDuplicateFact(f)) continue;
+      const keys = [getFactPrimarySlug(f), f.id, f.en.slug, f.tr.slug].filter(Boolean);
+      const alreadyPresent = keys.some((k) => seenKeys.has(k));
+      if (!alreadyPresent) {
+        keys.forEach((k) => seenKeys.add(k));
+        combined.push(entry);
+      }
+    }
+
+    Object.freeze(combined);
+    return Object.freeze({ source: 'postgres' as const, entries: combined });
+  } catch (err) {
+    console.error('[lib/db] fetchFactsWithSourceServer fallback to static facts:', err);
+    Object.freeze(staticEntries);
+    return Object.freeze({ source: 'local' as const, entries: staticEntries });
+  }
+}
+
 export const fetchFactsWithSourceServer = cache(
   async (): Promise<ServerFactsFetchResult> => {
-    const seedFacts = loadSeedFactsFromDisk();
-    const staticEntries = buildStaticServerEntries(seedFacts);
-
-    if (!hasDatabaseUrl()) {
-      return { source: 'local', entries: staticEntries };
-    }
-
-    try {
-      const pool = getPool();
-      const result = await pool.query<DbFactRow>(
-        'SELECT * FROM facts ORDER BY created_at DESC, id DESC'
-      );
-
-      if (result.rows.length === 0) {
-        return { source: 'postgres', entries: staticEntries };
-      }
-
-      const seenKeys = new Set<string>();
-      const combined: ServerFactEntry[] = [];
-
-      for (const row of result.rows) {
-        const card = mapDbRowToFactCard(row, seedFacts);
-        if (isRetiredDuplicateFact(card)) continue;
-        const updatedAt = parseTimestamp(row.created_at ?? card.createdAt);
-        const keys = [
-          row.slug,
-          getFactPrimarySlug(card),
-          card.id,
-          card.en.slug,
-          card.tr.slug,
-        ].filter(Boolean);
-        keys.forEach((k) => seenKeys.add(k));
-        combined.push({ fact: card, updatedAt });
-      }
-
-      for (const entry of staticEntries) {
-        const f = entry.fact;
-        if (isRetiredDuplicateFact(f)) continue;
-        const keys = [getFactPrimarySlug(f), f.id, f.en.slug, f.tr.slug].filter(Boolean);
-        const alreadyPresent = keys.some((k) => seenKeys.has(k));
-        if (!alreadyPresent) {
-          keys.forEach((k) => seenKeys.add(k));
-          combined.push(entry);
-        }
-      }
-
-      return { source: 'postgres', entries: combined };
-    } catch (err) {
-      console.error('[lib/db] fetchFactsWithSourceServer fallback to static facts:', err);
-      return { source: 'local', entries: staticEntries };
-    }
+    return getFactsSnapshotCache().getOrLoad(loadFactsWithSourceUncached);
   }
 );
 
@@ -1367,11 +1629,12 @@ export interface ServerVocabularyFetchResult {
 }
 
 /**
- * Reads fresh vocabulary cards on every call (no cross-request cache) so cards written by the
- * scheduled generator appear without redeploying. Postgres rows win over static cards that share
- * the same lowercase word or id.
+ * Reads vocabulary cards via the shared 60-second in-process TTL snapshot cache with
+ * single-flight coalescing. Call `invalidateVocabularySnapshotCache()` after writes so newly
+ * generated cards appear immediately without redeploying. Postgres rows win over static cards
+ * that share the same lowercase word or id.
  */
-export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabularyFetchResult> {
+async function loadVocabularyWithSourceUncached(): Promise<ServerVocabularyFetchResult> {
   const staticCards = getVocabularyFacts();
   const staticByWord = new Map<string, VocabularyCard>();
   for (const card of staticCards) {
@@ -1407,11 +1670,12 @@ export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabular
         ...(gifQuery ? { gifQuery } : {}),
       });
     }
+    Object.freeze(merged);
     return merged;
   };
 
   if (!hasDatabaseUrl()) {
-    return { source: 'local', vocabulary: mergeCards([]) };
+    return Object.freeze({ source: 'local' as const, vocabulary: mergeCards([]) });
   }
 
   try {
@@ -1431,11 +1695,15 @@ export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabular
     const dbCards = res.rows
       .map(mapDbVocabularyRow)
       .filter((card): card is VocabularyCard => card !== null);
-    return { source: 'postgres', vocabulary: mergeCards(dbCards) };
+    return Object.freeze({ source: 'postgres' as const, vocabulary: mergeCards(dbCards) });
   } catch (err) {
     console.error('[lib/db] fetchVocabularyWithSourceServer fallback to static vocabulary:', err);
-    return { source: 'local', vocabulary: mergeCards([]) };
+    return Object.freeze({ source: 'local' as const, vocabulary: mergeCards([]) });
   }
+}
+
+export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabularyFetchResult> {
+  return getVocabularySnapshotCache().getOrLoad(loadVocabularyWithSourceUncached);
 }
 
 // =========================================================================
@@ -1783,15 +2051,19 @@ export async function getFactTranslationsServer(
 
 export async function upsertFactTranslationsServer(
   slug: string,
-  translations: Record<string, unknown>
+  translations: Record<string, unknown>,
+  options?: { preserveExisting?: boolean }
 ): Promise<boolean> {
   const cleanSlug = slug.trim();
   if (!cleanSlug || !hasDatabaseUrl()) return false;
   try {
     const pool = getPool();
+    const mergeExpr = options?.preserveExisting
+      ? "$2::jsonb || COALESCE(facts.translations, '{}'::jsonb)"
+      : "COALESCE(facts.translations, '{}'::jsonb) || $2::jsonb";
     const res = await pool.query(
       `UPDATE facts
-       SET translations = COALESCE(facts.translations, '{}'::jsonb) || $2::jsonb
+       SET translations = ${mergeExpr}
        WHERE slug = $1`,
       [cleanSlug, JSON.stringify(translations)]
     );
@@ -1964,8 +2236,8 @@ export async function getDueSrsItemsServer(
     );
     return res.rows.map(mapDbSrsRow);
   } catch (err) {
-    console.warn('[lib/db] getDueSrsItemsServer failed:', err);
-    return [];
+    console.error('[lib/db] getDueSrsItemsServer failed:', err);
+    throw err;
   }
 }
 
@@ -1973,7 +2245,7 @@ export async function upsertSrsReviewServer(
   input: UpsertSrsReviewInput
 ): Promise<SrsQueueItem | null> {
   const deviceId = input.deviceId.trim();
-  const itemType = input.itemType.trim() || 'vocabulary';
+  const itemType = normalizeSrsItemType(input.itemType);
   const itemId = input.itemId.trim();
   if (!deviceId || !itemId || !hasDatabaseUrl()) return null;
 
@@ -1987,40 +2259,51 @@ export async function upsertSrsReviewServer(
       [deviceId, itemType, itemId]
     );
     const existing = existingRes.rows[0];
-    let ef = existing ? Number(existing.ease_factor ?? 2.5) : 2.5;
-    let reps = existing ? Number(existing.repetitions ?? 0) : 0;
-    let interval = existing ? Number(existing.interval_days ?? 1) : 1;
-
-    if (q < 3) {
-      reps = 0;
-      interval = 1;
-    } else {
-      if (reps === 0) interval = 1;
-      else if (reps === 1) interval = 6;
-      else interval = Math.max(1, Math.round(interval * ef));
-      reps += 1;
-    }
-    ef = Math.max(1.3, Number((ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))).toFixed(2)));
-    const nextReviewAt = new Date(Date.now() + interval * 24 * 60 * 60 * 1000).toISOString();
+    const nextState = computeSm2NextState(
+      existing
+        ? {
+            itemType: normalizeSrsItemType(existing.item_type),
+            itemId: existing.item_id,
+            easeFactor: Number(existing.ease_factor ?? 2.5),
+            intervalDays: Number(existing.interval_days ?? 1),
+            repetitions: Number(existing.repetitions ?? 0),
+            nextReviewAt: parseTimestamp(existing.next_review_at).toISOString(),
+            lastReviewedAt: existing.last_reviewed_at
+              ? parseTimestamp(existing.last_reviewed_at).toISOString()
+              : null,
+            createdAt: parseTimestamp(existing.created_at).toISOString(),
+          }
+        : { itemType, itemId },
+      q
+    );
 
     const res = await pool.query<DbSrsRow>(
       `INSERT INTO user_srs_queue (
          device_id, item_type, item_id, ease_factor, interval_days,
          repetitions, next_review_at, last_reviewed_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, NOW())
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8::timestamptz)
        ON CONFLICT (device_id, item_type, item_id) DO UPDATE SET
          ease_factor = EXCLUDED.ease_factor,
          interval_days = EXCLUDED.interval_days,
          repetitions = EXCLUDED.repetitions,
          next_review_at = EXCLUDED.next_review_at,
-         last_reviewed_at = NOW()
+         last_reviewed_at = EXCLUDED.last_reviewed_at
        RETURNING *`,
-      [deviceId, itemType, itemId, ef, interval, reps, nextReviewAt]
+      [
+        deviceId,
+        itemType,
+        itemId,
+        nextState.easeFactor,
+        nextState.intervalDays,
+        nextState.repetitions,
+        nextState.nextReviewAt,
+        nextState.lastReviewedAt,
+      ]
     );
     return res.rows[0] ? mapDbSrsRow(res.rows[0]) : null;
   } catch (err) {
-    console.warn('[lib/db] upsertSrsReviewServer failed:', err);
-    return null;
+    console.error('[lib/db] upsertSrsReviewServer failed:', err);
+    throw err;
   }
 }
 
