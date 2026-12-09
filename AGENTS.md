@@ -7,3 +7,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Local Verification
+
+- Run `npm run lint` before committing to match the `Run ESLint` step in `.github/workflows/ci.yml`.
+- The lint script runs `eslint . --max-warnings=0`, so any ESLint warning (including `@typescript-eslint/no-unused-vars`) fails the check with a non-zero exit code.

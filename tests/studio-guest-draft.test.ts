@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { describe, it } from 'node:test';
 import {
   clearStudioGuestDraft,
   isStudioGuestModeActive,
   loadStudioGuestDraft,
   saveStudioGuestDraft,
   setStudioGuestModeActive,
-  STUDIO_GUEST_DRAFT_KEY,
+  STUDIO_GUEST_DRAFT_MAX_BYTES,
+  STUDIO_GUEST_DRAFT_STORAGE_KEY,
 } from '../lib/studioGuestDraft.ts';
 import { DEFAULT_STORY_THEME, LANDING_DEMO_CARDS } from '../types/story.ts';
 
@@ -39,89 +40,89 @@ function createThrowingStorage() {
   };
 }
 
-test('saves and loads guest draft with cards, theme, CTA config, and language', () => {
-  const storage = createMemoryStorage();
-  const cards = LANDING_DEMO_CARDS.en.slice(0, 2);
+describe('studioGuestDraft storage helper', () => {
+  it('saves, loads, and clears a guest draft cleanly', () => {
+    const storage = createMemoryStorage();
+    const cards = LANDING_DEMO_CARDS.en.map((card, idx) =>
+      idx === 0 ? { ...card, headline: 'Custom Edited Venus Headline', gradientId: 'emerald-noir' } : card
+    );
 
-  const saved = saveStudioGuestDraft(
-    {
-      title: 'My Custom Guest Deck',
-      sourceUrl: 'https://example.com/article',
-      language: 'en',
-      cards,
-      theme: { ...DEFAULT_STORY_THEME, mode: 'light', surfaceStyle: 'solid' },
-      ctaConfig: { enabled: true, type: 'link', label: 'Read more', url: 'https://example.com' },
-      brandTheme: { brandName: 'Acme', logoUrl: '', hideBranding: false },
-      isPublic: true,
-      allowEmbed: true,
-      allowedDomainsInput: 'example.com',
-      selectedCardId: cards[1].id,
-    },
-    storage
-  );
-
-  assert.equal(saved, true);
-
-  const loaded = loadStudioGuestDraft(storage);
-  assert.ok(loaded);
-  assert.equal(loaded.title, 'My Custom Guest Deck');
-  assert.equal(loaded.language, 'en');
-  assert.equal(loaded.cards.length, 2);
-  assert.equal(loaded.theme.mode, 'light');
-  assert.equal(loaded.theme.surfaceStyle, 'solid');
-  assert.equal(loaded.ctaConfig.enabled, true);
-  assert.equal(loaded.ctaConfig.label, 'Read more');
-  assert.equal(loaded.selectedCardId, cards[1].id);
-
-  clearStudioGuestDraft(storage);
-  assert.equal(loadStudioGuestDraft(storage), null);
-});
-
-test('returns null for malformed or empty guest draft payloads', () => {
-  const storage = createMemoryStorage();
-  storage.setItem(STUDIO_GUEST_DRAFT_KEY, '{not-valid-json');
-  assert.equal(loadStudioGuestDraft(storage), null);
-
-  storage.setItem(STUDIO_GUEST_DRAFT_KEY, JSON.stringify({ title: 'No cards', cards: [] }));
-  assert.equal(loadStudioGuestDraft(storage), null);
-});
-
-test('degrades safely when storage throws (e.g. private browsing)', () => {
-  const throwing = createThrowingStorage();
-  const cards = LANDING_DEMO_CARDS.tr.slice(0, 1);
-
-  assert.equal(
-    saveStudioGuestDraft(
+    const saved = saveStudioGuestDraft(
       {
-        title: 'Private draft',
-        sourceUrl: '',
-        language: 'tr',
+        title: 'My Custom Draft',
+        sourceUrl: 'https://science.nasa.gov/venus/',
+        language: 'en',
+        theme: { ...DEFAULT_STORY_THEME, mode: 'light' },
         cards,
-        theme: DEFAULT_STORY_THEME,
-        ctaConfig: { enabled: false },
-        brandTheme: {},
-        isPublic: true,
-        allowEmbed: true,
-        allowedDomainsInput: '',
         selectedCardId: cards[0].id,
       },
-      throwing
-    ),
-    false
-  );
-  assert.equal(loadStudioGuestDraft(throwing), null);
-  assert.doesNotThrow(() => clearStudioGuestDraft(throwing));
-  assert.equal(isStudioGuestModeActive(throwing), false);
-  assert.doesNotThrow(() => setStudioGuestModeActive(true, throwing));
-});
+      storage
+    );
 
-test('persists and clears guest mode active flag', () => {
-  const storage = createMemoryStorage();
-  assert.equal(isStudioGuestModeActive(storage), false);
+    assert.equal(saved, true);
+    const loaded = loadStudioGuestDraft(storage);
+    assert.ok(loaded);
+    assert.equal(loaded.title, 'My Custom Draft');
+    assert.equal(loaded.language, 'en');
+    assert.equal(loaded.theme.mode, 'light');
+    assert.equal(loaded.cards.length, 3);
+    assert.equal(loaded.cards[0].headline, 'Custom Edited Venus Headline');
+    assert.equal(loaded.cards[0].gradientId, 'emerald-noir');
 
-  setStudioGuestModeActive(true, storage);
-  assert.equal(isStudioGuestModeActive(storage), true);
+    clearStudioGuestDraft(storage);
+    assert.equal(loadStudioGuestDraft(storage), null);
+  });
 
-  setStudioGuestModeActive(false, storage);
-  assert.equal(isStudioGuestModeActive(storage), false);
+  it('rejects oversized payloads above safe browser storage limit', () => {
+    const storage = createMemoryStorage();
+    storage.setItem(STUDIO_GUEST_DRAFT_STORAGE_KEY, 'x'.repeat(STUDIO_GUEST_DRAFT_MAX_BYTES + 10));
+    assert.equal(loadStudioGuestDraft(storage), null);
+  });
+
+  it('returns null for malformed JSON or empty cards', () => {
+    const storage = createMemoryStorage();
+    storage.setItem(STUDIO_GUEST_DRAFT_STORAGE_KEY, '{invalid-json');
+    assert.equal(loadStudioGuestDraft(storage), null);
+
+    storage.setItem(
+      STUDIO_GUEST_DRAFT_STORAGE_KEY,
+      JSON.stringify({ version: 1, title: 'Empty', language: 'en', cards: [] })
+    );
+    assert.equal(loadStudioGuestDraft(storage), null);
+  });
+
+  it('degrades safely when storage throws (e.g. private browsing)', () => {
+    const throwing = createThrowingStorage();
+    const cards = LANDING_DEMO_CARDS.tr.slice(0, 1);
+
+    assert.equal(
+      saveStudioGuestDraft(
+        {
+          title: 'Private draft',
+          sourceUrl: '',
+          language: 'tr',
+          theme: DEFAULT_STORY_THEME,
+          cards,
+          selectedCardId: cards[0].id,
+        },
+        throwing
+      ),
+      false
+    );
+    assert.equal(loadStudioGuestDraft(throwing), null);
+    assert.doesNotThrow(() => clearStudioGuestDraft(throwing));
+    assert.equal(isStudioGuestModeActive(throwing), false);
+    assert.doesNotThrow(() => setStudioGuestModeActive(true, throwing));
+  });
+
+  it('persists and clears guest mode active flag', () => {
+    const storage = createMemoryStorage();
+    assert.equal(isStudioGuestModeActive(storage), false);
+
+    setStudioGuestModeActive(true, storage);
+    assert.equal(isStudioGuestModeActive(storage), true);
+
+    setStudioGuestModeActive(false, storage);
+    assert.equal(isStudioGuestModeActive(storage), false);
+  });
 });

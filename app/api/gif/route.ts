@@ -3,18 +3,14 @@ import { getSessionUserFromRequest } from '@/lib/auth';
 import {
   getFactGifUrlDb,
   getVocabularyGifUrlDb,
-  updateFactGifUrlDb,
-  updateVocabularyGifUrlDb,
 } from '@/lib/dbActions';
 import {
   sanitizeReactionQuery,
   sanitizeVisualQuery,
   searchReactionGifs,
   searchStudioGifs,
-  searchTopicGif,
 } from '@/lib/gifService';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
-import { buildVocabularyGifQuery } from '@/lib/serverGifMatcher';
 
 export const dynamic = 'force-dynamic';
 
@@ -101,9 +97,6 @@ export async function GET(request: Request) {
     const vocabId = (url.searchParams.get('vocabId') || '').trim();
     const word = (url.searchParams.get('word') || '').trim();
     const hasVocabLookup = Boolean(vocabId || word);
-    const categoryParam = (url.searchParams.get('category') || '').trim();
-    const category =
-      categoryParam && categoryParam.toLowerCase() !== 'vocabulary' ? categoryParam : undefined;
     const cleanQuery = sanitizeVisualQuery(rawQuery);
 
     // Strict DB-first rule for vocabulary_cards.gif_url
@@ -157,77 +150,16 @@ export async function GET(request: Request) {
       }
     }
 
-    const effectiveQuery = hasVocabLookup
-      ? !cleanQuery || (word && cleanQuery === word.toLowerCase())
-        ? buildVocabularyGifQuery({
-            word: word || vocabId,
-            gifQuery: cleanQuery || undefined,
-          })
-        : cleanQuery
-      : cleanQuery;
-
-    if (!effectiveQuery) {
-      return NextResponse.json(
-        {
-          ok: true,
-          gifUrl: null,
-          provider: 'none',
-          fallback: 'motion_canvas',
-        },
-        {
-          headers: {
-            'Cache-Control': 'no-store, max-age=0',
-          },
-        }
-      );
-    }
-
-    const expectedTerms = Array.from(
-      new Set([
-        ...effectiveQuery.split(' '),
-        ...(word ? [word.toLowerCase()] : []),
-      ])
-    ).filter(Boolean);
-
-    const result = await searchTopicGif(effectiveQuery, {
-      category,
-      expectedTerms,
-    });
-    const mediaFields = {
-      mediaType: result.mediaType || (result.gifUrl && /\.mp4(\?|$)/i.test(result.gifUrl) ? 'video' : result.gifUrl ? 'gif' : null),
-      mediaSource: result.mediaSource || (result.provider === 'giphy' ? 'giphy' : null),
-      mediaCredit: result.mediaCredit || (result.provider === 'giphy' ? 'GIPHY' : null),
-      posterUrl: result.posterUrl || null,
-    };
-
-    if (result.gifUrl) {
-      if (hasVocabLookup) {
-        await updateVocabularyGifUrlDb(vocabId || word, result.gifUrl, effectiveQuery, word, mediaFields);
-      } else if (slug) {
-        await updateFactGifUrlDb(slug, result.gifUrl, effectiveQuery, mediaFields);
-      }
-    }
-
+    // Public GET /api/gif is strictly read-only: when no cached DB media URL exists,
+    // return the motion_canvas fallback instead of triggering external lookups or DB writes.
     return NextResponse.json(
       {
         ok: true,
-        query: effectiveQuery,
-        gifUrl: result.gifUrl,
-        mediaType: mediaFields.mediaType,
-        mediaSource: mediaFields.mediaSource,
-        mediaCredit: mediaFields.mediaCredit,
-        posterUrl: mediaFields.posterUrl,
-        provider: result.provider,
-        cached: result.cached,
-        quotaExhausted: Boolean(result.quotaExhausted),
-        rateLimited: Boolean(result.rateLimited),
-        fallback: result.gifUrl ? 'gif' : 'motion_canvas',
+        gifUrl: null,
+        provider: 'none',
+        fallback: 'motion_canvas',
       },
-      {
-        headers: {
-          'Cache-Control': result.gifUrl ? 'public, max-age=3600, s-maxage=3600' : 'no-store, max-age=0',
-        },
-      }
+      { headers: NO_STORE_HEADERS }
     );
   } catch (err) {
     console.error('[GET /api/gif] Unexpected error:', err);
