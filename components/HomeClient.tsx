@@ -392,12 +392,17 @@ function mergeFactsById(base: FactCardType[], incoming: FactCardType[]): FactCar
 }
 
 const FEED_SESSION_STORAGE_KEY = 'scrolly_feed_session_v1';
+const FEED_SESSION_SLIDE_INDEX_KEY = 'scrolly_feed_session_index_v1';
 
 interface StoredFeedSession {
   category: CategoryFilter;
   deckIds: string[];
   slideIndex: number;
 }
+
+let lastPersistedSessionCategory: CategoryFilter | null = null;
+let lastPersistedSessionDeck: FactCardType[] | null = null;
+let lastPersistedSessionDeckLength = -1;
 
 function readFeedSession(): StoredFeedSession | null {
   if (typeof window === 'undefined') return null;
@@ -412,13 +417,19 @@ function readFeedSession(): StoredFeedSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredFeedSession>;
     if (!Array.isArray(parsed.deckIds) || parsed.deckIds.length === 0) return null;
+    const rawSlideIndex = window.sessionStorage.getItem(FEED_SESSION_SLIDE_INDEX_KEY);
+    const parsedSlideIndex =
+      rawSlideIndex !== null ? Number.parseInt(rawSlideIndex, 10) : Number.NaN;
+    const slideIndex =
+      Number.isFinite(parsedSlideIndex) && parsedSlideIndex >= 0
+        ? Math.floor(parsedSlideIndex)
+        : typeof parsed.slideIndex === 'number' && parsed.slideIndex >= 0
+          ? Math.floor(parsed.slideIndex)
+          : 0;
     return {
       category: (parsed.category as CategoryFilter) ?? 'all',
       deckIds: parsed.deckIds.filter((id): id is string => typeof id === 'string'),
-      slideIndex:
-        typeof parsed.slideIndex === 'number' && parsed.slideIndex >= 0
-          ? Math.floor(parsed.slideIndex)
-          : 0,
+      slideIndex,
     };
   } catch {
     return null;
@@ -432,21 +443,38 @@ function persistFeedSession(
 ): void {
   if (typeof window === 'undefined') return;
   try {
+    const safeSlideIndex = Math.max(0, Math.floor(slideIndex));
+    if (
+      category === lastPersistedSessionCategory &&
+      deck === lastPersistedSessionDeck &&
+      deck.length === lastPersistedSessionDeckLength
+    ) {
+      window.sessionStorage.setItem(FEED_SESSION_SLIDE_INDEX_KEY, String(safeSlideIndex));
+      return;
+    }
     const payload: StoredFeedSession = {
       category,
       deckIds: deck.map((item) => item.id),
-      slideIndex: Math.max(0, Math.floor(slideIndex)),
+      slideIndex: safeSlideIndex,
     };
     window.sessionStorage.setItem(FEED_SESSION_STORAGE_KEY, JSON.stringify(payload));
+    window.sessionStorage.setItem(FEED_SESSION_SLIDE_INDEX_KEY, String(safeSlideIndex));
+    lastPersistedSessionCategory = category;
+    lastPersistedSessionDeck = deck;
+    lastPersistedSessionDeckLength = deck.length;
   } catch {
     // Ignore storage failures in private mode
   }
 }
 
 function clearFeedSession(): void {
+  lastPersistedSessionCategory = null;
+  lastPersistedSessionDeck = null;
+  lastPersistedSessionDeckLength = -1;
   if (typeof window === 'undefined') return;
   try {
     window.sessionStorage.removeItem(FEED_SESSION_STORAGE_KEY);
+    window.sessionStorage.removeItem(FEED_SESSION_SLIDE_INDEX_KEY);
   } catch {
     // Ignore storage failures
   }

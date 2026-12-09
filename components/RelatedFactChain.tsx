@@ -189,10 +189,22 @@ export default function RelatedFactChain({
 
   const { seenCount, isSeriesComplete } = useMemo(() => {
     const { tokenSet } = buildSeenLookup(seenIds);
-    // Current viewed card counts as seen in the active series
-    tokenSet.add(fact.id);
-    tokenSet.add(getFactPrimarySlug(fact));
-    const count = seriesCards.filter((card) => isFactSeen(card, tokenSet)).length;
+    const activeId = fact.id;
+    const activeSlug = getFactPrimarySlug(fact);
+    // Current viewed card counts as seen in the active series without mutating the shared tokenSet
+    const isActiveFactCard = (card: FactCard): boolean =>
+      card.id === activeId ||
+      card.slug === activeId ||
+      card.en?.slug === activeId ||
+      card.tr?.slug === activeId ||
+      (Boolean(activeSlug) &&
+        (card.id === activeSlug ||
+          card.slug === activeSlug ||
+          card.en?.slug === activeSlug ||
+          card.tr?.slug === activeSlug));
+    const count = seriesCards.filter(
+      (card) => isActiveFactCard(card) || isFactSeen(card, tokenSet)
+    ).length;
     return {
       seenCount: count,
       isSeriesComplete: seriesCards.length >= 5 && count >= seriesCards.length,
