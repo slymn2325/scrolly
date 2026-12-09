@@ -19,6 +19,7 @@ import {
 } from '@/lib/mediaMatcher';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import { readJsonBodyWithLimit } from '@/lib/requestSecurity';
+import { checkAiGenerationAllowed, consumeAiGenerationCredit } from '@/lib/stories';
 import type { CategoryId } from '@/types/fact';
 
 export const dynamic = 'force-dynamic';
@@ -126,13 +127,6 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!getAiGenerationToken()) {
-    return NextResponse.json(
-      { ok: false, error: 'ai_provider_unconfigured' },
-      { status: 503, headers: NO_STORE_HEADERS }
-    );
-  }
-
   const parsed = await readJsonBodyWithLimit<Record<string, unknown>>(request, 64 * 1024);
   if (!parsed.ok) {
     return NextResponse.json(
@@ -142,11 +136,47 @@ export async function POST(request: Request) {
   }
 
   const body = parsed.data;
+  const saveToDb = body.saveToDb === true || body.save === true;
+  if (saveToDb && auth.mode !== 'secret') {
+    return NextResponse.json(
+      { ok: false, error: 'forbidden' },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const rawCardType = String(body.cardType || 'fact').trim().toLowerCase() as UnifiedCardType;
   if (!VALID_CARD_TYPES.has(rawCardType)) {
     return NextResponse.json(
       { ok: false, error: 'invalid_card_type' },
       { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (auth.mode === 'session') {
+    const quotaCheck = await checkAiGenerationAllowed(auth.user.id);
+    if (!quotaCheck.ok) {
+      const isCircuitBreaker = quotaCheck.error === 'daily_circuit_breaker';
+      return NextResponse.json(
+        {
+          ok: false,
+          error: quotaCheck.error,
+          quota: quotaCheck.quota,
+          messageTr: isCircuitBreaker
+            ? 'Günlük AI kapasitesi doldu, manuel editörle devam edebilirsin.'
+            : 'Starter plan aylık 2 AI üretim hakkın doldu. Manuel kart ekleyerek ücretsiz devam edebilirsin.',
+          messageEn: isCircuitBreaker
+            ? 'Daily AI capacity is full — you can continue creating cards manually.'
+            : 'Monthly Starter limit (2 AI generations) reached. Continue creating cards manually for free.',
+        },
+        { status: 429, headers: NO_STORE_HEADERS }
+      );
+    }
+  }
+
+  if (!getAiGenerationToken()) {
+    return NextResponse.json(
+      { ok: false, error: 'ai_provider_unconfigured' },
+      { status: 503, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -165,7 +195,6 @@ export async function POST(request: Request) {
   const rawCount = Number(body.count ?? 1);
   const count = Number.isFinite(rawCount) ? Math.max(1, Math.min(5, Math.floor(rawCount))) : 1;
   const shouldMatchMedia = body.matchMedia !== false;
-  const saveToDb = body.saveToDb === true || body.save === true;
   const targetLanguages = Array.isArray(body.targetLanguages)
     ? body.targetLanguages.filter((l): l is string => typeof l === 'string')
     : undefined;
@@ -244,7 +273,7 @@ export async function POST(request: Request) {
     let dbRowGuardPaused = false;
     let saveSkippedReason: string | undefined;
 
-    if (saveToDb) {
+    if (saveToDb && auth.mode === 'secret') {
       if (!hasDatabaseUrl()) {
         saveSkippedReason = 'no_database';
       } else {
@@ -402,6 +431,9 @@ export async function POST(request: Request) {
       }
     }
 
+    const updatedQuota =
+      auth.mode === 'session' ? await consumeAiGenerationCredit(auth.user.id) : undefined;
+
     return NextResponse.json(
       {
         ok: true,
@@ -416,6 +448,7 @@ export async function POST(request: Request) {
         ...(saveSkippedReason ? { saveSkippedReason } : {}),
         rejectedCount: generated.rejectedCount,
         ...(generated.sourceExtracted ? { sourceExtracted: generated.sourceExtracted } : {}),
+        ...(updatedQuota ? { quota: updatedQuota } : {}),
       },
       { headers: NO_STORE_HEADERS }
     );
