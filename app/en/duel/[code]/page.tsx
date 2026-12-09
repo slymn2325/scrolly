@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import DuelInviteLanding from '@/components/DuelInviteLanding';
-import { loadDuelInvite } from '@/lib/duelInvite';
+import { loadDuelInvite, resolveDuelInviteCopy } from '@/lib/duelInvite';
 import { isShortRoomCode } from '@/lib/duelStore';
 import { fitDocumentTitle } from '@/utils/factSeo';
-import { duelInvitePath, duelInviteTitle, PUBLIC_SITE_ORIGIN } from '@/utils/viralShare';
+import { duelInvitePath, PUBLIC_SITE_ORIGIN } from '@/utils/viralShare';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,8 +18,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: 'Scrolly duel', robots: { index: false, follow: true } };
   }
   const invite = await loadDuelInvite(code);
-  const title = fitDocumentTitle(duelInviteTitle(invite?.hostName || '', 'en'));
-  const description = 'Same questions, one winner. Join a Scrolly 1v1 duel.';
+  const copy = resolveDuelInviteCopy(invite, 'en');
+  const title = fitDocumentTitle(copy.title);
+  const description = copy.description;
   const url = `${PUBLIC_SITE_ORIGIN}${duelInvitePath(invite?.code || code, 'en')}`;
   return {
     title,
@@ -48,6 +49,7 @@ export default async function EnglishDuelInvitePage({ params }: PageProps) {
   return (
     <DuelInviteLanding
       code={invite.code}
+      status={invite.status}
       hostName={invite.hostName}
       questionCount={invite.questionCount}
       roomState={invite.roomState}
@@ -55,6 +57,8 @@ export default async function EnglishDuelInvitePage({ params }: PageProps) {
       maxPlayers={invite.maxPlayers}
       playerCount={invite.playerCount}
       roundSeconds={invite.roundSeconds}
+      category={invite.category}
+      roomStatus={invite.roomStatus}
       lang="en"
     />
   );

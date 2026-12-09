@@ -179,9 +179,16 @@ test('loadDuelInvite classifies invalid, expired, started, full, open 1v1, open 
   const expired = await loadDuelInvite('ABCDEF', async () => null);
   assert.deepEqual(expired, {
     code: 'ABCDEF',
+    status: 'not_found',
     hostName: '',
     questionCount: 0,
     roomState: 'expired',
+    mode: '1v1',
+    maxPlayers: 2,
+    playerCount: 0,
+    roundSeconds: 20,
+    category: 'all',
+    roomStatus: null,
   });
 
   // Started / countdown room returns started
@@ -233,6 +240,7 @@ test('loadDuelInvite classifies invalid, expired, started, full, open 1v1, open 
   }));
   assert.deepEqual(openArena, {
     code: 'ARENA9',
+    status: 'active',
     hostName: 'Ada',
     questionCount: 8,
     roomState: 'open',
@@ -240,6 +248,8 @@ test('loadDuelInvite classifies invalid, expired, started, full, open 1v1, open 
     maxPlayers: 25,
     playerCount: 1,
     roundSeconds: 15,
+    category: 'all',
+    roomStatus: 'lobby',
   });
 
   // Full Arena room returns full
@@ -264,9 +274,16 @@ test('loadDuelInvite classifies invalid, expired, started, full, open 1v1, open 
   });
   assert.deepEqual(transient, {
     code: 'K8M2P9',
+    status: 'unavailable',
     hostName: '',
     questionCount: 0,
     roomState: 'open',
+    mode: '1v1',
+    maxPlayers: 2,
+    playerCount: 0,
+    roundSeconds: 20,
+    category: 'all',
+    roomStatus: null,
   });
 });
 
@@ -364,7 +381,8 @@ test('generateMetadata emits route-specific Twitter cards on all four duel and d
   assert.deepEqual(enDuelMeta.robots, { index: false, follow: true });
   assert.equal((enDuelMeta.twitter as { card?: string })?.card, 'summary_large_image');
   assert.equal(enDuelMeta.twitter?.title, enDuelMeta.title);
-  assert.equal(enDuelMeta.twitter?.description, 'Same questions, one winner. Join a Scrolly 1v1 duel.');
+  assert.equal(enDuelMeta.twitter?.description, enDuelMeta.description);
+  assert.match(String(enDuelMeta.twitter?.description), /ABCDEF/);
   assert.deepEqual(enDuelMeta.twitter?.images, [
     'https://scrolly.live/en/duel/ABCDEF/opengraph-image',
   ]);
