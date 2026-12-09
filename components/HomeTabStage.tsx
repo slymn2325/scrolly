@@ -5,14 +5,17 @@ import dynamic from 'next/dynamic';
 import { Loader2 } from 'lucide-react';
 import Skeleton from '@/components/cikartma/Skeleton';
 import DeferredAdSense from '@/components/DeferredAdSense';
-import type { DuelChallengeConfig } from '@/components/DuelModal';
+import DesktopFeedSideRail from '@/components/DesktopFeedSideRail';
+import DiplomaProfileModal from '@/components/DiplomaProfileModal';
+import DuelModal, { type DuelChallengeConfig } from '@/components/DuelModal';
 import ExploreTopHeader from '@/components/ExploreTopHeader';
 import FactDetailPage from '@/components/FactDetailPage';
 import IosFloatingIslandDock, { type DockTabId } from '@/components/IosFloatingIslandDock';
+import LeaderboardModal from '@/components/LeaderboardModal';
 import type { ActiveQuizMode } from '@/components/MemoryQuizCard';
 import OfflineManager from '@/components/OfflineManager';
 import PwaInstallPrompt, { type BeforeInstallPromptEvent } from '@/components/PwaInstallPrompt';
-import type { QuizModeChoice } from '@/components/QuizHubModal';
+import QuizHubModal, { type QuizModeChoice } from '@/components/QuizHubModal';
 import TikTokFeed, {
   type FeedSlideItem,
   type TikTokFeedHandle,
@@ -72,27 +75,8 @@ const MemoryQuizCard = dynamic(() => import('@/components/MemoryQuizCard'), {
   ssr: false,
   loading: () => <StageLoadingSkeleton />,
 });
-const LeaderboardModal = dynamic(() => import('@/components/LeaderboardModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const QuizHubModal = dynamic(() => import('@/components/QuizHubModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const DuelModal = dynamic(() => import('@/components/DuelModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const DiplomaProfileModal = dynamic(() => import('@/components/DiplomaProfileModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
 const ShareResultModal = dynamic(() => import('@/components/ShareResultModal'), { ssr: false });
 const MiniOnboardingHint = dynamic(() => import('@/components/MiniOnboardingHint'), { ssr: false });
-const DesktopFeedSideRail = dynamic(() => import('@/components/DesktopFeedSideRail'), {
-  ssr: false,
-});
 
 export interface ActiveQuizSession {
   key: string;
@@ -170,7 +154,8 @@ export interface HomeTabStageProps {
     elapsedSec: number,
     usedQuestionIds: string[],
     usedSnapshots?: ChallengeQuestionSnapshot[],
-    alreadyAwardedStepXp?: number
+    alreadyAwardedStepXp?: number,
+    selectedOptionIndices?: (number | null)[]
   ) => void;
   onSkipQuiz: () => void;
   onClearIncomingLeagueCode: () => void;
@@ -253,6 +238,7 @@ export default function HomeTabStage({
   const {
     memory,
     isDark,
+    clientHydrated,
     soundEnabled,
     mergedSavedFactIds,
     savedVocabWords,
@@ -298,7 +284,7 @@ export default function HomeTabStage({
   const activeSlideId =
     activeFact?.id ?? (activeSlide?.type === 'vocabulary' ? activeSlide.card.id : null);
   const activeSlideLiked = activeSlideId
-    ? likedRevision >= 0 && isFactLiked(activeSlideId)
+    ? clientHydrated && likedRevision >= 0 && isFactLiked(activeSlideId)
     : false;
   const activeSlideLikesCount = activeFact
     ? typeof activeFact.likesCount === 'number'
@@ -531,8 +517,12 @@ export default function HomeTabStage({
 
               {showExploreFeed && (
                 <>
-                  <DesktopFeedSideRail
-                    mode="actions"
+                  <div
+                    data-testid="desktop-actions-column"
+                    className="hidden w-11 shrink-0 items-center justify-center self-center lg:flex"
+                  >
+                    <DesktopFeedSideRail
+                      mode="actions"
                     lang={lang}
                     uiLang={uiLang}
                     translatedContent={
@@ -629,6 +619,7 @@ export default function HomeTabStage({
                       feedRef.current?.scrollToNext();
                     }}
                   />
+                  </div>
                   <div
                     data-testid="desktop-insight-column"
                     className="hidden h-[calc(100vh-5.5rem)] max-h-[780px] min-h-0 w-[272px] shrink-0 items-stretch lg:flex xl:w-[340px]"

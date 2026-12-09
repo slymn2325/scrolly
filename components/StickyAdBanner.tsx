@@ -45,6 +45,17 @@ export default function StickyAdBanner({
   const isAdFilled = shouldAttemptLiveAd && adStatus === 'filled';
 
   useEffect(() => {
+    if (!isAdFilled || sheetOpen) {
+      delete document.documentElement.dataset.cikStickyAd;
+      return;
+    }
+    document.documentElement.dataset.cikStickyAd = 'open';
+    return () => {
+      delete document.documentElement.dataset.cikStickyAd;
+    };
+  }, [isAdFilled, sheetOpen]);
+
+  useEffect(() => {
     if (typeof window === 'undefined') return;
     setIsOnline(navigator.onLine);
     const onOnline = () => setIsOnline(true);

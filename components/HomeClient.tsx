@@ -5,6 +5,7 @@ import DesktopLeftNav from '@/components/DesktopLeftNav';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import HomeModalHost from '@/components/HomeModalHost';
 import HomeTabStage, { type ActiveDetailCard } from '@/components/HomeTabStage';
+import type { DockTabId } from '@/components/IosFloatingIslandDock';
 import { checkIsStandalone, type BeforeInstallPromptEvent } from '@/components/PwaInstallPrompt';
 import type { TikTokFeedHandle } from '@/components/TikTokFeed';
 import {
@@ -40,13 +41,15 @@ export interface HomeClientProps {
   initialLang?: 'tr' | 'en';
   initialUiLang?: EnabledLanguageCode;
   initialUiStrings?: UiStrings;
+  initialTab?: DockTabId;
 }
 
 function HomeShell({
   initialFacts,
   initialVocabulary,
   initialDailyTriple,
-}: Pick<HomeClientProps, 'initialFacts' | 'initialVocabulary' | 'initialDailyTriple'>) {
+  initialTab = 'explore',
+}: Pick<HomeClientProps, 'initialFacts' | 'initialVocabulary' | 'initialDailyTriple' | 'initialTab'>) {
   const { lang, uiLang, nativeLang, targetLang, cefrLevel, uiStrings, translateRetryTick } =
     useLocaleState();
   const { ensureFactsTranslated } = useLocaleActions();
@@ -119,6 +122,7 @@ function HomeShell({
   });
 
   const session = useHomeSession({
+    initialTab,
     allFactsRef: deck.allFactsRef,
     activeCategory: deck.activeCategory,
     activeCategoryRef: deck.activeCategoryRef,
@@ -421,6 +425,7 @@ export default function HomeClient({
   initialLang = 'tr',
   initialUiLang,
   initialUiStrings,
+  initialTab = 'explore',
 }: HomeClientProps) {
   return (
     <OverlayCoordinatorProvider>
@@ -434,6 +439,7 @@ export default function HomeClient({
             initialFacts={initialFacts}
             initialVocabulary={initialVocabulary}
             initialDailyTriple={initialDailyTriple}
+            initialTab={initialTab}
           />
         </UserProgressProvider>
       </LocaleProvider>

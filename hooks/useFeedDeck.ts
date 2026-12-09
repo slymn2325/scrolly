@@ -15,6 +15,7 @@ import {
   type DailyTripleBundle,
 } from '@/lib/dailyTriple';
 import { isShortRoomCode, normalizeRoomCode } from '@/lib/duelStore';
+import { resolveInitialHomeTab } from '@/lib/homeTab';
 import type { EnabledLanguageCode } from '@/lib/languages';
 import {
   fetchFactsFromApiWithCache,
@@ -39,12 +40,17 @@ import { parseIsoDate } from '@/utils/viralShare';
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 const FEED_SESSION_STORAGE_KEY = 'scrolly_feed_session_v1';
+const FEED_SESSION_SLIDE_INDEX_KEY = 'scrolly_feed_session_index_v1';
 
 export interface StoredFeedSession {
   category: CategoryFilter;
   deckIds: string[];
   slideIndex: number;
 }
+
+let lastPersistedSessionCategory: CategoryFilter | null = null;
+let lastPersistedSessionDeck: FactCard[] | null = null;
+let lastPersistedSessionDeckLength = -1;
 
 export function mergeFactsById(base: FactCard[], incoming: FactCard[]): FactCard[] {
   const seen = new Set<string>();
@@ -72,13 +78,19 @@ export function readFeedSession(): StoredFeedSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredFeedSession>;
     if (!Array.isArray(parsed.deckIds) || parsed.deckIds.length === 0) return null;
+    const rawSlideIndex = window.sessionStorage.getItem(FEED_SESSION_SLIDE_INDEX_KEY);
+    const parsedSlideIndex =
+      rawSlideIndex !== null ? Number.parseInt(rawSlideIndex, 10) : Number.NaN;
+    const slideIndex =
+      Number.isFinite(parsedSlideIndex) && parsedSlideIndex >= 0
+        ? Math.floor(parsedSlideIndex)
+        : typeof parsed.slideIndex === 'number' && parsed.slideIndex >= 0
+          ? Math.floor(parsed.slideIndex)
+          : 0;
     return {
       category: (parsed.category as CategoryFilter) ?? 'all',
       deckIds: parsed.deckIds.filter((id): id is string => typeof id === 'string'),
-      slideIndex:
-        typeof parsed.slideIndex === 'number' && parsed.slideIndex >= 0
-          ? Math.floor(parsed.slideIndex)
-          : 0,
+      slideIndex,
     };
   } catch {
     return null;
@@ -92,21 +104,38 @@ export function persistFeedSession(
 ): void {
   if (typeof window === 'undefined') return;
   try {
+    const safeSlideIndex = Math.max(0, Math.floor(slideIndex));
+    if (
+      category === lastPersistedSessionCategory &&
+      deck === lastPersistedSessionDeck &&
+      deck.length === lastPersistedSessionDeckLength
+    ) {
+      window.sessionStorage.setItem(FEED_SESSION_SLIDE_INDEX_KEY, String(safeSlideIndex));
+      return;
+    }
     const payload: StoredFeedSession = {
       category,
       deckIds: deck.map((item) => item.id),
-      slideIndex: Math.max(0, Math.floor(slideIndex)),
+      slideIndex: safeSlideIndex,
     };
     window.sessionStorage.setItem(FEED_SESSION_STORAGE_KEY, JSON.stringify(payload));
+    window.sessionStorage.setItem(FEED_SESSION_SLIDE_INDEX_KEY, String(safeSlideIndex));
+    lastPersistedSessionCategory = category;
+    lastPersistedSessionDeck = deck;
+    lastPersistedSessionDeckLength = deck.length;
   } catch {
     // Ignore storage failures in private mode
   }
 }
 
 export function clearFeedSession(): void {
+  lastPersistedSessionCategory = null;
+  lastPersistedSessionDeck = null;
+  lastPersistedSessionDeckLength = -1;
   if (typeof window === 'undefined') return;
   try {
     window.sessionStorage.removeItem(FEED_SESSION_STORAGE_KEY);
+    window.sessionStorage.removeItem(FEED_SESSION_SLIDE_INDEX_KEY);
   } catch {
     // Ignore storage failures
   }
@@ -375,19 +404,13 @@ export function useFeedDeck({
       const roomParam = searchParams.get('room');
       const leagueParam = searchParams.get('league')?.trim().toUpperCase() ?? null;
       openQuizParam = searchParams.get('openQuiz');
-      const rawMode = searchParams.get('mode')?.toLowerCase() ?? null;
       const rawTab = searchParams.get('tab')?.toLowerCase() ?? null;
-      if (rawTab === 'quiz' || rawMode === 'daily') resolvedTab = 'quiz';
-      else if (rawTab === 'leaderboard') resolvedTab = 'leaderboard';
-      else if (rawTab === 'duel') resolvedTab = 'duel';
-      else if (rawTab === 'profile' || rawTab === 'diploma') resolvedTab = 'diploma';
-      else if (rawTab === 'language' || rawTab === 'dil') {
-        resolvedTab = 'explore';
-        if (!requestedCategory) requestedCategory = 'vocabulary';
+      resolvedTab = resolveInitialHomeTab(searchParams).explicitTab;
+      if ((rawTab === 'language' || rawTab === 'dil') && !requestedCategory) {
+        requestedCategory = 'vocabulary';
       }
 
       if (leagueParam && /^[A-Z0-9]{6,8}$/.test(leagueParam)) {
-        resolvedTab = 'leaderboard';
         leagueCodeCandidate = leagueParam;
       }
 
@@ -395,9 +418,6 @@ export function useFeedDeck({
         roomCodeCandidate = normalizeRoomCode(roomParam);
       } else if (duelParam && isShortRoomCode(duelParam)) {
         roomCodeCandidate = normalizeRoomCode(duelParam);
-      }
-      if (roomCodeCandidate) {
-        resolvedTab = 'duel';
       }
 
       requestedFactSlugRef.current =

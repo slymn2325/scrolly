@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BookmarkPlus, Check, Sparkles, Volume2, X } from 'lucide-react';
+import AccessibleLoopVideo from '@/components/AccessibleLoopVideo';
 import { useCardOverlayDismiss } from '@/contexts/OverlayCoordinatorProvider';
 import {
   getLanguageMeta,
@@ -668,14 +669,13 @@ export function ClilWordDrawer({
             {(mp4Src || imageSrc) ? (
               <div className="relative mb-3 h-36 w-full overflow-hidden rounded-cik-md bg-black">
                 {mp4Src ? (
-                  <video
+                  <AccessibleLoopVideo
                     src={mp4Src}
                     poster={posterSrc || undefined}
-                    autoPlay
-                    muted
-                    loop
-                    playsInline
+                    active={isOpen}
+                    lang={nativeCode}
                     onError={() => setVideoFailed(true)}
+                    buttonClassName="absolute right-2.5 top-2.5 z-20"
                     className="h-full w-full object-cover"
                   />
                 ) : imageSrc ? (

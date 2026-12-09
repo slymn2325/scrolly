@@ -4,6 +4,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
 import { Check, Copy, Download, Film, Loader2, MessageCircle, Share2, X } from 'lucide-react';
+import AccessibleLoopVideo from '@/components/AccessibleLoopVideo';
 import BrandLogo from '@/components/BrandLogo';
 import IconButton from '@/components/cikartma/IconButton';
 import Skeleton from '@/components/cikartma/Skeleton';
@@ -71,17 +72,24 @@ function stillFromMedia(url?: string | null, posterUrl?: string | null, mediaTyp
   return null;
 }
 
-function StoryPreviewMedia({ src, onReady }: { src: string; onReady: (ok: boolean) => void }) {
+function StoryPreviewMedia({
+  src,
+  lang,
+  onReady,
+}: {
+  src: string;
+  lang?: string;
+  onReady: (ok: boolean) => void;
+}) {
   const isVideo = /\.mp4(?:$|[?#])/i.test(src);
   if (isVideo) {
     return (
-      <video
+      <AccessibleLoopVideo
         src={src}
-        muted
-        playsInline
-        autoPlay
         preload="auto"
-        data-testid="story-preview-img"
+        lang={lang}
+        testId="story-preview-img"
+        buttonClassName="absolute right-2 top-2 z-20"
         onLoadedData={() => onReady(true)}
         onError={() => onReady(false)}
         className="absolute inset-0 h-full w-full object-cover"
@@ -476,7 +484,7 @@ export default function StoryShareModal({
   const canonicalCopyUrl = fact
     ? fact.sketchType === 'vocabulary'
       ? `${typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live'}${baseLang === 'en' ? '/en' : ''}/?category=vocabulary&vocab=${encodeURIComponent(fact.id)}`
-      : canonicalFactShareUrl(getFactPrimarySlug(fact), baseLang)
+      : canonicalFactShareUrl(fact, baseLang)
     : '';
 
   const handleCopyLink = async () => {
@@ -619,7 +627,7 @@ export default function StoryShareModal({
             </div>
 
             <div className="relative mx-auto mt-4 aspect-[9/16] w-40 overflow-hidden rounded-cik-lg bg-cik-pink">
-              {previewSrc ? <StoryPreviewMedia src={previewSrc} onReady={markPreview} /> : null}
+              {previewSrc ? <StoryPreviewMedia src={previewSrc} lang={activeUiLang} onReady={markPreview} /> : null}
               {!previewHasImage && <Skeleton className="absolute inset-0 h-full w-full rounded-cik-lg" />}
               {generating && (
                 <div

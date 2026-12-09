@@ -34,6 +34,7 @@ import {
 } from '@/utils/userMemory';
 
 export interface UseHomeSessionOptions {
+  initialTab?: DockTabId;
   allFactsRef: React.MutableRefObject<FactCard[]>;
   activeCategory: CategoryFilter;
   activeCategoryRef: React.MutableRefObject<CategoryFilter>;
@@ -53,6 +54,7 @@ export interface UseHomeSessionOptions {
 }
 
 export function useHomeSession({
+  initialTab = 'explore',
   allFactsRef,
   activeCategory,
   activeCategoryRef,
@@ -86,14 +88,14 @@ export function useHomeSession({
   } = useUserProgressActions();
   const { dismissAllCardOverlays } = useOverlayActions();
 
-  const [activeTab, setActiveTab] = useState<DockTabId>('explore');
+  const [activeTab, setActiveTab] = useState<DockTabId>(initialTab);
   const [visitedTabs, setVisitedTabs] = useState<Record<DockTabId, boolean>>({
     explore: true,
-    language: false,
-    quiz: false,
-    duel: false,
-    leaderboard: false,
-    diploma: false,
+    language: initialTab === 'language',
+    quiz: initialTab === 'quiz',
+    duel: initialTab === 'duel',
+    leaderboard: initialTab === 'leaderboard',
+    diploma: initialTab === 'diploma',
   });
   const [activeQuiz, setActiveQuiz] = useState<ActiveQuizSession | null>(null);
   const [quizLoading, setQuizLoading] = useState(false);
@@ -110,36 +112,6 @@ export function useHomeSession({
   useEffect(() => {
     setVisitedTabs((prev) => (prev[activeTab] ? prev : { ...prev, [activeTab]: true }));
   }, [activeTab]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    let cancelled = false;
-    const warmChunks = () => {
-      if (cancelled) return;
-      void Promise.allSettled([
-        import('@/components/QuizHubModal'),
-        import('@/components/LeaderboardModal'),
-        import('@/components/DuelModal'),
-        import('@/components/DiplomaProfileModal'),
-      ]);
-    };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === 'function') {
-      const idleId = w.requestIdleCallback(warmChunks, { timeout: 1400 });
-      return () => {
-        cancelled = true;
-        w.cancelIdleCallback?.(idleId);
-      };
-    }
-    const tid = window.setTimeout(warmChunks, 700);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(tid);
-    };
-  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -403,7 +375,8 @@ export function useHomeSession({
       elapsedSec: number,
       usedQuestionIds: string[],
       usedSnapshots?: ChallengeQuestionSnapshot[],
-      alreadyAwardedStepXp = 0
+      alreadyAwardedStepXp = 0,
+      selectedOptionIndices?: (number | null)[]
     ) => {
       vibrateSuccess();
       const finishedSession = activeQuiz;
@@ -470,7 +443,8 @@ export function useHomeSession({
         void import('@/utils/duelLobby').then(({ completeScrollaRoom }) => {
           void completeScrollaRoom(duelRoomId, duelPlayerId, totalBonusXp, {
             elapsedSec,
-            answers: results,
+            selectedOptionIndices,
+            lang,
           });
         });
       }
