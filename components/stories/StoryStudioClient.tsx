@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import {
   AlignCenter,
   AlignLeft,
@@ -993,6 +994,7 @@ export default function StoryStudioClient({
         </div>
       </header>
 
+      <MainLandmark>
       <div className="mx-auto w-full min-w-0 max-w-[1440px] px-3 pt-4 sm:px-5">
         {errorMsg ? (
           <div
@@ -2467,6 +2469,7 @@ export default function StoryStudioClient({
           </div>
         </aside>
       </div>
+      </MainLandmark>
     </div>
   );
 }

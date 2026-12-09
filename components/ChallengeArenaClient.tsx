@@ -12,7 +12,7 @@ import {
   Swords,
   Trophy,
 } from 'lucide-react';
-import { Button, Toast } from '@/components/cikartma';
+import { Button, MainLandmark, Toast } from '@/components/cikartma';
 import MemoryQuizCard from '@/components/MemoryQuizCard';
 import type { ChallengeQuestionSnapshot, ChallengeRecord } from '@/types/challenge';
 import { syncProfileToApi, trackEvent } from '@/lib/telemetry';
@@ -228,7 +228,7 @@ export default function ChallengeArenaClient({
   if (stage === 'playing') {
     if (questions.length === 0) {
       return (
-        <main
+        <MainLandmark
           data-testid="challenge-empty-stage"
           className="h-[100dvh] w-full overflow-y-auto bg-cik-bg px-4 py-8 text-cik-text"
         >
@@ -249,12 +249,12 @@ export default function ChallengeArenaClient({
               <span>{isEn ? 'Explore Scrolly' : "Scrolly'yi Keşfet"}</span>
             </Link>
           </div>
-        </main>
+        </MainLandmark>
       );
     }
 
     return (
-      <main
+      <MainLandmark
         data-testid="challenge-playing-stage"
         className="flex h-[100dvh] w-full flex-col overflow-hidden bg-cik-bg px-3 py-4 text-cik-text"
       >
@@ -289,7 +289,7 @@ export default function ChallengeArenaClient({
             />
           </div>
         </div>
-      </main>
+      </MainLandmark>
     );
   }
 
@@ -314,7 +314,7 @@ export default function ChallengeArenaClient({
           : `${challenge.creatorNickname} önde kaldı`;
 
     return (
-      <main
+      <MainLandmark
         data-testid="challenge-result-stage"
         className="h-[100dvh] w-full overflow-y-auto bg-cik-bg px-4 py-8 text-cik-text"
       >
@@ -426,12 +426,12 @@ export default function ChallengeArenaClient({
           </div>
         </div>
         <Toast message={rematchCopied ? (isEn ? 'Link copied!' : 'Link kopyalandı!') : null} />
-      </main>
+      </MainLandmark>
     );
   }
 
   return (
-    <main
+    <MainLandmark
       data-testid="challenge-intro-stage"
       className="h-[100dvh] w-full overflow-y-auto bg-cik-bg px-4 py-8 text-cik-text"
     >
@@ -505,6 +505,6 @@ export default function ChallengeArenaClient({
           </form>
         </section>
       </div>
-    </main>
+    </MainLandmark>
   );
 }

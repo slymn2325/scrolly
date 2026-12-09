@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import {
   ArrowLeft,
   ArrowRight,
@@ -256,7 +257,7 @@ export default function StudioLandingView({
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-16 px-4 py-10 sm:px-6 lg:py-14">
+      <MainLandmark className="mx-auto max-w-7xl space-y-16 px-4 py-10 sm:px-6 lg:py-14">
         {/* 1. Hero Section + Live Interactive Player */}
         <section className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.1fr)_420px]">
           <div className="space-y-6">
@@ -607,7 +608,7 @@ export default function StudioLandingView({
             </div>
           </div>
         </section>
-      </main>
+      </MainLandmark>
 
       {/* Pro Waitlist Modal */}
       {waitlistOpen ? (

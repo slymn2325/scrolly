@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ChevronRight, Compass, Home, Sparkles } from 'lucide-react';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import { getCategoryMeta } from '@/i18n/translations';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
@@ -196,7 +197,7 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[54rem] space-y-6 px-4 pt-6">
+        <MainLandmark className="mx-auto max-w-[54rem] space-y-6 px-4 pt-6">
           <nav
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text-2"
@@ -391,7 +392,7 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
               </div>
             </section>
           ) : null}
-        </main>
+        </MainLandmark>
 
         <SiteTrustFooter lang="tr" />
       </div>

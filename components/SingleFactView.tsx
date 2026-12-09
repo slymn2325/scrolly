@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import confetti from 'canvas-confetti';
 import { motion } from 'framer-motion';
 import {
@@ -654,7 +655,7 @@ export default function SingleFactView({
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-[42.5rem] px-4 pt-6">
+      <MainLandmark className="mx-auto max-w-[42.5rem] px-4 pt-6">
         {/* Semantic Breadcrumb Navigation */}
         <nav
           aria-label="Breadcrumb"
@@ -1625,7 +1626,7 @@ export default function SingleFactView({
             </div>
           </section>
         )}
-      </main>
+      </MainLandmark>
 
       <SiteTrustFooter lang={baseUiLang} />
 

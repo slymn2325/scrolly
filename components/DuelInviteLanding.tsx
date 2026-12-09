@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import { normalizeRoomMode, type ScrollaRoomMode } from '@/lib/duelStore';
 import { duelInviteTitle, duelJoinHref } from '@/utils/viralShare';
 
@@ -54,7 +55,7 @@ export default function DuelInviteLanding({
     : '';
 
   return (
-    <main className="flex h-full min-h-0 flex-col overflow-y-auto bg-cik-bg text-cik-text">
+    <MainLandmark className="flex h-full min-h-0 flex-col overflow-y-auto bg-cik-bg text-cik-text">
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 py-16">
         <p className="text-xs font-black uppercase tracking-[0.16em] text-cik-cta">
           {isArena
@@ -95,6 +96,6 @@ export default function DuelInviteLanding({
               : 'Düelloya katıl'}
         </Link>
       </div>
-    </main>
+    </MainLandmark>
   );
 }
