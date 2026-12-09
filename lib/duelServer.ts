@@ -4,7 +4,7 @@
  * Keep browser-safe types and pure helpers in `@/lib/duelStore`.
  */
 import type { CategoryFilter } from '@/i18n/translations';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getPool, hasDatabaseUrl } from '@/lib/db';
 import {
   generateRoomCode,
   isShortRoomCode,
@@ -158,7 +158,6 @@ export async function createScrollaRoomServer(params: {
     return { room, serverNow: nowIso };
   }
 
-  await ensureSchema();
   const pool = getPool();
 
   await pool.query(`DELETE FROM duel_rooms WHERE updated_at < NOW() - INTERVAL '6 hours'`);
@@ -231,7 +230,6 @@ export async function getScrollaRoomServer(
     };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const res = await pool.query<DbDuelRoomRow & { db_now: Date }>(
     `SELECT *, NOW() AS db_now FROM duel_rooms WHERE code = $1`,
@@ -287,7 +285,6 @@ export async function mutateScrollaRoomServer(
     return { ok: true, status: 200, room: updated, serverNow: nowIso };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const client = await pool.connect();
   try {

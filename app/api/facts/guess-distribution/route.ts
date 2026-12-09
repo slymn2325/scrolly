@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import {
-  ensureSchema,
   getFactBySlugServer,
   getFactGuessHistogramServer,
   getPool,
@@ -224,7 +223,6 @@ function parseJsonbHistogram(raw: unknown): Map<number, number> {
 async function readFactsHistogramColumn(slug: string): Promise<Map<number, number>> {
   if (!hasDatabaseUrl()) return new Map();
   try {
-    await ensureSchema();
     const pool = getPool();
     const res = await pool.query<{ guess_histogram: unknown }>(
       `SELECT guess_histogram FROM facts WHERE slug = $1 OR sketch_type = $1 LIMIT 1`,
@@ -248,7 +246,6 @@ async function syncFactsHistogramColumn(
     }
   }
   try {
-    await ensureSchema();
     const pool = getPool();
     await pool.query(
       `UPDATE facts

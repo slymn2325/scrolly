@@ -10,7 +10,12 @@
     "seo:audit": "node scripts/seoAudit.mjs",
     "test:contrast": "node --experimental-strip-types --test tests/contrast.test.ts",
     "generate-facts": "node scripts/generate-facts.mjs",
-    "seed:vocab": "node scripts/seed-polyglot-vocab.mjs"
+    "seed:vocab": "node scripts/seed-polyglot-vocab.mjs",
+    "db:migrate": "node scripts/db-migrate.mjs",
+    "db:migrate:status": "node scripts/db-migrate.mjs --status",
+    "db:seed": "node scripts/db-seed.mjs",
+    "db:verify": "node scripts/db-verify-schema.mjs",
+    "db:check-ddl": "node scripts/check-no-inline-ddl.mjs"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.3",

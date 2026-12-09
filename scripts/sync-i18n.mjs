@@ -321,14 +321,6 @@ async function main() {
   });
 
   try {
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS public.ui_translations (
-        lang TEXT PRIMARY KEY,
-        strings JSONB NOT NULL,
-        updated_at TIMESTAMPTZ DEFAULT NOW()
-      );
-    `);
-
     for (const [langCode, strings] of loadedByLang.entries()) {
       await pool.query(
         `INSERT INTO public.ui_translations (lang, strings, updated_at)

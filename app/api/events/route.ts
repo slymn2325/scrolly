@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { getSessionUserFromRequest, syncAuthenticatedUserFromEvents } from '@/lib/auth';
-import { ensureSchema, getPool, hasDatabaseUrl, loadSeedFactsFromDisk } from '@/lib/db';
+import { getPool, hasDatabaseUrl, loadSeedFactsFromDisk } from '@/lib/db';
 import { getProfileByDeviceId, isValidDeviceId } from '@/lib/dbActions';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import { checkRateLimit, consumeXpBudget, extractClientIp } from '@/lib/rateLimit';
@@ -326,7 +326,6 @@ export async function POST(request: Request) {
   }
 
   try {
-    await ensureSchema();
     const pool = getPool();
 
     const unknownSlugs = Array.from(

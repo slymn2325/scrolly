@@ -1,5 +1,5 @@
 import type { CategoryFilter } from '@/i18n/translations';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getPool, hasDatabaseUrl } from '@/lib/db';
 import { getMemoryDuelMap } from '@/lib/duelServer';
 import {
   generateRoomCode,
@@ -358,7 +358,6 @@ function getDailyLookupDates(clientDate?: string): string[] {
 export async function getFactGifUrlDb(slugOrId: string): Promise<string | null> {
   if (!hasDatabaseUrl() || !slugOrId) return null;
   try {
-    await ensureSchema();
     const pool = getPool();
     const res = await pool.query<{ gif_url: string | null }>(
       `SELECT gif_url
@@ -393,7 +392,6 @@ export async function updateFactGifUrlDb(
   if (!cleanUrl.startsWith('https://')) return;
   const cleanQuery = gifQuery ? gifQuery.trim().slice(0, 120) : '';
   try {
-    await ensureSchema();
     const pool = getPool();
     await pool.query(
       `UPDATE facts
@@ -428,7 +426,6 @@ export async function updateFactGifQueryOnlyDb(
   const cleanQuery = gifQuery.trim().slice(0, 120);
   if (!cleanQuery) return;
   try {
-    await ensureSchema();
     const pool = getPool();
     await pool.query(
       `UPDATE facts
@@ -451,7 +448,6 @@ export async function getVocabularyGifUrlDb(
   const secondary = String(fallbackWord || idOrWord || '').trim().slice(0, 160);
   if (!primary && !secondary) return null;
   try {
-    await ensureSchema();
     const pool = getPool();
     const res = await pool.query<{ gif_url: string | null }>(
       `SELECT gif_url
@@ -493,7 +489,6 @@ export async function updateVocabularyGifUrlDb(
   const secondary = String(fallbackWord || idOrWord || '').trim().slice(0, 160);
   const cleanQuery = gifQuery ? gifQuery.trim().slice(0, 120) : '';
   try {
-    await ensureSchema();
     const pool = getPool();
     await pool.query(
       `UPDATE vocabulary_cards
@@ -536,7 +531,6 @@ export async function updateVocabularyGifQueryOnlyDb(
   const primary = String(idOrWord || '').trim().slice(0, 160);
   const secondary = String(fallbackWord || idOrWord || '').trim().slice(0, 160);
   try {
-    await ensureSchema();
     const pool = getPool();
     await pool.query(
       `UPDATE vocabulary_cards
@@ -568,7 +562,6 @@ export async function getProfileByDeviceId(
     };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const res = await pool.query<{
     device_id: string;
@@ -692,7 +685,6 @@ export async function upsertProfileState(
       return { persisted: false, profile: resetProfile };
     }
 
-    await ensureSchema();
     const pool = getPool();
     const res = await pool.query(
       `INSERT INTO profiles (
@@ -867,7 +859,6 @@ export async function upsertProfileState(
     return { persisted: false, profile: nextProfile };
   }
 
-  await ensureSchema();
   const pool = getPool();
   await pool.query(
     `INSERT INTO profiles (
@@ -1110,7 +1101,6 @@ export async function getLeaderboardRows(
     return { source: 'local', rows: deduplicateLeaderboardRows(rows) };
   }
 
-  await ensureSchema();
   const pool = getPool();
 
   if (tab === 'daily') {
@@ -1419,7 +1409,6 @@ export async function recordQuizSubmission(input: {
     return { persisted: false, xpAwarded: xpAward, safeScore };
   }
 
-  await ensureSchema();
   const pool = getPool();
 
   if (input.mode === 'daily') {
@@ -1632,7 +1621,6 @@ export async function createDuelRoomDb(params: {
     return { room, serverNow: nowIso };
   }
 
-  await ensureSchema();
   const pool = getPool();
 
   // Opportunistic prune of expired rooms (> 6 hours old)
@@ -1698,7 +1686,6 @@ export async function getDuelRoomDb(
     };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const res = await pool.query(
     `SELECT *, NOW() AS db_now FROM duel_rooms WHERE code = $1`,
@@ -1751,7 +1738,6 @@ export async function mutateDuelRoomDb(
     return { ok: true, status: 200, room: updated, serverNow: nowIso };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const client = await pool.connect();
   try {

@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import {
-  ensureSchema,
   getAllFactsServer,
   getPool,
   hasDatabaseUrl,
@@ -256,7 +255,6 @@ export async function GET(request: Request) {
       );
     }
 
-    await ensureSchema();
     const pool = getPool();
     const statsRes = await pool.query<{ total: number; avg_acc: string | null }>(
       `SELECT COUNT(*)::INT AS total, ROUND(AVG(accuracy_pct))::TEXT AS avg_acc
@@ -477,7 +475,6 @@ export async function POST(request: Request) {
       return response;
     }
 
-    await ensureSchema();
     const pool = getPool();
     const encodedFactId = encodeSummaryFactId(puzzleNumber, emojis, stepRecords);
 

@@ -9,7 +9,7 @@ import {
   type GeneratedLanguagePayload,
   type UnifiedCardType,
 } from '@/lib/aiCardGenerator';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getPool, hasDatabaseUrl } from '@/lib/db';
 import { checkPostgresRowLimitGuard } from '@/lib/herokuCardScheduler';
 import { getDefaultTargetLang, normalizeEnabledLanguage } from '@/lib/languages';
 import {
@@ -57,7 +57,6 @@ async function loadDbDedupContext(
   }
 
   try {
-    await ensureSchema();
     const pool = getPool();
     if (cardType === 'language') {
       const vocabRes = await pool.query<{ word: string }>(
@@ -253,7 +252,6 @@ export async function POST(request: Request) {
           dbRowGuardPaused = true;
           saveSkippedReason = 'db_row_guard_paused';
         } else {
-          await ensureSchema();
           const pool = getPool();
 
           for (const fact of enrichedFacts) {

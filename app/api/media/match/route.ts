@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { resolveStudioOrSecretAuth } from '@/lib/aiCardGenerator';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getPool, hasDatabaseUrl } from '@/lib/db';
 import {
   matchMedia3Layer,
   type MediaMatchInput,
@@ -251,7 +251,6 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
     );
   }
 
-  await ensureSchema();
   const pool = getPool();
 
   if (targetType === 'story') {

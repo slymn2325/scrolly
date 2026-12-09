@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import {
-  ensureSchema,
   getDueSrsItemsServer,
   getPool,
   hasDatabaseUrl,
@@ -224,7 +223,6 @@ export async function POST(request: Request) {
 
     // Align Postgres schedule with the 1 -> 3 -> 7 -> 21 day SM-2 ladder
     try {
-      await ensureSchema();
       const pool = getPool();
       await pool.query(
         `UPDATE user_srs_queue

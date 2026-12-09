@@ -7,7 +7,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import type { Language } from '@/i18n/translations';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getPool, hasDatabaseUrl } from '@/lib/db';
 import {
   getMemoryProfileMap,
   getProfileByDeviceId,
@@ -643,7 +643,6 @@ async function isDeviceLinkedToAnotherUser(
     return false;
   }
 
-  await ensureSchema();
   const pool = getPool();
   const [profileRes, userRes] = await Promise.all([
     pool.query<{ owner: string | null }>(
@@ -702,7 +701,6 @@ async function claimUnownedGuestDevice(
     return true;
   }
 
-  await ensureSchema();
   const pool = getPool();
   const updRes = await pool.query<{ device_id: string }>(
     `UPDATE profiles
@@ -782,7 +780,6 @@ async function saveMergedUserToDb(
     return user;
   }
 
-  await ensureSchema();
   const pool = getPool();
   const res = await pool.query<DbUserRow>(
     `UPDATE users
@@ -935,7 +932,6 @@ async function resolveOrCreateUserByEmail(
     return { user: created, isExistingAccount: false };
   }
 
-  await ensureSchema();
   const pool = getPool();
 
   const existing = await pool.query<DbUserRow>(
@@ -989,7 +985,6 @@ export async function getUserById(userId: string): Promise<AuthUserDto | null> {
     return getMemoryUsersById().get(userId) ?? null;
   }
 
-  await ensureSchema();
   const pool = getPool();
   const res = await pool.query<DbUserRow>(
     `SELECT ${USER_SELECT_COLUMNS} FROM users WHERE id = $1 LIMIT 1`,
@@ -1198,7 +1193,6 @@ export async function requestOtpChallenge(params: {
     };
   }
 
-  await ensureSchema();
   const pool = getPool();
 
   const [emailStatsRes, ipStatsRes] = await Promise.all([
@@ -1493,7 +1487,6 @@ export async function verifyOtpAndCreateSession(params: {
     active.consumedAtMs = nowMs;
     active.codeHash = '';
   } else {
-    await ensureSchema();
     const pool = getPool();
     const client = await pool.connect();
 
@@ -1929,7 +1922,6 @@ export async function getSessionUserFromToken(
     return getMemoryUsersById().get(session.userId) ?? null;
   }
 
-  await ensureSchema();
   const pool = getPool();
   const res = await pool.query<DbUserRow & { session_id: string; token_hash: string }>(
     `SELECT ${USER_SELECT_COLUMNS_U}, s.id AS session_id, s.token_hash
@@ -1966,7 +1958,6 @@ export async function revokeSessionFromRequest(request: Request): Promise<void> 
     return;
   }
 
-  await ensureSchema();
   const pool = getPool();
   await pool.query(`DELETE FROM user_sessions WHERE token_hash = $1`, [tokenHash]);
 }
@@ -2088,7 +2079,6 @@ export async function syncAuthenticatedUserFromEvents(params: {
     return;
   }
 
-  await ensureSchema();
   const pool = getPool();
   await pool.query(
     `UPDATE users

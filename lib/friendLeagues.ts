@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { Language } from '@/i18n/translations';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getPool, hasDatabaseUrl } from '@/lib/db';
 import {
   getMemoryProfileMap,
   getProfileByDeviceId,
@@ -223,7 +223,6 @@ export async function createFriendLeague(input: {
     return league;
   }
 
-  await ensureSchema();
   const pool = getPool();
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -324,7 +323,6 @@ export async function joinFriendLeague(input: {
     };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const leagueRes = await pool.query<{
     code: string;
@@ -417,7 +415,6 @@ export async function leaveFriendLeague(input: {
     return { ok: true, code, left, deletedEmptyLeague };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const deviceList = Array.from(deviceSet);
 
@@ -501,7 +498,6 @@ export async function deleteFriendLeagueByCreator(input: {
     return { ok: true, code, deleted: true };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const leagueRes = await pool.query<{
     code: string;
@@ -596,7 +592,6 @@ export async function getFriendLeagueBoard(input: {
       };
     });
   } else {
-    await ensureSchema();
     const pool = getPool();
     const leagueRes = await pool.query<{
       code: string;
@@ -771,7 +766,6 @@ export async function listUserFriendLeagues(input: {
     return result.sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
   }
 
-  await ensureSchema();
   const pool = getPool();
   const deviceArray = Array.from(deviceSet);
   const res = await pool.query<{

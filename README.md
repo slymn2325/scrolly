@@ -126,7 +126,7 @@ npm run seo:audit         # Canlı veya --base-url üzerinde 100 adımlı SEO + 
 npm run generate-facts    # Günlük kart ve medya üretim hattı (Scheduler)
 ```
 
-> **Veritabanı Migration:** `stories` tablosu hem uygulama açılışında `ensureSchema()` ile otomatik oluşturulur hem de manuel çalıştırma için [`migrations/001_create_stories.sql`](./migrations/001_create_stories.sql) dosyasında yer alır.
+> **Veritabanı Migration:** Tüm şema tanımları [`migrations/`](./migrations/001_baseline_schema.sql) altında sürüm kontrollü SQL dosyaları olarak tutulur ve Heroku `release` aşamasında `npm run db:migrate` ile otomatik uygulanır. Yerel kurulumda `DATABASE_URL` tanımladıktan sonra `npm run db:migrate`, `npm run db:migrate:status` ve `npm run db:seed` komutlarını kullanabilirsiniz.
 
 ---
 

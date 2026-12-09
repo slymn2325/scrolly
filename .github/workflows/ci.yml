@@ -30,6 +30,13 @@ jobs:
           node --check scripts/generateFacts.mjs
           node --check scripts/scientificFactReservoir.mjs
           node --check scripts/seedVocabularyFacts.mjs
+          node --check scripts/db-migrate.mjs
+          node --check scripts/db-seed.mjs
+          node --check scripts/db-verify-schema.mjs
+          node --check scripts/check-no-inline-ddl.mjs
+          node --check scripts/sync-i18n.mjs
+          node --check scripts/seed-polyglot-vocab.mjs
+          npm run db:check-ddl
           node scripts/generateFacts.mjs --dry-run
           node --input-type=module -e "import fs from 'node:fs'; for (const f of ['space.json','nature.json','human_body.json','history.json','science.json','records.json','statistics.json','facts.json']) { const d = JSON.parse(fs.readFileSync('public/data/facts/' + f, 'utf8')); if (!Array.isArray(d) || d.length === 0) throw new Error(f); } for (const g of ['data/factsGenerated.json','data/vocabularyGenerated.json']) { const d = JSON.parse(fs.readFileSync(g, 'utf8')); if (!Array.isArray(d)) throw new Error(g); }"
 
@@ -44,3 +51,56 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+  migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: scrolly
+          POSTGRES_PASSWORD: scrolly_ci_password
+          POSTGRES_DB: scrolly_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgres://scrolly:scrolly_ci_password@127.0.0.1:5432/scrolly_ci?sslmode=disable
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check for inline DDL outside migrations/
+        run: npm run db:check-ddl
+
+      - name: Run migrations on empty database
+        run: npm run db:migrate
+
+      - name: Verify migration idempotency (second run is a no-op)
+        run: npm run db:migrate
+
+      - name: Check migration status
+        run: npm run db:migrate:status
+
+      - name: Verify canonical schema objects (22 tables, 29 indexes, 1 view)
+        run: npm run db:verify
+
+      - name: Run idempotent database seed twice
+        run: |
+          npm run db:seed
+          npm run db:seed

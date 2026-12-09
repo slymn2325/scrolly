@@ -1,7 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { Language } from '@/i18n/translations';
 import {
-  ensureSchema,
   fetchVocabularyWithSourceServer,
   getAllFactsServer,
   getPool,
@@ -321,7 +320,6 @@ export async function createChallenge(input: {
     return { ok: true, challenge };
   }
 
-  await ensureSchema();
   const pool = getPool();
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -393,7 +391,6 @@ export async function getChallengeByCode(rawCode: string): Promise<ChallengeReco
     return getMemoryChallengesMap().get(code) ?? null;
   }
 
-  await ensureSchema();
   const pool = getPool();
   const res = await pool.query<{
     code: string;

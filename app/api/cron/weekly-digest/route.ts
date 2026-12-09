@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { getCategoryMeta } from '@/i18n/translations';
 import {
-  ensureSchema,
   getAllFactsServer,
   getPool,
   getVocabularyCardsFilteredServer,
@@ -141,7 +140,6 @@ async function selectTop5MostMissedFacts(): Promise<DigestFactItem[]> {
   }
 
   try {
-    await ensureSchema();
     const pool = getPool();
     const allFacts = await getAllFactsServer();
     const bySlug = new Map<string, FactCard>();
@@ -473,7 +471,6 @@ async function handleWeeklyDigest(request: Request) {
   }
 
   try {
-    await ensureSchema();
     const pool = getPool();
     const forceClause = force
       ? ''

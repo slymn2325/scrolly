@@ -99,47 +99,6 @@ function createPool(databaseUrl) {
   });
 }
 
-async function ensureVocabTable(pool) {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS vocabulary_cards (
-      id TEXT PRIMARY KEY,
-      word TEXT NOT NULL,
-      phonetic TEXT DEFAULT '',
-      part_of_speech TEXT DEFAULT '',
-      cefr_level TEXT DEFAULT 'B2',
-      synonyms JSONB DEFAULT '[]'::jsonb,
-      meaning_tr TEXT NOT NULL,
-      definition_en TEXT NOT NULL,
-      example_en TEXT NOT NULL,
-      example_tr TEXT NOT NULL,
-      quiz_options JSONB NOT NULL,
-      correct_index INT NOT NULL DEFAULT 0,
-      gif_url TEXT,
-      gif_query TEXT,
-      media_type TEXT DEFAULT 'gif',
-      media_source TEXT,
-      media_credit TEXT,
-      poster_url TEXT,
-      target_lang TEXT NOT NULL DEFAULT 'en',
-      native_lang TEXT NOT NULL DEFAULT 'tr',
-      romanization TEXT,
-      exam_tags TEXT[] DEFAULT '{}'::text[],
-      nuance_native TEXT,
-      media_provider TEXT,
-      media_mp4_url TEXT,
-      media_poster_url TEXT,
-      media_aspect_ratio TEXT,
-      media_alternatives JSONB DEFAULT '[]'::jsonb,
-      visual_intent_queries JSONB DEFAULT '{}'::jsonb,
-      created_at TIMESTAMPTZ DEFAULT NOW()
-    );
-  `);
-  await pool.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_vocabulary_cards_word_pair
-      ON vocabulary_cards (word, target_lang, native_lang);
-  `);
-}
-
 async function main() {
   await loadEnvFiles();
   const args = parseCliArgs(process.argv.slice(2));
@@ -183,8 +142,6 @@ async function main() {
 
   const pool = createPool(databaseUrl);
   try {
-    await ensureVocabTable(pool);
-
     const existingRes = await pool.query(`
       SELECT LOWER(COALESCE(native_lang, 'tr')) AS native_lang,
              LOWER(COALESCE(target_lang, 'en')) AS target_lang,

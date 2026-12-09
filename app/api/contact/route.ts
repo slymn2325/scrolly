@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { canonicalizeEmail } from '@/lib/auth';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getPool, hasDatabaseUrl } from '@/lib/db';
 import { getContactRecipientEmail, sendContactEmail } from '@/lib/mailer';
 import { sanitizeDisplayText, stripControlCharsKeepNewlines } from '@/lib/originPolicy';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
@@ -179,7 +179,6 @@ export async function POST(request: Request) {
 
   if (hasDatabaseUrl()) {
     try {
-      await ensureSchema();
       const pool = getPool();
       await pool.query(
         `INSERT INTO contact_messages (name, email, subject, message, lang)

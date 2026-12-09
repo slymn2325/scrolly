@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getPool, hasDatabaseUrl } from '@/lib/db';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import {
   DEFAULT_STORY_THEME,
@@ -463,7 +463,6 @@ export async function getStoryQuotaSummary(userId: string): Promise<StoryQuotaSu
     };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const [usageRes, countRes] = await Promise.all([
     pool.query<{ bucket_key: string; count: number }>(
@@ -522,7 +521,6 @@ export async function consumeAiGenerationCredit(userId: string): Promise<StoryQu
     return getStoryQuotaSummary(userId);
   }
 
-  await ensureSchema();
   const pool = getPool();
   await pool.query(
     `INSERT INTO story_usage (bucket_key, count, updated_at)
@@ -551,7 +549,6 @@ export async function listStoriesByOwner(ownerUserId: string): Promise<StoryReco
     }));
   }
 
-  await ensureSchema();
   const pool = getPool();
   const res = await pool.query<StoryDbRow>(
     `SELECT id, owner_user_id, title, source_url, language, theme, cta_config, brand_theme, cards,
@@ -641,7 +638,6 @@ export async function createStory(input: {
     return { ok: true, story };
   }
 
-  await ensureSchema();
   const pool = getPool();
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -746,7 +742,6 @@ export async function updateStory(
     return { ok: true, story: updated };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const existingRes = await pool.query<{
     owner_user_id: string | null;
@@ -836,7 +831,6 @@ export async function deleteStory(
     return { ok: true };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const existingRes = await pool.query<{ owner_user_id: string | null }>(
     `SELECT owner_user_id FROM stories WHERE id = $1 LIMIT 1`,
@@ -871,7 +865,6 @@ export async function getStoryById(
     return { ...existing };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const publicClause = options?.publicOnly ? ' AND is_public = TRUE' : '';
   const queryText = options?.incrementViews
@@ -911,7 +904,6 @@ export async function getStoryEmbedPolicy(rawId: string): Promise<{
     };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const res = await pool.query<{
     is_public: boolean | null;
@@ -973,7 +965,6 @@ export async function incrementStoryCompletions(rawId: string): Promise<boolean>
     return true;
   }
 
-  await ensureSchema();
   const pool = getPool();
   const res = await pool.query(
     `UPDATE stories
@@ -1042,7 +1033,6 @@ export async function recordStoryEvent(input: {
     return { ok: true };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const existsRes = await pool.query<{ id: string }>(
     `SELECT id FROM stories WHERE id = $1 AND is_public = TRUE LIMIT 1`,
@@ -1125,7 +1115,6 @@ export async function getStoryAnalyticsMap(
     });
   } else {
     try {
-      await ensureSchema();
       const pool = getPool();
       const res = await pool.query<AggRow>(
         `SELECT story_id, event_type, COALESCE(slide_index, 0) AS slide_index, COUNT(*)::INT AS total

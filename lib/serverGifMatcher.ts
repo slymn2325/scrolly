@@ -1,4 +1,4 @@
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getPool, hasDatabaseUrl } from '@/lib/db';
 import {
   getFactGifUrlDb,
   getVocabularyGifUrlDb,
@@ -204,7 +204,6 @@ export async function getHourlyGifQuotaStatusServer(): Promise<HourlyGifQuotaSta
     return getHourlyGifQuotaStatus();
   }
   try {
-    await ensureSchema();
     const pool = getPool();
     const res = await pool.query<{
       gif_hour_window_start: Date | string | null;
@@ -264,7 +263,6 @@ export async function consumeHourlyGifQuotaServer(): Promise<boolean> {
     return consumeGifQuota(1);
   }
   try {
-    await ensureSchema();
     const pool = getPool();
     const res = await pool.query<{
       gif_hour_window_start: Date | string;
@@ -314,7 +312,6 @@ export async function markGifHourlyQuotaExhaustedServer(): Promise<void> {
 
   if (!hasDatabaseUrl()) return;
   try {
-    await ensureSchema();
     const pool = getPool();
     await pool.query(
       `UPDATE scheduler_state
@@ -907,7 +904,6 @@ export async function matchAndPersistVocabularyGifServer(
 async function acquirePostgresGifMatchingLock(): Promise<boolean> {
   if (!hasDatabaseUrl()) return true;
   try {
-    await ensureSchema();
     const pool = getPool();
     const res = await pool.query<{ id: number }>(
       `UPDATE scheduler_state
@@ -948,7 +944,6 @@ async function releasePostgresGifMatchingLock(): Promise<void> {
 async function queryMissingGifRowsFromPostgres(limit: number): Promise<GifMatchInput[]> {
   if (!hasDatabaseUrl()) return [];
   try {
-    await ensureSchema();
     const pool = getPool();
     const res = await pool.query<{
       slug: string;
@@ -988,7 +983,6 @@ async function queryMissingGifRowsFromPostgres(limit: number): Promise<GifMatchI
 async function queryMissingVocabRowsFromPostgres(limit: number): Promise<VocabGifMatchInput[]> {
   if (!hasDatabaseUrl() || limit <= 0) return [];
   try {
-    await ensureSchema();
     const pool = getPool();
     const res = await pool.query<{
       id: string;

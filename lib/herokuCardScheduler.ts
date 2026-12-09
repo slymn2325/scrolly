@@ -12,7 +12,7 @@ import {
   VALID_SKETCH_TYPES,
   verifySourceUrlLive,
 } from '@/lib/aiCardGenerator';
-import { ensureSchema, getPool, hasDatabaseUrl, loadSeedFactsFromDisk } from '@/lib/db';
+import { getPool, hasDatabaseUrl, loadSeedFactsFromDisk } from '@/lib/db';
 import {
   hasConfiguredGifProviderKeys,
   isRenderableGifImageUrl,
@@ -670,7 +670,6 @@ export async function checkPostgresRowLimitGuard(options?: {
     };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const statRes = await pool.query<{ total_live_rows: string | number }>(
     `SELECT COALESCE(SUM(n_live_tup), 0)::BIGINT AS total_live_rows
@@ -861,7 +860,6 @@ export async function selectLeastPopulatedLanguagePairs(count: number): Promise<
 
 async function acquirePostgresCardGenerationLock(force: boolean): Promise<boolean> {
   if (!hasDatabaseUrl()) return false;
-  await ensureSchema();
   const pool = getPool();
   const res = await pool.query<{ id: number }>(
     `UPDATE scheduler_state
@@ -1369,7 +1367,6 @@ export async function runSchedulerTick(): Promise<{
     let gifsTriggered = false;
 
     try {
-      await ensureSchema();
       const pool = getPool();
       const [schedRes, missingGifRes, quotaStatus, rowGuard] = await Promise.all([
         pool.query<{

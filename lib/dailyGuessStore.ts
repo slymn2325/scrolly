@@ -1,5 +1,5 @@
 import { computeDailyGuessPercentile, getDailyGuessNumber } from '@/lib/dailyGuess';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getPool, hasDatabaseUrl } from '@/lib/db';
 import { isValidDeviceId } from '@/lib/dbActions';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 
@@ -58,7 +58,6 @@ export async function getDailyGuessStats(params: {
     };
   }
 
-  await ensureSchema();
   const pool = getPool();
   const res = await pool.query<{ device_id: string; accuracy_pct: number }>(
     `SELECT device_id, accuracy_pct
@@ -126,7 +125,6 @@ export async function submitDailyGuessAttempt(params: {
     };
   }
 
-  await ensureSchema();
   const pool = getPool();
   await pool.query(
     `INSERT INTO daily_guess_attempts (guess_date, fact_id, device_id, accuracy_pct)

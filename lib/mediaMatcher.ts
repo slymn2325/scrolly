@@ -1,4 +1,4 @@
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getPool, hasDatabaseUrl } from '@/lib/db';
 import type { CategoryId, MediaAlternative } from '@/types/fact';
 
 export type MediaProviderName = 'giphy' | 'pexels' | 'pixabay' | 'nasa';
@@ -467,7 +467,6 @@ async function loadProviderStateMap(): Promise<ProviderStateMap> {
   }
 
   try {
-    await ensureSchema();
     const pool = getPool();
     const res = await pool.query<{ provider_state: unknown }>(
       `SELECT provider_state FROM scheduler_state WHERE id = 1 LIMIT 1`
@@ -508,7 +507,6 @@ async function persistProviderStateEntry(
   getMemoryProviderState()[provider] = entry;
   if (!hasDatabaseUrl()) return;
   try {
-    await ensureSchema();
     const pool = getPool();
     await pool.query(
       `UPDATE scheduler_state
@@ -599,7 +597,6 @@ export async function loadRecentDbMediaSet(limit = 150): Promise<{
   };
 
   try {
-    await ensureSchema();
     const pool = getPool();
     const [factsRes, vocabRes] = await Promise.all([
       pool.query<{

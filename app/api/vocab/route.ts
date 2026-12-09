@@ -6,7 +6,6 @@ import {
   type GeneratedLanguagePayload,
 } from '@/lib/aiCardGenerator';
 import {
-  ensureSchema,
   getPool,
   getVocabularyCardsFilteredServer,
   hasDatabaseUrl,
@@ -101,7 +100,6 @@ async function loadRecentWordsForPair(
 ): Promise<string[]> {
   if (!hasDatabaseUrl()) return [];
   try {
-    await ensureSchema();
     const pool = getPool();
     const res = await pool.query<{ word: string }>(
       `SELECT word
@@ -194,7 +192,6 @@ async function enrichMediaAndPersistBatch(cards: VocabularyCard[]): Promise<Voca
 
   if (hasDatabaseUrl() && enriched.length > 0) {
     try {
-      await ensureSchema();
       const pool = getPool();
       for (const card of enriched) {
         await pool.query(
