@@ -243,12 +243,14 @@ export function factHasLocale(fact: FactCard, lang: 'tr' | 'en'): boolean {
   );
 }
 
+import { getTurkishCategoryHref, getTurkishFactHref } from '@/utils/turkishSeo';
+
 export function factHreflangLanguages(
   fact: FactCard,
   primarySlug: string
 ): Record<string, string> | undefined {
   if (!factHasLocale(fact, 'tr') || !factHasLocale(fact, 'en')) return undefined;
-  const trUrl = `https://scrolly.live${buildFactHref(primarySlug, 'tr')}`;
+  const trUrl = `https://scrolly.live${getTurkishFactHref(fact)}`;
   const enUrl = `https://scrolly.live${buildFactHref(primarySlug, 'en')}`;
   return {
     tr: trUrl,
@@ -257,20 +259,31 @@ export function factHreflangLanguages(
   };
 }
 
-export function buildFactHref(slug: string, lang?: string): string {
+export function buildFactHref(slug: string, lang?: string, kartSlug?: string): string {
   const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
-  const cleanSlug = encodeURIComponent(String(slug || '').trim());
-  return safeLang === 'en' ? `/en/fact/${cleanSlug}` : `/fact/${cleanSlug}`;
+  if (safeLang === 'en') {
+    const cleanSlug = encodeURIComponent(String(slug || '').trim());
+    return `/en/fact/${cleanSlug}`;
+  }
+  const cleanKartSlug = encodeURIComponent(String(kartSlug || slug || '').trim());
+  return `/kart/${cleanKartSlug}`;
 }
 
 export function buildCategoryHref(slug: string, lang?: string): string {
   const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
-  const cleanSlug = encodeURIComponent(String(slug || '').trim());
-  return safeLang === 'en' ? `/en/category/${cleanSlug}` : `/category/${cleanSlug}`;
+  if (safeLang === 'en') {
+    const cleanSlug = encodeURIComponent(String(slug || '').trim());
+    return `/en/category/${cleanSlug}`;
+  }
+  return getTurkishCategoryHref(slug);
 }
 
 export function getFactUrl(fact: FactCard, lang?: Language): string {
-  return buildFactHref(getFactPrimarySlug(fact), lang);
+  const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
+  if (safeLang === 'en') {
+    return buildFactHref(getFactPrimarySlug(fact), 'en');
+  }
+  return getTurkishFactHref(fact);
 }
 
 export function getRelatedFactsFromPool(
