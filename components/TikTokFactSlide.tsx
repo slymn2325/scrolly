@@ -239,6 +239,7 @@ export default function TikTokFactSlide({
     tier: 'spotOn' | 'close' | 'participated';
     earnedXp: number;
     accuracyPct: number;
+    userGuess?: number;
   } | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [cardOverlay, setCardOverlay] = useState<CardOverlay | null>(null);
@@ -1093,6 +1094,10 @@ export default function TikTokFactSlide({
                           tier: nextTier,
                           earnedXp: xpAwarded,
                           accuracyPct: details.accuracyPct,
+                          ...(typeof details.userGuess === 'number' &&
+                          Number.isFinite(details.userGuess)
+                            ? { userGuess: details.userGuess }
+                            : {}),
                         });
                         setLocalGuessLocked(true);
                         onGuessLocked?.(fact.id);
