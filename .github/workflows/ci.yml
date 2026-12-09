@@ -42,5 +42,8 @@ jobs:
       - name: Contrast and theme checks
         run: npm run test:contrast
 
+      - name: Media waterfall tests
+        run: npm run test:media
+
       - name: Production build
         run: npm run build

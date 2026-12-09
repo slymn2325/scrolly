@@ -495,14 +495,113 @@ function synthesizeDeterministicDraft(params: {
   return { title: derivedTitle, cards };
 }
 
-async function attachAutoMediaToCards(
+const MEDIA_ENRICH_CONCURRENCY = 3;
+const MEDIA_PER_CARD_TIMEOUT_MS = 4_500;
+const MEDIA_STAGE_BUDGET_MS = 10_000;
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  if (timeoutMs <= 0) {
+    return Promise.reject(new Error('media_timeout'));
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return new Promise<T>((resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('media_timeout'));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        if (timer !== undefined) clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        if (timer !== undefined) clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+export async function attachAutoMediaToCards(
   cards: StoryCardItem[],
   visualQueries: string[],
-  language: StoryLanguage
+  language: StoryLanguage,
+  options?: {
+    concurrency?: number;
+    perCardTimeoutMs?: number;
+    totalBudgetMs?: number;
+  }
 ): Promise<StoryCardItem[]> {
-  const usedUrls = new Set<string>();
-  const enriched: StoryCardItem[] = [];
+  const concurrency = Math.max(1, options?.concurrency ?? MEDIA_ENRICH_CONCURRENCY);
+  const perCardTimeoutMs = Math.max(0, options?.perCardTimeoutMs ?? MEDIA_PER_CARD_TIMEOUT_MS);
+  const totalBudgetMs = Math.max(0, options?.totalBudgetMs ?? MEDIA_STAGE_BUDGET_MS);
+  const stageDeadline = Date.now() + totalBudgetMs;
 
+  type CardMediaLookupResult = {
+    direct?: { gifUrl?: string | null; provider?: string } | null;
+    studioFallback?: {
+      gifs: Array<{ url?: string; previewUrl?: string }>;
+      provider?: string;
+    } | null;
+  };
+
+  const fetchedByIdx: Array<CardMediaLookupResult | undefined> = new Array(cards.length);
+  const pendingIndices: number[] = [];
+
+  for (let idx = 0; idx < cards.length; idx += 1) {
+    if (!cards[idx].mediaUrl) {
+      pendingIndices.push(idx);
+    }
+  }
+
+  let nextCursor = 0;
+  const runWorker = async () => {
+    while (nextCursor < pendingIndices.length) {
+      const idx = pendingIndices[nextCursor];
+      nextCursor += 1;
+
+      const remainingStageMs = stageDeadline - Date.now();
+      if (remainingStageMs <= 0) {
+        continue;
+      }
+
+      const card = cards[idx];
+      const cardBudgetMs = Math.min(perCardTimeoutMs, remainingStageMs);
+      const rawQuery =
+        visualQueries[idx] ||
+        buildSpecificGifQuery({
+          id: card.id,
+          title: card.headline,
+          factText: card.body,
+          titleEn: language === 'en' ? card.headline : undefined,
+          summaryEn: language === 'en' ? card.body : undefined,
+        }) ||
+        'science discovery cosmos';
+
+      const [directResult, studioResult] = await Promise.allSettled([
+        withTimeout(resolveServerGifForQuery(rawQuery), cardBudgetMs),
+        withTimeout(searchStudioGifs(rawQuery, 6), cardBudgetMs),
+      ]);
+
+      fetchedByIdx[idx] = {
+        direct: directResult.status === 'fulfilled' ? directResult.value : null,
+        studioFallback: studioResult.status === 'fulfilled' ? studioResult.value : null,
+      };
+    }
+  };
+
+  const workerCount = Math.min(concurrency, pendingIndices.length);
+  if (workerCount > 0) {
+    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  }
+
+  const usedUrls = new Set<string>();
+  for (const card of cards) {
+    if (card.mediaUrl) {
+      usedUrls.add(card.mediaUrl);
+    }
+  }
+
+  const enriched: StoryCardItem[] = [];
   for (let idx = 0; idx < cards.length; idx += 1) {
     const card = cards[idx];
     const gradientId =
@@ -510,7 +609,6 @@ async function attachAutoMediaToCards(
       STORY_GRADIENT_PRESETS[idx % STORY_GRADIENT_PRESETS.length].id;
 
     if (card.mediaUrl) {
-      usedUrls.add(card.mediaUrl);
       enriched.push({
         ...card,
         gradientId,
@@ -519,36 +617,22 @@ async function attachAutoMediaToCards(
       continue;
     }
 
-    const rawQuery =
-      visualQueries[idx] ||
-      buildSpecificGifQuery({
-        id: card.id,
-        title: card.headline,
-        factText: card.body,
-        titleEn: language === 'en' ? card.headline : undefined,
-        summaryEn: language === 'en' ? card.body : undefined,
-      }) ||
-      'science discovery cosmos';
-
     let mediaUrl = '';
     const mediaAlternatives: Array<{ url: string; posterUrl?: string; provider?: string; type?: string }> = [];
+    const lookup = fetchedByIdx[idx];
 
-    try {
-      const direct = await resolveServerGifForQuery(rawQuery);
-      if (direct?.gifUrl && !usedUrls.has(direct.gifUrl)) {
-        mediaUrl = direct.gifUrl;
-        mediaAlternatives.push({
-          url: direct.gifUrl,
-          provider: direct.provider || 'giphy',
-          type: /\.mp4(?:\?|$)/i.test(direct.gifUrl) ? 'video' : 'gif',
-        });
-      }
-    } catch {
-      // Ignore single-card GIF error and try studio visual fallback
+    const direct = lookup?.direct;
+    if (direct?.gifUrl && !usedUrls.has(direct.gifUrl)) {
+      mediaUrl = direct.gifUrl;
+      mediaAlternatives.push({
+        url: direct.gifUrl,
+        provider: direct.provider || 'giphy',
+        type: /\.mp4(?:\?|$)/i.test(direct.gifUrl) ? 'video' : 'gif',
+      });
     }
 
-    try {
-      const studioFallback = await searchStudioGifs(rawQuery, 6);
+    const studioFallback = lookup?.studioFallback;
+    if (studioFallback && Array.isArray(studioFallback.gifs)) {
       for (const candidate of studioFallback.gifs) {
         if (!candidate?.url) continue;
         if (!mediaUrl && !usedUrls.has(candidate.url)) {
@@ -564,8 +648,6 @@ async function attachAutoMediaToCards(
         }
         if (mediaAlternatives.length >= 4) break;
       }
-    } catch {
-      // Card falls back cleanly to curated gradient background
     }
 
     if (mediaUrl) {

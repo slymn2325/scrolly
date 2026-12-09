@@ -679,6 +679,7 @@ export default function StoryStudioClient({
           title: activeCard.headline,
           body: activeCard.body,
           language,
+          strategy: 'parallel',
         }),
       }).catch(() => null);
 

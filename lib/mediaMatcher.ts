@@ -522,10 +522,41 @@ async function persistProviderStateEntry(
   }
 }
 
+async function persistProviderStateBatch(
+  entries: Partial<Record<MediaProviderName, ProviderStateEntry>>
+): Promise<void> {
+  const providers = Object.keys(entries) as MediaProviderName[];
+  if (providers.length === 0) return;
+
+  const mem = getMemoryProviderState();
+  for (const provider of providers) {
+    const entry = entries[provider];
+    if (entry) {
+      mem[provider] = entry;
+    }
+  }
+
+  if (!hasDatabaseUrl()) return;
+  try {
+    await ensureSchema();
+    const pool = getPool();
+    await pool.query(
+      `UPDATE scheduler_state
+       SET provider_state = COALESCE(provider_state, '{}'::jsonb) || $1::jsonb,
+           updated_at = NOW()
+       WHERE id = 1`,
+      [JSON.stringify(entries)]
+    );
+  } catch (err) {
+    console.warn('[mediaMatcher] Failed batch persisting provider_state:', err);
+  }
+}
+
 async function reserveProviderSlot(
   provider: MediaProviderName,
   stateMap: ProviderStateMap,
-  throttleMs: number
+  throttleMs: number,
+  dirtyProviders?: Set<MediaProviderName>
 ): Promise<{ ok: boolean; entry: ProviderStateEntry; skipReason?: string }> {
   const nowMs = Date.now();
   const limit = PROVIDER_HOURLY_LIMITS[provider];
@@ -541,7 +572,9 @@ async function reserveProviderSlot(
 
   if (entry.requestsInWindow >= limit) {
     entry.cooldownUntilIso = new Date(Date.parse(entry.windowStartIso) + HOUR_MS).toISOString();
+    stateMap[provider] = entry;
     await persistProviderStateEntry(provider, entry);
+    dirtyProviders?.delete(provider);
     return { ok: false, entry, skipReason: 'hourly_limit_reached' };
   }
 
@@ -554,29 +587,45 @@ async function reserveProviderSlot(
   entry.requestsInWindow += 1;
   entry.lastRequestAtMs = Date.now();
   stateMap[provider] = entry;
-  await persistProviderStateEntry(provider, entry);
+  getMemoryProviderState()[provider] = entry;
+  if (dirtyProviders) {
+    dirtyProviders.add(provider);
+  } else {
+    await persistProviderStateEntry(provider, entry);
+  }
   return { ok: true, entry };
 }
 
 async function recordProviderOutcome(
   provider: MediaProviderName,
   stateMap: ProviderStateMap,
-  outcome: { status: number; rateLimited?: boolean; authError?: boolean; error?: string | null }
+  outcome: { status: number; rateLimited?: boolean; authError?: boolean; error?: string | null },
+  dirtyProviders?: Set<MediaProviderName>
 ): Promise<void> {
   const nowMs = Date.now();
   const entry = normalizeProviderEntry(stateMap[provider], nowMs);
   entry.lastStatus = outcome.status;
   entry.lastError = outcome.error || null;
 
+  let shouldFlushImmediately = false;
   if (outcome.rateLimited) {
     entry.cooldownUntilIso = new Date(nowMs + RATE_LIMIT_COOLDOWN_MS).toISOString();
     entry.requestsInWindow = PROVIDER_HOURLY_LIMITS[provider];
+    shouldFlushImmediately = true;
   } else if (outcome.authError) {
     entry.cooldownUntilIso = new Date(nowMs + AUTH_ERROR_COOLDOWN_MS).toISOString();
+    shouldFlushImmediately = true;
   }
 
   stateMap[provider] = entry;
-  await persistProviderStateEntry(provider, entry);
+  getMemoryProviderState()[provider] = entry;
+
+  if (shouldFlushImmediately || !dirtyProviders) {
+    await persistProviderStateEntry(provider, entry);
+    dirtyProviders?.delete(provider);
+  } else {
+    dirtyProviders.add(provider);
+  }
 }
 
 export async function loadRecentDbMediaSet(limit = 150): Promise<{
@@ -1046,7 +1095,7 @@ async function resolveNasaVideoMp4(collectionHref?: string): Promise<string | nu
   }
 }
 
-async function searchNasaCandidates(
+export async function searchNasaCandidates(
   query: string,
   layer: VisualIntentLayer
 ): Promise<ProviderSearchOutcome> {
@@ -1082,7 +1131,13 @@ async function searchNasaCandidates(
 
     const json = (await res.json()) as { collection?: { items?: NasaItem[] } };
     const items = Array.isArray(json.collection?.items) ? json.collection.items : [];
-    const candidates: MediaCandidate[] = [];
+
+    const filteredItems: Array<{
+      nasaId: string;
+      previewLink: string;
+      relevanceScore: number;
+      videoCollectionHref: string | null;
+    }> = [];
 
     for (const item of items.slice(0, 6)) {
       const meta = item.data?.[0];
@@ -1096,25 +1151,43 @@ async function searchNasaCandidates(
       const relevanceScore = scoreQueryMatch(metaText, query);
       if (relevanceScore <= 0) continue;
 
-      let mp4Url: string | null = null;
-      if (meta?.media_type === 'video' && item.href) {
-        mp4Url = await resolveNasaVideoMp4(item.href);
-      }
+      filteredItems.push({
+        nasaId,
+        previewLink,
+        relevanceScore,
+        videoCollectionHref: meta?.media_type === 'video' && item.href ? item.href : null,
+      });
 
-      const finalUrl = mp4Url || previewLink;
+      if (filteredItems.length >= 4) break;
+    }
+
+    const resolvedVideos = await Promise.allSettled(
+      filteredItems.map((entry) =>
+        entry.videoCollectionHref ? resolveNasaVideoMp4(entry.videoCollectionHref) : Promise.resolve(null)
+      )
+    );
+
+    const candidates: MediaCandidate[] = [];
+    for (let i = 0; i < filteredItems.length && candidates.length < 4; i += 1) {
+      const entry = filteredItems[i];
+      const settled = resolvedVideos[i];
+      const mp4Url = settled?.status === 'fulfilled' ? settled.value : null;
+      const finalUrl = mp4Url || entry.previewLink;
+
       candidates.push({
-        id: nasaId ? `nasa:${nasaId.toLowerCase()}` : extractMediaIdentifier(finalUrl) || `nasa:${candidates.length}`,
+        id: entry.nasaId
+          ? `nasa:${entry.nasaId.toLowerCase()}`
+          : extractMediaIdentifier(finalUrl) || `nasa:${candidates.length}`,
         provider: 'nasa',
         type: mp4Url ? 'video' : 'image',
         url: finalUrl,
         ...(mp4Url ? { mp4Url } : {}),
-        posterUrl: previewLink,
+        posterUrl: entry.previewLink,
         credit: 'NASA Image & Video Library',
         layer,
         queryUsed: query,
-        score: 8 + (mp4Url ? 4 : 0) + relevanceScore * 2,
+        score: 8 + (mp4Url ? 4 : 0) + entry.relevanceScore * 2,
       });
-      if (candidates.length >= 4) break;
     }
 
     return { candidates, status: 200, rateLimited: false, authError: false };
@@ -1147,7 +1220,8 @@ async function runProviderQuery(
   query: string,
   layer: VisualIntentLayer,
   stateMap: ProviderStateMap,
-  throttleMs: number
+  throttleMs: number,
+  dirtyProviders?: Set<MediaProviderName>
 ): Promise<{ outcome: ProviderSearchOutcome; skippedReason?: string }> {
   const apiKey = getProviderApiKey(provider);
   if (!apiKey) {
@@ -1157,7 +1231,7 @@ async function runProviderQuery(
     };
   }
 
-  const slot = await reserveProviderSlot(provider, stateMap, throttleMs);
+  const slot = await reserveProviderSlot(provider, stateMap, throttleMs, dirtyProviders);
   if (!slot.ok) {
     return {
       outcome: { candidates: [], status: 0, rateLimited: false, authError: false },
@@ -1176,12 +1250,17 @@ async function runProviderQuery(
     outcome = await searchNasaCandidates(query, layer);
   }
 
-  await recordProviderOutcome(provider, stateMap, {
-    status: outcome.status,
-    rateLimited: outcome.rateLimited,
-    authError: outcome.authError,
-    error: outcome.error || null,
-  });
+  await recordProviderOutcome(
+    provider,
+    stateMap,
+    {
+      status: outcome.status,
+      rateLimited: outcome.rateLimited,
+      authError: outcome.authError,
+      error: outcome.error || null,
+    },
+    dirtyProviders
+  );
 
   return { outcome };
 }
@@ -1269,71 +1348,125 @@ export async function matchMedia3Layer(input: MediaMatchInput): Promise<MediaMat
     }
   };
 
-  if (input.strategy === 'parallel' && layers.length > 0) {
-    const primaryLayer = layers[0];
-    const settled = await Promise.allSettled(
-      orderedProviders.map(async (provider) => {
-        const res = await runProviderQuery(
-          provider,
-          primaryLayer.query,
-          primaryLayer.layer,
-          stateMap,
-          throttleMs
-        );
-        return { provider, ...res };
-      })
-    );
+  const dirtyProviders = new Set<MediaProviderName>();
 
-    for (const item of settled) {
-      if (item.status !== 'fulfilled') continue;
-      const { provider, outcome, skippedReason } = item.value;
-      const diag = providerDiagnostics[provider];
-      if (skippedReason) {
-        diag.skippedReason = skippedReason;
-      } else {
-        diag.attempted = true;
-        diag.status = outcome.status;
-        diag.error = outcome.error || null;
-      }
-      diag.hourlyUsed = stateMap[provider]?.requestsInWindow ?? diag.hourlyUsed;
-      diag.cooldownUntil = stateMap[provider]?.cooldownUntilIso ?? diag.cooldownUntil;
-      collectCandidates(outcome.candidates);
-    }
-  } else {
-    for (const provider of orderedProviders) {
-      if (accepted.length >= maxTotal) break;
+  try {
+    if (input.strategy === 'parallel' && layers.length > 0) {
+      const primaryLayer = layers[0];
+      const wave1Settled = await Promise.allSettled(
+        orderedProviders.map(async (provider) => {
+          const res = await runProviderQuery(
+            provider,
+            primaryLayer.query,
+            primaryLayer.layer,
+            stateMap,
+            throttleMs,
+            dirtyProviders
+          );
+          return { provider, ...res };
+        })
+      );
 
-      const diag = providerDiagnostics[provider];
-      const maxLayersForProvider = provider === 'nasa' ? 1 : 2;
-
-      for (const layerSpec of layers.slice(0, maxLayersForProvider)) {
-        if (accepted.length >= maxTotal) break;
-
-        const { outcome, skippedReason } = await runProviderQuery(
-          provider,
-          layerSpec.query,
-          layerSpec.layer,
-          stateMap,
-          throttleMs
-        );
-
+      const wave2Providers: MediaProviderName[] = [];
+      for (const item of wave1Settled) {
+        if (item.status !== 'fulfilled') continue;
+        const { provider, outcome, skippedReason } = item.value;
+        const diag = providerDiagnostics[provider];
         if (skippedReason) {
           diag.skippedReason = skippedReason;
-          break;
+        } else {
+          diag.attempted = true;
+          diag.status = outcome.status;
+          diag.error = outcome.error || null;
+          if (provider !== 'nasa' && !outcome.rateLimited && !outcome.authError) {
+            wave2Providers.push(provider);
+          }
         }
-
-        diag.attempted = true;
-        diag.status = outcome.status;
-        diag.error = outcome.error || null;
         diag.hourlyUsed = stateMap[provider]?.requestsInWindow ?? diag.hourlyUsed;
         diag.cooldownUntil = stateMap[provider]?.cooldownUntilIso ?? diag.cooldownUntil;
-
         collectCandidates(outcome.candidates);
+      }
 
-        if (outcome.rateLimited || outcome.authError) {
-          break;
+      if (accepted.length < maxTotal && layers.length > 1 && wave2Providers.length > 0) {
+        const secondaryLayer = layers[1];
+        const wave2Settled = await Promise.allSettled(
+          wave2Providers.map(async (provider) => {
+            const res = await runProviderQuery(
+              provider,
+              secondaryLayer.query,
+              secondaryLayer.layer,
+              stateMap,
+              throttleMs,
+              dirtyProviders
+            );
+            return { provider, ...res };
+          })
+        );
+
+        for (const item of wave2Settled) {
+          if (item.status !== 'fulfilled') continue;
+          const { provider, outcome, skippedReason } = item.value;
+          const diag = providerDiagnostics[provider];
+          if (skippedReason) {
+            diag.skippedReason = skippedReason;
+          } else {
+            diag.attempted = true;
+            diag.status = outcome.status;
+            diag.error = outcome.error || null;
+          }
+          diag.hourlyUsed = stateMap[provider]?.requestsInWindow ?? diag.hourlyUsed;
+          diag.cooldownUntil = stateMap[provider]?.cooldownUntilIso ?? diag.cooldownUntil;
+          collectCandidates(outcome.candidates);
         }
       }
+    } else {
+      for (const provider of orderedProviders) {
+        if (accepted.length >= maxTotal) break;
+
+        const diag = providerDiagnostics[provider];
+        const maxLayersForProvider = provider === 'nasa' ? 1 : 2;
+
+        for (const layerSpec of layers.slice(0, maxLayersForProvider)) {
+          if (accepted.length >= maxTotal) break;
+
+          const { outcome, skippedReason } = await runProviderQuery(
+            provider,
+            layerSpec.query,
+            layerSpec.layer,
+            stateMap,
+            throttleMs,
+            dirtyProviders
+          );
+
+          if (skippedReason) {
+            diag.skippedReason = skippedReason;
+            break;
+          }
+
+          diag.attempted = true;
+          diag.status = outcome.status;
+          diag.error = outcome.error || null;
+          diag.hourlyUsed = stateMap[provider]?.requestsInWindow ?? diag.hourlyUsed;
+          diag.cooldownUntil = stateMap[provider]?.cooldownUntilIso ?? diag.cooldownUntil;
+
+          collectCandidates(outcome.candidates);
+
+          if (outcome.rateLimited || outcome.authError) {
+            break;
+          }
+        }
+      }
+    }
+  } finally {
+    if (dirtyProviders.size > 0) {
+      const batchEntries: Partial<Record<MediaProviderName, ProviderStateEntry>> = {};
+      for (const provider of dirtyProviders) {
+        const entry = stateMap[provider];
+        if (entry) {
+          batchEntries[provider] = entry;
+        }
+      }
+      await persistProviderStateBatch(batchEntries);
     }
   }
 
