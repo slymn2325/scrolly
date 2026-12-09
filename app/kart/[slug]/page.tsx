@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,12 +19,12 @@ import KartGuessInteractive from '@/components/KartGuessInteractive';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import { getSampleArticleBody } from '@/data/sampleArticleBodies';
 import { getCategoryMeta } from '@/i18n/translations';
-import { buildDirectAnswerSummary } from '@/lib/factMultilingual';
+import { buildDirectAnswerSummary, buildThinGuardedFactHreflang } from '@/lib/factMultilingual';
 import { formatValueWithUnit } from '@/lib/formatUnit';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
 import { getIndexableTurkishFacts, resolveFactByKartSlug } from '@/lib/turkishSeoServer';
 import { buildFactDocumentTitle, buildFactMetaDescription } from '@/utils/factSeo';
-import { factHasLocale, getRelatedFactsFromPool } from '@/utils/factsData';
+import { getRelatedFactsFromPool } from '@/utils/factsData';
 import { CATEGORY_SUB_ICON_MAP } from '@/utils/fluentAssets';
 import { safeExternalHref } from '@/utils/phoneticDisplay';
 import { buildFactDetailArticle } from '@/utils/topicMotif';
@@ -63,8 +64,10 @@ export async function generateMetadata({ params }: KartPageProps): Promise<Metad
   const resolvedSourceName =
     tr.sourceName || fact.sourceName || tr.sourceHint || 'Scrolly Bilim Arşivi';
   const canonicalUrl = `${TURKISH_SITE_ORIGIN}/kart/${encodeURIComponent(kartSlug)}`;
-  const enAvailable = factHasLocale(fact, 'en');
-  const enUrl = `${TURKISH_SITE_ORIGIN}/en/fact/${encodeURIComponent(primarySlug)}`;
+  const languages = buildThinGuardedFactHreflang(fact, primarySlug, kartSlug) ?? {
+    tr: canonicalUrl,
+    'x-default': canonicalUrl,
+  };
   const ogImageUrl = `${TURKISH_SITE_ORIGIN}/api/og/fact/${encodeURIComponent(primarySlug)}`;
 
   const title = buildFactDocumentTitle(tr.title, {
@@ -85,11 +88,7 @@ export async function generateMetadata({ params }: KartPageProps): Promise<Metad
     ),
     alternates: {
       canonical: canonicalUrl,
-      languages: {
-        tr: canonicalUrl,
-        ...(enAvailable ? { en: enUrl } : {}),
-        'x-default': canonicalUrl,
-      },
+      languages,
     },
     openGraph: {
       title,
@@ -341,7 +340,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[46rem] px-4 pt-6">
+        <MainLandmark className="mx-auto max-w-[46rem] px-4 pt-6">
           <nav
             aria-label="Breadcrumb"
             className="mb-4 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text-2"
@@ -534,7 +533,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
               </section>
             ) : null}
           </article>
-        </main>
+        </MainLandmark>
 
         <SiteTrustFooter lang="tr" />
       </div>

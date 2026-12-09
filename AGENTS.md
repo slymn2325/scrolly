@@ -12,9 +12,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Run the following commands locally to verify changes before opening a pull request:
 
-- `npm test` — Run all unit tests (`tests/*.test.ts`)
+- `npm test` — Run all unit tests (`tests/**/*.test.ts`)
 - `npm run test:contrast` — Run contrast and theme tests (`tests/contrast.test.ts`)
 - `npm run test:translation` — Run fact translation sync tests (`tests/fact-translation-sync.test.ts`)
 - `npx tsc --noEmit` — Run TypeScript type checking
-- `npm run lint` — Run ESLint
+- `npm run lint` — Run ESLint (`eslint . --max-warnings=0`, matching the `Run ESLint` step in `.github/workflows/ci.yml`; any ESLint warning, including `@typescript-eslint/no-unused-vars`, fails the check with a non-zero exit code)
 - `npm run build` — Run the production Next.js build
