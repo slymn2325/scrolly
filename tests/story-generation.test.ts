@@ -247,8 +247,14 @@ test('POST /api/stories/generate gates Starter AI credits on llm mode only', asy
         // 2) With Gemini LLM key returning valid JSON -> mode === 'llm' -> deducts 1 credit.
         process.env.GEMINI_API_KEY = 'secret-gemini-key-for-route-test';
         globalThis.fetch = (async (input: string | URL | Request) => {
-          const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-          if (url.includes('generativelanguage.googleapis.com')) {
+          let hostname: string;
+          try {
+            const parsedUrl = input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url);
+            hostname = parsedUrl.hostname;
+          } catch {
+            hostname = '';
+          }
+          if (hostname === 'generativelanguage.googleapis.com') {
             return new Response(
               JSON.stringify({
                 candidates: [{ content: { parts: [{ text: makeValidLlmPayload() }] } }],
