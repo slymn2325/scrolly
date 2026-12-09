@@ -1,22 +1,28 @@
 import {
+  BANNED_MEDIA_TITLE_PATTERN,
+  BANNED_REACTION_GIF_PATTERN,
+  redactSecrets,
+  STOP_RELEVANCE_WORDS,
+} from '@/lib/media/filters';
+import {
+  fetchGiphyGifs,
+  fetchWikimediaImages,
+  resolveCardMedia,
+  type GiphyImageVariants,
+} from '@/lib/media/providers';
+import {
   consumeHourlyGifQuotaServer,
   getHourlyGifQuotaStatusServer,
   markGifHourlyQuotaExhaustedServer,
-} from '@/lib/serverGifMatcher';
+} from '@/lib/media/quota';
 import type { CategoryId, FactCard } from '@/types/fact';
-import { resolveCardMedia } from '@/lib/resolveCardMedia.mjs';
 
-const BANNED_GIF_PATTERN =
-  /(?:^|[^a-z0-9])(meme|memes|reaction|reactions|funny|anime|text|quote|quotes|caption|lol|wtf|mrw|mfw|subtitles|gif\s*text|sticker|stickers|typography|wordart|word\s*art|shrug)(?:$|[^a-z0-9])/i;
+export type { GiphyImageVariants };
 
 const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours
 const NEGATIVE_CACHE_MS = 1000 * 60 * 15; // 15 minutes when upstream had no clean match
 const ERROR_CACHE_MS = 1000 * 60 * 2; // 2 minutes on transient error/rate limit
 const MAX_CACHE_ENTRIES = 500;
-
-function redactSecrets(text: string): string {
-  return text.replace(/([?&](?:api_key|key|token)=)[^&\s]+/gi, '$1[REDACTED]');
-}
 
 const CATEGORY_RELEVANCE_TERMS: Record<string, string[]> = {
   space: [
@@ -53,13 +59,6 @@ const CATEGORY_RELEVANCE_TERMS: Record<string, string[]> = {
   ],
 };
 
-const STOP_RELEVANCE_WORDS = new Set([
-  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'over', 'most',
-  'more', 'than', 'every', 'about', 'what', 'when', 'where', 'which', 'only',
-  'are', 'was', 'were', 'has', 'have', 'had', 'can', 'not', 'but', 'its', 'your',
-  'giphy', 'tenor', 'media', 'gifs', 'gif', 'view', 'webp', 'com', 'http', 'https', 'www',
-]);
-
 interface CacheEntry {
   url: string | null;
   provider: 'giphy' | 'tenor' | 'none';
@@ -74,13 +73,6 @@ export interface RawGifCandidate {
   slug?: string;
   tags?: string[];
   isSticker?: boolean;
-}
-
-export interface GiphyImageVariants {
-  fixed_height?: { url?: string; webp?: string; mp4?: string };
-  fixed_height_small?: { url?: string; webp?: string };
-  downsized_medium?: { url?: string };
-  original?: { url?: string; webp?: string; mp4?: string };
 }
 
 export interface TenorMediaFormats {
@@ -210,7 +202,7 @@ export function isCleanGifUrl(url: string, metaParts: Array<string | undefined> 
   const cleanUrl = String(url || '').trim();
   if (!isRenderableGifImageUrl(cleanUrl)) return false;
   const combined = [cleanUrl, ...metaParts].filter(Boolean).join(' ').trim();
-  if (combined && BANNED_GIF_PATTERN.test(combined)) {
+  if (combined && BANNED_MEDIA_TITLE_PATTERN.test(combined)) {
     return false;
   }
   return true;
@@ -340,103 +332,78 @@ export function pickFirstCleanGifUrl(
 }
 
 async function fetchFromGiphy(query: string, apiKey: string): Promise<ProviderFetchResult> {
-  const params = new URLSearchParams({
-    api_key: apiKey,
-    q: query,
-    limit: '8',
-    offset: '0',
+  const res = await fetchGiphyGifs({
+    apiKey,
+    query,
+    endpoint: 'search',
+    limit: 8,
+    offset: 0,
     rating: 'pg',
     lang: 'en',
+    timeoutMs: 3500,
   });
 
-  try {
-    const res = await fetch(`https://api.giphy.com/v1/gifs/search?${params.toString()}`, {
-      signal: AbortSignal.timeout(3500),
-      headers: { Accept: 'application/json' },
-    });
-
-    if (res.status === 401 || res.status === 403) {
-      console.error(
-        `[gifService] Giphy HTTP ${res.status} (auth) query="${query}" data.length=0 — check GIPHY_API_KEY`
-      );
-      return {
-        candidates: [],
-        hadError: true,
-        rateLimited: false,
-        status: res.status,
-        dataLength: 0,
-        errorKind: 'auth',
-      };
-    }
-    if (res.status === 429) {
-      console.error(`[gifService] Giphy HTTP 429 (rate limit) query="${query}" data.length=0`);
-      return {
-        candidates: [],
-        hadError: true,
-        rateLimited: true,
-        status: 429,
-        dataLength: 0,
-        errorKind: 'rate_limit',
-      };
-    }
-    if (!res.ok) {
-      console.error(`[gifService] Giphy HTTP ${res.status} query="${query}" data.length=0`);
-      return {
-        candidates: [],
-        hadError: true,
-        rateLimited: false,
-        status: res.status,
-        dataLength: 0,
-        errorKind: 'http',
-      };
-    }
-
-    const json = (await res.json()) as {
-      data?: Array<{
-        title?: string;
-        slug?: string;
-        url?: string;
-        is_sticker?: number | boolean;
-        tags?: string[];
-        images?: GiphyImageVariants;
-      }>;
-    };
-
-    const rows = Array.isArray(json.data) ? json.data : [];
-    console.log(`[gifService] Giphy HTTP 200 query="${query}" data.length=${rows.length}`);
-    if (rows.length === 0) {
-      console.log(`[gifService] Giphy returned 0 results for query="${query}"`);
-    }
-
-    return {
-      hadError: false,
-      rateLimited: false,
-      status: 200,
-      dataLength: rows.length,
-      errorKind: null,
-      candidates: rows.map((row) => ({
-        url: pickBestGiphyImageUrl(row.images),
-        title: row.title || '',
-        slug: `${row.slug || ''} ${row.url || ''}`.trim(),
-        tags: Array.isArray(row.tags) ? row.tags : [],
-        isSticker: Boolean(row.is_sticker),
-      })),
-    };
-  } catch (err) {
-    const msg = redactSecrets(err instanceof Error ? err.message : String(err));
-    const isTimeout = /timeout|aborted|AbortError/i.test(msg);
+  if (res.authError) {
     console.error(
-      `[gifService] Giphy ${isTimeout ? 'timeout' : 'network'} error query="${query}": ${msg}`
+      `[gifService] Giphy HTTP ${res.status} (auth) query="${query}" data.length=0 — check GIPHY_API_KEY`
     );
     return {
       candidates: [],
       hadError: true,
       rateLimited: false,
-      status: 0,
+      status: res.status,
       dataLength: 0,
-      errorKind: isTimeout ? 'timeout' : 'network',
+      errorKind: 'auth',
     };
   }
+  if (res.rateLimited) {
+    console.error(`[gifService] Giphy HTTP 429 (rate limit) query="${query}" data.length=0`);
+    return {
+      candidates: [],
+      hadError: true,
+      rateLimited: true,
+      status: 429,
+      dataLength: 0,
+      errorKind: 'rate_limit',
+    };
+  }
+  if (!res.ok) {
+    if (res.errorKind === 'timeout' || res.errorKind === 'network') {
+      console.error(
+        `[gifService] Giphy ${res.errorKind} error query="${query}": ${res.error || ''}`
+      );
+    } else {
+      console.error(`[gifService] Giphy HTTP ${res.status} query="${query}" data.length=0`);
+    }
+    return {
+      candidates: [],
+      hadError: true,
+      rateLimited: false,
+      status: res.status,
+      dataLength: 0,
+      errorKind: res.errorKind,
+    };
+  }
+
+  console.log(`[gifService] Giphy HTTP 200 query="${query}" data.length=${res.rows.length}`);
+  if (res.rows.length === 0) {
+    console.log(`[gifService] Giphy returned 0 results for query="${query}"`);
+  }
+
+  return {
+    hadError: false,
+    rateLimited: false,
+    status: 200,
+    dataLength: res.rows.length,
+    errorKind: null,
+    candidates: res.rows.map((row) => ({
+      url: pickBestGiphyImageUrl(row.images),
+      title: row.title || '',
+      slug: `${row.slug || ''} ${row.url || ''}`.trim(),
+      tags: Array.isArray(row.tags) ? row.tags : [],
+      isSticker: Boolean(row.is_sticker),
+    })),
+  };
 }
 
 async function fetchFromTenor(query: string, apiKey: string): Promise<ProviderFetchResult> {
@@ -810,9 +777,6 @@ interface CuratedReactionGifEntry extends ReactionGifItem {
   keywords: string[];
 }
 
-const BANNED_REACTION_GIF_PATTERN =
-  /(?:^|[^a-z0-9])(sticker|stickers|caption|subtitles|typography|wordart|word\s*art|text\s*meme|quote|quotes|nsfw|gore)(?:$|[^a-z0-9])/i;
-
 const REACTION_CACHE_TTL_MS = 1000 * 60 * 5; // 5 minutes
 const reactionQueryCache = new Map<string, { gifs: ReactionGifItem[]; expiresAt: number }>();
 
@@ -990,114 +954,88 @@ export async function searchReactionGifs(
     };
   }
 
-  try {
-    const endpoint = cleanQuery
-      ? 'https://api.giphy.com/v1/gifs/search'
-      : 'https://api.giphy.com/v1/gifs/trending';
-    const params = new URLSearchParams({
-      api_key: giphyKey,
-      limit: '12',
-      offset: '0',
-      rating: 'pg',
-      ...(cleanQuery ? { q: cleanQuery, lang: 'en' } : {}),
-    });
+  const res = await fetchGiphyGifs({
+    apiKey: giphyKey,
+    query: cleanQuery || undefined,
+    endpoint: cleanQuery ? 'search' : 'trending',
+    limit: 12,
+    offset: 0,
+    rating: 'pg',
+    lang: 'en',
+    timeoutMs: 3500,
+  });
 
-    const res = await fetch(`${endpoint}?${params.toString()}`, {
-      signal: AbortSignal.timeout(3500),
-      headers: { Accept: 'application/json' },
-    });
-
-    if (res.status === 429) {
-      await markGifHourlyQuotaExhaustedServer();
-      return {
-        gifs: pickCuratedReactionGifs(cleanQuery, safeLimit),
-        provider: 'curated',
-        cached: false,
-        rateLimited: true,
-        quotaExhausted: true,
-      };
-    }
-
-    if (!res.ok) {
-      return {
-        gifs: pickCuratedReactionGifs(cleanQuery, safeLimit),
-        provider: 'curated',
-        cached: false,
-      };
-    }
-
-    const json = (await res.json()) as {
-      data?: Array<{
-        id?: string;
-        title?: string;
-        slug?: string;
-        url?: string;
-        is_sticker?: number | boolean;
-        tags?: string[];
-        images?: GiphyImageVariants;
-      }>;
-    };
-
-    const rows = Array.isArray(json.data) ? json.data : [];
-    const seenUrls = new Set<string>();
-    const items: ReactionGifItem[] = [];
-
-    for (const row of rows) {
-      if (!row || row.is_sticker) continue;
-      const url = pickBestGiphyImageUrl(row.images);
-      if (!url || seenUrls.has(url) || !isRenderableGifImageUrl(url)) continue;
-
-      const metaCombined = [
-        url,
-        row.title || '',
-        row.slug || '',
-        row.url || '',
-        ...(Array.isArray(row.tags) ? row.tags : []),
-      ]
-        .filter(Boolean)
-        .join(' ');
-      if (BANNED_REACTION_GIF_PATTERN.test(metaCombined)) continue;
-
-      seenUrls.add(url);
-      items.push({
-        id: String(row.id || `giphy-${items.length + 1}`).trim(),
-        url,
-        previewUrl: pickGiphyReactionPreviewUrl(row.images, url),
-        title: String(row.title || cleanQuery || 'Reaction GIF').trim().slice(0, 80),
-      });
-
-      if (items.length >= safeLimit) break;
-    }
-
-    if (items.length > 0) {
-      setCachedReactionGifs(cacheKey, items, now);
-      return {
-        gifs: items,
-        provider: 'giphy',
-        cached: false,
-      };
-    }
-
-    if (!cleanQuery) {
-      return {
-        gifs: pickCuratedReactionGifs('', safeLimit),
-        provider: 'curated',
-        cached: false,
-      };
-    }
-
+  if (res.rateLimited) {
+    await markGifHourlyQuotaExhaustedServer();
     return {
-      gifs: [],
-      provider: 'none',
+      gifs: pickCuratedReactionGifs(cleanQuery, safeLimit),
+      provider: 'curated',
       cached: false,
+      rateLimited: true,
+      quotaExhausted: true,
     };
-  } catch {
+  }
+
+  if (!res.ok) {
     return {
       gifs: pickCuratedReactionGifs(cleanQuery, safeLimit),
       provider: 'curated',
       cached: false,
     };
   }
+
+  const seenUrls = new Set<string>();
+  const items: ReactionGifItem[] = [];
+
+  for (const row of res.rows) {
+    if (!row || row.is_sticker) continue;
+    const url = pickBestGiphyImageUrl(row.images);
+    if (!url || seenUrls.has(url) || !isRenderableGifImageUrl(url)) continue;
+
+    const metaCombined = [
+      url,
+      row.title || '',
+      row.slug || '',
+      row.url || '',
+      ...(Array.isArray(row.tags) ? row.tags : []),
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (BANNED_REACTION_GIF_PATTERN.test(metaCombined)) continue;
+
+    seenUrls.add(url);
+    items.push({
+      id: String(row.id || `giphy-${items.length + 1}`).trim(),
+      url,
+      previewUrl: pickGiphyReactionPreviewUrl(row.images, url),
+      title: String(row.title || cleanQuery || 'Reaction GIF').trim().slice(0, 80),
+    });
+
+    if (items.length >= safeLimit) break;
+  }
+
+  if (items.length > 0) {
+    setCachedReactionGifs(cacheKey, items, now);
+    return {
+      gifs: items,
+      provider: 'giphy',
+      cached: false,
+    };
+  }
+
+  if (!cleanQuery) {
+    return {
+      gifs: pickCuratedReactionGifs('', safeLimit),
+      provider: 'curated',
+      cached: false,
+    };
+  }
+
+  return {
+    gifs: [],
+    provider: 'none',
+    cached: false,
+  };
 }
 
 export interface StudioGifItem {
@@ -1192,57 +1130,30 @@ function pickCuratedStudioGifs(cleanQuery: string, limit: number): StudioGifItem
 
 async function searchWikimediaStudioFallback(query: string, limit: number): Promise<StudioGifItem[]> {
   if (!query) return [];
-  try {
-    const params = new URLSearchParams({
-      action: 'query',
-      generator: 'search',
-      gsrsearch: query,
-      gsrnamespace: '6',
-      gsrlimit: String(Math.max(4, limit)),
-      prop: 'imageinfo',
-      iiprop: 'url|mime|size',
-      iiurlwidth: '900',
-      format: 'json',
-      origin: '*',
+  const res = await fetchWikimediaImages({
+    query,
+    limit: Math.max(4, limit),
+    thumbWidth: 900,
+    timeoutMs: 4000,
+  });
+  if (!res.ok) return [];
+  const out: StudioGifItem[] = [];
+  for (const page of res.pages) {
+    const info = page.imageinfo?.[0];
+    const mime = String(info?.mime || '').toLowerCase();
+    const mediaUrl = String(info?.thumburl || info?.url || '').trim();
+    if (!mediaUrl.startsWith('https://')) continue;
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(mime)) continue;
+    if (Number(info?.width || 0) < 400) continue;
+    out.push({
+      id: `wm-${page.pageid || out.length + 1}`,
+      url: mediaUrl,
+      previewUrl: mediaUrl,
+      title: String(page.title || query).replace(/^File:/i, '').replace(/\.[^.]+$/, '').slice(0, 60),
     });
-    const res = await fetch(`https://commons.wikimedia.org/w/api.php?${params.toString()}`, {
-      headers: { 'User-Agent': 'ScrollyBot/1.0 (https://scrolly.live; contact@scrolly.live)', Accept: 'application/json' },
-      signal: AbortSignal.timeout(4000),
-    });
-    if (!res.ok) return [];
-    const json = (await res.json()) as {
-      query?: {
-        pages?: Record<
-          string,
-          {
-            pageid?: number;
-            title?: string;
-            imageinfo?: Array<{ url?: string; thumburl?: string; mime?: string; width?: number }>;
-          }
-        >;
-      };
-    };
-    const pages = Object.values(json.query?.pages || {});
-    const out: StudioGifItem[] = [];
-    for (const page of pages) {
-      const info = page.imageinfo?.[0];
-      const mime = String(info?.mime || '').toLowerCase();
-      const mediaUrl = String(info?.thumburl || info?.url || '').trim();
-      if (!mediaUrl.startsWith('https://')) continue;
-      if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(mime)) continue;
-      if (Number(info?.width || 0) < 400) continue;
-      out.push({
-        id: `wm-${page.pageid || out.length + 1}`,
-        url: mediaUrl,
-        previewUrl: mediaUrl,
-        title: String(page.title || query).replace(/^File:/i, '').replace(/\.[^.]+$/, '').slice(0, 60),
-      });
-      if (out.length >= limit) break;
-    }
-    return out;
-  } catch {
-    return [];
+    if (out.length >= limit) break;
   }
+  return out;
 }
 
 /**
@@ -1266,59 +1177,43 @@ export async function searchStudioGifs(
   if (giphyKey) {
     const quotaStatus = await getHourlyGifQuotaStatusServer();
     if (!quotaStatus.exhausted && (await consumeHourlyGifQuotaServer())) {
-      try {
-        const endpoint = cleanQuery
-          ? 'https://api.giphy.com/v1/gifs/search'
-          : 'https://api.giphy.com/v1/gifs/trending';
-        const params = new URLSearchParams({
-          api_key: giphyKey,
-          limit: '16',
-          offset: '0',
-          rating: 'pg',
-          ...(cleanQuery ? { q: cleanQuery, lang: 'en' } : {}),
-        });
-        const res = await fetch(`${endpoint}?${params.toString()}`, {
-          signal: AbortSignal.timeout(4000),
-          headers: { Accept: 'application/json' },
-        });
-        if (res.status === 429) {
-          await markGifHourlyQuotaExhaustedServer();
-        } else if (res.ok) {
-          const json = (await res.json()) as {
-            data?: Array<{
-              id?: string;
-              title?: string;
-              is_sticker?: number | boolean;
-              images?: GiphyImageVariants;
-            }>;
-          };
-          const items: StudioGifItem[] = [];
-          const seen = new Set<string>();
-          for (const row of json.data || []) {
-            if (!row || row.is_sticker) continue;
-            const url = pickBestGiphyImageUrl(row.images);
-            if (!url || seen.has(url) || !isRenderableGifImageUrl(url)) continue;
-            if (BANNED_REACTION_GIF_PATTERN.test(row.title || '')) continue;
-            seen.add(url);
-            items.push({
-              id: String(row.id || `giphy-${items.length + 1}`),
-              url,
-              previewUrl: pickGiphyReactionPreviewUrl(row.images, url),
-              title: String(row.title || cleanQuery || 'Scene GIF').trim().slice(0, 70),
-            });
-            if (items.length >= safeLimit) break;
-          }
-          if (items.length > 0) {
-            if (studioQueryCache.size >= MAX_CACHE_ENTRIES) {
-              const firstKey = studioQueryCache.keys().next().value;
-              if (firstKey) studioQueryCache.delete(firstKey);
-            }
-            studioQueryCache.set(cacheKey, { gifs: items, expiresAt: now + REACTION_CACHE_TTL_MS });
-            return { gifs: items, provider: 'giphy', cached: false };
-          }
+      const res = await fetchGiphyGifs({
+        apiKey: giphyKey,
+        query: cleanQuery || undefined,
+        endpoint: cleanQuery ? 'search' : 'trending',
+        limit: 16,
+        offset: 0,
+        rating: 'pg',
+        lang: 'en',
+        timeoutMs: 4000,
+      });
+      if (res.rateLimited) {
+        await markGifHourlyQuotaExhaustedServer();
+      } else if (res.ok) {
+        const items: StudioGifItem[] = [];
+        const seen = new Set<string>();
+        for (const row of res.rows) {
+          if (!row || row.is_sticker) continue;
+          const url = pickBestGiphyImageUrl(row.images);
+          if (!url || seen.has(url) || !isRenderableGifImageUrl(url)) continue;
+          if (BANNED_REACTION_GIF_PATTERN.test(row.title || '')) continue;
+          seen.add(url);
+          items.push({
+            id: String(row.id || `giphy-${items.length + 1}`),
+            url,
+            previewUrl: pickGiphyReactionPreviewUrl(row.images, url),
+            title: String(row.title || cleanQuery || 'Scene GIF').trim().slice(0, 70),
+          });
+          if (items.length >= safeLimit) break;
         }
-      } catch {
-        // Fall through cleanly to Wikimedia/curated visuals
+        if (items.length > 0) {
+          if (studioQueryCache.size >= MAX_CACHE_ENTRIES) {
+            const firstKey = studioQueryCache.keys().next().value;
+            if (firstKey) studioQueryCache.delete(firstKey);
+          }
+          studioQueryCache.set(cacheKey, { gifs: items, expiresAt: now + REACTION_CACHE_TTL_MS });
+          return { gifs: items, provider: 'giphy', cached: false };
+        }
       }
     }
   }

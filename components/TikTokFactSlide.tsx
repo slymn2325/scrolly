@@ -6,8 +6,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen,
   Bookmark,
-  ChevronDown,
-  ChevronUp,
   ExternalLink,
   Heart,
   Info,
@@ -170,6 +168,7 @@ interface TikTokFactSlideProps {
   isActive?: boolean;
   isGuessLocked?: boolean;
   cookieBannerVisible?: boolean;
+  onCardExpand?: (fact: FactCard) => void;
   onFlip: (fact: FactCard) => void;
   onDoubleTapLike: (fact: FactCard) => void;
   onDwellRead: (fact: FactCard) => void;
@@ -212,7 +211,8 @@ export default function TikTokFactSlide({
   isFirstCard = false,
   isActive = true,
   isGuessLocked = false,
-  cookieBannerVisible = false,
+  cookieBannerVisible: _cookieBannerVisible = false,
+  onCardExpand,
   onFlip: _onFlip,
   onDoubleTapLike,
   onDwellRead,
@@ -239,6 +239,7 @@ export default function TikTokFactSlide({
     tier: 'spotOn' | 'close' | 'participated';
     earnedXp: number;
     accuracyPct: number;
+    userGuess?: number;
   } | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [cardOverlay, setCardOverlay] = useState<CardOverlay | null>(null);
@@ -845,6 +846,7 @@ export default function TikTokFactSlide({
             lang={lang}
             isFirstCard={isFirstCard}
             isActive={isActive}
+            showMotionControl={!(resolvedGifUrl && !gifFailed)}
             onButtonPop={onButtonPop}
             topicText={topicText}
             tag={localized.tag}
@@ -881,6 +883,7 @@ export default function TikTokFactSlide({
               if (!isExpanded) {
                 onButtonPop();
                 setIsExpanded(true);
+                onCardExpand?.(fact);
                 void trackEvent(factSlug, fact.category, 'expand', { surface: 'bottom_sheet' });
               }
             }}
@@ -893,11 +896,7 @@ export default function TikTokFactSlide({
                       ? 'pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-2.5'
                       : 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-3.5'
                   }`
-                : `cursor-pointer overflow-hidden ${
-                    cookieBannerVisible
-                      ? 'pb-[calc(5rem+env(safe-area-inset-bottom)+68px)] md:pb-4'
-                      : 'pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-4'
-                  }`
+                : 'cursor-pointer overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-4'
             }`}
           >
             <div
@@ -976,6 +975,7 @@ export default function TikTokFactSlide({
                 setIsExpanded((prev) => {
                   const next = !prev;
                   if (next) {
+                    onCardExpand?.(fact);
                     void trackEvent(factSlug, fact.category, 'expand', { surface: 'headline' });
                   }
                   return next;
@@ -1008,6 +1008,7 @@ export default function TikTokFactSlide({
                   e.stopPropagation();
                   onButtonPop();
                   setIsExpanded(true);
+                  onCardExpand?.(fact);
                   void trackEvent(factSlug, fact.category, 'expand', { surface: 'expand_hint' });
                 }}
                 onDoubleClick={(e) => e.stopPropagation()}
@@ -1093,6 +1094,10 @@ export default function TikTokFactSlide({
                           tier: nextTier,
                           earnedXp: xpAwarded,
                           accuracyPct: details.accuracyPct,
+                          ...(typeof details.userGuess === 'number' &&
+                          Number.isFinite(details.userGuess)
+                            ? { userGuess: details.userGuess }
+                            : {}),
                         });
                         setLocalGuessLocked(true);
                         onGuessLocked?.(fact.id);
@@ -1143,11 +1148,7 @@ export default function TikTokFactSlide({
             data-testid="reels-action-column"
             onClick={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
-            className={`absolute right-2 z-rail flex flex-col items-center gap-2 lg:hidden ${
-              cookieBannerVisible
-                ? 'bottom-[calc(6rem+env(safe-area-inset-bottom)+68px)] md:bottom-5'
-                : 'bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-5'
-            }`}
+            className="absolute right-2 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-rail flex flex-col items-center gap-2 md:bottom-5 lg:hidden"
           >
             <div className="flex flex-col items-center gap-0.5">
               <IconButton
@@ -1202,30 +1203,6 @@ export default function TikTokFactSlide({
             <IconButton label={t.shareFact} data-testid="card-share-btn" onClick={handleShareClick}>
               <Share size={24} strokeWidth={2} />
             </IconButton>
-            <div className="hidden flex-col items-center gap-2 lg:flex">
-              <IconButton
-                label={lang === 'tr' ? 'Önceki kart' : 'Previous card'}
-                data-testid="card-prev-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  window.dispatchEvent(new CustomEvent('scrolly-feed-step', { detail: { direction: -1 } }));
-                }}
-                className="hidden lg:flex"
-              >
-                <ChevronUp size={24} strokeWidth={2} />
-              </IconButton>
-              <IconButton
-                label={lang === 'tr' ? 'Sonraki kart' : 'Next card'}
-                data-testid="card-next-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  window.dispatchEvent(new CustomEvent('scrolly-feed-step', { detail: { direction: 1 } }));
-                }}
-                className="hidden lg:flex"
-              >
-                <ChevronDown size={24} strokeWidth={2} />
-              </IconButton>
-            </div>
           </div>
         )}
 
