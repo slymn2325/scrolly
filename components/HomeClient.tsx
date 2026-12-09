@@ -5,14 +5,19 @@ import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import CookieBanner from '@/components/CookieBanner';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import Skeleton from '@/components/cikartma/Skeleton';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { vocabCardToFactCard } from '@/utils/duelLobby';
+import { getDueLocalSrsItems, recordSrsReviewAndSync } from '@/utils/srsQueue';
 import DeferredAdSense from '@/components/DeferredAdSense';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { applyGoogleConsentChoice } from '@/utils/consent';
-import type { DuelChallengeConfig } from '@/components/DuelModal';
+import DuelModal, { type DuelChallengeConfig } from '@/components/DuelModal';
+import DiplomaProfileModal from '@/components/DiplomaProfileModal';
+import LeaderboardModal from '@/components/LeaderboardModal';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
+import DesktopFeedSideRail from '@/components/DesktopFeedSideRail';
 import ExploreTopHeader from '@/components/ExploreTopHeader';
 import IosFloatingIslandDock, { type DockTabId } from '@/components/IosFloatingIslandDock';
 import LanguagePickerModal from '@/components/LanguagePickerModal';
@@ -28,7 +33,7 @@ import PwaInstallPrompt, {
   clearPwaDismissed,
   type BeforeInstallPromptEvent,
 } from '@/components/PwaInstallPrompt';
-import type { QuizModeChoice } from '@/components/QuizHubModal';
+import QuizHubModal, { type QuizModeChoice } from '@/components/QuizHubModal';
 import TikTokFeed, {
   type FeedSlideItem,
   type TikTokFeedHandle,
@@ -75,6 +80,7 @@ import {
   type DailyTripleBundle,
 } from '@/lib/dailyTriple';
 import { isShortRoomCode, normalizeRoomCode } from '@/lib/duelStore';
+import { resolveInitialHomeTab } from '@/lib/homeTab';
 import {
   getDefaultTargetLang,
   normalizeEnabledLanguage,
@@ -157,7 +163,6 @@ import {
   getLeagueInfo,
   getTodayDateString,
   getTopCategory,
-  getTotalCardsViewed,
   loadUserMemory,
   localizeDisplayNickname,
   markFactIdSeen,
@@ -204,27 +209,10 @@ const MemoryQuizCard = dynamic(() => import('@/components/MemoryQuizCard'), {
   ssr: false,
   loading: () => <StageLoadingSkeleton />,
 });
-const LeaderboardModal = dynamic(() => import('@/components/LeaderboardModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const QuizHubModal = dynamic(() => import('@/components/QuizHubModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const DuelModal = dynamic(() => import('@/components/DuelModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const DiplomaProfileModal = dynamic(() => import('@/components/DiplomaProfileModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
 const ShareResultModal = dynamic(() => import('@/components/ShareResultModal'), { ssr: false });
 const WelcomeExploreModal = dynamic(() => import('@/components/WelcomeExploreModal'), { ssr: false });
 const MiniOnboardingHint = dynamic(() => import('@/components/MiniOnboardingHint'), { ssr: false });
 const PwaInstallGuideModal = dynamic(() => import('@/components/PwaInstallGuideModal'), { ssr: false });
-const DesktopFeedSideRail = dynamic(() => import('@/components/DesktopFeedSideRail'), { ssr: false });
 const LazyAuthPrompt = dynamic(() => import('@/components/LazyAuthPrompt'), { ssr: false });
 
 const WELCOME_DISMISS_KEY = 'scrolly_welcome_dismissed_v1';
@@ -334,6 +322,7 @@ interface HomeClientProps {
   initialLang?: 'tr' | 'en';
   initialUiLang?: EnabledLanguageCode;
   initialUiStrings?: UiStrings;
+  initialTab?: DockTabId;
 }
 
 type RemoteProfileWithLang = NonNullable<Awaited<ReturnType<typeof fetchProfileFromApi>>> & {
@@ -385,12 +374,17 @@ function mergeFactsById(base: FactCardType[], incoming: FactCardType[]): FactCar
 }
 
 const FEED_SESSION_STORAGE_KEY = 'scrolly_feed_session_v1';
+const FEED_SESSION_SLIDE_INDEX_KEY = 'scrolly_feed_session_index_v1';
 
 interface StoredFeedSession {
   category: CategoryFilter;
   deckIds: string[];
   slideIndex: number;
 }
+
+let lastPersistedSessionCategory: CategoryFilter | null = null;
+let lastPersistedSessionDeck: FactCardType[] | null = null;
+let lastPersistedSessionDeckLength = -1;
 
 function readFeedSession(): StoredFeedSession | null {
   if (typeof window === 'undefined') return null;
@@ -405,13 +399,19 @@ function readFeedSession(): StoredFeedSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredFeedSession>;
     if (!Array.isArray(parsed.deckIds) || parsed.deckIds.length === 0) return null;
+    const rawSlideIndex = window.sessionStorage.getItem(FEED_SESSION_SLIDE_INDEX_KEY);
+    const parsedSlideIndex =
+      rawSlideIndex !== null ? Number.parseInt(rawSlideIndex, 10) : Number.NaN;
+    const slideIndex =
+      Number.isFinite(parsedSlideIndex) && parsedSlideIndex >= 0
+        ? Math.floor(parsedSlideIndex)
+        : typeof parsed.slideIndex === 'number' && parsed.slideIndex >= 0
+          ? Math.floor(parsed.slideIndex)
+          : 0;
     return {
       category: (parsed.category as CategoryFilter) ?? 'all',
       deckIds: parsed.deckIds.filter((id): id is string => typeof id === 'string'),
-      slideIndex:
-        typeof parsed.slideIndex === 'number' && parsed.slideIndex >= 0
-          ? Math.floor(parsed.slideIndex)
-          : 0,
+      slideIndex,
     };
   } catch {
     return null;
@@ -425,21 +425,38 @@ function persistFeedSession(
 ): void {
   if (typeof window === 'undefined') return;
   try {
+    const safeSlideIndex = Math.max(0, Math.floor(slideIndex));
+    if (
+      category === lastPersistedSessionCategory &&
+      deck === lastPersistedSessionDeck &&
+      deck.length === lastPersistedSessionDeckLength
+    ) {
+      window.sessionStorage.setItem(FEED_SESSION_SLIDE_INDEX_KEY, String(safeSlideIndex));
+      return;
+    }
     const payload: StoredFeedSession = {
       category,
       deckIds: deck.map((item) => item.id),
-      slideIndex: Math.max(0, Math.floor(slideIndex)),
+      slideIndex: safeSlideIndex,
     };
     window.sessionStorage.setItem(FEED_SESSION_STORAGE_KEY, JSON.stringify(payload));
+    window.sessionStorage.setItem(FEED_SESSION_SLIDE_INDEX_KEY, String(safeSlideIndex));
+    lastPersistedSessionCategory = category;
+    lastPersistedSessionDeck = deck;
+    lastPersistedSessionDeckLength = deck.length;
   } catch {
     // Ignore storage failures in private mode
   }
 }
 
 function clearFeedSession(): void {
+  lastPersistedSessionCategory = null;
+  lastPersistedSessionDeck = null;
+  lastPersistedSessionDeckLength = -1;
   if (typeof window === 'undefined') return;
   try {
     window.sessionStorage.removeItem(FEED_SESSION_STORAGE_KEY);
+    window.sessionStorage.removeItem(FEED_SESSION_SLIDE_INDEX_KEY);
   } catch {
     // Ignore storage failures
   }
@@ -614,6 +631,7 @@ export default function HomeClient({
   initialLang = 'tr',
   initialUiLang,
   initialUiStrings,
+  initialTab = 'explore',
 }: HomeClientProps) {
   const resolvedInitialUiLang: EnabledLanguageCode =
     normalizeEnabledLanguage(initialUiLang) ?? initialLang;
@@ -659,6 +677,7 @@ export default function HomeClient({
   memoryRef.current = memory;
   const activeSlideIndexRef = useRef(0);
   const [exploreSlideIndex, setExploreSlideIndex] = useState(0);
+  const [restoreSlideIndex, setRestoreSlideIndex] = useState(0);
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
   const [activeSuperGroup, setActiveSuperGroup] = useState<CategorySuperGroupId>('all');
   const [vocabLevelFilter, setVocabLevelFilter] = useState<VocabLevelFilter>('all');
@@ -682,7 +701,7 @@ export default function HomeClient({
   const pendingToastRef = useRef<string | null>(null);
   const toastFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [activeTab, setActiveTab] = useState<DockTabId>('explore');
+  const [activeTab, setActiveTab] = useState<DockTabId>(initialTab);
   const [visitedTabs, setVisitedTabs] = useState<Partial<Record<DockTabId, true>>>({});
   const [notebookFocus, setNotebookFocus] = useState(0);
   const [chromeBlocked, setChromeBlocked] = useState(false);
@@ -697,6 +716,13 @@ export default function HomeClient({
     fact: FactCardType;
     resolvedGifUrl?: string | null;
   } | null>(null);
+  const [closingDetailCard, setClosingDetailCard] = useState<{
+    fact: FactCardType;
+    resolvedGifUrl?: string | null;
+  } | null>(null);
+  const activeDetailCardRef = useRef(activeDetailCard);
+  activeDetailCardRef.current = activeDetailCard;
+  const detailCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [maxSwipedCards, setMaxSwipedCards] = useState(0);
   const [manualPwaOpen, setManualPwaOpen] = useState(false);
   const [showPwaGuideModal, setShowPwaGuideModal] = useState(false);
@@ -738,13 +764,69 @@ export default function HomeClient({
     setMiniOnboardingDismissed(true);
   }, []);
 
-  const dismissCardOverlays = useCallback(() => {
+  const clearDetailCloseTimer = useCallback(() => {
+    if (detailCloseTimerRef.current) {
+      clearTimeout(detailCloseTimerRef.current);
+      detailCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const handleOpenDetail = useCallback(
+    (fact: FactCardType, resolvedGifUrl?: string | null) => {
+      clearDetailCloseTimer();
+      setClosingDetailCard(null);
+      setActiveDetailCard({ fact, resolvedGifUrl });
+    },
+    [clearDetailCloseTimer]
+  );
+
+  const handleCloseDetail = useCallback(() => {
+    clearDetailCloseTimer();
+    const current = activeDetailCardRef.current;
     setActiveDetailCard(null);
+    if (!current) {
+      setClosingDetailCard(null);
+      return;
+    }
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      setClosingDetailCard(null);
+      return;
+    }
+    setClosingDetailCard(current);
+    detailCloseTimerRef.current = setTimeout(() => {
+      detailCloseTimerRef.current = null;
+      setClosingDetailCard(null);
+    }, 520);
+  }, [clearDetailCloseTimer]);
+
+  const handleDetailFlipTransitionEnd = useCallback(
+    (event: React.TransitionEvent<HTMLDivElement>) => {
+      if (event.target !== event.currentTarget || event.propertyName !== 'transform') return;
+      if (!activeDetailCardRef.current) {
+        clearDetailCloseTimer();
+        setClosingDetailCard(null);
+      }
+    },
+    [clearDetailCloseTimer]
+  );
+
+  useEffect(() => {
+    return () => {
+      clearDetailCloseTimer();
+    };
+  }, [clearDetailCloseTimer]);
+
+  const dismissCardOverlays = useCallback(() => {
+    handleCloseDetail();
     setStoryShareFact(null);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('scrolly-close-card-overlays'));
     }
-  }, []);
+  }, [handleCloseDetail]);
 
   const activeCardKey =
     activeSlide?.type === 'fact'
@@ -792,11 +874,11 @@ export default function HomeClient({
       }
       e.preventDefault();
       e.stopPropagation();
-      setActiveDetailCard(null);
+      handleCloseDetail();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [activeDetailCard]);
+  }, [activeDetailCard, handleCloseDetail]);
 
   // Resolve local state + ?tab= / ?category= / ?vocab= / ?fact= / ?room= synchronously before first paint
   useIsomorphicLayoutEffect(() => {
@@ -865,19 +947,13 @@ export default function HomeClient({
       const roomParam = searchParams.get('room');
       const leagueParam = searchParams.get('league')?.trim().toUpperCase() ?? null;
       openQuizParam = searchParams.get('openQuiz');
-      const rawMode = searchParams.get('mode')?.toLowerCase() ?? null;
       const rawTab = searchParams.get('tab')?.toLowerCase() ?? null;
-      if (rawTab === 'quiz' || rawMode === 'daily') resolvedTab = 'quiz';
-      else if (rawTab === 'leaderboard') resolvedTab = 'leaderboard';
-      else if (rawTab === 'duel') resolvedTab = 'duel';
-      else if (rawTab === 'profile' || rawTab === 'diploma') resolvedTab = 'diploma';
-      else if (rawTab === 'language' || rawTab === 'dil') {
-        resolvedTab = 'explore';
-        if (!requestedCategory) requestedCategory = 'vocabulary';
+      resolvedTab = resolveInitialHomeTab(searchParams).explicitTab;
+      if ((rawTab === 'language' || rawTab === 'dil') && !requestedCategory) {
+        requestedCategory = 'vocabulary';
       }
 
       if (leagueParam && /^[A-Z0-9]{6,8}$/.test(leagueParam)) {
-        resolvedTab = 'leaderboard';
         setIncomingLeagueCode(leagueParam);
       }
 
@@ -887,7 +963,6 @@ export default function HomeClient({
         roomCodeCandidate = normalizeRoomCode(duelParam);
       }
       if (roomCodeCandidate) {
-        resolvedTab = 'duel';
         setIncomingRoomCode(roomCodeCandidate);
         setIncomingDuel(null);
         setActiveQuiz(null);
@@ -938,6 +1013,7 @@ export default function HomeClient({
         : 0;
       activeSlideIndexRef.current = targetIdx;
       setExploreSlideIndex(targetIdx);
+      setRestoreSlideIndex(targetIdx);
       setSuppressInitialFactSync(false);
       return;
     }
@@ -968,6 +1044,7 @@ export default function HomeClient({
       );
       activeSlideIndexRef.current = clampedIdx;
       setExploreSlideIndex(clampedIdx);
+      setRestoreSlideIndex(clampedIdx);
       setDeckFacts(initialDeck);
       if (initialDeck[clampedIdx]) {
         setSeedFact(initialDeck[clampedIdx]);
@@ -992,6 +1069,7 @@ export default function HomeClient({
       );
       activeSlideIndexRef.current = 0;
       setExploreSlideIndex(0);
+      setRestoreSlideIndex(0);
       setDeckFacts(initialDeck);
       if (initialDeck[0]) {
         setSeedFact(initialDeck[0]);
@@ -1065,6 +1143,7 @@ export default function HomeClient({
         setDeckFacts(rebuiltDeck);
         activeSlideIndexRef.current = clampedIdx;
         setExploreSlideIndex(clampedIdx);
+        setRestoreSlideIndex(clampedIdx);
         if (rebuiltDeck[clampedIdx]) {
           setSeedFact(rebuiltDeck[clampedIdx]);
           setActiveFact(rebuiltDeck[clampedIdx]);
@@ -1173,9 +1252,6 @@ export default function HomeClient({
         if (!loadedAnyPage) {
           loadedAnyPage = true;
           setUsingLocalFallback(false);
-          if (pageRes.vocabulary && pageRes.vocabulary.length > 0) {
-            setDbVocabulary(pageRes.vocabulary);
-          }
         }
         workingPool = applyFactBatch(pageRes.facts) ?? workingPool;
         offset += pageRes.facts.length;
@@ -1611,7 +1687,44 @@ export default function HomeClient({
         };
         if (vocabFetchSeqRef.current !== reqSeq) return;
         if (json.ok && Array.isArray(json.cards)) {
-          const incoming = json.cards;
+          let incoming = json.cards;
+          let isGenerating = Boolean(json.generating);
+
+          if (
+            pollAttempt === 0 &&
+            incoming.length < 10 &&
+            pairNative !== pairTarget &&
+            authUserRef.current
+          ) {
+            try {
+              const genRes = await fetch('/api/vocab', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  nativeLang: pairNative,
+                  targetLang: pairTarget,
+                  cefr: pairCefr,
+                  limit: 60,
+                }),
+              });
+              if (genRes.ok) {
+                const genJson = (await genRes.json()) as {
+                  ok?: boolean;
+                  cards?: VocabularyCard[];
+                  generating?: boolean;
+                };
+                if (vocabFetchSeqRef.current !== reqSeq) return;
+                if (genJson.ok && Array.isArray(genJson.cards)) {
+                  incoming = genJson.cards;
+                  isGenerating = Boolean(genJson.generating);
+                }
+              }
+            } catch {
+              // Keep cached cards from GET gracefully
+            }
+          }
+
           setDbVocabulary((prev) => {
             const keepOtherPairs = prev.filter(
               (c) =>
@@ -1620,7 +1733,7 @@ export default function HomeClient({
             );
             return [...incoming, ...keepOtherPairs];
           });
-          if (json.generating && incoming.length === 0 && pollAttempt < 5) {
+          if (isGenerating && incoming.length === 0 && pollAttempt < 5) {
             retryScheduled = true;
             vocabRetryTimerRef.current = setTimeout(() => {
               vocabRetryTimerRef.current = null;
@@ -1859,6 +1972,10 @@ export default function HomeClient({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ slug, targetLang: requestLang }),
         });
+        if (res.status === 401) {
+          failedTranslateUntilRef.current.set(cacheKey, Date.now() + 5 * 60_000);
+          return;
+        }
         if (res.status === 429 || res.status === 503) {
           const retryAfterHeader = Number(res.headers.get('Retry-After') || '30');
           const backoffMs =
@@ -1968,125 +2085,137 @@ export default function HomeClient({
     Boolean(memory.lastDailyQuizDate) && memory.lastDailyQuizDate === getTodayDateString();
   const showQuizDot = memory.cardsSinceLastQuiz >= 5 || !dailyCompleted;
 
-  const syncHomeLanguageUrl = (nextUi: EnabledLanguageCode) => {
-    if (typeof window === 'undefined') return;
-    const path = window.location.pathname;
-    const onHomePath = path === '/' || path === '/en' || path === '/en/';
-    if (!onHomePath) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete('fact');
-    if (nextUi === 'en') {
-      url.pathname = '/en';
-      url.searchParams.delete('lang');
-    } else if (nextUi === 'tr') {
-      url.pathname = '/';
-      url.searchParams.delete('lang');
-    } else {
-      url.pathname = '/';
-      url.searchParams.set('lang', nextUi);
-    }
-    if (activeCategoryRef.current === 'vocabulary' && activeSlide?.type === 'vocabulary') {
-      url.searchParams.set('category', 'vocabulary');
-      url.searchParams.set('vocab', activeSlide.card.id);
-    }
-    const nextHref = `${url.pathname}${url.search}${url.hash}`;
-    const currentHref = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (nextHref !== currentHref) {
-      window.history.replaceState(window.history.state, '', nextHref);
-    }
-  };
+  const syncHomeLanguageUrl = useCallback(
+    (nextUi: EnabledLanguageCode) => {
+      if (typeof window === 'undefined') return;
+      const path = window.location.pathname;
+      const onHomePath = path === '/' || path === '/en' || path === '/en/';
+      if (!onHomePath) return;
+      const url = new URL(window.location.href);
+      url.searchParams.delete('fact');
+      if (nextUi === 'en') {
+        url.pathname = '/en';
+        url.searchParams.delete('lang');
+      } else if (nextUi === 'tr') {
+        url.pathname = '/';
+        url.searchParams.delete('lang');
+      } else {
+        url.pathname = '/';
+        url.searchParams.set('lang', nextUi);
+      }
+      if (activeCategoryRef.current === 'vocabulary' && activeSlide?.type === 'vocabulary') {
+        url.searchParams.set('category', 'vocabulary');
+        url.searchParams.set('vocab', activeSlide.card.id);
+      }
+      const nextHref = `${url.pathname}${url.search}${url.hash}`;
+      const currentHref = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (nextHref !== currentHref) {
+        window.history.replaceState(window.history.state, '', nextHref);
+      }
+    },
+    [activeSlide]
+  );
 
-  const handleChangeLang = (nextLang: Language) => {
-    userTouchedLangPrefsRef.current = true;
-    vibrateTap(12);
-    playPop(soundEnabled);
-    uiLangRef.current = nextLang;
-    writeLanguageCookie(nextLang);
-    writeUiLanguageCookie(nextLang);
-    setUiLang(nextLang);
-    setUiStrings(getSyncUiStrings(nextLang));
-    void loadUiStringsForLang(nextLang);
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = nextLang === 'en' ? 'en' : 'tr';
-      document.documentElement.dir = 'ltr';
-    }
-    setNativeLang(nextLang);
-    if (targetLang === nextLang) {
-      setTargetLang(getDefaultTargetLang(nextLang));
-    }
-    setMemory((prev) => {
-      const updated = {
-        ...prev,
-        lang: nextLang,
-        nickname: localizeDisplayNickname(prev.nickname, nextLang),
-      };
-      saveUserMemory(updated);
-      return updated;
-    });
-    syncHomeLanguageUrl(nextLang);
-  };
+  const handleChangeLang = useCallback(
+    (nextLang: Language) => {
+      userTouchedLangPrefsRef.current = true;
+      vibrateTap(12);
+      playPop(soundEnabled);
+      uiLangRef.current = nextLang;
+      writeLanguageCookie(nextLang);
+      writeUiLanguageCookie(nextLang);
+      setUiLang(nextLang);
+      setUiStrings(getSyncUiStrings(nextLang));
+      void loadUiStringsForLang(nextLang);
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = nextLang === 'en' ? 'en' : 'tr';
+        document.documentElement.dir = 'ltr';
+      }
+      setNativeLang(nextLang);
+      if (targetLang === nextLang) {
+        setTargetLang(getDefaultTargetLang(nextLang));
+      }
+      setMemory((prev) => {
+        const updated = {
+          ...prev,
+          lang: nextLang,
+          nickname: localizeDisplayNickname(prev.nickname, nextLang),
+        };
+        saveUserMemory(updated);
+        return updated;
+      });
+      syncHomeLanguageUrl(nextLang);
+    },
+    [loadUiStringsForLang, soundEnabled, syncHomeLanguageUrl, targetLang]
+  );
 
-  const handleChangeUiLang = (nextUi: EnabledLanguageCode) => {
-    userTouchedLangPrefsRef.current = true;
-    vibrateTap(10);
-    playPop(soundEnabled);
-    uiLangRef.current = nextUi;
-    writeUiLanguageCookie(nextUi);
-    setUiLang(nextUi);
-    setUiStrings(getSyncUiStrings(nextUi));
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = nextUi;
-      document.documentElement.dir = getUiDirection(nextUi);
-    }
-    setNativeLang(nextUi);
-    if (targetLang === nextUi) {
-      setTargetLang(getDefaultTargetLang(nextUi));
-    }
-    void loadUiStringsForLang(nextUi);
-    if (nextUi === 'tr' || nextUi === 'en') {
-      handleChangeLang(nextUi);
-      return;
-    }
-    const baseLang: Language = 'en';
-    writeLanguageCookie(baseLang);
-    setMemory((prev) => {
-      if (prev.lang === baseLang) return prev;
-      const updated = {
-        ...prev,
-        lang: baseLang,
-        nickname: localizeDisplayNickname(prev.nickname, baseLang),
-      };
-      saveUserMemory(updated);
-      return updated;
-    });
-    syncHomeLanguageUrl(nextUi);
-  };
+  const handleChangeUiLang = useCallback(
+    (nextUi: EnabledLanguageCode) => {
+      userTouchedLangPrefsRef.current = true;
+      vibrateTap(10);
+      playPop(soundEnabled);
+      uiLangRef.current = nextUi;
+      writeUiLanguageCookie(nextUi);
+      setUiLang(nextUi);
+      setUiStrings(getSyncUiStrings(nextUi));
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = nextUi;
+        document.documentElement.dir = getUiDirection(nextUi);
+      }
+      setNativeLang(nextUi);
+      if (targetLang === nextUi) {
+        setTargetLang(getDefaultTargetLang(nextUi));
+      }
+      void loadUiStringsForLang(nextUi);
+      if (nextUi === 'tr' || nextUi === 'en') {
+        handleChangeLang(nextUi);
+        return;
+      }
+      const baseLang: Language = 'en';
+      writeLanguageCookie(baseLang);
+      setMemory((prev) => {
+        if (prev.lang === baseLang) return prev;
+        const updated = {
+          ...prev,
+          lang: baseLang,
+          nickname: localizeDisplayNickname(prev.nickname, baseLang),
+        };
+        saveUserMemory(updated);
+        return updated;
+      });
+      syncHomeLanguageUrl(nextUi);
+    },
+    [handleChangeLang, loadUiStringsForLang, soundEnabled, syncHomeLanguageUrl, targetLang]
+  );
 
-  const handleChangeLanguagePair = (next: LanguagePairSelection) => {
-    userTouchedLangPrefsRef.current = true;
-    const nextTarget =
-      next.targetLang === next.uiLang ? getDefaultTargetLang(next.uiLang) : next.targetLang;
-    setNativeLang(next.uiLang);
-    setTargetLang(nextTarget);
-    setCefrLevel(next.cefrLevel);
-    if (
-      next.cefrLevel === 'ALL' ||
-      next.cefrLevel === 'A1' ||
-      next.cefrLevel === 'A2' ||
-      next.cefrLevel === 'B1' ||
-      next.cefrLevel === 'B2' ||
-      next.cefrLevel === 'C1' ||
-      next.cefrLevel === 'C2'
-    ) {
-      setVocabLevelFilter(next.cefrLevel === 'ALL' ? 'all' : next.cefrLevel);
-    }
-    void fetchVocabForPair(next.uiLang, nextTarget, next.cefrLevel, true);
-    if (next.uiLang !== uiLangRef.current) {
-      handleChangeUiLang(next.uiLang);
-    }
-  };
+  const handleChangeLanguagePair = useCallback(
+    (next: LanguagePairSelection) => {
+      userTouchedLangPrefsRef.current = true;
+      const nextTarget =
+        next.targetLang === next.uiLang ? getDefaultTargetLang(next.uiLang) : next.targetLang;
+      setNativeLang(next.uiLang);
+      setTargetLang(nextTarget);
+      setCefrLevel(next.cefrLevel);
+      if (
+        next.cefrLevel === 'ALL' ||
+        next.cefrLevel === 'A1' ||
+        next.cefrLevel === 'A2' ||
+        next.cefrLevel === 'B1' ||
+        next.cefrLevel === 'B2' ||
+        next.cefrLevel === 'C1' ||
+        next.cefrLevel === 'C2'
+      ) {
+        setVocabLevelFilter(next.cefrLevel === 'ALL' ? 'all' : next.cefrLevel);
+      }
+      void fetchVocabForPair(next.uiLang, nextTarget, next.cefrLevel, true);
+      if (next.uiLang !== uiLangRef.current) {
+        handleChangeUiLang(next.uiLang);
+      }
+    },
+    [fetchVocabForPair, handleChangeUiLang]
+  );
 
-  const handleToggleDarkMode = () => {
+  const handleToggleDarkMode = useCallback(() => {
     vibrateTap(12);
     playPop(soundEnabled);
     const prefersDark =
@@ -2101,9 +2230,9 @@ export default function HomeClient({
       saveUserMemory(updated);
       return updated;
     });
-  };
+  }, [soundEnabled]);
 
-  const handleToggleSound = () => {
+  const handleToggleSound = useCallback(() => {
     vibrateTap(12);
     setMemory((prev) => {
       const nextSound = !prev.soundEnabled;
@@ -2112,7 +2241,7 @@ export default function HomeClient({
       if (nextSound) playPop(true);
       return updated;
     });
-  };
+  }, []);
 
   useEffect(() => {
     const onTheme = () => handleToggleDarkMode();
@@ -2168,98 +2297,102 @@ export default function HomeClient({
     setAuthNudgeOpen(true);
   }, []);
 
-  const handleSelectCategory = (cat: CategoryFilter) => {
-    vibrateTap(12);
-    playPop(soundEnabled);
-    setActiveDetailCard(null);
-    setShowPwaGuideModal(false);
-    restoredFeedSessionRef.current = null;
-    requestedFactSlugRef.current = null;
-    setSuppressInitialFactSync(false);
-    activeCategoryRef.current = cat;
-    activeSlideIndexRef.current = 0;
-    setExploreSlideIndex(0);
-    setActiveCategory(cat);
-    setActiveTab((prev) => (prev === 'language' ? 'explore' : prev));
+  const handleSelectCategory = useCallback(
+    (cat: CategoryFilter) => {
+      vibrateTap(12);
+      playPop(soundEnabled);
+      handleCloseDetail();
+      setShowPwaGuideModal(false);
+      restoredFeedSessionRef.current = null;
+      requestedFactSlugRef.current = null;
+      setSuppressInitialFactSync(false);
+      activeCategoryRef.current = cat;
+      activeSlideIndexRef.current = 0;
+      setExploreSlideIndex(0);
+      setRestoreSlideIndex(0);
+      setActiveCategory(cat);
+      setActiveTab((prev) => (prev === 'language' ? 'explore' : prev));
 
-    if (typeof window !== 'undefined') {
-      try {
-        const currentUrl = new URL(window.location.href);
-        currentUrl.searchParams.delete('fact');
-        currentUrl.searchParams.delete('vocab');
-        if (cat !== 'vocabulary') {
-          currentUrl.searchParams.delete('level');
-        }
-        if (cat === 'all') {
-          currentUrl.searchParams.delete('category');
-        } else {
-          currentUrl.searchParams.set('category', cat);
-        }
-        window.history.replaceState(
-          window.history.state,
-          '',
-          `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`
-        );
-      } catch {
-        // Ignore history API errors in restricted webviews
-      }
-    }
-
-    const prevMem = memoryRef.current;
-    const nextMem =
-      cat !== 'all' && cat !== 'vocabulary'
-        ? boostCategoryWeight(prevMem, cat, 1)
-        : prevMem;
-    if (nextMem !== prevMem) {
-      setMemory(nextMem);
-    }
-
-    const newDeck = buildPersonalizedDeck(
-      allFactsRef.current,
-      cat,
-      nextMem.seenIds,
-      nextMem.categoryWeights,
-      true
-    );
-    setDeckFacts(newDeck);
-    persistFeedSession(cat, newDeck, 0);
-    if (cat === 'vocabulary') {
-      setActiveFact(null);
-    } else if (newDeck[0]) {
-      setSeedFact(newDeck[0]);
-      setActiveFact(newDeck[0]);
-    }
-
-    feedRef.current?.scrollToTop();
-
-    if (cat !== 'all' && cat !== 'vocabulary') {
-      const currentCount = allFactsRef.current.filter((f) => f.category === cat).length;
-      if (currentCount < 10) {
-        void fetchPaginatedFactsFromApi({ offset: 0, limit: 60, category: cat }).then((res) => {
-          if (!res || res.facts.length === 0) return;
-          const merged = mergeFactsById(allFactsRef.current, res.facts);
-          allFactsRef.current = merged;
-          setAllFacts(merged);
-          if (activeCategoryRef.current === cat) {
-            const mem = loadUserMemory();
-            const refreshed = buildPersonalizedDeck(
-              merged,
-              cat,
-              mem.seenIds,
-              mem.categoryWeights,
-              true
-            );
-            setDeckFacts(refreshed);
-            persistFeedSession(cat, refreshed, 0);
-            if (refreshed[0]) {
-              setSeedFact(refreshed[0]);
-              setActiveFact(refreshed[0]);
-            }
+      if (typeof window !== 'undefined') {
+        try {
+          const currentUrl = new URL(window.location.href);
+          currentUrl.searchParams.delete('fact');
+          currentUrl.searchParams.delete('vocab');
+          if (cat !== 'vocabulary') {
+            currentUrl.searchParams.delete('level');
           }
-        });
+          if (cat === 'all') {
+            currentUrl.searchParams.delete('category');
+          } else {
+            currentUrl.searchParams.set('category', cat);
+          }
+          window.history.replaceState(
+            window.history.state,
+            '',
+            `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`
+          );
+        } catch {
+          // Ignore history API errors in restricted webviews
+        }
       }
-    }
-  };
+
+      const prevMem = memoryRef.current;
+      const nextMem =
+        cat !== 'all' && cat !== 'vocabulary'
+          ? boostCategoryWeight(prevMem, cat, 1)
+          : prevMem;
+      if (nextMem !== prevMem) {
+        setMemory(nextMem);
+      }
+
+      const newDeck = buildPersonalizedDeck(
+        allFactsRef.current,
+        cat,
+        nextMem.seenIds,
+        nextMem.categoryWeights,
+        true
+      );
+      setDeckFacts(newDeck);
+      persistFeedSession(cat, newDeck, 0);
+      if (cat === 'vocabulary') {
+        setActiveFact(null);
+      } else if (newDeck[0]) {
+        setSeedFact(newDeck[0]);
+        setActiveFact(newDeck[0]);
+      }
+
+      feedRef.current?.scrollToTop();
+
+      if (cat !== 'all' && cat !== 'vocabulary') {
+        const currentCount = allFactsRef.current.filter((f) => f.category === cat).length;
+        if (currentCount < 10) {
+          void fetchPaginatedFactsFromApi({ offset: 0, limit: 60, category: cat }).then((res) => {
+            if (!res || res.facts.length === 0) return;
+            const merged = mergeFactsById(allFactsRef.current, res.facts);
+            allFactsRef.current = merged;
+            setAllFacts(merged);
+            if (activeCategoryRef.current === cat) {
+              const mem = loadUserMemory();
+              const refreshed = buildPersonalizedDeck(
+                merged,
+                cat,
+                mem.seenIds,
+                mem.categoryWeights,
+                true
+              );
+              setDeckFacts(refreshed);
+              persistFeedSession(cat, refreshed, 0);
+              if (refreshed[0]) {
+                setSeedFact(refreshed[0]);
+                setActiveFact(refreshed[0]);
+              }
+            }
+          });
+        }
+      }
+    },
+    [handleCloseDetail, soundEnabled]
+  );
 
   const handleDwellRead = useCallback((fact: FactCardType) => {
     setSeedFact(fact);
@@ -2471,6 +2604,61 @@ export default function HomeClient({
           });
           return;
         }
+        if (choice === 'srs_review') {
+          const vocabPool =
+            vocabAlreadyLoaded.length > 0 ? vocabAlreadyLoaded : getVocabularyFacts();
+          const dueItems = getDueLocalSrsItems();
+          const factByKey = new Map<string, (typeof pool)[number]>();
+          for (const fact of pool) {
+            factByKey.set(fact.id, fact);
+            if (fact.slug) factByKey.set(fact.slug, fact);
+            if (fact.en?.slug) factByKey.set(fact.en.slug, fact);
+            if (fact.tr?.slug) factByKey.set(fact.tr.slug, fact);
+          }
+          const vocabByKey = new Map<string, VocabularyCard>();
+          for (const card of vocabPool) {
+            vocabByKey.set(card.id, card);
+            if (card.word) vocabByKey.set(card.word, card);
+          }
+
+          const srsQuestions: Array<{
+            fact: (typeof pool)[number];
+            srsItem: { itemType: 'fact' | 'vocab'; itemId: string };
+          }> = [];
+          const usedFactIds = new Set<string>();
+
+          for (const item of dueItems) {
+            if (srsQuestions.length >= 10) break;
+            if (item.itemType === 'vocab') {
+              const matchedCard = vocabByKey.get(item.itemId);
+              if (matchedCard && !usedFactIds.has(matchedCard.id)) {
+                usedFactIds.add(matchedCard.id);
+                srsQuestions.push({
+                  fact: vocabCardToFactCard(matchedCard, vocabPool),
+                  srsItem: { itemType: 'vocab', itemId: item.itemId },
+                });
+              }
+            } else {
+              const matchedFact = factByKey.get(item.itemId);
+              if (matchedFact && !usedFactIds.has(matchedFact.id)) {
+                usedFactIds.add(matchedFact.id);
+                srsQuestions.push({
+                  fact: matchedFact,
+                  srsItem: { itemType: 'fact', itemId: item.itemId },
+                });
+              }
+            }
+          }
+
+          if (srsQuestions.length > 0) {
+            setActiveQuiz({
+              key: `srs-review-${Date.now()}`,
+              mode: 'srs_review',
+              questions: srsQuestions,
+            });
+            return;
+          }
+        }
         const { generateMemoryQuizFromRecent } = await import('@/utils/recommendation');
         const memQuestions = generateMemoryQuizFromRecent(recentIds, pool, seed);
         setActiveQuiz({
@@ -2496,7 +2684,11 @@ export default function HomeClient({
         return;
       }
       const choice: QuizModeChoice =
-        mode === 'daily' || mode === 'weekly' || mode === 'vocabulary' || mode === 'memory'
+        mode === 'daily' ||
+        mode === 'weekly' ||
+        mode === 'vocabulary' ||
+        mode === 'memory' ||
+        mode === 'srs_review'
           ? mode
           : 'memory';
       startQuizModeRef.current(choice);
@@ -2506,7 +2698,7 @@ export default function HomeClient({
       if (detail?.tab !== 'diploma') return;
       if (detail.section === 'vocab') setNotebookFocus((current) => current + 1);
       setActiveQuiz(null);
-      setActiveDetailCard(null);
+      handleCloseDetail();
       setStoryShareFact(null);
       setShareModalData(null);
       setActiveTab('diploma');
@@ -2517,7 +2709,7 @@ export default function HomeClient({
       window.removeEventListener('scrolly-quiz-replay', onReplay);
       window.removeEventListener('scrolly-open-tab', onOpenTab);
     };
-  }, []);
+  }, [handleCloseDetail]);
 
   const handleStartDuel = (config: DuelChallengeConfig) => {
     vibrateTap(12);
@@ -2565,7 +2757,7 @@ export default function HomeClient({
     const finishedSession = activeQuiz;
     const quizMode = finishedSession?.mode ?? 'memory';
     const storageQuizMode: 'memory' | 'daily' | 'weekly' | 'duel' =
-      quizMode === 'vocabulary' ? 'memory' : quizMode;
+      quizMode === 'vocabulary' || quizMode === 'srs_review' ? 'memory' : quizMode;
     const duelConfig = finishedSession?.duelConfig ?? null;
     const isRealServerDuel = Boolean(
       duelConfig?.duelId && isShortRoomCode(duelConfig.duelId) && !duelConfig.isBotPractice
@@ -2617,7 +2809,7 @@ export default function HomeClient({
       questionCount: results.length,
       answers: results,
     };
-    void import('@/utils/supabaseLeaderboard').then(({ submitQuizScoreToLeaderboard }) => {
+    void import('@/utils/leaderboardClient').then(({ submitQuizScoreToLeaderboard }) => {
       submitQuizScoreToLeaderboard(scorePayload);
     });
 
@@ -2689,6 +2881,7 @@ export default function HomeClient({
     if (refreshed[0]) setSeedFact(refreshed[0]);
     activeSlideIndexRef.current = 0;
     setExploreSlideIndex(0);
+    setRestoreSlideIndex(0);
     persistFeedSession(activeCategoryRef.current, refreshed, 0);
     requestAnimationFrame(() => feedRef.current?.scrollToTop());
   }, []);
@@ -2840,7 +3033,7 @@ export default function HomeClient({
     setActiveQuiz(null);
     setShareModalData(null);
     setStoryShareFact(null);
-    setActiveDetailCard(null);
+    handleCloseDetail();
     setManualPwaOpen(false);
     setShowPwaGuideModal(false);
     setShowWelcome(false);
@@ -2848,6 +3041,7 @@ export default function HomeClient({
     activeCategoryRef.current = 'all';
     activeSlideIndexRef.current = 0;
     setExploreSlideIndex(0);
+    setRestoreSlideIndex(0);
     setActiveCategory('all');
     setActiveTab('explore');
     const cleanDeck = buildPersonalizedDeck(allFactsRef.current, 'all', [], fresh.categoryWeights, true);
@@ -3012,36 +3206,6 @@ export default function HomeClient({
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    let cancelled = false;
-    const warmChunks = () => {
-      if (cancelled) return;
-      void Promise.allSettled([
-        import('@/components/QuizHubModal'),
-        import('@/components/LeaderboardModal'),
-        import('@/components/DuelModal'),
-        import('@/components/DiplomaProfileModal'),
-      ]);
-    };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === 'function') {
-      const idleId = w.requestIdleCallback(warmChunks, { timeout: 1400 });
-      return () => {
-        cancelled = true;
-        w.cancelIdleCallback?.(idleId);
-      };
-    }
-    const tid = window.setTimeout(warmChunks, 700);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(tid);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeTab, activeQuiz]);
 
@@ -3141,6 +3305,75 @@ export default function HomeClient({
     () => Array.from(new Set([...savedIds, ...memory.favoriteIds])),
     [savedIds, memory.favoriteIds]
   );
+
+  const handleOpenLanguageModal = useCallback(() => {
+    setLangModalOpen((prev) => !prev);
+  }, []);
+
+  const handleMarkFactSeen = useCallback((fact: FactCardType) => {
+    setMemory((prev) => markFactIdSeen(prev, fact.id));
+  }, []);
+
+  const handleOpenShareVocab = useCallback(
+    (card: VocabularyCard) => {
+      handleOpenStoryShare(
+        vocabCardToFactCard(
+          card,
+          mergedVocabulary.length > 0 ? mergedVocabulary : getVocabularyFacts()
+        )
+      );
+    },
+    [handleOpenStoryShare, mergedVocabulary]
+  );
+
+  const handleRetryVocab = useCallback(() => {
+    void fetchVocabForPair(nativeLang, targetLang, cefrLevel, true, 0);
+  }, [fetchVocabForPair, nativeLang, targetLang, cefrLevel]);
+
+  const handleButtonPop = useCallback(() => {
+    playPop(soundEnabled);
+  }, [soundEnabled]);
+
+  const handleSlideIndexChange = useCallback((idx: number) => {
+    activeSlideIndexRef.current = idx;
+    setExploreSlideIndex(idx);
+    setMaxSwipedCards((prev) => Math.max(prev, idx));
+    if (idx > 0) {
+      handleFirstCardInteraction();
+    }
+    persistFeedSession(activeCategoryRef.current, deckFactsRef.current, idx);
+  }, [handleFirstCardInteraction]);
+
+  const handleEarnVocabXp = useCallback((xpAmount: number) => {
+    setMemory((prev) => addUserXp(prev, xpAmount, 'vocab'));
+  }, []);
+
+  const handleEarnDetailXp = useCallback((xpAmount: number) => {
+    setMemory((prev) => addUserXp(prev, xpAmount, 'detail'));
+  }, []);
+
+  const handleSuccessSound = useCallback(() => {
+    playDing(soundEnabled);
+  }, [soundEnabled]);
+
+  const handleWrongSound = useCallback(() => {
+    playWrong(soundEnabled);
+  }, [soundEnabled]);
+
+  const handleDetailNextCard = useCallback(() => {
+    handleCloseDetail();
+    requestAnimationFrame(() => {
+      feedRef.current?.scrollToNext();
+    });
+  }, [handleCloseDetail]);
+
+  const handleDetailOpenDuel = useCallback(
+    (fact: FactCardType) => {
+      handleCloseDetail();
+      handleOpenDuelFromCard(fact);
+    },
+    [handleCloseDetail, handleOpenDuelFromCard]
+  );
   const isCurrentSlideSaved = activeFact
     ? mergedSavedFactIds.includes(activeFact.id)
     : activeSlide?.type === 'vocabulary'
@@ -3150,7 +3383,7 @@ export default function HomeClient({
   const activeSlideId =
     activeFact?.id ?? (activeSlide?.type === 'vocabulary' ? activeSlide.card.id : null);
   const activeSlideLiked = activeSlideId
-    ? likedRevision >= 0 && isFactLiked(activeSlideId)
+    ? hasHydratedRef.current && likedRevision >= 0 && isFactLiked(activeSlideId)
     : false;
   const activeSlideLikesCount = activeFact
     ? typeof activeFact.likesCount === 'number'
@@ -3252,14 +3485,7 @@ export default function HomeClient({
         }
       />
 
-      <a
-        href="#feed-stage"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-toast focus:rounded-xl focus:bg-cik-cta focus:px-4 focus:py-2 focus:text-cik-on-cta"
-      >
-        {lang === 'tr' ? 'İçeriğe geç' : 'Skip to content'}
-      </a>
-      <main
-        id="feed-stage"
+      <MainLandmark
         data-testid="reels-main-region"
         data-accent-ready={ambientAccent ? 'true' : 'false'}
         className={
@@ -3326,10 +3552,13 @@ export default function HomeClient({
                   darkMode={isDark}
                   cookieAccepted={memory.cookieAccepted}
                   onSelectCategory={handleSelectCategory}
-                  onConsent={() => {
-                    vibrateTap(12);
-                    playPop(soundEnabled);
+                  onConsent={(choice) => {
+                    if (choice === 'granted') {
+                      vibrateTap(12);
+                      playPop(soundEnabled);
+                    }
                     setMemory((prev) => {
+                      if (prev.cookieAccepted) return prev;
                       const updated = { ...prev, cookieAccepted: true };
                       saveUserMemory(updated);
                       return updated;
@@ -3356,13 +3585,15 @@ export default function HomeClient({
                 <div className="perspective-1000 relative h-full min-h-0 w-full flex-1">
                   {(() => {
                     const isDetailFlipped = Boolean(activeDetailCard);
-                    const rearDetailFact = activeDetailCard?.fact ?? activeFact;
+                    const displayedDetailCard = activeDetailCard ?? closingDetailCard;
+                    const rearDetailFact = displayedDetailCard?.fact ?? null;
                     const rearGifUrl =
-                      activeDetailCard?.resolvedGifUrl ?? rearDetailFact?.gifUrl ?? null;
+                      displayedDetailCard?.resolvedGifUrl ?? rearDetailFact?.gifUrl ?? null;
                     return (
                       <div
                         data-testid="card-3d-flipper"
                         data-flipped={isDetailFlipped ? 'true' : 'false'}
+                        onTransitionEnd={handleDetailFlipTransitionEnd}
                         className="preserve-3d relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
                         style={{
                           transform: isDetailFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
@@ -3393,10 +3624,7 @@ export default function HomeClient({
                             activeSuperGroup={activeSuperGroup}
                             vocabLevelFilter={vocabLevelFilter}
                             favoriteIds={mergedSavedFactIds}
-                            streakDays={memory.streakDays}
-                            xp={memory.xp}
                             cardsSinceLastQuiz={memory.cardsSinceLastQuiz}
-                            totalCardsViewed={Math.max(memory.totalSwipes, getTotalCardsViewed())}
                             cookieBannerVisible={cookieBannerVisible}
                             isExploreVisible={showExploreFeed && !showWelcome}
                             isOverlayOpen={
@@ -3406,11 +3634,11 @@ export default function HomeClient({
                               isDetailFlipped
                             }
                             suppressUrlSync={suppressInitialFactSync}
-                            initialSlideIndex={exploreSlideIndex}
+                            initialSlideIndex={restoreSlideIndex}
                             onSelectCategory={handleSelectCategory}
                             onChangeSuperGroup={setActiveSuperGroup}
                             onChangeVocabLevel={setVocabLevelFilter}
-                            onOpenLanguageModal={() => setLangModalOpen((prev) => !prev)}
+                            onOpenLanguageModal={handleOpenLanguageModal}
                             onChangeLang={handleChangeLang}
                             onChangeUiLang={handleChangeUiLang}
                             onChangeLanguagePair={handleChangeLanguagePair}
@@ -3419,53 +3647,30 @@ export default function HomeClient({
                             onCardExpand={handleFirstCardInteraction}
                             onFlipCard={handleFlipCard}
                             onBeforeSlideNavigate={dismissCardOverlays}
-                            onOpenDetail={(fact, resolvedGifUrl) =>
-                              setActiveDetailCard({ fact, resolvedGifUrl })
-                            }
+                            onOpenDetail={handleOpenDetail}
                             onDoubleTapLike={handleDoubleTapLike}
                             onDwellRead={handleDwellRead}
-                            onMarkFactSeen={(fact) => {
-                              setMemory((prev) => markFactIdSeen(prev, fact.id));
-                            }}
+                            onMarkFactSeen={handleMarkFactSeen}
                             onOpenDuelFromCard={handleOpenDuelFromCard}
                             onOpenStoryShare={handleOpenStoryShare}
-                            onOpenShareVocab={(card) =>
-                              handleOpenStoryShare(
-                                vocabCardToFactCard(
-                                  card,
-                                  mergedVocabulary.length > 0 ? mergedVocabulary : getVocabularyFacts()
-                                )
-                              )
-                            }
+                            onOpenShareVocab={handleOpenShareVocab}
                             onGuessReward={handleGuessReward}
                             onGuessLocked={handleGuessLocked}
                             lockedFactIds={lockedFactIds}
                             vocabularyCards={mergedVocabulary}
                             clilVocabPool={clilVocabPool}
                             vocabLoading={vocabLoading}
-                            onRetryVocab={() =>
-                              void fetchVocabForPair(nativeLang, targetLang, cefrLevel, true, 0)
-                            }
+                            onRetryVocab={handleRetryVocab}
                             onToggleFavorite={handleToggleFavorite}
                             onOpenQuizHub={handleOpenQuizHub}
                             onOpenDailyTriple={handleOpenDailyTriple}
-                            onButtonPop={() => playPop(soundEnabled)}
-                            onSlideIndexChange={(idx) => {
-                              activeSlideIndexRef.current = idx;
-                              setExploreSlideIndex(idx);
-                              setMaxSwipedCards((prev) => Math.max(prev, idx));
-                              if (idx > 0) {
-                                handleFirstCardInteraction();
-                              }
-                              persistFeedSession(activeCategoryRef.current, deckFactsRef.current, idx);
-                            }}
+                            onButtonPop={handleButtonPop}
+                            onSlideIndexChange={handleSlideIndexChange}
                             onActiveFactChange={setActiveFact}
                             onActiveSlideChange={setActiveSlide}
-                            onEarnXp={(xpAmount) => {
-                              setMemory((prev) => addUserXp(prev, xpAmount, 'vocab'));
-                            }}
-                            onSuccessSound={() => playDing(soundEnabled)}
-                            onWrongSound={() => playWrong(soundEnabled)}
+                            onEarnXp={handleEarnVocabXp}
+                            onSuccessSound={handleSuccessSound}
+                            onWrongSound={handleWrongSound}
                             onSelectRelatedFact={handleSelectRelatedFact}
                             onSeriesCompleted={handleSeriesCompleted}
                           />
@@ -3496,23 +3701,13 @@ export default function HomeClient({
                               )}
                               darkMode={isDark}
                               resolvedGifUrl={rearGifUrl}
-                              onClose={() => setActiveDetailCard(null)}
-                              onNextCard={() => {
-                                setActiveDetailCard(null);
-                                requestAnimationFrame(() => {
-                                  feedRef.current?.scrollToNext();
-                                });
-                              }}
-                              onOpenDuel={(fact) => {
-                                setActiveDetailCard(null);
-                                handleOpenDuelFromCard(fact);
-                              }}
-                              onButtonPop={() => playPop(soundEnabled)}
-                              onEarnXp={(xpAmount) => {
-                                setMemory((prev) => addUserXp(prev, xpAmount, 'detail'));
-                              }}
-                              onSuccessSound={() => playDing(soundEnabled)}
-                              onWrongSound={() => playWrong(soundEnabled)}
+                              onClose={handleCloseDetail}
+                              onNextCard={handleDetailNextCard}
+                              onOpenDuel={handleDetailOpenDuel}
+                              onButtonPop={handleButtonPop}
+                              onEarnXp={handleEarnDetailXp}
+                              onSuccessSound={handleSuccessSound}
+                              onWrongSound={handleWrongSound}
                             />
                           ) : null}
                         </div>
@@ -3537,8 +3732,12 @@ export default function HomeClient({
 
               {showExploreFeed && (
                 <>
-                  <DesktopFeedSideRail
-                    mode="actions"
+                  <div
+                    data-testid="desktop-actions-column"
+                    className="hidden w-11 shrink-0 items-center justify-center self-center lg:flex"
+                  >
+                    <DesktopFeedSideRail
+                      mode="actions"
                     lang={lang}
                     uiLang={uiLang}
                     translatedContent={
@@ -3618,13 +3817,13 @@ export default function HomeClient({
                       if (activeDetailCard) {
                         vibrateFlip(12);
                         playWhoosh(soundEnabled);
-                        setActiveDetailCard(null);
+                        handleCloseDetail();
                         return;
                       }
                       if (activeFact) {
                         vibrateFlip(12);
                         playWhoosh(soundEnabled);
-                        setActiveDetailCard({ fact: activeFact, resolvedGifUrl: activeFact.gifUrl ?? null });
+                        handleOpenDetail(activeFact, activeFact.gifUrl ?? null);
                         return;
                       }
                       if (activeSlide?.type === 'vocabulary') {
@@ -3653,12 +3852,13 @@ export default function HomeClient({
                       dismissCardOverlays();
                       feedRef.current?.scrollToPrev();
                     }}
-                    onNext={() => {
-                      vibrateTap(10);
-                      dismissCardOverlays();
-                      feedRef.current?.scrollToNext();
-                    }}
-                  />
+                      onNext={() => {
+                        vibrateTap(10);
+                        dismissCardOverlays();
+                        feedRef.current?.scrollToNext();
+                      }}
+                    />
+                  </div>
                   <div
                     data-testid="desktop-insight-column"
                     className="hidden h-[calc(100vh-5.5rem)] max-h-[780px] min-h-0 w-[272px] shrink-0 items-stretch lg:flex xl:w-[340px]"
@@ -3723,6 +3923,11 @@ export default function HomeClient({
                   setMemory((prev) =>
                     addUserXp(prev, xpDelta, sourceCat ? `quiz_step:${sourceCat}` : 'quiz_step')
                   );
+                }}
+                onAnswer={({ itemId, itemType, isCorrect }) => {
+                  if (activeQuiz.mode === 'srs_review') {
+                    void recordSrsReviewAndSync(itemType, itemId, isCorrect ? 4 : 1);
+                  }
                 }}
                 onComplete={handleQuizComplete}
                 onSkip={() => {
@@ -3814,6 +4019,8 @@ export default function HomeClient({
             open
             presentation="page"
             lang={lang}
+            uiLang={uiLang}
+            uiStrings={uiStrings}
             defaultNickname={memory.nickname}
             playerId={memory.playerId}
             userXp={memory.xp}
@@ -3873,6 +4080,7 @@ export default function HomeClient({
               }}
               onResetMemory={handleResetMemory}
               onRequestPwaInstall={handleRequestPwaInstall}
+              onStartSrsReview={() => handleStartQuizMode('srs_review')}
               onClose={closeOverlayToExplore}
               onButtonPop={() => playPop(soundEnabled)}
               onCelebrateLeague={() => playLeagueCelebration(soundEnabled)}
@@ -3950,7 +4158,7 @@ export default function HomeClient({
             />
           </div>
         )}
-      </main>
+      </MainLandmark>
       </div>
 
       {showPwaGuideModal ? (
@@ -4040,6 +4248,8 @@ export default function HomeClient({
         nudgePlacement={activeTab === 'diploma' || activeTab === 'leaderboard' ? 'page-top' : 'hidden'}
         trigger={authTrigger}
         lang={lang}
+        uiLang={uiLang}
+        uiStrings={uiStrings}
         darkMode={isDark}
         currentXp={memory.xp}
         pendingMerge={pendingMerge}

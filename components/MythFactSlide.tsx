@@ -270,7 +270,7 @@ export function resolveMythPayload(fact: FactCard, code: EnabledLanguageCode): {
   return { claim, verdict, explanation };
 }
 
-export default function MythFactSlide({
+const MythFactSlide = React.memo(function MythFactSlide({
   fact,
   lang = 'tr',
   isActive = true,
@@ -387,6 +387,7 @@ export default function MythFactSlide({
           emoji={fact.emoji ?? catMeta.emoji}
           lang={langCode}
           isActive={isActive}
+          showMotionControl={!fact.gifUrl}
           topicText={payload.claim}
         />
         {fact.gifUrl && (
@@ -610,4 +611,6 @@ export default function MythFactSlide({
       </div>
     </div>
   );
-}
+});
+
+export default MythFactSlide;
