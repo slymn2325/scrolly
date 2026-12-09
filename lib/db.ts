@@ -208,9 +208,17 @@ const CATEGORY_VISUAL_DEFAULTS: Record<
   },
 };
 
+interface SeedFactsCacheEntry {
+  cwd: string;
+  facts: readonly FactCard[];
+  staticEntries: readonly ServerFactEntry[];
+  mtimeSignature?: string;
+}
+
 declare global {
   var __scrollyPgPool: Pool | undefined;
   var __scrollySchemaReadyPromise: Promise<void> | undefined;
+  var __scrollySeedFactsCache: SeedFactsCacheEntry | undefined;
 }
 
 /** Stable Postgres advisory-lock key for one-time schema/index migrations (not per-request). */
@@ -357,8 +365,31 @@ function readFactJsonArraySafe(filePath: string): FactCard[] {
   }
 }
 
-export function loadSeedFactsFromDisk(): FactCard[] {
-  const cwd = process.cwd();
+function computeSeedFilesMtimeSignature(cwd: string): string {
+  const parts: string[] = [];
+
+  for (const shardFile of FACT_SHARD_FILES) {
+    const publicPath = path.join(cwd, 'public', 'data', 'facts', shardFile);
+    try {
+      const stat = fs.statSync(publicPath);
+      parts.push(`${shardFile}:${stat.mtimeMs}:${stat.size}`);
+    } catch {
+      parts.push(`${shardFile}:missing`);
+    }
+  }
+
+  const generatedPath = path.join(cwd, 'data', 'factsGenerated.json');
+  try {
+    const stat = fs.statSync(generatedPath);
+    parts.push(`factsGenerated.json:${stat.mtimeMs}:${stat.size}`);
+  } catch {
+    parts.push('factsGenerated.json:missing');
+  }
+
+  return parts.join('|');
+}
+
+function readAndMergeSeedFactsFromDisk(cwd: string): FactCard[] {
   const shardCards: FactCard[] = [];
 
   for (const shardFile of FACT_SHARD_FILES) {
@@ -398,6 +429,42 @@ export function loadSeedFactsFromDisk(): FactCard[] {
   }
 
   return merged;
+}
+
+export function invalidateSeedFactsCache(): void {
+  globalThis.__scrollySeedFactsCache = undefined;
+}
+
+function getOrLoadSeedFactsCache(): SeedFactsCacheEntry {
+  const cwd = process.cwd();
+  const existing = globalThis.__scrollySeedFactsCache;
+
+  if (process.env.NODE_ENV === 'production') {
+    if (existing && existing.cwd === cwd) {
+      return existing;
+    }
+
+    const facts = readAndMergeSeedFactsFromDisk(cwd);
+    const staticEntries = mapFactsToStaticServerEntries(facts);
+    const entry: SeedFactsCacheEntry = { cwd, facts, staticEntries };
+    globalThis.__scrollySeedFactsCache = entry;
+    return entry;
+  }
+
+  const mtimeSignature = computeSeedFilesMtimeSignature(cwd);
+  if (existing && existing.cwd === cwd && existing.mtimeSignature === mtimeSignature) {
+    return existing;
+  }
+
+  const facts = readAndMergeSeedFactsFromDisk(cwd);
+  const staticEntries = mapFactsToStaticServerEntries(facts);
+  const entry: SeedFactsCacheEntry = { cwd, facts, staticEntries, mtimeSignature };
+  globalThis.__scrollySeedFactsCache = entry;
+  return entry;
+}
+
+export function loadSeedFactsFromDisk(): FactCard[] {
+  return getOrLoadSeedFactsCache().facts.slice();
 }
 
 async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
@@ -2124,7 +2191,7 @@ function parseTimestamp(value?: string | Date | null, fallback = new Date()): Da
   return fallback;
 }
 
-function buildStaticServerEntries(seedFacts = loadSeedFactsFromDisk()): ServerFactEntry[] {
+function mapFactsToStaticServerEntries(seedFacts: readonly FactCard[]): ServerFactEntry[] {
   const defaultDate = new Date('2026-01-01T00:00:00.000Z');
   return seedFacts.map((fact) => ({
     fact: {
@@ -2136,10 +2203,17 @@ function buildStaticServerEntries(seedFacts = loadSeedFactsFromDisk()): ServerFa
   }));
 }
 
+function buildStaticServerEntries(seedFacts?: FactCard[]): ServerFactEntry[] {
+  if (seedFacts === undefined) {
+    return getOrLoadSeedFactsCache().staticEntries.slice();
+  }
+  return mapFactsToStaticServerEntries(seedFacts);
+}
+
 export const fetchFactsWithSourceServer = cache(
   async (): Promise<ServerFactsFetchResult> => {
     const seedFacts = loadSeedFactsFromDisk();
-    const staticEntries = buildStaticServerEntries(seedFacts);
+    const staticEntries = buildStaticServerEntries();
 
     if (!hasDatabaseUrl()) {
       return { source: 'local', entries: staticEntries };
