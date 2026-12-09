@@ -13,6 +13,7 @@ import {
   type StoryMediaChoice,
   type StoryQuotaSummary,
   type StoryRecord,
+  type StorySubscriberRecord,
   type StorySurfaceStyle,
   type StoryTextAlign,
   type StoryTheme,
@@ -80,6 +81,9 @@ declare global {
   var __scrollyMemoryStories: Map<string, StoryRecord> | undefined;
   var __scrollyMemoryStoryUsage: Map<string, number> | undefined;
   var __scrollyMemoryStoryEvents: StoryMemoryEvent[] | undefined;
+  var __scrollyMemoryStorySubscribers:
+    | Map<string, Map<string, StorySubscriberRecord>>
+    | undefined;
 }
 
 function getMemoryStoriesMap(): Map<string, StoryRecord> {
@@ -101,6 +105,16 @@ function getMemoryStoryEventsList(): StoryMemoryEvent[] {
     globalThis.__scrollyMemoryStoryEvents = [];
   }
   return globalThis.__scrollyMemoryStoryEvents;
+}
+
+function getMemoryStorySubscribersMap(): Map<string, Map<string, StorySubscriberRecord>> {
+  if (!globalThis.__scrollyMemoryStorySubscribers) {
+    globalThis.__scrollyMemoryStorySubscribers = new Map<
+      string,
+      Map<string, StorySubscriberRecord>
+    >();
+  }
+  return globalThis.__scrollyMemoryStorySubscribers;
 }
 
 export function getMaxDailyAiGenerations(): number {
@@ -833,6 +847,7 @@ export async function deleteStory(
     if (!existing) return { ok: false, error: 'not_found' };
     if (existing.ownerUserId !== ownerUserId) return { ok: false, error: 'forbidden' };
     map.delete(id);
+    getMemoryStorySubscribersMap().delete(id);
     return { ok: true };
   }
 
@@ -999,6 +1014,132 @@ export function sanitizeStoryEventType(raw: unknown): StoryEventType | null {
     : null;
 }
 
+const SUBSCRIBER_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function normalizeSubscriberEmail(
+  raw: unknown
+): { email: string; canonicalEmail: string } | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().slice(0, 254);
+  if (!trimmed || !SUBSCRIBER_EMAIL_REGEX.test(trimmed)) return null;
+  return {
+    email: trimmed,
+    canonicalEmail: trimmed.toLowerCase(),
+  };
+}
+
+export async function recordStorySubscriber(input: {
+  storyId: string;
+  email: unknown;
+}): Promise<{ ok: true } | { ok: false; error: 'invalid_email' | 'not_found' }> {
+  const id = String(input.storyId || '').trim();
+  if (!isValidStoryId(id)) return { ok: false, error: 'not_found' };
+
+  const normalized = normalizeSubscriberEmail(input.email);
+  if (!normalized) return { ok: false, error: 'invalid_email' };
+
+  if (!hasDatabaseUrl()) {
+    const existing = getMemoryStoriesMap().get(id);
+    if (!existing || existing.isPublic === false) {
+      return { ok: false, error: 'not_found' };
+    }
+    const allSubs = getMemoryStorySubscribersMap();
+    let storySubs = allSubs.get(id);
+    if (!storySubs) {
+      storySubs = new Map<string, StorySubscriberRecord>();
+      allSubs.set(id, storySubs);
+    }
+    if (!storySubs.has(normalized.canonicalEmail)) {
+      storySubs.set(normalized.canonicalEmail, {
+        id: `sub_${Date.now()}_${storySubs.size + 1}`,
+        email: normalized.email,
+        subscribedAt: new Date().toISOString(),
+      });
+    }
+    return { ok: true };
+  }
+
+  await ensureSchema();
+  const pool = getPool();
+  const existsRes = await pool.query<{ id: string }>(
+    `SELECT id FROM stories WHERE id = $1 AND is_public = TRUE LIMIT 1`,
+    [id]
+  );
+  if ((existsRes.rowCount ?? 0) === 0) {
+    return { ok: false, error: 'not_found' };
+  }
+
+  await pool.query(
+    `INSERT INTO story_subscribers (story_id, email, canonical_email)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (story_id, canonical_email) DO NOTHING`,
+    [id, normalized.email, normalized.canonicalEmail]
+  );
+
+  return { ok: true };
+}
+
+export async function listStorySubscribers(
+  rawId: string,
+  ownerUserId: string
+): Promise<
+  | { ok: true; subscribers: StorySubscriberRecord[] }
+  | { ok: false; error: 'not_found' | 'forbidden' }
+> {
+  const id = String(rawId || '').trim();
+  if (!isValidStoryId(id)) return { ok: false, error: 'not_found' };
+
+  if (!hasDatabaseUrl()) {
+    const existing = getMemoryStoriesMap().get(id);
+    if (!existing) return { ok: false, error: 'not_found' };
+    if (existing.ownerUserId !== ownerUserId) return { ok: false, error: 'forbidden' };
+    const storySubs = getMemoryStorySubscribersMap().get(id);
+    const subscribers = storySubs
+      ? Array.from(storySubs.values()).sort(
+          (a, b) => Date.parse(b.subscribedAt) - Date.parse(a.subscribedAt)
+        )
+      : [];
+    return { ok: true, subscribers };
+  }
+
+  await ensureSchema();
+  const pool = getPool();
+  const existingRes = await pool.query<{ owner_user_id: string | null }>(
+    `SELECT owner_user_id FROM stories WHERE id = $1 LIMIT 1`,
+    [id]
+  );
+  if ((existingRes.rowCount ?? 0) === 0) {
+    return { ok: false, error: 'not_found' };
+  }
+  if (existingRes.rows[0]?.owner_user_id !== ownerUserId) {
+    return { ok: false, error: 'forbidden' };
+  }
+
+  const subRes = await pool.query<{
+    id: string;
+    email: string;
+    subscribed_at: string | Date;
+  }>(
+    `SELECT id::text AS id, email, subscribed_at
+     FROM story_subscribers
+     WHERE story_id = $1
+     ORDER BY subscribed_at DESC, id DESC
+     LIMIT 10000`,
+    [id]
+  );
+
+  const subscribers: StorySubscriberRecord[] = subRes.rows.map((row) => ({
+    id: String(row.id),
+    email: row.email,
+    subscribedAt:
+      row.subscribed_at instanceof Date
+        ? row.subscribed_at.toISOString()
+        : String(row.subscribed_at),
+  }));
+
+  return { ok: true, subscribers };
+}
+
 export async function recordStoryEvent(input: {
   storyId: string;
   deviceId?: string | null;
@@ -1110,6 +1251,7 @@ export async function getStoryAnalyticsMap(
   };
 
   let rows: AggRow[];
+  const subscriberCounts = new Map<string, number>();
 
   if (!hasDatabaseUrl()) {
     const idSet = new Set(storyIds);
@@ -1123,18 +1265,34 @@ export async function getStoryAnalyticsMap(
       const [story_id, event_type, slideStr] = key.split('::');
       return { story_id, event_type, slide_index: Number(slideStr) || 0, total };
     });
+    const memSubs = getMemoryStorySubscribersMap();
+    for (const sid of storyIds) {
+      subscriberCounts.set(sid, memSubs.get(sid)?.size ?? 0);
+    }
   } else {
     try {
       await ensureSchema();
       const pool = getPool();
-      const res = await pool.query<AggRow>(
-        `SELECT story_id, event_type, COALESCE(slide_index, 0) AS slide_index, COUNT(*)::INT AS total
-         FROM story_events
-         WHERE story_id = ANY($1::text[])
-         GROUP BY story_id, event_type, COALESCE(slide_index, 0)`,
-        [storyIds]
-      );
-      rows = res.rows;
+      const [eventsRes, subsRes] = await Promise.all([
+        pool.query<AggRow>(
+          `SELECT story_id, event_type, COALESCE(slide_index, 0) AS slide_index, COUNT(*)::INT AS total
+           FROM story_events
+           WHERE story_id = ANY($1::text[])
+           GROUP BY story_id, event_type, COALESCE(slide_index, 0)`,
+          [storyIds]
+        ),
+        pool.query<{ story_id: string; total: number }>(
+          `SELECT story_id, COUNT(*)::INT AS total
+           FROM story_subscribers
+           WHERE story_id = ANY($1::text[])
+           GROUP BY story_id`,
+          [storyIds]
+        ),
+      ]);
+      rows = eventsRes.rows;
+      for (const sRow of subsRes.rows) {
+        subscriberCounts.set(sRow.story_id, Math.max(0, Number(sRow.total) || 0));
+      }
     } catch {
       return out;
     }
@@ -1159,13 +1317,13 @@ export async function getStoryAnalyticsMap(
     } else if (row.event_type === 'cta_click') {
       summary.ctaClicks += count;
     } else if (row.event_type === 'newsletter_signup') {
-      summary.newsletterSignups += count;
       summary.ctaClicks += count;
     }
   }
 
   for (const id of storyIds) {
     const summary = out[id];
+    summary.newsletterSignups = subscriberCounts.get(id) ?? 0;
     const deckViews = Math.max(viewsById.get(id) ?? 0, summary.slideDropoff[0]?.views ?? 0, 1);
     summary.guessParticipationRate = Math.min(
       100,

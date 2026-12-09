@@ -38,6 +38,12 @@ export interface StoryAnalyticsSummary {
   slideDropoff: StorySlideDropoffItem[];
 }
 
+export interface StorySubscriberRecord {
+  id: string;
+  email: string;
+  subscribedAt: string;
+}
+
 export interface StoryTheme {
   mode: StoryThemeMode;
   accent: string;

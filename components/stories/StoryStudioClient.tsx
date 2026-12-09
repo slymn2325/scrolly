@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
   AlignCenter,
   AlignLeft,
   ArrowDown,
@@ -13,6 +14,7 @@ import {
   Code2,
   Copy,
   CopyPlus,
+  Download,
   ExternalLink,
   FolderKanban,
   Globe,
@@ -25,15 +27,19 @@ import {
   Plus,
   Rocket,
   Search,
+  Send,
   Sparkles,
   Sun,
   Trash2,
   Type,
+  Users,
   Wand2,
+  X,
 } from 'lucide-react';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import { logoutSession } from '@/lib/authClient';
 import { writeLanguageCookie } from '@/lib/locale';
+import { formatStudioApiError } from '@/lib/storyStudioErrors';
 import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
 import {
   DEFAULT_STORY_THEME,
@@ -49,6 +55,7 @@ import {
   type StoryMediaChoice,
   type StoryQuotaSummary,
   type StoryRecord,
+  type StorySubscriberRecord,
   type StorySurfaceStyle,
   type StoryTheme,
 } from '@/types/story';
@@ -62,7 +69,7 @@ interface StudioGifChoice {
   title: string;
 }
 
-type InspectorTab = 'content' | 'media' | 'design' | 'stories';
+type InspectorTab = 'content' | 'media' | 'design' | 'publish' | 'stories';
 type MobilePane = 'cards' | 'preview' | 'inspector' | 'stories';
 
 const INITIAL_QUOTA: StoryQuotaSummary = {
@@ -273,6 +280,15 @@ export default function StoryStudioClient({
   const [generating, setGenerating] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [storyPendingDelete, setStoryPendingDelete] = useState<StoryRecord | null>(null);
+  const [subscribersModalStory, setSubscribersModalStory] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [subscribersList, setSubscribersList] = useState<StorySubscriberRecord[]>([]);
+  const [loadingSubscribers, setLoadingSubscribers] = useState(false);
+  const [subscribersError, setSubscribersError] = useState<string | null>(null);
+  const [exportingCsvId, setExportingCsvId] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -284,6 +300,11 @@ export default function StoryStudioClient({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const isTr = language === 'tr';
+  const editingStoryRecord = useMemo(
+    () => (editingStoryId ? myStories.find((s) => s.id === editingStoryId) ?? null : null),
+    [editingStoryId, myStories]
+  );
+  const editingSubscriberCount = editingStoryRecord?.analytics?.newsletterSignups ?? 0;
   const activePreviewIndex = useMemo(() => {
     if (cards.length === 0) return 0;
     const idx = cards.findIndex((c) => c.id === selectedCardId);
@@ -344,6 +365,21 @@ export default function StoryStudioClient({
     void loadDashboard();
     void searchStudioGifChoices('cosmos science');
   }, [loadDashboard, searchStudioGifChoices]);
+
+  useEffect(() => {
+    if (!storyPendingDelete && !subscribersModalStory) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (storyPendingDelete && deletingId !== storyPendingDelete.id) {
+        setStoryPendingDelete(null);
+      }
+      if (subscribersModalStory) {
+        setSubscribersModalStory(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [storyPendingDelete, subscribersModalStory, deletingId]);
 
   const handleLanguageSwitch = (nextLang: StoryLanguage) => {
     setLanguage(nextLang);
@@ -423,12 +459,15 @@ export default function StoryStudioClient({
       }
 
       if (!res.ok || !data.ok || !data.draft) {
-        const friendly = isTr ? data.messageTr : data.messageEn;
         setErrorMsg(
-          friendly ||
-            (isTr
-              ? `Kartlar üretilemedi (${data.error || res.status}).`
-              : `Failed to generate cards (${data.error || res.status}).`)
+          formatStudioApiError({
+            action: 'generate',
+            errorCode: data.error,
+            status: res.status,
+            language,
+            messageTr: data.messageTr,
+            messageEn: data.messageEn,
+          })
         );
         return;
       }
@@ -514,18 +553,15 @@ export default function StoryStudioClient({
 
       if (!res.ok || !data.ok || !data.id || !data.embedUrl || !data.iframeCode) {
         if (data.error === 'story_limit_reached') {
-          setErrorMsg(
-            isTr
-              ? 'Başlangıç planında maksimum 3 yayında hikâye sınırına ulaştın. Hikâyelerim sekmesinden birini silebilir veya mevcut hikâyeni güncelleyebilirsin.'
-              : 'Starter limit of 3 active stories reached. Delete an older story in My Stories or edit an existing one.'
-          );
           setInspectorTab('stories');
-          return;
         }
         setErrorMsg(
-          isTr
-            ? `Yayınlama başarısız (${data.error || res.status}).`
-            : `Publish failed (${data.error || res.status}).`
+          formatStudioApiError({
+            action: 'publish',
+            errorCode: data.error,
+            status: res.status,
+            language,
+          })
         );
         return;
       }
@@ -607,7 +643,11 @@ export default function StoryStudioClient({
         method: 'DELETE',
         credentials: 'same-origin',
       });
-      const data = (await res.json()) as { ok?: boolean; quota?: StoryQuotaSummary };
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        quota?: StoryQuotaSummary;
+      };
       if (data.quota) setQuota(data.quota);
       if (res.ok && data.ok) {
         setMyStories((prev) => prev.filter((s) => s.id !== storyId));
@@ -615,12 +655,113 @@ export default function StoryStudioClient({
           setEditingStoryId(null);
           setPublishedResult(null);
         }
+        setStoryPendingDelete(null);
         setStatusMsg(isTr ? 'Hikâye silindi.' : 'Story deleted.');
+      } else {
+        setStoryPendingDelete(null);
+        setErrorMsg(
+          formatStudioApiError({
+            action: 'delete',
+            errorCode: data.error,
+            status: res.status,
+            language,
+          })
+        );
       }
     } catch {
-      setErrorMsg(isTr ? 'Silme işlemi başarısız oldu.' : 'Failed to delete story.');
+      setStoryPendingDelete(null);
+      setErrorMsg(
+        isTr
+          ? 'Bağlantı sorunu nedeniyle hikâye silinemedi. Lütfen tekrar dene.'
+          : 'Could not delete the story due to a network error. Please try again.'
+      );
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleOpenSubscribersModal = async (story: { id: string; title: string }) => {
+    setSubscribersModalStory(story);
+    setSubscribersList([]);
+    setSubscribersError(null);
+    setLoadingSubscribers(true);
+    try {
+      const res = await fetch(`/api/stories/${encodeURIComponent(story.id)}/subscribers`, {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        subscribers?: StorySubscriberRecord[];
+      };
+      if (!res.ok || !data.ok) {
+        setSubscribersError(
+          formatStudioApiError({
+            action: 'subscribers',
+            errorCode: data.error,
+            status: res.status,
+            language,
+          })
+        );
+        return;
+      }
+      setSubscribersList(Array.isArray(data.subscribers) ? data.subscribers : []);
+    } catch {
+      setSubscribersError(
+        isTr
+          ? 'Abone listesi yüklenirken bağlantı sorunu oluştu. Lütfen tekrar dene.'
+          : 'Network error while loading subscribers. Please try again.'
+      );
+    } finally {
+      setLoadingSubscribers(false);
+    }
+  };
+
+  const handleExportSubscribersCsv = async (storyId: string) => {
+    setExportingCsvId(storyId);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(
+        `/api/stories/${encodeURIComponent(storyId)}/subscribers?format=csv`,
+        {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+        }
+      );
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        setErrorMsg(
+          formatStudioApiError({
+            action: 'subscribers',
+            errorCode: errData.error,
+            status: res.status,
+            language,
+          })
+        );
+        return;
+      }
+      const csvText = await res.text();
+      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = `story-${storyId}-subscribers.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(downloadUrl);
+      setStatusMsg(isTr ? 'Abone CSV dosyası indirildi.' : 'Subscriber CSV downloaded.');
+    } catch {
+      setErrorMsg(
+        isTr
+          ? 'CSV indirilirken bağlantı sorunu oluştu. Lütfen tekrar dene.'
+          : 'Network error while exporting CSV. Please try again.'
+      );
+    } finally {
+      setExportingCsvId(null);
     }
   };
 
@@ -1390,12 +1531,17 @@ export default function StoryStudioClient({
         >
           <div className="scrolly-glass-surface min-w-0 rounded-3xl p-4">
             {/* Inspector Tabs */}
-            <div className="mb-4 flex items-center gap-1 rounded-2xl border border-cik-line bg-cik-surface-2 p-1">
+            <div
+              role="tablist"
+              aria-label={isTr ? 'Düzenleyici Sekmeleri' : 'Inspector Tabs'}
+              className="mb-4 grid grid-cols-5 items-center gap-1 rounded-2xl border border-cik-line bg-cik-surface-2 p-1"
+            >
               {(
                 [
                   { id: 'content', icon: Type, label: isTr ? 'İçerik' : 'Content' },
                   { id: 'media', icon: ImagePlus, label: isTr ? 'Medya' : 'Media' },
                   { id: 'design', icon: Palette, label: isTr ? 'Tasarım' : 'Style' },
+                  { id: 'publish', icon: Send, label: isTr ? 'Yayın' : 'Publish' },
                   {
                     id: 'stories',
                     icon: FolderKanban,
@@ -1409,12 +1555,12 @@ export default function StoryStudioClient({
                   <button
                     key={tab.id}
                     type="button"
+                    role="tab"
+                    aria-selected={active}
                     data-testid={`studio-inspector-tab-${tab.id}`}
                     title={tab.label}
                     onClick={() => setInspectorTab(tab.id)}
-                    className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-extrabold transition ${
-                      tab.id === 'stories' ? 'flex-[1.35]' : 'flex-1'
-                    } ${
+                    className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-extrabold transition ${
                       active
                         ? 'bg-cik-cta text-cik-on-cta shadow-e1'
                         : 'text-cik-text-2 hover:text-cik-text'
@@ -1478,9 +1624,11 @@ export default function StoryStudioClient({
                                   cardCount,
                                 }),
                               });
-                              const data = (await res.json()) as {
+                              const data = (await res.json().catch(() => ({}))) as {
                                 ok?: boolean;
                                 error?: string;
+                                messageTr?: string;
+                                messageEn?: string;
                                 mode?: 'llm' | 'structured_fallback';
                                 quota?: StoryQuotaSummary;
                                 draft?: {
@@ -1506,8 +1654,23 @@ export default function StoryStudioClient({
                                     : `Generated ${data.draft.cards.length} cards from URL.`
                                 );
                               } else {
-                                setErrorMsg(data.error || 'generation_failed');
+                                setErrorMsg(
+                                  formatStudioApiError({
+                                    action: 'generate',
+                                    errorCode: data.error,
+                                    status: res.status,
+                                    language,
+                                    messageTr: data.messageTr,
+                                    messageEn: data.messageEn,
+                                  })
+                                );
                               }
+                            } catch {
+                              setErrorMsg(
+                                isTr
+                                  ? 'Bağlantı hatası: kartlar oluşturulamadı.'
+                                  : 'Network error while generating story cards.'
+                              );
                             } finally {
                               setGenerating(false);
                             }
@@ -2160,63 +2323,65 @@ export default function StoryStudioClient({
                     </button>
                   </div>
                 </div>
+              </div>
+            ) : null}
 
-                {/* Publish Visibility & Iframe Embed Access Control */}
-                <div className="space-y-3 border-t border-cik-line pt-3">
-                  <span className="cik-caption-1 block text-cik-text-2">
-                    {isTr ? 'Yayın & Embed Güvenliği' : 'Publish & Embed Access'}
-                  </span>
-
-                  <div className="flex items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-surface-2 px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-extrabold text-cik-text">
-                        {isTr ? 'Yayın Durumu' : 'Visibility'}
-                      </p>
-                      <p className="text-[11px] font-semibold text-cik-text-2">
-                        {isPublic
-                          ? isTr
-                            ? 'Herkese açık (/embed erişilebilir)'
-                            : 'Public (/embed reachable)'
-                          : isTr
-                            ? 'Taslak (/embed 404 döner)'
-                            : 'Draft (/embed returns 404)'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={isPublic}
-                      data-testid="studio-public-toggle"
-                      onClick={() => setIsPublic((v) => !v)}
-                      className={`shrink-0 rounded-pill px-3 py-1 text-[11px] font-extrabold transition ${
-                        isPublic
-                          ? 'bg-cik-mint text-cik-mint-text'
-                          : 'bg-cik-butter text-cik-butter-text'
-                      }`}
-                    >
+            {/* TAB 4: PUBLISH & EMBED ACCESS + SUBSCRIBERS */}
+            {inspectorTab === 'publish' ? (
+              <div className="min-w-0 space-y-5" data-testid="studio-publish-panel">
+                {/* Story Visibility */}
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-cik-line bg-cik-surface-2 p-3.5">
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-cik-text">
+                      {isTr ? 'Hikâye Görünürlüğü' : 'Story Visibility'}
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-semibold leading-relaxed text-cik-text-2">
                       {isPublic
                         ? isTr
-                          ? 'Yayında'
-                          : 'Public'
+                          ? 'Bağlantıya veya gömülü oynatıcıya sahip herkes bu hikâyeyi görebilir'
+                          : 'Anyone with the link or embed can view this story'
                         : isTr
-                          ? 'Taslak'
-                          : 'Draft'}
-                    </button>
+                          ? 'Taslak durumundayken bu hikâyeyi yalnızca sen görebilirsin'
+                          : 'Only you can view this story while it is saved as a draft'}
+                    </p>
                   </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isPublic}
+                    data-testid="studio-public-toggle"
+                    onClick={() => setIsPublic((v) => !v)}
+                    className={`shrink-0 rounded-pill px-3 py-1 text-[11px] font-extrabold transition ${
+                      isPublic
+                        ? 'bg-cik-mint text-cik-mint-text'
+                        : 'bg-cik-butter text-cik-butter-text'
+                    }`}
+                  >
+                    {isPublic
+                      ? isTr
+                        ? 'Yayında'
+                        : 'Public'
+                      : isTr
+                        ? 'Taslak'
+                        : 'Draft'}
+                  </button>
+                </div>
 
-                  <div className="flex items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-surface-2 px-3 py-2">
+                {/* Website Embedding & Allowed Websites */}
+                <div className="space-y-3 border-t border-cik-line pt-4">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-cik-line bg-cik-surface-2 p-3.5">
                     <div className="min-w-0">
                       <p className="text-xs font-extrabold text-cik-text">
-                        {isTr ? 'Harici Sitelerde Embed' : 'External Iframe Embed'}
+                        {isTr ? 'Web Sitelerinde Gömme' : 'Website Embedding'}
                       </p>
-                      <p className="text-[11px] font-semibold text-cik-text-2">
+                      <p className="mt-0.5 text-[11px] font-semibold leading-relaxed text-cik-text-2">
                         {allowEmbed
                           ? isTr
-                            ? 'İzin verilen domainlerde çalışır'
-                            : 'Allowed for external frames'
+                            ? 'Bu hikâyeyi hangi web sitelerinin gömebileceğini seç'
+                            : 'Choose which websites can display this embedded story'
                           : isTr
-                            ? 'Yalnızca Scrolly içinde (frame-ancestors self)'
-                            : 'Restricted to self only'}
+                            ? 'Bu hikâye yalnızca Scrolly üzerinde görüntülenebilir'
+                            : 'This story can only be viewed on Scrolly'}
                       </p>
                     </div>
                     <button
@@ -2242,32 +2407,95 @@ export default function StoryStudioClient({
                   </div>
 
                   {allowEmbed ? (
-                    <label className="block space-y-1">
-                      <span className="text-[11px] font-bold text-cik-text-2">
+                    <label className="block space-y-1.5">
+                      <span className="block text-xs font-bold text-cik-text">
                         {isTr
-                          ? 'İzinli Embed Domainleri (opsiyonel)'
-                          : 'Allowed Embed Domains (optional)'}
+                          ? 'İzin Verilen Web Siteleri (opsiyonel)'
+                          : 'Allowed Websites (optional)'}
                       </span>
                       <input
                         type="text"
                         data-testid="studio-allowed-domains-input"
                         value={allowedDomainsInput}
                         onChange={(e) => setAllowedDomainsInput(e.target.value)}
-                        placeholder="ornek.com, blog.ornek.com"
+                        placeholder={isTr ? 'ornek.com, blog.ornek.com' : 'example.com, blog.example.com'}
                         className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3"
                       />
-                      <span className="block text-[10px] font-semibold text-cik-text-3">
+                      <span className="block text-[11px] font-semibold leading-relaxed text-cik-text-2">
                         {isTr
-                          ? 'Boş bırakılırsa tüm domainlere (*), doldurulursa yalnızca self ve yazılı domainlere izin verilir.'
-                          : 'Leave empty for any site (*), or comma-separate domains to restrict frame-ancestors.'}
+                          ? 'Tüm web sitelerine izin vermek için boş bırakın veya alan adlarını virgülle ayırarak yazın.'
+                          : 'Leave blank to allow any website, or list domains separated by commas.'}
                       </span>
                     </label>
                   ) : null}
                 </div>
+
+                {/* Newsletter Subscribers */}
+                <div className="space-y-2.5 border-t border-cik-line pt-4">
+                  <p className="text-xs font-extrabold text-cik-text">
+                    {isTr ? 'Bülten Aboneleri' : 'Newsletter Subscribers'}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cik-line bg-cik-surface p-3.5 shadow-e1">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-extrabold text-cik-text">
+                        {isTr
+                          ? `${editingSubscriberCount} abone toplandı`
+                          : `${editingSubscriberCount} ${
+                              editingSubscriberCount === 1 ? 'subscriber' : 'subscribers'
+                            } collected`}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-semibold leading-snug text-cik-text-2">
+                        {editingStoryId
+                          ? isTr
+                            ? 'Son karttaki bülten kayıt formundan otomatik kaydedilir'
+                            : 'Saved automatically from your final-slide signup form'
+                          : isTr
+                            ? 'Abone toplamaya ve dışa aktarmaya başlamak için hikâyeni yayınla'
+                            : 'Publish this story to start collecting and exporting subscribers'}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={!editingStoryId}
+                        data-testid="studio-publish-view-subscribers-btn"
+                        onClick={() => {
+                          if (editingStoryId) {
+                            void handleOpenSubscribersModal({
+                              id: editingStoryId,
+                              title: editingStoryRecord?.title || title,
+                            });
+                          }
+                        }}
+                        className="rounded-pill border border-cik-line bg-cik-surface px-3 py-1.5 text-[11px] font-extrabold text-cik-text hover:bg-cik-surface-2 disabled:opacity-45"
+                      >
+                        {isTr ? 'Listeyi Gör' : 'View List'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!editingStoryId || exportingCsvId === editingStoryId}
+                        data-testid="studio-publish-export-csv-btn"
+                        onClick={() => {
+                          if (editingStoryId) {
+                            void handleExportSubscribersCsv(editingStoryId);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-pill bg-cik-cta px-3 py-1.5 text-[11px] font-extrabold text-cik-on-cta shadow-e1 disabled:opacity-45"
+                      >
+                        {exportingCsvId === editingStoryId ? (
+                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Download className="h-3 w-3" aria-hidden="true" />
+                        )}
+                        <span>{isTr ? 'CSV İndir' : 'Export CSV'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             ) : null}
 
-            {/* TAB 4: MY STORIES DASHBOARD */}
+            {/* TAB 5: MY STORIES DASHBOARD */}
             {inspectorTab === 'stories' ? (
               <div className="min-w-0 space-y-3" data-testid="studio-my-stories-list">
                 <div className="flex items-center justify-between">
@@ -2314,7 +2542,7 @@ export default function StoryStudioClient({
                               <p className="truncate text-xs font-extrabold text-cik-text">
                                 {story.title}
                               </p>
-                              <p className="mt-0.5 flex items-center gap-2 text-[11px] font-semibold text-cik-text-2">
+                              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-cik-text-2">
                                 <span className="inline-flex items-center gap-1">
                                   <BarChart3 className="h-3 w-3 text-cik-cta" aria-hidden="true" />
                                   {story.viewsCount} {isTr ? 'görüntülenme' : 'views'}
@@ -2322,6 +2550,15 @@ export default function StoryStudioClient({
                                 <span>·</span>
                                 <span>
                                   {story.completionsCount} {isTr ? 'tamamlama' : 'completed'}
+                                </span>
+                                <span>·</span>
+                                <span
+                                  data-testid={`studio-subscriber-count-${story.id}`}
+                                  className="inline-flex items-center gap-1 text-cik-text"
+                                >
+                                  <Users className="h-3 w-3 text-cik-cta" aria-hidden="true" />
+                                  {story.analytics?.newsletterSignups ?? 0}{' '}
+                                  {isTr ? 'abone' : 'subscribers'}
                                 </span>
                               </p>
                             </div>
@@ -2439,10 +2676,39 @@ export default function StoryStudioClient({
                               )}
                               <span>{isTr ? 'Embed Kopyala' : 'Copy Embed'}</span>
                             </button>
+                            <button
+                              type="button"
+                              data-testid={`studio-subscribers-btn-${story.id}`}
+                              onClick={() =>
+                                void handleOpenSubscribersModal({
+                                  id: story.id,
+                                  title: story.title,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-text hover:bg-cik-cta/10"
+                            >
+                              <Users className="h-3 w-3" aria-hidden="true" />
+                              <span>{isTr ? 'Aboneler' : 'Subscribers'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={exportingCsvId === story.id}
+                              data-testid={`studio-export-csv-btn-${story.id}`}
+                              onClick={() => void handleExportSubscribersCsv(story.id)}
+                              className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-cta hover:bg-cik-cta/10 disabled:opacity-50"
+                            >
+                              {exportingCsvId === story.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Download className="h-3 w-3" aria-hidden="true" />
+                              )}
+                              <span>{isTr ? 'CSV İndir' : 'Export CSV'}</span>
+                            </button>
                             <a
                               href={`/embed/${encodeURIComponent(story.id)}`}
                               target="_blank"
                               rel="noopener noreferrer"
+                              aria-label={isTr ? 'Gömülü oynatıcıyı aç' : 'Open embedded player'}
                               className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-text-2"
                             >
                               <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -2450,7 +2716,8 @@ export default function StoryStudioClient({
                             <button
                               type="button"
                               disabled={deletingId === story.id}
-                              onClick={() => handleDeleteExistingStory(story.id)}
+                              data-testid={`studio-delete-story-btn-${story.id}`}
+                              onClick={() => setStoryPendingDelete(story)}
                               className="ml-auto inline-flex items-center gap-1 rounded-pill bg-cik-rose px-2.5 py-1 text-[11px] font-extrabold text-cik-rose-text disabled:opacity-50"
                             >
                               <Trash2 className="h-3 w-3" aria-hidden="true" />
@@ -2467,6 +2734,163 @@ export default function StoryStudioClient({
           </div>
         </aside>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {storyPendingDelete ? (
+        <div
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          onClick={() => {
+            if (deletingId !== storyPendingDelete.id) setStoryPendingDelete(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="studio-delete-dialog-title"
+            data-testid="studio-delete-confirm-modal"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-4 rounded-3xl border border-cik-line bg-cik-surface p-5 shadow-cozy-lg"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-cik-rose text-cik-rose-text">
+                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2
+                  id="studio-delete-dialog-title"
+                  className="text-base font-extrabold text-cik-text"
+                >
+                  {isTr ? 'Hikâyeyi silmek istediğine emin misin?' : 'Delete this story?'}
+                </h2>
+                <p className="mt-1 text-xs font-semibold leading-relaxed text-cik-text-2">
+                  {isTr
+                    ? `“${storyPendingDelete.title}” kalıcı olarak silinecek. Harici web sitelerine gömülü tüm canlı oynatıcılar hemen çalışmayı durduracak ve bu hikâyeye ait abone kayıtları kaldırılacaktır.`
+                    : `“${storyPendingDelete.title}” will be permanently deleted. Any live embedded players on external websites will stop working immediately, and subscriber records for this story will be removed.`}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingId === storyPendingDelete.id}
+                data-testid="studio-delete-cancel-btn"
+                onClick={() => setStoryPendingDelete(null)}
+                className="rounded-pill border border-cik-line bg-cik-surface-2 px-4 py-2 text-xs font-extrabold text-cik-text hover:bg-cik-surface disabled:opacity-50"
+              >
+                {isTr ? 'Vazgeç' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                disabled={deletingId === storyPendingDelete.id}
+                data-testid="studio-delete-confirm-btn"
+                onClick={() => void handleDeleteExistingStory(storyPendingDelete.id)}
+                className="inline-flex items-center gap-1.5 rounded-pill bg-cik-rose px-4 py-2 text-xs font-extrabold text-cik-rose-text disabled:opacity-50"
+              >
+                {deletingId === storyPendingDelete.id ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{isTr ? 'Hikâyeyi Sil' : 'Delete Story'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Subscribers List Modal */}
+      {subscribersModalStory ? (
+        <div
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          onClick={() => setSubscribersModalStory(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="studio-subscribers-dialog-title"
+            data-testid="studio-subscribers-modal"
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-cik-line bg-cik-surface shadow-cozy-lg"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-cik-line px-5 py-4">
+              <div className="min-w-0">
+                <h2
+                  id="studio-subscribers-dialog-title"
+                  className="truncate text-sm font-extrabold text-cik-text"
+                >
+                  {isTr ? 'Bülten Aboneleri' : 'Newsletter Subscribers'}
+                </h2>
+                <p className="truncate text-[11px] font-semibold text-cik-text-2">
+                  {subscribersModalStory.title}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  disabled={exportingCsvId === subscribersModalStory.id}
+                  data-testid="studio-subscribers-modal-export-btn"
+                  onClick={() => void handleExportSubscribersCsv(subscribersModalStory.id)}
+                  className="inline-flex items-center gap-1 rounded-pill bg-cik-cta px-3 py-1.5 text-[11px] font-extrabold text-cik-on-cta disabled:opacity-50"
+                >
+                  {exportingCsvId === subscribersModalStory.id ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Download className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  <span>{isTr ? 'CSV İndir' : 'Export CSV'}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={isTr ? 'Kapat' : 'Close'}
+                  onClick={() => setSubscribersModalStory(null)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-cik-line bg-cik-surface-2 text-cik-text-2 hover:text-cik-text"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5">
+              {loadingSubscribers ? (
+                <div className="flex items-center justify-center py-10 text-xs font-bold text-cik-text-2">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>{isTr ? 'Aboneler yükleniyor...' : 'Loading subscribers...'}</span>
+                </div>
+              ) : subscribersError ? (
+                <div
+                  role="alert"
+                  className="rounded-2xl border border-cik-rose-text/20 bg-cik-rose px-4 py-3 text-xs font-bold text-cik-rose-text"
+                >
+                  {subscribersError}
+                </div>
+              ) : subscribersList.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-cik-line bg-cik-surface-2 p-6 text-center text-xs font-semibold text-cik-text-2">
+                  {isTr
+                    ? 'Bu hikâye için henüz bülten abonesi kaydedilmedi.'
+                    : 'No newsletter subscribers collected for this story yet.'}
+                </div>
+              ) : (
+                <div className="divide-y divide-cik-line rounded-2xl border border-cik-line bg-cik-surface-2">
+                  {subscribersList.map((sub) => (
+                    <div
+                      key={sub.id}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                    >
+                      <span className="truncate text-xs font-bold text-cik-text">{sub.email}</span>
+                      <span className="shrink-0 font-mono text-[10px] font-semibold text-cik-text-3">
+                        {new Date(sub.subscribedAt).toLocaleString(isTr ? 'tr-TR' : 'en-US', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

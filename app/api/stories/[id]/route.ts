@@ -11,7 +11,9 @@ import {
   getStoryQuotaSummary,
   incrementStoryCompletions,
   isValidStoryId,
+  normalizeSubscriberEmail,
   recordStoryEvent,
+  recordStorySubscriber,
   sanitizeStoryEventType,
   updateStory,
 } from '@/lib/stories';
@@ -154,12 +156,17 @@ export async function POST(
   if (typeof rawMeta.ctaUrl === 'string') {
     safeMeta.ctaUrl = sanitizeDisplayText(rawMeta.ctaUrl, 240);
   }
-  if (typeof rawMeta.email === 'string') {
-    const cleanEmail = rawMeta.email.trim().toLowerCase().slice(0, 120);
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      safeMeta.subscriberDomain = cleanEmail.split('@')[1] || '';
-      safeMeta.subscribed = true;
-    }
+  const normalizedSubscriber = normalizeSubscriberEmail(rawMeta.email);
+  if (normalizedSubscriber) {
+    safeMeta.subscriberDomain = normalizedSubscriber.canonicalEmail.split('@')[1] || '';
+    safeMeta.subscribed = true;
+  }
+
+  if (explicitEventType === 'newsletter_signup' && !normalizedSubscriber) {
+    return NextResponse.json(
+      { ok: false, error: 'invalid_email' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
   }
 
   try {
@@ -181,6 +188,20 @@ export async function POST(
         }
       }
       return NextResponse.json({ ok: true, eventType: 'story_complete' }, { headers: NO_STORE_HEADERS });
+    }
+
+    if (explicitEventType === 'newsletter_signup' && normalizedSubscriber) {
+      const subResult = await recordStorySubscriber({
+        storyId: id,
+        email: normalizedSubscriber.email,
+      });
+      if (!subResult.ok) {
+        const status = subResult.error === 'invalid_email' ? 400 : 404;
+        return NextResponse.json(
+          { ok: false, error: subResult.error },
+          { status, headers: NO_STORE_HEADERS }
+        );
+      }
     }
 
     const recorded = await recordStoryEvent({
