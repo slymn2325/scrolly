@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   AlignCenter,
   AlignLeft,
@@ -10,6 +11,7 @@ import {
   ArrowUp,
   BarChart3,
   Check,
+  Cloud,
   Code2,
   Copy,
   CopyPlus,
@@ -17,23 +19,41 @@ import {
   FolderKanban,
   Globe,
   HelpCircle,
+  History,
   ImagePlus,
   Loader2,
   LogOut,
   Moon,
   Palette,
   Plus,
+  Redo2,
   Rocket,
   Search,
   Sparkles,
   Sun,
   Trash2,
   Type,
+  Undo2,
   Wand2,
 } from 'lucide-react';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
+import StudioConfirmModal from '@/components/stories/StudioConfirmModal';
 import { logoutSession } from '@/lib/authClient';
 import { writeLanguageCookie } from '@/lib/locale';
+import {
+  createInitialStudioDraftHistory,
+  isDraftDirty,
+  studioDraftReducer,
+  type StudioDraftSnapshot,
+} from '@/lib/studioDraftReducer';
+import {
+  clearStudioDraft,
+  formatDraftSavedAgo,
+  getStudioDraftStorageKey,
+  loadStudioDraft,
+  saveStudioDraft,
+  type StoredStudioDraft,
+} from '@/lib/studioDraftStorage';
 import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
 import {
   DEFAULT_STORY_THEME,
@@ -217,44 +237,175 @@ interface StoryStudioClientProps {
   onSignedOut?: () => void;
 }
 
+type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+
+interface ConfirmDialogConfig {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  tone?: 'danger' | 'primary';
+  onConfirm: () => void;
+}
+
+function buildInitialDraftSnapshot(lang: StoryLanguage): StudioDraftSnapshot {
+  const initialCards = LANDING_DEMO_CARDS[lang].slice(0, 2);
+  return {
+    title: lang === 'tr' ? 'Kozmik Zaman & Okyanuslar' : 'Cosmic Time & Ocean Biology',
+    sourceUrl: '',
+    theme: { ...DEFAULT_STORY_THEME },
+    ctaConfig: {
+      enabled: false,
+      type: 'link',
+      label: lang === 'tr' ? 'Bültene Katıl' : 'Join Newsletter',
+      url: '',
+      placeholder: lang === 'tr' ? 'ornek@eposta.com' : 'you@example.com',
+      successMessage: lang === 'tr' ? 'Kaydın alındı!' : 'Thanks for subscribing!',
+    },
+    brandTheme: {
+      brandName: '',
+      logoUrl: '',
+      hideBranding: false,
+    },
+    isPublic: true,
+    allowEmbed: true,
+    allowedDomainsInput: '',
+    cards: initialCards,
+    selectedCardId: initialCards[0]?.id ?? '',
+  };
+}
+
 export default function StoryStudioClient({
   user,
   initialLanguage = 'tr',
   onLanguageChange,
   onSignedOut,
 }: StoryStudioClientProps) {
+  const router = useRouter();
   const [language, setLanguage] = useState<StoryLanguage>(initialLanguage);
   const [editingStoryId, setEditingStoryId] = useState<string | null>(null);
   const [inputType, setInputType] = useState<'url' | 'text'>('text');
   const [textInputContent, setTextInputContent] = useState('');
   const [urlInputContent, setUrlInputContent] = useState('');
   const [cardCount, setCardCount] = useState<number>(5);
-  const [title, setTitle] = useState<string>(
-    initialLanguage === 'tr' ? 'Kozmik Zaman & Okyanuslar' : 'Cosmic Time & Ocean Biology'
+
+  const [draftHistory, dispatchDraft] = useReducer(
+    studioDraftReducer,
+    initialLanguage,
+    (lang) => createInitialStudioDraftHistory(buildInitialDraftSnapshot(lang))
   );
-  const [sourceUrl, setSourceUrl] = useState<string>('');
-  const [theme, setTheme] = useState<StoryTheme>({ ...DEFAULT_STORY_THEME });
-  const [ctaConfig, setCtaConfig] = useState<StoryCtaConfig>({
-    enabled: false,
-    type: 'link',
-    label: initialLanguage === 'tr' ? 'Bültene Katıl' : 'Join Newsletter',
-    url: '',
-    placeholder: initialLanguage === 'tr' ? 'ornek@eposta.com' : 'you@example.com',
-    successMessage: initialLanguage === 'tr' ? 'Kaydın alındı!' : 'Thanks for subscribing!',
-  });
-  const [brandTheme, setBrandTheme] = useState<StoryBrandTheme>({
-    brandName: '',
-    logoUrl: '',
-    hideBranding: false,
-  });
-  const [isPublic, setIsPublic] = useState<boolean>(true);
-  const [allowEmbed, setAllowEmbed] = useState<boolean>(true);
-  const [allowedDomainsInput, setAllowedDomainsInput] = useState<string>('');
-  const [cards, setCards] = useState<StoryCardItem[]>(
-    LANDING_DEMO_CARDS[initialLanguage].slice(0, 2)
+
+  const {
+    title,
+    sourceUrl,
+    theme,
+    ctaConfig,
+    brandTheme,
+    isPublic,
+    allowEmbed,
+    allowedDomainsInput,
+    cards,
+    selectedCardId,
+  } = draftHistory.present;
+
+  const canUndo = draftHistory.past.length > 0;
+  const canRedo = draftHistory.future.length > 0;
+  const dirty = useMemo(() => isDraftDirty(draftHistory), [draftHistory]);
+
+  const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>('idle');
+  const [pendingRecovery, setPendingRecovery] = useState<{
+    storageKey: string;
+    record: StoredStudioDraft;
+  } | null>(null);
+  const [cardRemovedToast, setCardRemovedToast] = useState<boolean>(false);
+  const cardRemovedTimerRef = useRef<number | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogConfig | null>(null);
+
+  const updateDraft = useCallback(
+    (
+      updater: (draft: StudioDraftSnapshot) => StudioDraftSnapshot,
+      coalesceKey?: string
+    ) => {
+      dispatchDraft({ type: 'UPDATE_DRAFT', updater, coalesceKey });
+    },
+    []
   );
-  const [selectedCardId, setSelectedCardId] = useState<string>(
-    () => LANDING_DEMO_CARDS[initialLanguage][0]?.id ?? ''
+
+  const setTitle = useCallback(
+    (value: string) =>
+      updateDraft((prev) => ({ ...prev, title: value }), 'draft:title'),
+    [updateDraft]
+  );
+  const setSourceUrl = useCallback(
+    (value: string) =>
+      updateDraft((prev) => ({ ...prev, sourceUrl: value }), 'draft:sourceUrl'),
+    [updateDraft]
+  );
+  const setTheme = useCallback(
+    (updater: (prev: StoryTheme) => StoryTheme, coalesceKey?: string) =>
+      updateDraft((prev) => ({ ...prev, theme: updater(prev.theme) }), coalesceKey),
+    [updateDraft]
+  );
+  const setCtaConfig = useCallback(
+    (updater: (prev: StoryCtaConfig) => StoryCtaConfig, coalesceKey?: string) =>
+      updateDraft(
+        (prev) => ({ ...prev, ctaConfig: updater(prev.ctaConfig) }),
+        coalesceKey
+      ),
+    [updateDraft]
+  );
+  const setBrandTheme = useCallback(
+    (updater: (prev: StoryBrandTheme) => StoryBrandTheme, coalesceKey?: string) =>
+      updateDraft(
+        (prev) => ({ ...prev, brandTheme: updater(prev.brandTheme) }),
+        coalesceKey
+      ),
+    [updateDraft]
+  );
+  const setIsPublic = useCallback(
+    (updater: (prev: boolean) => boolean) =>
+      updateDraft((prev) => ({ ...prev, isPublic: updater(prev.isPublic) })),
+    [updateDraft]
+  );
+  const setAllowEmbed = useCallback(
+    (updater: (prev: boolean) => boolean) =>
+      updateDraft((prev) => ({ ...prev, allowEmbed: updater(prev.allowEmbed) })),
+    [updateDraft]
+  );
+  const setAllowedDomainsInput = useCallback(
+    (value: string) =>
+      updateDraft(
+        (prev) => ({ ...prev, allowedDomainsInput: value }),
+        'draft:allowedDomains'
+      ),
+    [updateDraft]
+  );
+  const setSelectedCardId = useCallback((cardId: string) => {
+    dispatchDraft({ type: 'SELECT_CARD', cardId });
+  }, []);
+
+  const dismissCardRemovedToast = useCallback(() => {
+    if (cardRemovedTimerRef.current !== null) {
+      window.clearTimeout(cardRemovedTimerRef.current);
+      cardRemovedTimerRef.current = null;
+    }
+    setCardRemovedToast(false);
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    if (!canUndo) return;
+    dispatchDraft({ type: 'UNDO' });
+    dismissCardRemovedToast();
+  }, [canUndo, dismissCardRemovedToast]);
+
+  const handleRedo = useCallback(() => {
+    if (!canRedo) return;
+    dispatchDraft({ type: 'REDO' });
+    dismissCardRemovedToast();
+  }, [canRedo, dismissCardRemovedToast]);
+
+  const currentStorageKey = useMemo(
+    () => getStudioDraftStorageKey(user.id, editingStoryId),
+    [user.id, editingStoryId]
   );
 
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
@@ -345,6 +496,107 @@ export default function StoryStudioClient({
     void searchStudioGifChoices('cosmos science');
   }, [loadDashboard, searchStudioGifChoices]);
 
+  // Detect an existing local draft for new stories on mount
+  useEffect(() => {
+    const newDraftKey = getStudioDraftStorageKey(user.id, null);
+    const saved = loadStudioDraft(newDraftKey);
+    if (saved) {
+      setPendingRecovery({ storageKey: newDraftKey, record: saved });
+    }
+  }, [user.id]);
+
+  // Debounced localStorage autosave (800ms) whenever the draft has unsaved changes
+  useEffect(() => {
+    if (!dirty) return;
+    setPendingRecovery(null);
+    setAutosaveStatus('saving');
+
+    const timer = window.setTimeout(() => {
+      const result = saveStudioDraft(currentStorageKey, {
+        version: 1,
+        savedAt: Date.now(),
+        language,
+        draft: draftHistory.present,
+      });
+      setAutosaveStatus(result.ok ? 'saved' : 'error');
+    }, 800);
+
+    return () => window.clearTimeout(timer);
+  }, [dirty, currentStorageKey, language, draftHistory.present]);
+
+  // Native browser warning when closing or refreshing with unsaved changes
+  useEffect(() => {
+    if (!dirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [dirty]);
+
+  // Keyboard shortcuts: Cmd/Ctrl+Z (Undo) and Cmd/Ctrl+Shift+Z or Ctrl+Y (Redo)
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (confirmDialog) return;
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+
+      const target = event.target as HTMLElement | null;
+      if (target?.dataset?.studioNativeUndo === 'true') {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      const isUndo = key === 'z' && !event.shiftKey;
+      const isRedo =
+        (key === 'z' && event.shiftKey) ||
+        (event.ctrlKey && !event.metaKey && key === 'y');
+
+      if (isUndo) {
+        event.preventDefault();
+        handleUndo();
+      } else if (isRedo) {
+        event.preventDefault();
+        handleRedo();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [confirmDialog, handleUndo, handleRedo]);
+
+  useEffect(() => {
+    return () => {
+      if (cardRemovedTimerRef.current !== null) {
+        window.clearTimeout(cardRemovedTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleRestoreDraft = () => {
+    if (!pendingRecovery) return;
+    const { record } = pendingRecovery;
+    dispatchDraft({
+      type: 'REPLACE_DRAFT',
+      snapshot: record.draft,
+      markClean: false,
+      clearHistory: true,
+    });
+    setPendingRecovery(null);
+    setAutosaveStatus('saved');
+    setErrorMsg(null);
+    setStatusMsg(
+      isTr ? 'Yerel taslak geri yüklendi.' : 'Local draft restored.'
+    );
+  };
+
+  const handleDiscardRecoveryDraft = () => {
+    if (!pendingRecovery) return;
+    clearStudioDraft(pendingRecovery.storageKey);
+    setPendingRecovery(null);
+    setAutosaveStatus('idle');
+  };
+
   const handleLanguageSwitch = (nextLang: StoryLanguage) => {
     setLanguage(nextLang);
     writeLanguageCookie(nextLang);
@@ -356,15 +608,22 @@ export default function StoryStudioClient({
       saveUserMemory({ ...mem, lang: nextLang });
     }
     onLanguageChange?.(nextLang);
-    if (!editingStoryId && cards.length === 2 && cards[0]?.id === 'demo-1') {
+    if (!editingStoryId && !dirty && cards.length === 2 && cards[0]?.id === 'demo-1') {
       const nextCards = LANDING_DEMO_CARDS[nextLang].slice(0, 2);
-      setCards(nextCards);
-      setTitle(
-        nextLang === 'tr' ? 'Kozmik Zaman & Okyanuslar' : 'Cosmic Time & Ocean Biology'
-      );
-      setSelectedCardId((curr) =>
-        nextCards.some((c) => c.id === curr) ? curr : (nextCards[0]?.id ?? '')
-      );
+      dispatchDraft({
+        type: 'REPLACE_DRAFT',
+        snapshot: {
+          ...draftHistory.present,
+          title:
+            nextLang === 'tr' ? 'Kozmik Zaman & Okyanuslar' : 'Cosmic Time & Ocean Biology',
+          cards: nextCards,
+          selectedCardId: nextCards.some((c) => c.id === selectedCardId)
+            ? selectedCardId
+            : (nextCards[0]?.id ?? ''),
+        },
+        markClean: true,
+        clearHistory: true,
+      });
     }
   };
 
@@ -377,8 +636,11 @@ export default function StoryStudioClient({
     setErrorMsg(null);
   };
 
-  const handleGenerate = async () => {
-    const cleanInput = (inputType === 'url' ? urlInputContent : textInputContent).trim();
+  const executeGenerate = async (overrideUrl?: string) => {
+    const effectiveType: 'url' | 'text' = overrideUrl ? 'url' : inputType;
+    const cleanInput = (
+      overrideUrl ?? (inputType === 'url' ? urlInputContent : textInputContent)
+    ).trim();
     if (!cleanInput) {
       setErrorMsg(
         isTr
@@ -386,6 +648,11 @@ export default function StoryStudioClient({
           : 'Please enter a public article URL or paste raw text.'
       );
       return;
+    }
+
+    if (overrideUrl) {
+      setInputType('url');
+      setUrlInputContent(cleanInput);
     }
 
     setGenerating(true);
@@ -397,7 +664,8 @@ export default function StoryStudioClient({
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          inputType,
+          inputType: effectiveType,
+          ...(effectiveType === 'url' ? { sourceUrl: cleanInput } : {}),
           content: cleanInput,
           language,
           cardCount,
@@ -434,14 +702,24 @@ export default function StoryStudioClient({
       }
 
       setEditingStoryId(null);
-      setTitle(data.draft.title);
-      setSourceUrl(data.draft.sourceUrl || '');
-      setCards(data.draft.cards);
-      if (data.draft.ctaConfig) {
-        setCtaConfig((prev) => ({ ...prev, ...data.draft!.ctaConfig }));
-      }
-      setSelectedCardId(data.draft.cards[0]?.id ?? '');
+      dispatchDraft({
+        type: 'REPLACE_DRAFT',
+        snapshot: {
+          ...draftHistory.present,
+          title: data.draft.title,
+          sourceUrl: data.draft.sourceUrl || (effectiveType === 'url' ? cleanInput : ''),
+          cards: data.draft.cards,
+          ctaConfig: data.draft.ctaConfig
+            ? { ...draftHistory.present.ctaConfig, ...data.draft.ctaConfig }
+            : draftHistory.present.ctaConfig,
+          selectedCardId: data.draft.cards[0]?.id ?? '',
+        },
+        markClean: false,
+        clearHistory: false,
+      });
       setPublishedResult(null);
+      setPendingRecovery(null);
+      dismissCardRemovedToast();
       setStatusMsg(
         isTr
           ? `${data.draft.cards.length} GIF destekli kart oluşturuldu (${data.mode === 'llm' ? 'AI' : 'Akıllı Çıkarım'}).`
@@ -456,6 +734,59 @@ export default function StoryStudioClient({
     } finally {
       setGenerating(false);
     }
+  };
+
+  const handleGenerate = () => {
+    const cleanInput = (inputType === 'url' ? urlInputContent : textInputContent).trim();
+    if (!cleanInput) {
+      setErrorMsg(
+        isTr
+          ? 'Lütfen bir makale URL’si veya ham metin girin.'
+          : 'Please enter a public article URL or paste raw text.'
+      );
+      return;
+    }
+
+    if (dirty) {
+      setConfirmDialog({
+        title: isTr ? 'Mevcut taslak değiştirilsin mi?' : 'Replace current unsaved draft?',
+        description: isTr
+          ? 'Yeni AI kart destesi üretmek, yayınlanmamış mevcut değişikliklerinin üzerine yazacak.'
+          : 'Generating a new AI deck will replace your current unsaved edits.',
+        confirmLabel: isTr ? 'Üzerine Yaz & Üret' : 'Replace & Generate',
+        tone: 'primary',
+        onConfirm: () => {
+          setConfirmDialog(null);
+          void executeGenerate();
+        },
+      });
+      return;
+    }
+
+    void executeGenerate();
+  };
+
+  const handleGenerateFromSourceUrl = () => {
+    const cleanUrl = sourceUrl.trim();
+    if (!/^https?:\/\//i.test(cleanUrl)) return;
+
+    if (dirty) {
+      setConfirmDialog({
+        title: isTr ? 'Mevcut taslak değiştirilsin mi?' : 'Replace current unsaved draft?',
+        description: isTr
+          ? 'Bu URL’den yeni kartlar üretmek, yayınlanmamış mevcut değişikliklerinin üzerine yazacak.'
+          : 'Generating new cards from this URL will replace your current unsaved edits.',
+        confirmLabel: isTr ? 'Üzerine Yaz & Üret' : 'Replace & Generate',
+        tone: 'primary',
+        onConfirm: () => {
+          setConfirmDialog(null);
+          void executeGenerate(cleanUrl);
+        },
+      });
+      return;
+    }
+
+    void executeGenerate(cleanUrl);
   };
 
   const handlePublish = async () => {
@@ -530,7 +861,17 @@ export default function StoryStudioClient({
         return;
       }
 
+      const previousKey = getStudioDraftStorageKey(user.id, editingStoryId);
+      const publishedKey = getStudioDraftStorageKey(user.id, data.id);
+      clearStudioDraft(previousKey);
+      if (publishedKey !== previousKey) {
+        clearStudioDraft(publishedKey);
+      }
+
       setEditingStoryId(data.id);
+      dispatchDraft({ type: 'MARK_CLEAN' });
+      setPendingRecovery(null);
+      setAutosaveStatus('idle');
       setPublishedResult({
         id: data.id,
         embedUrl: data.embedUrl,
@@ -551,34 +892,52 @@ export default function StoryStudioClient({
     }
   };
 
-  const handleLoadExistingStory = (story: StoryRecord) => {
+  const executeLoadExistingStory = (story: StoryRecord) => {
     setEditingStoryId(story.id);
     setLanguage(story.language);
-    setTitle(story.title);
-    setSourceUrl(story.sourceUrl || '');
-    setTheme({ ...DEFAULT_STORY_THEME, ...story.theme });
-    setCtaConfig({
-      enabled: false,
-      type: 'link',
-      label: story.language === 'tr' ? 'Bültene Katıl' : 'Join Newsletter',
-      url: '',
-      placeholder: story.language === 'tr' ? 'ornek@eposta.com' : 'you@example.com',
-      successMessage: story.language === 'tr' ? 'Kaydın alındı!' : 'Thanks for subscribing!',
-      ...(story.ctaConfig || {}),
+    dispatchDraft({
+      type: 'REPLACE_DRAFT',
+      snapshot: {
+        title: story.title,
+        sourceUrl: story.sourceUrl || '',
+        theme: { ...DEFAULT_STORY_THEME, ...story.theme },
+        ctaConfig: {
+          enabled: false,
+          type: 'link',
+          label: story.language === 'tr' ? 'Bültene Katıl' : 'Join Newsletter',
+          url: '',
+          placeholder: story.language === 'tr' ? 'ornek@eposta.com' : 'you@example.com',
+          successMessage:
+            story.language === 'tr' ? 'Kaydın alındı!' : 'Thanks for subscribing!',
+          ...(story.ctaConfig || {}),
+        },
+        brandTheme: {
+          brandName: '',
+          logoUrl: '',
+          hideBranding: false,
+          ...(story.brandTheme || {}),
+        },
+        isPublic: story.isPublic !== false,
+        allowEmbed: story.allowEmbed !== false,
+        allowedDomainsInput: (story.allowedEmbedDomains || []).join(', '),
+        cards: story.cards,
+        selectedCardId: story.cards[0]?.id ?? '',
+      },
+      markClean: true,
+      clearHistory: true,
     });
-    setBrandTheme({
-      brandName: '',
-      logoUrl: '',
-      hideBranding: false,
-      ...(story.brandTheme || {}),
-    });
-    setIsPublic(story.isPublic !== false);
-    setAllowEmbed(story.allowEmbed !== false);
-    setAllowedDomainsInput((story.allowedEmbedDomains || []).join(', '));
-    setCards(story.cards);
-    setSelectedCardId(story.cards[0]?.id ?? '');
     setInspectorTab('content');
     setMobilePane('preview');
+    setAutosaveStatus('idle');
+    dismissCardRemovedToast();
+
+    const storyDraftKey = getStudioDraftStorageKey(user.id, story.id);
+    const savedLocal = loadStudioDraft(storyDraftKey);
+    if (savedLocal) {
+      setPendingRecovery({ storageKey: storyDraftKey, record: savedLocal });
+    } else {
+      setPendingRecovery(null);
+    }
 
     const origin =
       typeof window !== 'undefined' && window.location.hostname === 'localhost'
@@ -599,7 +958,27 @@ export default function StoryStudioClient({
     );
   };
 
-  const handleDeleteExistingStory = async (storyId: string) => {
+  const handleLoadExistingStory = (story: StoryRecord) => {
+    if (dirty) {
+      setConfirmDialog({
+        title: isTr ? 'Kaydedilmemiş değişiklikler kaybolacak' : 'Discard unsaved changes?',
+        description: isTr
+          ? `"${story.title}" hikâyesini açmak mevcut taslaktaki yayınlanmamış düzenlemelerini silecek.`
+          : `Opening "${story.title}" will discard your unsaved edits in the current draft.`,
+        confirmLabel: isTr ? 'Değişiklikleri Yoksay & Aç' : 'Discard & Open',
+        tone: 'danger',
+        onConfirm: () => {
+          setConfirmDialog(null);
+          executeLoadExistingStory(story);
+        },
+      });
+      return;
+    }
+
+    executeLoadExistingStory(story);
+  };
+
+  const executeDeleteExistingStory = async (storyId: string) => {
     setDeletingId(storyId);
     setErrorMsg(null);
     try {
@@ -610,10 +989,13 @@ export default function StoryStudioClient({
       const data = (await res.json()) as { ok?: boolean; quota?: StoryQuotaSummary };
       if (data.quota) setQuota(data.quota);
       if (res.ok && data.ok) {
+        const deletedKey = getStudioDraftStorageKey(user.id, storyId);
+        clearStudioDraft(deletedKey);
         setMyStories((prev) => prev.filter((s) => s.id !== storyId));
         if (editingStoryId === storyId) {
           setEditingStoryId(null);
           setPublishedResult(null);
+          setPendingRecovery((prev) => (prev?.storageKey === deletedKey ? null : prev));
         }
         setStatusMsg(isTr ? 'Hikâye silindi.' : 'Story deleted.');
       }
@@ -624,27 +1006,90 @@ export default function StoryStudioClient({
     }
   };
 
-  const handleResetNewDraft = () => {
+  const handleDeleteExistingStory = (story: StoryRecord) => {
+    setConfirmDialog({
+      title: isTr ? 'Hikâyeyi kalıcı olarak sil?' : 'Delete published story?',
+      description: isTr
+        ? `"${story.title}" kalıcı olarak silinecek ve gömülü <iframe> bağlantıları artık çalışmayacak.`
+        : `"${story.title}" will be permanently deleted and any embedded <iframe> players will stop working.`,
+      confirmLabel: isTr ? 'Kalıcı Olarak Sil' : 'Delete Story',
+      tone: 'danger',
+      onConfirm: () => {
+        setConfirmDialog(null);
+        void executeDeleteExistingStory(story.id);
+      },
+    });
+  };
+
+  const executeResetNewDraft = () => {
     setEditingStoryId(null);
     setPublishedResult(null);
-    setTitle(isTr ? 'Yeni Etkileşimli Hikâye' : 'New Interactive Story');
-    setSourceUrl('');
-    setCtaConfig({
-      enabled: false,
-      type: 'link',
-      label: isTr ? 'Bültene Katıl' : 'Join Newsletter',
-      url: '',
-      placeholder: isTr ? 'ornek@eposta.com' : 'you@example.com',
-      successMessage: isTr ? 'Kaydın alındı!' : 'Thanks for subscribing!',
-    });
-    setBrandTheme({ brandName: '', logoUrl: '', hideBranding: false });
-    setIsPublic(true);
-    setAllowEmbed(true);
-    setAllowedDomainsInput('');
     const nextCard = makeEmptyCard(language, 0);
-    setCards([nextCard]);
-    setSelectedCardId(nextCard.id);
+    dispatchDraft({
+      type: 'REPLACE_DRAFT',
+      snapshot: {
+        title: isTr ? 'Yeni Etkileşimli Hikâye' : 'New Interactive Story',
+        sourceUrl: '',
+        theme: { ...DEFAULT_STORY_THEME },
+        ctaConfig: {
+          enabled: false,
+          type: 'link',
+          label: isTr ? 'Bültene Katıl' : 'Join Newsletter',
+          url: '',
+          placeholder: isTr ? 'ornek@eposta.com' : 'you@example.com',
+          successMessage: isTr ? 'Kaydın alındı!' : 'Thanks for subscribing!',
+        },
+        brandTheme: { brandName: '', logoUrl: '', hideBranding: false },
+        isPublic: true,
+        allowEmbed: true,
+        allowedDomainsInput: '',
+        cards: [nextCard],
+        selectedCardId: nextCard.id,
+      },
+      markClean: true,
+      clearHistory: true,
+    });
+    setPendingRecovery(null);
+    setAutosaveStatus('idle');
+    dismissCardRemovedToast();
     setInspectorTab('content');
+  };
+
+  const handleResetNewDraft = () => {
+    if (dirty) {
+      setConfirmDialog({
+        title: isTr ? 'Yeni boş taslak başlatılsın mı?' : 'Start a new blank draft?',
+        description: isTr
+          ? 'Mevcut taslaktaki yayınlanmamış düzenlemelerin kaybolacak.'
+          : 'Your current unsaved edits will be discarded when starting a new draft.',
+        confirmLabel: isTr ? 'Yoksay & Yeni Taslak' : 'Discard & New Draft',
+        tone: 'danger',
+        onConfirm: () => {
+          setConfirmDialog(null);
+          executeResetNewDraft();
+        },
+      });
+      return;
+    }
+
+    executeResetNewDraft();
+  };
+
+  const handleFeedNavigation = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!dirty) return;
+    event.preventDefault();
+    setConfirmDialog({
+      title: isTr ? 'Stüdyodan çıkmak istiyor musun?' : 'Leave Studio with unsaved edits?',
+      description: isTr
+        ? 'Yayınlanmamış değişikliklerin var. Şimdi çıkarsan değişikliklerin yalnızca bu tarayıcıdaki yerel taslakta kalır.'
+        : 'You have unpublished changes. If you leave now, unpublished edits will not be published (they remain only in this browser’s local draft).',
+      confirmLabel: isTr ? 'Akışa Dön' : 'Leave to Feed',
+      tone: 'danger',
+      onConfirm: () => {
+        setConfirmDialog(null);
+        router.push('/');
+      },
+    });
   };
 
   const handleSelectAlternativeMedia = async () => {
@@ -757,24 +1202,39 @@ export default function StoryStudioClient({
     }
   };
 
-  const updateCardById = (cardId: string, patch: Partial<StoryCardItem>) => {
-    setCards((prev) => prev.map((c) => (c.id === cardId ? { ...c, ...patch } : c)));
+  const updateCardById = (
+    cardId: string,
+    patch: Partial<StoryCardItem>,
+    coalesceKey?: string
+  ) => {
+    updateDraft(
+      (prev) => ({
+        ...prev,
+        cards: prev.cards.map((c) => (c.id === cardId ? { ...c, ...patch } : c)),
+      }),
+      coalesceKey
+    );
   };
 
   const updateOptionById = (cardId: string, optIndex: number, value: string) => {
-    setCards((prev) =>
-      prev.map((card) => {
-        if (card.id !== cardId) return card;
-        const nextOptions = [...card.options];
-        nextOptions[optIndex] = value;
-        return { ...card, options: nextOptions };
-      })
+    updateDraft(
+      (prev) => ({
+        ...prev,
+        cards: prev.cards.map((card) => {
+          if (card.id !== cardId) return card;
+          const nextOptions = [...card.options];
+          nextOptions[optIndex] = value;
+          return { ...card, options: nextOptions };
+        }),
+      }),
+      `card:${cardId}:opt:${optIndex}`
     );
   };
 
   const addOptionToCardById = (cardId: string) => {
-    setCards((prev) =>
-      prev.map((card) => {
+    updateDraft((prev) => ({
+      ...prev,
+      cards: prev.cards.map((card) => {
         if (card.id !== cardId || card.options.length >= 4) return card;
         return {
           ...card,
@@ -783,31 +1243,35 @@ export default function StoryStudioClient({
             isTr ? `Seçenek ${card.options.length + 1}` : `Option ${card.options.length + 1}`,
           ],
         };
-      })
-    );
+      }),
+    }));
   };
 
   const removeOptionFromCardById = (cardId: string, optIndex: number) => {
-    setCards((prev) =>
-      prev.map((card) => {
+    updateDraft((prev) => ({
+      ...prev,
+      cards: prev.cards.map((card) => {
         if (card.id !== cardId || card.options.length <= 2) return card;
         const nextOptions = card.options.filter((_, idx) => idx !== optIndex);
         const nextCorrect = Math.min(card.correctIndex, nextOptions.length - 1);
         return { ...card, options: nextOptions, correctIndex: nextCorrect };
-      })
-    );
+      }),
+    }));
   };
 
   const moveCard = (index: number, direction: -1 | 1) => {
     const nextIndex = index + direction;
     const movingCard = cards[index];
     if (!movingCard || nextIndex < 0 || nextIndex >= cards.length) return;
-    setCards((prev) => {
-      const copy = [...prev];
+    updateDraft((prev) => {
+      const copy = [...prev.cards];
       [copy[index], copy[nextIndex]] = [copy[nextIndex], copy[index]];
-      return copy;
+      return {
+        ...prev,
+        cards: copy,
+        selectedCardId: movingCard.id,
+      };
     });
-    setSelectedCardId(movingCard.id);
   };
 
   const duplicateCard = (index: number) => {
@@ -823,26 +1287,48 @@ export default function StoryStudioClient({
       id: `card-${uniqueSuffix}-copy`,
       options: [...source.options],
     };
-    setCards((prev) => [...prev.slice(0, index + 1), copy, ...prev.slice(index + 1)]);
-    setSelectedCardId(copy.id);
+    updateDraft((prev) => ({
+      ...prev,
+      cards: [...prev.cards.slice(0, index + 1), copy, ...prev.cards.slice(index + 1)],
+      selectedCardId: copy.id,
+    }));
   };
 
   const deleteCard = (index: number) => {
     if (cards.length <= 1) return;
-    const removedCard = cards[index];
-    const nextCards = cards.filter((_, i) => i !== index);
-    setCards(nextCards);
-    if (removedCard && selectedCardId === removedCard.id) {
-      const fallback = nextCards[Math.min(index, nextCards.length - 1)];
-      if (fallback) setSelectedCardId(fallback.id);
+    updateDraft((prev) => {
+      const removedCard = prev.cards[index];
+      const nextCards = prev.cards.filter((_, i) => i !== index);
+      let nextSelected = prev.selectedCardId;
+      if (removedCard && prev.selectedCardId === removedCard.id) {
+        const fallback = nextCards[Math.min(index, nextCards.length - 1)];
+        if (fallback) nextSelected = fallback.id;
+      }
+      return {
+        ...prev,
+        cards: nextCards,
+        selectedCardId: nextSelected,
+      };
+    });
+
+    if (cardRemovedTimerRef.current !== null) {
+      window.clearTimeout(cardRemovedTimerRef.current);
     }
+    setCardRemovedToast(true);
+    cardRemovedTimerRef.current = window.setTimeout(() => {
+      setCardRemovedToast(false);
+      cardRemovedTimerRef.current = null;
+    }, 6000);
   };
 
   const addBlankCard = () => {
     if (cards.length >= 12) return;
     const newCard = makeEmptyCard(language, cards.length);
-    setCards((prev) => [...prev, newCard]);
-    setSelectedCardId(newCard.id);
+    updateDraft((prev) => ({
+      ...prev,
+      cards: [...prev.cards, newCard],
+      selectedCardId: newCard.id,
+    }));
     setInspectorTab('content');
   };
 
@@ -869,6 +1355,8 @@ export default function StoryStudioClient({
           <div className="flex items-center gap-3">
             <Link
               href="/"
+              data-testid="studio-feed-link"
+              onClick={handleFeedNavigation}
               className="scrolly-glass-pill scrolly-tactile inline-flex min-h-10 items-center gap-1.5 rounded-pill bg-cik-surface px-3.5 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -884,6 +1372,67 @@ export default function StoryStudioClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Undo / Redo Pill Group */}
+            <div className="scrolly-glass-pill inline-flex items-center gap-0.5 rounded-pill bg-cik-surface p-1">
+              <button
+                type="button"
+                data-testid="studio-undo-btn"
+                disabled={!canUndo}
+                onClick={handleUndo}
+                title={isTr ? 'Geri Al (Ctrl/Cmd+Z)' : 'Undo (Ctrl/Cmd+Z)'}
+                aria-label={isTr ? 'Geri Al' : 'Undo'}
+                className="flex h-8 w-8 items-center justify-center rounded-pill text-cik-text transition hover:bg-cik-surface-2 disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <Undo2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span aria-hidden="true" className="h-4 w-px bg-cik-line" />
+              <button
+                type="button"
+                data-testid="studio-redo-btn"
+                disabled={!canRedo}
+                onClick={handleRedo}
+                title={isTr ? 'İleri Al (Ctrl/Cmd+Shift+Z)' : 'Redo (Ctrl/Cmd+Shift+Z)'}
+                aria-label={isTr ? 'İleri Al' : 'Redo'}
+                className="flex h-8 w-8 items-center justify-center rounded-pill text-cik-text transition hover:bg-cik-surface-2 disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <Redo2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Compact Local Autosave Status Badge */}
+            {autosaveStatus !== 'idle' ? (
+              <div
+                data-testid="studio-autosave-status"
+                aria-live="polite"
+                className={`inline-flex items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-extrabold ${
+                  autosaveStatus === 'saved'
+                    ? 'bg-cik-mint text-cik-mint-text'
+                    : autosaveStatus === 'error'
+                      ? 'bg-cik-butter text-cik-butter-text'
+                      : 'border border-cik-line bg-cik-surface text-cik-text-2'
+                }`}
+              >
+                {autosaveStatus === 'saving' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>
+                  {autosaveStatus === 'saving'
+                    ? isTr
+                      ? 'Kaydediliyor...'
+                      : 'Saving...'
+                    : autosaveStatus === 'saved'
+                      ? isTr
+                        ? 'Yerel kaydedildi'
+                        : 'Saved locally'
+                      : isTr
+                        ? 'Yerel kayıt kapalı'
+                        : 'Local save unavailable'}
+                </span>
+              </div>
+            ) : null}
+
             <div
               data-testid="studio-quota-pill"
               className="scrolly-glass-pill inline-flex items-center gap-2 rounded-pill bg-cik-surface px-3 py-1.5 text-xs font-extrabold text-cik-text"
@@ -994,6 +1543,40 @@ export default function StoryStudioClient({
       </header>
 
       <div className="mx-auto w-full min-w-0 max-w-[1440px] px-3 pt-4 sm:px-5">
+        {pendingRecovery ? (
+          <div
+            role="status"
+            data-testid="studio-recovery-banner"
+            className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cik-rose-text/20 bg-cik-rose px-4 py-2.5 text-cik-rose-text"
+          >
+            <div className="flex min-w-0 items-center gap-2.5 text-xs font-extrabold">
+              <History className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {isTr
+                  ? `${formatDraftSavedAgo(pendingRecovery.record.savedAt, 'tr')} kaydedilmiş yerel taslak bulundu (${pendingRecovery.record.draft.cards.length} kart)`
+                  : `Unsaved local draft found from ${formatDraftSavedAgo(pendingRecovery.record.savedAt, 'en')} (${pendingRecovery.record.draft.cards.length} ${pendingRecovery.record.draft.cards.length === 1 ? 'card' : 'cards'})`}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                data-testid="studio-restore-draft-btn"
+                onClick={handleRestoreDraft}
+                className="scrolly-tactile rounded-pill bg-cik-cta px-3.5 py-1.5 text-xs font-extrabold text-cik-on-cta shadow-e1"
+              >
+                {isTr ? 'Taslağı Geri Yükle' : 'Restore Draft'}
+              </button>
+              <button
+                type="button"
+                data-testid="studio-discard-draft-btn"
+                onClick={handleDiscardRecoveryDraft}
+                className="scrolly-tactile rounded-pill border border-cik-line bg-cik-surface px-3.5 py-1.5 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
+              >
+                {isTr ? 'Yoksay' : 'Discard'}
+              </button>
+            </div>
+          </div>
+        ) : null}
         {errorMsg ? (
           <div
             role="alert"
@@ -1093,6 +1676,7 @@ export default function StoryStudioClient({
                   <input
                     type="url"
                     data-testid="studio-url-input"
+                    data-studio-native-undo="true"
                     value={urlInputContent}
                     onChange={(e) => setUrlInputContent(e.target.value)}
                     placeholder="https://science.nasa.gov/..."
@@ -1102,6 +1686,7 @@ export default function StoryStudioClient({
                   <textarea
                     rows={3}
                     data-testid="studio-text-input"
+                    data-studio-native-undo="true"
                     value={textInputContent}
                     onChange={(e) => setTextInputContent(e.target.value)}
                     placeholder={
@@ -1314,6 +1899,25 @@ export default function StoryStudioClient({
                 }}
               />
             </div>
+            {cardRemovedToast ? (
+              <div className="mt-3 flex justify-center">
+                <div
+                  role="status"
+                  data-testid="studio-card-removed-toast"
+                  className="inline-flex items-center gap-3 rounded-pill bg-cik-text px-4 py-2 text-xs font-bold text-cik-bg-elevated shadow-e3"
+                >
+                  <span>{isTr ? 'Kart silindi' : 'Card removed'}</span>
+                  <button
+                    type="button"
+                    data-testid="studio-toast-undo-btn"
+                    onClick={handleUndo}
+                    className="font-extrabold text-cik-pink underline underline-offset-2 hover:opacity-90"
+                  >
+                    {isTr ? 'Geri Al' : 'Undo'}
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {publishedResult ? (
@@ -1460,58 +2064,7 @@ export default function StoryStudioClient({
                         <button
                           type="button"
                           disabled={generating || quota.aiMonthlyRemaining <= 0}
-                          onClick={async () => {
-                            setInputType('url');
-                            setUrlInputContent(sourceUrl.trim());
-                            setGenerating(true);
-                            setErrorMsg(null);
-                            try {
-                              const res = await fetch('/api/stories/generate', {
-                                method: 'POST',
-                                credentials: 'same-origin',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                  inputType: 'url',
-                                  sourceUrl: sourceUrl.trim(),
-                                  content: sourceUrl.trim(),
-                                  language,
-                                  cardCount,
-                                }),
-                              });
-                              const data = (await res.json()) as {
-                                ok?: boolean;
-                                error?: string;
-                                mode?: 'llm' | 'structured_fallback';
-                                quota?: StoryQuotaSummary;
-                                draft?: {
-                                  title: string;
-                                  sourceUrl: string | null;
-                                  cards: StoryCardItem[];
-                                  ctaConfig?: StoryCtaConfig;
-                                };
-                              };
-                              if (data.quota) setQuota(data.quota);
-                              if (res.ok && data.ok && data.draft) {
-                                setEditingStoryId(null);
-                                setTitle(data.draft.title);
-                                setSourceUrl(data.draft.sourceUrl || sourceUrl.trim());
-                                setCards(data.draft.cards);
-                                if (data.draft.ctaConfig) {
-                                  setCtaConfig((prev) => ({ ...prev, ...data.draft!.ctaConfig }));
-                                }
-                                setSelectedCardId(data.draft.cards[0]?.id ?? '');
-                                setStatusMsg(
-                                  isTr
-                                    ? `${data.draft.cards.length} kart URL’den üretildi.`
-                                    : `Generated ${data.draft.cards.length} cards from URL.`
-                                );
-                              } else {
-                                setErrorMsg(data.error || 'generation_failed');
-                              }
-                            } finally {
-                              setGenerating(false);
-                            }
-                          }}
+                          onClick={handleGenerateFromSourceUrl}
                           className="shrink-0 rounded-xl bg-cik-cta/10 px-2.5 py-2 text-[11px] font-extrabold text-cik-cta disabled:opacity-50"
                         >
                           {isTr ? '5–7 Kart' : '5–7 Cards'}
@@ -1534,7 +2087,11 @@ export default function StoryStudioClient({
                     maxLength={140}
                     placeholder={isTr ? 'Kart başlığı' : 'Card headline'}
                     onChange={(e) =>
-                      updateCardById(activeCard.id, { headline: e.target.value })
+                      updateCardById(
+                        activeCard.id,
+                        { headline: e.target.value },
+                        `card:${activeCard.id}:headline`
+                      )
                     }
                     className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-sm font-bold text-cik-text"
                   />
@@ -1545,7 +2102,11 @@ export default function StoryStudioClient({
                     maxLength={520}
                     placeholder={isTr ? 'Kısa açıklama metni' : 'Takeaway body copy'}
                     onChange={(e) =>
-                      updateCardById(activeCard.id, { body: e.target.value })
+                      updateCardById(
+                        activeCard.id,
+                        { body: e.target.value },
+                        `card:${activeCard.id}:body`
+                      )
                     }
                     className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text-2"
                   />
@@ -1555,7 +2116,11 @@ export default function StoryStudioClient({
                     maxLength={100}
                     placeholder={isTr ? 'Kaynak etiketi' : 'Source badge label'}
                     onChange={(e) =>
-                      updateCardById(activeCard.id, { sourceLabel: e.target.value })
+                      updateCardById(
+                        activeCard.id,
+                        { sourceLabel: e.target.value },
+                        `card:${activeCard.id}:sourceLabel`
+                      )
                     }
                     className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text-2"
                   />
@@ -1601,7 +2166,11 @@ export default function StoryStudioClient({
                         maxLength={220}
                         placeholder={isTr ? 'Soru metni' : 'Question text'}
                         onChange={(e) =>
-                          updateCardById(activeCard.id, { question: e.target.value })
+                          updateCardById(
+                            activeCard.id,
+                            { question: e.target.value },
+                            `card:${activeCard.id}:question`
+                          )
                         }
                         className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-bold text-cik-text"
                       />
@@ -1664,7 +2233,11 @@ export default function StoryStudioClient({
                       maxLength={60}
                       value={activeCard.ctaLabel || ''}
                       onChange={(e) =>
-                        updateCardById(activeCard.id, { ctaLabel: e.target.value })
+                        updateCardById(
+                          activeCard.id,
+                          { ctaLabel: e.target.value },
+                          `card:${activeCard.id}:ctaLabel`
+                        )
                       }
                       placeholder={isTr ? 'Örn: Makaleyi Oku' : 'e.g. Read Full Guide'}
                       className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-xs font-semibold text-cik-text"
@@ -1673,7 +2246,11 @@ export default function StoryStudioClient({
                       type="url"
                       value={activeCard.ctaUrl || ''}
                       onChange={(e) =>
-                        updateCardById(activeCard.id, { ctaUrl: e.target.value })
+                        updateCardById(
+                          activeCard.id,
+                          { ctaUrl: e.target.value },
+                          `card:${activeCard.id}:ctaUrl`
+                        )
                       }
                       placeholder="https://..."
                       className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-xs font-semibold text-cik-text"
@@ -1718,6 +2295,7 @@ export default function StoryStudioClient({
                     <input
                       type="text"
                       data-testid="studio-gif-search-input"
+                      data-studio-native-undo="true"
                       value={gifQuery}
                       onChange={(e) => setGifQuery(e.target.value)}
                       placeholder={isTr ? 'Örn: space nebula, brain, ocean...' : 'e.g. space, ocean, science'}
@@ -1777,7 +2355,11 @@ export default function StoryStudioClient({
                     type="url"
                     value={activeCard.mediaUrl}
                     onChange={(e) =>
-                      updateCardById(activeCard.id, { mediaUrl: e.target.value })
+                      updateCardById(
+                        activeCard.id,
+                        { mediaUrl: e.target.value },
+                        `card:${activeCard.id}:mediaUrl`
+                      )
                     }
                     placeholder="https://media.giphy.com/..."
                     className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
@@ -1864,10 +2446,13 @@ export default function StoryStudioClient({
                     max={85}
                     value={theme.overlayOpacity ?? 58}
                     onChange={(e) =>
-                      setTheme((prev) => ({
-                        ...prev,
-                        overlayOpacity: Number(e.target.value),
-                      }))
+                      setTheme(
+                        (prev) => ({
+                          ...prev,
+                          overlayOpacity: Number(e.target.value),
+                        }),
+                        'theme:overlayOpacity'
+                      )
                     }
                     className="w-full accent-cik-cta"
                   />
@@ -1986,8 +2571,11 @@ export default function StoryStudioClient({
                           aria-label={preset.label}
                           title={preset.label}
                           onClick={() => {
-                            setTheme((prev) => ({ ...prev, accent: preset.hex }));
-                            setBrandTheme((prev) => ({ ...prev, accent: preset.hex }));
+                            updateDraft((prev) => ({
+                              ...prev,
+                              theme: { ...prev.theme, accent: preset.hex },
+                              brandTheme: { ...prev.brandTheme, accent: preset.hex },
+                            }));
                           }}
                           style={{ backgroundColor: preset.hex }}
                           className={`h-8 w-8 rounded-pill border-2 transition ${
@@ -2064,7 +2652,10 @@ export default function StoryStudioClient({
                         maxLength={80}
                         value={ctaConfig.label || ''}
                         onChange={(e) =>
-                          setCtaConfig((prev) => ({ ...prev, label: e.target.value }))
+                          setCtaConfig(
+                            (prev) => ({ ...prev, label: e.target.value }),
+                            'cta:label'
+                          )
                         }
                         placeholder={
                           ctaConfig.type === 'newsletter'
@@ -2083,7 +2674,10 @@ export default function StoryStudioClient({
                           maxLength={80}
                           value={ctaConfig.placeholder || ''}
                           onChange={(e) =>
-                            setCtaConfig((prev) => ({ ...prev, placeholder: e.target.value }))
+                            setCtaConfig(
+                              (prev) => ({ ...prev, placeholder: e.target.value }),
+                              'cta:placeholder'
+                            )
                           }
                           placeholder={isTr ? 'E-posta ipucu' : 'Email placeholder'}
                           className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
@@ -2093,7 +2687,10 @@ export default function StoryStudioClient({
                           type="url"
                           value={ctaConfig.url || ''}
                           onChange={(e) =>
-                            setCtaConfig((prev) => ({ ...prev, url: e.target.value }))
+                            setCtaConfig(
+                              (prev) => ({ ...prev, url: e.target.value }),
+                              'cta:url'
+                            )
                           }
                           placeholder="https://..."
                           className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
@@ -2114,7 +2711,10 @@ export default function StoryStudioClient({
                       maxLength={60}
                       value={brandTheme.brandName || ''}
                       onChange={(e) =>
-                        setBrandTheme((prev) => ({ ...prev, brandName: e.target.value }))
+                        setBrandTheme(
+                          (prev) => ({ ...prev, brandName: e.target.value }),
+                          'brand:brandName'
+                        )
                       }
                       placeholder={isTr ? 'Marka / Yayın Adı' : 'Brand / Publisher Name'}
                       className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
@@ -2123,7 +2723,10 @@ export default function StoryStudioClient({
                       type="url"
                       value={brandTheme.logoUrl || ''}
                       onChange={(e) =>
-                        setBrandTheme((prev) => ({ ...prev, logoUrl: e.target.value }))
+                        setBrandTheme(
+                          (prev) => ({ ...prev, logoUrl: e.target.value }),
+                          'brand:logoUrl'
+                        )
                       }
                       placeholder={isTr ? 'Logo URL (https://...)' : 'Logo URL (https://...)'}
                       className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
@@ -2449,8 +3052,9 @@ export default function StoryStudioClient({
                             </a>
                             <button
                               type="button"
+                              data-testid={`studio-delete-story-btn-${story.id}`}
                               disabled={deletingId === story.id}
-                              onClick={() => handleDeleteExistingStory(story.id)}
+                              onClick={() => handleDeleteExistingStory(story)}
                               className="ml-auto inline-flex items-center gap-1 rounded-pill bg-cik-rose px-2.5 py-1 text-[11px] font-extrabold text-cik-rose-text disabled:opacity-50"
                             >
                               <Trash2 className="h-3 w-3" aria-hidden="true" />
@@ -2467,6 +3071,17 @@ export default function StoryStudioClient({
           </div>
         </aside>
       </div>
+
+      <StudioConfirmModal
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title ?? ''}
+        description={confirmDialog?.description ?? ''}
+        confirmLabel={confirmDialog?.confirmLabel ?? (isTr ? 'Onayla' : 'Confirm')}
+        cancelLabel={isTr ? 'İptal' : 'Cancel'}
+        tone={confirmDialog?.tone ?? 'danger'}
+        onConfirm={() => confirmDialog?.onConfirm()}
+        onCancel={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }
