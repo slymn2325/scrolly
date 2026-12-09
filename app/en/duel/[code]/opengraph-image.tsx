@@ -1,6 +1,5 @@
 import { duelOgImage, VIRAL_OG_SIZE } from '@/lib/viralOgCard';
-import { loadDuelInvite } from '@/lib/duelInvite';
-import { duelInviteTitle } from '@/utils/viralShare';
+import { loadDuelInvite, resolveDuelInviteCopy } from '@/lib/duelInvite';
 
 export const alt = 'Scrolly duel invite';
 export const size = VIRAL_OG_SIZE;
@@ -13,5 +12,9 @@ interface OgProps {
 export default async function EnglishDuelOpenGraphImage({ params }: OgProps) {
   const { code } = await params;
   const invite = await loadDuelInvite(code);
-  return duelOgImage(duelInviteTitle(invite?.hostName || '', 'en'), 'en');
+  const copy = resolveDuelInviteCopy(invite, 'en');
+  return duelOgImage(copy.title, 'en', {
+    kicker: copy.ogKicker,
+    subtitle: copy.ogSubtitle,
+  });
 }
