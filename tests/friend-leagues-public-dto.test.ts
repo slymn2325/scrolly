@@ -141,6 +141,8 @@ test('friend league API routes omit creatorDeviceId and creatorUserId while pres
   });
   const createRes = await rootRoute.POST(createReq);
   assert.equal(createRes.status, 201);
+  const creatorCookie = createRes.headers.get('set-cookie')?.split(';')[0] ?? '';
+  assert.ok(creatorCookie.startsWith('scrolly_device='), 'POST /api/friend-leagues should set scrolly_device cookie');
   const createJson = (await createRes.json()) as {
     ok: boolean;
     league: Record<string, unknown>;
@@ -173,7 +175,10 @@ test('friend league API routes omit creatorDeviceId and creatorUserId while pres
     `${origin}/api/friend-leagues/${leagueCode}?deviceId=${encodeURIComponent(creatorDeviceId)}`,
     {
       method: 'GET',
-      headers: { 'x-forwarded-for': '10.0.0.3' },
+      headers: {
+        'x-forwarded-for': '10.0.0.3',
+        cookie: creatorCookie,
+      },
     },
   );
   const creatorGetRes = await codeRoute.GET(creatorGetReq, {
@@ -205,6 +210,8 @@ test('friend league API routes omit creatorDeviceId and creatorUserId while pres
     params: Promise.resolve({ code: leagueCode }),
   });
   assert.equal(joinRes.status, 200);
+  const joinerCookie = joinRes.headers.get('set-cookie')?.split(';')[0] ?? '';
+  assert.ok(joinerCookie.startsWith('scrolly_device='), 'POST /api/friend-leagues/[code] should set scrolly_device cookie');
   const joinJson = (await joinRes.json()) as {
     ok: boolean;
     joined: boolean;
@@ -236,6 +243,7 @@ test('friend league API routes omit creatorDeviceId and creatorUserId while pres
       headers: {
         Origin: origin,
         'x-forwarded-for': '10.0.0.5',
+        cookie: joinerCookie,
       },
     },
   );
@@ -251,6 +259,7 @@ test('friend league API routes omit creatorDeviceId and creatorUserId while pres
       headers: {
         Origin: origin,
         'x-forwarded-for': '10.0.0.6',
+        cookie: creatorCookie,
       },
     },
   );
