@@ -9,6 +9,7 @@ export interface QuizQuestionItem {
 export interface PreparedQuizOptions {
   options: string[];
   correctIndex: number;
+  originalIndices: number[];
 }
 
 function hashSeed(seed: string): number {
@@ -54,6 +55,7 @@ export function prepareQuizOptions(quiz: FactQuizItem, seed: string): PreparedQu
     .map((text, idx) => ({
       text: (text ?? '').trim(),
       isCorrect: idx === quiz.correctIndex,
+      originalIndex: idx,
     }))
     .filter((entry) => {
       if (!entry.text) return false;
@@ -69,6 +71,7 @@ export function prepareQuizOptions(quiz: FactQuizItem, seed: string): PreparedQu
   return {
     options: copy.map((o) => o.text),
     correctIndex: resolvedCorrectIndex,
+    originalIndices: copy.map((o) => o.originalIndex),
   };
 }
 

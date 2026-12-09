@@ -38,9 +38,9 @@ import { copyTextToClipboard } from '@/utils/clipboard';
 import { buildDailyResultShareText, duelInviteUrl } from '@/utils/viralShare';
 import {
   createScrollaRoom,
-  fetchScrollaRoom,
   getOrCreateScrollaPlayerId,
   sendScrollaReaction,
+  subscribeToScrollaRoom,
 } from '@/utils/duelLobby';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
 import { useEscapeClose } from '@/utils/useEscapeClose';
@@ -321,28 +321,15 @@ export default function ShareResultModal({
     };
   }, [badgeCategory, challengerNickname, createdRoomCode, effectiveQuestionIds]);
 
-  // Poll live 1v1 Scrolla room for opponent completion and reaction GIFs
+  // Subscribe to live 1v1 Scrolla room via SSE (with 2.5s ETag polling fallback) for opponent completion and reaction GIFs
   useEffect(() => {
     if (!isRealServerDuel || !duelConfig?.duelId) return;
     const roomCode = duelConfig.duelId;
-    let cancelled = false;
-
-    const pullRoom = async () => {
-      const res = await fetchScrollaRoom(roomCode, activePlayerId);
-      if (!cancelled && res.ok && res.room) {
-        setPolledRoom(res.room);
-      }
-    };
-
-    void pullRoom();
-    const timer = setInterval(() => {
-      void pullRoom();
-    }, 1500);
-
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
+    return subscribeToScrollaRoom(roomCode, activePlayerId, {
+      onRoom: (nextRoom) => {
+        setPolledRoom(nextRoom);
+      },
+    });
   }, [activePlayerId, duelConfig?.duelId, isRealServerDuel]);
 
   const handleSendReaction = async (gif: ReactionGifSelection) => {
