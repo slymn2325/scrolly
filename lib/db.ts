@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 import type { Language } from '@/i18n/translations';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { formatValueWithUnit } from '@/lib/formatUnit';
+import { computeSm2NextState, normalizeSrsItemType } from '@/lib/srs';
 import type {
   CategoryId,
   FactCard,
@@ -3055,7 +3056,7 @@ export async function getDueSrsItemsServer(
     const params: unknown[] = [cleanDevice];
     const clauses: string[] = ['device_id = $1'];
     if (options.itemType?.trim()) {
-      params.push(options.itemType.trim());
+      params.push(normalizeSrsItemType(options.itemType));
       clauses.push(`item_type = $${params.length}`);
     }
     if (!options.includeFuture) {
@@ -3080,11 +3081,10 @@ export async function upsertSrsReviewServer(
   input: UpsertSrsReviewInput
 ): Promise<SrsQueueItem | null> {
   const deviceId = input.deviceId.trim();
-  const itemType = input.itemType.trim() || 'vocabulary';
+  const itemType = normalizeSrsItemType(input.itemType);
   const itemId = input.itemId.trim();
   if (!deviceId || !itemId || !hasDatabaseUrl()) return null;
 
-  const q = Math.max(0, Math.min(5, Math.round(input.quality)));
   try {
     await ensureSchema();
     const pool = getPool();
@@ -3095,35 +3095,46 @@ export async function upsertSrsReviewServer(
       [deviceId, itemType, itemId]
     );
     const existing = existingRes.rows[0];
-    let ef = existing ? Number(existing.ease_factor ?? 2.5) : 2.5;
-    let reps = existing ? Number(existing.repetitions ?? 0) : 0;
-    let interval = existing ? Number(existing.interval_days ?? 1) : 1;
-
-    if (q < 3) {
-      reps = 0;
-      interval = 1;
-    } else {
-      if (reps === 0) interval = 1;
-      else if (reps === 1) interval = 6;
-      else interval = Math.max(1, Math.round(interval * ef));
-      reps += 1;
-    }
-    ef = Math.max(1.3, Number((ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))).toFixed(2)));
-    const nextReviewAt = new Date(Date.now() + interval * 24 * 60 * 60 * 1000).toISOString();
+    const nextState = computeSm2NextState(
+      existing
+        ? {
+            itemType,
+            itemId,
+            easeFactor: Number(existing.ease_factor ?? 2.5),
+            intervalDays: Number(existing.interval_days ?? 1),
+            repetitions: Number(existing.repetitions ?? 0),
+            nextReviewAt: parseTimestamp(existing.next_review_at).toISOString(),
+            lastReviewedAt: existing.last_reviewed_at
+              ? parseTimestamp(existing.last_reviewed_at).toISOString()
+              : null,
+            createdAt: parseTimestamp(existing.created_at).toISOString(),
+          }
+        : { itemType, itemId },
+      input.quality
+    );
 
     const res = await pool.query<DbSrsRow>(
       `INSERT INTO user_srs_queue (
          device_id, item_type, item_id, ease_factor, interval_days,
          repetitions, next_review_at, last_reviewed_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, NOW())
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8::timestamptz)
        ON CONFLICT (device_id, item_type, item_id) DO UPDATE SET
          ease_factor = EXCLUDED.ease_factor,
          interval_days = EXCLUDED.interval_days,
          repetitions = EXCLUDED.repetitions,
          next_review_at = EXCLUDED.next_review_at,
-         last_reviewed_at = NOW()
+         last_reviewed_at = EXCLUDED.last_reviewed_at
        RETURNING *`,
-      [deviceId, itemType, itemId, ef, interval, reps, nextReviewAt]
+      [
+        deviceId,
+        itemType,
+        itemId,
+        nextState.easeFactor,
+        nextState.intervalDays,
+        nextState.repetitions,
+        nextState.nextReviewAt,
+        nextState.lastReviewedAt,
+      ]
     );
     return res.rows[0] ? mapDbSrsRow(res.rows[0]) : null;
   } catch (err) {

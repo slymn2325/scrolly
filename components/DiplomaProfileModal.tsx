@@ -65,6 +65,7 @@ interface DiplomaProfileModalProps {
   onRemoveFavorite: (factId: string) => void;
   onResetMemory: () => void;
   onRequestPwaInstall?: () => void;
+  onStartSrsReview?: () => void;
   onClose: () => void;
   onButtonPop: () => void;
   onCelebrateLeague: () => void;
@@ -91,6 +92,7 @@ export default function DiplomaProfileModal({
   onRemoveFavorite,
   onResetMemory,
   onRequestPwaInstall,
+  onStartSrsReview,
   onClose,
   onButtonPop,
   onCelebrateLeague,
@@ -429,16 +431,29 @@ export default function DiplomaProfileModal({
 
           <button
             type="button"
+            data-testid="profile-start-srs-btn"
             onClick={() => {
               onButtonPop();
-              onClose();
+              if (onStartSrsReview) {
+                onStartSrsReview();
+              } else {
+                onClose();
+              }
             }}
-            className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-4 text-xs font-bold text-cik-text transition-colors hover:border-indigo-300 hover:text-cik-cta dark:hover:border-indigo-500/40"
+            className={
+              srsStats.dueCount > 0
+                ? 'mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-cik-cta px-4 text-xs font-bold text-cik-on-cta shadow-sm transition-opacity hover:opacity-95 active:scale-[0.99]'
+                : 'mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-4 text-xs font-bold text-cik-text transition-colors hover:border-indigo-300 hover:text-cik-cta dark:hover:border-indigo-500/40'
+            }
           >
             <span>
-              {uiLang === 'tr'
-                ? 'Akışa Dön ve Tekrarları Çöz'
-                : 'Back to Feed & Review Cards'}
+              {srsStats.dueCount > 0
+                ? uiLang === 'tr'
+                  ? `Tekrar Oturumunu Başlat (${srsStats.dueCount})`
+                  : `Start Review Session (${srsStats.dueCount})`
+                : uiLang === 'tr'
+                  ? 'Tekrar Oturumunu Aç'
+                  : 'Open Review Session'}
             </span>
             <ArrowRight size={14} aria-hidden="true" />
           </button>

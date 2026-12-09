@@ -1097,9 +1097,7 @@ export default function TikTokFactSlide({
                         setLocalGuessLocked(true);
                         onGuessLocked?.(fact.id);
                         onGuessReward(xpAwarded, accurate, fact.category, details.accuracyPct);
-                        if (isSrsReview) {
-                          void recordSrsReviewAndSync('fact', fact.id, accurate ? 'good' : 'hard');
-                        }
+                        void recordSrsReviewAndSync('fact', fact.id, accurate ? 'good' : 'hard');
                         void trackEvent(factSlug, fact.category, 'quick_guess', {
                           guess: details.userGuess,
                           target: details.correctValue,

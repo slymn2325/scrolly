@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
-  ensureSchema,
   getDueSrsItemsServer,
-  getPool,
   hasDatabaseUrl,
   upsertSrsReviewServer,
 } from '@/lib/db';
@@ -193,28 +191,6 @@ export async function POST(request: Request) {
       return response;
     }
 
-    const existingItems = await getDueSrsItemsServer(deviceId, {
-      itemType,
-      includeFuture: true,
-      limit: 200,
-    });
-    const existing = existingItems.find((row) => row.itemId === itemId) ?? null;
-    const sm2State = computeSm2NextState(
-      existing
-        ? {
-            itemType: normalizeSrsItemType(existing.itemType),
-            itemId: existing.itemId,
-            easeFactor: existing.easeFactor,
-            intervalDays: existing.intervalDays,
-            repetitions: existing.repetitions,
-            nextReviewAt: existing.nextReviewAt,
-            lastReviewedAt: existing.lastReviewedAt,
-            createdAt: existing.createdAt,
-          }
-        : { itemType, itemId },
-      qualityInput
-    );
-
     const saved = await upsertSrsReviewServer({
       deviceId,
       itemType,
@@ -222,37 +198,18 @@ export async function POST(request: Request) {
       quality: qualityInput,
     });
 
-    // Align Postgres schedule with the 1 -> 3 -> 7 -> 21 day SM-2 ladder
-    try {
-      await ensureSchema();
-      const pool = getPool();
-      await pool.query(
-        `UPDATE user_srs_queue
-         SET ease_factor = $4,
-             interval_days = $5,
-             repetitions = $6,
-             next_review_at = $7::timestamptz
-         WHERE device_id = $1 AND item_type = $2 AND item_id = $3`,
-        [
-          deviceId,
-          itemType,
-          itemId,
-          sm2State.easeFactor,
-          sm2State.intervalDays,
-          sm2State.repetitions,
-          sm2State.nextReviewAt,
-        ]
-      );
-    } catch {
-      // Keep upsertSrsReviewServer result if custom update skipped
-    }
-
     const resultItem: SrsCardState = saved
       ? {
-          ...sm2State,
+          itemType: normalizeSrsItemType(saved.itemType),
+          itemId: saved.itemId,
+          easeFactor: saved.easeFactor,
+          intervalDays: saved.intervalDays,
+          repetitions: saved.repetitions,
+          nextReviewAt: saved.nextReviewAt,
+          lastReviewedAt: saved.lastReviewedAt,
           createdAt: saved.createdAt,
         }
-      : sm2State;
+      : computeSm2NextState({ itemType, itemId }, qualityInput);
 
     const response = NextResponse.json(
       { ok: true, source: 'postgres', item: resultItem },

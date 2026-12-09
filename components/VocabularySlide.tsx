@@ -18,9 +18,9 @@ import {
 import CategoryMotionArt from '@/components/CategoryMotionArt';
 import {
   highlightTargetWordInSentence,
-  queueVocabSrsItem,
   speakTextBcp47,
 } from '@/components/ClilWordDrawer';
+import { recordSrsReviewAndSync } from '@/utils/srsQueue';
 import LanguagePickerBar, {
   LANGUAGE_PREFS_CHANGED_EVENT,
   readStoredLanguagePreferences,
@@ -802,7 +802,7 @@ export default function VocabularySlide({
     const res = toggleSaveVocabularyCard(card);
     setSaved(res.saved);
     if (res.saved) {
-      queueVocabSrsItem(card.id, 3);
+      void recordSrsReviewAndSync('vocab', card.id, 3);
     }
     void trackEvent(card.id, 'vocabulary', res.saved ? 'save' : 'unsave', {
       item_type: 'vocabulary',
@@ -879,7 +879,7 @@ export default function VocabularySlide({
     if (!isVocabWordSaved(card.word)) {
       const res = toggleSaveVocabularyCard(card);
       setSaved(res.saved);
-      if (res.saved) queueVocabSrsItem(card.id, 3);
+      if (res.saved) void recordSrsReviewAndSync('vocab', card.id, 3);
       void trackEvent(card.id, 'vocabulary', res.saved ? 'save' : 'unsave', {
         item_type: 'vocabulary',
         word: card.word,
@@ -917,7 +917,7 @@ export default function VocabularySlide({
       setSolved(true);
       vibrateTap(30);
       onSuccessSound?.();
-      queueVocabSrsItem(card.id, 4);
+      void recordSrsReviewAndSync('vocab', card.id, 4);
       const nextXpAwarded = xpAwarded || true;
       if (!xpAwarded) {
         setXpAwarded(true);
@@ -936,7 +936,7 @@ export default function VocabularySlide({
           ? [...wrongOptions, pickedText]
           : wrongOptions;
       setWrongOptions(nextWrong);
-      queueVocabSrsItem(card.id, 1);
+      void recordSrsReviewAndSync('vocab', card.id, 1);
       writeVocabQuizProgress(card.id, {
         solved: false,
         xpAwarded,

@@ -1776,13 +1776,11 @@ const isBlockingOverlayDomOpen = (): boolean =>
                       onSuccessSound={onSuccessSound}
                       onWrongSound={onWrongSound}
                       onAnswer={(result) => {
-                        if (slide.isSrsReview) {
-                          void recordSrsReviewAndSync(
-                            'fact',
-                            slide.fact.id,
-                            result.correct ? 'good' : 'hard'
-                          );
-                        }
+                        void recordSrsReviewAndSync(
+                          'fact',
+                          slide.fact.id,
+                          result.correct ? 'good' : 'hard'
+                        );
                       }}
                     />
                   </div>
@@ -1807,13 +1805,11 @@ const isBlockingOverlayDomOpen = (): boolean =>
                       onSuccessSound={onSuccessSound}
                       onWrongSound={onWrongSound}
                       onComplete={(result) => {
-                        if (slide.isSrsReview) {
-                          void recordSrsReviewAndSync(
-                            'fact',
-                            slide.fact.id,
-                            result.isPerfect ? 'easy' : result.correctCount >= 2 ? 'good' : 'hard'
-                          );
-                        }
+                        void recordSrsReviewAndSync(
+                          'fact',
+                          slide.fact.id,
+                          result.isPerfect ? 'easy' : result.correctCount >= 2 ? 'good' : 'hard'
+                        );
                       }}
                     />
                   </div>

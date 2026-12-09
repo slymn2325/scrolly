@@ -8,6 +8,7 @@ import CookieBanner from '@/components/CookieBanner';
 import Skeleton from '@/components/cikartma/Skeleton';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { vocabCardToFactCard } from '@/utils/duelLobby';
+import { recordSrsReviewAndSync } from '@/utils/srsQueue';
 import DeferredAdSense from '@/components/DeferredAdSense';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { applyGoogleConsentChoice } from '@/utils/consent';
@@ -225,6 +226,7 @@ const ShareResultModal = dynamic(() => import('@/components/ShareResultModal'), 
 const WelcomeExploreModal = dynamic(() => import('@/components/WelcomeExploreModal'), { ssr: false });
 const MiniOnboardingHint = dynamic(() => import('@/components/MiniOnboardingHint'), { ssr: false });
 const PwaInstallGuideModal = dynamic(() => import('@/components/PwaInstallGuideModal'), { ssr: false });
+const SrsReviewModal = dynamic(() => import('@/components/SrsReviewModal'), { ssr: false });
 const DesktopFeedSideRail = dynamic(() => import('@/components/DesktopFeedSideRail'), { ssr: false });
 const LazyAuthPrompt = dynamic(() => import('@/components/LazyAuthPrompt'), { ssr: false });
 
@@ -707,6 +709,7 @@ export default function HomeClient({
   const [maxSwipedCards, setMaxSwipedCards] = useState(0);
   const [manualPwaOpen, setManualPwaOpen] = useState(false);
   const [showPwaGuideModal, setShowPwaGuideModal] = useState(false);
+  const [srsReviewOpen, setSrsReviewOpen] = useState(false);
   const [clientResetEpoch, setClientResetEpoch] = useState(0);
 
   const [shareModalData, setShareModalData] = useState<{
@@ -2331,6 +2334,9 @@ export default function HomeClient({
       setSavedIds(loadSavedFactIds());
 
       const factSlug = fact.slug || fact.en.slug || fact.tr.slug || fact.id;
+      if (nextSaved) {
+        void recordSrsReviewAndSync('fact', fact.id, 'hard');
+      }
       void trackEvent(factSlug, fact.category, nextSaved ? 'save' : 'unsave', {
         item_type: 'fact',
       });
@@ -3859,6 +3865,7 @@ export default function HomeClient({
               }}
               onResetMemory={handleResetMemory}
               onRequestPwaInstall={handleRequestPwaInstall}
+              onStartSrsReview={() => setSrsReviewOpen(true)}
               onClose={closeOverlayToExplore}
               onButtonPop={() => playPop(soundEnabled)}
               onCelebrateLeague={() => playLeagueCelebration(soundEnabled)}
@@ -3912,6 +3919,17 @@ export default function HomeClient({
           lang={lang}
           darkMode={isDark}
           onClose={() => setShowPwaGuideModal(false)}
+          onButtonPop={() => playPop(soundEnabled)}
+        />
+      ) : null}
+
+      {srsReviewOpen ? (
+        <SrsReviewModal
+          open
+          lang={lang}
+          allFacts={allFacts}
+          vocabularyCards={mergedVocabulary}
+          onClose={() => setSrsReviewOpen(false)}
           onButtonPop={() => playPop(soundEnabled)}
         />
       ) : null}

@@ -9,29 +9,26 @@ import {
   type EnabledLanguageCode,
 } from '@/lib/languages';
 import { motionTiming } from '@/lib/motion';
-import { getOrCreateDeviceId, trackEvent } from '@/lib/telemetry';
+import type { SrsCardState } from '@/lib/srs';
+import { trackEvent } from '@/lib/telemetry';
 import type { VocabularyCard } from '@/types/vocabulary';
 import { motionVideoUrl, staticPosterUrl } from '@/utils/cardMediaUrl';
 import { vibrateTap } from '@/utils/haptics';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
+import {
+  recordSrsReviewAndSync,
+  SRS_LOCAL_STORAGE_KEY,
+  SRS_UPDATED_EVENT,
+} from '@/utils/srsQueue';
 import {
   isVocabWordSaved,
   toggleSaveVocabularyCard,
   type SpeakVocabularyHandlers,
 } from '@/utils/vocabNotebook';
 
-export const SRS_QUEUE_STORAGE_KEY = 'scrolly_srs_queue_v1';
-export const SRS_UPDATED_EVENT = 'scrolly-srs-updated';
-
-export interface LocalSrsQueueEntry {
-  itemType: 'fact' | 'vocab';
-  itemId: string;
-  easeFactor: number;
-  intervalDays: number;
-  repetitions: number;
-  nextReviewAt: string;
-  lastReviewedAt: string | null;
-}
+export const SRS_QUEUE_STORAGE_KEY = SRS_LOCAL_STORAGE_KEY;
+export { SRS_UPDATED_EVENT };
+export type LocalSrsQueueEntry = SrsCardState;
 
 let activeBcp47SpeechTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -113,86 +110,10 @@ export function speakTextBcp47(
 export function queueVocabSrsItem(
   itemId: string,
   quality: number
-): LocalSrsQueueEntry | null {
+): Promise<SrsCardState> | null {
   const cleanId = itemId.trim();
   if (!cleanId || typeof window === 'undefined') return null;
-
-  const q = Math.max(0, Math.min(5, Math.round(quality)));
-  let entries: LocalSrsQueueEntry[] = [];
-  try {
-    const raw = window.localStorage.getItem(SRS_QUEUE_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) entries = parsed as LocalSrsQueueEntry[];
-    }
-  } catch {
-    entries = [];
-  }
-
-  const existingIdx = entries.findIndex(
-    (entry) => entry && entry.itemId === cleanId && (entry.itemType === 'vocab' || String(entry.itemType) === 'vocabulary')
-  );
-  const existing = existingIdx >= 0 ? entries[existingIdx] : null;
-  let ef = existing ? Number(existing.easeFactor || 2.5) : 2.5;
-  let reps = existing ? Number(existing.repetitions || 0) : 0;
-  let interval = existing ? Number(existing.intervalDays || 1) : 1;
-
-  if (q < 3) {
-    reps = 0;
-    interval = 1;
-  } else {
-    if (reps === 0) interval = 1;
-    else if (reps === 1) interval = 3;
-    else if (reps === 2) interval = 7;
-    else interval = Math.max(1, Math.round(interval * ef));
-    reps += 1;
-  }
-
-  ef = Math.max(1.3, Number((ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))).toFixed(2)));
-  const nowIso = new Date().toISOString();
-  const nextReviewAt = new Date(
-    q < 3 ? Date.now() : Date.now() + interval * 24 * 60 * 60 * 1000
-  ).toISOString();
-
-  const updated: LocalSrsQueueEntry = {
-    itemType: 'vocab',
-    itemId: cleanId,
-    easeFactor: ef,
-    intervalDays: interval,
-    repetitions: reps,
-    nextReviewAt,
-    lastReviewedAt: nowIso,
-  };
-
-  if (existingIdx >= 0) {
-    entries[existingIdx] = updated;
-  } else {
-    entries.unshift(updated);
-  }
-
-  try {
-    window.localStorage.setItem(SRS_QUEUE_STORAGE_KEY, JSON.stringify(entries.slice(0, 250)));
-    window.dispatchEvent(new CustomEvent(SRS_UPDATED_EVENT, { detail: updated }));
-  } catch {
-    // Ignore storage quota errors
-  }
-
-  const deviceId = getOrCreateDeviceId();
-  if (deviceId && deviceId !== 'server') {
-    void fetch('/api/srs', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        deviceId,
-        itemType: 'vocab',
-        itemId: cleanId,
-        quality: q,
-      }),
-    }).catch(() => undefined);
-  }
-
-  return updated;
+  return recordSrsReviewAndSync('vocab', cleanId, quality);
 }
 
 export function highlightTargetWordInSentence(
@@ -583,7 +504,7 @@ export function ClilWordDrawer({
     } else {
       setSaved(true);
     }
-    queueVocabSrsItem(card.id, 3);
+    void recordSrsReviewAndSync('vocab', card.id, 3);
     setSrsAdded(true);
     onAddedToSrs?.(card);
     void trackEvent(card.id, 'vocabulary', 'save', {
