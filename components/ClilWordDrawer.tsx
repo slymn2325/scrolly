@@ -8,6 +8,7 @@ import {
   normalizeEnabledLanguage,
   type EnabledLanguageCode,
 } from '@/lib/languages';
+import { getLangDirProps } from '@/lib/locale';
 import { motionTiming } from '@/lib/motion';
 import { trackEvent } from '@/lib/telemetry';
 import type { VocabularyCard } from '@/types/vocabulary';
@@ -118,12 +119,16 @@ export function speakTextBcp47(
 
 export function queueVocabSrsItem(
   itemId: string,
-  quality: number
+  quality: number,
+  options?: {
+    uiLang?: EnabledLanguageCode | string;
+    onSyncError?: () => void;
+  }
 ): LocalSrsQueueEntry | null {
   const cleanId = itemId.trim();
   if (!cleanId || typeof window === 'undefined') return null;
 
-  void recordSrsReviewAndSync('vocab', cleanId, quality);
+  void recordSrsReviewAndSync('vocab', cleanId, quality, options);
 
   const updated =
     loadLocalSrsQueue().find(
@@ -431,6 +436,7 @@ export function ClilWordDrawer({
 
   const [saved, setSaved] = useState(false);
   const [srsAdded, setSrsAdded] = useState(false);
+  const [srsSyncFailed, setSrsSyncFailed] = useState(false);
   const [playingRate, setPlayingRate] = useState<'normal' | 'slow' | null>(null);
   const [videoFailed, setVideoFailed] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
@@ -439,6 +445,7 @@ export function ClilWordDrawer({
     if (!card) return;
     setSaved(isVocabWordSaved(card.word));
     setSrsAdded(false);
+    setSrsSyncFailed(false);
     setPlayingRate(null);
     setVideoFailed(false);
     setImgFailed(false);
@@ -469,6 +476,15 @@ export function ClilWordDrawer({
   );
   const nativeCode = normalizeEnabledLanguage(nativeLang || card?.nativeLang || resolvedUiLang) ?? resolvedUiLang;
   const targetCode = (targetMeta?.code || card?.targetLang || 'en').toUpperCase();
+  const targetLangProps = useMemo(
+    () => getLangDirProps(card?.targetLang, 'en'),
+    [card?.targetLang]
+  );
+  const nativeLangProps = useMemo(
+    () => getLangDirProps(nativeCode, resolvedUiLang),
+    [nativeCode, resolvedUiLang]
+  );
+  const englishLangProps = useMemo(() => getLangDirProps('en'), []);
   const phonetic = formatPhoneticForDisplay(card?.phonetic);
 
   const mp4Src = useMemo(() => {
@@ -520,7 +536,11 @@ export function ClilWordDrawer({
     } else {
       setSaved(true);
     }
-    queueVocabSrsItem(card.id, 3);
+    setSrsSyncFailed(false);
+    queueVocabSrsItem(card.id, 3, {
+      uiLang: resolvedUiLang,
+      onSyncError: () => setSrsSyncFailed(true),
+    });
     setSrsAdded(true);
     onAddedToSrs?.(card);
     void trackEvent(card.id, 'vocabulary', 'save', {
@@ -529,7 +549,7 @@ export function ClilWordDrawer({
       srs_queued: true,
     });
     window.dispatchEvent(new CustomEvent('scrolly-toast', { detail: { text: copy.srsToast } }));
-  }, [card, copy.srsToast, onAddedToSrs, onSaved]);
+  }, [card, copy.srsToast, onAddedToSrs, onSaved, resolvedUiLang]);
 
   return (
     <AnimatePresence>
@@ -622,7 +642,7 @@ export function ClilWordDrawer({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <h3
-                  dir={targetMeta?.dir ?? 'ltr'}
+                  {...targetLangProps}
                   className="font-display text-2xl font-extrabold leading-tight text-cik-text"
                 >
                   {card.word}
@@ -684,9 +704,9 @@ export function ClilWordDrawer({
 
             {/* Native Meaning & Nuance */}
             <div className="mt-3 rounded-cik-md border border-cik-line bg-cik-surface-2 p-3">
-              <p className="text-base font-extrabold text-cik-text">{card.meaningTr}</p>
+              <p {...nativeLangProps} className="text-base font-extrabold text-cik-text">{card.meaningTr}</p>
               {card.definitionEn && card.definitionEn !== card.meaningTr ? (
-                <p className="mt-0.5 text-xs text-cik-text-2">{card.definitionEn}</p>
+                <p {...englishLangProps} className="mt-0.5 text-xs text-cik-text-2">{card.definitionEn}</p>
               ) : null}
 
               {card.exampleEn ? (
@@ -694,7 +714,7 @@ export function ClilWordDrawer({
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-cik-text-2">
                     {copy.exampleLabel}
                   </span>
-                  <p dir={targetMeta?.dir ?? 'ltr'} className="mt-0.5 text-sm font-semibold text-cik-text">
+                  <p {...targetLangProps} className="mt-0.5 text-sm font-semibold text-cik-text">
                     {highlightTargetWordInSentence(
                       card.exampleEn,
                       card.word,
@@ -702,7 +722,7 @@ export function ClilWordDrawer({
                     )}
                   </p>
                   {card.exampleTr ? (
-                    <p className="mt-0.5 text-xs text-cik-text-2">{card.exampleTr}</p>
+                    <p {...nativeLangProps} className="mt-0.5 text-xs text-cik-text-2">{card.exampleTr}</p>
                   ) : null}
                 </div>
               ) : null}
@@ -710,12 +730,23 @@ export function ClilWordDrawer({
               {card.nuanceNative ? (
                 <div className="mt-2.5 rounded-cik-sm bg-cik-butter/85 px-2.5 py-1.5 text-xs font-semibold text-cik-butter-text">
                   <span className="font-extrabold">{copy.nuanceLabel}: </span>
-                  {card.nuanceNative}
+                  <span {...nativeLangProps}>{card.nuanceNative}</span>
                 </div>
               ) : null}
             </div>
 
             {/* 1-Tap SRS Save CTA */}
+            {srsSyncFailed && (
+              <div
+                role="alert"
+                data-testid="clil-srs-sync-warning"
+                className="mt-3 rounded-cik-sm bg-cik-butter px-3 py-2 text-xs font-semibold text-cik-butter-text"
+              >
+                {resolvedUiLang === 'en'
+                  ? 'Saved on this device, but cloud SRS sync failed. Tap again to retry.'
+                  : 'Bu cihaza kaydedildi ancak sunucu SRS eşitlemesi başarısız oldu. Tekrar denemek için dokun.'}
+              </div>
+            )}
             <button
               type="button"
               data-testid="clil-srs-save-btn"
