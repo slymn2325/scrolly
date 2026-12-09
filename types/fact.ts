@@ -34,15 +34,24 @@ export interface MediaAlternative {
 
 export interface MythFactPayload {
   claim: string;
+  claim_tr?: string;
+  claim_en?: string;
   verdict: 'myth' | 'fact' | 'nuanced' | (string & {});
   explanation?: string;
+  explanation_tr?: string;
+  explanation_en?: string;
   [key: string]: unknown;
 }
 
 export interface TimelineEventItem {
   year: string;
+  sortYear?: number;
   title: string;
+  title_tr?: string;
+  title_en?: string;
   detail?: string;
+  detail_tr?: string;
+  detail_en?: string;
   [key: string]: unknown;
 }
 

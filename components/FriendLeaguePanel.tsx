@@ -97,6 +97,7 @@ export default function FriendLeaguePanel({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<'create' | 'join' | null>(null);
+  const [listUnavailable, setListUnavailable] = useState(false);
 
   const leagueErrorId = useId();
   const joinInputRef = useRef<HTMLInputElement>(null);
@@ -108,15 +109,39 @@ export default function FriendLeaguePanel({
         `/api/friend-leagues?deviceId=${encodeURIComponent(deviceId)}`,
         { cache: 'no-store', credentials: 'same-origin' }
       );
-      if (!res.ok) return [] as FriendLeagueSummary[];
+      if (!res.ok) {
+        setListUnavailable(true);
+        setErrorMessage(
+          isEn
+            ? 'Friend leagues are temporarily unavailable. Please try again shortly.'
+            : 'Arkadaş ligleri geçici olarak yüklenemedi. Lütfen birazdan tekrar dene.'
+        );
+        return [] as FriendLeagueSummary[];
+      }
       const data = (await res.json()) as { ok?: boolean; leagues?: FriendLeagueSummary[] };
+      if (!data?.ok) {
+        setListUnavailable(true);
+        setErrorMessage(
+          isEn
+            ? 'Friend leagues are temporarily unavailable. Please try again shortly.'
+            : 'Arkadaş ligleri geçici olarak yüklenemedi. Lütfen birazdan tekrar dene.'
+        );
+        return [] as FriendLeagueSummary[];
+      }
       const list = Array.isArray(data.leagues) ? data.leagues : [];
+      setListUnavailable(false);
       setMyLeagues(list);
       return list;
     } catch {
+      setListUnavailable(true);
+      setErrorMessage(
+        isEn
+          ? 'Could not reach friend leagues right now. Please try again.'
+          : 'Arkadaş liglerine şu an ulaşılamıyor. Lütfen tekrar dene.'
+      );
       return [] as FriendLeagueSummary[];
     }
-  }, []);
+  }, [isEn]);
 
   const loadBoard = useCallback(
     async (code: string) => {
@@ -230,6 +255,12 @@ export default function FriendLeaguePanel({
                 ? 'You can join up to 10 active friend leagues at once. Leave one first.'
                 : 'Aynı anda en fazla 10 aktif arkadaş ligine üye olabilirsin. Önce bir ligden ayrıl.'
             );
+          } else if (res.status >= 500) {
+            setErrorMessage(
+              isEn
+                ? 'Service temporarily unavailable — could not save your league join. Please try again.'
+                : 'Sunucu geçici olarak yanıt veremiyor — lige katılım kaydedilemedi. Lütfen tekrar dene.'
+            );
           } else {
             setErrorMessage(
               isEn ? 'League not found or invalid code.' : 'Lig bulunamadı veya kod geçersiz.'
@@ -327,6 +358,12 @@ export default function FriendLeaguePanel({
             isEn
               ? 'You can have up to 10 active friend leagues at once. Leave or delete one first.'
               : 'Aynı anda en fazla 10 aktif arkadaş ligine üye olabilirsin. Önce bir ligden ayrıl veya sil.'
+          );
+        } else if (res.status >= 500) {
+          setErrorMessage(
+            isEn
+              ? 'Service temporarily unavailable — league was not saved. Please try again.'
+              : 'Sunucu geçici olarak yanıt veremiyor — lig kaydedilemedi. Lütfen tekrar dene.'
           );
         } else {
           setErrorMessage(
@@ -661,7 +698,24 @@ export default function FriendLeaguePanel({
         message={errorMessage}
         testId="friend-league-error"
         className="cik-footnote rounded-cik-md"
-      />
+      >
+        {errorMessage && listUnavailable ? (
+          <div className="mt-2">
+            <button
+              type="button"
+              data-testid="friend-league-retry-btn"
+              onClick={() => {
+                setErrorMessage(null);
+                void loadJoinedLeagues();
+              }}
+              className="cik-caption-1 inline-flex min-h-8 items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3 text-cik-text"
+            >
+              <RefreshCw size={13} strokeWidth={2} aria-hidden="true" />
+              <span>{isEn ? 'Retry' : 'Tekrar dene'}</span>
+            </button>
+          </div>
+        ) : null}
+      </FormLiveRegion>
 
       {/* Joined Leagues Catalog + Accordion Cards */}
       {initialLoading && myLeagues.length === 0 ? (
