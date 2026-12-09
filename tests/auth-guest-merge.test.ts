@@ -31,13 +31,16 @@ registerHooks({
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
-    if (url.endsWith('.json')) {
-      const raw = fs.readFileSync(fileURLToPath(url), 'utf8');
-      return {
-        format: 'module',
-        source: `export default ${raw};`,
-        shortCircuit: true,
-      };
+    if (url.endsWith('.json') && url.startsWith('file:')) {
+      const filePath = fileURLToPath(url);
+      if (!filePath.includes(`${path.sep}node_modules${path.sep}`)) {
+        const raw = fs.readFileSync(filePath, 'utf8');
+        return {
+          format: 'module',
+          source: `export default ${raw};`,
+          shortCircuit: true,
+        };
+      }
     }
     return nextLoad(url, context);
   },

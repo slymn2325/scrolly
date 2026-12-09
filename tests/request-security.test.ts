@@ -173,13 +173,14 @@ test('verifyAdminBearerSecret and timingSafeStringEqual validate secrets safely'
   }
 });
 
-test('rateLimit helpers validate IPs, extract client IP, enforce rate limits, and cap XP budgets', () => {
+test('rateLimit helpers validate IPs, extract client IP, enforce rate limits, and cap XP budgets', async () => {
   assert.equal(isValidIpAddress('203.0.113.10'), true);
   assert.equal(isValidIpAddress('::ffff:203.0.113.10'), true);
   assert.equal(isValidIpAddress('2001:db8::1'), true);
   assert.equal(isValidIpAddress('not-an-ip'), false);
   assert.equal(isValidIpAddress('999.0.0.1'), false);
 
+  // Unverified CF-Connecting-IP / CF-Ray headers must be ignored in favor of rightmost X-Forwarded-For
   const cfReq = new Request('https://scrolly.live/api/facts', {
     headers: {
       'cf-ray': '0123456789abcdef-IST',
@@ -187,29 +188,30 @@ test('rateLimit helpers validate IPs, extract client IP, enforce rate limits, an
       'x-forwarded-for': '192.0.2.1, 203.0.113.9',
     },
   });
-  assert.equal(extractClientIp(cfReq), '198.51.100.7');
+  assert.equal(extractClientIp(cfReq), '203.0.113.9');
 
   const xffReq = new Request('https://scrolly.live/api/facts', {
     headers: { 'x-forwarded-for': '192.0.2.1, 203.0.113.9' },
   });
   assert.equal(extractClientIp(xffReq), '203.0.113.9');
 
+  // Spoofable X-Real-IP is ignored
   const realIpReq = new Request('https://scrolly.live/api/facts', {
     headers: { 'x-real-ip': '198.51.100.22' },
   });
-  assert.equal(extractClientIp(realIpReq), '198.51.100.22');
+  assert.equal(extractClientIp(realIpReq), 'unknown');
 
   assert.equal(extractClientIp(new Request('https://scrolly.live/api/facts')), 'unknown');
 
   const key = `unit_rl_test_${Date.now()}`;
-  assert.deepEqual(checkRateLimit(key, 2, 60_000), { allowed: true, retryAfterSec: 0 });
-  assert.deepEqual(checkRateLimit(key, 2, 60_000), { allowed: true, retryAfterSec: 0 });
-  const blocked = checkRateLimit(key, 2, 60_000);
+  assert.deepEqual(await checkRateLimit(key, 2, 60_000), { allowed: true, retryAfterSec: 0 });
+  assert.deepEqual(await checkRateLimit(key, 2, 60_000), { allowed: true, retryAfterSec: 0 });
+  const blocked = await checkRateLimit(key, 2, 60_000);
   assert.equal(blocked.allowed, false);
   assert.ok(blocked.retryAfterSec >= 1);
 
   const xpDevice = `xp-test-device-${Date.now()}`;
-  assert.equal(consumeXpBudget(xpDevice, 400), 400);
-  assert.equal(consumeXpBudget(xpDevice, 400), 200);
-  assert.equal(consumeXpBudget(xpDevice, 50), 0);
+  assert.equal(await consumeXpBudget(xpDevice, 400), 400);
+  assert.equal(await consumeXpBudget(xpDevice, 400), 200);
+  assert.equal(await consumeXpBudget(xpDevice, 50), 0);
 });

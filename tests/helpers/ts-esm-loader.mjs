@@ -50,11 +50,13 @@ export async function resolve(specifier, context, nextResolve) {
 export async function load(url, context, nextLoad) {
   if (url.endsWith('.json') && url.startsWith('file:')) {
     const filePath = fileURLToPath(url);
-    return {
-      format: 'module',
-      shortCircuit: true,
-      source: `export default ${fs.readFileSync(filePath, 'utf8')};`,
-    };
+    if (!filePath.includes(`${path.sep}node_modules${path.sep}`)) {
+      return {
+        format: 'module',
+        shortCircuit: true,
+        source: `export default ${fs.readFileSync(filePath, 'utf8')};`,
+      };
+    }
   }
   return nextLoad(url, context);
 }
