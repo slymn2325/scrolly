@@ -128,7 +128,6 @@ self.addEventListener('fetch', (event) => {
 
   // CacheFirst for immutable static icons, illustrations, and hashed Next.js assets
   if (
-    url.pathname.startsWith('/assets/icons8/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname.startsWith('/_next/static/') ||
     url.pathname === '/apple-touch-icon.png' ||

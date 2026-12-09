@@ -16,7 +16,22 @@ import {
 const MAX_FETCH_BYTES = 512 * 1024;
 const MAX_REDIRECT_HOPS = 3;
 const FETCH_TIMEOUT_MS = 10_000;
-const LLM_TIMEOUT_MS = 22_000;
+const LLM_TOTAL_BUDGET_MS = 22_000;
+const LLM_PER_MODEL_TIMEOUT_MS = 12_000;
+
+function formatSafeErrorReason(err: unknown, secret?: string): string {
+  const raw =
+    err instanceof Error
+      ? err.name && err.message
+        ? `${err.name}: ${err.message}`
+        : err.message || err.name
+      : String(err);
+  let sanitized = raw.replace(/([?&](?:api_key|key|token)=)[^&\s]+/gi, '$1[REDACTED]');
+  if (secret && secret.length >= 4) {
+    sanitized = sanitized.split(secret).join('[REDACTED]');
+  }
+  return sanitized.slice(0, 240);
+}
 
 const HTML_NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
@@ -211,19 +226,31 @@ function extractJsonObjectFromText(raw: string): Record<string, unknown> | null 
   }
 }
 
-async function callConfiguredLlm(params: {
-  sourceText: string;
-  pageTitle: string;
-  sourceLabel: string;
-  language: StoryLanguage;
-  cardCount: number;
-}): Promise<{ title: string; cards: StoryCardItem[]; visualQueries?: string[] } | null> {
+export interface CallConfiguredLlmOptions {
+  totalBudgetMs?: number;
+  perModelTimeoutMs?: number;
+}
+
+export async function callConfiguredLlm(
+  params: {
+    sourceText: string;
+    pageTitle: string;
+    sourceLabel: string;
+    language: StoryLanguage;
+    cardCount: number;
+  },
+  options?: CallConfiguredLlmOptions
+): Promise<{ title: string; cards: StoryCardItem[]; visualQueries?: string[] } | null> {
   const token =
     process.env.GEMINI_API_KEY?.trim() ||
     process.env.AI_API_KEY?.trim() ||
     process.env.OPENAI_API_KEY?.trim() ||
     '';
   if (!token) return null;
+
+  const totalBudgetMs = Math.max(1, options?.totalBudgetMs ?? LLM_TOTAL_BUDGET_MS);
+  const perModelTimeoutMs = Math.max(1, options?.perModelTimeoutMs ?? LLM_PER_MODEL_TIMEOUT_MS);
+  const deadline = Date.now() + totalBudgetMs;
 
   const langLabel = params.language === 'tr' ? 'Turkish' : 'English';
   const systemPrompt = [
@@ -261,6 +288,13 @@ async function callConfiguredLlm(params: {
 
   if (customEndpoint) {
     try {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        console.warn(
+          `[lib/storyGenerator] Custom LLM timeout budget exhausted before request (model=${preferredModel})`
+        );
+        return null;
+      }
       const response = await fetch(customEndpoint, {
         method: 'POST',
         headers: {
@@ -268,7 +302,7 @@ async function callConfiguredLlm(params: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
         },
-        signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+        signal: AbortSignal.timeout(remainingMs),
         body: JSON.stringify({
           model: preferredModel,
           response_format: { type: 'json_object' },
@@ -280,13 +314,23 @@ async function callConfiguredLlm(params: {
           ],
         }),
       });
-      if (!response.ok) return null;
+      if (!response.ok) {
+        console.warn(
+          `[lib/storyGenerator] Custom LLM request failed (model=${preferredModel}, status=${response.status})`
+        );
+        return null;
+      }
       const data = (await response.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
       };
       const rawContent = data?.choices?.[0]?.message?.content || '';
       const parsed = extractJsonObjectFromText(rawContent);
-      if (!parsed) return null;
+      if (!parsed) {
+        console.warn(
+          `[lib/storyGenerator] Custom LLM returned non-JSON payload (model=${preferredModel})`
+        );
+        return null;
+      }
       const rawCards = Array.isArray(parsed.cards) ? parsed.cards : [];
       const visualQueries = rawCards.map((c) =>
         c && typeof c === 'object' && 'visualQuery' in c
@@ -294,13 +338,21 @@ async function callConfiguredLlm(params: {
           : ''
       );
       const cards = sanitizeStoryCards(parsed.cards, params.language);
-      if (cards.length < 2) return null;
+      if (cards.length < 2) {
+        console.warn(
+          `[lib/storyGenerator] Custom LLM returned insufficient cards (model=${preferredModel}, count=${cards.length})`
+        );
+        return null;
+      }
       return {
         title: sanitizeDisplayText(parsed.title, 120) || params.pageTitle || params.sourceLabel,
         cards,
         visualQueries,
       };
-    } catch {
+    } catch (err) {
+      console.warn(
+        `[lib/storyGenerator] Custom LLM request error (model=${preferredModel}, reason=${formatSafeErrorReason(err, token)})`
+      );
       return null;
     }
   }
@@ -308,15 +360,27 @@ async function callConfiguredLlm(params: {
   const candidateModels = getGeminiModelCandidates();
 
   for (const modelName of candidateModels) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      console.warn(
+        `[lib/storyGenerator] Gemini timeout budget exhausted before trying model=${modelName}`
+      );
+      break;
+    }
+
+    const attemptTimeoutMs =
+      candidateModels.length > 1 ? Math.min(perModelTimeoutMs, remainingMs) : remainingMs;
+
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(token)}`;
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
+          'x-goog-api-key': token,
         },
-        signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+        signal: AbortSignal.timeout(attemptTimeoutMs),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
@@ -327,7 +391,15 @@ async function callConfiguredLlm(params: {
           },
         }),
       });
-      if (!response.ok) continue;
+      if (!response.ok) {
+        console.warn(
+          `[lib/storyGenerator] Gemini request failed (model=${modelName}, status=${response.status})`
+        );
+        if (response.status === 401 || response.status === 403) {
+          break;
+        }
+        continue;
+      }
       const data = (await response.json()) as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
       };
@@ -336,7 +408,12 @@ async function callConfiguredLlm(params: {
         .map((p) => p.text)
         .join('\n');
       const parsed = extractJsonObjectFromText(rawText);
-      if (!parsed) continue;
+      if (!parsed) {
+        console.warn(
+          `[lib/storyGenerator] Gemini returned non-JSON payload (model=${modelName})`
+        );
+        continue;
+      }
       const rawCards = Array.isArray(parsed.cards) ? parsed.cards : [];
       const visualQueries = rawCards.map((c) =>
         c && typeof c === 'object' && 'visualQuery' in c
@@ -344,14 +421,21 @@ async function callConfiguredLlm(params: {
           : ''
       );
       const cards = sanitizeStoryCards(parsed.cards, params.language);
-      if (cards.length < 2) continue;
+      if (cards.length < 2) {
+        console.warn(
+          `[lib/storyGenerator] Gemini returned insufficient cards (model=${modelName}, count=${cards.length})`
+        );
+        continue;
+      }
       return {
         title: sanitizeDisplayText(parsed.title, 120) || params.pageTitle || params.sourceLabel,
         cards,
         visualQueries,
       };
-    } catch {
-      // Try next fallback model or deterministic synthesizer
+    } catch (err) {
+      console.warn(
+        `[lib/storyGenerator] Gemini request error (model=${modelName}, reason=${formatSafeErrorReason(err, token)})`
+      );
     }
   }
 
@@ -495,90 +579,145 @@ function synthesizeDeterministicDraft(params: {
   return { title: derivedTitle, cards };
 }
 
-async function attachAutoMediaToCards(
+export interface AttachAutoMediaDeps {
+  resolveServerGifForQuery?: typeof resolveServerGifForQuery;
+  searchStudioGifs?: typeof searchStudioGifs;
+}
+
+export async function attachAutoMediaToCards(
   cards: StoryCardItem[],
   visualQueries: string[],
-  language: StoryLanguage
+  language: StoryLanguage,
+  deps?: AttachAutoMediaDeps
 ): Promise<StoryCardItem[]> {
-  const usedUrls = new Set<string>();
-  const enriched: StoryCardItem[] = [];
+  const resolveDirectGif = deps?.resolveServerGifForQuery ?? resolveServerGifForQuery;
+  const searchFallbackGifs = deps?.searchStudioGifs ?? searchStudioGifs;
 
-  for (let idx = 0; idx < cards.length; idx += 1) {
-    const card = cards[idx];
+  const usedUrls = new Set<string>();
+  for (const card of cards) {
+    if (card.mediaUrl) {
+      usedUrls.add(card.mediaUrl);
+    }
+  }
+
+  const cardPlans = cards.map((card, idx) => {
     const gradientId =
       card.gradientId ||
       STORY_GRADIENT_PRESETS[idx % STORY_GRADIENT_PRESETS.length].id;
+    const rawQuery = card.mediaUrl
+      ? ''
+      : visualQueries[idx] ||
+        buildSpecificGifQuery({
+          id: card.id,
+          title: card.headline,
+          factText: card.body,
+          titleEn: language === 'en' ? card.headline : undefined,
+          summaryEn: language === 'en' ? card.body : undefined,
+        }) ||
+        'science discovery cosmos';
+    return { card, idx, gradientId, rawQuery };
+  });
+
+  // Resolve primary server GIF queries concurrently across all cards.
+  const directResults = await Promise.all(
+    cardPlans.map(async (plan) => {
+      if (plan.card.mediaUrl) return null;
+      try {
+        return await resolveDirectGif(plan.rawQuery);
+      } catch {
+        // Ignore single-card GIF error and try studio visual fallback
+        return null;
+      }
+    })
+  );
+
+  // Deterministic post-pass: claim unique direct matches and queue misses/collisions for studio fallback.
+  const enriched: StoryCardItem[] = new Array(cards.length);
+  const fallbackIndices: number[] = [];
+
+  for (let idx = 0; idx < cardPlans.length; idx += 1) {
+    const { card, gradientId } = cardPlans[idx];
 
     if (card.mediaUrl) {
-      usedUrls.add(card.mediaUrl);
-      enriched.push({
+      enriched[idx] = {
         ...card,
         gradientId,
         quizEnabled: card.quizEnabled !== false,
-      });
+      };
       continue;
     }
 
-    const rawQuery =
-      visualQueries[idx] ||
-      buildSpecificGifQuery({
-        id: card.id,
-        title: card.headline,
-        factText: card.body,
-        titleEn: language === 'en' ? card.headline : undefined,
-        summaryEn: language === 'en' ? card.body : undefined,
-      }) ||
-      'science discovery cosmos';
-
-    let mediaUrl = '';
-    const mediaAlternatives: Array<{ url: string; posterUrl?: string; provider?: string; type?: string }> = [];
-
-    try {
-      const direct = await resolveServerGifForQuery(rawQuery);
-      if (direct?.gifUrl && !usedUrls.has(direct.gifUrl)) {
-        mediaUrl = direct.gifUrl;
-        mediaAlternatives.push({
-          url: direct.gifUrl,
-          provider: direct.provider || 'giphy',
-          type: /\.mp4(?:\?|$)/i.test(direct.gifUrl) ? 'video' : 'gif',
-        });
-      }
-    } catch {
-      // Ignore single-card GIF error and try studio visual fallback
+    const direct = directResults[idx];
+    if (direct?.gifUrl && !usedUrls.has(direct.gifUrl)) {
+      usedUrls.add(direct.gifUrl);
+      enriched[idx] = {
+        ...card,
+        mediaUrl: direct.gifUrl,
+        gradientId,
+        quizEnabled: card.quizEnabled !== false,
+        mediaAlternatives: [
+          {
+            url: direct.gifUrl,
+            provider: direct.provider || 'giphy',
+            type: /\.mp4(?:\?|$)/i.test(direct.gifUrl) ? 'video' : 'gif',
+          },
+        ],
+      };
+      continue;
     }
 
-    try {
-      const studioFallback = await searchStudioGifs(rawQuery, 6);
-      for (const candidate of studioFallback.gifs) {
-        if (!candidate?.url) continue;
-        if (!mediaUrl && !usedUrls.has(candidate.url)) {
-          mediaUrl = candidate.url;
+    fallbackIndices.push(idx);
+  }
+
+  if (fallbackIndices.length > 0) {
+    const fallbackResults = await Promise.all(
+      fallbackIndices.map(async (idx) => {
+        try {
+          return await searchFallbackGifs(cardPlans[idx].rawQuery, 6);
+        } catch {
+          // Card falls back cleanly to curated gradient background
+          return null;
         }
-        if (!mediaAlternatives.some((m) => m.url === candidate.url)) {
-          mediaAlternatives.push({
-            url: candidate.url,
-            ...(candidate.previewUrl ? { posterUrl: candidate.previewUrl } : {}),
-            provider: studioFallback.provider || 'giphy',
-            type: /\.mp4(?:\?|$)/i.test(candidate.url) ? 'video' : 'gif',
-          });
+      })
+    );
+
+    for (let pos = 0; pos < fallbackIndices.length; pos += 1) {
+      const idx = fallbackIndices[pos];
+      const { card, gradientId } = cardPlans[idx];
+      const studioFallback = fallbackResults[pos];
+      let mediaUrl = '';
+      const mediaAlternatives: Array<{ url: string; posterUrl?: string; provider?: string; type?: string }> = [];
+
+      if (studioFallback) {
+        for (const candidate of studioFallback.gifs) {
+          if (!candidate?.url) continue;
+          if (!mediaUrl && !usedUrls.has(candidate.url)) {
+            mediaUrl = candidate.url;
+          }
+          if (!mediaAlternatives.some((m) => m.url === candidate.url)) {
+            mediaAlternatives.push({
+              url: candidate.url,
+              ...(candidate.previewUrl ? { posterUrl: candidate.previewUrl } : {}),
+              provider: studioFallback.provider || 'giphy',
+              type: /\.mp4(?:\?|$)/i.test(candidate.url) ? 'video' : 'gif',
+            });
+          }
+          if (mediaAlternatives.length >= 4) break;
         }
-        if (mediaAlternatives.length >= 4) break;
       }
-    } catch {
-      // Card falls back cleanly to curated gradient background
-    }
 
-    if (mediaUrl) {
-      usedUrls.add(mediaUrl);
-    }
+      if (mediaUrl) {
+        usedUrls.add(mediaUrl);
+      }
 
-    enriched.push({
-      ...card,
-      mediaUrl,
-      gradientId,
-      quizEnabled: card.quizEnabled !== false,
-      ...(mediaAlternatives.length > 0 ? { mediaAlternatives } : {}),
-    });
+      enriched[idx] = {
+        ...card,
+        mediaUrl,
+        gradientId,
+        quizEnabled: card.quizEnabled !== false,
+        ...(mediaAlternatives.length > 0 ? { mediaAlternatives } : {}),
+      };
+    }
   }
 
   return enriched;
