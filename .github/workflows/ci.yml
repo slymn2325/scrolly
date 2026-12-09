@@ -8,9 +8,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  verify:
+  validate:
+    name: Validate scripts & fact JSON shards
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -33,14 +39,123 @@ jobs:
           node scripts/generateFacts.mjs --dry-run
           node --input-type=module -e "import fs from 'node:fs'; for (const f of ['space.json','nature.json','human_body.json','history.json','science.json','records.json','statistics.json','facts.json']) { const d = JSON.parse(fs.readFileSync('public/data/facts/' + f, 'utf8')); if (!Array.isArray(d) || d.length === 0) throw new Error(f); } for (const g of ['data/factsGenerated.json','data/vocabularyGenerated.json']) { const d = JSON.parse(fs.readFileSync(g, 'utf8')); if (!Array.isArray(d)) throw new Error(g); }"
 
+  typecheck:
+    name: TypeScript type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: TypeScript type check
         run: npx tsc --noEmit
+
+  lint:
+    name: Run ESLint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Run ESLint
         run: npm run lint
 
+  contrast:
+    name: Contrast and theme checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Contrast and theme checks
         run: npm run test:contrast
 
+  build:
+    name: Production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Next.js build
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx', '**/*.mjs', '**/*.css', '!node_modules/**', '!.next/**') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
+            ${{ runner.os }}-nextjs-
+
       - name: Production build
         run: npm run build
+
+  verify:
+    needs: [validate, typecheck, lint, contrast, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check all verification jobs succeeded
+        env:
+          VALIDATE_RESULT: ${{ needs.validate.result }}
+          TYPECHECK_RESULT: ${{ needs.typecheck.result }}
+          LINT_RESULT: ${{ needs.lint.result }}
+          CONTRAST_RESULT: ${{ needs.contrast.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          failed=0
+          for job in VALIDATE_RESULT TYPECHECK_RESULT LINT_RESULT CONTRAST_RESULT BUILD_RESULT; do
+            result="${!job}"
+            echo "${job}=${result}"
+            if [ "${result}" != "success" ]; then
+              failed=1
+            fi
+          done
+          if [ "${failed}" -ne 0 ]; then
+            echo "One or more verification jobs did not succeed."
+            exit 1
+          fi
