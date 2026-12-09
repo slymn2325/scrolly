@@ -604,6 +604,10 @@ html.dark .scrollbar-thin {
     line-height: 0.875rem;
     font-weight: 600;
   }
+  .cik-target-min {
+    min-height: 24px;
+    min-width: 24px;
+  }
 }
 
 [data-fact-surface='true'] {

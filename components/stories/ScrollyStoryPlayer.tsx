@@ -377,8 +377,8 @@ export default function ScrollyStoryPlayer({
       className={`story-player-shell relative flex h-full w-full flex-col overflow-hidden rounded-[26px] border border-cik-line shadow-e3 ${fontClass} ${className}`}
     >
       {/* Top Progress & Deck Header */}
-      <header className="relative z-hud shrink-0 border-b border-cik-line bg-cik-bg/90 px-3.5 pb-2 pt-2.5 backdrop-blur-md">
-        <div className="mb-1.5 flex items-center gap-1" aria-label="Story progress">
+      <header className="relative z-hud shrink-0 border-b border-cik-line bg-cik-bg/90 px-3.5 pb-2 pt-1 backdrop-blur-md">
+        <div className="mb-1 flex items-center gap-1.5" aria-label="Story progress">
           {cards.map((card, idx) => {
             const answered = Boolean(answersByCardId[card.id]);
             const active = idx === currentIndex;
@@ -388,7 +388,7 @@ export default function ScrollyStoryPlayer({
                 type="button"
                 aria-label={`${language === 'tr' ? 'Kart' : 'Card'} ${idx + 1}`}
                 onClick={() => setActiveSlide(idx)}
-                className="group flex h-2.5 flex-1 items-center"
+                className="cik-target-min group flex h-6 flex-1 items-center"
               >
                 <span
                   className={`block h-1 w-full rounded-pill transition-all duration-200 ${
@@ -591,7 +591,7 @@ export default function ScrollyStoryPlayer({
                       e.stopPropagation();
                       if (!isExpanded) setExpandedCardId(card.id);
                     }}
-                    className={`pointer-events-auto relative z-10 mt-auto flex min-h-0 w-full flex-col gap-2 rounded-t-3xl border-t border-cik-line px-4 pt-2 backdrop-blur-xl transition-[max-height,padding] duration-300 ease-out ${sheetSurfaceClass} ${alignClass} ${
+                    className={`pointer-events-auto relative z-10 mt-auto flex min-h-0 w-full flex-col gap-2 rounded-t-3xl border-t border-cik-line px-4 pt-1 backdrop-blur-xl transition-[max-height,padding] duration-300 ease-out ${sheetSurfaceClass} ${alignClass} ${
                       isExpanded
                         ? 'scrollbar-thin max-h-[88%] overflow-y-auto overscroll-y-contain pb-5'
                         : 'max-h-[58%] cursor-pointer overflow-hidden pb-3'
@@ -612,7 +612,7 @@ export default function ScrollyStoryPlayer({
                         e.stopPropagation();
                         setExpandedCardId((prev) => (prev === card.id ? null : card.id));
                       }}
-                      className="mx-auto flex w-full shrink-0 items-center justify-center py-1"
+                      className="cik-target-min mx-auto flex h-6 w-full shrink-0 items-center justify-center"
                     >
                       <span
                         aria-hidden="true"

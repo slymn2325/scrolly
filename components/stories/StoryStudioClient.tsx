@@ -31,6 +31,7 @@ import {
   Type,
   Wand2,
 } from 'lucide-react';
+import { CompactAction } from '@/components/cikartma';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import { logoutSession } from '@/lib/authClient';
 import { writeLanguageCookie } from '@/lib/locale';
@@ -1068,14 +1069,13 @@ export default function StoryStudioClient({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
+                    <CompactAction
                       data-testid="studio-sample-btn"
                       onClick={handleFillSample}
                       className="text-[11px] font-extrabold text-cik-cta underline"
                     >
                       {isTr ? 'Örnek' : 'Sample'}
-                    </button>
+                    </CompactAction>
                     <select
                       aria-label={isTr ? 'Kart sayısı' : 'Card count'}
                       value={cardCount}
@@ -1641,13 +1641,12 @@ export default function StoryStudioClient({
                         </div>
                       ))}
                       {activeCard.options.length < 4 ? (
-                        <button
-                          type="button"
+                        <CompactAction
                           onClick={() => addOptionToCardById(activeCard.id)}
                           className="text-[11px] font-extrabold text-cik-cta underline"
                         >
                           {isTr ? '+ Şık Ekle' : '+ Add Option'}
-                        </button>
+                        </CompactAction>
                       ) : null}
                     </div>
                   ) : null}
@@ -1764,13 +1763,12 @@ export default function StoryStudioClient({
                       {isTr ? 'Özel Görsel / GIF URL' : 'Custom Media URL (https)'}
                     </span>
                     {activeCard.mediaUrl ? (
-                      <button
-                        type="button"
+                      <CompactAction
                         onClick={() => updateCardById(activeCard.id, { mediaUrl: '' })}
                         className="shrink-0 text-[11px] font-extrabold text-cik-rose-text underline"
                       >
                         {isTr ? 'Görseli Kaldır' : 'Remove Media'}
-                      </button>
+                      </CompactAction>
                     ) : null}
                   </div>
                   <input
@@ -2276,13 +2274,12 @@ export default function StoryStudioClient({
                       ? `Yayınlanan Hikâyeler (${myStories.length}/${quota.activeStoriesLimit})`
                       : `Published Stories (${myStories.length}/${quota.activeStoriesLimit})`}
                   </p>
-                  <button
-                    type="button"
+                  <CompactAction
                     onClick={handleResetNewDraft}
                     className="text-xs font-extrabold text-cik-cta underline"
                   >
                     {isTr ? '+ Yeni Oluştur' : '+ Create New'}
-                  </button>
+                  </CompactAction>
                 </div>
 
                 {loadingDashboard ? (
@@ -2439,14 +2436,15 @@ export default function StoryStudioClient({
                               )}
                               <span>{isTr ? 'Embed Kopyala' : 'Copy Embed'}</span>
                             </button>
-                            <a
+                            <CompactAction
                               href={`/embed/${encodeURIComponent(story.id)}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-text-2"
+                              aria-label={isTr ? 'Embed bağlantısını aç' : 'Open embed'}
+                              className="gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-text-2"
                             >
                               <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                            </a>
+                            </CompactAction>
                             <button
                               type="button"
                               disabled={deletingId === story.id}

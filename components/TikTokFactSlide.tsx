@@ -939,7 +939,7 @@ export default function TikTokFactSlide({
                   onPointerDown={(e) => e.stopPropagation()}
                   onTouchStart={(e) => e.stopPropagation()}
                   aria-label={chrome.sourceLabel}
-                  className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-cik-line bg-cik-surface px-2.5 py-0.5 text-[11px] font-medium leading-tight text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-cta"
+                  className="cik-target-min pointer-events-auto inline-flex items-center justify-center gap-1 rounded-full border border-cik-line bg-cik-surface px-2.5 py-0.5 text-[11px] font-medium leading-tight text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-cta"
                 >
                   <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>{chrome.sourceLabel}</span>
@@ -1013,7 +1013,7 @@ export default function TikTokFactSlide({
                 onDoubleClick={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
                 onTouchStart={(e) => e.stopPropagation()}
-                className="inline-flex w-fit items-center gap-1 text-xs font-bold text-cik-cta"
+                className="cik-target-min inline-flex w-fit items-center gap-1 text-xs font-bold text-cik-cta"
               >
                 {localized.guessChallenge
                   ? chrome.readMoreGuess
