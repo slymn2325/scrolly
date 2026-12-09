@@ -39,7 +39,7 @@ export async function GET(request: Request) {
   }
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`stories_list:${user.id}:${ip}`, 60, 60_000);
+  const rl = await checkRateLimit(`stories_list:${user.id}:${ip}`, 60, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
   }
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`stories_create:${user.id}:${ip}`, 20, 60_000);
+  const rl = await checkRateLimit(`stories_create:${user.id}:${ip}`, 20, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

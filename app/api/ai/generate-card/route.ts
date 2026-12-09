@@ -118,7 +118,9 @@ export async function POST(request: Request) {
     auth.mode === 'secret'
       ? `ai_generate_card:secret:${ip}`
       : `ai_generate_card:user:${auth.user.id}:${ip}`;
-  const rl = checkRateLimit(rateKey, auth.mode === 'secret' ? 60 : 12, 60_000);
+  const rl = await checkRateLimit(rateKey, auth.mode === 'secret' ? 60 : 12, 60_000, {
+    onRedisError: 'fail-closed',
+  });
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

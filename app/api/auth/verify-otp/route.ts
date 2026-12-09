@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   if (originErr) return originErr;
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`auth_verify_otp_ip:${ip}`, 15, 10 * 60_000);
+  const rl = await checkRateLimit(`auth_verify_otp_ip:${ip}`, 15, 10 * 60_000);
   if (!rl.allowed) {
     const payload: VerifyOtpResponse = {
       ok: false,
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
   const canonical = canonicalizeEmail(email);
 
   if (canonical.includes('@')) {
-    const emailLimit = checkRateLimit(`auth_verify_otp_email:${canonical}`, 10, 10 * 60_000);
+    const emailLimit = await checkRateLimit(`auth_verify_otp_email:${canonical}`, 10, 10 * 60_000);
     if (!emailLimit.allowed) {
       const payload: VerifyOtpResponse = {
         ok: false,
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
       });
     }
 
-    const pairLimit = checkRateLimit(`auth_verify_otp_pair:${ip}:${canonical}`, 8, 10 * 60_000);
+    const pairLimit = await checkRateLimit(`auth_verify_otp_pair:${ip}:${canonical}`, 8, 10 * 60_000);
     if (!pairLimit.allowed) {
       const payload: VerifyOtpResponse = {
         ok: false,

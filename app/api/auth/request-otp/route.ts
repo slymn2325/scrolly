@@ -24,7 +24,9 @@ export async function POST(request: Request) {
   if (originErr) return originErr;
 
   const clientIp = extractClientIp(request);
-  const rl = checkRateLimit(`auth_request_otp_ip:${clientIp}`, 10, 10 * 60_000);
+  const rl = await checkRateLimit(`auth_request_otp_ip:${clientIp}`, 10, 10 * 60_000, {
+    onRedisError: 'fail-closed',
+  });
   if (!rl.allowed) {
     const errPayload: RequestOtpResponse = {
       ok: false,
@@ -58,7 +60,9 @@ export async function POST(request: Request) {
   const canonical = canonicalizeEmail(cleanEmail);
 
   if (isValidEmailFormat(cleanEmail) && !isDisposableEmailDomain(cleanEmail)) {
-    const burstLimit = checkRateLimit(`auth_request_otp_burst:${canonical}`, 1, 55_000);
+    const burstLimit = await checkRateLimit(`auth_request_otp_burst:${canonical}`, 1, 55_000, {
+      onRedisError: 'fail-closed',
+    });
     if (!burstLimit.allowed) {
       const waitSec = Math.max(1, burstLimit.retryAfterSec);
       const errPayload: RequestOtpResponse = {
@@ -77,7 +81,9 @@ export async function POST(request: Request) {
       });
     }
 
-    const emailLimit = checkRateLimit(`auth_request_otp_email:${canonical}`, 3, 10 * 60_000);
+    const emailLimit = await checkRateLimit(`auth_request_otp_email:${canonical}`, 3, 10 * 60_000, {
+      onRedisError: 'fail-closed',
+    });
     if (!emailLimit.allowed) {
       const errPayload: RequestOtpResponse = {
         ok: false,
@@ -95,7 +101,12 @@ export async function POST(request: Request) {
       });
     }
 
-    const pairLimit = checkRateLimit(`auth_request_otp_pair:${clientIp}:${canonical}`, 3, 10 * 60_000);
+    const pairLimit = await checkRateLimit(
+      `auth_request_otp_pair:${clientIp}:${canonical}`,
+      3,
+      10 * 60_000,
+      { onRedisError: 'fail-closed' }
+    );
     if (!pairLimit.allowed) {
       const errPayload: RequestOtpResponse = {
         ok: false,
@@ -113,7 +124,9 @@ export async function POST(request: Request) {
       });
     }
 
-    const globalLimit = checkRateLimit('auth_request_otp_global', 100, 60 * 60_000);
+    const globalLimit = await checkRateLimit('auth_request_otp_global', 100, 60 * 60_000, {
+      onRedisError: 'fail-closed',
+    });
     if (!globalLimit.allowed) {
       const errPayload: RequestOtpResponse = {
         ok: false,

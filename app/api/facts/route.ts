@@ -50,7 +50,7 @@ function normalizeCategoryParam(raw: string | null): CategoryId | null {
 
 export async function GET(request: Request) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`facts_get:${ip}`, 120, 60_000);
+  const rl = await checkRateLimit(`facts_get:${ip}`, 120, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

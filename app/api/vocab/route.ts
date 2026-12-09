@@ -259,7 +259,7 @@ async function enrichMediaAndPersistBatch(cards: VocabularyCard[]): Promise<Voca
 
 export async function GET(request: Request) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`vocab_get:${ip}`, 120, 60_000);
+  const rl = await checkRateLimit(`vocab_get:${ip}`, 120, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -393,7 +393,9 @@ export async function GET(request: Request) {
           }
         }
       } else if (Date.now() - lastGenAt >= effectiveCooldownMs) {
-        const genRl = checkRateLimit(`vocab_gen:${ip}`, 8, 10 * 60_000);
+        const genRl = await checkRateLimit(`vocab_gen:${ip}`, 8, 10 * 60_000, {
+          onRedisError: 'fail-closed',
+        });
         if (genRl.allowed) {
           cooldownMap.set(pairKey, Date.now());
           generating = true;

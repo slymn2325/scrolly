@@ -766,7 +766,7 @@ export async function upsertProfileState(
       ? sanitizeNonNegInt(input.xp, prevXp)
       : prevXp;
   const rawXpDelta = Math.max(0, Math.min(150, clientXp - prevXp));
-  const grantedXpDelta = rawXpDelta > 0 ? consumeXpBudget(cleanId, rawXpDelta) : 0;
+  const grantedXpDelta = rawXpDelta > 0 ? await consumeXpBudget(cleanId, rawXpDelta) : 0;
   const boundedXp = prevXp + grantedXpDelta;
   const boundedWeekly = Math.max(prevWeekly + grantedXpDelta, boundedXp);
   const nextDailyQuizDate = sanitizeDateStr(prev?.lastDailyQuizDate);
@@ -1313,7 +1313,7 @@ export async function recordQuizSubmission(input: {
   let xpAward =
     safeCorrect === 0
       ? 0
-      : consumeXpBudget(cleanId, Math.min(safeScore, maxAllowedScore, safeCorrect * 250));
+      : await consumeXpBudget(cleanId, Math.min(safeScore, maxAllowedScore, safeCorrect * 250));
   const cleanClientDate = sanitizeDateStr(input.clientDate);
   const quizDate =
     cleanClientDate && isDateNearUtc(cleanClientDate)

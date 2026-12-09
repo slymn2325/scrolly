@@ -40,7 +40,9 @@ export async function POST(request: Request) {
   if (originErr) return originErr;
 
   const clientIp = extractClientIp(request);
-  const ipLimit = checkRateLimit(`contact_ip:${clientIp}`, 5, 10 * 60_000);
+  const ipLimit = await checkRateLimit(`contact_ip:${clientIp}`, 5, 10 * 60_000, {
+    onRedisError: 'fail-closed',
+  });
   if (!ipLimit.allowed) {
     return NextResponse.json(
       { ok: false, error: 'Too many contact submissions. Please wait a few minutes.' },
@@ -121,7 +123,9 @@ export async function POST(request: Request) {
   }
 
   const canonicalEmail = canonicalizeEmail(email);
-  const emailLimit = checkRateLimit(`contact_email:${canonicalEmail}`, 3, 10 * 60_000);
+  const emailLimit = await checkRateLimit(`contact_email:${canonicalEmail}`, 3, 10 * 60_000, {
+    onRedisError: 'fail-closed',
+  });
   if (!emailLimit.allowed) {
     return NextResponse.json(
       {
@@ -157,7 +161,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const globalLimit = checkRateLimit('contact_global', 30, 10 * 60_000);
+  const globalLimit = await checkRateLimit('contact_global', 30, 10 * 60_000, {
+    onRedisError: 'fail-closed',
+  });
   if (!globalLimit.allowed) {
     return NextResponse.json(
       {

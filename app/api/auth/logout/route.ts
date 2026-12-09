@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   if (originErr) return originErr;
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`auth_logout:${ip}`, 30, 60_000);
+  const rl = await checkRateLimit(`auth_logout:${ip}`, 30, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, authenticated: false, user: null, error: 'rate_limited' },

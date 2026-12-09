@@ -29,7 +29,7 @@ export async function GET(
   context: { params: Promise<{ code: string }> }
 ) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`friend_league_get:${ip}`, 90, 60_000);
+  const rl = await checkRateLimit(`friend_league_get:${ip}`, 90, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -91,7 +91,7 @@ async function handleDeleteLeagueRequest(params: {
 }): Promise<NextResponse> {
   const { request, code, requestedDevice } = params;
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`friend_league_delete:${ip}`, 20, 60_000);
+  const rl = await checkRateLimit(`friend_league_delete:${ip}`, 20, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -228,7 +228,7 @@ export async function POST(
   }
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`friend_league_join:${ip}`, 30, 60_000);
+  const rl = await checkRateLimit(`friend_league_join:${ip}`, 30, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

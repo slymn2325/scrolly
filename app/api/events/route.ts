@@ -113,7 +113,7 @@ export async function POST(request: Request) {
   if (originErr) return originErr;
 
   const clientIp = extractClientIp(request);
-  const limitResult = checkRateLimit(`events:${clientIp}`, 120, 60_000);
+  const limitResult = await checkRateLimit(`events:${clientIp}`, 120, 60_000);
   if (!limitResult.allowed) {
     return NextResponse.json(
       { ok: false, error: 'Too many event requests. Please slow down.' },
@@ -285,7 +285,7 @@ export async function POST(request: Request) {
         }
       }
     }
-    const boundedMemXp = Math.min(MAX_XP_PER_BATCH, consumeXpBudget(targetDeviceId, memXpDelta));
+    const boundedMemXp = Math.min(MAX_XP_PER_BATCH, await consumeXpBudget(targetDeviceId, memXpDelta));
 
     if (
       sessionUser &&
@@ -520,7 +520,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const boundedXpDelta = Math.min(MAX_XP_PER_BATCH, consumeXpBudget(targetDeviceId, computedXpDelta));
+    const boundedXpDelta = Math.min(MAX_XP_PER_BATCH, await consumeXpBudget(targetDeviceId, computedXpDelta));
     const hasStateMutations =
       boundedXpDelta > 0 ||
       Boolean(latestUsername) ||

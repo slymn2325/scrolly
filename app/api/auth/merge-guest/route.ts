@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   if (originErr) return originErr;
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`auth_merge_guest:${ip}`, 60, 60_000);
+  const rl = await checkRateLimit(`auth_merge_guest:${ip}`, 60, 60_000);
   if (!rl.allowed) {
     const payload: MergeGuestResponse = {
       ok: false,

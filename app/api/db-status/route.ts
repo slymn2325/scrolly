@@ -12,7 +12,7 @@ const NO_STORE_HEADERS = {
 
 export async function GET(request: Request) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`db_status:${ip}`, 20, 60_000);
+  const rl = await checkRateLimit(`db_status:${ip}`, 20, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

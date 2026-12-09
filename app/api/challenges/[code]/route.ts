@@ -17,7 +17,7 @@ export async function GET(
   context: { params: Promise<{ code: string }> }
 ) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`challenges_get:${ip}`, 90, 60_000);
+  const rl = await checkRateLimit(`challenges_get:${ip}`, 90, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

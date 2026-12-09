@@ -19,7 +19,7 @@ const NO_STORE_HEADERS = {
 
 export async function GET(request: Request) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`daily_guess_get:${ip}`, 90, 60_000);
+  const rl = await checkRateLimit(`daily_guess_get:${ip}`, 90, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
   if (originErr) return originErr;
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`daily_guess_post:${ip}`, 30, 60_000);
+  const rl = await checkRateLimit(`daily_guess_post:${ip}`, 30, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

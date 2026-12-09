@@ -20,7 +20,7 @@ interface RouteContext {
 
 export async function GET(request: Request, context: RouteContext) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`i18n_get:${ip}`, 180, 60_000);
+  const rl = await checkRateLimit(`i18n_get:${ip}`, 180, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

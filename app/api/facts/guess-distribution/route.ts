@@ -361,7 +361,7 @@ async function buildDistributionPayload(params: {
 
 export async function GET(request: Request) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`guess_dist_get:${ip}`, 120, 60_000);
+  const rl = await checkRateLimit(`guess_dist_get:${ip}`, 120, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -447,7 +447,7 @@ export async function POST(request: Request) {
   if (originErr) return originErr;
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`guess_dist_post:${ip}`, 60, 60_000);
+  const rl = await checkRateLimit(`guess_dist_post:${ip}`, 60, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

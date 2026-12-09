@@ -480,7 +480,9 @@ export async function POST(request: Request) {
   if (originErr) return originErr;
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`facts_translate:${ip}`, 30, 60_000);
+  const rl = await checkRateLimit(`facts_translate:${ip}`, 30, 60_000, {
+    onRedisError: 'fail-closed',
+  });
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

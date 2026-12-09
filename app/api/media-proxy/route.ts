@@ -224,7 +224,7 @@ export async function OPTIONS(request: Request) {
 
 export async function GET(request: Request) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`media_proxy:${ip}`, 60, 60_000);
+  const rl = await checkRateLimit(`media_proxy:${ip}`, 60, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

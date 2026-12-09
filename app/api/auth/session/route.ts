@@ -13,7 +13,7 @@ const NO_STORE_HEADERS = {
 
 export async function GET(request: Request) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`auth_session:${ip}`, 120, 60_000);
+  const rl = await checkRateLimit(`auth_session:${ip}`, 120, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, authenticated: false, guestId: null, user: null, error: 'rate_limited' },

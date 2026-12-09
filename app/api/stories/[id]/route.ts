@@ -41,7 +41,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`stories_get:${ip}`, 120, 60_000);
+  const rl = await checkRateLimit(`stories_get:${ip}`, 120, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -57,7 +57,7 @@ export async function GET(
     );
   }
 
-  const viewDedupe = checkRateLimit(`stories_view:${ip}:${id.trim()}`, 1, 5 * 60_000);
+  const viewDedupe = await checkRateLimit(`stories_view:${ip}:${id.trim()}`, 1, 5 * 60_000);
 
   try {
     const story = await getStoryById(id, { incrementViews: false });
@@ -129,7 +129,7 @@ export async function POST(
   }
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`stories_event:${ip}:${id.trim()}`, 60, 60_000);
+  const rl = await checkRateLimit(`stories_event:${ip}:${id.trim()}`, 60, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -230,7 +230,7 @@ export async function PUT(
   }
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`stories_update:${user.id}:${ip}`, 30, 60_000);
+  const rl = await checkRateLimit(`stories_update:${user.id}:${ip}`, 30, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -321,7 +321,7 @@ export async function DELETE(
   }
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`stories_delete:${user.id}:${ip}`, 30, 60_000);
+  const rl = await checkRateLimit(`stories_delete:${user.id}:${ip}`, 30, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

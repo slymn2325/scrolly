@@ -24,7 +24,7 @@ const NO_STORE_HEADERS = {
 
 export async function GET(request: Request) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`gif:${ip}`, 90, 60_000);
+  const rl = await checkRateLimit(`gif:${ip}`, 90, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, gifUrl: null, fallback: 'motion_canvas', error: 'rate_limited' },

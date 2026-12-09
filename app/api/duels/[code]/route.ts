@@ -64,7 +64,7 @@ function isActorKeyKicked(
 
 export async function GET(request: Request, context: RouteContext) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`duel_get:${ip}`, 180, 60_000);
+  const rl = await checkRateLimit(`duel_get:${ip}`, 180, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -126,7 +126,7 @@ export async function POST(request: Request, context: RouteContext) {
   if (originErr) return originErr;
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`duel_action:${ip}`, 120, 60_000);
+  const rl = await checkRateLimit(`duel_action:${ip}`, 120, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -143,7 +143,7 @@ export async function POST(request: Request, context: RouteContext) {
   }
   const code = normalizeRoomCode(rawCode);
 
-  const rlRoom = checkRateLimit(`duel_room_action:${ip}:${code}`, 60, 60_000);
+  const rlRoom = await checkRateLimit(`duel_room_action:${ip}:${code}`, 60, 60_000);
   if (!rlRoom.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

@@ -85,14 +85,14 @@ export async function POST(request: Request) {
   if (originErr) return originErr;
 
   const ip = extractClientIp(request);
-  const rlMinute = checkRateLimit(`duel_create_1m:${ip}`, 10, 60_000);
+  const rlMinute = await checkRateLimit(`duel_create_1m:${ip}`, 10, 60_000);
   if (!rlMinute.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
       { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlMinute.retryAfterSec) } }
     );
   }
-  const rlTenMin = checkRateLimit(`duel_create_10m:${ip}`, 30, 10 * 60_000);
+  const rlTenMin = await checkRateLimit(`duel_create_10m:${ip}`, 30, 10 * 60_000);
   if (!rlTenMin.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

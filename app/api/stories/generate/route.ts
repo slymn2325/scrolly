@@ -35,7 +35,9 @@ export async function POST(request: Request) {
   }
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`stories_generate:${user.id}:${ip}`, 10, 60_000);
+  const rl = await checkRateLimit(`stories_generate:${user.id}:${ip}`, 10, 60_000, {
+    onRedisError: 'fail-closed',
+  });
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

@@ -125,7 +125,7 @@ function buildMatchInputFromParams(input: Record<string, unknown>): MediaMatchIn
 
 export async function GET(request: Request) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`media_match_get:${ip}`, 60, 60_000);
+  const rl = await checkRateLimit(`media_match_get:${ip}`, 60, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -190,7 +190,7 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
 
   const ip = extractClientIp(request);
   const actorKey = auth.mode === 'secret' ? 'secret' : auth.user.id;
-  const rl = checkRateLimit(`media_swap:${actorKey}:${ip}`, 40, 60_000);
+  const rl = await checkRateLimit(`media_swap:${actorKey}:${ip}`, 40, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
@@ -585,7 +585,7 @@ export async function POST(request: Request) {
     }
 
     const ip = extractClientIp(request);
-    const rl = checkRateLimit(`media_match_post:${ip}`, 60, 60_000);
+    const rl = await checkRateLimit(`media_match_post:${ip}`, 60, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(
         { ok: false, error: 'rate_limited' },
