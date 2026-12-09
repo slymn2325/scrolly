@@ -67,7 +67,7 @@ export function buildDailyResultShareText(input: {
   const correct = input.results.filter(Boolean).length;
   const total = input.results.length;
   const seconds = Math.max(0, Math.round(input.elapsedSec));
-  const path = `${PUBLIC_SITE_HOST}${dailyResultPath(input.isoDate, input.lang)}`;
+  const path = `${PUBLIC_SITE_ORIGIN}${dailyResultPath(input.isoDate, input.lang)}`;
   if (input.lang === 'en') {
     return `Scrolly Daily #${number} ${grid} ${correct}/${total} ⏱ ${seconds}s ${path}`;
   }

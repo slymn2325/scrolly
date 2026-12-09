@@ -34,6 +34,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       siteName: 'Scrolly',
       type: 'website',
     },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [`${url}/opengraph-image`],
+    },
   };
 }
 

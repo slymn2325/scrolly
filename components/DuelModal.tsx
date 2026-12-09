@@ -291,6 +291,7 @@ export default function DuelModal({
   const [codeCopied, setCodeCopied] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [joinFailed, setJoinFailed] = useState(false);
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
   const [roundRemainingSec, setRoundRemainingSec] = useState<number>(20);
   const [selectedArenaOption, setSelectedArenaOption] = useState<Record<number, number>>({});
@@ -429,6 +430,7 @@ export default function DuelModal({
       lastServerUpdatedMsRef.current = 0;
       setBusyAction('join');
       setErrorMsg(null);
+      setJoinFailed(false);
       const res = await joinScrollaRoom(code, {
         playerId: myPlayerId,
         name: cleanName,
@@ -436,6 +438,7 @@ export default function DuelModal({
       setBusyAction(null);
 
       if (!res.ok || !res.room) {
+        setJoinFailed(true);
         if (res.error === 'kicked_by_host') {
           setErrorMsg(
             lang === 'tr'
@@ -482,6 +485,7 @@ export default function DuelModal({
       setNickname(defaultNickname || t.duelDefaultName);
       setCopied(false);
       setErrorMsg(null);
+      setJoinFailed(false);
       setShowReactionDrawer(false);
       setSendingReaction(false);
     }
@@ -730,6 +734,7 @@ export default function DuelModal({
   const handleCreateRoom = async () => {
     onButtonPop();
     setErrorMsg(null);
+    setJoinFailed(false);
     const chosenCardIds = pickDuelQuestionIds(
       allFacts,
       category,
@@ -1213,10 +1218,27 @@ export default function DuelModal({
             {errorMsg && (
               <div
                 data-testid="duel-error-banner"
-                className="flex items-center gap-2 rounded-2xl border border-cik-line bg-cik-rose px-4 py-2.5 text-xs font-bold text-cik-rose-text"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-rose px-4 py-2.5 text-xs font-bold text-cik-rose-text"
               >
-                <ShieldAlert className="h-4 w-4 shrink-0" />
-                <span>{errorMsg}</span>
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+                {joinFailed && phase === 'setup' && (
+                  <button
+                    type="button"
+                    data-testid="duel-error-start-new"
+                    disabled={busyAction !== null}
+                    onClick={() => {
+                      setJoinCodeInput('');
+                      setJoinFailed(false);
+                      void handleCreateRoom();
+                    }}
+                    className="inline-flex min-h-8 shrink-0 items-center justify-center rounded-full bg-cik-cta px-3.5 py-1.5 text-xs font-black text-cik-on-cta shadow-sticker transition hover:opacity-95 disabled:opacity-50"
+                  >
+                    {lang === 'tr' ? 'Yeni düello başlat' : 'Start a new duel'}
+                  </button>
+                )}
               </div>
             )}
 
