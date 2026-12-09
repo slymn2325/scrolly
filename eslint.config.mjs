@@ -1,3 +1,4 @@
+import { defineConfig } from 'eslint/config';
 import js from '@eslint/js';
 import nextPlugin from '@next/eslint-plugin-next';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -43,28 +44,23 @@ export const cikTokenPlugin = {
  * The ban applies to every other file under components/, including components/cikartma.
  */
 export const LEGACY_PALETTE_FILES = [
-  'components/InteractiveSketchArt.tsx',
   'components/LeaderboardModal.tsx',
   'components/MemoryQuizCard.tsx',
   'components/DiplomaProfileModal.tsx',
   'components/DuelModal.tsx',
   'components/FloatingBackground.tsx',
   'components/HomeClient.tsx',
-  'components/sketch/ScienceWeirdSketches.tsx',
-  'components/sketch/SketchPrimitives.tsx',
-  'components/sketch/SpaceNatureSketches.tsx',
   'components/BrandLogo.tsx',
   'components/CategoryMotionArt.tsx',
   'components/QuizHubModal.tsx',
   'components/ShareResultModal.tsx',
   'components/TikTokFeed.tsx',
   'components/TopicRadarChart.tsx',
-  'components/sketch/BodyHistorySketches.tsx',
   'components/PoweredByGiphyBadge.tsx',
   'components/PwaInstallGuideModal.tsx',
 ];
 
-export default tseslint.config(
+export default defineConfig(
   {
     ignores: ['.next/**', 'node_modules/**', 'out/**', 'public/sw.js'],
   },
@@ -158,6 +154,7 @@ export default tseslint.config(
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
+      'no-empty': ['error', { allowEmptyCatch: false }],
     },
   }
 );
