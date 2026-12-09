@@ -457,7 +457,7 @@ export default function FactDetailPage({
                   failed={gifFailed}
                   onFailed={() => setGifFailed(true)}
                 />
-                <div className="absolute inset-0 z-content bg-cik-bg/20" />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-content bg-cik-bg/20" />
               </div>
             ) : (
               <div className="mt-3">

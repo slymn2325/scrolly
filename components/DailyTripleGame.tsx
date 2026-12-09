@@ -1320,8 +1320,9 @@ export default function DailyTripleGame({
     <div className="flex min-h-[100dvh] w-full bg-cik-bg text-cik-text">
       <DesktopLeftNav
         activeRoute="daily"
-        activeTab="explore"
+        activeTab="quiz"
         lang={baseLang}
+        uiLang={langCode}
         darkMode={sidebarMem.darkMode}
         showQuizDot={false}
         xp={sidebarMem.xp}

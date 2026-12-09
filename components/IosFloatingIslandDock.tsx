@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import { type Language } from '@/i18n/translations';
@@ -48,6 +48,17 @@ export default function IosFloatingIslandDock({
   const t = uiStrings ?? getSyncUiStrings(activeUiLang);
   const reduced = useReducedMotion() === true;
   const highlightedTab = activeTab === 'language' ? 'explore' : activeTab;
+
+  useEffect(() => {
+    if (chromeBlocked) {
+      delete document.documentElement.dataset.cikDock;
+      return;
+    }
+    document.documentElement.dataset.cikDock = 'open';
+    return () => {
+      delete document.documentElement.dataset.cikDock;
+    };
+  }, [chromeBlocked]);
 
   return (
     <div

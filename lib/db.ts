@@ -275,7 +275,7 @@ export function hasDatabaseUrl(): boolean {
   return Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim().length > 0);
 }
 
-function resolveSslConfig(connectionString: string) {
+export function resolveSslConfig(connectionString: string) {
   if (process.env.DATABASE_CA_CERT) {
     return { rejectUnauthorized: true, ca: process.env.DATABASE_CA_CERT };
   }
@@ -673,6 +673,11 @@ export async function ensureSchema(): Promise<void> {
       `);
 
       await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_fact_events_device_slug_type
+          ON fact_events (device_id, fact_slug, event_type);
+      `);
+
+      await pool.query(`
         CREATE TABLE IF NOT EXISTS users (
           id TEXT PRIMARY KEY,
           email TEXT UNIQUE NOT NULL,
@@ -973,6 +978,44 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS round_seconds INT DEFAULT 20;`);
       await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS current_round INT DEFAULT 0;`);
       await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS max_players INT DEFAULT 40;`);
+      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS answer_key JSONB NOT NULL DEFAULT '{}'::jsonb;`);
+      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT FALSE;`);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_duel_rooms_public_lobby
+          ON duel_rooms (is_public, status, updated_at DESC)
+          WHERE is_public = TRUE;
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS duel_match_history (
+          id BIGSERIAL PRIMARY KEY,
+          room_code TEXT NOT NULL UNIQUE,
+          mode TEXT NOT NULL DEFAULT '1v1',
+          category TEXT NOT NULL DEFAULT 'all',
+          question_count INT NOT NULL DEFAULT 5,
+          host_id TEXT NOT NULL,
+          winner_id TEXT,
+          winner_name TEXT,
+          participants JSONB NOT NULL DEFAULT '[]'::jsonb,
+          participant_ids TEXT[] NOT NULL DEFAULT '{}'::text[],
+          participant_actor_keys TEXT[] NOT NULL DEFAULT '{}'::text[],
+          started_at TIMESTAMPTZ,
+          finished_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_duel_match_history_finished_at
+          ON duel_match_history (finished_at DESC);
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_duel_match_history_participant_ids
+          ON duel_match_history USING GIN (participant_ids);
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_duel_match_history_actor_keys
+          ON duel_match_history USING GIN (participant_actor_keys);
+      `);
 
       await pool.query(`
         CREATE TABLE IF NOT EXISTS vocabulary_cards (
@@ -1173,6 +1216,26 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_challenges_created_at
           ON challenges (created_at DESC);
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS challenge_attempts (
+          id BIGSERIAL PRIMARY KEY,
+          challenge_code TEXT NOT NULL REFERENCES challenges(code) ON DELETE CASCADE,
+          challenger_nickname TEXT NOT NULL,
+          actor_key TEXT,
+          score INT NOT NULL DEFAULT 0,
+          correct_count INT NOT NULL DEFAULT 0,
+          total_questions INT NOT NULL DEFAULT 5,
+          elapsed_sec INT NOT NULL DEFAULT 0,
+          selected_option_indices JSONB NOT NULL DEFAULT '[]'::jsonb,
+          answers JSONB NOT NULL DEFAULT '[]'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_challenge_attempts_code_score
+          ON challenge_attempts (challenge_code, score DESC, elapsed_sec ASC, created_at ASC);
       `);
 
       await pool.query(`

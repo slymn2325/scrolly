@@ -49,6 +49,11 @@ export default function LanguagePickerModal({
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<'site' | 'learning'>('site');
   const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const activeUiLang = normalizeEnabledLanguage(uiLang) ?? lang;
   const effectiveTarget =
@@ -69,7 +74,7 @@ export default function LanguagePickerModal({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
     };
 
@@ -78,7 +83,7 @@ export default function LanguagePickerModal({
       document.removeEventListener('keydown', onKeyDown, true);
       prevFocus?.focus();
     };
-  }, [open, mounted, onClose]);
+  }, [open, mounted]);
 
   if (!open || !mounted) return null;
 
@@ -94,7 +99,6 @@ export default function LanguagePickerModal({
     writeStoredLanguagePreferences(nextPair, { syncProfile: true });
     onChangeUiLang(code);
     onChangeLanguagePair(nextPair);
-    onClose();
   };
 
   const commitLearningLang = (code: EnabledLanguageCode) => {
