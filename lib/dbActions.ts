@@ -1,5 +1,5 @@
 import type { CategoryFilter } from '@/i18n/translations';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/dbCore';
 import { getMemoryDuelMap } from '@/lib/duelServer';
 import {
   generateRoomCode,

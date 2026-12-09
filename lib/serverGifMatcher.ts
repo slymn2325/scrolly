@@ -1,4 +1,4 @@
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/dbCore';
 import {
   getFactGifUrlDb,
   getVocabularyGifUrlDb,

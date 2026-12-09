@@ -1,15 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import pg from 'pg';
 import {
-  fetchGeneratedFactsFromModel,
+  generateUnifiedCards,
+  getAiGenerationToken,
   getGeminiModelCandidates,
-  matchMedia3LayerMjs,
-  validateVocabularyCard,
-} from './generateFacts.mjs';
-
-const { Pool } = pg;
+  redactSecrets,
+} from '@/lib/aiCardGenerator';
+import { closePool, ensureSchema, getPool, hasDatabaseUrl } from '@/lib/dbCore';
+import { matchMedia3Layer, toMediaAlternativeArray } from '@/lib/mediaMatcher';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -88,58 +87,6 @@ function parseCliArgs(argv) {
   return { targetPerPair, pairFilter, limitPairs, delayMs, dryRun };
 }
 
-function createPool(databaseUrl) {
-  const isLocal = /localhost|127\.0\.0\.1/i.test(databaseUrl);
-  return new Pool({
-    connectionString: databaseUrl,
-    max: 2,
-    idleTimeoutMillis: 15_000,
-    connectionTimeoutMillis: 10_000,
-    ...(isLocal ? {} : { ssl: { rejectUnauthorized: false } }),
-  });
-}
-
-async function ensureVocabTable(pool) {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS vocabulary_cards (
-      id TEXT PRIMARY KEY,
-      word TEXT NOT NULL,
-      phonetic TEXT DEFAULT '',
-      part_of_speech TEXT DEFAULT '',
-      cefr_level TEXT DEFAULT 'B2',
-      synonyms JSONB DEFAULT '[]'::jsonb,
-      meaning_tr TEXT NOT NULL,
-      definition_en TEXT NOT NULL,
-      example_en TEXT NOT NULL,
-      example_tr TEXT NOT NULL,
-      quiz_options JSONB NOT NULL,
-      correct_index INT NOT NULL DEFAULT 0,
-      gif_url TEXT,
-      gif_query TEXT,
-      media_type TEXT DEFAULT 'gif',
-      media_source TEXT,
-      media_credit TEXT,
-      poster_url TEXT,
-      target_lang TEXT NOT NULL DEFAULT 'en',
-      native_lang TEXT NOT NULL DEFAULT 'tr',
-      romanization TEXT,
-      exam_tags TEXT[] DEFAULT '{}'::text[],
-      nuance_native TEXT,
-      media_provider TEXT,
-      media_mp4_url TEXT,
-      media_poster_url TEXT,
-      media_aspect_ratio TEXT,
-      media_alternatives JSONB DEFAULT '[]'::jsonb,
-      visual_intent_queries JSONB DEFAULT '{}'::jsonb,
-      created_at TIMESTAMPTZ DEFAULT NOW()
-    );
-  `);
-  await pool.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_vocabulary_cards_word_pair
-      ON vocabulary_cards (word, target_lang, native_lang);
-  `);
-}
-
 async function main() {
   await loadEnvFiles();
   const args = parseCliArgs(process.argv.slice(2));
@@ -170,20 +117,16 @@ async function main() {
     return;
   }
 
-  const databaseUrl = String(process.env.DATABASE_URL || '').trim();
-  const hasAiKey = Boolean(
-    process.env.GEMINI_API_KEY || process.env.AI_API_KEY || process.env.OPENAI_API_KEY
-  );
-  if (!databaseUrl) {
+  if (!hasDatabaseUrl()) {
     throw new Error('DATABASE_URL is missing. Cannot seed vocabulary_cards.');
   }
-  if (!hasAiKey) {
+  if (!getAiGenerationToken()) {
     throw new Error('Missing GEMINI_API_KEY, AI_API_KEY, or OPENAI_API_KEY.');
   }
 
-  const pool = createPool(databaseUrl);
   try {
-    await ensureVocabTable(pool);
+    await ensureSchema();
+    const pool = getPool();
 
     const existingRes = await pool.query(`
       SELECT LOWER(COALESCE(native_lang, 'tr')) AS native_lang,
@@ -227,99 +170,108 @@ async function main() {
         `[seed:vocab] (${idx + 1}/${deficitPairs.length}) ${entry.key}: current=${entry.currentCount}, generating=${entry.needed}`
       );
       try {
-        const result = await fetchGeneratedFactsFromModel([], [], {
-          factsCount: 0,
-          vocabCount: entry.needed,
-          targetPairs: [
-            {
-              nativeLang: entry.nativeLang,
-              targetLang: entry.targetLang,
-              cefrLevel: entry.cefrLevel,
-            },
-          ],
-          existingVocabWords: Array.from(entry.existingSet),
-        });
-
-        const rawItems = Array.isArray(result.vocabulary) ? result.vocabulary : [];
         let pairInserted = 0;
-        for (const rawItem of rawItems) {
-          const valid = validateVocabularyCard(rawItem, entry.existingSet, {
+        let remaining = entry.needed;
+
+        while (remaining > 0) {
+          const batchCount = Math.min(6, remaining);
+          const result = await generateUnifiedCards({
+            cardType: 'language',
             nativeLang: entry.nativeLang,
             targetLang: entry.targetLang,
+            cefrLevel: entry.cefrLevel,
+            count: batchCount,
+            existingWords: Array.from(entry.existingSet),
           });
-          if (!valid) continue;
 
-          const media = await matchMedia3LayerMjs(pool, {
-            visualIntentQueries: valid.visualIntentQueries,
-            summaryEn: valid.definitionEn,
-            word: valid.targetLang === 'en' ? valid.word : '',
-          });
-          const primary = media.primary;
-
-          const ins = await pool.query(
-            `INSERT INTO vocabulary_cards (
-              id, word, phonetic, part_of_speech, cefr_level, synonyms,
-              meaning_tr, definition_en, example_en, example_tr,
-              quiz_options, correct_index, gif_query, gif_url,
-              media_type, media_source, media_credit, poster_url,
-              target_lang, native_lang, romanization, exam_tags, nuance_native,
-              media_provider, media_mp4_url, media_poster_url, media_aspect_ratio,
-              media_alternatives, visual_intent_queries
-            ) VALUES (
-              $1, $2, $3, $4, $5, $6::jsonb,
-              $7, $8, $9, $10,
-              $11::jsonb, $12, $13, $14,
-              $15, $16, $17, $18,
-              $19, $20, $21, $22::text[], $23,
-              $24, $25, $26, $27,
-              $28::jsonb, $29::jsonb
-            )
-            ON CONFLICT (word, target_lang, native_lang) DO NOTHING
-            RETURNING id`,
-            [
-              valid.id,
-              valid.word,
-              valid.phonetic,
-              valid.partOfSpeech,
-              valid.cefrLevel,
-              JSON.stringify(valid.synonyms),
-              valid.meaningTr,
-              valid.definitionEn,
-              valid.exampleEn,
-              valid.exampleTr,
-              JSON.stringify(valid.quizOptions),
-              valid.correctIndex,
-              valid.gifQuery,
-              primary?.url || null,
-              primary?.type || 'gif',
-              primary?.provider || null,
-              primary?.credit || null,
-              primary?.posterUrl || null,
-              valid.targetLang,
-              valid.nativeLang,
-              valid.romanization,
-              valid.examTags,
-              valid.nuanceNative,
-              primary?.provider || null,
-              primary?.mp4Url || (primary?.type === 'video' ? primary.url : null),
-              primary?.posterUrl || null,
-              primary?.aspectRatio || null,
-              JSON.stringify(media.alternatives),
-              JSON.stringify(valid.visualIntentQueries),
-            ]
-          );
-
-          if (ins.rows[0]) {
-            entry.existingSet.add(valid.word.toLowerCase());
-            pairInserted += 1;
-            totalInserted += 1;
+          if (!result.ok || result.languageCards.length === 0) {
+            if (result.error) {
+              console.warn(`[seed:vocab] ${entry.key} batch returned no cards: ${redactSecrets(result.error)}`);
+            }
+            break;
           }
+
+          let batchInserted = 0;
+          for (const valid of result.languageCards) {
+            const media = await matchMedia3Layer({
+              emotionQuery: valid.visualIntentQueries.emotionQuery,
+              actionQuery: valid.visualIntentQueries.actionQuery,
+              cinematicQuery: valid.visualIntentQueries.cinematicQuery,
+              summary: valid.definitionTarget,
+              word: valid.targetLang === 'en' ? valid.word : undefined,
+            });
+            const primary = media.primary;
+            const alternatives = toMediaAlternativeArray(media.alternatives);
+
+            const ins = await pool.query(
+              `INSERT INTO vocabulary_cards (
+                id, word, phonetic, part_of_speech, cefr_level, synonyms,
+                meaning_tr, definition_en, example_en, example_tr,
+                quiz_options, correct_index, gif_query, gif_url,
+                media_type, media_source, media_credit, poster_url,
+                target_lang, native_lang, romanization, exam_tags, nuance_native,
+                media_provider, media_mp4_url, media_poster_url, media_aspect_ratio,
+                media_alternatives, visual_intent_queries
+              ) VALUES (
+                $1, $2, $3, $4, $5, $6::jsonb,
+                $7, $8, $9, $10,
+                $11::jsonb, $12, $13, $14,
+                $15, $16, $17, $18,
+                $19, $20, $21, $22::text[], $23,
+                $24, $25, $26, $27,
+                $28::jsonb, $29::jsonb
+              )
+              ON CONFLICT (word, target_lang, native_lang) DO NOTHING
+              RETURNING id`,
+              [
+                valid.id,
+                valid.word,
+                valid.phonetic,
+                valid.partOfSpeech,
+                valid.cefrLevel,
+                JSON.stringify(valid.synonyms),
+                valid.meaningTr,
+                valid.definitionEn,
+                valid.exampleEn,
+                valid.exampleTr,
+                JSON.stringify(valid.quizOptions),
+                valid.correctIndex,
+                valid.gifQuery,
+                primary?.url || null,
+                primary?.type || 'gif',
+                primary?.provider || null,
+                primary?.credit || null,
+                primary?.posterUrl || null,
+                valid.targetLang,
+                valid.nativeLang,
+                valid.romanization,
+                valid.examTags,
+                valid.nuanceNative,
+                primary?.provider || null,
+                primary?.mp4Url || (primary?.type === 'video' ? primary.url : null),
+                primary?.posterUrl || null,
+                primary?.aspectRatio || null,
+                JSON.stringify(alternatives),
+                JSON.stringify(valid.visualIntentQueries),
+              ]
+            );
+
+            if (ins.rows[0]) {
+              entry.existingSet.add(valid.word.toLowerCase());
+              pairInserted += 1;
+              batchInserted += 1;
+              totalInserted += 1;
+            }
+          }
+
+          remaining -= batchInserted;
+          if (batchInserted === 0) break;
         }
         console.log(`[seed:vocab] ${entry.key}: inserted ${pairInserted} cards.`);
       } catch (err) {
         console.warn(
           `[seed:vocab] ${entry.key} failed cleanly:`,
-          err instanceof Error ? err.message : err
+          redactSecrets(err instanceof Error ? err.message : String(err))
         );
       }
 
@@ -330,11 +282,14 @@ async function main() {
 
     console.log(`[seed:vocab] Completed. Total inserted: ${totalInserted}`);
   } finally {
-    await pool.end();
+    await closePool();
   }
 }
 
 main().catch((err) => {
-  console.error('[seed:vocab] Fatal:', err instanceof Error ? err.message : err);
+  console.error(
+    '[seed:vocab] Fatal:',
+    redactSecrets(err instanceof Error ? err.message : String(err))
+  );
   process.exit(1);
 });

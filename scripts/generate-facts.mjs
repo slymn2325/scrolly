@@ -47,7 +47,7 @@ async function run() {
 
   console.log(`[generate-facts] start at ${startedAt}`);
   console.log(
-    `[generate-facts] Heroku Scheduler hourly micro-batch wired to generateFacts.mjs main(); cronTriggered=${cronTriggered}`
+    `[generate-facts] Heroku Scheduler hourly micro-batch wired to shared lib/herokuCardScheduler.ts via generateFacts.mjs; cronTriggered=${cronTriggered}`
   );
   console.log(
     `[generate-facts] mode=${dryRun ? 'dry-run' : 'production'} source=${limits.source} HOURLY_FACTS_LIMIT=${limits.factsLimit} HOURLY_VOCAB_LIMIT=${limits.vocabLimit} resolvedCap=${resolvedTarget} MAX_DB_ROWS=${process.env.MAX_DB_ROWS || 8500}`
@@ -74,9 +74,8 @@ run()
     process.exit(0);
   })
   .catch((err) => {
-    console.error(
-      '[generate-facts] Fatal error:',
-      err instanceof Error ? err.stack || err.message : err
-    );
+    const raw = err instanceof Error ? err.stack || err.message : String(err);
+    const safe = raw.replace(/([?&](?:api_key|key|token)=)[^&\s]+/gi, '$1[REDACTED]');
+    console.error('[generate-facts] Fatal error:', safe);
     process.exit(1);
   });

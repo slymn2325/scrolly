@@ -8,16 +8,18 @@ import {
   isBannedCliche,
   isNearDuplicateFactText,
   isRootOrGenericUrl,
+  redactSecrets,
   VALID_CATEGORY_SET,
   VALID_SKETCH_TYPES,
   verifySourceUrlLive,
 } from '@/lib/aiCardGenerator';
-import { ensureSchema, getPool, hasDatabaseUrl, loadSeedFactsFromDisk } from '@/lib/db';
+import { ensureSchema, getPool, hasDatabaseUrl, loadSeedFactsFromDisk } from '@/lib/dbCore';
 import {
   hasConfiguredGifProviderKeys,
   isRenderableGifImageUrl,
   sanitizeVisualQuery,
 } from '@/lib/gifService';
+import { buildIndexNowFactUrls, notifyIndexNow } from '@/lib/indexNow';
 import { ENABLED_LANG_CODES, type EnabledLanguageCode } from '@/lib/languages';
 import { getContactRecipientEmail, getEmailFromAddress, hasResendApiKey } from '@/lib/mailer';
 import { matchMedia3Layer, toMediaAlternativeArray } from '@/lib/mediaMatcher';
@@ -179,6 +181,7 @@ export interface ValidatedVocabularyCard {
 export interface CardGenerationJobResult {
   started: boolean;
   insertedFacts: number;
+  insertedFactSlugs?: string[];
   insertedVocab: number;
   batchesCompleted: number;
   modelUsed?: string;
@@ -1008,6 +1011,7 @@ export async function runCardGenerationJob(options?: {
   targetTotal?: number;
   factsLimit?: number;
   vocabLimit?: number;
+  skipBackgroundGifTrigger?: boolean;
 }): Promise<CardGenerationJobResult> {
   if (!hasDatabaseUrl()) {
     return {
@@ -1057,6 +1061,7 @@ export async function runCardGenerationJob(options?: {
 
     const runStartedAt = Date.now();
     let insertedFacts = 0;
+    const insertedFactSlugs: string[] = [];
     let insertedVocab = 0;
     let batchesCompleted = 0;
     let lastModelUsed: string | undefined;
@@ -1187,7 +1192,10 @@ export async function runCardGenerationJob(options?: {
         baseline.existingSlugs.add(clean.slug);
         baseline.existingTitles.push(clean.title_en, clean.title_tr);
         baseline.existingSummaries.push(clean.summary_en, clean.summary_tr);
-        if ((res.rowCount ?? 0) > 0) insertedFacts += 1;
+        if ((res.rowCount ?? 0) > 0) {
+          insertedFacts += 1;
+          insertedFactSlugs.push(clean.slug);
+        }
       }
 
       for (const pair of targetPairs) {
@@ -1278,13 +1286,22 @@ export async function runCardGenerationJob(options?: {
 
       batchesCompleted = 1;
 
-      if ((insertedFacts > 0 || insertedVocab > 0) && hasConfiguredGifProviderKeys()) {
+      if (insertedFactSlugs.length > 0) {
+        await notifyIndexNow(buildIndexNowFactUrls(insertedFactSlugs)).catch(() => {});
+      }
+
+      if (
+        !options?.skipBackgroundGifTrigger &&
+        (insertedFacts > 0 || insertedVocab > 0) &&
+        hasConfiguredGifProviderKeys()
+      ) {
         triggerGifQueueJob({ force: false, maxPerRun: 4 });
       }
 
       return {
         started: true,
         insertedFacts,
+        insertedFactSlugs,
         insertedVocab,
         batchesCompleted,
         rowGuard,
@@ -1294,9 +1311,10 @@ export async function runCardGenerationJob(options?: {
       return {
         started: true,
         insertedFacts,
+        insertedFactSlugs,
         insertedVocab,
         batchesCompleted,
-        error: err instanceof Error ? err.message : String(err),
+        error: redactSecrets(err instanceof Error ? err.message : String(err)),
       };
     } finally {
       await releasePostgresCardGenerationLock(insertedFacts + insertedVocab > 0);

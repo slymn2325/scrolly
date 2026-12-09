@@ -1,4 +1,4 @@
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/dbCore';
 import type { CategoryId, MediaAlternative } from '@/types/fact';
 
 export type MediaProviderName = 'giphy' | 'pexels' | 'pixabay' | 'nasa';

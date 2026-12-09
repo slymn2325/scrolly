@@ -9,8 +9,8 @@
     "lint": "eslint .",
     "seo:audit": "node scripts/seoAudit.mjs",
     "test:contrast": "node --experimental-strip-types --test tests/contrast.test.ts",
-    "generate-facts": "node scripts/generate-facts.mjs",
-    "seed:vocab": "node scripts/seed-polyglot-vocab.mjs"
+    "generate-facts": "node --experimental-strip-types --import ./scripts/ts-alias-loader.mjs scripts/generate-facts.mjs",
+    "seed:vocab": "node --experimental-strip-types --import ./scripts/ts-alias-loader.mjs scripts/seed-polyglot-vocab.mjs"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.3",

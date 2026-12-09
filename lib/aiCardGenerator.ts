@@ -1,6 +1,4 @@
 import dns from 'node:dns/promises';
-import { NextResponse } from 'next/server';
-import { getSessionUserFromRequest } from '@/lib/auth';
 import {
   getDefaultTargetLang,
   getLanguageMeta,
@@ -16,8 +14,6 @@ import {
 import { isBlockedMediaHost } from '@/lib/mediaProxyPolicy';
 import { extractPlainTextFromHtml } from '@/lib/htmlText';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
-import { enforceSameOrigin, timingSafeStringEqual } from '@/lib/requestSecurity';
-import type { AuthUserDto } from '@/types/auth';
 import type {
   CategoryId,
   FactQuizContent,
@@ -239,67 +235,13 @@ export interface GenerateCardsResult {
   error?: string;
 }
 
-export function verifyAuthSecretHeader(request: Request): boolean {
-  const candidates = [
-    process.env.AUTH_SECRET?.trim(),
-    process.env.ADMIN_API_SECRET?.trim(),
-    process.env.CRON_SECRET?.trim(),
-  ].filter((s): s is string => Boolean(s));
-  if (candidates.length === 0) return false;
-
-  const authHeader = (request.headers.get('authorization') || '').trim();
-  const bearerMatch = /^Bearer\s+(.+)$/i.exec(authHeader);
-  const suppliedTokens = [
-    bearerMatch?.[1]?.trim(),
-    request.headers.get('x-auth-secret')?.trim(),
-    request.headers.get('x-admin-secret')?.trim(),
-  ].filter((t): t is string => Boolean(t));
-
-  for (const supplied of suppliedTokens) {
-    for (const secret of candidates) {
-      if (timingSafeStringEqual(supplied, secret)) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-export async function resolveStudioOrSecretAuth(request: Request): Promise<
-  | { ok: true; mode: 'secret'; user: null }
-  | { ok: true; mode: 'session'; user: AuthUserDto }
-  | { ok: false; response: NextResponse }
-> {
-  if (verifyAuthSecretHeader(request)) {
-    return { ok: true, mode: 'secret', user: null };
-  }
-
-  const originErr = enforceSameOrigin(request);
-  if (originErr) {
-    return { ok: false, response: originErr };
-  }
-
-  const user = await getSessionUserFromRequest(request).catch(() => null);
-  if (!user) {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        { ok: false, error: 'unauthorized' },
-        { status: 401, headers: { 'Cache-Control': 'no-store, max-age=0' } }
-      ),
-    };
-  }
-
-  return { ok: true, mode: 'session', user };
-}
-
 export function getAiGenerationToken(): string {
   return String(
     process.env.GEMINI_API_KEY || process.env.AI_API_KEY || process.env.OPENAI_API_KEY || ''
   ).trim();
 }
 
-function redactSecrets(text: string): string {
+export function redactSecrets(text: string): string {
   return String(text || '').replace(/([?&](?:api_key|key|token)=)[^&\s]+/gi, '$1[REDACTED]');
 }
 
@@ -1283,7 +1225,7 @@ function normalizeMythFactPayload(raw: unknown, fallbackTitleEn: string, fallbac
   };
 }
 
-function validateLanguageCandidate(
+export function validateLanguageCandidate(
   raw: unknown,
   nativeLang: EnabledLanguageCode,
   targetLang: EnabledLanguageCode,

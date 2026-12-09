@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { resolveStudioOrSecretAuth } from '@/lib/aiCardGenerator';
+import { resolveStudioOrSecretAuth } from '@/lib/aiCardGeneratorAuth';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
 import {
   matchMedia3Layer,

@@ -3,12 +3,12 @@ import {
   generateUnifiedCards,
   getAiGenerationToken,
   isNearDuplicateFactText,
-  resolveStudioOrSecretAuth,
   VALID_CATEGORY_SET,
   type GeneratedFactPayload,
   type GeneratedLanguagePayload,
   type UnifiedCardType,
 } from '@/lib/aiCardGenerator';
+import { resolveStudioOrSecretAuth } from '@/lib/aiCardGeneratorAuth';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
 import { checkPostgresRowLimitGuard } from '@/lib/herokuCardScheduler';
 import { getDefaultTargetLang, normalizeEnabledLanguage } from '@/lib/languages';
