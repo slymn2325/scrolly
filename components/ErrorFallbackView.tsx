@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AlertTriangle, Home, RotateCcw } from 'lucide-react';
 import { translations, type Language } from '@/i18n/translations';
 import { resolveRecoveryHomePath, resolveRecoveryLocale } from '@/lib/recoveryLocale';
+import { captureClientException } from '@/lib/sentryClient';
 
 interface ErrorFallbackViewProps {
   error: Error & { digest?: string };
@@ -33,7 +34,12 @@ export default function ErrorFallbackView({
 
   useEffect(() => {
     console.error('[Scrolly Error Boundary]:', error);
-  }, [error]);
+    captureClientException(error, {
+      boundary: 'route_error',
+      lang,
+      digest: error?.digest,
+    });
+  }, [error, lang]);
 
   const resolvedLang = lang ?? detectedLang;
   const t = translations[resolvedLang];

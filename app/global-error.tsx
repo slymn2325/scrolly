@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Home, RotateCcw } from 'lucide-react';
 import { translations, type Language } from '@/i18n/translations';
 import { resolveRecoveryHomePath, resolveRecoveryLocale } from '@/lib/recoveryLocale';
+import { captureClientException } from '@/lib/sentryClient';
 import { resolveRecoveryDarkMode } from '@/lib/theme';
 import './globals.css';
 
@@ -42,6 +43,17 @@ export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
     document.documentElement.style.colorScheme = resolvedDark ? 'dark' : 'light';
   }, []);
 
+  useEffect(() => {
+    console.error('[Scrolly GlobalError Boundary]:', error);
+    const digest =
+      typeof error === 'object' && error !== null && 'digest' in error && typeof (error as { digest?: unknown }).digest === 'string'
+        ? (error as { digest: string }).digest
+        : undefined;
+    captureClientException(error, {
+      boundary: 'global_error',
+      digest,
+    });
+  }, [error]);
   const handleRecover = () => {
     if (typeof retry === 'function') {
       retry();
