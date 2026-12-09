@@ -7,6 +7,32 @@ const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 export const PUBLIC_SITE_HOST = 'scrolly.live';
 export const PUBLIC_SITE_ORIGIN = `https://${PUBLIC_SITE_HOST}`;
 
+export type EmbedBrandCampaign = 'footer_badge' | 'completion_cta';
+export type EmbedBrandTarget = 'explore' | 'studio';
+
+export function buildEmbedBrandUrl(options: {
+  target: EmbedBrandTarget;
+  language: 'tr' | 'en';
+  campaign: EmbedBrandCampaign;
+  storyId?: string;
+}): string {
+  const path =
+    options.target === 'studio'
+      ? '/studio'
+      : options.language === 'en'
+        ? '/en'
+        : '/';
+  const url = new URL(path, PUBLIC_SITE_ORIGIN);
+  url.searchParams.set('utm_source', 'scrolly_embed');
+  url.searchParams.set('utm_medium', 'referral');
+  url.searchParams.set('utm_campaign', options.campaign);
+  const cleanStoryId = typeof options.storyId === 'string' ? options.storyId.trim() : '';
+  if (cleanStoryId) {
+    url.searchParams.set('utm_content', cleanStoryId);
+  }
+  return url.toString();
+}
+
 export function parseIsoDate(raw: string | null | undefined): string | null {
   const value = String(raw || '').trim();
   const match = ISO_DATE.exec(value);

@@ -98,8 +98,10 @@ export interface StoryDraft {
   ctaConfig?: StoryCtaConfig;
 }
 
+export type StoryPlan = 'starter' | 'pro';
+
 export interface StoryQuotaSummary {
-  plan: 'starter';
+  plan: StoryPlan;
   aiMonthlyLimit: number;
   aiMonthlyUsed: number;
   aiMonthlyRemaining: number;

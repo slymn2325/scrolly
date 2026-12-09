@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
   ArrowUpRight,
   CheckCircle2,
   ChevronDown,
@@ -22,6 +23,7 @@ import {
   type StoryTheme,
 } from '@/types/story';
 import { safeExternalHref } from '@/utils/phoneticDisplay';
+import { buildEmbedBrandUrl } from '@/utils/viralShare';
 
 interface ScrollyStoryPlayerProps {
   storyId?: string;
@@ -352,6 +354,25 @@ export default function ScrollyStoryPlayer({
         : 'story-font-modern';
 
   const effectiveAccent = brandTheme?.accent || theme.accent;
+  const hideBranding = Boolean(brandTheme?.hideBranding);
+  const footerBadgeUrl = buildEmbedBrandUrl({
+    target: 'explore',
+    language,
+    campaign: 'footer_badge',
+    storyId,
+  });
+  const completionExploreUrl = buildEmbedBrandUrl({
+    target: 'explore',
+    language,
+    campaign: 'completion_cta',
+    storyId,
+  });
+  const completionStudioUrl = buildEmbedBrandUrl({
+    target: 'studio',
+    language,
+    campaign: 'completion_cta',
+    storyId,
+  });
   const safeBrandLogoUrl =
     brandTheme?.logoUrl &&
     brandTheme.logoUrl.startsWith('/') &&
@@ -829,28 +850,76 @@ export default function ScrollyStoryPlayer({
                           {allCompleted && idx === cards.length - 1 ? (
                             <div
                               data-testid="story-completion-banner"
-                              className="flex w-full items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-mint px-3.5 py-2.5 text-cik-mint-text shadow-e1"
+                              className="flex w-full flex-col gap-2.5 rounded-2xl border border-cik-line bg-cik-mint p-3 text-cik-mint-text shadow-e1"
                             >
-                              <span className="flex items-center gap-2 text-xs font-extrabold">
-                                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                <span>
-                                  {quizCards.length > 0
-                                    ? language === 'tr'
-                                      ? `Tamamlandı: ${correctCount}/${quizCards.length} doğru`
-                                      : `Completed: ${correctCount}/${quizCards.length} correct`
-                                    : language === 'tr'
-                                      ? 'Hikâye tamamlandı'
-                                      : 'Story completed'}
+                              <div className="flex w-full items-center justify-between gap-2">
+                                <span className="flex min-w-0 items-center gap-2 text-xs font-extrabold">
+                                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                  <span className="truncate">
+                                    {quizCards.length > 0
+                                      ? language === 'tr'
+                                        ? `Tamamlandı: ${correctCount}/${quizCards.length} doğru`
+                                        : `Completed: ${correctCount}/${quizCards.length} correct`
+                                      : language === 'tr'
+                                        ? 'Hikâye tamamlandı'
+                                        : 'Story completed'}
+                                  </span>
                                 </span>
-                              </span>
-                              <button
-                                type="button"
-                                onClick={resetReplay}
-                                className="scrolly-tactile inline-flex items-center gap-1 rounded-pill bg-cik-bg-elevated px-2.5 py-1 text-[11px] font-extrabold text-cik-text"
-                              >
-                                <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                                <span>{language === 'tr' ? 'Tekrar' : 'Replay'}</span>
-                              </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    resetReplay();
+                                  }}
+                                  className="scrolly-tactile inline-flex shrink-0 items-center gap-1 rounded-pill border border-cik-line bg-cik-bg-elevated px-2.5 py-1 text-[11px] font-extrabold text-cik-text"
+                                >
+                                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                                  <span>{language === 'tr' ? 'Tekrar' : 'Replay'}</span>
+                                </button>
+                              </div>
+
+                              {!hideBranding ? (
+                                <div className="flex w-full flex-col gap-1.5">
+                                  <a
+                                    href={completionExploreUrl}
+                                    target="_blank"
+                                    rel="noopener"
+                                    data-testid="story-completion-explore-cta"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      emitStoryEvent('brand_click', idx, {
+                                        placement: 'completion_explore',
+                                        targetUrl: completionExploreUrl,
+                                      });
+                                    }}
+                                    className="scrolly-tactile story-accent-bg flex min-h-9 w-full items-center justify-center gap-1.5 rounded-pill px-4 py-2 text-xs font-extrabold text-cik-on-cta shadow-e1"
+                                  >
+                                    <span>
+                                      {language === 'tr' ? 'Scrolly’yi Keşfet' : 'Explore Scrolly'}
+                                    </span>
+                                    <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                  </a>
+                                  <a
+                                    href={completionStudioUrl}
+                                    target="_blank"
+                                    rel="noopener"
+                                    data-testid="story-completion-studio-cta"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      emitStoryEvent('brand_click', idx, {
+                                        placement: 'completion_studio',
+                                        targetUrl: completionStudioUrl,
+                                      });
+                                    }}
+                                    className="scrolly-tactile flex min-h-9 w-full items-center justify-center gap-1.5 rounded-pill border border-cik-line bg-cik-bg-elevated/90 px-4 py-2 text-xs font-extrabold text-cik-text transition-colors hover:bg-cik-surface"
+                                  >
+                                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
+                                    <span>
+                                      {language === 'tr' ? 'Hikâye oluştur' : 'Create a story'}
+                                    </span>
+                                  </a>
+                                </div>
+                              ) : null}
                             </div>
                           ) : null}
                         </div>
@@ -882,15 +951,22 @@ export default function ScrollyStoryPlayer({
           <span>{language === 'tr' ? 'Önceki' : 'Prev'}</span>
         </button>
 
-        {brandTheme?.hideBranding ? (
+        {hideBranding ? (
           <span className="truncate text-[11px] font-bold tracking-tight text-cik-text-2">
-            {brandTheme.brandName || ''}
+            {brandTheme?.brandName || ''}
           </span>
         ) : (
           <a
-            href="https://scrolly.live"
+            href={footerBadgeUrl}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="noopener"
+            data-testid="story-footer-brand-link"
+            onClick={() =>
+              emitStoryEvent('brand_click', currentIndex, {
+                placement: 'footer_badge',
+                targetUrl: footerBadgeUrl,
+              })
+            }
             className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold tracking-tight text-cik-text-2 transition-colors hover:text-cik-cta"
           >
             <span className="truncate">Powered by Scrolly.live</span>

@@ -13,6 +13,7 @@ import {
   isValidStoryId,
   recordStoryEvent,
   sanitizeStoryEventType,
+  sanitizeStoryHttpUrl,
   updateStory,
 } from '@/lib/stories';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
@@ -153,6 +154,14 @@ export async function POST(
   if (typeof rawMeta.correct === 'boolean') safeMeta.correct = rawMeta.correct;
   if (typeof rawMeta.ctaUrl === 'string') {
     safeMeta.ctaUrl = sanitizeDisplayText(rawMeta.ctaUrl, 240);
+  }
+  if (typeof rawMeta.placement === 'string') {
+    const cleanPlacement = sanitizeDisplayText(rawMeta.placement, 64);
+    if (cleanPlacement) safeMeta.placement = cleanPlacement;
+  }
+  if (typeof rawMeta.targetUrl === 'string') {
+    const cleanTargetUrl = sanitizeStoryHttpUrl(rawMeta.targetUrl);
+    if (cleanTargetUrl) safeMeta.targetUrl = cleanTargetUrl;
   }
   if (typeof rawMeta.email === 'string') {
     const cleanEmail = rawMeta.email.trim().toLowerCase().slice(0, 120);

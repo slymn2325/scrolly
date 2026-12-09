@@ -11,6 +11,7 @@ import {
   type StoryFontStyle,
   type StoryLanguage,
   type StoryMediaChoice,
+  type StoryPlan,
   type StoryQuotaSummary,
   type StoryRecord,
   type StorySurfaceStyle,
@@ -65,7 +66,8 @@ export type StoryEventType =
   | 'guess_answer'
   | 'cta_click'
   | 'newsletter_signup'
-  | 'story_complete';
+  | 'story_complete'
+  | 'brand_click';
 
 export interface StoryMemoryEvent {
   storyId: string;
@@ -254,6 +256,30 @@ export function sanitizeStoryBrandTheme(raw: unknown): StoryBrandTheme {
     ...(brandName ? { brandName } : {}),
     ...(hideBranding ? { hideBranding: true } : {}),
   };
+}
+
+export function resolveStoryPlanForOwner(_ownerUserId?: string | null): StoryPlan {
+  // All current accounts are on the free Starter tier until paid Pro billing launches.
+  void _ownerUserId;
+  return 'starter';
+}
+
+export function canHideStoryBranding(plan: StoryPlan): boolean {
+  return plan !== 'starter';
+}
+
+export function enforceBrandThemeForPlan(
+  brandTheme: unknown,
+  plan: StoryPlan
+): StoryBrandTheme {
+  const sanitized = sanitizeStoryBrandTheme(brandTheme);
+  if (!canHideStoryBranding(plan)) {
+    return {
+      ...sanitized,
+      hideBranding: false,
+    };
+  }
+  return sanitized;
 }
 
 function sanitizeCardMediaAlternatives(raw: unknown): StoryMediaChoice[] | undefined {
@@ -547,6 +573,10 @@ export async function listStoriesByOwner(ownerUserId: string): Promise<StoryReco
     const analyticsMap = await getStoryAnalyticsMap(owned);
     return owned.map((story) => ({
       ...story,
+      brandTheme: enforceBrandThemeForPlan(
+        story.brandTheme,
+        resolveStoryPlanForOwner(story.ownerUserId)
+      ),
       analytics: analyticsMap[story.id],
     }));
   }
@@ -567,6 +597,10 @@ export async function listStoriesByOwner(ownerUserId: string): Promise<StoryReco
   const analyticsMap = await getStoryAnalyticsMap(stories);
   return stories.map((story) => ({
     ...story,
+    brandTheme: enforceBrandThemeForPlan(
+      story.brandTheme,
+      resolveStoryPlanForOwner(story.ownerUserId)
+    ),
     analytics: analyticsMap[story.id],
   }));
 }
@@ -607,7 +641,7 @@ export async function createStory(input: {
   const sourceUrl = sanitizeStoryHttpUrl(input.sourceUrl);
   const theme = sanitizeStoryTheme(input.theme);
   const ctaConfig = sanitizeStoryCtaConfig(input.ctaConfig);
-  const brandTheme = sanitizeStoryBrandTheme(input.brandTheme);
+  const brandTheme = enforceBrandThemeForPlan(input.brandTheme, quota.plan);
   const isPublic = input.isPublic === false ? false : true;
   const allowEmbed = input.allowEmbed === false ? false : true;
   const allowedEmbedDomains = sanitizeAllowedEmbedDomains(input.allowedEmbedDomains);
@@ -719,6 +753,8 @@ export async function updateStory(
   const hasAllowEmbedPatch = typeof patch.allowEmbed === 'boolean';
   const hasAllowedDomainsPatch = patch.allowedEmbedDomains !== undefined;
 
+  const quota = await getStoryQuotaSummary(ownerUserId);
+
   if (!hasDatabaseUrl()) {
     const map = getMemoryStoriesMap();
     const existing = map.get(id);
@@ -731,9 +767,10 @@ export async function updateStory(
       language,
       theme,
       ctaConfig: hasCtaPatch ? sanitizeStoryCtaConfig(patch.ctaConfig) : existing.ctaConfig ?? {},
-      brandTheme: hasBrandPatch
-        ? sanitizeStoryBrandTheme(patch.brandTheme)
-        : existing.brandTheme ?? {},
+      brandTheme: enforceBrandThemeForPlan(
+        hasBrandPatch ? patch.brandTheme : existing.brandTheme ?? {},
+        quota.plan
+      ),
       cards,
       isPublic: hasIsPublicPatch ? Boolean(patch.isPublic) : existing.isPublic !== false,
       allowEmbed: hasAllowEmbedPatch ? Boolean(patch.allowEmbed) : existing.allowEmbed !== false,
@@ -770,9 +807,10 @@ export async function updateStory(
   const nextCtaConfig = hasCtaPatch
     ? sanitizeStoryCtaConfig(patch.ctaConfig)
     : sanitizeStoryCtaConfig(existingRes.rows[0].cta_config);
-  const nextBrandTheme = hasBrandPatch
-    ? sanitizeStoryBrandTheme(patch.brandTheme)
-    : sanitizeStoryBrandTheme(existingRes.rows[0].brand_theme);
+  const nextBrandTheme = enforceBrandThemeForPlan(
+    hasBrandPatch ? patch.brandTheme : existingRes.rows[0].brand_theme,
+    quota.plan
+  );
   const nextIsPublic = hasIsPublicPatch
     ? Boolean(patch.isPublic)
     : existingRes.rows[0].is_public !== false;
@@ -868,7 +906,13 @@ export async function getStoryById(
     if (options?.incrementViews) {
       existing.viewsCount += 1;
     }
-    return { ...existing };
+    return {
+      ...existing,
+      brandTheme: enforceBrandThemeForPlan(
+        existing.brandTheme,
+        resolveStoryPlanForOwner(existing.ownerUserId)
+      ),
+    };
   }
 
   await ensureSchema();
@@ -890,7 +934,15 @@ export async function getStoryById(
 
   const res = await pool.query<StoryDbRow>(queryText, [id]);
   const row = res.rows[0];
-  return row ? rowToStoryRecord(row) : null;
+  if (!row) return null;
+  const record = rowToStoryRecord(row);
+  return {
+    ...record,
+    brandTheme: enforceBrandThemeForPlan(
+      record.brandTheme,
+      resolveStoryPlanForOwner(record.ownerUserId)
+    ),
+  };
 }
 
 export async function getStoryEmbedPolicy(rawId: string): Promise<{
@@ -990,6 +1042,7 @@ const VALID_STORY_EVENT_TYPES = new Set<StoryEventType>([
   'cta_click',
   'newsletter_signup',
   'story_complete',
+  'brand_click',
 ]);
 
 export function sanitizeStoryEventType(raw: unknown): StoryEventType | null {

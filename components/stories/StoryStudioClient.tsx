@@ -19,17 +19,20 @@ import {
   HelpCircle,
   ImagePlus,
   Loader2,
+  Lock,
   LogOut,
   Moon,
   Palette,
   Plus,
   Rocket,
   Search,
+  Send,
   Sparkles,
   Sun,
   Trash2,
   Type,
   Wand2,
+  X,
 } from 'lucide-react';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import { logoutSession } from '@/lib/authClient';
@@ -263,6 +266,14 @@ export default function StoryStudioClient({
 
   const [quota, setQuota] = useState<StoryQuotaSummary>(INITIAL_QUOTA);
   const [myStories, setMyStories] = useState<StoryRecord[]>([]);
+  const [proBrandingCalloutOpen, setProBrandingCalloutOpen] = useState(false);
+  const [proWaitlistBusy, setProWaitlistBusy] = useState(false);
+  const [proWaitlistDone, setProWaitlistDone] = useState(false);
+  const [proWaitlistError, setProWaitlistError] = useState<string | null>(null);
+  const isStarterPlan = quota.plan === 'starter';
+  const effectiveBrandTheme: StoryBrandTheme = isStarterPlan
+    ? { ...brandTheme, hideBranding: false }
+    : brandTheme;
   const [loadingDashboard, setLoadingDashboard] = useState<boolean>(true);
 
   const [gifQuery, setGifQuery] = useState<string>('space planet');
@@ -492,7 +503,7 @@ export default function StoryStudioClient({
           language,
           theme,
           ctaConfig,
-          brandTheme,
+          brandTheme: effectiveBrandTheme,
           cards,
           isPublic,
           allowEmbed,
@@ -569,8 +580,8 @@ export default function StoryStudioClient({
     setBrandTheme({
       brandName: '',
       logoUrl: '',
-      hideBranding: false,
       ...(story.brandTheme || {}),
+      hideBranding: isStarterPlan ? false : Boolean(story.brandTheme?.hideBranding),
     });
     setIsPublic(story.isPublic !== false);
     setAllowEmbed(story.allowEmbed !== false);
@@ -1303,7 +1314,7 @@ export default function StoryStudioClient({
                 language={language}
                 theme={theme}
                 ctaConfig={ctaConfig}
-                brandTheme={brandTheme}
+                brandTheme={effectiveBrandTheme}
                 cards={cards}
                 activeCardIndex={activePreviewIndex}
                 onActiveCardChange={(idx) => {
@@ -2130,35 +2141,171 @@ export default function StoryStudioClient({
                     />
                   </div>
                   <div className="flex items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-surface-2 px-3 py-2">
-                    <span className="text-xs font-bold text-cik-text">
-                      {isTr ? 'Scrolly.live alt bilgisini gizle' : 'Hide Scrolly.live footer'}
-                    </span>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate text-xs font-bold text-cik-text">
+                        {isTr ? 'Scrolly.live alt bilgisini gizle' : 'Hide Scrolly.live footer'}
+                      </span>
+                      {isStarterPlan ? (
+                        <span
+                          data-testid="studio-hide-branding-pro-badge"
+                          className="shrink-0 rounded-pill bg-cik-butter px-2 py-0.5 text-[10px] font-extrabold text-cik-butter-text"
+                        >
+                          Pro
+                        </span>
+                      ) : null}
+                    </div>
                     <button
                       type="button"
                       role="switch"
-                      aria-checked={Boolean(brandTheme.hideBranding)}
+                      aria-checked={isStarterPlan ? false : Boolean(brandTheme.hideBranding)}
+                      aria-expanded={isStarterPlan ? proBrandingCalloutOpen : undefined}
+                      data-locked={isStarterPlan ? 'true' : 'false'}
                       data-testid="studio-hide-branding-toggle"
-                      onClick={() =>
+                      onClick={() => {
+                        if (isStarterPlan) {
+                          setProBrandingCalloutOpen(true);
+                          setProWaitlistError(null);
+                          return;
+                        }
                         setBrandTheme((prev) => ({
                           ...prev,
                           hideBranding: !prev.hideBranding,
-                        }))
-                      }
-                      className={`shrink-0 rounded-pill px-3 py-1 text-[11px] font-extrabold transition ${
-                        brandTheme.hideBranding
-                          ? 'bg-cik-mint text-cik-mint-text'
-                          : 'border border-cik-line bg-cik-surface text-cik-text-2'
+                        }));
+                      }}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-pill px-3 py-1 text-[11px] font-extrabold transition ${
+                        isStarterPlan
+                          ? 'border border-cik-line bg-cik-surface text-cik-text-2 hover:border-cik-cta/50 hover:text-cik-cta'
+                          : brandTheme.hideBranding
+                            ? 'bg-cik-mint text-cik-mint-text'
+                            : 'border border-cik-line bg-cik-surface text-cik-text-2'
                       }`}
                     >
-                      {brandTheme.hideBranding
-                        ? isTr
-                          ? 'Özel Marka'
-                          : 'Hidden'
-                        : isTr
-                          ? 'Görünür'
-                          : 'Visible'}
+                      {isStarterPlan ? (
+                        <>
+                          <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>{isTr ? 'Pro ile Aç' : 'Pro Only'}</span>
+                        </>
+                      ) : brandTheme.hideBranding ? (
+                        isTr ? (
+                          'Özel Marka'
+                        ) : (
+                          'Hidden'
+                        )
+                      ) : isTr ? (
+                        'Görünür'
+                      ) : (
+                        'Visible'
+                      )}
                     </button>
                   </div>
+
+                  {isStarterPlan && proBrandingCalloutOpen ? (
+                    <div
+                      data-testid="studio-pro-branding-callout"
+                      role="region"
+                      aria-label={isTr ? 'Studio Pro Bekleme Listesi' : 'Studio Pro Waitlist'}
+                      className="space-y-2.5 rounded-2xl border border-cik-line bg-cik-bg-elevated p-3 text-cik-text shadow-e1"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-0.5">
+                          <p className="text-xs font-extrabold text-cik-text">
+                            {isTr
+                              ? 'Özel Markalı Oynatıcı · Studio Pro'
+                              : 'White-Label Player · Studio Pro'}
+                          </p>
+                          <p className="text-[11px] font-semibold leading-relaxed text-cik-text-2">
+                            {isTr
+                              ? 'Starter planında “Powered by Scrolly.live” rozeti görünür kalır. Rozeti kaldırmak için Pro bekleme listesine katıl.'
+                              : 'Starter embeds include the “Powered by Scrolly.live” badge. Join the Pro waitlist for white-label embeds.'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={isTr ? 'Kapat' : 'Close'}
+                          onClick={() => setProBrandingCalloutOpen(false)}
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-pill bg-cik-surface-2 text-cik-text-2 hover:text-cik-text"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      {proWaitlistDone ? (
+                        <p
+                          data-testid="studio-pro-waitlist-success"
+                          className="rounded-xl bg-cik-mint px-2.5 py-2 text-[11px] font-extrabold text-cik-mint-text"
+                        >
+                          {isTr
+                            ? 'Bekleme listesine eklendin! Studio Pro açıldığında haber vereceğiz.'
+                            : "You're on the Pro waitlist! We'll notify you as soon as white-label opens."}
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {proWaitlistError ? (
+                            <p
+                              role="alert"
+                              className="rounded-xl bg-cik-rose px-2.5 py-1.5 text-[11px] font-bold text-cik-rose-text"
+                            >
+                              {proWaitlistError}
+                            </p>
+                          ) : null}
+                          <button
+                            type="button"
+                            disabled={proWaitlistBusy}
+                            data-testid="studio-pro-waitlist-submit"
+                            onClick={async () => {
+                              setProWaitlistBusy(true);
+                              setProWaitlistError(null);
+                              try {
+                                const res = await fetch('/api/contact', {
+                                  method: 'POST',
+                                  credentials: 'same-origin',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    name: user.nickname || 'Studio Creator',
+                                    email: user.email,
+                                    subject: isTr
+                                      ? 'Reklam & İş Birliği'
+                                      : 'Advertising & Partnership',
+                                    message: `[Scrolly Studio Pro Waitlist - Hide Branding Lock]\nUser ID: ${user.id}\nLanguage: ${language}`,
+                                    lang: language,
+                                  }),
+                                });
+                                if (!res.ok) {
+                                  setProWaitlistError(
+                                    isTr
+                                      ? 'Kayıt gönderilemedi, lütfen tekrar dene.'
+                                      : 'Could not submit waitlist request.'
+                                  );
+                                  return;
+                                }
+                                setProWaitlistDone(true);
+                              } catch {
+                                setProWaitlistError(
+                                  isTr
+                                    ? 'Ağ hatası oluştu, lütfen tekrar dene.'
+                                    : 'Network error while submitting request.'
+                                );
+                              } finally {
+                                setProWaitlistBusy(false);
+                              }
+                            }}
+                            className="scrolly-tactile inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-pill bg-cik-cta px-3.5 text-xs font-extrabold text-cik-on-cta shadow-e1 disabled:opacity-50"
+                          >
+                            {proWaitlistBusy ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            <span>
+                              {isTr
+                                ? `Pro Bekleme Listesine Katıl (${user.email})`
+                                : `Join Pro Waitlist (${user.email})`}
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
                 </div>
 
                 {/* Publish Visibility & Iframe Embed Access Control */}
