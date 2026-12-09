@@ -131,23 +131,39 @@ function setupStubDb(options?: { gifQuotaUsed?: number; gifQuotaLimit?: number }
   Reflect.set(globalThis, '__scrollyPgPool', {
     async query(sql: string, params?: unknown[]) {
       const text = String(sql || '');
-      if (/UPDATE\s+scheduler_state/i.test(text) && /provider_state/i.test(text)) {
-        providerUpdateQueries.push({ sql: text, params, timestampMs: performance.now() });
-        return { rows: [], rowCount: 1 };
-      }
-      if (/UPDATE\s+scheduler_state/i.test(text) && /gif_requests_in_window/i.test(text)) {
+      if (/UPDATE\s+scheduler_state/i.test(text) && /RETURNING\s+gif_hour_window_start/i.test(text)) {
         gifQuotaQueries.push({ sql: text, params, timestampMs: performance.now() });
         if (gifUsed >= gifLimit) {
           return { rows: [], rowCount: 0 };
         }
         gifUsed += 1;
         return {
-          rows: [{ gif_hour_window_start: new Date().toISOString(), gif_requests_in_window: gifUsed }],
+          rows: [
+            {
+              gif_hour_window_start: new Date().toISOString(),
+              gif_requests_in_window: gifUsed,
+              provider_state: {},
+            },
+          ],
           rowCount: 1,
         };
       }
-      if (/SELECT\s+provider_state/i.test(text)) {
-        return { rows: [{ provider_state: {} }], rowCount: 1 };
+      if (/UPDATE\s+scheduler_state/i.test(text) && /provider_state/i.test(text)) {
+        providerUpdateQueries.push({ sql: text, params, timestampMs: performance.now() });
+        return { rows: [], rowCount: 1 };
+      }
+      if (/SELECT[\s\S]*provider_state/i.test(text)) {
+        return {
+          rows: [
+            {
+              provider_state: {},
+              gif_hour_window_start: new Date().toISOString(),
+              gif_requests_in_window: gifUsed,
+              gif_window_expired: false,
+            },
+          ],
+          rowCount: 1,
+        };
       }
       if (/SELECT\s+gif_hour_window_start/i.test(text)) {
         return {

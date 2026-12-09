@@ -16,7 +16,22 @@ import {
 const MAX_FETCH_BYTES = 512 * 1024;
 const MAX_REDIRECT_HOPS = 3;
 const FETCH_TIMEOUT_MS = 10_000;
-const LLM_TIMEOUT_MS = 22_000;
+const LLM_TOTAL_BUDGET_MS = 22_000;
+const LLM_PER_MODEL_TIMEOUT_MS = 12_000;
+
+function formatSafeErrorReason(err: unknown, secret?: string): string {
+  const raw =
+    err instanceof Error
+      ? err.name && err.message
+        ? `${err.name}: ${err.message}`
+        : err.message || err.name
+      : String(err);
+  let sanitized = raw.replace(/([?&](?:api_key|key|token)=)[^&\s]+/gi, '$1[REDACTED]');
+  if (secret && secret.length >= 4) {
+    sanitized = sanitized.split(secret).join('[REDACTED]');
+  }
+  return sanitized.slice(0, 240);
+}
 
 const HTML_NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
@@ -211,19 +226,31 @@ function extractJsonObjectFromText(raw: string): Record<string, unknown> | null 
   }
 }
 
-async function callConfiguredLlm(params: {
-  sourceText: string;
-  pageTitle: string;
-  sourceLabel: string;
-  language: StoryLanguage;
-  cardCount: number;
-}): Promise<{ title: string; cards: StoryCardItem[]; visualQueries?: string[] } | null> {
+export interface CallConfiguredLlmOptions {
+  totalBudgetMs?: number;
+  perModelTimeoutMs?: number;
+}
+
+export async function callConfiguredLlm(
+  params: {
+    sourceText: string;
+    pageTitle: string;
+    sourceLabel: string;
+    language: StoryLanguage;
+    cardCount: number;
+  },
+  options?: CallConfiguredLlmOptions
+): Promise<{ title: string; cards: StoryCardItem[]; visualQueries?: string[] } | null> {
   const token =
     process.env.GEMINI_API_KEY?.trim() ||
     process.env.AI_API_KEY?.trim() ||
     process.env.OPENAI_API_KEY?.trim() ||
     '';
   if (!token) return null;
+
+  const totalBudgetMs = Math.max(1, options?.totalBudgetMs ?? LLM_TOTAL_BUDGET_MS);
+  const perModelTimeoutMs = Math.max(1, options?.perModelTimeoutMs ?? LLM_PER_MODEL_TIMEOUT_MS);
+  const deadline = Date.now() + totalBudgetMs;
 
   const langLabel = params.language === 'tr' ? 'Turkish' : 'English';
   const systemPrompt = [
@@ -261,6 +288,13 @@ async function callConfiguredLlm(params: {
 
   if (customEndpoint) {
     try {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        console.warn(
+          `[lib/storyGenerator] Custom LLM timeout budget exhausted before request (model=${preferredModel})`
+        );
+        return null;
+      }
       const response = await fetch(customEndpoint, {
         method: 'POST',
         headers: {
@@ -268,7 +302,7 @@ async function callConfiguredLlm(params: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
         },
-        signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+        signal: AbortSignal.timeout(remainingMs),
         body: JSON.stringify({
           model: preferredModel,
           response_format: { type: 'json_object' },
@@ -280,13 +314,23 @@ async function callConfiguredLlm(params: {
           ],
         }),
       });
-      if (!response.ok) return null;
+      if (!response.ok) {
+        console.warn(
+          `[lib/storyGenerator] Custom LLM request failed (model=${preferredModel}, status=${response.status})`
+        );
+        return null;
+      }
       const data = (await response.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
       };
       const rawContent = data?.choices?.[0]?.message?.content || '';
       const parsed = extractJsonObjectFromText(rawContent);
-      if (!parsed) return null;
+      if (!parsed) {
+        console.warn(
+          `[lib/storyGenerator] Custom LLM returned non-JSON payload (model=${preferredModel})`
+        );
+        return null;
+      }
       const rawCards = Array.isArray(parsed.cards) ? parsed.cards : [];
       const visualQueries = rawCards.map((c) =>
         c && typeof c === 'object' && 'visualQuery' in c
@@ -294,13 +338,21 @@ async function callConfiguredLlm(params: {
           : ''
       );
       const cards = sanitizeStoryCards(parsed.cards, params.language);
-      if (cards.length < 2) return null;
+      if (cards.length < 2) {
+        console.warn(
+          `[lib/storyGenerator] Custom LLM returned insufficient cards (model=${preferredModel}, count=${cards.length})`
+        );
+        return null;
+      }
       return {
         title: sanitizeDisplayText(parsed.title, 120) || params.pageTitle || params.sourceLabel,
         cards,
         visualQueries,
       };
-    } catch {
+    } catch (err) {
+      console.warn(
+        `[lib/storyGenerator] Custom LLM request error (model=${preferredModel}, reason=${formatSafeErrorReason(err, token)})`
+      );
       return null;
     }
   }
@@ -308,15 +360,27 @@ async function callConfiguredLlm(params: {
   const candidateModels = getGeminiModelCandidates();
 
   for (const modelName of candidateModels) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      console.warn(
+        `[lib/storyGenerator] Gemini timeout budget exhausted before trying model=${modelName}`
+      );
+      break;
+    }
+
+    const attemptTimeoutMs =
+      candidateModels.length > 1 ? Math.min(perModelTimeoutMs, remainingMs) : remainingMs;
+
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(token)}`;
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
+          'x-goog-api-key': token,
         },
-        signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+        signal: AbortSignal.timeout(attemptTimeoutMs),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
@@ -327,7 +391,15 @@ async function callConfiguredLlm(params: {
           },
         }),
       });
-      if (!response.ok) continue;
+      if (!response.ok) {
+        console.warn(
+          `[lib/storyGenerator] Gemini request failed (model=${modelName}, status=${response.status})`
+        );
+        if (response.status === 401 || response.status === 403) {
+          break;
+        }
+        continue;
+      }
       const data = (await response.json()) as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
       };
@@ -336,7 +408,12 @@ async function callConfiguredLlm(params: {
         .map((p) => p.text)
         .join('\n');
       const parsed = extractJsonObjectFromText(rawText);
-      if (!parsed) continue;
+      if (!parsed) {
+        console.warn(
+          `[lib/storyGenerator] Gemini returned non-JSON payload (model=${modelName})`
+        );
+        continue;
+      }
       const rawCards = Array.isArray(parsed.cards) ? parsed.cards : [];
       const visualQueries = rawCards.map((c) =>
         c && typeof c === 'object' && 'visualQuery' in c
@@ -344,14 +421,21 @@ async function callConfiguredLlm(params: {
           : ''
       );
       const cards = sanitizeStoryCards(parsed.cards, params.language);
-      if (cards.length < 2) continue;
+      if (cards.length < 2) {
+        console.warn(
+          `[lib/storyGenerator] Gemini returned insufficient cards (model=${modelName}, count=${cards.length})`
+        );
+        continue;
+      }
       return {
         title: sanitizeDisplayText(parsed.title, 120) || params.pageTitle || params.sourceLabel,
         cards,
         visualQueries,
       };
-    } catch {
-      // Try next fallback model or deterministic synthesizer
+    } catch (err) {
+      console.warn(
+        `[lib/storyGenerator] Gemini request error (model=${modelName}, reason=${formatSafeErrorReason(err, token)})`
+      );
     }
   }
 
@@ -495,7 +579,7 @@ function synthesizeDeterministicDraft(params: {
   return { title: derivedTitle, cards };
 }
 
-const MEDIA_ENRICH_CONCURRENCY = 3;
+const MEDIA_ENRICH_DEFAULT_CONCURRENCY = 7;
 const MEDIA_PER_CARD_TIMEOUT_MS = 4_500;
 const MEDIA_STAGE_BUDGET_MS = 10_000;
 
@@ -521,78 +605,49 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   });
 }
 
+async function runBoundedPool<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  const workerCount = Math.min(Math.max(1, concurrency), items.length);
+  let nextCursor = 0;
+
+  const runWorker = async () => {
+    while (nextCursor < items.length) {
+      const current = nextCursor;
+      nextCursor += 1;
+      results[current] = await worker(items[current], current);
+    }
+  };
+
+  if (workerCount > 0) {
+    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  }
+  return results;
+}
+
+export interface AttachAutoMediaDeps {
+  resolveServerGifForQuery?: typeof resolveServerGifForQuery;
+  searchStudioGifs?: typeof searchStudioGifs;
+  concurrency?: number;
+  perCardTimeoutMs?: number;
+  totalBudgetMs?: number;
+}
+
 export async function attachAutoMediaToCards(
   cards: StoryCardItem[],
   visualQueries: string[],
   language: StoryLanguage,
-  options?: {
-    concurrency?: number;
-    perCardTimeoutMs?: number;
-    totalBudgetMs?: number;
-  }
+  deps?: AttachAutoMediaDeps
 ): Promise<StoryCardItem[]> {
-  const concurrency = Math.max(1, options?.concurrency ?? MEDIA_ENRICH_CONCURRENCY);
-  const perCardTimeoutMs = Math.max(0, options?.perCardTimeoutMs ?? MEDIA_PER_CARD_TIMEOUT_MS);
-  const totalBudgetMs = Math.max(0, options?.totalBudgetMs ?? MEDIA_STAGE_BUDGET_MS);
+  const resolveDirectGif = deps?.resolveServerGifForQuery ?? resolveServerGifForQuery;
+  const searchFallbackGifs = deps?.searchStudioGifs ?? searchStudioGifs;
+  const concurrency = Math.max(1, deps?.concurrency ?? MEDIA_ENRICH_DEFAULT_CONCURRENCY);
+  const perCardTimeoutMs = Math.max(0, deps?.perCardTimeoutMs ?? MEDIA_PER_CARD_TIMEOUT_MS);
+  const totalBudgetMs = Math.max(0, deps?.totalBudgetMs ?? MEDIA_STAGE_BUDGET_MS);
   const stageDeadline = Date.now() + totalBudgetMs;
-
-  type CardMediaLookupResult = {
-    direct?: { gifUrl?: string | null; provider?: string } | null;
-    studioFallback?: {
-      gifs: Array<{ url?: string; previewUrl?: string }>;
-      provider?: string;
-    } | null;
-  };
-
-  const fetchedByIdx: Array<CardMediaLookupResult | undefined> = new Array(cards.length);
-  const pendingIndices: number[] = [];
-
-  for (let idx = 0; idx < cards.length; idx += 1) {
-    if (!cards[idx].mediaUrl) {
-      pendingIndices.push(idx);
-    }
-  }
-
-  let nextCursor = 0;
-  const runWorker = async () => {
-    while (nextCursor < pendingIndices.length) {
-      const idx = pendingIndices[nextCursor];
-      nextCursor += 1;
-
-      const remainingStageMs = stageDeadline - Date.now();
-      if (remainingStageMs <= 0) {
-        continue;
-      }
-
-      const card = cards[idx];
-      const cardBudgetMs = Math.min(perCardTimeoutMs, remainingStageMs);
-      const rawQuery =
-        visualQueries[idx] ||
-        buildSpecificGifQuery({
-          id: card.id,
-          title: card.headline,
-          factText: card.body,
-          titleEn: language === 'en' ? card.headline : undefined,
-          summaryEn: language === 'en' ? card.body : undefined,
-        }) ||
-        'science discovery cosmos';
-
-      const [directResult, studioResult] = await Promise.allSettled([
-        withTimeout(resolveServerGifForQuery(rawQuery), cardBudgetMs),
-        withTimeout(searchStudioGifs(rawQuery, 6), cardBudgetMs),
-      ]);
-
-      fetchedByIdx[idx] = {
-        direct: directResult.status === 'fulfilled' ? directResult.value : null,
-        studioFallback: studioResult.status === 'fulfilled' ? studioResult.value : null,
-      };
-    }
-  };
-
-  const workerCount = Math.min(concurrency, pendingIndices.length);
-  if (workerCount > 0) {
-    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
-  }
 
   const usedUrls = new Set<string>();
   for (const card of cards) {
@@ -601,66 +656,127 @@ export async function attachAutoMediaToCards(
     }
   }
 
-  const enriched: StoryCardItem[] = [];
-  for (let idx = 0; idx < cards.length; idx += 1) {
-    const card = cards[idx];
+  const cardPlans = cards.map((card, idx) => {
     const gradientId =
       card.gradientId ||
       STORY_GRADIENT_PRESETS[idx % STORY_GRADIENT_PRESETS.length].id;
+    const rawQuery = card.mediaUrl
+      ? ''
+      : visualQueries[idx] ||
+        buildSpecificGifQuery({
+          id: card.id,
+          title: card.headline,
+          factText: card.body,
+          titleEn: language === 'en' ? card.headline : undefined,
+          summaryEn: language === 'en' ? card.body : undefined,
+        }) ||
+        'science discovery cosmos';
+    return { card, idx, gradientId, rawQuery };
+  });
+
+  // Phase 1: Resolve primary server GIF queries concurrently within bounded concurrency and timeout budgets.
+  const directResults = await runBoundedPool(cardPlans, concurrency, async (plan) => {
+    if (plan.card.mediaUrl) return null;
+    const remainingStageMs = stageDeadline - Date.now();
+    const cardBudgetMs = Math.min(perCardTimeoutMs, remainingStageMs);
+    if (cardBudgetMs <= 0) return null;
+    try {
+      return await withTimeout(resolveDirectGif(plan.rawQuery), cardBudgetMs);
+    } catch {
+      // Ignore single-card GIF error/timeout and try studio visual fallback if budget remains
+      return null;
+    }
+  });
+
+  // Deterministic post-pass: claim unique direct matches and queue misses/collisions for studio fallback.
+  const enriched: StoryCardItem[] = new Array(cards.length);
+  const fallbackIndices: number[] = [];
+
+  for (let idx = 0; idx < cardPlans.length; idx += 1) {
+    const { card, gradientId } = cardPlans[idx];
 
     if (card.mediaUrl) {
-      enriched.push({
+      enriched[idx] = {
         ...card,
         gradientId,
         quizEnabled: card.quizEnabled !== false,
-      });
+      };
       continue;
     }
 
-    let mediaUrl = '';
-    const mediaAlternatives: Array<{ url: string; posterUrl?: string; provider?: string; type?: string }> = [];
-    const lookup = fetchedByIdx[idx];
-
-    const direct = lookup?.direct;
+    const direct = directResults[idx];
     if (direct?.gifUrl && !usedUrls.has(direct.gifUrl)) {
-      mediaUrl = direct.gifUrl;
-      mediaAlternatives.push({
-        url: direct.gifUrl,
-        provider: direct.provider || 'giphy',
-        type: /\.mp4(?:\?|$)/i.test(direct.gifUrl) ? 'video' : 'gif',
-      });
+      usedUrls.add(direct.gifUrl);
+      enriched[idx] = {
+        ...card,
+        mediaUrl: direct.gifUrl,
+        gradientId,
+        quizEnabled: card.quizEnabled !== false,
+        mediaAlternatives: [
+          {
+            url: direct.gifUrl,
+            provider: direct.provider || 'giphy',
+            type: /\.mp4(?:\?|$)/i.test(direct.gifUrl) ? 'video' : 'gif',
+          },
+        ],
+      };
+      continue;
     }
 
-    const studioFallback = lookup?.studioFallback;
-    if (studioFallback && Array.isArray(studioFallback.gifs)) {
-      for (const candidate of studioFallback.gifs) {
-        if (!candidate?.url) continue;
-        if (!mediaUrl && !usedUrls.has(candidate.url)) {
-          mediaUrl = candidate.url;
-        }
-        if (!mediaAlternatives.some((m) => m.url === candidate.url)) {
-          mediaAlternatives.push({
-            url: candidate.url,
-            ...(candidate.previewUrl ? { posterUrl: candidate.previewUrl } : {}),
-            provider: studioFallback.provider || 'giphy',
-            type: /\.mp4(?:\?|$)/i.test(candidate.url) ? 'video' : 'gif',
-          });
-        }
-        if (mediaAlternatives.length >= 4) break;
+    fallbackIndices.push(idx);
+  }
+
+  // Phase 2: Concurrently resolve studio fallbacks only for cards that missed or collided in Phase 1.
+  if (fallbackIndices.length > 0) {
+    const fallbackResults = await runBoundedPool(fallbackIndices, concurrency, async (idx) => {
+      const remainingStageMs = stageDeadline - Date.now();
+      const cardBudgetMs = Math.min(perCardTimeoutMs, remainingStageMs);
+      if (cardBudgetMs <= 0) return null;
+      try {
+        return await withTimeout(searchFallbackGifs(cardPlans[idx].rawQuery, 6), cardBudgetMs);
+      } catch {
+        // Card falls back cleanly to curated gradient background
+        return null;
       }
-    }
-
-    if (mediaUrl) {
-      usedUrls.add(mediaUrl);
-    }
-
-    enriched.push({
-      ...card,
-      mediaUrl,
-      gradientId,
-      quizEnabled: card.quizEnabled !== false,
-      ...(mediaAlternatives.length > 0 ? { mediaAlternatives } : {}),
     });
+
+    for (let pos = 0; pos < fallbackIndices.length; pos += 1) {
+      const idx = fallbackIndices[pos];
+      const { card, gradientId } = cardPlans[idx];
+      const studioFallback = fallbackResults[pos];
+      let mediaUrl = '';
+      const mediaAlternatives: Array<{ url: string; posterUrl?: string; provider?: string; type?: string }> = [];
+
+      if (studioFallback && Array.isArray(studioFallback.gifs)) {
+        for (const candidate of studioFallback.gifs) {
+          if (!candidate?.url) continue;
+          if (!mediaUrl && !usedUrls.has(candidate.url)) {
+            mediaUrl = candidate.url;
+          }
+          if (!mediaAlternatives.some((m) => m.url === candidate.url)) {
+            mediaAlternatives.push({
+              url: candidate.url,
+              ...(candidate.previewUrl ? { posterUrl: candidate.previewUrl } : {}),
+              provider: studioFallback.provider || 'giphy',
+              type: /\.mp4(?:\?|$)/i.test(candidate.url) ? 'video' : 'gif',
+            });
+          }
+          if (mediaAlternatives.length >= 4) break;
+        }
+      }
+
+      if (mediaUrl) {
+        usedUrls.add(mediaUrl);
+      }
+
+      enriched[idx] = {
+        ...card,
+        mediaUrl,
+        gradientId,
+        quizEnabled: card.quizEnabled !== false,
+        ...(mediaAlternatives.length > 0 ? { mediaAlternatives } : {}),
+      };
+    }
   }
 
   return enriched;
