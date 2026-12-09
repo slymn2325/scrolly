@@ -28,7 +28,41 @@ test('seed catalog covers all 17 categories with >= 10 cards each, interactive q
 
   assert.equal(files.length, 17, `Expected 17 category JSON shards, found ${files.length}`);
 
-  const allCards: Array<Record<string, any>> = [];
+  interface SeedCatalogLocale {
+    slug?: string;
+    title?: string;
+    sourceUrl?: string;
+    guessChallenge?: { correctValue?: string | number | null };
+  }
+
+  interface SeedCatalogCard {
+    id: string;
+    slug?: string;
+    category: string;
+    cardType?: string;
+    sourceUrl?: string;
+    seriesSlug?: string;
+    relatedSlugs?: string[];
+    mythFact?: {
+      claim_tr?: string;
+      claim_en?: string;
+      explanation_tr?: string;
+      explanation_en?: string;
+      verdict: string;
+    };
+    timelineEvents?: Array<{
+      year?: string | number;
+      title_tr?: string;
+      title_en?: string;
+      detail_tr?: string;
+      detail_en?: string;
+    }>;
+    en?: SeedCatalogLocale;
+    tr?: SeedCatalogLocale;
+    [key: string]: unknown;
+  }
+
+  const allCards: SeedCatalogCard[] = [];
   const allSlugs = new Set<string>();
   const allIds = new Set<string>();
   const seriesCounts = new Map<string, number>();
