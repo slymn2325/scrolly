@@ -30,7 +30,6 @@ export default function CardMediaStage({
   isActive,
   title,
   failed = false,
-  empty = false,
   priority = false,
   testId = 'card-topic-gif',
   onFailed,
@@ -58,7 +57,6 @@ export default function CardMediaStage({
   const showPoster = Boolean(poster) && !posterFailed;
   const preloadPoster = priority && !poster?.includes('magnifying-glass');
   const showVideo = Boolean(videoUrl) && allowMotion && isActive && !shouldSkipMotion();
-  const showFallback = !showPoster && !showVideo && (failed || empty || posterFailed);
 
   useEffect(() => {
     setPosterFailed(false);
@@ -148,7 +146,7 @@ export default function CardMediaStage({
   return (
     <div
       ref={rootRef}
-      className="pointer-events-none absolute inset-0 bg-gradient-to-br from-cik-pink/55 via-cik-surface-2 to-cik-bg"
+      className="pointer-events-none absolute inset-0"
     >
       {showPoster && poster ? (
         <Image
@@ -184,14 +182,6 @@ export default function CardMediaStage({
           }}
           className="pointer-events-none absolute inset-0 z-[3] h-full w-full rounded-none object-cover lg:rounded-t-[28px]"
         />
-      ) : null}
-      {showFallback ? (
-        <div
-          data-testid="card-media-fallback"
-          className="absolute inset-0 z-[2] flex items-end bg-gradient-to-br from-cik-pink/90 via-cik-surface-2/85 to-cik-bg/95 p-5"
-        >
-          <p className="font-display text-2xl font-semibold leading-tight text-cik-text line-clamp-3">{title}</p>
-        </div>
       ) : null}
     </div>
   );
