@@ -48,7 +48,23 @@
     },
     "sourceName": "Cleveland Clinic Anatomy",
     "sourceUrl": "https://my.clevelandclinic.org/health/body/21048-skeletal-system",
-    "visualQuery": "human skeleton bones"
+    "visualQuery": "human skeleton bones",
+    "cardType": "myth_fact",
+    "mythFact": {
+      "claim": "Human newborns have more separate bones in their bodies than adults do.",
+      "claim_en": "Human newborns have more separate bones in their bodies than adults do.",
+      "claim_tr": "Yeni doğan bebeklerin vücudunda yetişkinlerden daha fazla ayrı kemik bulunur.",
+      "verdict": "fact",
+      "explanation": "Babies are born with roughly 300 bones and cartilage elements that gradually fuse into the 206 bones of an adult skeleton.",
+      "explanation_en": "Babies are born with roughly 300 bones and cartilage elements that gradually fuse into the 206 bones of an adult skeleton.",
+      "explanation_tr": "Bebekler yaklaşık 300 kemik ve kıkırdak yapıyla doğar; bunlar büyüme sürecinde kaynaşarak yetişkinlikte 206 kemiğe düşer."
+    },
+    "seriesSlug": "human_body-series-1",
+    "relatedSlugs": [
+      "human-brain-cannot-feel-pain",
+      "humans-cannot-smell-while-fast-asleep",
+      "twelve-clay-tablets-of-the-epic-of-gilgamesh"
+    ]
   },
   {
     "id": "human-02",
@@ -99,7 +115,23 @@
     },
     "sourceName": "Johns Hopkins Medicine",
     "sourceUrl": "https://www.hopkinsmedicine.org/health/conditions-and-diseases/anatomy-of-the-brain",
-    "visualQuery": "human brain neurons"
+    "visualQuery": "human brain neurons",
+    "cardType": "myth_fact",
+    "mythFact": {
+      "claim": "Headaches hurt because brain tissue itself is densely packed with pain receptors.",
+      "claim_en": "Headaches hurt because brain tissue itself is densely packed with pain receptors.",
+      "claim_tr": "Baş ağrıları, beyin dokusunun kendisi ağrı reseptörleriyle dolu olduğu için hissedilir.",
+      "verdict": "myth",
+      "explanation": "Brain tissue itself has no pain receptors; headache pain comes from surrounding membranes (meninges), blood vessels, and nerves in the scalp and face.",
+      "explanation_en": "Brain tissue itself has no pain receptors; headache pain comes from surrounding membranes (meninges), blood vessels, and nerves in the scalp and face.",
+      "explanation_tr": "Beyin dokusunun kendisinde ağrı reseptörü yoktur; baş ağrısı beyni saran zarlar (meninksler), damarlar ve baş-yüz sinirlerinden kaynaklanır."
+    },
+    "seriesSlug": "human_body-series-1",
+    "relatedSlugs": [
+      "blood-vessels-circle-earth-twice",
+      "babies-are-born-with-around-300-bones",
+      "why-ten-labours-of-heracles-became-twelve"
+    ]
   },
   {
     "id": "human-03",
@@ -150,7 +182,14 @@
     },
     "sourceName": "British Heart Foundation",
     "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4355271/",
-    "visualQuery": "red blood cells"
+    "visualQuery": "red blood cells",
+    "cardType": "fact",
+    "seriesSlug": "human_body-series-1",
+    "relatedSlugs": [
+      "stomach-acid-strong-enough-to-dissolve-metal",
+      "human-brain-cannot-feel-pain",
+      "the-cosmic-ash-tree-linking-nine-norse-worlds"
+    ]
   },
   {
     "id": "human-04",
@@ -201,7 +240,14 @@
     },
     "sourceName": "NIH / NIDDK Digestive Health",
     "sourceUrl": "https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works",
-    "visualQuery": "acid chemistry beaker"
+    "visualQuery": "acid chemistry beaker",
+    "cardType": "fact",
+    "seriesSlug": "human_body-series-1",
+    "relatedSlugs": [
+      "cornea-gets-oxygen-directly-from-the-air",
+      "blood-vessels-circle-earth-twice",
+      "ancient-egyptian-trial-that-weighed-a-heart-against-a-feather"
+    ]
   },
   {
     "id": "human-05",
@@ -252,7 +298,14 @@
     },
     "sourceName": "American Academy of Ophthalmology",
     "sourceUrl": "https://www.aao.org/eye-health/anatomy/parts-of-eye",
-    "visualQuery": "human eye iris"
+    "visualQuery": "human eye iris",
+    "cardType": "fact",
+    "seriesSlug": "human_body-series-1",
+    "relatedSlugs": [
+      "humans-and-bananas-share-60-percent-core-genes",
+      "stomach-acid-strong-enough-to-dissolve-metal",
+      "how-bronze-mirror-lured-sun-out-of-a-cave-in-japanese-myth"
+    ]
   },
   {
     "id": "human-06",
@@ -303,7 +356,14 @@
     },
     "sourceName": "National Human Genome Research Institute",
     "sourceUrl": "https://www.genome.gov/about-genomics/fact-sheets/Comparative-Genomics-Fact-Sheet",
-    "visualQuery": "dna double helix"
+    "visualQuery": "dna double helix",
+    "cardType": "fact",
+    "seriesSlug": "human_body-series-2",
+    "relatedSlugs": [
+      "your-tongue-print-is-as-unique-as-your-fingerprint",
+      "cornea-gets-oxygen-directly-from-the-air",
+      "trickster-spider-who-won-all-worlds-stories-with-wit"
+    ]
   },
   {
     "id": "human-07",
@@ -354,7 +414,14 @@
     },
     "sourceName": "National Library of Medicine (PubMed)",
     "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/28123263/",
-    "visualQuery": "macro fingerprint scan"
+    "visualQuery": "macro fingerprint scan",
+    "cardType": "fact",
+    "seriesSlug": "human_body-series-2",
+    "relatedSlugs": [
+      "your-heart-beats-about-2-5-billion-times-in-a-lifetime",
+      "humans-and-bananas-share-60-percent-core-genes",
+      "was-pandoras-famous-container-actually-a-box"
+    ]
   },
   {
     "id": "human-08",
@@ -405,7 +472,60 @@
     },
     "sourceName": "American Heart Association",
     "sourceUrl": "https://www.nhlbi.nih.gov/health/heart",
-    "visualQuery": "beating human heart"
+    "visualQuery": "beating human heart",
+    "cardType": "timeline",
+    "timelineEvents": [
+      {
+        "id": "h1",
+        "year": "1628",
+        "sortYear": 1628,
+        "title": "William Harvey describes closed blood circulation",
+        "title_en": "William Harvey describes closed blood circulation",
+        "title_tr": "William Harvey kapalı kan dolaşımını açıkladı",
+        "detail": "Harvey proved the heart acts as a muscular pump driving blood in a continuous loop.",
+        "detail_en": "Harvey proved the heart acts as a muscular pump driving blood in a continuous loop.",
+        "detail_tr": "Harvey, kalbin kanı kapalı bir döngüde sürekli pompalayan kaslı bir organ olduğunu kanıtladı."
+      },
+      {
+        "id": "h2",
+        "year": "1816",
+        "sortYear": 1816,
+        "title": "René Laennec invents the stethoscope",
+        "title_en": "René Laennec invents the stethoscope",
+        "title_tr": "René Laennec stetoskopu icat etti",
+        "detail": "A rolled paper tube in Paris evolved into the iconic tool for listening to heart valves.",
+        "detail_en": "A rolled paper tube in Paris evolved into the iconic tool for listening to heart valves.",
+        "detail_tr": "Paris’te rulo yapılan bir kâğıt tüp, kalp seslerini dinleyen ikonik tıbbi araca dönüştü."
+      },
+      {
+        "id": "h3",
+        "year": "1903",
+        "sortYear": 1903,
+        "title": "Willem Einthoven builds the first practical ECG",
+        "title_en": "Willem Einthoven builds the first practical ECG",
+        "title_tr": "Willem Einthoven ilk pratik EKG cihazını geliştirdi",
+        "detail": "Recording the heart’s electrical P-Q-R-S-T waves earned the 1924 Nobel Prize in Medicine.",
+        "detail_en": "Recording the heart’s electrical P-Q-R-S-T waves earned the 1924 Nobel Prize in Medicine.",
+        "detail_tr": "Kalbin elektriksel P-Q-R-S-T dalgalarını kaydetmek 1924 Nobel Tıp Ödülü’nü getirdi."
+      },
+      {
+        "id": "h4",
+        "year": "1958",
+        "sortYear": 1958,
+        "title": "First fully implantable cardiac pacemaker is placed",
+        "title_en": "First fully implantable cardiac pacemaker is placed",
+        "title_tr": "İlk tam yerleştirilebilir kalp pili takıldı",
+        "detail": "Swedish patient Arne Larsson lived 43 more years thanks to electrical pacing technology.",
+        "detail_en": "Swedish patient Arne Larsson lived 43 more years thanks to electrical pacing technology.",
+        "detail_tr": "İsveçli hasta Arne Larsson, kalp pili teknolojisi sayesinde 43 yıl daha yaşadı."
+      }
+    ],
+    "seriesSlug": "human_body-series-2",
+    "relatedSlugs": [
+      "smallest-bone-in-the-body-is-in-your-ear",
+      "your-tongue-print-is-as-unique-as-your-fingerprint",
+      "did-viking-warriors-actually-wear-horned-helmets-in-battle"
+    ]
   },
   {
     "id": "human-09",
@@ -456,7 +576,14 @@
     },
     "sourceName": "NIH / NIDCD Hearing Research",
     "sourceUrl": "https://www.nidcd.nih.gov/health/how-do-we-hear",
-    "visualQuery": "sound wave ear"
+    "visualQuery": "sound wave ear",
+    "cardType": "fact",
+    "seriesSlug": "human_body-series-2",
+    "relatedSlugs": [
+      "humans-cannot-smell-while-fast-asleep",
+      "your-heart-beats-about-2-5-billion-times-in-a-lifetime",
+      "order-three-landmark-written-sources-of-world-mythology"
+    ]
   },
   {
     "id": "human-10",
@@ -507,6 +634,13 @@
     },
     "sourceName": "Brown University Sleep Research",
     "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/15164891/",
-    "visualQuery": "sleeping night bedroom"
+    "visualQuery": "sleeping night bedroom",
+    "cardType": "fact",
+    "seriesSlug": "human_body-series-2",
+    "relatedSlugs": [
+      "babies-are-born-with-around-300-bones",
+      "smallest-bone-in-the-body-is-in-your-ear",
+      "order-three-archaeological-breakthroughs-behind-ancient-myths"
+    ]
   }
 ]

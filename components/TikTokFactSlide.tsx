@@ -217,7 +217,7 @@ export default function TikTokFactSlide({
   isFirstCard = false,
   isActive = true,
   isGuessLocked = false,
-  cookieBannerVisible = false,
+  cookieBannerVisible: _cookieBannerVisible = false,
   showFirstVisitCue = false,
   onFirstVisitCueShown,
   onDismissFirstVisitCue,
@@ -914,11 +914,7 @@ export default function TikTokFactSlide({
                       ? 'pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-2.5'
                       : 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-3.5'
                   }`
-                : `cursor-pointer overflow-hidden ${
-                    cookieBannerVisible
-                      ? 'pb-[calc(5rem+env(safe-area-inset-bottom)+68px)] md:pb-4'
-                      : 'pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-4'
-                  }`
+                : 'cursor-pointer overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-4'
             }`}
           >
             <div
@@ -1166,11 +1162,7 @@ export default function TikTokFactSlide({
             data-testid="reels-action-column"
             onClick={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
-            className={`absolute right-2 z-rail flex flex-col items-center gap-2 lg:hidden ${
-              cookieBannerVisible
-                ? 'bottom-[calc(6rem+env(safe-area-inset-bottom)+68px)] md:bottom-5'
-                : 'bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-5'
-            }`}
+            className="absolute right-2 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-rail flex flex-col items-center gap-2 md:bottom-5 lg:hidden"
           >
             <div className="flex flex-col items-center gap-0.5">
               <IconButton

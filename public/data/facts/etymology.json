@@ -68,7 +68,13 @@
         "unit": "",
         "correctValue": 1799
       }
-    }
+    },
+    "seriesSlug": "etymology-series-1",
+    "relatedSlugs": [
+      "why-brains-across-cultures-call-spiky-shapes-kiki",
+      "how-dictionaries-grew-to-70-year-crowdsourced-archive",
+      "why-water-droplets-dance-on-an-extra-hot-pan"
+    ]
   },
   {
     "id": "etymology-02",
@@ -139,7 +145,13 @@
         "unit": "",
         "correctValue": 1929
       }
-    }
+    },
+    "seriesSlug": "etymology-series-1",
+    "relatedSlugs": [
+      "false-friends-identical-words-with-opposite-traps",
+      "the-three-script-decree-that-unlocked-hieroglyphs",
+      "when-hot-water-freezes-faster-than-cold-water"
+    ]
   },
   {
     "id": "etymology-03",
@@ -210,6 +222,661 @@
         "unit": "",
         "correctValue": 1928
       }
-    }
+    },
+    "seriesSlug": "etymology-series-1",
+    "relatedSlugs": [
+      "sound-law-discovered-by-fairy-tale-brother",
+      "why-brains-across-cultures-call-spiky-shapes-kiki",
+      "how-glass-fibers-trap-light-without-mirrors"
+    ]
+  },
+  {
+    "id": "etymology-04",
+    "category": "etymology",
+    "accentColor": "#8b5cf6",
+    "iconName": "BookOpen",
+    "emoji": "🧭",
+    "readingTimeSec": 25,
+    "visualQuery": "ancient library manuscript ink quill words",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Britannica / Grimm’s Law",
+    "sourceUrl": "https://www.britannica.com/topic/Grimms-law",
+    "tr": {
+      "title": "Masal Toplayan Kardeşin Keşfettiği Ses Yasası",
+      "slug": "masal-toplayan-kardesin-kesfettigi-ses-yasasi",
+      "factText": "Jacob Grimm, Hint-Avrupa dillerindeki ünsüzlerin rastgele değil, düzenli ve öngörülebilir kurallarla değiştiğini ortaya koydu.",
+      "deepDiveDetail": "Grimm Yasası, Latince \"pater\" ile İngilizce \"father\" veya Latince \"pes\" ile İngilizce \"foot\" arasındaki düzenli ünsüz kaymalarını açıklayarak modern tarihsel dilbilimin temelini attı.",
+      "sourceHint": "Britannica — Grimm’s Law",
+      "sourceName": "Britannica / Grimm’s Law",
+      "sourceUrl": "https://www.britannica.com/topic/Grimms-law",
+      "tag": "Tarihsel Dilbilim",
+      "quiz": {
+        "question": "Grimm Yasası dilbilimde hangi olguyu sistemli biçimde açıkladı?",
+        "options": [
+          "Cermen dillerindeki düzenli ünsüz kaymalarını",
+          "Tüm dillerin tek bir alfabeyle yazılmasını",
+          "Sözcüklerin yalnızca ticaret yoluyla ödünç alınmasını"
+        ],
+        "correctIndex": 0,
+        "explanation": "Jacob Grimm, Hint-Avrupa kökenli ünsüzlerin Cermen dillerinde sistemli biçimde dönüştüğünü gösterdi."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Jacob Grimm, ünlü ünsüz kayması yasasını hangi yılda sistemleştirdi?",
+        "min": 1780,
+        "max": 1870,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1822
+      }
+    },
+    "en": {
+      "title": "The Sound Law Discovered by One of the Fairy-Tale Brothers",
+      "slug": "sound-law-discovered-by-fairy-tale-brother",
+      "factText": "Before the Brothers Grimm became famous solely for folklore, Jacob Grimm formulated a systematic law explaining how consonants shifted across Indo-European languages.",
+      "deepDiveDetail": "Grimm’s Law links Latin \"pater\" to English \"father\" and Latin \"pes\" to \"foot\", demonstrating that sound change follows regular, testable patterns rather than random drift.",
+      "sourceHint": "Britannica — Grimm’s Law",
+      "sourceName": "Britannica / Grimm’s Law",
+      "sourceUrl": "https://www.britannica.com/topic/Grimms-law",
+      "tag": "Historical Linguistics",
+      "quiz": {
+        "question": "What did Grimm’s Law establish for comparative linguistics?",
+        "options": [
+          "Regular, predictable consonant shifts separating Germanic languages from other Indo-European branches",
+          "That every language borrows words only from Greek",
+          "That vowel sounds never change over centuries"
+        ],
+        "correctIndex": 0,
+        "explanation": "Grimm’s Law showed that sound evolution obeys systematic phonological correspondences."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Jacob Grimm formulate his systematic consonant-shift law?",
+        "min": 1780,
+        "max": 1870,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1822
+      }
+    },
+    "seriesSlug": "etymology-series-1",
+    "relatedSlugs": [
+      "how-roman-salt-allowance-gave-english-word-salary",
+      "false-friends-identical-words-with-opposite-traps",
+      "why-spilled-coffee-drop-dries-into-dark-outer-ring"
+    ]
+  },
+  {
+    "id": "etymology-05",
+    "category": "etymology",
+    "accentColor": "#8b5cf6",
+    "iconName": "BookOpen",
+    "emoji": "🧂",
+    "readingTimeSec": 24,
+    "visualQuery": "roman coins salt crystals ancient trade table",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Oxford English Dictionary / Salary",
+    "sourceUrl": "https://www.etymonline.com/word/salary",
+    "tr": {
+      "title": "Maaş Sözcüğünün Roma Tuz Ödeneğine Uzanan Kökü",
+      "slug": "maas-sozcugunun-roma-tuz-odenegine-uzanan-koku",
+      "factText": "İngilizce \"salary\" sözcüğü, Roma askerlerinin tuz satın alması için verilen Latince \"salarium\" ödeneğinden gelir.",
+      "deepDiveDetail": "Tuz, soğutma öncesi çağda gıdayı korumanın hayati aracıydı. \"Sal\" (tuz) kökü zamanla \"salarium\" biçiminde düzenli askerî ve resmî ödeme anlamına genişledi.",
+      "sourceHint": "Etymonline — Salary",
+      "sourceName": "Oxford English Dictionary / Salary",
+      "sourceUrl": "https://www.etymonline.com/word/salary",
+      "tag": "Sözcük Kökeni",
+      "quiz": {
+        "question": "\"Salary\" sözcüğünün türediği Latince \"salarium\" başlangıçta neyle ilişkiliydi?",
+        "options": [
+          "Tuz alımı için ayrılan ödenekle",
+          "Altın sikke basılan darphaneyle",
+          "Denizcilerin yelken halatlarıyla"
+        ],
+        "correctIndex": 0,
+        "explanation": "Latince \"sal\" (tuz) kökünden gelen \"salarium\", tuz ödeneğinden düzenli maaş anlamına evrildi."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "İngilizce \"salary\" kelimesi yazılı kayıtlarda yaklaşık hangi yüzyıldan beri yer almaktadır?",
+        "min": 10,
+        "max": 18,
+        "step": 1,
+        "unit": ". yüzyıl",
+        "correctValue": 14
+      }
+    },
+    "en": {
+      "title": "How a Roman Salt Allowance Gave English the Word \"Salary\"",
+      "slug": "how-roman-salt-allowance-gave-english-word-salary",
+      "factText": "The English word \"salary\" descends from the Latin \"salarium\", originally an allowance connected to buying salt.",
+      "deepDiveDetail": "Before refrigeration, salt was essential for preserving food and leather. Over centuries, \"salarium\" broadened from a salt stipend into a general term for regular official pay.",
+      "sourceHint": "Etymonline — Salary",
+      "sourceName": "Oxford English Dictionary / Salary",
+      "sourceUrl": "https://www.etymonline.com/word/salary",
+      "tag": "Word Origins",
+      "quiz": {
+        "question": "Which everyday commodity lies at the root of the Latin word \"salarium\"?",
+        "options": [
+          "Salt",
+          "Wheat",
+          "Olive oil"
+        ],
+        "correctIndex": 0,
+        "explanation": "Derived from Latin \"sal\" (salt), \"salarium\" evolved into modern \"salary\"."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which century did the word \"salary\" first appear in written English?",
+        "min": 10,
+        "max": 18,
+        "step": 1,
+        "unit": "th century",
+        "correctValue": 14
+      }
+    },
+    "seriesSlug": "etymology-series-1",
+    "relatedSlugs": [
+      "word-robot-coined-for-stage-play-not-engineering-lab",
+      "sound-law-discovered-by-fairy-tale-brother",
+      "why-dry-spaghetti-almost-always-snaps-into-three-pieces"
+    ]
+  },
+  {
+    "id": "etymology-06",
+    "category": "etymology",
+    "accentColor": "#8b5cf6",
+    "iconName": "BookOpen",
+    "emoji": "🤖",
+    "readingTimeSec": 25,
+    "visualQuery": "vintage theatre stage play 1920s prague typewriter",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Britannica / Karel Čapek",
+    "sourceUrl": "https://www.britannica.com/biography/Karel-Capek",
+    "tr": {
+      "title": "Robot Kelimesi Mühendislikten Değil Bir Tiyatro Oyunundan Doğdu",
+      "slug": "robot-kelimesi-muhendislikten-degil-tiyatro-oyunundan-dogdu",
+      "factText": "\"Robot\" sözcüğü, Çek yazar Karel Čapek’in R.U.R. oyununda, ağabeyi Josef Čapek’in \"zorunlu emek\" anlamına gelen Çekçe \"robota\" kökünden türetmesiyle dünyaya yayıldı.",
+      "deepDiveDetail": "Karel Čapek başlangıçta Latince kökenli \"labori\" kelimesini düşünmüştü; ancak ressam ağabeyi Josef, Slav dillerindeki \"robota\" kökünden \"robot\" sözcüğünü önerdi ve kelime kısa sürede tüm dillere geçti.",
+      "sourceHint": "Britannica — Karel Čapek",
+      "sourceName": "Britannica / Karel Čapek",
+      "sourceUrl": "https://www.britannica.com/biography/Karel-Capek",
+      "tag": "Kelime Tarihi",
+      "quiz": {
+        "question": "\"Robot\" sözcüğünün dayandığı Çekçe \"robota\" ne anlama gelir?",
+        "options": [
+          "Zorunlu çalışma veya angarya emek",
+          "Metal dişli çark mekanizması",
+          "Elektrikle çalışan yapay beyin"
+        ],
+        "correctIndex": 0,
+        "explanation": "Slav kökenli \"robota\", feodal dönemdeki zorunlu emeği ifade ediyordu."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Karel Čapek’in \"robot\" sözcüğünü tanıtan R.U.R. oyunu hangi yılda yayımlandı?",
+        "min": 1890,
+        "max": 1960,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1920
+      }
+    },
+    "en": {
+      "title": "The Word \"Robot\" Was Coined for a Stage Play, Not an Engineering Lab",
+      "slug": "word-robot-coined-for-stage-play-not-engineering-lab",
+      "factText": "The word \"robot\" entered global vocabulary through Czech playwright Karel Čapek’s drama R.U.R., suggested by his brother Josef from the Czech word \"robota\" meaning forced labor.",
+      "deepDiveDetail": "Karel Čapek first considered calling his artificial workers \"labori\", but his brother Josef proposed \"roboti\". Within a few years of the Prague premiere, the term had been adopted worldwide.",
+      "sourceHint": "Britannica — Karel Čapek",
+      "sourceName": "Britannica / Karel Čapek",
+      "sourceUrl": "https://www.britannica.com/biography/Karel-Capek",
+      "tag": "Lexicon",
+      "quiz": {
+        "question": "What does the Czech root word \"robota\" originally mean?",
+        "options": [
+          "Forced or compulsory labor",
+          "Clockwork brass gear",
+          "Autonomous electronic mind"
+        ],
+        "correctIndex": 0,
+        "explanation": "Josef Čapek coined \"robot\" from \"robota\", referring to serf labor."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year was Karel Čapek’s play R.U.R. first published?",
+        "min": 1890,
+        "max": 1960,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1920
+      }
+    },
+    "seriesSlug": "etymology-series-2",
+    "relatedSlugs": [
+      "do-inuit-languages-really-have-hundreds-of-words-for-snow",
+      "how-roman-salt-allowance-gave-english-word-salary",
+      "optical-trick-that-paints-rainbows-on-clear-soap-bubble"
+    ]
+  },
+  {
+    "id": "etymology-07",
+    "category": "etymology",
+    "accentColor": "#8b5cf6",
+    "iconName": "BookOpen",
+    "emoji": "❄️",
+    "readingTimeSec": 23,
+    "visualQuery": "arctic snow landscape language linguistics",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Linguistic Society of America / Pullum",
+    "sourceUrl": "https://www.britannica.com/topic/Inuktitut-language",
+    "mythFact": {
+      "claim": "Inuit languages have hundreds of completely unrelated root words for snow while English has only one.",
+      "claim_en": "Inuit languages have hundreds of completely unrelated root words for snow while English has only one.",
+      "claim_tr": "İnuit dillerinde kar için yüzlerce tamamen ayrı kök sözcük vardır, İngilizcede ise yalnızca tek bir kelime bulunur.",
+      "verdict": "myth",
+      "explanation": "Inuktitut is polysynthetic, meaning speakers attach suffixes to a small handful of snow roots (like aput and qanik) to build descriptive phrases—just as English combines words like sleet, slush, powder, blizzard, and snowdrift.",
+      "explanation_en": "Inuktitut is polysynthetic, meaning speakers attach suffixes to a small handful of snow roots (like aput and qanik) to build descriptive phrases—just as English combines words like sleet, slush, powder, blizzard, and snowdrift.",
+      "explanation_tr": "İnuktitut çokeklemeli bir dildir; konuşmacılar birkaç temel kar köküne (aput, qanik gibi) ekler ekleyerek yeni betimleyici ifadeler türetir. İngilizcede de sleet, slush, drift, blizzard gibi pek çok kar sözcüğü vardır."
+    },
+    "tr": {
+      "title": "İnuit Dillerinde Kar İçin Yüzlerce Ayrı Kök Kelime mi Var?",
+      "slug": "inuit-dillerinde-kar-icin-yuzlerce-ayri-kok-kelime-mi-var",
+      "factText": "İnuit dillerinde kar için yüzlerce bağımsız kök yoktur; çokeklemeli yapı sayesinde az sayıda kök eklerle sonsuz biçimde genişletilebilir.",
+      "deepDiveDetail": "Dilbilimci Geoffrey Pullum’un \"Büyük Eskimo Kelime Hazinesi Aldatmacası\" olarak eleştirdiği bu mit, eklemeli dillerde cümle düzeyindeki türetmeleri ayrı sözlük maddesi sanmaktan kaynaklanır.",
+      "sourceHint": "Britannica — Inuktitut Language",
+      "sourceName": "Linguistic Society of America / Pullum",
+      "sourceUrl": "https://www.britannica.com/topic/Inuktitut-language",
+      "tag": "Dilbilim Miti",
+      "quiz": {
+        "question": "İnuit dillerinde kar sözcüklerinin çok fazla sanılmasının temel dilbilgisel nedeni nedir?",
+        "options": [
+          "Çokeklemeli yapıda birkaç köke ekler eklenerek uzun türetmeler yapılabilmesi",
+          "İnuit alfabesinde her kar tanesi için ayrı harf bulunması",
+          "İngilizcede karla ilgili hiçbir eşanlamlı olmaması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Polisentetik dillerde bir köke eklenen sıfat ve fiil ekleri tek sözcük gibi yazılır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Dilbilimci Geoffrey Pullum ünlü \"Great Eskimo Vocabulary Hoax\" makalesini hangi yılda yayımladı?",
+        "min": 1950,
+        "max": 2015,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1989
+      }
+    },
+    "en": {
+      "title": "Do Inuit Languages Really Have Hundreds of Separate Words for Snow?",
+      "slug": "do-inuit-languages-really-have-hundreds-of-words-for-snow",
+      "factText": "Inuit languages do not have hundreds of unrelated snow roots; their polysynthetic grammar lets speakers attach suffixes to a few core roots to form descriptive compounds.",
+      "deepDiveDetail": "Linguist Geoffrey Pullum traced how exaggerated counts snowballed in popular writing because writers mistook inflected, sentence-like compounds in polysynthetic languages for distinct dictionary roots.",
+      "sourceHint": "Britannica — Inuktitut",
+      "sourceName": "Linguistic Society of America / Pullum",
+      "sourceUrl": "https://www.britannica.com/topic/Inuktitut-language",
+      "tag": "Linguistics Myth",
+      "quiz": {
+        "question": "Why did popular estimates of Inuit snow words become wildly inflated?",
+        "options": [
+          "Polysynthetic suffixes added to a few roots were miscounted as separate root words",
+          "Inuit speakers invent a new unrelated root every winter",
+          "English literally has no words for sleet, hail, or slush"
+        ],
+        "correctIndex": 0,
+        "explanation": "Polysynthetic languages pack whole phrases into single inflected words."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did linguist Geoffrey Pullum publish his critique of the Eskimo snow-word myth?",
+        "min": 1950,
+        "max": 2015,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1989
+      }
+    },
+    "seriesSlug": "etymology-series-2",
+    "relatedSlugs": [
+      "did-posh-really-come-from-port-out-starboard-home",
+      "word-robot-coined-for-stage-play-not-engineering-lab",
+      "does-water-really-drain-opposite-directions-across-equator"
+    ]
+  },
+  {
+    "id": "etymology-08",
+    "category": "etymology",
+    "accentColor": "#8b5cf6",
+    "iconName": "BookOpen",
+    "emoji": "⚓",
+    "readingTimeSec": 23,
+    "visualQuery": "vintage ocean liner ship port side luggage",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Oxford English Dictionary / Posh",
+    "sourceUrl": "https://www.etymonline.com/word/posh",
+    "mythFact": {
+      "claim": "The word \"posh\" began as an acronym for \"Port Out, Starboard Home\" stamped on luxury steamship tickets to India.",
+      "claim_en": "The word \"posh\" began as an acronym for \"Port Out, Starboard Home\" stamped on luxury steamship tickets to India.",
+      "claim_tr": "\"Posh\" (lüks, şık) sözcüğü, Hindistan’a giden lüks vapur biletlerine basılan \"Port Out, Starboard Home\" kısaltmasından doğdu.",
+      "verdict": "myth",
+      "explanation": "Shipping company archives contain no tickets ever stamped \"POSH\"; etymologists classify \"Port Out, Starboard Home\" as a classic backronym invented decades after the slang word was already in use.",
+      "explanation_en": "Shipping company archives contain no tickets ever stamped \"POSH\"; etymologists classify \"Port Out, Starboard Home\" as a classic backronym invented decades after the slang word was already in use.",
+      "explanation_tr": "Denizcilik şirketlerinin arşivlerinde \"POSH\" damgalı tek bir bilet bile bulunmamıştır; dilbilimciler bu hikâyeyi kelimenin argo kullanımından yıllar sonra uydurulmuş bir \"geri-kısaltma\" (backronym) olarak sınıflandırır."
+    },
+    "tr": {
+      "title": "\"Posh\" Sözcüğü Gerçekten Lüks Vapur Biletlerinden mi Geliyor?",
+      "slug": "posh-sozcugu-gercekten-luks-vapur-biletlerinden-mi-geliyor",
+      "factText": "\"Port Out, Starboard Home\" açıklaması çekici bir halk etimolojisidir; arşivlerde böyle bir bilet damgası hiç bulunmamıştır.",
+      "deepDiveDetail": "20. yüzyıl öncesinde İngilizcede kısaltmadan (akronimden) kelime üretmek son derece nadirdi. \"Posh\" kelimesinin kökeni olasılıkla 19. yüzyıl İngiliz argosunda \"para\" veya \"dandy\" anlamına gelen sözcüklere dayanır.",
+      "sourceHint": "Etymonline — Posh",
+      "sourceName": "Oxford English Dictionary / Posh",
+      "sourceUrl": "https://www.etymonline.com/word/posh",
+      "tag": "Halk Etimolojisi",
+      "quiz": {
+        "question": "Etimologlar \"Port Out, Starboard Home\" hikâyesini nasıl tanımlar?",
+        "options": [
+          "Sonradan uydurulmuş bir halk etimolojisi (backronym)",
+          "1850’de P&O şirketinin tescillediği resmî marka",
+          "Latince bir denizcilik hukuku terimi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Arşivlerde POSH damgalı bilet yoktur; akronim hikâyesi kelimeden çok sonra ortaya çıkmıştır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "\"Posh\" kelimesi \"şık, lüks\" anlamıyla yazılı İngilizcede ilk kez yaklaşık hangi yılda kaydedildi?",
+        "min": 1850,
+        "max": 1960,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1918
+      }
+    },
+    "en": {
+      "title": "Did \"Posh\" Really Come From \"Port Out, Starboard Home\" Ship Tickets?",
+      "slug": "did-posh-really-come-from-port-out-starboard-home",
+      "factText": "Despite the famous travel anecdote, no P&O shipping ticket ever carried a \"POSH\" stamp—the acronym story is a classic folk etymology.",
+      "deepDiveDetail": "True acronyms rarely entered English before the mid-20th century. Historians of slang note that \"posh\" appeared in British usage well before anyone circulated the steamship cabin tale.",
+      "sourceHint": "Etymonline — Posh",
+      "sourceName": "Oxford English Dictionary / Posh",
+      "sourceUrl": "https://www.etymonline.com/word/posh",
+      "tag": "Folk Etymology",
+      "quiz": {
+        "question": "What do lexicographers call the \"Port Out, Starboard Home\" origin tale?",
+        "options": [
+          "A folk etymology or backronym invented after the word existed",
+          "A documented ticket code used by the P&O line in 1840",
+          "An Old Norse sailing command"
+        ],
+        "correctIndex": 0,
+        "explanation": "No archival ticket bears \"POSH\", making it a textbook backronym."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Around which year was \"posh\" first recorded in print meaning stylish or smart?",
+        "min": 1850,
+        "max": 1960,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1918
+      }
+    },
+    "seriesSlug": "etymology-series-2",
+    "relatedSlugs": [
+      "from-clay-tablets-to-unicode-four-milestones-of-writing",
+      "do-inuit-languages-really-have-hundreds-of-words-for-snow",
+      "do-microwave-ovens-really-cook-food-from-inside-out"
+    ]
+  },
+  {
+    "id": "etymology-09",
+    "category": "etymology",
+    "accentColor": "#8b5cf6",
+    "iconName": "BookOpen",
+    "emoji": "🏺",
+    "readingTimeSec": 27,
+    "visualQuery": "clay tablet cuneiform rosetta stone alphabet history",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "British Museum / Writing Systems",
+    "sourceUrl": "https://www.britishmuseum.org/blog/how-write-cuneiform",
+    "timelineEvents": [
+      {
+        "id": "w1",
+        "year": "c. 3200 BCE",
+        "sortYear": -3200,
+        "title": "Sumerian cuneiform emerges in Mesopotamia",
+        "title_en": "Sumerian cuneiform emerges in Mesopotamia",
+        "title_tr": "Mezopotamya’da Sümer çivi yazısı ortaya çıktı",
+        "detail": "Reed styluses pressed into wet clay tablets recorded grain accounts and evolved into full writing.",
+        "detail_en": "Reed styluses pressed into wet clay tablets recorded grain accounts and evolved into full writing.",
+        "detail_tr": "Islak kil tabletlere kamış kalemle basılan muhasebe işaretleri tam bir yazı sistemine dönüştü."
+      },
+      {
+        "id": "w2",
+        "year": "c. 1050 BCE",
+        "sortYear": -1050,
+        "title": "Phoenician alphabet spreads across the Mediterranean",
+        "title_en": "Phoenician alphabet spreads across the Mediterranean",
+        "title_tr": "Fenike alfabesi Akdeniz’e yayıldı",
+        "detail": "A compact consonantal script of 22 letters inspired Greek, Latin, Hebrew, and Arabic alphabets.",
+        "detail_en": "A compact consonantal script of 22 letters inspired Greek, Latin, Hebrew, and Arabic alphabets.",
+        "detail_tr": "22 harfli pratik ünsüz alfabesi Yunan, Latin, İbrani ve Arap alfabelerine kaynaklık etti."
+      },
+      {
+        "id": "w3",
+        "year": "1440",
+        "sortYear": 1440,
+        "title": "Gutenberg develops movable-type printing in Europe",
+        "title_en": "Gutenberg develops movable-type printing in Europe",
+        "title_tr": "Gutenberg Avrupa’da hareketli harfli matbaayı geliştirdi",
+        "detail": "Mass-printed books standardized spelling and accelerated literacy across vernacular languages.",
+        "detail_en": "Mass-printed books standardized spelling and accelerated literacy across vernacular languages.",
+        "detail_tr": "Kitapların seri basımı imla kurallarını standartlaştırdı ve yerel dillerde okuryazarlığı hızlandırdı."
+      },
+      {
+        "id": "w4",
+        "year": "1991",
+        "sortYear": 1991,
+        "title": "Unicode 1.0 standard is published",
+        "title_en": "Unicode 1.0 standard is published",
+        "title_tr": "Unicode 1.0 standardı yayımlandı",
+        "detail": "A single digital encoding unified the world’s writing systems so computers could exchange multilingual text.",
+        "detail_en": "A single digital encoding unified the world’s writing systems so computers could exchange multilingual text.",
+        "detail_tr": "Dünyanın tüm yazı sistemlerini tek dijital kodlamada birleştirerek çok dilli iletişimi mümkün kıldı."
+      }
+    ],
+    "tr": {
+      "title": "Kil Tabletten Unicode’a: Yazının Dört Dönüm Noktası",
+      "slug": "kil-tabletten-unicodea-yazinin-dort-donum-noktasi",
+      "factText": "İnsanlık, çivi yazısından Fenike alfabesine, matbaadan Unicode’a uzanan beş bin yıllık bir serüvenle dili kalıcı ve taşınabilir kıldı.",
+      "deepDiveDetail": "Her yazı devrimi bilginin saklanma maliyetini düşürdü: kil tabletler muhasebeyi, alfabe okuryazarlığı, matbaa yayıncılığı, Unicode ise küresel dijital metni demokratikleştirdi.",
+      "sourceHint": "British Museum — Cuneiform",
+      "sourceName": "British Museum / Writing Systems",
+      "sourceUrl": "https://www.britishmuseum.org/blog/how-write-cuneiform",
+      "tag": "Yazı Tarihi",
+      "quiz": {
+        "question": "Fenike alfabesinin Akdeniz dünyasında hızla benimsenmesini sağlayan en büyük avantaj neydi?",
+        "options": [
+          "Yüzlerce işaret yerine yalnızca 22 ses tabanlı harften oluşması",
+          "Yalnızca mermer üzerine kazınabilmesi",
+          "Sesli harfleri müzik notalarıyla birleştirmesi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Az sayıda harfle konuşma seslerini temsil edebilmesi ticareti ve öğrenmeyi çok kolaylaştırdı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Tüm dünya yazı sistemlerini tek standartta toplayan Unicode 1.0 hangi yılda yayımlandı?",
+        "min": 1970,
+        "max": 2010,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1991
+      }
+    },
+    "en": {
+      "title": "From Clay Tablets to Unicode: Four Milestones of Writing",
+      "slug": "from-clay-tablets-to-unicode-four-milestones-of-writing",
+      "factText": "Across five millennia, writing evolved from Mesopotamian clay accounting into phonetic alphabets, printed books, and universal digital encoding.",
+      "deepDiveDetail": "Each leap lowered the cost of recording human thought—from scribes pressing reeds into clay to billions of devices rendering every script through Unicode.",
+      "sourceHint": "British Museum — Writing",
+      "sourceName": "British Museum / Writing Systems",
+      "sourceUrl": "https://www.britishmuseum.org/blog/how-write-cuneiform",
+      "tag": "History of Writing",
+      "quiz": {
+        "question": "Why did the Phoenician script spread so quickly around the Mediterranean?",
+        "options": [
+          "Its compact set of 22 phonetic letters was far easier to learn than hundreds of logograms",
+          "It was carved exclusively on gold coins",
+          "It eliminated spaces between sentences"
+        ],
+        "correctIndex": 0,
+        "explanation": "A small phonetic inventory made literacy accessible to merchants beyond royal scribal schools."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year was the first version of the Unicode standard published?",
+        "min": 1970,
+        "max": 2010,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1991
+      }
+    },
+    "seriesSlug": "etymology-series-2",
+    "relatedSlugs": [
+      "how-dictionaries-grew-to-70-year-crowdsourced-archive",
+      "did-posh-really-come-from-port-out-starboard-home",
+      "from-glowing-filaments-to-blue-leds-four-eras-of-lighting"
+    ]
+  },
+  {
+    "id": "etymology-10",
+    "category": "etymology",
+    "accentColor": "#8b5cf6",
+    "iconName": "BookOpen",
+    "emoji": "📖",
+    "readingTimeSec": 26,
+    "visualQuery": "antique dictionary pages magnifying glass library",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Oxford English Dictionary / History",
+    "sourceUrl": "https://www.oed.com/information/about-the-oed/history-of-the-oed",
+    "timelineEvents": [
+      {
+        "id": "d1",
+        "year": "1604",
+        "sortYear": 1604,
+        "title": "Robert Cawdrey publishes Table Alphabeticall",
+        "title_en": "Robert Cawdrey publishes Table Alphabeticall",
+        "title_tr": "Robert Cawdrey ilk İngilizce tek dilli sözlüğü yayımladı",
+        "detail": "Containing roughly 2,500 \"hard usual English words\", it launched English lexicography.",
+        "detail_en": "Containing roughly 2,500 \"hard usual English words\", it launched English lexicography.",
+        "detail_tr": "Yaklaşık 2.500 \"zor sözcüğü\" tanımlayan eser, modern İngilizce sözlükçülüğünün başlangıcı sayılır."
+      },
+      {
+        "id": "d2",
+        "year": "1755",
+        "sortYear": 1755,
+        "title": "Samuel Johnson completes his monumental Dictionary",
+        "title_en": "Samuel Johnson completes his monumental Dictionary",
+        "title_tr": "Samuel Johnson anıtsal İngilizce sözlüğünü tamamladı",
+        "detail": "Johnson illustrated over 40,000 entries with real literary quotations gathered over nine years.",
+        "detail_en": "Johnson illustrated over 40,000 entries with real literary quotations gathered over nine years.",
+        "detail_tr": "Dokuz yılda hazırlanan 40 binden fazla madde, edebî alıntılarla desteklendi."
+      },
+      {
+        "id": "d3",
+        "year": "1828",
+        "sortYear": 1828,
+        "title": "Noah Webster publishes An American Dictionary",
+        "title_en": "Noah Webster publishes An American Dictionary",
+        "title_tr": "Noah Webster Amerikan İngilizcesi sözlüğünü bastı",
+        "detail": "Webster popularized simplified American spellings such as \"color\" and \"center\".",
+        "detail_en": "Webster popularized simplified American spellings such as \"color\" and \"center\".",
+        "detail_tr": "\"Color\" ve \"center\" gibi sadeleştirilmiş Amerikan yazımlarını kalıcı kıldı."
+      },
+      {
+        "id": "d4",
+        "year": "1928",
+        "sortYear": 1928,
+        "title": "First complete Oxford English Dictionary finishes",
+        "title_en": "First complete Oxford English Dictionary finishes",
+        "title_tr": "Oxford İngilizce Sözlüğü’nün ilk tam baskısı bitti",
+        "detail": "After 70 years and millions of volunteer quotation slips, the 10-volume historical dictionary was complete.",
+        "detail_en": "After 70 years and millions of volunteer quotation slips, the 10-volume historical dictionary was complete.",
+        "detail_tr": "70 yıl ve milyonlarca gönüllü alıntı fişiyle 10 ciltlik tarihsel sözlük tamamlandı."
+      }
+    ],
+    "tr": {
+      "title": "Sözlüklerin Evrimi: İnce Kelime Listelerinden Oxford’un Dev Tarihsel Arşivine",
+      "slug": "sozluklerin-evrimi-2500-kelimeden-oxfordun-70-yillik-projesine",
+      "factText": "Modern sözlükler, 17. yüzyıldaki ince \"zor kelimeler\" listelerinden, gönüllülerin milyonlarca alıntıyla derlediği dev tarihsel arşivlere evrildi.",
+      "deepDiveDetail": "Sözlükçülük zamanla dilin nasıl konuşulması gerektiğini dikte etmekten çıkıp, kelimelerin gerçek kullanımda yüzyıllar içinde nasıl değiştiğini belgeleyen betimleyici bir bilime dönüştü.",
+      "sourceHint": "OED — History of the OED",
+      "sourceName": "Oxford English Dictionary / History",
+      "sourceUrl": "https://www.oed.com/information/about-the-oed/history-of-the-oed",
+      "tag": "Sözlükçülük",
+      "quiz": {
+        "question": "Samuel Johnson’ın 1755 sözlüğünü öncüllerinden ayıran en önemli yenilik neydi?",
+        "options": [
+          "Kelime anlamlarını gerçek edebî eserlerden alıntılarla örneklemesi",
+          "Yalnızca Latince kökenli sözcüklere yer vermesi",
+          "Alfabetik sıra yerine uzunluğa göre sıralanması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Johnson, sözcüklerin bağlam içindeki kullanımını edebî alıntılarla gösteren ilk büyük İngilizce sözlüğü hazırladı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Oxford İngilizce Sözlüğü’nün ilk eksiksiz baskısının tamamlanması yaklaşık kaç yıl sürdü?",
+        "min": 10,
+        "max": 120,
+        "step": 5,
+        "unit": "yıl",
+        "correctValue": 70
+      }
+    },
+    "en": {
+      "title": "How Dictionaries Grew From Tiny Word Lists to a Crowdsourced Archive",
+      "slug": "how-dictionaries-grew-to-70-year-crowdsourced-archive",
+      "factText": "English dictionaries evolved from tiny lists of \"hard words\" into massive historical records built from millions of volunteer reading slips.",
+      "deepDiveDetail": "Over three centuries, lexicography shifted from prescribing \"proper\" usage to empirically documenting how living words change across books, newspapers, and speech.",
+      "sourceHint": "OED — History",
+      "sourceName": "Oxford English Dictionary / History",
+      "sourceUrl": "https://www.oed.com/information/about-the-oed/history-of-the-oed",
+      "tag": "Lexicography",
+      "quiz": {
+        "question": "What pioneering feature set Samuel Johnson’s 1755 dictionary apart?",
+        "options": [
+          "Illustrating word meanings with real quotations from literature",
+          "Listing words by syllable count instead of alphabetically",
+          "Excluding all words borrowed from French"
+        ],
+        "correctIndex": 0,
+        "explanation": "Johnson anchored definitions in real literary citations, a model later scaled up by the OED."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Roughly how many years did it take to complete the first full edition of the Oxford English Dictionary?",
+        "min": 10,
+        "max": 120,
+        "step": 5,
+        "unit": "years",
+        "correctValue": 70
+      }
+    },
+    "seriesSlug": "etymology-series-2",
+    "relatedSlugs": [
+      "the-three-script-decree-that-unlocked-hieroglyphs",
+      "from-clay-tablets-to-unicode-four-milestones-of-writing",
+      "from-pendulums-to-atomic-clocks-four-leaps-in-time"
+    ]
   }
 ]
