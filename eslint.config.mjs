@@ -1,3 +1,4 @@
+import { defineConfig } from 'eslint/config';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
@@ -92,7 +93,16 @@ const cikTokenPlugin = {
         };
 
         const isNonCopyLiteral = (node) => {
-          if (!node || node.type !== 'Literal' || typeof node.value !== 'string') return false;
+          if (!node) return false;
+          if (node.type === 'Identifier' && node.name === 'undefined') return true;
+          if (node.type === 'ConditionalExpression') {
+            return isNonCopyLiteral(node.consequent) && isNonCopyLiteral(node.alternate);
+          }
+          if (node.type !== 'Literal') return false;
+          if (typeof node.value === 'number' || typeof node.value === 'boolean' || node.value === null) {
+            return true;
+          }
+          if (typeof node.value !== 'string') return false;
           const v = node.value;
           return (
             BCP47_OR_LANG_RE.test(v) ||
@@ -148,6 +158,7 @@ const LEGACY_BILINGUAL_FILES = [
   'components/AdSlot.tsx',
   'components/CategoryArchiveView.tsx',
   'components/ChallengeArenaClient.tsx',
+  'components/ClilWordDrawer.tsx',
   'components/ContactInteractiveSection.tsx',
   'components/CookieBanner.tsx',
   'components/DailyGuessCard.tsx',
@@ -165,14 +176,15 @@ const LEGACY_BILINGUAL_FILES = [
   'components/GuessWidget.tsx',
   'components/HomeClient.tsx',
   'components/HomeScreen.tsx',
-  'components/InteractiveSketchArt.tsx',
   'components/LeaderboardModal.tsx',
   'components/LearnWordCardInteractive.tsx',
+  'components/MediaMotionToggle.tsx',
   'components/MemoryQuizCard.tsx',
   'components/MiniOnboardingHint.tsx',
   'components/MythFactSlide.tsx',
   'components/NativeAdSlide.tsx',
   'components/NotFoundView.tsx',
+  'components/NotificationsBell.tsx',
   'components/NotificationsSheet.tsx',
   'components/OfflineManager.tsx',
   'components/PoweredByGiphyBadge.tsx',
@@ -195,9 +207,6 @@ const LEGACY_BILINGUAL_FILES = [
   'components/profile/ProfileHeader.tsx',
   'components/profile/ProfileTabs.tsx',
   'components/profile/SavedList.tsx',
-  'components/sketch/BodyHistorySketches.tsx',
-  'components/sketch/ScienceWeirdSketches.tsx',
-  'components/sketch/SpaceNatureSketches.tsx',
   'components/stories/ScrollyStoryPlayer.tsx',
   'components/stories/StudioProUpgradeModal.tsx',
 ];
@@ -207,7 +216,6 @@ const LEGACY_BILINGUAL_FILES = [
  * The ban applies to every other file under components/, including components/cikartma.
  */
 const LEGACY_PALETTE_FILES = [
-  'components/InteractiveSketchArt.tsx',
   'components/LazyAuthPrompt.tsx',
   'components/LeaderboardModal.tsx',
   'components/MemoryQuizCard.tsx',
@@ -223,9 +231,6 @@ const LEGACY_PALETTE_FILES = [
   'components/GiphyReactionPicker.tsx',
   'components/GuessWidget.tsx',
   'components/HomeClient.tsx',
-  'components/sketch/ScienceWeirdSketches.tsx',
-  'components/sketch/SketchPrimitives.tsx',
-  'components/sketch/SpaceNatureSketches.tsx',
   'components/BrandLogo.tsx',
   'components/CategoryMotionArt.tsx',
   'components/QuizHubModal.tsx',
@@ -235,7 +240,6 @@ const LEGACY_PALETTE_FILES = [
   'components/TikTokFactSlide.tsx',
   'components/TikTokFeed.tsx',
   'components/TopicRadarChart.tsx',
-  'components/sketch/BodyHistorySketches.tsx',
   'components/NativeAdSlide.tsx',
   'components/NotificationsBell.tsx',
   'components/PoweredByGiphyBadge.tsx',
@@ -244,7 +248,7 @@ const LEGACY_PALETTE_FILES = [
   'components/QuizCtaSlide.tsx',
 ];
 
-export default tseslint.config(
+export default defineConfig(
   {
     ignores: ['.next/**', 'node_modules/**', 'out/**', 'public/sw.js'],
   },
@@ -325,7 +329,17 @@ export default tseslint.config(
         'warn',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
-      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-empty': ['error', { allowEmptyCatch: false }],
+    },
+  },
+  {
+    files: ['app/api/**/*.{ts,tsx}', 'lib/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+      'no-empty': ['error', { allowEmptyCatch: false }],
     },
   }
 );

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BookmarkPlus, Check, Sparkles, Volume2, X } from 'lucide-react';
+import AccessibleLoopVideo from '@/components/AccessibleLoopVideo';
 import {
   getLanguageMeta,
   normalizeEnabledLanguage,
@@ -113,7 +114,11 @@ export function speakTextBcp47(
 
 export function queueVocabSrsItem(
   itemId: string,
-  quality: number
+  quality: number,
+  options?: {
+    uiLang?: EnabledLanguageCode | string;
+    onSyncError?: () => void;
+  }
 ): LocalSrsQueueEntry | null {
   const cleanId = itemId.trim();
   if (!cleanId || typeof window === 'undefined') return null;
@@ -180,6 +185,11 @@ export function queueVocabSrsItem(
 
   const deviceId = getOrCreateDeviceId();
   if (deviceId && deviceId !== 'server') {
+    const resolvedLang = normalizeEnabledLanguage(options?.uiLang) ?? 'tr';
+    const warnText =
+      resolvedLang === 'en'
+        ? 'Saved locally, but SRS cloud sync failed. Please try again later.'
+        : 'Yerel olarak kaydedildi ancak SRS sunucu eşitlemesi başarısız oldu.';
     void fetch('/api/srs', {
       method: 'POST',
       credentials: 'same-origin',
@@ -190,7 +200,17 @@ export function queueVocabSrsItem(
         itemId: cleanId,
         quality: q,
       }),
-    }).catch(() => undefined);
+    })
+      .then((res) => {
+        if (!res.ok) {
+          options?.onSyncError?.();
+          window.dispatchEvent(new CustomEvent('scrolly-toast', { detail: { text: warnText } }));
+        }
+      })
+      .catch(() => {
+        options?.onSyncError?.();
+        window.dispatchEvent(new CustomEvent('scrolly-toast', { detail: { text: warnText } }));
+      });
   }
 
   return updated;
@@ -495,6 +515,7 @@ export function ClilWordDrawer({
 
   const [saved, setSaved] = useState(false);
   const [srsAdded, setSrsAdded] = useState(false);
+  const [srsSyncFailed, setSrsSyncFailed] = useState(false);
   const [playingRate, setPlayingRate] = useState<'normal' | 'slow' | null>(null);
   const [videoFailed, setVideoFailed] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
@@ -503,6 +524,7 @@ export function ClilWordDrawer({
     if (!card) return;
     setSaved(isVocabWordSaved(card.word));
     setSrsAdded(false);
+    setSrsSyncFailed(false);
     setPlayingRate(null);
     setVideoFailed(false);
     setImgFailed(false);
@@ -593,7 +615,11 @@ export function ClilWordDrawer({
     } else {
       setSaved(true);
     }
-    queueVocabSrsItem(card.id, 3);
+    setSrsSyncFailed(false);
+    queueVocabSrsItem(card.id, 3, {
+      uiLang: resolvedUiLang,
+      onSyncError: () => setSrsSyncFailed(true),
+    });
     setSrsAdded(true);
     onAddedToSrs?.(card);
     void trackEvent(card.id, 'vocabulary', 'save', {
@@ -602,7 +628,7 @@ export function ClilWordDrawer({
       srs_queued: true,
     });
     window.dispatchEvent(new CustomEvent('scrolly-toast', { detail: { text: copy.srsToast } }));
-  }, [card, copy.srsToast, onAddedToSrs, onSaved]);
+  }, [card, copy.srsToast, onAddedToSrs, onSaved, resolvedUiLang]);
 
   return (
     <AnimatePresence>
@@ -642,14 +668,13 @@ export function ClilWordDrawer({
             {(mp4Src || imageSrc) ? (
               <div className="relative mb-3 h-36 w-full overflow-hidden rounded-cik-md bg-black">
                 {mp4Src ? (
-                  <video
+                  <AccessibleLoopVideo
                     src={mp4Src}
                     poster={posterSrc || undefined}
-                    autoPlay
-                    muted
-                    loop
-                    playsInline
+                    active={isOpen}
+                    lang={nativeCode}
                     onError={() => setVideoFailed(true)}
+                    buttonClassName="absolute right-2.5 top-2.5 z-20"
                     className="h-full w-full object-cover"
                   />
                 ) : imageSrc ? (
@@ -789,6 +814,17 @@ export function ClilWordDrawer({
             </div>
 
             {/* 1-Tap SRS Save CTA */}
+            {srsSyncFailed && (
+              <div
+                role="alert"
+                data-testid="clil-srs-sync-warning"
+                className="mt-3 rounded-cik-sm bg-cik-butter px-3 py-2 text-xs font-semibold text-cik-butter-text"
+              >
+                {resolvedUiLang === 'en'
+                  ? 'Saved on this device, but cloud SRS sync failed. Tap again to retry.'
+                  : 'Bu cihaza kaydedildi ancak sunucu SRS eşitlemesi başarısız oldu. Tekrar denemek için dokun.'}
+              </div>
+            )}
             <button
               type="button"
               data-testid="clil-srs-save-btn"
