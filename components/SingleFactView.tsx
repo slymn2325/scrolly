@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import confetti from 'canvas-confetti';
+import { fireAccessibleConfetti } from '@/utils/confetti';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -527,19 +527,15 @@ export default function SingleFactView({
         setQuizXpAwarded(true);
         syncMemorySnapshot(updated);
       }
-      try {
-        const colors = ['--cik-cta', '--cik-mint', '--cik-butter']
-          .map((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim())
-          .filter(Boolean);
-        confetti({
-          particleCount: 45,
-          spread: 60,
-          origin: { y: 0.72 },
-          ...(colors.length > 0 ? { colors } : {}),
-        });
-      } catch {
-        // Ignore confetti errors in headless browsers
-      }
+      const colors = ['--cik-cta', '--cik-mint', '--cik-butter']
+        .map((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim())
+        .filter(Boolean);
+      fireAccessibleConfetti({
+        particleCount: 45,
+        spread: 60,
+        origin: { y: 0.72 },
+        ...(colors.length > 0 ? { colors } : {}),
+      });
     } else {
       playWrong(soundEnabled);
       if (!quizXpAwarded) {
@@ -861,6 +857,7 @@ export default function SingleFactView({
               emoji={fact.emoji}
               lang={baseUiLang}
               variant="hero"
+              showMotionControl={!(resolvedGifUrl && !gifFailed)}
               topicText={`${content.title} ${content.factText} ${content.tag || ''}`}
               tag={content.tag}
               onButtonPop={() => playPop(soundEnabled)}
