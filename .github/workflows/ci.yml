@@ -102,6 +102,27 @@ jobs:
       - name: Contrast and theme checks
         run: npm run test:contrast
 
+  sentry-api:
+    name: Sentry scrubbing and API 503 contract checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sentry scrubbing and API 503 contract checks
+        run: npm run test:sentry-api
+
   build:
     name: Production build
     runs-on: ubuntu-latest
@@ -130,10 +151,17 @@ jobs:
             ${{ runner.os }}-nextjs-
 
       - name: Production build
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG || secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT || secrets.SENTRY_PROJECT }}
+          SENTRY_RELEASE: ${{ github.sha }}
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN || secrets.NEXT_PUBLIC_SENTRY_DSN }}
+          NEXT_PUBLIC_SENTRY_RELEASE: ${{ github.sha }}
         run: npm run build
 
   verify:
-    needs: [validate, typecheck, lint, contrast, build]
+    needs: [validate, typecheck, lint, contrast, sentry-api, build]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -145,10 +173,11 @@ jobs:
           TYPECHECK_RESULT: ${{ needs.typecheck.result }}
           LINT_RESULT: ${{ needs.lint.result }}
           CONTRAST_RESULT: ${{ needs.contrast.result }}
+          SENTRY_API_RESULT: ${{ needs.sentry-api.result }}
           BUILD_RESULT: ${{ needs.build.result }}
         run: |
           failed=0
-          for job in VALIDATE_RESULT TYPECHECK_RESULT LINT_RESULT CONTRAST_RESULT BUILD_RESULT; do
+          for job in VALIDATE_RESULT TYPECHECK_RESULT LINT_RESULT CONTRAST_RESULT SENTRY_API_RESULT BUILD_RESULT; do
             result="${!job}"
             echo "${job}=${result}"
             if [ "${result}" != "success" ]; then
