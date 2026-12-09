@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { CheckCircle2, Sparkles, Volume2, XCircle } from 'lucide-react';
+import LocalizedText from '@/components/LocalizedText';
+import { getLangDirProps } from '@/lib/locale';
 import type { VocabularyCard } from '@/types/vocabulary';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 
@@ -26,6 +28,9 @@ export default function LearnWordCardInteractive({
 
   const isTr = nativeLang === 'tr';
   const phoneticDisplay = formatPhoneticForDisplay(card.phonetic);
+  const targetLangProps = getLangDirProps(card.targetLang || targetBcp47, 'en');
+  const nativeLangProps = getLangDirProps(nativeLang || card.nativeLang, 'tr');
+  const englishLangProps = getLangDirProps('en');
 
   const speakText = (text: string, rate: number) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -109,11 +114,12 @@ export default function LearnWordCardInteractive({
         </div>
 
         <div className="mt-5" dir={targetDir}>
-          <h1 className="cik-title-1 text-cik-text">{card.word}</h1>
+          <h1 {...targetLangProps} className="cik-title-1 text-cik-text">{card.word}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-3 text-sm font-bold text-cik-text-2">
             {phoneticDisplay ? (
               <span
                 data-testid="learn-phonetic"
+                data-phonetic="true"
                 className="rounded-pill bg-cik-surface-2 px-3 py-1 font-mono text-xs font-semibold text-cik-text"
               >
                 {phoneticDisplay}
@@ -135,11 +141,11 @@ export default function LearnWordCardInteractive({
           <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-cta">
             {isTr ? 'Anlam' : 'Meaning'}
           </p>
-          <p className="mt-1 font-display text-lg font-bold text-cik-text sm:text-xl">
+          <p {...nativeLangProps} className="mt-1 font-display text-lg font-bold text-cik-text sm:text-xl">
             {card.meaningTr}
           </p>
           {card.definitionEn && card.definitionEn !== card.meaningTr ? (
-            <p className="mt-1 text-sm text-cik-text-2" dir="ltr">
+            <p {...englishLangProps} className="mt-1 text-sm text-cik-text-2">
               {card.definitionEn}
             </p>
           ) : null}
@@ -159,16 +165,16 @@ export default function LearnWordCardInteractive({
               <span>{isTr ? 'Cümleyi Dinle' : 'Play Sentence'}</span>
             </button>
           </div>
-          <p className="text-base font-bold text-cik-text" dir={targetDir}>
+          <p {...targetLangProps} className="text-base font-bold text-cik-text">
             &ldquo;{card.exampleEn}&rdquo;
           </p>
-          <p className="text-sm text-cik-text-2" dir={nativeDir}>
+          <p {...nativeLangProps} className="text-sm text-cik-text-2">
             {card.exampleTr}
           </p>
           {card.nuanceNative ? (
             <p
+              {...nativeLangProps}
               className="mt-2 rounded-xl border border-cik-line bg-cik-butter px-3 py-2 text-xs font-semibold text-cik-butter-text"
-              dir={nativeDir}
             >
               {card.nuanceNative}
             </p>
@@ -195,9 +201,23 @@ export default function LearnWordCardInteractive({
           id="learn-quick-quiz-title"
           className="mt-3 font-display text-lg font-bold text-cik-text"
         >
-          {isTr
-            ? `"${card.word}" kelimesinin anlamı hangisidir?`
-            : `Which meaning matches "${card.word}"?`}
+          {isTr ? (
+            <>
+              &ldquo;
+              <LocalizedText code={card.targetLang || targetBcp47} fallbackCode="en">
+                {card.word}
+              </LocalizedText>
+              &rdquo; kelimesinin anlamı hangisidir?
+            </>
+          ) : (
+            <>
+              Which meaning matches &ldquo;
+              <LocalizedText code={card.targetLang || targetBcp47} fallbackCode="en">
+                {card.word}
+              </LocalizedText>
+              &rdquo;?
+            </>
+          )}
         </h2>
 
         <div className="mt-4 grid gap-2.5">

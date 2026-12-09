@@ -68,7 +68,13 @@
         "unit": "items",
         "correctValue": 7
       }
-    }
+    },
+    "seriesSlug": "psychology-series-1",
+    "relatedSlugs": [
+      "why-unfinished-tasks-stay-on-your-mind",
+      "order-three-discoveries-that-transformed-sleep-science",
+      "longest-chemical-word-takes-three-hours-to-pronounce"
+    ]
   },
   {
     "id": "psychology-02",
@@ -139,7 +145,13 @@
         "unit": "",
         "correctValue": 1927
       }
-    }
+    },
+    "seriesSlug": "psychology-series-1",
+    "relatedSlugs": [
+      "why-word-reading-outraces-color-naming",
+      "working-memorys-magical-limit",
+      "pitch-drop-experiment-only-9-drops-since-1927"
+    ]
   },
   {
     "id": "psychology-03",
@@ -210,6 +222,633 @@
         "unit": "",
         "correctValue": 1935
       }
-    }
+    },
+    "seriesSlug": "psychology-series-1",
+    "relatedSlugs": [
+      "why-people-notice-far-less-about-your-mistakes-than-you-think",
+      "why-unfinished-tasks-stay-on-your-mind",
+      "wombats-produce-cube-shaped-poop"
+    ]
+  },
+  {
+    "id": "psychology-04",
+    "category": "psychology",
+    "accentColor": "#8b5cf6",
+    "iconName": "Brain",
+    "emoji": "🪞",
+    "readingTimeSec": 25,
+    "visualQuery": "psychology spotlight stage crowd perception",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "APA PsycNet / Gilovich et al. 2000",
+    "sourceUrl": "https://psycnet.apa.org/record/2000-13328-002",
+    "tr": {
+      "title": "İnsanlar Sizi Sandığınız Kadar Yakından İzlemiyor",
+      "slug": "insanlar-sizi-sandiginiz-kadar-yakindan-izlemiyor",
+      "factText": "Spot Işığı Etkisi, başkalarının görünümümüzdeki küçük kusurları gerçekte olduğundan çok daha fazla fark ettiğini sanmamızdır.",
+      "deepDiveDetail": "Cornell Üniversitesi deneyinde dikkat çekici bir tişört giyen katılımcılar odadakilerin yarısının bunu fark ettiğini tahmin etti; oysa gerçekte yalnızca yaklaşık dörtte biri fark etmişti.",
+      "sourceHint": "Gilovich et al., JPSP (2000)",
+      "sourceName": "APA PsycNet / Gilovich et al. 2000",
+      "sourceUrl": "https://psycnet.apa.org/record/2000-13328-002",
+      "tag": "Sosyal Psikoloji",
+      "quiz": {
+        "question": "Spot Işığı Etkisi temel olarak hangi bilişsel eğilimden kaynaklanır?",
+        "options": [
+          "Kendi içsel deneyimimizi merkeze alıp başkalarının dikkatini abartmamızdan",
+          "İnsanların yüz tanıma yeteneğinin zayıf olmasından",
+          "Kalabalık ortamlarda işitme eşiğinin düşmesinden"
+        ],
+        "correctIndex": 0,
+        "explanation": "Benmerkezci çapa nedeniyle kendi görünümümüze verdiğimiz dikkati başkalarının da verdiğini varsayarız."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Cornell deneyinde utandırıcı tişörtü odadaki gözlemcilerin yaklaşık yüzde kaçı gerçekten fark etti?",
+        "min": 5,
+        "max": 80,
+        "step": 1,
+        "unit": "%",
+        "correctValue": 23
+      }
+    },
+    "en": {
+      "title": "Why People Notice Far Less About Your Mistakes Than You Think",
+      "slug": "why-people-notice-far-less-about-your-mistakes-than-you-think",
+      "factText": "The spotlight effect makes us overestimate how much strangers notice our appearance, slips, or awkward moments.",
+      "deepDiveDetail": "In a classic Cornell experiment, students wearing an embarrassing T-shirt guessed half the room noticed—when in reality less than a quarter did.",
+      "sourceHint": "Gilovich et al., JPSP (2000)",
+      "sourceName": "APA PsycNet / Gilovich et al. 2000",
+      "sourceUrl": "https://psycnet.apa.org/record/2000-13328-002",
+      "tag": "Social Psychology",
+      "quiz": {
+        "question": "What cognitive habit drives the spotlight effect?",
+        "options": [
+          "Anchoring on our own intense self-awareness and under-adjusting for others",
+          "An inability to remember faces in bright rooms",
+          "Deliberate avoidance of eye contact by strangers"
+        ],
+        "correctIndex": 0,
+        "explanation": "Because we are at the center of our own world, we assume others track us just as closely."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Roughly what percentage of observers in the Cornell T-shirt study actually noticed the shirt?",
+        "min": 5,
+        "max": 80,
+        "step": 1,
+        "unit": "%",
+        "correctValue": 23
+      }
+    },
+    "seriesSlug": "psychology-series-1",
+    "relatedSlugs": [
+      "why-spaced-repetition-beats-marathon-cramming",
+      "why-word-reading-outraces-color-naming",
+      "worlds-deepest-underwater-mailbox-in-japan"
+    ]
+  },
+  {
+    "id": "psychology-05",
+    "category": "psychology",
+    "accentColor": "#8b5cf6",
+    "iconName": "Brain",
+    "emoji": "📉",
+    "readingTimeSec": 26,
+    "visualQuery": "memory curve notebook brain learning study",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "PMC / Replication of Ebbinghaus Forgetting Curve",
+    "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4492928/",
+    "tr": {
+      "title": "Aralıklı Tekrar Neden Tek Seferde Ezberden Üstündür?",
+      "slug": "aralikli-tekrar-neden-tek-seferde-ezberden-ustundur",
+      "factText": "Hermann Ebbinghaus’un unutma eğrisi, yeni öğrenilen bilginin ilk saatlerde hızla silindiğini ancak aralıklı tekrarlarla kalıcılaştığını gösterdi.",
+      "deepDiveDetail": "Tek bir uzun çalışma oturumu yerine birkaç güne yayılan kısa geri çağırma pratikleri, hafıza izlerini her seferinde yeniden güçlendirerek uzun süreli belleğe aktarır.",
+      "sourceHint": "Murre & Dros, PLOS ONE (2015)",
+      "sourceName": "PMC / Replication of Ebbinghaus Forgetting Curve",
+      "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4492928/",
+      "tag": "Bellek",
+      "quiz": {
+        "question": "Aralıklı tekrarın unutma eğrisini düzleştirmesinin temel nedeni nedir?",
+        "options": [
+          "Bilgi tam unutulmak üzereyken aktif geri çağırmanın bellek izini güçlendirmesi",
+          "Beynin yalnızca gece saatlerinde yeni bilgi kaydedebilmesi",
+          "Metni tek oturuşta sesli okumanın daha az enerji harcaması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Zaman aralıklı geri çağırma, sinaptik pekişmeyi artırarak hatırlama süresini uzatır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Hermann Ebbinghaus ünlü bellek ve unutma deneylerini hangi yılda kitaplaştırdı?",
+        "min": 1850,
+        "max": 1930,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1885
+      }
+    },
+    "en": {
+      "title": "Why Spaced Repetition Beats Marathon Cramming",
+      "slug": "why-spaced-repetition-beats-marathon-cramming",
+      "factText": "Hermann Ebbinghaus’s forgetting curve showed that fresh memories fade rapidly at first, yet spaced retrieval makes them stick dramatically longer.",
+      "deepDiveDetail": "Each time you actively recall a fact just before forgetting it, retrieval effort strengthens the memory trace far more effectively than rereading notes in one sitting.",
+      "sourceHint": "Murre & Dros, PLOS ONE (2015)",
+      "sourceName": "PMC / Replication of Ebbinghaus Forgetting Curve",
+      "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4492928/",
+      "tag": "Memory",
+      "quiz": {
+        "question": "Why does spaced practice outperform cramming for long-term retention?",
+        "options": [
+          "Effortful retrieval after a delay strengthens memory consolidation",
+          "The brain can only store facts read on odd-numbered days",
+          "Cramming erases procedural motor skills"
+        ],
+        "correctIndex": 0,
+        "explanation": "Spacing forces active reconstruction, which builds durable long-term recall."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Hermann Ebbinghaus publish his foundational book on memory?",
+        "min": 1850,
+        "max": 1930,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1885
+      }
+    },
+    "seriesSlug": "psychology-series-1",
+    "relatedSlugs": [
+      "why-losing-hurts-roughly-twice-as-much-as-winning-feels-good",
+      "why-people-notice-far-less-about-your-mistakes-than-you-think",
+      "cat-served-as-honorary-mayor-in-alaska"
+    ]
+  },
+  {
+    "id": "psychology-06",
+    "category": "psychology",
+    "accentColor": "#8b5cf6",
+    "iconName": "Brain",
+    "emoji": "⚖️",
+    "readingTimeSec": 26,
+    "visualQuery": "decision making balance scale coins psychology",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Nobel Prize / Daniel Kahneman",
+    "sourceUrl": "https://www.nobelprize.org/prizes/economic-sciences/2002/kahneman/facts/",
+    "tr": {
+      "title": "Kaybetmenin Acısı Kazanmanın Sevincinden Neden Ağır Basar?",
+      "slug": "kaybetmenin-acisi-kazanmanin-sevincinden-neden-agir-basar",
+      "factText": "Beklenti Kuramı, insanların eşit büyüklükteki bir kaybı aynı miktardaki bir kazançtan yaklaşık iki kat daha yoğun hissettiğini ortaya koydu.",
+      "deepDiveDetail": "Daniel Kahneman ve Amos Tversky’nin deneyleri, kararlarımızın salt rasyonel fayda hesabıyla değil referans noktalarına göre kayıp-kazanç algısıyla şekillendiğini gösterdi.",
+      "sourceHint": "Nobel Prize (2002)",
+      "sourceName": "Nobel Prize / Daniel Kahneman",
+      "sourceUrl": "https://www.nobelprize.org/prizes/economic-sciences/2002/kahneman/facts/",
+      "tag": "Bilişsel Önyargı",
+      "quiz": {
+        "question": "Kayıptan kaçınma (loss aversion) insan kararlarını nasıl etkiler?",
+        "options": [
+          "Eşit tutardaki bir kayıp, aynı tutardaki kazançtan psikolojik olarak daha ağır hissedilir",
+          "İnsanlar her zaman en yüksek riskli seçeneği seçer",
+          "Referans noktası kararları hiçbir şekilde etkilemez"
+        ],
+        "correctIndex": 0,
+        "explanation": "Kayıpların yarattığı psikolojik acı, eşdeğer kazançların verdiği hazdan belirgin biçimde büyüktür."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Kahneman ve Tversky’nin ünlü Beklenti Kuramı makalesi hangi yılda yayımlandı?",
+        "min": 1950,
+        "max": 2005,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1979
+      }
+    },
+    "en": {
+      "title": "Why Losing Hurts Roughly Twice as Much as Winning Feels Good",
+      "slug": "why-losing-hurts-roughly-twice-as-much-as-winning-feels-good",
+      "factText": "Prospect Theory showed that humans experience the psychological sting of a loss far more intensely than the joy of an equivalent gain.",
+      "deepDiveDetail": "Daniel Kahneman and Amos Tversky demonstrated that people evaluate outcomes relative to a reference point, explaining asymmetric risk behavior.",
+      "sourceHint": "Nobel Prize (2002)",
+      "sourceName": "Nobel Prize / Daniel Kahneman",
+      "sourceUrl": "https://www.nobelprize.org/prizes/economic-sciences/2002/kahneman/facts/",
+      "tag": "Cognitive Bias",
+      "quiz": {
+        "question": "What is the core finding of loss aversion in Prospect Theory?",
+        "options": [
+          "Losses loom larger psychologically than equal-sized gains",
+          "People value all gains and losses purely linearly",
+          "Decision makers ignore their current reference point"
+        ],
+        "correctIndex": 0,
+        "explanation": "The asymmetric emotional weight of losses drives cautious behavior with gains and risk-seeking under losses."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Kahneman and Tversky publish their landmark Prospect Theory paper?",
+        "min": 1950,
+        "max": 2005,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1979
+      }
+    },
+    "seriesSlug": "psychology-series-2",
+    "relatedSlugs": [
+      "do-humans-really-leave-most-of-their-brain-unused",
+      "why-spaced-repetition-beats-marathon-cramming",
+      "only-one-country-separates-norway-and-north-korea"
+    ]
+  },
+  {
+    "id": "psychology-07",
+    "category": "psychology",
+    "accentColor": "#8b5cf6",
+    "iconName": "Brain",
+    "emoji": "🧩",
+    "readingTimeSec": 23,
+    "visualQuery": "brain scan mri glowing neural activity",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "OECD / Neuromyths in Education",
+    "sourceUrl": "https://www.oecd.org/en/publications/understanding-the-brain-the-birth-of-a-learning-science_9789264029132-en.html",
+    "mythFact": {
+      "claim": "Humans only use 10% of their brains, leaving 90% dormant and untapped.",
+      "claim_en": "Humans only use 10% of their brains, leaving 90% dormant and untapped.",
+      "claim_tr": "İnsanlar beyinlerinin yalnızca yüzde 10’unu kullanır, kalan yüzde 90’ı uykuda bekler.",
+      "verdict": "myth",
+      "explanation": "Brain imaging (fMRI and PET) shows that virtually every region of the brain has a known function and stays active over the course of a day, even during sleep.",
+      "explanation_en": "Brain imaging (fMRI and PET) shows that virtually every region of the brain has a known function and stays active over the course of a day, even during sleep.",
+      "explanation_tr": "fMRI ve PET görüntülemeleri beynin neredeyse her bölgesinin belirli bir görevi olduğunu ve gün içinde—uykuda bile—aktif biçimde çalıştığını kanıtlar."
+    },
+    "tr": {
+      "title": "Beynimizin Gerçekten Yalnızca Küçük Bir Kısmını mı Kullanıyoruz?",
+      "slug": "beynimizin-gercekten-yalnizca-kucuk-bir-kismini-mi-kullaniyoruz",
+      "factText": "Modern beyin görüntüleme çalışmaları, beynin yüzde 90’ının boş durduğu efsanesini kesin biçimde çürütür.",
+      "deepDiveDetail": "Beyin, vücut ağırlığının küçük bir oranını oluşturmasına karşın toplam dinlenme enerjisinin yaklaşık beşte birini tüketir.",
+      "sourceHint": "OECD — Understanding the Brain",
+      "sourceName": "OECD / Neuromyths in Education",
+      "sourceUrl": "https://www.oecd.org/en/publications/understanding-the-brain-the-birth-of-a-learning-science_9789264029132-en.html",
+      "tag": "Nöromit",
+      "quiz": {
+        "question": "Beynin büyük kısmının kullanılmadığı iddiasını çürüten en güçlü bulgulardan biri nedir?",
+        "options": [
+          "fMRI taramalarının gün boyunca tüm beyin bölgelerinde aktivite göstermesi",
+          "Beynin yalnızca sol yarımküreden oluşması",
+          "Uyku sırasında tüm nöronların tamamen kapanması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Her beyin bölgesi duyu, hareket, dil, bellek veya içsel düzenleme gibi görevlere katılır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "İnsan beyni vücudun toplam dinlenme enerjisinin yaklaşık yüzde kaçını tüketir?",
+        "min": 2,
+        "max": 50,
+        "step": 1,
+        "unit": "%",
+        "correctValue": 20
+      }
+    },
+    "en": {
+      "title": "Do Humans Really Leave Most of Their Brain Unused?",
+      "slug": "do-humans-really-leave-most-of-their-brain-unused",
+      "factText": "Neuroimaging decisively debunks the 10% brain myth—virtually every brain region contributes throughout the day.",
+      "deepDiveDetail": "The brain consumes roughly a fifth of the body’s resting energy despite its small share of body weight.",
+      "sourceHint": "OECD — Understanding the Brain",
+      "sourceName": "OECD / Neuromyths in Education",
+      "sourceUrl": "https://www.oecd.org/en/publications/understanding-the-brain-the-birth-of-a-learning-science_9789264029132-en.html",
+      "tag": "Neuromyth",
+      "quiz": {
+        "question": "What evidence directly refutes the myth that 90% of the human brain is unused?",
+        "options": [
+          "Brain scans show distributed activity across virtually all regions every day",
+          "Only one hemisphere receives blood flow",
+          "Neurons shut down completely during REM sleep"
+        ],
+        "correctIndex": 0,
+        "explanation": "Every region serves specialized functions across perception, motor control, language, memory, and regulation."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Roughly what percentage of the body’s resting energy does the human brain consume?",
+        "min": 2,
+        "max": 50,
+        "step": 1,
+        "unit": "%",
+        "correctValue": 20
+      }
+    },
+    "seriesSlug": "psychology-series-2",
+    "relatedSlugs": [
+      "are-people-really-left-brained-or-right-brained",
+      "why-losing-hurts-roughly-twice-as-much-as-winning-feels-good",
+      "pineapple-enzymes-tingle-your-tongue"
+    ]
+  },
+  {
+    "id": "psychology-08",
+    "category": "psychology",
+    "accentColor": "#8b5cf6",
+    "iconName": "Brain",
+    "emoji": "🎨",
+    "readingTimeSec": 23,
+    "visualQuery": "left brain right brain colorful illustration",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "PLOS ONE / Nielsen et al. 2013",
+    "sourceUrl": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0071275",
+    "mythFact": {
+      "claim": "Creative people are \"right-brained\" while logical people are \"left-brained\" due to one hemisphere dominating their personality.",
+      "claim_en": "Creative people are \"right-brained\" while logical people are \"left-brained\" due to one hemisphere dominating their personality.",
+      "claim_tr": "Yaratıcı insanlar \"sağ beyinli\", mantıksal insanlar ise \"sol beyinli\" baskın yarımküreye sahiptir.",
+      "verdict": "myth",
+      "explanation": "A study of over 1,000 brain scans found no evidence that individuals have a globally stronger left or right hemisphere; both sides collaborate continuously via the corpus callosum.",
+      "explanation_en": "A study of over 1,000 brain scans found no evidence that individuals have a globally stronger left or right hemisphere; both sides collaborate continuously via the corpus callosum.",
+      "explanation_tr": "Binden fazla beyin taramasını inceleyen çalışma, kişilerde küresel bir sağ ya da sol yarımküre baskınlığı olmadığını; iki yarımkürenin korpus kallozum üzerinden sürekli iş birliği yaptığını gösterdi."
+    },
+    "tr": {
+      "title": "\"Sağ Beyinli\" ve \"Sol Beyinli\" Kişilik Tipleri Gerçek mi?",
+      "slug": "sag-beyinli-ve-sol-beyinli-kisilik-tipleri-gercek-mi",
+      "factText": "Bazı işlevler belirli bölgelerde yoğunlaşsa da, yaratıcılık ve mantık iki yarımkürenin ortak ağlarıyla çalışır.",
+      "deepDiveDetail": "Utah Üniversitesi araştırmacıları binden fazla fMRI taramasını analiz etti ve bireylerin bir yarımküreyi genel olarak daha baskın kullandığına dair hiçbir kanıt bulamadı.",
+      "sourceHint": "Nielsen et al., PLOS ONE (2013)",
+      "sourceName": "PLOS ONE / Nielsen et al. 2013",
+      "sourceUrl": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0071275",
+      "tag": "Nöromit",
+      "quiz": {
+        "question": "Utah Üniversitesi’nin binin üzerindeki beyin taraması çalışması ne ortaya koydu?",
+        "options": [
+          "Bireylerde genel bir sol veya sağ beyin kişilik baskınlığı bulunmadığını",
+          "Sanatçıların sol yarımküresinin tamamen pasif olduğunu",
+          "İki yarımküre arasında hiçbir sinir bağlantısı olmadığını"
+        ],
+        "correctIndex": 0,
+        "explanation": "Hem mantık hem yaratıcılık, iki yarımküre boyunca dağılmış sinir ağlarının iş birliğini gerektirir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Nielsen ve ekibi sol/sağ beyin mitini test etmek için kaç kişinin beyin taramasını analiz etti?",
+        "min": 100,
+        "max": 2500,
+        "step": 10,
+        "unit": "kişi",
+        "correctValue": 1011
+      }
+    },
+    "en": {
+      "title": "Are People Really \"Left-Brained\" or \"Right-Brained\"?",
+      "slug": "are-people-really-left-brained-or-right-brained",
+      "factText": "While some tasks lean on localized regions, logic and creativity both rely on coordinated networks across both hemispheres.",
+      "deepDiveDetail": "University of Utah neuroscientists analyzed resting-state brain scans and found no evidence that individuals have a globally dominant left or right hemisphere.",
+      "sourceHint": "Nielsen et al., PLOS ONE (2013)",
+      "sourceName": "PLOS ONE / Nielsen et al. 2013",
+      "sourceUrl": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0071275",
+      "tag": "Neuromyth",
+      "quiz": {
+        "question": "What did the large University of Utah fMRI study find about hemisphere dominance?",
+        "options": [
+          "No individual has a globally dominant left or right brain personality",
+          "Creative thinkers shut off their left hemisphere",
+          "Math only activates a single spot on the right side"
+        ],
+        "correctIndex": 0,
+        "explanation": "Complex thought recruits interconnected networks across both sides of the brain."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "How many individuals’ brain scans did Nielsen et al. analyze in their 2013 study?",
+        "min": 100,
+        "max": 2500,
+        "step": 10,
+        "unit": "scans",
+        "correctValue": 1011
+      }
+    },
+    "seriesSlug": "psychology-series-2",
+    "relatedSlugs": [
+      "order-three-milestones-that-built-experimental-psychology",
+      "do-humans-really-leave-most-of-their-brain-unused",
+      "a-ducks-quack-actually-does-echo"
+    ]
+  },
+  {
+    "id": "psychology-09",
+    "category": "psychology",
+    "accentColor": "#8b5cf6",
+    "iconName": "Brain",
+    "emoji": "⏳",
+    "readingTimeSec": 25,
+    "visualQuery": "psychology laboratory experiment history timeline",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Britannica / History of Psychology",
+    "sourceUrl": "https://www.britannica.com/science/psychology/Development-of-psychology",
+    "timelineEvents": [
+      {
+        "year": "1879",
+        "sortYear": 1879,
+        "title": "Wilhelm Wundt opens the first experimental psychology lab",
+        "title_en": "Wilhelm Wundt opens the first experimental psychology lab",
+        "title_tr": "Wilhelm Wundt Leipzig’de ilk deneysel psikoloji laboratuvarını kurdu",
+        "detail": "Marked psychology’s emergence as an independent empirical science.",
+        "detail_en": "Marked psychology’s emergence as an independent empirical science.",
+        "detail_tr": "Psikolojinin bağımsız bir deneysel bilim dalı olarak doğuşunu simgeledi."
+      },
+      {
+        "year": "1935",
+        "sortYear": 1935,
+        "title": "John Ridley Stroop publishes the color-word interference study",
+        "title_en": "John Ridley Stroop publishes the color-word interference study",
+        "title_tr": "John Ridley Stroop renk-kelime girişim deneyini yayımladı",
+        "detail": "Became one of the most cited paradigms in attention research.",
+        "detail_en": "Became one of the most cited paradigms in attention research.",
+        "detail_tr": "Dikkat araştırmalarının en çok atıf alan paradigması oldu."
+      },
+      {
+        "year": "1979",
+        "sortYear": 1979,
+        "title": "Kahneman and Tversky publish Prospect Theory",
+        "title_en": "Kahneman and Tversky publish Prospect Theory",
+        "title_tr": "Kahneman ve Tversky Beklenti Kuramı’nı yayımladı",
+        "detail": "Launched modern behavioral economics and decision science.",
+        "detail_en": "Launched modern behavioral economics and decision science.",
+        "detail_tr": "Modern davranışsal iktisat ve karar biliminin temelini attı."
+      }
+    ],
+    "tr": {
+      "title": "Modern Psikolojiyi Şekillendiren Üç Deneysel Eşiğe Göz At",
+      "slug": "modern-psikolojiyi-sekillendiren-uc-deneysel-esik",
+      "factText": "İlk Leipzig laboratuvarından Stroop dikkat testine ve Beklenti Kuramı’na uzanan çizgi psikolojinin deneysel evrimini gösterir.",
+      "deepDiveDetail": "Wundt’un tepki süresi ölçümleriyle başlayan deneysel yaklaşım, 20. yüzyılda bilişsel dikkat ve karar önyargılarının hassas ölçümüne dönüştü.",
+      "sourceHint": "Britannica",
+      "sourceName": "Britannica / History of Psychology",
+      "sourceUrl": "https://www.britannica.com/science/psychology/Development-of-psychology",
+      "tag": "Psikoloji Zaman Çizelgesi",
+      "quiz": {
+        "question": "Wilhelm Wundt’un Leipzig adımı neden psikoloji tarihinde dönüm noktası sayılır?",
+        "options": [
+          "Zihinsel süreçleri ölçmeye adanmış ilk deneysel laboratuvarı kurduğu için",
+          "İlk fMRI cihazını icat ettiği için",
+          "Tüm kişilik testlerini tek soruya indirdiği için"
+        ],
+        "correctIndex": 0,
+        "explanation": "Leipzig laboratuvarı psikolojiyi felsefeden ayırarak kontrollü deneysel bir disipline dönüştürdü."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Wilhelm Wundt dünyanın ilk deneysel psikoloji laboratuvarını hangi yılda açtı?",
+        "min": 1840,
+        "max": 1920,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1879
+      }
+    },
+    "en": {
+      "title": "Order Three Milestones That Built Experimental Psychology",
+      "slug": "order-three-milestones-that-built-experimental-psychology",
+      "factText": "From Wundt’s first lab to the Stroop effect and Prospect Theory, psychology matured into a quantitative science of mind and choice.",
+      "deepDiveDetail": "Controlled reaction-time studies in Leipzig paved the way for modern cognitive psychology and behavioral decision research.",
+      "sourceHint": "Britannica",
+      "sourceName": "Britannica / History of Psychology",
+      "sourceUrl": "https://www.britannica.com/science/psychology/Development-of-psychology",
+      "tag": "Psychology Timeline",
+      "quiz": {
+        "question": "Why is Wilhelm Wundt’s Leipzig laboratory considered a founding milestone?",
+        "options": [
+          "It established psychology as a dedicated experimental science",
+          "It introduced magnetic resonance brain imaging",
+          "It replaced experiments with pure philosophy"
+        ],
+        "correctIndex": 0,
+        "explanation": "Wundt separated psychology from philosophy by introducing systematic lab measurements."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Wilhelm Wundt open the first experimental psychology lab in Leipzig?",
+        "min": 1840,
+        "max": 1920,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1879
+      }
+    },
+    "seriesSlug": "psychology-series-2",
+    "relatedSlugs": [
+      "order-three-discoveries-that-transformed-sleep-science",
+      "are-people-really-left-brained-or-right-brained",
+      "639-year-long-organ-concert-in-germany"
+    ]
+  },
+  {
+    "id": "psychology-10",
+    "category": "psychology",
+    "accentColor": "#8b5cf6",
+    "iconName": "Brain",
+    "emoji": "😴",
+    "readingTimeSec": 24,
+    "visualQuery": "sleep brain waves dream neuroscience night",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "NIH / Brain Basics: Understanding Sleep",
+    "sourceUrl": "https://www.ninds.nih.gov/health-information/public-education/brain-basics/brain-basics-understanding-sleep",
+    "timelineEvents": [
+      {
+        "year": "1924",
+        "sortYear": 1924,
+        "title": "Hans Berger records the first human EEG brain waves",
+        "title_en": "Hans Berger records the first human EEG brain waves",
+        "title_tr": "Hans Berger ilk insan EEG beyin dalgalarını kaydetti",
+        "detail": "Revealed that electrical brain activity never stops.",
+        "detail_en": "Revealed that electrical brain activity never stops.",
+        "detail_tr": "Beynin elektriksel aktivitesinin hiç durmadığını gösterdi."
+      },
+      {
+        "year": "1953",
+        "sortYear": 1953,
+        "title": "Aserinsky and Kleitman discover REM sleep",
+        "title_en": "Aserinsky and Kleitman discover REM sleep",
+        "title_tr": "Aserinsky ve Kleitman REM uykusunu keşfetti",
+        "detail": "Linked rapid eye movements to vivid dreaming and high brain activity.",
+        "detail_en": "Linked rapid eye movements to vivid dreaming and high brain activity.",
+        "detail_tr": "Hızlı göz hareketlerini canlı rüyalar ve yüksek beyin etkinliğiyle ilişkilendirdi."
+      },
+      {
+        "year": "2013",
+        "sortYear": 2013,
+        "title": "Researchers show sleep accelerates brain waste clearance",
+        "title_en": "Researchers show sleep accelerates brain waste clearance",
+        "title_tr": "Araştırmacılar uykunun beyindeki metabolik atık temizliğini hızlandırdığını gösterdi",
+        "detail": "Glymphatic flow expands interstitial space during deep sleep.",
+        "detail_en": "Glymphatic flow expands interstitial space during deep sleep.",
+        "detail_tr": "Glimfatik akış derin uyku sırasında hücreler arası temizliği hızlandırır."
+      }
+    ],
+    "tr": {
+      "title": "Uyku Biliminin Üç Büyük Keşfini Kronolojik Sırala",
+      "slug": "uyku-biliminin-uc-buyuk-kesfini-kronolojik-sirala",
+      "factText": "İlk EEG kaydından REM uykusunun keşfine ve glimfatik temizliğe kadar bilim, uykunun pasif değil aktif bir süreç olduğunu gösterdi.",
+      "deepDiveDetail": "Derin uyku sırasında bellek pekişir ve metabolik yan ürünler temizlenir; REM evresinde ise beyin uyanıklığa yakın bir elektriksel etkinlik sergiler.",
+      "sourceHint": "NINDS / NIH",
+      "sourceName": "NIH / Brain Basics: Understanding Sleep",
+      "sourceUrl": "https://www.ninds.nih.gov/health-information/public-education/brain-basics/brain-basics-understanding-sleep",
+      "tag": "Uyku Zaman Çizelgesi",
+      "quiz": {
+        "question": "REM uykusunun keşfi uyku anlayışımızı nasıl değiştirdi?",
+        "options": [
+          "Uykunun tekdüze bir kapanma değil aktif ve döngüsel evrelerden oluştuğunu gösterdi",
+          "İnsanların rüya görmediğini kanıtladı",
+          "Beynin uyurken sıfır enerji harcadığını gösterdi"
+        ],
+        "correctIndex": 0,
+        "explanation": "REM keşfi, uyku sırasında beynin yüksek etkinlik ve rüya döngülerine girdiğini ortaya koydu."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Aserinsky ve Kleitman REM uykusunu hangi yılda bilimsel olarak yayımladı?",
+        "min": 1920,
+        "max": 1990,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1953
+      }
+    },
+    "en": {
+      "title": "Order Three Discoveries That Transformed Sleep Science",
+      "slug": "order-three-discoveries-that-transformed-sleep-science",
+      "factText": "From the first human EEG to REM sleep and glymphatic clearance, neuroscience revealed sleep as an active maintenance cycle.",
+      "deepDiveDetail": "During sleep, the brain consolidates memories and flushes metabolic byproducts rather than merely powering down.",
+      "sourceHint": "NINDS / NIH",
+      "sourceName": "NIH / Brain Basics: Understanding Sleep",
+      "sourceUrl": "https://www.ninds.nih.gov/health-information/public-education/brain-basics/brain-basics-understanding-sleep",
+      "tag": "Sleep Timeline",
+      "quiz": {
+        "question": "How did the discovery of REM sleep change neuroscience?",
+        "options": [
+          "It proved sleep is an active, cyclical brain state rather than passive shutdown",
+          "It showed dreams only happen while awake",
+          "It demonstrated that brain waves flatten completely at night"
+        ],
+        "correctIndex": 0,
+        "explanation": "REM sleep showed intense neural activity and vivid dreaming recurring in predictable cycles."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Aserinsky and Kleitman publish the discovery of REM sleep?",
+        "min": 1920,
+        "max": 1990,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1953
+      }
+    },
+    "seriesSlug": "psychology-series-2",
+    "relatedSlugs": [
+      "working-memorys-magical-limit",
+      "order-three-milestones-that-built-experimental-psychology",
+      "tiny-hay-particles-cause-holes-in-swiss-cheese"
+    ]
   }
 ]

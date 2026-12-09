@@ -238,6 +238,17 @@ export async function recordSrsReviewAndSync(
         mergeSrsQueueItems([json.item]);
         return json.item;
       }
+    } else if (res.status >= 500) {
+      const isEn = typeof document !== 'undefined' && document.documentElement?.lang === 'en';
+      window.dispatchEvent(
+        new CustomEvent('scrolly-toast', {
+          detail: {
+            text: isEn
+              ? 'Review saved locally, but cloud sync failed. Will retry later.'
+              : 'Tekrar bu cihaza kaydedildi ancak sunucu eşitlemesi başarısız oldu.',
+          },
+        })
+      );
     }
   } catch {
     // Offline fallback stays persisted in localStorage
