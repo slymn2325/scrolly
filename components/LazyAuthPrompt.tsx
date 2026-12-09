@@ -71,6 +71,11 @@ interface LazyAuthPromptProps {
   lang: Language;
   darkMode?: boolean;
   currentXp: number;
+  pendingMerge?: {
+    existingAccountSummary: AccountProgressSummary;
+    guestSummary: AccountProgressSummary;
+  } | null;
+  onPendingMergeCleared?: () => void;
   onCloseModal: () => void;
   onDismissNudge: () => void;
   onOpenModalFromNudge: () => void;
@@ -162,6 +167,36 @@ function mapOtpError(code: string | undefined, lang: Language, cooldownSec?: num
   }
 }
 
+function mapMergeError(code: string | undefined, lang: Language): string {
+  switch (code) {
+    case 'unauthenticated':
+      return lang === 'tr'
+        ? 'Doğrulama oturumun sona erdi. Misafir ilerlemen bu cihazda güvende; devam etmek için e-postanı tekrar doğrula.'
+        : 'Your verification session expired. Your guest progress is safe on this device — verify your email again to finish.';
+    case 'user_not_found':
+      return lang === 'tr'
+        ? 'Birleştirmeyi tamamlamak için hesabın bulunamadı. Hiçbir şey kaybolmadı, güvenle tekrar deneyebilirsin.'
+        : 'We could not find your account to complete the merge. Nothing was lost and you can retry safely.';
+    case 'rate_limited':
+      return lang === 'tr'
+        ? 'Şu anda çok fazla deneme yapıldı. Hiçbir şey kaybolmadı — birkaç saniye bekleyip tekrar dene.'
+        : 'Too many merge attempts right now. Nothing was lost — please wait a moment and retry safely.';
+    case 'network_error':
+      return lang === 'tr'
+        ? 'Sunucuya ulaşılamadı. Misafir ilerlemen bu cihazda güvende — bağlantını kontrol edip tekrar dene.'
+        : 'Could not reach the server. Nothing was lost — check your connection and retry safely.';
+    case 'merge_failed':
+    case 'payload_too_large':
+    case 'invalid_json':
+    case 'forbidden_origin':
+    case undefined:
+    default:
+      return lang === 'tr'
+        ? 'Bir sunucu sorunu nedeniyle ilerlemeni birleştiremedik. Hiçbir şey kaybolmadı ve güvenle tekrar deneyebilirsin.'
+        : 'We could not finish combining your progress due to a server issue. Nothing was lost and you can retry safely.';
+  }
+}
+
 function findNudgeHeader(): HTMLElement | null {
   const settings = document.querySelector('[data-testid="profile-settings-btn"]');
   const leaderboardTitle = document.querySelector('[data-testid="leaderboard-modal"] h2');
@@ -183,6 +218,8 @@ export default function LazyAuthPrompt({
   lang,
   darkMode: _darkMode = true,
   currentXp,
+  pendingMerge = null,
+  onPendingMergeCleared,
   onCloseModal,
   onDismissNudge,
   onOpenModalFromNudge,
@@ -191,16 +228,23 @@ export default function LazyAuthPrompt({
   const reduced = useReducedMotion() === true;
   const [mounted, setMounted] = useState(false);
   const [nudgeHost, setNudgeHost] = useState<HTMLElement | null>(null);
-  const [step, setStep] = useState<'email' | 'code' | 'merge-choice'>('email');
+  const [step, setStep] = useState<'email' | 'code' | 'merge-choice'>(
+    pendingMerge ? 'merge-choice' : 'email'
+  );
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [devOtpCode, setDevOtpCode] = useState<string | null>(null);
   const [cooldownSec, setCooldownSec] = useState(0);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [pendingUser, setPendingUser] = useState<AuthUserDto | null>(null);
-  const [existingSummary, setExistingSummary] = useState<AccountProgressSummary | null>(null);
-  const [guestSummary, setGuestSummary] = useState<AccountProgressSummary | null>(null);
+  const [mergeFailed, setMergeFailed] = useState(false);
+  const [mergeErrorCode, setMergeErrorCode] = useState<string | null>(null);
+  const [existingSummary, setExistingSummary] = useState<AccountProgressSummary | null>(
+    pendingMerge?.existingAccountSummary ?? null
+  );
+  const [guestSummary, setGuestSummary] = useState<AccountProgressSummary | null>(
+    pendingMerge?.guestSummary ?? null
+  );
 
   const { panelRef, layerRef } = useModalSurface(open && mounted, onCloseModal);
 
@@ -248,12 +292,26 @@ export default function LazyAuthPrompt({
   }, [nudgeOpen, open, nudgePlacement]);
 
   useEffect(() => {
+    if (!pendingMerge) return;
+    setExistingSummary(pendingMerge.existingAccountSummary);
+    setGuestSummary(pendingMerge.guestSummary);
+    setStep('merge-choice');
+  }, [pendingMerge]);
+
+  useEffect(() => {
     if (!open) {
       setErrorMsg(null);
+      setMergeErrorCode(null);
       return;
     }
+    if (pendingMerge) {
+      setExistingSummary(pendingMerge.existingAccountSummary);
+      setGuestSummary(pendingMerge.guestSummary);
+      setStep('merge-choice');
+    }
     setErrorMsg(null);
-  }, [open]);
+    setMergeErrorCode(null);
+  }, [open, pendingMerge]);
 
   useEffect(() => {
     if (cooldownSec <= 0) return;
@@ -313,22 +371,26 @@ export default function LazyAuthPrompt({
     });
     setBusy(false);
 
-    if (!res.ok || !res.authenticated || !res.user) {
-      setErrorMsg(mapOtpError(res.error, lang));
+    if (res.ok && res.needsMergeChoice && res.existingAccountSummary && res.guestSummary) {
+      setExistingSummary(res.existingAccountSummary);
+      setGuestSummary(res.guestSummary);
+      setMergeFailed(false);
+      setMergeErrorCode(null);
+      setStep('merge-choice');
       return;
     }
 
-    if (res.needsMergeChoice && res.existingAccountSummary && res.guestSummary) {
-      setPendingUser(res.user);
-      setExistingSummary(res.existingAccountSummary);
-      setGuestSummary(res.guestSummary);
-      setStep('merge-choice');
+    if (!res.ok || !res.authenticated || !res.user) {
+      setErrorMsg(mapOtpError(res.error, lang));
       return;
     }
 
     setStep('email');
     setCode('');
     setDevOtpCode(null);
+    setMergeFailed(false);
+    setMergeErrorCode(null);
+    onPendingMergeCleared?.();
     onAuthenticated(res.user, res.replaceLocal ? 'keep_existing' : 'merge', {
       resetDeviceId: Boolean(res.resetDeviceId),
     });
@@ -337,22 +399,26 @@ export default function LazyAuthPrompt({
   const handleResolveMergeChoice = async (mode: GuestMergeMode) => {
     setBusy(true);
     setErrorMsg(null);
+    setMergeErrorCode(null);
     const res = await mergeGuestToUser({ mode });
     setBusy(false);
 
-    const finalUser = res.ok && res.user ? res.user : pendingUser;
-    if (!finalUser) {
-      setErrorMsg(mapOtpError(res.error, lang));
+    if (!res.ok || !res.authenticated || !res.user) {
+      setMergeFailed(true);
+      setMergeErrorCode(res.error ?? 'merge_failed');
+      setErrorMsg(mapMergeError(res.error, lang));
       return;
     }
 
+    setMergeFailed(false);
+    setMergeErrorCode(null);
     setStep('email');
     setCode('');
     setDevOtpCode(null);
-    setPendingUser(null);
     setExistingSummary(null);
     setGuestSummary(null);
-    onAuthenticated(finalUser, 'keep_existing');
+    onPendingMergeCleared?.();
+    onAuthenticated(res.user, 'keep_existing');
   };
 
   const surfaceClass = 'border border-cik-line bg-cik-surface text-cik-text';
@@ -478,8 +544,8 @@ export default function LazyAuthPrompt({
                           ? '6 haneli kod'
                           : '6-digit code'
                         : lang === 'tr'
-                          ? 'Bu e-postada zaten bir hesap var'
-                          : 'An account already exists for this email'}
+                          ? 'Hesabını bağlamayı tamamla'
+                          : 'Finish linking your account'}
                   </h2>
                   <p className="cik-caption-2 mt-1 text-cik-text-2">
                     {step === 'email'
@@ -489,8 +555,8 @@ export default function LazyAuthPrompt({
                           ? `${email} adresine gönderilen kodu gir.`
                           : `Enter the code sent to ${email}.`
                         : lang === 'tr'
-                          ? 'Bu e-postaya bağlı bir hesabın zaten var. Hangi ilerleme ile devam etmek istersin?'
-                          : 'You already have an account linked to this email. Which progress would you like to continue with?'}
+                          ? 'E-postan doğrulandı; işlemi tamamlayana kadar misafir ilerlemen güvenle korunuyor.'
+                          : 'Your email is verified, and your guest progress is paused safely until you finish.'}
                   </p>
                 </div>
               </div>
@@ -519,15 +585,15 @@ export default function LazyAuthPrompt({
 
               {step === 'merge-choice' && existingSummary && guestSummary ? (
                 <div data-testid="lazy-auth-merge-choice" className="mt-4 flex flex-col gap-3">
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="relative grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div
                       data-testid="auth-existing-account-summary"
-                      className="rounded-cik-md border border-cik-line bg-cik-surface-2 p-3"
+                      className="rounded-cik-md border border-cik-line bg-cik-surface-2 p-3.5"
                     >
-                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta">
+                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-text-3">
                         {lang === 'tr' ? 'Kayıtlı Hesabın' : 'Your Existing Account'}
                       </p>
-                      <p className="cik-headline mt-1 truncate text-cik-text">
+                      <p className="cik-headline mt-1.5 truncate text-cik-text">
                         {existingSummary.nickname}
                       </p>
                       <p className="cik-caption-1 cik-tabular mt-1 text-cik-text-2">
@@ -541,15 +607,22 @@ export default function LazyAuthPrompt({
                     </div>
 
                     <div
-                      data-testid="auth-guest-device-summary"
-                      className="rounded-cik-md border border-cik-line bg-cik-pink p-3"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-1/2 top-1/2 z-10 hidden h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-cik-line bg-cik-surface text-xs font-bold text-cik-text-2 shadow-sm sm:flex"
                     >
-                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-text-2">
+                      +
+                    </div>
+
+                    <div
+                      data-testid="auth-guest-device-summary"
+                      className="rounded-cik-md border border-cik-cta/25 bg-cik-pink p-3.5"
+                    >
+                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta">
                         {lang === 'tr'
                           ? 'Bu Cihazdaki Misafir İlerlemen'
                           : 'Guest Progress on This Device'}
                       </p>
-                      <p className="cik-headline mt-1 truncate text-cik-text">
+                      <p className="cik-headline mt-1.5 truncate text-cik-text">
                         {guestSummary.nickname}
                       </p>
                       <p className="cik-caption-1 cik-tabular mt-1 text-cik-text-2">
@@ -563,43 +636,102 @@ export default function LazyAuthPrompt({
                     </div>
                   </div>
 
-                  <div className="mt-1 flex flex-col gap-2">
+                  <div
+                    data-testid="auth-combined-preview"
+                    className="cik-footnote cik-tabular rounded-cik-md border border-cik-mint-text/20 bg-cik-mint px-3.5 py-2.5 text-center font-semibold text-cik-mint-text"
+                  >
+                    {lang === 'tr'
+                      ? `Birleşik sonuç: ${(existingSummary.xp + guestSummary.xp).toLocaleString()} XP · ${Math.max(existingSummary.streak, guestSummary.streak)} gün seri · ${existingSummary.savedCount + guestSummary.savedCount} kaydedilen / beğenilen`
+                      : `Combined result: ${(existingSummary.xp + guestSummary.xp).toLocaleString()} XP · ${Math.max(existingSummary.streak, guestSummary.streak)} day streak · ${existingSummary.savedCount + guestSummary.savedCount} saved / liked`}
+                  </div>
+
+                  <div className="mt-1 flex flex-col gap-2.5">
+                    {mergeErrorCode === 'unauthenticated' ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        data-testid="auth-choice-reverify"
+                        onClick={() => {
+                          setStep('email');
+                          setErrorMsg(null);
+                          setMergeFailed(false);
+                          setMergeErrorCode(null);
+                          setExistingSummary(null);
+                          setGuestSummary(null);
+                          onPendingMergeCleared?.();
+                        }}
+                        className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
+                      >
+                        <Mail size={16} strokeWidth={2} aria-hidden="true" />
+                        <span>
+                          {lang === 'tr' ? 'E-postayı tekrar doğrula' : 'Verify email again'}
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        data-testid="auth-choice-merge-both"
+                        onClick={() => void handleResolveMergeChoice('merge')}
+                        className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
+                      >
+                        <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
+                        <span>
+                          {busy
+                            ? lang === 'tr'
+                              ? 'Birleştiriliyor...'
+                              : 'Merging...'
+                            : mergeFailed
+                              ? lang === 'tr'
+                                ? `Birleştirmeyi şimdi tekrar dene (${
+                                    guestSummary.xp > 0
+                                      ? `+${guestSummary.xp.toLocaleString()} XP`
+                                      : `${guestSummary.savedCount} kayıt`
+                                  })`
+                                : `Retry merge now (${
+                                    guestSummary.xp > 0
+                                      ? `+${guestSummary.xp.toLocaleString()} XP`
+                                      : `${guestSummary.savedCount} saved`
+                                  })`
+                              : lang === 'tr'
+                                ? `İlerlemeyi şimdi birleştir (${
+                                    guestSummary.xp > 0
+                                      ? `+${guestSummary.xp.toLocaleString()} XP`
+                                      : `${guestSummary.savedCount} kayıt`
+                                  })`
+                                : `Merge progress now (${
+                                    guestSummary.xp > 0
+                                      ? `+${guestSummary.xp.toLocaleString()} XP`
+                                      : `${guestSummary.savedCount} saved`
+                                  })`}
+                        </span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       disabled={busy}
                       data-testid="auth-choice-keep-existing"
                       onClick={() => void handleResolveMergeChoice('keep_existing')}
-                      className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
+                      className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-4 text-cik-text transition-colors hover:bg-cik-surface-2 disabled:opacity-60"
                     >
-                      <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                       <span>
                         {lang === 'tr'
-                          ? `Hesabımdaki ilerleme ile devam et (${existingSummary.xp.toLocaleString()} XP)`
-                          : `Continue with my account progress (${existingSummary.xp.toLocaleString()} XP)`}
+                          ? `Yalnızca mevcut hesabı koru (${existingSummary.xp.toLocaleString()} XP)`
+                          : `Keep existing account only (${existingSummary.xp.toLocaleString()} XP)`}
                       </span>
                     </button>
 
                     <button
                       type="button"
                       disabled={busy}
-                      data-testid="auth-choice-merge-both"
-                      onClick={() => void handleResolveMergeChoice('merge')}
-                      className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface-2 px-4 text-cik-text disabled:opacity-60"
+                      data-testid="auth-choice-decide-later"
+                      onClick={onCloseModal}
+                      className="cik-caption-1 w-full py-1.5 text-center font-medium text-cik-text-2 transition-colors hover:text-cik-text disabled:opacity-60"
                     >
-                      <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
-                      <span>
-                        {lang === 'tr'
-                          ? `Bu cihazdaki misafir ilerlemeyi hesabımla birleştir (${
-                              guestSummary.xp > 0
-                                ? `+${guestSummary.xp.toLocaleString()} XP`
-                                : `${guestSummary.savedCount} kayıt`
-                            })`
-                          : `Merge this device's guest progress into my account (${
-                              guestSummary.xp > 0
-                                ? `+${guestSummary.xp.toLocaleString()} XP`
-                                : `${guestSummary.savedCount} saved`
-                            })`}
-                      </span>
+                      {lang === 'tr'
+                        ? 'Daha sonra karar ver ve misafir olarak devam et'
+                        : 'Decide later and keep browsing as guest'}
                     </button>
                   </div>
                 </div>

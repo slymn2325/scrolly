@@ -425,7 +425,7 @@ export default function StoryShareModal({
   const canonicalCopyUrl = fact
     ? fact.sketchType === 'vocabulary'
       ? `${typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live'}${baseLang === 'en' ? '/en' : ''}/?category=vocabulary&vocab=${encodeURIComponent(fact.id)}`
-      : canonicalFactShareUrl(getFactPrimarySlug(fact), baseLang)
+      : canonicalFactShareUrl(fact, baseLang)
     : '';
 
   const handleCopyLink = async () => {
