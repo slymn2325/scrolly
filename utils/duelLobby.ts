@@ -5,6 +5,7 @@ import type { VocabularyCard } from '@/types/vocabulary';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 import {
   normalizeRoomCode,
+  type DuelMatchHistoryRecord,
   type ScrollaPlayer,
   type ScrollaReactionGif,
   type ScrollaRoom,
@@ -12,7 +13,13 @@ import {
 } from '@/lib/duelStore';
 import { pickSeededFacts } from '@/utils/seededRandom';
 
-export type { ScrollaPlayer, ScrollaReactionGif, ScrollaRoom, ScrollaRoomStatus };
+export type {
+  DuelMatchHistoryRecord,
+  ScrollaPlayer,
+  ScrollaReactionGif,
+  ScrollaRoom,
+  ScrollaRoomStatus,
+};
 
 export const DUEL_QUESTION_COUNTS = [3, 5, 7, 10] as const;
 export type DuelQuestionCount = (typeof DUEL_QUESTION_COUNTS)[number];
@@ -256,6 +263,8 @@ export interface ScrollaApiResult {
   error?: string;
   status?: number;
   retryAfterSec?: number;
+  etag?: string;
+  notModified?: boolean;
 }
 
 export function parseRetryAfterSec(rawHeader: string | null | undefined): number | undefined {
@@ -321,18 +330,32 @@ export async function createScrollaRoom(params: {
 
 export async function fetchScrollaRoom(
   code: string,
-  playerId: string
+  playerId: string,
+  options?: { etag?: string }
 ): Promise<ScrollaApiResult> {
   const cleanCode = normalizeRoomCode(code);
   if (cleanCode.length !== 6) {
     return { ok: false, error: 'invalid_code', status: 400 };
   }
   try {
+    const headers: Record<string, string> = {};
+    if (options?.etag) {
+      headers['If-None-Match'] = options.etag;
+    }
     const res = await fetch(
       `/api/duels/${encodeURIComponent(cleanCode)}?playerId=${encodeURIComponent(playerId)}`,
-      { cache: 'no-store', credentials: 'same-origin' }
+      { cache: 'no-store', credentials: 'same-origin', headers }
     );
     const retryAfterSec = parseRetryAfterSec(res.headers.get('Retry-After'));
+    const nextEtag = res.headers.get('etag') ?? options?.etag;
+    if (res.status === 304) {
+      return {
+        ok: true,
+        notModified: true,
+        etag: nextEtag ?? undefined,
+        status: 304,
+      };
+    }
     let json: {
       ok?: boolean;
       kicked?: boolean;
@@ -359,9 +382,238 @@ export async function fetchScrollaRoom(
       error: json.error ?? (!res.ok ? `http_${res.status}` : undefined),
       status: res.status,
       ...(retryAfterSec !== undefined ? { retryAfterSec } : {}),
+      etag: nextEtag ?? undefined,
     };
   } catch {
     return { ok: false, error: 'network_error' };
+  }
+}
+
+export interface ScrollaRoomSubscriptionCallbacks {
+  onRoom: (room: ScrollaRoom, serverNowMs: number) => void;
+  onKicked?: () => void;
+  onDeleted?: () => void;
+  onRetryState?: (retrySec: number | null) => void;
+  shouldSkipPoll?: () => boolean;
+  pollBaseMs?: number;
+  pollMaxBackoffMs?: number;
+}
+
+/**
+ * Subscribes to live Scrolla room updates over SSE (`GET /api/duels/[code]/stream`),
+ * automatically falling back to ETag-aware adaptive polling (with Retry-After and
+ * exponential backoff + jitter on 429/5xx/network errors) whenever SSE disconnects
+ * or is unsupported, and stopping fallback polling as soon as SSE reconnects.
+ */
+export function subscribeToScrollaRoom(
+  code: string,
+  playerId: string,
+  callbacks: ScrollaRoomSubscriptionCallbacks
+): () => void {
+  const cleanCode = normalizeRoomCode(code);
+  if (cleanCode.length !== 6 || typeof window === 'undefined') {
+    return () => {};
+  }
+
+  const baseMs = callbacks.pollBaseMs ?? 2500;
+  const maxBackoffMs = callbacks.pollMaxBackoffMs ?? 15_000;
+
+  let closed = false;
+  let etag: string | undefined;
+  let fallbackActive = false;
+  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  let consecutiveFailures = 0;
+  let eventSource: EventSource | null = null;
+
+  const stopFallbackPolling = () => {
+    fallbackActive = false;
+    consecutiveFailures = 0;
+    if (fallbackTimer !== null) {
+      clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
+  };
+
+  const scheduleNextFallbackPoll = (delayMs: number) => {
+    if (closed || !fallbackActive) return;
+    if (fallbackTimer !== null) {
+      clearTimeout(fallbackTimer);
+    }
+    fallbackTimer = setTimeout(() => {
+      fallbackTimer = null;
+      void runFallbackPoll();
+    }, delayMs);
+  };
+
+  const runFallbackPoll = async () => {
+    if (closed || !fallbackActive) return;
+    if (callbacks.shouldSkipPoll?.()) {
+      scheduleNextFallbackPoll(baseMs);
+      return;
+    }
+    const res = await fetchScrollaRoom(cleanCode, playerId, { etag });
+    if (closed || !fallbackActive) return;
+    if (res.etag) etag = res.etag;
+    if (res.notModified) {
+      consecutiveFailures = 0;
+      callbacks.onRetryState?.(null);
+      scheduleNextFallbackPoll(baseMs);
+      return;
+    }
+    if (res.kicked) {
+      callbacks.onRetryState?.(null);
+      callbacks.onKicked?.();
+      return;
+    }
+    if (res.status === 404) {
+      callbacks.onRetryState?.(null);
+      callbacks.onDeleted?.();
+      return;
+    }
+    if (res.ok && res.room) {
+      consecutiveFailures = 0;
+      callbacks.onRetryState?.(null);
+      callbacks.onRoom(res.room, res.serverNowMs ?? Date.now());
+      scheduleNextFallbackPoll(baseMs);
+      return;
+    }
+    if (
+      res.status === 429 ||
+      res.error === 'network_error' ||
+      (typeof res.status === 'number' && res.status >= 500)
+    ) {
+      consecutiveFailures += 1;
+      const expDelayMs = Math.min(
+        maxBackoffMs,
+        baseMs * Math.pow(2, Math.min(consecutiveFailures - 1, 4))
+      );
+      const jitterMs = Math.floor(Math.random() * 400);
+      const retryAfterMs =
+        typeof res.retryAfterSec === 'number' && res.retryAfterSec > 0
+          ? res.retryAfterSec * 1000
+          : 0;
+      const nextDelayMs = Math.max(retryAfterMs, expDelayMs) + jitterMs;
+      callbacks.onRetryState?.(Math.max(1, Math.ceil(nextDelayMs / 1000)));
+      scheduleNextFallbackPoll(nextDelayMs);
+      return;
+    }
+    scheduleNextFallbackPoll(baseMs);
+  };
+
+  const startFallbackPolling = () => {
+    if (closed || fallbackActive) return;
+    fallbackActive = true;
+    void runFallbackPoll();
+  };
+
+  if (typeof EventSource !== 'undefined') {
+    const streamUrl = `/api/duels/${encodeURIComponent(cleanCode)}/stream?playerId=${encodeURIComponent(playerId)}`;
+    try {
+      eventSource = new EventSource(streamUrl, { withCredentials: true });
+      eventSource.onopen = () => {
+        stopFallbackPolling();
+        callbacks.onRetryState?.(null);
+      };
+      eventSource.addEventListener('room', (evt) => {
+        if (closed) return;
+        stopFallbackPolling();
+        callbacks.onRetryState?.(null);
+        try {
+          const data = JSON.parse((evt as MessageEvent<string>).data) as {
+            ok?: boolean;
+            kicked?: boolean;
+            room?: ScrollaRoom;
+            serverNow?: string;
+          };
+          if (data.kicked) {
+            callbacks.onKicked?.();
+            return;
+          }
+          if (data.ok && data.room) {
+            callbacks.onRoom(data.room, parseServerNow(data.serverNow));
+          }
+        } catch {
+          // Ignore malformed SSE payload
+        }
+      });
+      eventSource.addEventListener('room_deleted', () => {
+        if (closed) return;
+        stopFallbackPolling();
+        callbacks.onRetryState?.(null);
+        eventSource?.close();
+        callbacks.onDeleted?.();
+      });
+      eventSource.onerror = () => {
+        if (closed) return;
+        startFallbackPolling();
+      };
+    } catch {
+      startFallbackPolling();
+    }
+  } else {
+    startFallbackPolling();
+  }
+
+  return () => {
+    closed = true;
+    stopFallbackPolling();
+    if (eventSource) {
+      eventSource.close();
+      eventSource = null;
+    }
+  };
+}
+
+export async function fetchPublicScrollaRooms(options?: {
+  mode?: '1v1' | 'arena';
+  category?: string;
+  limit?: number;
+}): Promise<{ ok: boolean; rooms: ScrollaRoom[]; serverNowMs?: number }> {
+  try {
+    const params = new URLSearchParams({ public: 'true' });
+    if (options?.mode) params.set('mode', options.mode);
+    if (options?.category && options.category !== 'all') params.set('category', options.category);
+    if (options?.limit) params.set('limit', String(options.limit));
+    const res = await fetch(`/api/duels?${params.toString()}`, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+    });
+    const json = (await res.json()) as {
+      ok?: boolean;
+      rooms?: ScrollaRoom[];
+      serverNow?: string;
+    };
+    return {
+      ok: Boolean(res.ok && json.ok),
+      rooms: Array.isArray(json.rooms) ? json.rooms : [],
+      serverNowMs: parseServerNow(json.serverNow),
+    };
+  } catch {
+    return { ok: false, rooms: [] };
+  }
+}
+
+export async function fetchDuelMatchHistory(
+  playerId?: string,
+  limit = 15
+): Promise<{ ok: boolean; history: DuelMatchHistoryRecord[] }> {
+  try {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (playerId) params.set('playerId', playerId);
+    const res = await fetch(`/api/duels/history?${params.toString()}`, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+    });
+    const json = (await res.json()) as {
+      ok?: boolean;
+      history?: DuelMatchHistoryRecord[];
+    };
+    return {
+      ok: Boolean(res.ok && json.ok),
+      history: Array.isArray(json.history) ? json.history : [],
+    };
+  } catch {
+    return { ok: false, history: [] };
   }
 }
 
@@ -444,15 +696,21 @@ export function startScrollaRoom(
 export function completeScrollaRoom(
   code: string,
   playerId: string,
-  score: number,
-  options?: { elapsedSec?: number; answers?: boolean[] }
+  _score: number,
+  options?: {
+    elapsedSec?: number;
+    selectedOptionIndices?: (number | null)[];
+    lang?: Language;
+  }
 ): Promise<ScrollaApiResult> {
   return postScrollaAction(code, {
     action: 'complete',
     playerId,
-    score,
     ...(options?.elapsedSec !== undefined ? { elapsedSec: options.elapsedSec } : {}),
-    ...(options?.answers !== undefined ? { answers: options.answers } : {}),
+    ...(options?.selectedOptionIndices !== undefined
+      ? { selectedOptionIndices: options.selectedOptionIndices }
+      : {}),
+    ...(options?.lang ? { lang: options.lang } : {}),
   });
 }
 

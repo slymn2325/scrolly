@@ -63,6 +63,8 @@ import type { DuelKind, DuelPayload } from '@/utils/duelCodec';
 import {
   completeScrollaRoom,
   DUEL_QUESTION_COUNTS,
+  fetchDuelMatchHistory,
+  fetchPublicScrollaRooms,
   fetchScrollaRoom,
   getOrCreateScrollaPlayerId,
   kickScrollaPlayer,
@@ -73,7 +75,9 @@ import {
   sendScrollaReaction,
   setSelfScrollaReady,
   startScrollaRoom,
+  subscribeToScrollaRoom,
   joinScrollaRoom,
+  type DuelMatchHistoryRecord,
 } from '@/utils/duelLobby';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
 import { extractInviteCode } from '@/utils/inviteCode';
@@ -269,6 +273,7 @@ async function createArenaAwareRoom(params: {
   category: CategoryFilter;
   questionCount: number;
   cardIds?: string[];
+  isPublic?: boolean;
 }): Promise<{ ok: boolean; room?: ScrollaRoom; serverNowMs?: number; error?: string }> {
   try {
     const res = await fetch('/api/duels', {
@@ -321,6 +326,10 @@ export default function DuelModal({
     (seedFact.category as CategoryFilter) || 'all'
   );
   const [roomMode, setRoomMode] = useState<'1v1' | 'arena'>('1v1');
+  const [isPublicRoom, setIsPublicRoom] = useState<boolean>(false);
+  const [publicRooms, setPublicRooms] = useState<ScrollaRoom[]>([]);
+  const [loadingPublicRooms, setLoadingPublicRooms] = useState<boolean>(false);
+  const [matchHistory, setMatchHistory] = useState<DuelMatchHistoryRecord[]>([]);
   const [arenaMaxPlayers, setArenaMaxPlayers] = useState<number>(40);
   const [arenaRoundSeconds, setArenaRoundSeconds] = useState<number>(20);
   const [questionCount, setQuestionCount] = useState<number>(5);
@@ -699,38 +708,41 @@ export default function DuelModal({
     applyRoomSync,
   ]);
 
-  // Adaptive room polling (1500ms steady state, exponential backoff + jitter on 429/network errors)
+  // Load public quick-match lobbies and recent match history while in setup view
+  useEffect(() => {
+    if (!open || phase !== 'setup') return;
+    let cancelled = false;
+    setLoadingPublicRooms(true);
+    void Promise.all([
+      fetchPublicScrollaRooms({ limit: 8 }),
+      fetchDuelMatchHistory(myPlayerId, 5),
+    ]).then(([pubRes, histRes]) => {
+      if (cancelled) return;
+      setLoadingPublicRooms(false);
+      if (pubRes.ok) setPublicRooms(pubRes.rooms);
+      if (histRes.ok) setMatchHistory(histRes.history);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, phase, myPlayerId]);
+
+  // Real-time room updates via SSE (`GET /api/duels/[code]/stream`), falling back to ETag-aware adaptive polling on disconnect
   useEffect(() => {
     if (!open || phase !== 'lobby' || !room?.code || botLocalRoom) {
       setPollRetrySec(null);
       return;
     }
-    let active = true;
-    let timeoutId: number | null = null;
-    let consecutiveFailures = 0;
+    const roomCode = room.code;
 
-    const scheduleNext = (delayMs: number) => {
-      if (!active) return;
-      timeoutId = window.setTimeout(() => {
-        void poll();
-      }, delayMs);
-    };
-
-    const poll = async () => {
-      if (!active) return;
-      if (busyActionRef.current === 'ready' || busyActionRef.current === 'start') {
-        scheduleNext(POLL_BASE_MS);
-        return;
-      }
-      const seqAtStart = mutationSeqRef.current;
-      const res = await fetchScrollaRoom(room.code, myPlayerId);
-      if (!active) return;
-      if (seqAtStart !== mutationSeqRef.current) {
-        scheduleNext(POLL_BASE_MS);
-        return;
-      }
-
-      if (res.kicked) {
+    const unsubscribe = subscribeToScrollaRoom(roomCode, myPlayerId, {
+      pollBaseMs: POLL_BASE_MS,
+      pollMaxBackoffMs: POLL_MAX_BACKOFF_MS,
+      shouldSkipPoll: () => busyActionRef.current === 'ready' || busyActionRef.current === 'start',
+      onRetryState: (retrySec) => {
+        setPollRetrySec(retrySec);
+      },
+      onKicked: () => {
         clearPersistedDuelLobby();
         setPollRetrySec(null);
         setRoom(null);
@@ -745,48 +757,17 @@ export default function DuelModal({
             ? 'Lobi lideri seni odadan çıkardı.'
             : 'You were removed by the room leader.'
         );
-        return;
-      }
-
-      if (res.ok && res.room) {
-        consecutiveFailures = 0;
+      },
+      onRoom: (nextRoom, serverNowMs) => {
+        if (busyActionRef.current === 'ready' || busyActionRef.current === 'start') return;
         setPollRetrySec(null);
-        applyRoomSync(res.room, res.serverNowMs);
-        scheduleNext(POLL_BASE_MS);
-        return;
-      }
-
-      if (
-        res.status === 429 ||
-        res.error === 'network_error' ||
-        (typeof res.status === 'number' && res.status >= 500)
-      ) {
-        consecutiveFailures += 1;
-        const expDelayMs = Math.min(
-          POLL_MAX_BACKOFF_MS,
-          POLL_BASE_MS * Math.pow(2, Math.min(consecutiveFailures - 1, 4))
-        );
-        const jitterMs = Math.floor(Math.random() * 400);
-        const retryAfterMs =
-          typeof res.retryAfterSec === 'number' && res.retryAfterSec > 0
-            ? res.retryAfterSec * 1000
-            : 0;
-        const nextDelayMs = Math.max(retryAfterMs, expDelayMs) + jitterMs;
-        setPollRetrySec(Math.max(1, Math.ceil(nextDelayMs / 1000)));
-        scheduleNext(nextDelayMs);
-        return;
-      }
-
-      scheduleNext(POLL_BASE_MS);
-    };
-
-    scheduleNext(POLL_BASE_MS);
+        applyRoomSync(nextRoom, serverNowMs);
+      },
+    });
 
     return () => {
-      active = false;
-      if (timeoutId !== null) {
-        window.clearTimeout(timeoutId);
-      }
+      unsubscribe();
+      setPollRetrySec(null);
     };
   }, [open, phase, room?.code, botLocalRoom, myPlayerId, applyRoomSync, lang, onClearRoomCode]);
 
@@ -966,6 +947,7 @@ export default function DuelModal({
       category,
       questionCount,
       cardIds: chosenCardIds.length >= 2 ? chosenCardIds : undefined,
+      isPublic: isPublicRoom,
     });
     setBusyAction(null);
 
@@ -1253,7 +1235,7 @@ export default function DuelModal({
     [activeRoom]
   );
 
-  const handleArenaAnswer = async (roundIndex: number, optionIndex: number, correct: boolean) => {
+  const handleArenaAnswer = async (roundIndex: number, optionIndex: number) => {
     if (!activeRoom || busyAction === 'arena-answer') return;
     if (selectedArenaOption[roundIndex] !== undefined) return;
     onButtonPop();
@@ -1266,7 +1248,8 @@ export default function DuelModal({
       action: 'round_answer',
       playerId: myPlayerId,
       roundIndex,
-      correct,
+      selectedOptionIndex: optionIndex,
+      lang,
       elapsedSec: elapsedInRound,
     });
     setBusyAction(null);
@@ -1713,6 +1696,29 @@ export default function DuelModal({
                   </div>
                 </div>
 
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-cik-text">
+                      {lang === 'tr' ? 'Herkese Açık Hızlı Eşleşme' : 'Public Quick-Match Lobby'}
+                    </p>
+                    <p className="text-[11px] text-cik-text-2">
+                      {lang === 'tr'
+                        ? 'Oda kodu olmadan diğer oyuncular açık lobiler listesinde görebilir.'
+                        : 'Let other players discover and join without needing a room code.'}
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    data-testid="duel-public-toggle"
+                    checked={isPublicRoom}
+                    onChange={(e) => {
+                      onButtonPop();
+                      setIsPublicRoom(e.target.checked);
+                    }}
+                    className="h-4 w-4 shrink-0 accent-cik-cta"
+                  />
+                </label>
+
                 <div className="pt-2">
                   <motion.button
                     type="button"
@@ -1806,6 +1812,109 @@ export default function DuelModal({
                       </button>
                     </div>
                   </section>
+
+                  {/* Public Quick-Match Lobbies */}
+                  <section
+                    data-testid="duel-public-lobbies"
+                    className="space-y-3 rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold uppercase tracking-wide text-cik-cta">
+                        {lang === 'tr' ? 'Açık Lobiler (Hızlı Eşleşme)' : 'Open Quick-Match Lobbies'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLoadingPublicRooms(true);
+                          void fetchPublicScrollaRooms({ limit: 8 }).then((res) => {
+                            setLoadingPublicRooms(false);
+                            if (res.ok) setPublicRooms(res.rooms);
+                          });
+                        }}
+                        className="text-[11px] font-bold text-cik-text-2 underline-offset-2 hover:text-cik-text hover:underline"
+                      >
+                        {lang === 'tr' ? 'Yenile' : 'Refresh'}
+                      </button>
+                    </div>
+                    {loadingPublicRooms ? (
+                      <p className="text-xs text-cik-text-2">
+                        {lang === 'tr' ? 'Açık lobiler yükleniyor...' : 'Loading open lobbies...'}
+                      </p>
+                    ) : publicRooms.length === 0 ? (
+                      <p className="text-xs text-cik-text-2">
+                        {lang === 'tr'
+                          ? 'Şu anda açık lobi yok. Yukarıdan "Herkese Açık" seçeneğiyle ilk odayı sen kur!'
+                          : 'No open lobbies right now. Toggle Public Quick-Match to host the first one!'}
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {publicRooms.map((pub) => {
+                          const host = pub.players.find((p) => p.id === pub.hostId) ?? pub.players[0];
+                          const isArena = normalizeRoomMode(pub.mode) === 'arena';
+                          const maxCap = pub.maxPlayers ?? (isArena ? 40 : 2);
+                          return (
+                            <div
+                              key={pub.code}
+                              data-testid={`public-lobby-${pub.code}`}
+                              className="flex items-center justify-between gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-3 py-2"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-extrabold text-cik-text">
+                                  {host?.name || pub.code} · {isArena ? 'Arena' : '1v1'}
+                                </p>
+                                <p className="text-[11px] text-cik-text-2">
+                                  {pub.players.length}/{maxCap} · {pub.questionCount}{' '}
+                                  {lang === 'tr' ? 'soru' : 'qs'} · #{pub.code}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={busyAction === 'join'}
+                                onClick={() => void joinRoomByCode(pub.code)}
+                                className="shrink-0 rounded-xl bg-cik-cta px-3 py-1.5 text-xs font-bold text-cik-on-cta disabled:opacity-50"
+                              >
+                                {lang === 'tr' ? 'Katıl' : 'Join'}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+
+                  {/* Recent Match History */}
+                  {matchHistory.length > 0 && (
+                    <section
+                      data-testid="duel-match-history"
+                      className="space-y-2.5 rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm"
+                    >
+                      <p className="text-xs font-bold uppercase tracking-wide text-cik-text-2">
+                        {lang === 'tr' ? 'Son Maç Geçmişi' : 'Recent Match History'}
+                      </p>
+                      <div className="space-y-2">
+                        {matchHistory.map((item) => (
+                          <div
+                            key={item.roomCode}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-3 py-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-extrabold text-cik-text">
+                                🏆 {item.winnerName || '—'} · #{item.roomCode}
+                              </p>
+                              <p className="text-[11px] text-cik-text-2">
+                                {item.mode === 'arena' ? 'Arena' : '1v1'} ·{' '}
+                                {item.participants.length}{' '}
+                                {lang === 'tr' ? 'oyuncu' : 'players'}
+                              </p>
+                            </div>
+                            <span className="shrink-0 font-mono font-black text-cik-cta">
+                              {item.participants[0]?.score ?? 0} XP
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
 
                   <section className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
                     <p className="text-xs font-bold uppercase tracking-wide text-cik-cta">
@@ -2050,7 +2159,7 @@ export default function DuelModal({
                                       type="button"
                                       disabled={revealed || busyAction === 'arena-answer'}
                                       onClick={() =>
-                                        void handleArenaAnswer(activeRound, optIdx, isCorrectOpt)
+                                        void handleArenaAnswer(activeRound, optIdx)
                                       }
                                       className={`flex min-h-11 w-full items-center justify-between rounded-xl border px-3.5 py-2 text-left text-xs font-bold transition ${
                                         revealed

@@ -63,6 +63,8 @@ export interface UiChromeCopy {
   translatingLabel: string;
   hiddenAnswerLabel: string;
   keyboardLabel: string;
+  vocabListenNormalContext: string;
+  vocabListenSlowContext: string;
 }
 
 const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
@@ -115,6 +117,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Çevriliyor...',
     hiddenAnswerLabel: 'Gizli cevap',
     keyboardLabel: 'Klavye',
+    vocabListenNormalContext: 'Normal hızda dinle',
+    vocabListenSlowContext: 'Yavaş dinle',
   },
   en: {
     brandSub: 'Science & Lang',
@@ -165,6 +169,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Translating...',
     hiddenAnswerLabel: 'Hidden answer',
     keyboardLabel: 'Keyboard',
+    vocabListenNormalContext: 'Listen at normal speed',
+    vocabListenSlowContext: 'Listen slowly',
   },
   es: {
     brandSub: 'Ciencia e Idioma',
@@ -215,6 +221,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Traduciendo...',
     hiddenAnswerLabel: 'Respuesta oculta',
     keyboardLabel: 'Teclado',
+    vocabListenNormalContext: 'Escuchar a velocidad normal',
+    vocabListenSlowContext: 'Escuchar despacio',
   },
   de: {
     brandSub: 'Wissen & Sprache',
@@ -265,6 +273,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Übersetze...',
     hiddenAnswerLabel: 'Versteckte Antwort',
     keyboardLabel: 'Tastatur',
+    vocabListenNormalContext: 'In normaler Geschwindigkeit anhören',
+    vocabListenSlowContext: 'Langsam anhören',
   },
   fr: {
     brandSub: 'Science & Langue',
@@ -315,6 +325,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Traduction...',
     hiddenAnswerLabel: 'Réponse cachée',
     keyboardLabel: 'Clavier',
+    vocabListenNormalContext: 'Écouter à vitesse normale',
+    vocabListenSlowContext: 'Écouter lentement',
   },
   it: {
     brandSub: 'Scienza e Lingue',
@@ -365,6 +377,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Traduzione...',
     hiddenAnswerLabel: 'Risposta nascosta',
     keyboardLabel: 'Tastiera',
+    vocabListenNormalContext: 'Ascolta a velocità normale',
+    vocabListenSlowContext: 'Ascolta lentamente',
   },
   pt: {
     brandSub: 'Ciência e Idioma',
@@ -415,6 +429,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Traduzindo...',
     hiddenAnswerLabel: 'Resposta oculta',
     keyboardLabel: 'Teclado',
+    vocabListenNormalContext: 'Ouvir em velocidade normal',
+    vocabListenSlowContext: 'Ouvir devagar',
   },
   ja: {
     brandSub: '科学と言語',
@@ -464,6 +480,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: '翻訳中...',
     hiddenAnswerLabel: '隠された答え',
     keyboardLabel: 'キーボード',
+    vocabListenNormalContext: '通常速度で再生',
+    vocabListenSlowContext: 'ゆっくり再生',
   },
   ko: {
     brandSub: '과학과 언어',
@@ -513,6 +531,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: '번역 중...',
     hiddenAnswerLabel: '숨겨진 정답',
     keyboardLabel: '키보드',
+    vocabListenNormalContext: '보통 속도로 듣기',
+    vocabListenSlowContext: '천천히 듣기',
   },
   ar: {
     brandSub: 'العلوم واللغات',
@@ -562,6 +582,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'جارٍ الترجمة...',
     hiddenAnswerLabel: 'إجابة مخفية',
     keyboardLabel: 'لوحة المفاتيح',
+    vocabListenNormalContext: 'الاستماع بالسرعة العادية',
+    vocabListenSlowContext: 'الاستماع ببطء',
   },
   ru: {
     brandSub: 'Наука и языки',
@@ -612,6 +634,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Перевод...',
     hiddenAnswerLabel: 'Скрытый ответ',
     keyboardLabel: 'Клавиатура',
+    vocabListenNormalContext: 'Слушать с обычной скоростью',
+    vocabListenSlowContext: 'Слушать медленно',
   },
   zh: {
     brandSub: '科学与语言',
@@ -661,10 +685,34 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: '翻译中...',
     hiddenAnswerLabel: '隐藏答案',
     keyboardLabel: '键盘',
+    vocabListenNormalContext: '正常语速朗读',
+    vocabListenSlowContext: '慢速朗读',
   },
 };
 
 export function getUiChromeCopy(lang?: string | null): UiChromeCopy {
   const normalized = normalizeEnabledLanguage(lang) ?? 'en';
   return UI_CHROME_COPY[normalized] ?? UI_CHROME_COPY.en;
+}
+
+export type VocabPlaybackSpeed = '1x' | '0.7x';
+
+export function formatNotificationsAriaLabel(
+  lang?: string | null,
+  unreadCount = 0,
+): string {
+  const chrome = getUiChromeCopy(lang);
+  return unreadCount > 0 ? `${chrome.notifications}, ${unreadCount}` : chrome.notifications;
+}
+
+export function formatVocabPlaybackSrContext(
+  lang: string | null | undefined,
+  speed: VocabPlaybackSpeed,
+  word: string,
+): string {
+  const chrome = getUiChromeCopy(lang);
+  const action =
+    speed === '0.7x' ? chrome.vocabListenSlowContext : chrome.vocabListenNormalContext;
+  const trimmedWord = word.trim();
+  return trimmedWord ? `${action}: ${trimmedWord}` : action;
 }
