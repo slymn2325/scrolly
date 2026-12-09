@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, HelpCircle, RotateCw, Sparkles, Target } from 'lucide-react';
 import GuessBellCurve, { type GuessDistributionPayload } from '@/components/GuessBellCurve';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import { getSyncUiStrings } from '@/i18n/lazyLoader';
 import { FEED_EXPERIENCE_COPY, type Language, translations } from '@/i18n/translations';
 import { formatValueWithUnit } from '@/lib/formatUnit';
@@ -173,10 +174,11 @@ export default function GuessWidget({
     });
 
     if (typeof window !== 'undefined') {
-      void fetch('/api/facts/guess-distribution', {
+      void clientFetch('/api/facts/guess-distribution', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.telemetry,
         body: JSON.stringify({
           slug: factId,
           guess: sliderValue,

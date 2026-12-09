@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import {
   AlertCircle,
   BookCheck,
@@ -123,10 +124,11 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
     setIsSubmitting(true);
 
     try {
-      const response = await fetch('/api/contact', {
+      const response = await clientFetch('/api/contact', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
         body: JSON.stringify({
           name: trimmedName,
           email: trimmedEmail,

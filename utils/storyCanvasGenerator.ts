@@ -1,4 +1,5 @@
 import { getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import { detectMediaProvider } from '@/lib/mediaProvider';
 import type { FactCard } from '@/types/fact';
 import { staticPosterUrl } from '@/utils/cardMediaUrl';
@@ -227,7 +228,7 @@ export async function fetchProxiedMediaFile(
   const proxyUrl = trimmed.startsWith('/') && !trimmed.startsWith('/api/media-proxy')
     ? trimmed
     : buildMediaProxyUrl(trimmed);
-  const res = await fetch(proxyUrl);
+  const res = await clientFetch(proxyUrl, { timeoutMs: CLIENT_FETCH_TIMEOUTS.media });
   if (!res.ok) {
     throw new Error(`Media proxy failed with status ${res.status}`);
   }

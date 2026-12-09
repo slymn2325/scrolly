@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import CookieBanner from '@/components/CookieBanner';
 import Skeleton from '@/components/cikartma/Skeleton';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { vocabCardToFactCard } from '@/utils/duelLobby';
 import DeferredAdSense from '@/components/DeferredAdSense';
@@ -360,11 +361,12 @@ async function syncLanguageProfileFields(payload: {
   if (typeof window === 'undefined') return;
   try {
     const deviceId = getOrCreateDeviceId();
-    await fetch('/api/profile', {
+    await clientFetch('/api/profile', {
       method: 'POST',
       cache: 'no-store',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.telemetry,
       body: JSON.stringify({
         deviceId,
         uiLang: payload.uiLang,
@@ -1523,8 +1525,9 @@ export default function HomeClient({
   const loadUiStringsForLang = useCallback(async (nextUi: EnabledLanguageCode) => {
     setUiStrings(getSyncUiStrings(nextUi));
     try {
-      const res = await fetch(`/api/i18n/${encodeURIComponent(nextUi)}`, {
+      const res = await clientFetch(`/api/i18n/${encodeURIComponent(nextUi)}`, {
         cache: 'force-cache',
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
       });
       if (res.ok) {
         const json = (await res.json()) as {
@@ -1582,8 +1585,9 @@ export default function HomeClient({
           cefr: pairCefr,
           limit: '60',
         });
-        const res = await fetch(`/api/vocab?${params.toString()}`, {
+        const res = await clientFetch(`/api/vocab?${params.toString()}`, {
           cache: 'no-store',
+          timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
         });
         if (!res.ok) return;
         const json = (await res.json()) as {
@@ -1835,10 +1839,11 @@ export default function HomeClient({
     const translateSingle = async (targetFact: FactCardType, cacheKey: string) => {
       try {
         const slug = targetFact.slug || targetFact.en.slug || targetFact.tr.slug || targetFact.id;
-        const res = await fetch('/api/facts/translate', {
+        const res = await clientFetch('/api/facts/translate', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
+          timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
           body: JSON.stringify({ slug, targetLang: requestLang }),
         });
         if (res.status === 429 || res.status === 503) {
@@ -2862,12 +2867,13 @@ export default function HomeClient({
 
     // Zero the previous device profile (if any), then persist the fresh anonymous id.
     if (previousDeviceId && previousDeviceId !== 'server') {
-      void fetch('/api/profile', {
+      void clientFetch('/api/profile', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deviceId: previousDeviceId, ...zeroedProfile }),
         keepalive: true,
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.telemetry,
       }).catch(() => {
         // Best-effort remote wipe; local clear already succeeded.
       });

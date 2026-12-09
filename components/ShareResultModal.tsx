@@ -13,8 +13,10 @@ import {
   Film,
   Mail,
   MessageCircle,
+  RefreshCw,
   Share2,
   Swords,
+  WifiOff,
 } from 'lucide-react';
 import AdSlot from '@/components/AdSlot';
 import { Button, Toast } from '@/components/cikartma';
@@ -30,6 +32,12 @@ import {
   type Language,
   translations,
 } from '@/i18n/translations';
+import { createAdaptivePoller, type AdaptivePoller } from '@/lib/adaptivePoller';
+import {
+  CLIENT_FETCH_TIMEOUTS,
+  clientFetch,
+  isFetchTimeoutError,
+} from '@/lib/clientFetch';
 import { isShortRoomCode, type ScrollaRoom } from '@/lib/duelStore';
 import type { ChallengeQuestionSnapshot } from '@/types/challenge';
 import { copyTextToClipboard } from '@/utils/clipboard';
@@ -88,11 +96,16 @@ export default function ShareResultModal({
     duelConfig?.duelId && isShortRoomCode(duelConfig.duelId) ? duelConfig.duelId : null
   );
   const [polledRoom, setPolledRoom] = useState<ScrollaRoom | null>(null);
+  const [pollConnectionIssue, setPollConnectionIssue] = useState<
+    null | 'reconnecting' | 'rate_limited' | 'not_found'
+  >(null);
   const [showReactionDrawer, setShowReactionDrawer] = useState(false);
   const [sendingReaction, setSendingReaction] = useState(false);
   const [localReactions, setLocalReactions] = useState<GiphyReactionItemDisplay[]>([]);
   const [authEmail, setAuthEmail] = useState<string | null>(null);
   const pendingRoomRef = useRef<Promise<string | null> | null>(null);
+  const resultPollerRef = useRef<AdaptivePoller | null>(null);
+  const opponentFinishedAtRef = useRef<number | null>(null);
   const t = translations[lang];
 
   useEffect(() => {
@@ -283,27 +296,77 @@ export default function ShareResultModal({
     };
   }, [badgeCategory, challengerNickname, createdRoomCode, effectiveQuestionIds]);
 
-  // Poll live 1v1 Scrolla room for opponent completion and reaction GIFs
+  // Adaptive sequential polling for live 1v1 opponent completion and post-match reaction GIFs
   useEffect(() => {
-    if (!isRealServerDuel || !duelConfig?.duelId) return;
+    if (!isRealServerDuel || !duelConfig?.duelId) {
+      setPollConnectionIssue(null);
+      return;
+    }
     const roomCode = duelConfig.duelId;
+    const REACTION_GRACE_WINDOW_MS = 30_000;
+    const REACTION_POLL_INTERVAL_MS = 4_000;
     let cancelled = false;
+    let consecutiveErrors = 0;
+    opponentFinishedAtRef.current = null;
 
-    const pullRoom = async () => {
-      const res = await fetchScrollaRoom(roomCode, activePlayerId);
-      if (!cancelled && res.ok && res.room) {
-        setPolledRoom(res.room);
-      }
-    };
+    const poller = createAdaptivePoller({
+      baseIntervalMs: 1_500,
+      maxIntervalMs: 15_000,
+      runImmediately: true,
+      poll: async (signal) => {
+        const res = await fetchScrollaRoom(roomCode, activePlayerId, { signal });
+        if (cancelled || res.aborted) {
+          return { status: 'stop' };
+        }
 
-    void pullRoom();
-    const timer = setInterval(() => {
-      void pullRoom();
-    }, 1500);
+        if (res.ok && res.room) {
+          consecutiveErrors = 0;
+          setPollConnectionIssue(null);
+          setPolledRoom(res.room);
+
+          const opponent = res.room.players.find((p) => p.id !== activePlayerId);
+          const hasOpponentFinished = opponent?.score !== null && opponent?.score !== undefined;
+          if (hasOpponentFinished) {
+            if (opponentFinishedAtRef.current === null) {
+              opponentFinishedAtRef.current = Date.now();
+            }
+            if (Date.now() - opponentFinishedAtRef.current >= REACTION_GRACE_WINDOW_MS) {
+              return { status: 'stop' };
+            }
+            return { status: 'ok', nextIntervalMs: REACTION_POLL_INTERVAL_MS };
+          }
+          return { status: 'ok' };
+        }
+
+        if (res.status === 404 || res.error === 'room_not_found') {
+          setPollConnectionIssue('not_found');
+          return { status: 'stop' };
+        }
+
+        if (res.status === 429 || res.error === 'rate_limited') {
+          consecutiveErrors += 1;
+          setPollConnectionIssue('rate_limited');
+          return { status: 'rate_limited', retryAfterMs: res.retryAfterMs };
+        }
+
+        consecutiveErrors += 1;
+        if (consecutiveErrors >= 2) {
+          setPollConnectionIssue('reconnecting');
+        }
+        return { status: 'error' };
+      },
+    });
+
+    resultPollerRef.current = poller;
+    poller.start();
 
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      poller.stop();
+      if (resultPollerRef.current === poller) {
+        resultPollerRef.current = null;
+      }
+      setPollConnectionIssue(null);
     };
   }, [activePlayerId, duelConfig?.duelId, isRealServerDuel]);
 
@@ -404,10 +467,11 @@ export default function ShareResultModal({
     if (!url) {
       setChallengeLoading(true);
       try {
-        const res = await fetch('/api/challenges', {
+        const res = await clientFetch('/api/challenges', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
+          timeoutMs: CLIENT_FETCH_TIMEOUTS.duelAction,
           body: JSON.stringify({
             creatorNickname: challengerNickname,
             creatorScore: earnedXp,
@@ -430,11 +494,15 @@ export default function ShareResultModal({
         }
         url = data.url;
         setChallengeUrl(url);
-      } catch {
+      } catch (error) {
         setChallengeError(
-          lang === 'tr'
-            ? 'Bağlantı hatası. Lütfen tekrar dene.'
-            : 'Connection error. Please try again.'
+          isFetchTimeoutError(error)
+            ? lang === 'tr'
+              ? 'İstek zaman aşımına uğradı. Lütfen tekrar dene.'
+              : 'Request timed out. Please try again.'
+            : lang === 'tr'
+              ? 'Bağlantı hatası. Lütfen tekrar dene.'
+              : 'Connection error. Please try again.'
         );
         return;
       } finally {
@@ -650,6 +718,44 @@ export default function ShareResultModal({
                 </div>
               </div>
             </div>
+
+            {pollConnectionIssue && (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="share-duel-connection-banner"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-cik-md bg-cik-butter px-3 py-2 text-xs font-semibold text-cik-butter-text shadow-e1"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <WifiOff size={15} strokeWidth={2} aria-hidden="true" />
+                  <span>
+                    {pollConnectionIssue === 'not_found'
+                      ? lang === 'tr'
+                        ? 'Düello odası bulunamadı veya sona erdi.'
+                        : 'Duel room was not found or has ended.'
+                      : pollConnectionIssue === 'rate_limited'
+                        ? lang === 'tr'
+                          ? 'Senkronizasyon hız sınırı nedeniyle yavaşlatıldı.'
+                          : 'Sync slowed down due to rate limits.'
+                        : lang === 'tr'
+                          ? 'Rakip sonucu güncellenemiyor. Yeniden deneniyor...'
+                          : 'Unable to sync opponent result. Retrying...'}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  data-testid="share-duel-retry-btn"
+                  onClick={() => {
+                    setPollConnectionIssue(null);
+                    resultPollerRef.current?.triggerNow();
+                  }}
+                  className="inline-flex h-8 items-center gap-1 rounded-cik-sm bg-cik-surface px-2.5 text-xs font-bold text-cik-text shadow-sm focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
+                >
+                  <RefreshCw size={13} strokeWidth={2} aria-hidden="true" />
+                  <span>{lang === 'tr' ? 'Tekrar Dene' : 'Retry'}</span>
+                </button>
+              </div>
+            )}
 
             <button
               type="button"

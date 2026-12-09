@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { type Language, translations } from '@/i18n/translations';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/fluentAssets';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import { motionTiming } from '@/lib/motion';
 import { useVerifiedOfflineStatus } from '@/utils/networkStatus';
 
@@ -89,7 +90,10 @@ export default function OfflineManager({ lang }: OfflineManagerProps) {
     const prefetchAll = () => {
       if (!isStandalonePwa) return;
       PREFETCH_FACT_SHARDS.forEach((url) => {
-        fetch(url, { priority: 'low' } as RequestInit).catch(() => {});
+        clientFetch(url, {
+          priority: 'low',
+          timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
+        } as RequestInit & { timeoutMs?: number }).catch(() => {});
       });
     };
 

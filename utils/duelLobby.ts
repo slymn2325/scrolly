@@ -10,6 +10,13 @@ import {
   type ScrollaRoom,
   type ScrollaRoomStatus,
 } from '@/lib/duelStore';
+import {
+  CLIENT_FETCH_TIMEOUTS,
+  clientFetch,
+  isFetchAbortError,
+  isFetchTimeoutError,
+  parseRetryAfterMs,
+} from '@/lib/clientFetch';
 import { pickSeededFacts } from '@/utils/seededRandom';
 
 export type { ScrollaPlayer, ScrollaReactionGif, ScrollaRoom, ScrollaRoomStatus };
@@ -253,6 +260,9 @@ export interface ScrollaApiResult {
   kicked?: boolean;
   error?: string;
   status?: number;
+  retryAfterMs?: number | null;
+  timedOut?: boolean;
+  aborted?: boolean;
 }
 
 function parseServerNow(raw?: string): number {
@@ -269,13 +279,14 @@ export async function createScrollaRoom(params: {
   cardIds?: string[];
 }): Promise<ScrollaApiResult> {
   try {
-    const res = await fetch('/api/duels', {
+    const res = await clientFetch('/api/duels', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.duelAction,
     });
-    const json = (await res.json()) as {
+    const json = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       room?: ScrollaRoom;
       serverNow?: string;
@@ -287,26 +298,39 @@ export async function createScrollaRoom(params: {
       serverNowMs: parseServerNow(json.serverNow),
       error: json.error,
       status: res.status,
+      retryAfterMs: res.status === 429 ? parseRetryAfterMs(res.headers.get('Retry-After')) : null,
     };
-  } catch {
+  } catch (error) {
+    if (isFetchAbortError(error)) {
+      return { ok: false, error: 'aborted', aborted: true };
+    }
+    if (isFetchTimeoutError(error)) {
+      return { ok: false, error: 'timeout', timedOut: true };
+    }
     return { ok: false, error: 'network_error' };
   }
 }
 
 export async function fetchScrollaRoom(
   code: string,
-  playerId: string
+  playerId: string,
+  options?: { signal?: AbortSignal; timeoutMs?: number }
 ): Promise<ScrollaApiResult> {
   const cleanCode = normalizeRoomCode(code);
   if (cleanCode.length !== 6) {
     return { ok: false, error: 'invalid_code', status: 400 };
   }
   try {
-    const res = await fetch(
+    const res = await clientFetch(
       `/api/duels/${encodeURIComponent(cleanCode)}?playerId=${encodeURIComponent(playerId)}`,
-      { cache: 'no-store', credentials: 'same-origin' }
+      {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        signal: options?.signal,
+        timeoutMs: options?.timeoutMs ?? CLIENT_FETCH_TIMEOUTS.duelPoll,
+      }
     );
-    const json = (await res.json()) as {
+    const json = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       kicked?: boolean;
       room?: ScrollaRoom;
@@ -320,8 +344,15 @@ export async function fetchScrollaRoom(
       serverNowMs: parseServerNow(json.serverNow),
       error: json.error,
       status: res.status,
+      retryAfterMs: res.status === 429 ? parseRetryAfterMs(res.headers.get('Retry-After')) : null,
     };
-  } catch {
+  } catch (error) {
+    if (isFetchAbortError(error)) {
+      return { ok: false, error: 'aborted', aborted: true };
+    }
+    if (isFetchTimeoutError(error)) {
+      return { ok: false, error: 'timeout', timedOut: true };
+    }
     return { ok: false, error: 'network_error' };
   }
 }
@@ -335,13 +366,14 @@ async function postScrollaAction(
     return { ok: false, error: 'invalid_code', status: 400 };
   }
   try {
-    const res = await fetch(`/api/duels/${encodeURIComponent(cleanCode)}`, {
+    const res = await clientFetch(`/api/duels/${encodeURIComponent(cleanCode)}`, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.duelAction,
     });
-    const json = (await res.json()) as {
+    const json = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       room?: ScrollaRoom | null;
       serverNow?: string;
@@ -353,8 +385,15 @@ async function postScrollaAction(
       serverNowMs: parseServerNow(json.serverNow),
       error: json.error,
       status: res.status,
+      retryAfterMs: res.status === 429 ? parseRetryAfterMs(res.headers.get('Retry-After')) : null,
     };
-  } catch {
+  } catch (error) {
+    if (isFetchAbortError(error)) {
+      return { ok: false, error: 'aborted', aborted: true };
+    }
+    if (isFetchTimeoutError(error)) {
+      return { ok: false, error: 'timeout', timedOut: true };
+    }
     return { ok: false, error: 'network_error' };
   }
 }

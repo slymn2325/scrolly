@@ -2,6 +2,7 @@
 
 import React, { useCallback } from 'react';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import type { StoryRecord } from '@/types/story';
 
 interface EmbedStoryClientProps {
@@ -10,11 +11,12 @@ interface EmbedStoryClientProps {
 
 export default function EmbedStoryClient({ story }: EmbedStoryClientProps) {
   const handleCompleteStory = useCallback(() => {
-    void fetch(`/api/stories/${encodeURIComponent(story.id)}`, {
+    void clientFetch(`/api/stories/${encodeURIComponent(story.id)}`, {
       method: 'POST',
       credentials: 'omit',
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.telemetry,
     }).catch(() => {});
   }, [story.id]);
 

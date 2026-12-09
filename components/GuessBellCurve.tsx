@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Users } from 'lucide-react';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import { formatValueWithUnit } from '@/lib/formatUnit';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { hashSeedString, mulberry32 } from '@/utils/seededRandom';
@@ -300,9 +301,10 @@ export default function GuessBellCurve({
       params.set('userGuess', String(userGuess));
     }
 
-    fetch(`/api/facts/guess-distribution?${params.toString()}`, {
+    clientFetch(`/api/facts/guess-distribution?${params.toString()}`, {
       cache: 'no-store',
       signal: controller.signal,
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
     })
       .then(async (res) => {
         if (!res.ok) return;

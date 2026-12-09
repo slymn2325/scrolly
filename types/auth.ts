@@ -46,6 +46,8 @@ export interface AuthSessionResponse {
   authenticated: boolean;
   guestId: string | null;
   user: AuthUserDto | null;
+  timedOut?: boolean;
+  error?: string;
 }
 
 export interface RequestOtpPayload {

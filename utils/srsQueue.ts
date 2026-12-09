@@ -6,6 +6,7 @@ import {
   type SrsItemType,
   type SrsReviewGrade,
 } from '@/lib/srs';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import { getOrCreateDeviceId } from '@/lib/telemetry';
 
 export const SRS_LOCAL_STORAGE_KEY = 'scrolly_srs_queue_v1';
@@ -180,9 +181,10 @@ export async function syncDueSrsItemsFromApi(
     const deviceId = getOrCreateDeviceId();
     const params = new URLSearchParams({ deviceId });
     if (itemType) params.set('itemType', itemType);
-    const res = await fetch(`/api/srs?${params.toString()}`, {
+    const res = await clientFetch(`/api/srs?${params.toString()}`, {
       cache: 'no-store',
       credentials: 'same-origin',
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
     });
     if (!res.ok) return localDue;
     const json = (await res.json()) as { ok?: boolean; items?: SrsCardState[] };
@@ -211,10 +213,11 @@ export async function recordSrsReviewAndSync(
 
   try {
     const deviceId = getOrCreateDeviceId();
-    const res = await fetch('/api/srs', {
+    const res = await clientFetch('/api/srs', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
       body: JSON.stringify({
         deviceId,
         itemType: localResult.itemType,

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import {
   Check,
   ChevronDown,
@@ -100,9 +101,9 @@ export default function FriendLeaguePanel({
   const loadJoinedLeagues = useCallback(async () => {
     try {
       const deviceId = getOrCreateDeviceId();
-      const res = await fetch(
+      const res = await clientFetch(
         `/api/friend-leagues?deviceId=${encodeURIComponent(deviceId)}`,
-        { cache: 'no-store', credentials: 'same-origin' }
+        { cache: 'no-store', credentials: 'same-origin', timeoutMs: CLIENT_FETCH_TIMEOUTS.default }
       );
       if (!res.ok) return [] as FriendLeagueSummary[];
       const data = (await res.json()) as { ok?: boolean; leagues?: FriendLeagueSummary[] };
@@ -121,9 +122,9 @@ export default function FriendLeaguePanel({
       setPendingConfirm(null);
       try {
         const deviceId = getOrCreateDeviceId();
-        const res = await fetch(
+        const res = await clientFetch(
           `/api/friend-leagues/${encodeURIComponent(code)}?deviceId=${encodeURIComponent(deviceId)}`,
-          { cache: 'no-store', credentials: 'same-origin' }
+          { cache: 'no-store', credentials: 'same-origin', timeoutMs: CLIENT_FETCH_TIMEOUTS.default }
         );
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
@@ -201,12 +202,13 @@ export default function FriendLeaguePanel({
       setPendingConfirm(null);
       try {
         const deviceId = getOrCreateDeviceId();
-        const res = await fetch(
+        const res = await clientFetch(
           `/api/friend-leagues/${encodeURIComponent(cleanCode)}`,
           {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
+            timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
             body: JSON.stringify({ deviceId, username: nickname }),
           }
         );
@@ -294,10 +296,11 @@ export default function FriendLeaguePanel({
     setPendingConfirm(null);
     try {
       const deviceId = getOrCreateDeviceId();
-      const res = await fetch('/api/friend-leagues', {
+      const res = await clientFetch('/api/friend-leagues', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
         body: JSON.stringify({
           name: leagueName.trim() || (isEn ? 'Study Squad' : 'Arkadaş Ligi'),
           deviceId,
@@ -398,10 +401,11 @@ export default function FriendLeaguePanel({
     setErrorMessage(null);
     try {
       const deviceId = getOrCreateDeviceId();
-      const res = await fetch('/api/friend-leagues/leave', {
+      const res = await clientFetch('/api/friend-leagues/leave', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
         body: JSON.stringify({ code: targetCode, deviceId }),
       });
       const data = (await res.json().catch(() => null)) as {
@@ -441,20 +445,22 @@ export default function FriendLeaguePanel({
     setErrorMessage(null);
     try {
       const deviceId = getOrCreateDeviceId();
-      let res = await fetch(
+      let res = await clientFetch(
         `/api/friend-leagues/${encodeURIComponent(targetCode)}?deviceId=${encodeURIComponent(deviceId)}`,
         {
           method: 'DELETE',
           credentials: 'same-origin',
+          timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
         }
       );
       if (res.status === 405 || res.status === 400) {
-        res = await fetch(
+        res = await clientFetch(
           `/api/friend-leagues/${encodeURIComponent(targetCode)}`,
           {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
+            timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
             body: JSON.stringify({ action: 'delete', deviceId }),
           }
         );

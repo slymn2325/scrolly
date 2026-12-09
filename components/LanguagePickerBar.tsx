@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Globe, GraduationCap, Sparkles } from 'lucide-react';
 import { loadUiStrings } from '@/i18n/lazyLoader';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import {
   ENABLED_LANGUAGES,
   getDefaultTargetLang,
@@ -251,10 +252,11 @@ export function writeStoredLanguagePreferences(
   if (options?.syncProfile !== false) {
     const deviceId = getOrCreateDeviceId();
     if (deviceId && deviceId !== 'server') {
-      void fetch('/api/profile', {
+      void clientFetch('/api/profile', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.telemetry,
         body: JSON.stringify({
           deviceId,
           uiLang: prefs.uiLang,
@@ -370,7 +372,9 @@ export default function LanguagePickerBar({
       setSelection(next);
       writeStoredLanguagePreferences(next, { syncProfile: true });
       if (changed === 'ui') {
-        void fetch(`/api/i18n/${encodeURIComponent(next.uiLang)}`).catch(() => undefined);
+        void clientFetch(`/api/i18n/${encodeURIComponent(next.uiLang)}`, {
+          timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
+        }).catch(() => undefined);
         onChangeUiLang?.(next.uiLang);
       } else if (changed === 'target') {
         onChangeTargetLang?.(next.targetLang);

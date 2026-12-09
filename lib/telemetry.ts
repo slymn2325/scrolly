@@ -1,5 +1,6 @@
 'use client';
 
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import type { FactCard } from '@/types/fact';
 import type { SavedVocabularyEntry, VocabularyCard } from '@/types/vocabulary';
 import { cryptoRandomUuid } from '@/utils/cryptoRandom';
@@ -149,7 +150,7 @@ export async function flushOfflineEvents(): Promise<void> {
   try {
     const deviceId = getOrCreateDeviceId();
     const fallbackUsername = getStoredViewerNickname();
-    const res = await fetch('/api/events', {
+    const res = await clientFetch('/api/events', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
@@ -159,6 +160,7 @@ export async function flushOfflineEvents(): Promise<void> {
         events: queue,
       }),
       keepalive: true,
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.telemetry,
     });
 
     if (res.ok) {
@@ -237,12 +239,13 @@ export async function trackEvent(
   }
 
   try {
-    const res = await fetch('/api/events', {
+    const res = await clientFetch('/api/events', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(record),
       keepalive: true,
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.telemetry,
     });
 
     if (!res.ok) {
@@ -302,9 +305,10 @@ export async function fetchPaginatedFactsFromApi(options?: {
   }
 
   try {
-    const res = await fetch(`/api/facts?${params.toString()}`, {
+    const res = await clientFetch(`/api/facts?${params.toString()}`, {
       method: 'GET',
       cache: 'no-store',
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
     });
     if (res.ok) {
       const data = (await res.json()) as Partial<PaginatedFactsResult> & { vocabulary?: unknown };
@@ -332,8 +336,9 @@ export async function fetchFactsFromApiWithCache(): Promise<FactCard[] | null> {
   if (typeof window === 'undefined') return null;
 
   try {
-    const res = await fetch('/api/facts?offset=0&limit=120', {
+    const res = await clientFetch('/api/facts?offset=0&limit=120', {
       method: 'GET',
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
     });
     if (res.ok) {
       const data = (await res.json()) as { facts?: FactCard[] };
@@ -390,9 +395,10 @@ export async function fetchProfileFromApi(): Promise<RemoteProfileSnapshot | nul
   if (typeof window === 'undefined') return null;
   try {
     const deviceId = getOrCreateDeviceId();
-    const res = await fetch(`/api/profile?deviceId=${encodeURIComponent(deviceId)}`, {
+    const res = await clientFetch(`/api/profile?deviceId=${encodeURIComponent(deviceId)}`, {
       cache: 'no-store',
       credentials: 'same-origin',
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.telemetry,
     });
     if (!res.ok) return null;
     const json = (await res.json()) as {
@@ -431,13 +437,14 @@ export async function syncProfileToApi(payload: {
       deviceId,
       ...payload,
     });
-    const res = await fetch('/api/profile', {
+    const res = await clientFetch('/api/profile', {
       method: 'POST',
       cache: 'no-store',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body,
       keepalive: body.length < 48_000,
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.telemetry,
     });
     if (!res.ok) return null;
     const json = (await res.json()) as {
@@ -467,7 +474,9 @@ export async function fetchCardMediaFromApi(
   try {
     const params = new URLSearchParams({ query: visualQuery.trim() });
     if (slug) params.set(isVocab ? 'vocabId' : 'slug', slug.trim());
-    const res = await fetch(`/api/gif?${params.toString()}`);
+    const res = await clientFetch(`/api/gif?${params.toString()}`, {
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.media,
+    });
     if (!res.ok) return null;
     const json = (await res.json()) as {
       gifUrl?: string | null;

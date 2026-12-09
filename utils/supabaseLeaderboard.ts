@@ -1,4 +1,5 @@
 import { LEAGUE_SHIELD_MAP, type LeagueTierId } from '@/utils/icons8Assets';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import { getOrCreateDeviceId } from '@/lib/telemetry';
 import {
   deriveExplorerTagFromId,
@@ -270,9 +271,9 @@ export async function fetchLeaderboardEntries(
   }
 
   try {
-    const res = await fetch(
+    const res = await clientFetch(
       `/api/leaderboard?tab=${encodeURIComponent(tab)}&deviceId=${encodeURIComponent(myDeviceId)}`,
-      { cache: 'no-store', credentials: 'same-origin' }
+      { cache: 'no-store', credentials: 'same-origin', timeoutMs: CLIENT_FETCH_TIMEOUTS.default }
     );
 
     if (!res.ok) {
@@ -370,10 +371,11 @@ export async function submitQuizScoreToLeaderboard(params: {
       params.username || params.nickname || '',
       deviceId
     );
-    await fetch('/api/leaderboard', {
+    await clientFetch('/api/leaderboard', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.telemetry,
       body: JSON.stringify({
         deviceId,
         username: safeUsername,

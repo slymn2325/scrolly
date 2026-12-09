@@ -8,6 +8,7 @@ import {
   normalizeEnabledLanguage,
   type EnabledLanguageCode,
 } from '@/lib/languages';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import { motionTiming } from '@/lib/motion';
 import { getOrCreateDeviceId, trackEvent } from '@/lib/telemetry';
 import type { VocabularyCard } from '@/types/vocabulary';
@@ -179,10 +180,11 @@ export function queueVocabSrsItem(
 
   const deviceId = getOrCreateDeviceId();
   if (deviceId && deviceId !== 'server') {
-    void fetch('/api/srs', {
+    void clientFetch('/api/srs', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.telemetry,
       body: JSON.stringify({
         deviceId,
         itemType: 'vocab',

@@ -17,6 +17,7 @@ import {
   LogIn,
   MessageCircle,
   Play,
+  RefreshCw,
   Rocket,
   Share2,
   ShieldAlert,
@@ -25,6 +26,7 @@ import {
   Trophy,
   UserMinus,
   Users,
+  WifiOff,
   X,
   Zap,
 } from 'lucide-react';
@@ -39,6 +41,12 @@ import {
   type Language,
   translations,
 } from '@/i18n/translations';
+import { createAdaptivePoller, type AdaptivePoller } from '@/lib/adaptivePoller';
+import {
+  CLIENT_FETCH_TIMEOUTS,
+  clientFetch,
+  isFetchTimeoutError,
+} from '@/lib/clientFetch';
 import {
   getArenaRoundRemainingSec,
   getArenaStandings,
@@ -190,13 +198,14 @@ async function postArenaRoomAction(
     return { ok: false, error: 'invalid_code' };
   }
   try {
-    const res = await fetch(`/api/duels/${encodeURIComponent(cleanCode)}`, {
+    const res = await clientFetch(`/api/duels/${encodeURIComponent(cleanCode)}`, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.duelAction,
     });
-    const json = (await res.json()) as {
+    const json = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       room?: ScrollaRoom;
       serverNow?: string;
@@ -209,8 +218,8 @@ async function postArenaRoomAction(
       serverNowMs: Number.isFinite(parsedNow) ? parsedNow : Date.now(),
       error: json.error,
     };
-  } catch {
-    return { ok: false, error: 'network_error' };
+  } catch (error) {
+    return { ok: false, error: isFetchTimeoutError(error) ? 'timeout' : 'network_error' };
   }
 }
 
@@ -226,13 +235,14 @@ async function createArenaAwareRoom(params: {
   cardIds?: string[];
 }): Promise<{ ok: boolean; room?: ScrollaRoom; serverNowMs?: number; error?: string }> {
   try {
-    const res = await fetch('/api/duels', {
+    const res = await clientFetch('/api/duels', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.duelAction,
     });
-    const json = (await res.json()) as {
+    const json = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       room?: ScrollaRoom;
       serverNow?: string;
@@ -245,8 +255,8 @@ async function createArenaAwareRoom(params: {
       serverNowMs: Number.isFinite(parsedNow) ? parsedNow : Date.now(),
       error: json.error,
     };
-  } catch {
-    return { ok: false, error: 'network_error' };
+  } catch (error) {
+    return { ok: false, error: isFetchTimeoutError(error) ? 'timeout' : 'network_error' };
   }
 }
 
@@ -291,6 +301,9 @@ export default function DuelModal({
   const [codeCopied, setCodeCopied] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pollConnectionIssue, setPollConnectionIssue] = useState<
+    null | 'reconnecting' | 'rate_limited' | 'not_found'
+  >(null);
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
   const [roundRemainingSec, setRoundRemainingSec] = useState<number>(20);
   const [selectedArenaOption, setSelectedArenaOption] = useState<Record<number, number>>({});
@@ -310,6 +323,7 @@ export default function DuelModal({
   const restoredLobbyRef = useRef(false);
   const topicDropdownRef = useRef<HTMLDivElement>(null);
   const topicBtnRef = useRef<HTMLButtonElement>(null);
+  const lobbyPollerRef = useRef<AdaptivePoller | null>(null);
 
   useEffect(() => {
     if (room || botLocalRoom || !propPlayerId) return;
@@ -585,46 +599,87 @@ export default function DuelModal({
     applyRoomSync,
   ]);
 
-  // Real-time room polling every 850ms while inside server lobby/countdown (ignores stale pre-mutation responses)
+  // Adaptive sequential room polling while inside server lobby/countdown (ignores stale pre-mutation responses)
   useEffect(() => {
-    if (!open || phase !== 'lobby' || !room?.code || botLocalRoom) return;
+    if (!open || phase !== 'lobby' || !room?.code || botLocalRoom) {
+      setPollConnectionIssue(null);
+      return;
+    }
+    const roomCode = room.code;
     let active = true;
+    let consecutiveErrors = 0;
 
-    const poll = async () => {
-      if (busyActionRef.current === 'ready' || busyActionRef.current === 'start') return;
-      const seqAtStart = mutationSeqRef.current;
-      const res = await fetchScrollaRoom(room.code, myPlayerId);
-      if (!active || seqAtStart !== mutationSeqRef.current) return;
+    const poller = createAdaptivePoller({
+      baseIntervalMs: 900,
+      maxIntervalMs: 15_000,
+      runImmediately: false,
+      poll: async (signal) => {
+        if (busyActionRef.current === 'ready' || busyActionRef.current === 'start') {
+          return { status: 'ok' };
+        }
+        const seqAtStart = mutationSeqRef.current;
+        const res = await fetchScrollaRoom(roomCode, myPlayerId, { signal });
+        if (!active || res.aborted) {
+          return { status: 'stop' };
+        }
+        if (seqAtStart !== mutationSeqRef.current) {
+          return { status: 'ok' };
+        }
 
-      if (res.kicked) {
-        clearPersistedDuelLobby();
-        setRoom(null);
-        setIsBotPractice(false);
-        setBotLocalRoom(null);
-        setPhase('setup');
-        setCountdownSec(null);
-        autoJoinedCodeRef.current = null;
-        onClearRoomCode?.();
-        setErrorMsg(
-          lang === 'tr'
-            ? 'Lobi lideri seni odadan çıkardı.'
-            : 'You were removed by the room leader.'
-        );
-        return;
-      }
+        if (res.kicked) {
+          clearPersistedDuelLobby();
+          setRoom(null);
+          setIsBotPractice(false);
+          setBotLocalRoom(null);
+          setPhase('setup');
+          setCountdownSec(null);
+          setPollConnectionIssue(null);
+          autoJoinedCodeRef.current = null;
+          onClearRoomCode?.();
+          setErrorMsg(
+            lang === 'tr'
+              ? 'Lobi lideri seni odadan çıkardı.'
+              : 'You were removed by the room leader.'
+          );
+          return { status: 'stop' };
+        }
 
-      if (res.ok && res.room) {
-        applyRoomSync(res.room, res.serverNowMs);
-      }
-    };
+        if (res.ok && res.room) {
+          consecutiveErrors = 0;
+          setPollConnectionIssue(null);
+          applyRoomSync(res.room, res.serverNowMs);
+          return { status: 'ok' };
+        }
 
-    const interval = window.setInterval(() => {
-      void poll();
-    }, 850);
+        if (res.status === 404 || res.error === 'room_not_found') {
+          setPollConnectionIssue('not_found');
+          return { status: 'stop' };
+        }
+
+        if (res.status === 429 || res.error === 'rate_limited') {
+          consecutiveErrors += 1;
+          setPollConnectionIssue('rate_limited');
+          return { status: 'rate_limited', retryAfterMs: res.retryAfterMs };
+        }
+
+        consecutiveErrors += 1;
+        if (consecutiveErrors >= 2) {
+          setPollConnectionIssue('reconnecting');
+        }
+        return { status: 'error' };
+      },
+    });
+
+    lobbyPollerRef.current = poller;
+    poller.start();
 
     return () => {
       active = false;
-      window.clearInterval(interval);
+      poller.stop();
+      if (lobbyPollerRef.current === poller) {
+        lobbyPollerRef.current = null;
+      }
+      setPollConnectionIssue(null);
     };
   }, [open, phase, room?.code, botLocalRoom, myPlayerId, applyRoomSync, lang, onClearRoomCode]);
 
@@ -1676,6 +1731,45 @@ export default function DuelModal({
                     </p>
                   </div>
                 </div>
+
+                {/* Connection status warning banner for lobby polling failures / 429 / 404 */}
+                {pollConnectionIssue && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    data-testid="duel-poll-connection-banner"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-butter px-3.5 py-2.5 text-xs font-semibold text-cik-butter-text shadow-sm"
+                  >
+                    <div className="flex items-center gap-2">
+                      <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>
+                        {pollConnectionIssue === 'not_found'
+                          ? lang === 'tr'
+                            ? 'Bu oda artık bulunamadı veya süresi doldu.'
+                            : 'This room could not be found or has expired.'
+                          : pollConnectionIssue === 'rate_limited'
+                            ? lang === 'tr'
+                              ? 'Bağlantı yoğunluğu nedeniyle senkronizasyon yavaşlatıldı.'
+                              : 'Sync slowed down due to rate limits. Retrying automatically.'
+                            : lang === 'tr'
+                              ? 'Oda bağlantısı zayıf. Yeniden bağlanılıyor...'
+                              : 'Connection unstable. Reconnecting to room...'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="duel-poll-retry-btn"
+                      onClick={() => {
+                        setPollConnectionIssue(null);
+                        lobbyPollerRef.current?.triggerNow();
+                      }}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-cik-surface px-3 text-xs font-bold text-cik-text shadow-sm focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{lang === 'tr' ? 'Tekrar Dene' : 'Retry'}</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* Human-readable Shared Pack ("Ortak paket") preview — never raw IDs */}
                 <div

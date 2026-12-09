@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -95,12 +96,13 @@ export default function ScrollyStoryPlayer({
     onStoryEvent?.({ eventType, slideIndex, meta });
     if (isDemoOrPreviewStoryId(storyId)) return;
     const activeStoryId = storyId as string;
-    void fetch(`/api/stories/${encodeURIComponent(activeStoryId)}`, {
+    void clientFetch(`/api/stories/${encodeURIComponent(activeStoryId)}`, {
       method: 'POST',
       credentials: 'omit',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ eventType, slideIndex, meta: meta ?? {} }),
       keepalive: true,
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.telemetry,
     }).catch(() => {});
   };
 
@@ -129,12 +131,13 @@ export default function ScrollyStoryPlayer({
       viewedSlidesRef.current.add(currentIndex);
       if (!isDemoOrPreviewStoryId(storyId)) {
         const activeStoryId = storyId as string;
-        void fetch(`/api/stories/${encodeURIComponent(activeStoryId)}`, {
+        void clientFetch(`/api/stories/${encodeURIComponent(activeStoryId)}`, {
           method: 'POST',
           credentials: 'omit',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ eventType: 'slide_view', slideIndex: currentIndex }),
           keepalive: true,
+          timeoutMs: CLIENT_FETCH_TIMEOUTS.telemetry,
         }).catch(() => {});
       }
     }

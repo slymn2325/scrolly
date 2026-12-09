@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Brain, Film, Flame, Loader2, Search, Send, Sparkles, Trophy, Zap } from 'lucide-react';
 import PoweredByGiphyBadge from '@/components/PoweredByGiphyBadge';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 
 export interface ReactionGifSelection {
   id?: string;
@@ -67,7 +68,10 @@ export default function GiphyReactionPicker({
       if (searchQuery.trim()) {
         qs.set('query', searchQuery.trim());
       }
-      const res = await fetch(`/api/gif?${qs.toString()}`, { cache: 'no-store' });
+      const res = await clientFetch(`/api/gif?${qs.toString()}`, {
+        cache: 'no-store',
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.media,
+      });
       if (!res.ok) {
         if (requestSeqRef.current === reqId) setGifs([]);
         return;

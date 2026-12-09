@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
@@ -120,9 +121,9 @@ export default function DailyGuessCard({
     const loadStats = async () => {
       try {
         const deviceId = getOrCreateDeviceId();
-        const res = await fetch(
+        const res = await clientFetch(
           `/api/daily-guess?date=${encodeURIComponent(dateIso)}&deviceId=${encodeURIComponent(deviceId)}`,
-          { cache: 'no-store', credentials: 'same-origin' }
+          { cache: 'no-store', credentials: 'same-origin', timeoutMs: CLIENT_FETCH_TIMEOUTS.default }
         );
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as {
@@ -181,10 +182,11 @@ export default function DailyGuessCard({
     });
 
     const deviceId = getOrCreateDeviceId();
-    void fetch('/api/daily-guess', {
+    void clientFetch('/api/daily-guess', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
       body: JSON.stringify({
         date: dateIso,
         factId: fact.id,

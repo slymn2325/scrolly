@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import {
   ArrowLeft,
   ArrowRight,
@@ -101,10 +102,11 @@ export default function StudioLandingView({
     setWaitlistBusy(true);
     setWaitlistError(null);
     try {
-      const res = await fetch('/api/contact', {
+      const res = await clientFetch('/api/contact', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
         body: JSON.stringify({
           name: waitlistName.trim() || 'Pro Studio Lead',
           email,

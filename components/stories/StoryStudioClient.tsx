@@ -33,6 +33,11 @@ import {
 } from 'lucide-react';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import { logoutSession } from '@/lib/authClient';
+import {
+  CLIENT_FETCH_TIMEOUTS,
+  clientFetch,
+  isFetchTimeoutError,
+} from '@/lib/clientFetch';
 import { writeLanguageCookie } from '@/lib/locale';
 import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
 import {
@@ -294,10 +299,11 @@ export default function StoryStudioClient({
   const loadDashboard = useCallback(async () => {
     setLoadingDashboard(true);
     try {
-      const res = await fetch('/api/stories', {
+      const res = await clientFetch('/api/stories', {
         method: 'GET',
         credentials: 'same-origin',
         cache: 'no-store',
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
       });
       if (!res.ok) return;
       const data = (await res.json()) as {
@@ -324,9 +330,10 @@ export default function StoryStudioClient({
         query: queryText.trim(),
         limit: '8',
       });
-      const res = await fetch(`/api/gif?${params.toString()}`, {
+      const res = await clientFetch(`/api/gif?${params.toString()}`, {
         method: 'GET',
         credentials: 'same-origin',
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.media,
       });
       if (!res.ok) return;
       const data = (await res.json()) as { ok?: boolean; gifs?: StudioGifChoice[] };
@@ -392,10 +399,11 @@ export default function StoryStudioClient({
     setErrorMsg(null);
     setStatusMsg(null);
     try {
-      const res = await fetch('/api/stories/generate', {
+      const res = await clientFetch('/api/stories/generate', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.aiGenerate,
         body: JSON.stringify({
           inputType,
           content: cleanInput,
@@ -403,7 +411,7 @@ export default function StoryStudioClient({
           cardCount,
         }),
       });
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
         error?: string;
         messageTr?: string;
@@ -416,19 +424,19 @@ export default function StoryStudioClient({
           cards: StoryCardItem[];
           ctaConfig?: StoryCtaConfig;
         };
-      };
+      } | null;
 
-      if (data.quota) {
+      if (data?.quota) {
         setQuota(data.quota);
       }
 
-      if (!res.ok || !data.ok || !data.draft) {
-        const friendly = isTr ? data.messageTr : data.messageEn;
+      if (!res.ok || !data?.ok || !data.draft) {
+        const friendly = isTr ? data?.messageTr : data?.messageEn;
         setErrorMsg(
           friendly ||
             (isTr
-              ? `Kartlar üretilemedi (${data.error || res.status}).`
-              : `Failed to generate cards (${data.error || res.status}).`)
+              ? `Kartlar üretilemedi (${data?.error || res.status}).`
+              : `Failed to generate cards (${data?.error || res.status}).`)
         );
         return;
       }
@@ -447,11 +455,15 @@ export default function StoryStudioClient({
           ? `${data.draft.cards.length} GIF destekli kart oluşturuldu (${data.mode === 'llm' ? 'AI' : 'Akıllı Çıkarım'}).`
           : `Generated ${data.draft.cards.length} GIF-backed cards (${data.mode === 'llm' ? 'AI' : 'Smart Extract'}).`
       );
-    } catch {
+    } catch (error) {
       setErrorMsg(
-        isTr
-          ? 'Bağlantı hatası: kartlar oluşturulamadı.'
-          : 'Network error while generating story cards.'
+        isFetchTimeoutError(error)
+          ? isTr
+            ? 'Kart üretimi zaman aşımına uğradı. Lütfen tekrar dene.'
+            : 'Card generation timed out. Please try again.'
+          : isTr
+            ? 'Bağlantı hatası: kartlar oluşturulamadı.'
+            : 'Network error while generating story cards.'
       );
     } finally {
       setGenerating(false);
@@ -482,10 +494,11 @@ export default function StoryStudioClient({
         .map((d) => d.trim())
         .filter(Boolean);
 
-      const res = await fetch(targetUrl, {
+      const res = await clientFetch(targetUrl, {
         method,
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
         body: JSON.stringify({
           title: title.trim(),
           sourceUrl: sourceUrl.trim() || null,
@@ -603,9 +616,10 @@ export default function StoryStudioClient({
     setDeletingId(storyId);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/stories/${encodeURIComponent(storyId)}`, {
+      const res = await clientFetch(`/api/stories/${encodeURIComponent(storyId)}`, {
         method: 'DELETE',
         credentials: 'same-origin',
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
       });
       const data = (await res.json()) as { ok?: boolean; quota?: StoryQuotaSummary };
       if (data.quota) setQuota(data.quota);
@@ -670,10 +684,11 @@ export default function StoryStudioClient({
     };
 
     try {
-      const matchRes = await fetch('/api/media/match', {
+      const matchRes = await clientFetch('/api/media/match', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.media,
         body: JSON.stringify({
           query: searchQuery,
           title: activeCard.headline,
@@ -712,9 +727,10 @@ export default function StoryStudioClient({
           query: searchQuery,
           limit: '8',
         });
-        const gifRes = await fetch(`/api/gif?${params.toString()}`, {
+        const gifRes = await clientFetch(`/api/gif?${params.toString()}`, {
           method: 'GET',
           credentials: 'same-origin',
+          timeoutMs: CLIENT_FETCH_TIMEOUTS.media,
         }).catch(() => null);
         if (gifRes && gifRes.ok) {
           const gifData = (await gifRes.json()) as { ok?: boolean; gifs?: StudioGifChoice[] };
@@ -1466,10 +1482,11 @@ export default function StoryStudioClient({
                             setGenerating(true);
                             setErrorMsg(null);
                             try {
-                              const res = await fetch('/api/stories/generate', {
+                              const res = await clientFetch('/api/stories/generate', {
                                 method: 'POST',
                                 credentials: 'same-origin',
                                 headers: { 'Content-Type': 'application/json' },
+                                timeoutMs: CLIENT_FETCH_TIMEOUTS.aiGenerate,
                                 body: JSON.stringify({
                                   inputType: 'url',
                                   sourceUrl: sourceUrl.trim(),
@@ -1478,9 +1495,11 @@ export default function StoryStudioClient({
                                   cardCount,
                                 }),
                               });
-                              const data = (await res.json()) as {
+                              const data = (await res.json().catch(() => null)) as {
                                 ok?: boolean;
                                 error?: string;
+                                messageTr?: string;
+                                messageEn?: string;
                                 mode?: 'llm' | 'structured_fallback';
                                 quota?: StoryQuotaSummary;
                                 draft?: {
@@ -1489,9 +1508,9 @@ export default function StoryStudioClient({
                                   cards: StoryCardItem[];
                                   ctaConfig?: StoryCtaConfig;
                                 };
-                              };
-                              if (data.quota) setQuota(data.quota);
-                              if (res.ok && data.ok && data.draft) {
+                              } | null;
+                              if (data?.quota) setQuota(data.quota);
+                              if (res.ok && data?.ok && data.draft) {
                                 setEditingStoryId(null);
                                 setTitle(data.draft.title);
                                 setSourceUrl(data.draft.sourceUrl || sourceUrl.trim());
@@ -1506,8 +1525,24 @@ export default function StoryStudioClient({
                                     : `Generated ${data.draft.cards.length} cards from URL.`
                                 );
                               } else {
-                                setErrorMsg(data.error || 'generation_failed');
+                                const friendly = isTr ? data?.messageTr : data?.messageEn;
+                                setErrorMsg(
+                                  friendly ||
+                                    (isTr
+                                      ? `URL’den kart üretilemedi (${data?.error || res.status}).`
+                                      : `Failed to generate cards from URL (${data?.error || res.status}).`)
+                                );
                               }
+                            } catch (error) {
+                              setErrorMsg(
+                                isFetchTimeoutError(error)
+                                  ? isTr
+                                    ? 'URL’den kart üretimi zaman aşımına uğradı. Lütfen tekrar dene.'
+                                    : 'URL card generation timed out. Please try again.'
+                                  : isTr
+                                    ? 'Bağlantı hatası: URL’den kart üretilemedi.'
+                                    : 'Network error while generating cards from URL.'
+                              );
                             } finally {
                               setGenerating(false);
                             }

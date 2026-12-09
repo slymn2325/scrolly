@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -564,9 +565,9 @@ export default function DailyTripleGame({
 
     let cancelled = false;
     const deviceId = getOrCreateDeviceId();
-    fetch(
+    clientFetch(
       `/api/daily-triple?date=${encodeURIComponent(initialDate)}&deviceId=${encodeURIComponent(deviceId)}`,
-      { cache: 'no-store', credentials: 'same-origin' }
+      { cache: 'no-store', credentials: 'same-origin', timeoutMs: CLIENT_FETCH_TIMEOUTS.default }
     )
       .then(async (res) => {
         if (!res.ok || cancelled) return;
@@ -748,10 +749,11 @@ export default function DailyTripleGame({
     }
 
     const deviceId = getOrCreateDeviceId();
-    fetch('/api/daily-triple', {
+    clientFetch('/api/daily-triple', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
       body: JSON.stringify({
         date: initialDate,
         deviceId,

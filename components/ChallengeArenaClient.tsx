@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import {
   Check,
   Compass,
@@ -148,10 +149,11 @@ export default function ChallengeArenaClient({
         myOutcome.snapshots && myOutcome.snapshots.length > 0
           ? myOutcome.snapshots
           : challenge.questionsSnapshot;
-      const res = await fetch('/api/challenges', {
+      const res = await clientFetch('/api/challenges', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
+        timeoutMs: CLIENT_FETCH_TIMEOUTS.duelAction,
         body: JSON.stringify({
           creatorNickname: myOutcome.name,
           creatorScore: myOutcome.score,

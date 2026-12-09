@@ -13,6 +13,11 @@ import type {
   VerifyOtpPayload,
   VerifyOtpResponse,
 } from '@/types/auth';
+import {
+  CLIENT_FETCH_TIMEOUTS,
+  clientFetch,
+  isFetchTimeoutError,
+} from '@/lib/clientFetch';
 import { getOrCreateDeviceId, resetTelemetryClientState } from '@/lib/telemetry';
 import { clearScrollaPlayerId, getOrCreateScrollaPlayerId } from '@/utils/duelLobby';
 import { clearLikedFacts, loadLikedFactIds, mergeLikedFactIds } from '@/utils/likedFacts';
@@ -219,18 +224,23 @@ export function hydrateLocalMemoryFromAuthUser(
   return merged;
 }
 
-export async function fetchSession(): Promise<AuthSessionResponse> {
+export async function fetchSession(options?: {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}): Promise<AuthSessionResponse> {
   if (typeof window === 'undefined') {
     return { ok: false, authenticated: false, guestId: null, user: null };
   }
   try {
     const deviceId = getOrCreateDeviceId();
-    const res = await fetch(`/api/auth/session?guestId=${encodeURIComponent(deviceId)}`, {
+    const res = await clientFetch(`/api/auth/session?guestId=${encodeURIComponent(deviceId)}`, {
       method: 'GET',
       cache: 'no-store',
       credentials: 'same-origin',
+      signal: options?.signal,
+      timeoutMs: options?.timeoutMs ?? CLIENT_FETCH_TIMEOUTS.auth,
     });
-    const data = (await res.json()) as Partial<AuthSessionResponse>;
+    const data = (await res.json().catch(() => ({}))) as Partial<AuthSessionResponse>;
     const user = data?.user ?? null;
     if (res.ok && data?.authenticated && user) {
       persistAuthCacheAndEmit(user);
@@ -241,15 +251,26 @@ export async function fetchSession(): Promise<AuthSessionResponse> {
         user,
       };
     }
-    persistAuthCacheAndEmit(null);
+    if (res.ok) {
+      persistAuthCacheAndEmit(null);
+    }
     return {
       ok: Boolean(data?.ok ?? res.ok),
       authenticated: false,
       guestId: data?.guestId ?? null,
       user: null,
+      ...(!res.ok ? { error: `http_${res.status}` } : {}),
     };
-  } catch {
-    return { ok: false, authenticated: false, guestId: null, user: null };
+  } catch (error) {
+    const timedOut = isFetchTimeoutError(error);
+    return {
+      ok: false,
+      authenticated: false,
+      guestId: null,
+      user: null,
+      timedOut,
+      error: timedOut ? 'timeout' : 'network_error',
+    };
   }
 }
 
@@ -263,14 +284,15 @@ export async function requestEmailOtp(
   };
 
   try {
-    const res = await fetch('/api/auth/request-otp', {
+    const res = await clientFetch('/api/auth/request-otp', {
       method: 'POST',
       cache: 'no-store',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(bodyPayload),
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.auth,
     });
-    const data = (await res.json()) as Partial<RequestOtpResponse>;
+    const data = (await res.json().catch(() => ({}))) as Partial<RequestOtpResponse>;
     return {
       ok: Boolean(res.ok && data?.ok),
       cooldownSec: typeof data?.cooldownSec === 'number' ? data.cooldownSec : 60,
@@ -279,13 +301,13 @@ export async function requestEmailOtp(
       ...(typeof data?.devOtpCode === 'string' ? { devOtpCode: data.devOtpCode } : {}),
       ...(typeof data?.error === 'string' ? { error: data.error } : {}),
     };
-  } catch {
+  } catch (error) {
     return {
       ok: false,
       cooldownSec: 0,
       expiresInSec: 0,
       delivery: 'resend',
-      error: 'network_error',
+      error: isFetchTimeoutError(error) ? 'timeout' : 'network_error',
     };
   }
 }
@@ -303,14 +325,15 @@ export async function verifyEmailOtp(
   };
 
   try {
-    const res = await fetch('/api/auth/verify-otp', {
+    const res = await clientFetch('/api/auth/verify-otp', {
       method: 'POST',
       cache: 'no-store',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(fullPayload),
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.auth,
     });
-    const data = (await res.json()) as Partial<VerifyOtpResponse>;
+    const data = (await res.json().catch(() => ({}))) as Partial<VerifyOtpResponse>;
     if (res.ok && data?.ok && data?.authenticated && data.user) {
       if (!data.needsMergeChoice) {
         persistAuthCacheAndEmit(data.user);
@@ -336,12 +359,12 @@ export async function verifyEmailOtp(
       user: null,
       error: typeof data?.error === 'string' ? data.error : 'verification_failed',
     };
-  } catch {
+  } catch (error) {
     return {
       ok: false,
       authenticated: false,
       user: null,
-      error: 'network_error',
+      error: isFetchTimeoutError(error) ? 'timeout' : 'network_error',
     };
   }
 }
@@ -356,14 +379,15 @@ export async function mergeGuestToUser(
   };
 
   try {
-    const res = await fetch('/api/auth/merge-guest', {
+    const res = await clientFetch('/api/auth/merge-guest', {
       method: 'POST',
       cache: 'no-store',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(fullPayload),
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.auth,
     });
-    const data = (await res.json()) as Partial<MergeGuestResponse>;
+    const data = (await res.json().catch(() => ({}))) as Partial<MergeGuestResponse>;
     if (res.ok && data?.ok && data?.authenticated && data.user) {
       persistAuthCacheAndEmit(data.user);
       return {
@@ -378,12 +402,12 @@ export async function mergeGuestToUser(
       user: null,
       error: typeof data?.error === 'string' ? data.error : 'merge_failed',
     };
-  } catch {
+  } catch (error) {
     return {
       ok: false,
       authenticated: false,
       user: null,
-      error: 'network_error',
+      error: isFetchTimeoutError(error) ? 'timeout' : 'network_error',
     };
   }
 }
@@ -432,10 +456,11 @@ export function resetLocalStateForNewGuestSession(): {
 
 export async function logoutSession(): Promise<LogoutResponse> {
   try {
-    const res = await fetch('/api/auth/logout', {
+    const res = await clientFetch('/api/auth/logout', {
       method: 'POST',
       cache: 'no-store',
       credentials: 'same-origin',
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.auth,
     });
     const ok = res.ok;
     return { ok, authenticated: false, user: null };

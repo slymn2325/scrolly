@@ -1,3 +1,4 @@
+import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import { buildFactHref } from '@/utils/factsData';
 
 /** 2026-07-17 is puzzle #0, so 2026-11-17 is Scrolly Günlük #123. */
@@ -190,7 +191,10 @@ export async function shareOrDownloadOgStoryImage(options: {
   }
 
   try {
-    const res = await fetch(options.ogUrl, { cache: 'no-store' });
+    const res = await clientFetch(options.ogUrl, {
+      cache: 'no-store',
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.media,
+    });
     if (!res.ok) {
       return { ok: false, method: 'error' };
     }
