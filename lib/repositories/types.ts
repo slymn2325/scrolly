@@ -4,7 +4,13 @@ import type { ServerFactsFetchResult, ServerVocabularyFetchResult } from '@/lib/
 import type { ScrollaRoom } from '@/lib/duelStore';
 import type { DbLeaderboardRow, PersistedProfileDto, ProfileUpsertInput } from '@/lib/progress/types';
 import type { SrsCardState } from '@/lib/srs';
-import type { AuthUserDto } from '@/types/auth';
+import type {
+  AccountPlan,
+  AccountProgressSummary,
+  AuthUserDto,
+  GuestMergeMode,
+  LocalMemorySnapshot,
+} from '@/types/auth';
 import type { VocabularyCard } from '@/types/vocabulary';
 
 export type PersistenceMode = 'postgres' | 'memory';
@@ -47,6 +53,27 @@ export interface OtpRateLimitStatus {
   ipCountLastHour: number;
 }
 
+export interface PendingMergeMeta {
+  existingAccountSummary: AccountProgressSummary;
+  guestSummary: AccountProgressSummary;
+}
+
+export interface PendingMergeSessionRecord {
+  sessionId: string;
+  user: AuthUserDto;
+  guestId: string;
+  meta: PendingMergeMeta;
+}
+
+export interface AtomicGuestMergeInput {
+  userId: string;
+  guestId?: string;
+  boundDeviceId?: string | null;
+  localSnapshot?: LocalMemorySnapshot;
+  mode: GuestMergeMode;
+  __beforeSaveHook?: () => void | Promise<void>;
+}
+
 export interface AuthRepository {
   readonly mode: PersistenceMode;
   findUserById(userId: string): Promise<AuthUserDto | null>;
@@ -55,6 +82,8 @@ export interface AuthRepository {
     email: string,
     canonicalEmail: string
   ): Promise<{ user: AuthUserDto; isNewAccount: boolean }>;
+  getUserPlanById(userId: string): Promise<AccountPlan>;
+  setUserPlan?(userId: string, plan: AccountPlan): void;
   markGuestMerged(userId: string, mergedAtIso: string): Promise<void>;
   isDeviceLinkedToAnotherUser(deviceId: string, excludeUserId: string): Promise<boolean>;
   linkDeviceToUser(deviceId: string, userId: string): Promise<boolean>;
@@ -70,10 +99,28 @@ export interface AuthRepository {
     tokenHash: string;
     expiresAt: Date;
   }): Promise<void>;
+  createPendingMergeSession(input: {
+    id: string;
+    userId: string;
+    tokenHash: string;
+    expiresAt: Date;
+    guestId: string;
+    meta: PendingMergeMeta;
+  }): Promise<void>;
   findUserBySessionTokenHash(tokenHash: string): Promise<AuthUserDto | null>;
+  findPendingMergeSessionByTokenHash(tokenHash: string): Promise<PendingMergeSessionRecord | null>;
+  promotePendingMergeSession(input: {
+    pendingTokenHash: string;
+    newSessionId: string;
+    userId: string;
+    newTokenHash: string;
+    expiresAt: Date;
+  }): Promise<void>;
   touchSession(tokenHash: string): Promise<void>;
   deleteSessionByTokenHash(tokenHash: string): Promise<void>;
+  deleteSessionsByTokenHashes(tokenHashes: string[]): Promise<void>;
   getGuestExtraSignals(deviceId: string): Promise<GuestExtraSignals>;
+  executeAtomicGuestMerge(input: AtomicGuestMergeInput): Promise<AuthUserDto | null>;
 }
 
 // ---------------------------------------------------------------------------
@@ -218,6 +265,7 @@ export interface DatabaseStatusReport {
   ok: boolean;
   databaseConfigured: boolean;
   connected: boolean;
+  source?: 'postgres' | 'memory';
   tables: {
     facts: number;
     vocabularyCards: number;
@@ -451,6 +499,8 @@ export interface SocialRepository {
     leagues: Map<string, unknown>;
     members: Map<string, unknown[]>;
   };
+  // Studio Pro waitlist
+  getStudioWaitlistMemoryList(): unknown[];
   isPersistent(): boolean;
   queryRaw<T = Record<string, unknown>>(
     sql: string,

@@ -1,6 +1,8 @@
 import type { CategoryFilter } from '@/i18n/translations';
 import type { ScrollaRoom } from '@/lib/duelStore';
 import { getContentRepository, getGamesRepository } from '@/lib/repositories/factory';
+import { getGlobalProgressStores } from '@/lib/repositories/memory/progressMemoryRepository';
+import type { PersistedProfileDto } from '@/lib/progress/types';
 import type { CategoryId } from '@/types/fact';
 
 export type {
@@ -108,6 +110,10 @@ export async function mutateDuelRoomDb(
   source: 'postgres' | 'memory';
 }> {
   return getGamesRepository().mutateScrollaRoom(code, mutator);
+}
+
+export function getMemoryProfileMap(): Map<string, PersistedProfileDto> {
+  return getGlobalProgressStores().profilesMap;
 }
 
 export type { CategoryId };

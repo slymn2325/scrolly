@@ -6,6 +6,7 @@ declare global {
   var __scrollyMemoryStoryEvents: unknown[] | undefined;
   var __scrollyMemoryFriendLeagues: Map<string, unknown> | undefined;
   var __scrollyMemoryFriendLeagueMembers: Map<string, unknown[]> | undefined;
+  var __scrollyMemoryStudioWaitlist: unknown[] | undefined;
 }
 
 export function createSocialMemoryRepository(options?: { isolated?: boolean }): SocialRepository {
@@ -14,6 +15,7 @@ export function createSocialMemoryRepository(options?: { isolated?: boolean }): 
   const isolatedEvents: unknown[] = [];
   const isolatedLeagues = new Map<string, unknown>();
   const isolatedMembers = new Map<string, unknown[]>();
+  const isolatedWaitlist: unknown[] = [];
 
   return {
     mode: 'memory',
@@ -63,6 +65,16 @@ export function createSocialMemoryRepository(options?: { isolated?: boolean }): 
         leagues: globalThis.__scrollyMemoryFriendLeagues,
         members: globalThis.__scrollyMemoryFriendLeagueMembers,
       };
+    },
+
+    getStudioWaitlistMemoryList() {
+      if (options?.isolated) {
+        return isolatedWaitlist;
+      }
+      if (!globalThis.__scrollyMemoryStudioWaitlist) {
+        globalThis.__scrollyMemoryStudioWaitlist = [];
+      }
+      return globalThis.__scrollyMemoryStudioWaitlist;
     },
 
     async queryRaw<T = Record<string, unknown>>(): Promise<{ rows: T[]; rowCount: number | null }> {

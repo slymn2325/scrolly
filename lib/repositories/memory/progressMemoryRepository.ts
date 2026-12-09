@@ -50,16 +50,21 @@ export interface MemoryProgressStores {
 }
 
 export function getGlobalProgressStores(): MemoryProgressStores {
-  if (!globalThis.__scrollyMemoryProfiles) {
-    globalThis.__scrollyMemoryProfiles = new Map<string, PersistedProfileDto>();
-  }
-  if (!globalThis.__scrollyMemoryQuizSubmissions) {
-    globalThis.__scrollyMemoryQuizSubmissions = [];
-  }
+  const contactMessages: MemoryProgressStores['contactMessages'] = [];
   return {
-    profilesMap: globalThis.__scrollyMemoryProfiles,
-    quizSubmissions: globalThis.__scrollyMemoryQuizSubmissions,
-    contactMessages: [],
+    get profilesMap(): Map<string, PersistedProfileDto> {
+      if (!globalThis.__scrollyMemoryProfiles) {
+        globalThis.__scrollyMemoryProfiles = new Map<string, PersistedProfileDto>();
+      }
+      return globalThis.__scrollyMemoryProfiles;
+    },
+    get quizSubmissions(): MemoryQuizSubmission[] {
+      if (!globalThis.__scrollyMemoryQuizSubmissions) {
+        globalThis.__scrollyMemoryQuizSubmissions = [];
+      }
+      return globalThis.__scrollyMemoryQuizSubmissions;
+    },
+    contactMessages,
   };
 }
 

@@ -19,6 +19,7 @@ import {
   readSignedDeviceIdFromRequest,
   setSignedDeviceCookie,
 } from '@/lib/requestSecurity';
+import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 import type { FactCard } from '@/types/fact';
 import { getFactPrimarySlug } from '@/utils/factsData';
 import { dailyPuzzleNumber, parseIsoDate } from '@/utils/viralShare';
@@ -213,21 +214,13 @@ export async function GET(request: Request) {
       { headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.warn('[GET /api/daily-triple] Degraded cleanly:', err);
-    const facts = await selectUtcDailyTripleFacts(date).catch(() => []);
-    return NextResponse.json(
-      {
-        ok: true,
-        date,
-        puzzleNumber,
-        facts,
-        totalParticipants: 0,
-        avgIntuition: null,
-        streak: 0,
-        attempt: null,
-      },
-      { headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/daily-triple',
+      method: 'GET',
+      errorCode: 'daily_triple_unavailable',
+      error: err,
+      extraBody: { date, puzzleNumber },
+    });
   }
 }
 
@@ -401,10 +394,11 @@ export async function POST(request: Request) {
     }
     return response;
   } catch (err) {
-    console.error('[POST /api/daily-triple] Failed:', err);
-    return NextResponse.json(
-      { ok: false, error: 'daily_triple_save_failed' },
-      { status: 500, headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/daily-triple',
+      method: 'POST',
+      errorCode: 'daily_triple_save_failed',
+      error: err,
+    });
   }
 }

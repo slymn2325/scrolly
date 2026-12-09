@@ -37,7 +37,7 @@ export function getPersistenceMode(): PersistenceMode {
 export function createMemoryRepositories(options?: { isolated?: boolean }): DomainRepositories {
   const authStoresRef: { current: MemoryAuthStores | null } = { current: null };
   const progressBundle = createProgressMemoryRepository(authStoresRef, options);
-  const authBundle = createAuthMemoryRepository(progressBundle.stores.profilesMap, options);
+  const authBundle = createAuthMemoryRepository(() => progressBundle.stores.profilesMap, options);
   authStoresRef.current = authBundle.stores;
 
   return {

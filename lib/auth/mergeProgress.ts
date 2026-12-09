@@ -115,6 +115,7 @@ export function createZeroStartUserRecord(email: string, id = randomUUID()): Aut
   return {
     id,
     email: normalizeEmail(email),
+    plan: 'starter',
     nickname: '',
     xp: 0,
     weeklyXp: 0,

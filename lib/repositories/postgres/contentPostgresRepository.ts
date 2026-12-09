@@ -562,6 +562,7 @@ export function createContentPostgresRepository(injectedDb?: PgQueryable): Conte
         ok: false,
         databaseConfigured: true,
         connected: false,
+        source: 'postgres',
         tables: {
           facts: 0,
           vocabularyCards: 0,

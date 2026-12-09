@@ -31,6 +31,10 @@ export function createSocialPostgresRepository(injectedDb?: PgQueryable): Social
       };
     },
 
+    getStudioWaitlistMemoryList() {
+      return [];
+    },
+
     async queryRaw<T = Record<string, unknown>>(
       sql: string,
       params?: unknown[]

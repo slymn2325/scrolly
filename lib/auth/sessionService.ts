@@ -3,6 +3,7 @@ import type { Language } from '@/i18n/translations';
 import {
   canonicalizeEmail,
   generateOtpCode,
+  generateSessionToken,
   hashClientIp,
   hashOtpCode,
   hashSessionToken,
@@ -12,9 +13,11 @@ import {
   OTP_HOURLY_EMAIL_LIMIT,
   OTP_HOURLY_IP_LIMIT,
   OTP_TTL_SECONDS,
+  PENDING_MERGE_TTL_SECONDS,
+  readPendingMergeCookieFromRequest,
   readSessionCookieFromRequest,
+  SESSION_MAX_AGE_SECONDS,
 } from '@/lib/auth/crypto';
-import { mergeUserProgress } from '@/lib/auth/mergeProgress';
 import {
   createAuthSessionStep,
   mergeGuestProgressStep,
@@ -23,9 +26,10 @@ import {
 } from '@/lib/auth/verifyOtpSteps';
 import { isDisposableEmailDomain } from '@/lib/disposableDomains';
 import { sendOtpEmail } from '@/lib/mailer';
-import { isValidDeviceId, sanitizeStringArray } from '@/lib/progress/sanitizers';
+import { isValidDeviceId } from '@/lib/progress/sanitizers';
 import { getAuthRepository, getProgressRepository } from '@/lib/repositories/factory';
 import type {
+  AccountPlan,
   AccountProgressSummary,
   AuthUserDto,
   GuestMergeMode,
@@ -48,12 +52,33 @@ export interface VerifyOtpOutcome {
   status: number;
   user: AuthUserDto | null;
   sessionToken?: string;
+  pendingMergeToken?: string;
   replaceLocal?: boolean;
   resetDeviceId?: boolean;
   needsMergeChoice?: boolean;
   existingAccountSummary?: AccountProgressSummary;
   guestSummary?: AccountProgressSummary;
   error?: string;
+}
+
+export interface PendingMergeSession {
+  sessionId: string;
+  user: AuthUserDto;
+  guestId: string;
+  existingAccountSummary: AccountProgressSummary;
+  guestSummary: AccountProgressSummary;
+}
+
+export function normalizeAccountPlan(raw: unknown): AccountPlan {
+  return raw === 'pro' ? 'pro' : 'starter';
+}
+
+export async function getUserPlanById(userId: string): Promise<AccountPlan> {
+  return getAuthRepository().getUserPlanById(userId);
+}
+
+export function setMemoryUserPlan(userId: string, plan: AccountPlan): void {
+  getAuthRepository().setUserPlan?.(userId, normalizeAccountPlan(plan));
 }
 
 export async function getUserById(userId: string): Promise<AuthUserDto | null> {
@@ -244,7 +269,7 @@ export async function verifyOtpAndCreateSession(params: {
   // Step 2: Resolve or create account
   const { user, isNewAccount } = await resolveOrCreateAccountStep(authRepo, { email });
 
-  // Step 3: Merge guest progress into canonical user_progress
+  // Step 3: Evaluate guest merge into canonical user_progress
   const mergeResult = await mergeGuestProgressStep(authRepo, progressRepo, {
     user,
     isNewAccount,
@@ -253,7 +278,42 @@ export async function verifyOtpAndCreateSession(params: {
     localSnapshot: params.localSnapshot,
   });
 
-  // Step 4: Create session
+  // Step 4a: Defer active session activation when user must choose merge vs keep_existing
+  if (
+    mergeResult.needsMergeChoice &&
+    mergeResult.existingAccountSummary &&
+    mergeResult.guestSummary &&
+    isValidDeviceId(params.guestId)
+  ) {
+    const cleanGuestId = params.guestId.trim().slice(0, 128);
+    const pendingMergeToken = generateSessionToken();
+    const pendingTokenHash = hashSessionToken(pendingMergeToken);
+    const expiresAt = new Date(Date.now() + PENDING_MERGE_TTL_SECONDS * 1000);
+
+    await authRepo.createPendingMergeSession({
+      id: randomUUID(),
+      userId: mergeResult.user.id,
+      tokenHash: pendingTokenHash,
+      expiresAt,
+      guestId: cleanGuestId,
+      meta: {
+        existingAccountSummary: mergeResult.existingAccountSummary,
+        guestSummary: mergeResult.guestSummary,
+      },
+    });
+
+    return {
+      ok: true,
+      status: 200,
+      user: null,
+      pendingMergeToken,
+      needsMergeChoice: true,
+      existingAccountSummary: mergeResult.existingAccountSummary,
+      guestSummary: mergeResult.guestSummary,
+    };
+  }
+
+  // Step 4b: Create active session
   const { sessionToken } = await createAuthSessionStep(authRepo, {
     userId: mergeResult.user.id,
   });
@@ -265,11 +325,7 @@ export async function verifyOtpAndCreateSession(params: {
     sessionToken,
     replaceLocal: mergeResult.replaceLocal,
     resetDeviceId: mergeResult.resetDeviceId,
-    needsMergeChoice: mergeResult.needsMergeChoice,
-    ...(mergeResult.existingAccountSummary
-      ? { existingAccountSummary: mergeResult.existingAccountSummary }
-      : {}),
-    ...(mergeResult.guestSummary ? { guestSummary: mergeResult.guestSummary } : {}),
+    needsMergeChoice: false,
   };
 }
 
@@ -279,74 +335,16 @@ export async function mergeGuestDataIntoUser(params: {
   boundDeviceId?: string | null;
   localSnapshot?: LocalMemorySnapshot;
   mode?: GuestMergeMode;
+  __beforeSaveHook?: () => void | Promise<void>;
 }): Promise<AuthUserDto | null> {
-  const authRepo = getAuthRepository();
-  const progressRepo = getProgressRepository();
-
-  const user = await authRepo.findUserById(params.userId);
-  if (!user) return null;
-
   const mode: GuestMergeMode = params.mode === 'keep_existing' ? 'keep_existing' : 'merge';
-  const cleanGuestId = isValidDeviceId(params.guestId)
-    ? params.guestId.trim().slice(0, 128)
-    : undefined;
-  const boundMismatch = Boolean(
-    params.boundDeviceId && cleanGuestId && params.boundDeviceId !== cleanGuestId
-  );
-
-  if (boundMismatch) return user;
-
-  const guestProfileRes = cleanGuestId
-    ? await progressRepo.getProgressByDeviceId(cleanGuestId)
-    : { profile: null };
-  const deviceOwnedByOtherUser = Boolean(
-    cleanGuestId &&
-      ((guestProfileRes.profile?.userId && guestProfileRes.profile.userId !== user.id) ||
-        (await authRepo.isDeviceLinkedToAnotherUser(cleanGuestId, user.id)))
-  );
-
-  if (deviceOwnedByOtherUser) return user;
-
-  if (mode === 'keep_existing') {
-    let linked = false;
-    if (cleanGuestId) {
-      linked = await authRepo.linkDeviceToUser(cleanGuestId, user.id);
-    }
-    const updatedUser: AuthUserDto = {
-      ...user,
-      linkedDeviceIds: sanitizeStringArray(
-        [...user.linkedDeviceIds, ...(linked && cleanGuestId ? [cleanGuestId] : [])],
-        50
-      ),
-      updatedAt: new Date().toISOString(),
-    };
-    return progressRepo.saveUserCanonicalProgress(updatedUser, linked ? cleanGuestId : null, {
-      deleteGuestRow: true,
-    });
-  }
-
-  if (!cleanGuestId || user.linkedDeviceIds.includes(cleanGuestId) || guestProfileRes.profile?.userId) {
-    return user;
-  }
-
-  const claimed = await authRepo.linkDeviceToUser(cleanGuestId, user.id);
-  if (!claimed) return user;
-
-  const guestExtra = await authRepo.getGuestExtraSignals(cleanGuestId);
-  const merged = mergeUserProgress(
-    user,
-    guestProfileRes.profile,
-    guestExtra,
-    cleanGuestId,
-    params.localSnapshot,
-    { addUnlinkedDeviceXp: true }
-  );
-  const mergedAt = new Date().toISOString();
-  merged.guestMergedAt = mergedAt;
-  await authRepo.markGuestMerged(user.id, mergedAt);
-
-  return progressRepo.saveUserCanonicalProgress(merged, cleanGuestId, {
-    deleteGuestRow: true,
+  return getAuthRepository().executeAtomicGuestMerge({
+    userId: params.userId,
+    guestId: params.guestId,
+    boundDeviceId: params.boundDeviceId,
+    localSnapshot: params.localSnapshot,
+    mode,
+    __beforeSaveHook: params.__beforeSaveHook,
   });
 }
 
@@ -367,9 +365,63 @@ export async function getSessionUserFromRequest(request: Request): Promise<AuthU
   return getSessionUserFromToken(token);
 }
 
+export async function getPendingMergeSessionFromToken(
+  rawToken: string | null | undefined
+): Promise<PendingMergeSession | null> {
+  if (!rawToken || rawToken.trim().length < 16) return null;
+  const tokenHash = hashSessionToken(rawToken.trim());
+  const record = await getAuthRepository().findPendingMergeSessionByTokenHash(tokenHash);
+  if (!record) return null;
+  const { user, meta } = record;
+  const existingSavedSet = new Set<string>([...user.favoriteIds, ...user.likedIds]);
+  return {
+    sessionId: record.sessionId,
+    user,
+    guestId: record.guestId,
+    existingAccountSummary: {
+      nickname: user.nickname || meta.existingAccountSummary.nickname,
+      xp: user.xp,
+      streak: user.streak,
+      savedCount: existingSavedSet.size + user.vocabNotebook.length,
+    },
+    guestSummary: meta.guestSummary,
+  };
+}
+
+export async function getPendingMergeSessionFromRequest(
+  request: Request
+): Promise<PendingMergeSession | null> {
+  const token = readPendingMergeCookieFromRequest(request);
+  return getPendingMergeSessionFromToken(token);
+}
+
+export async function promotePendingMergeSession(
+  rawPendingToken: string,
+  userId: string
+): Promise<string> {
+  const pendingTokenHash = hashSessionToken(rawPendingToken.trim());
+  const sessionToken = generateSessionToken();
+  const newTokenHash = hashSessionToken(sessionToken);
+  const expiresAt = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000);
+
+  await getAuthRepository().promotePendingMergeSession({
+    pendingTokenHash,
+    newSessionId: randomUUID(),
+    userId,
+    newTokenHash,
+    expiresAt,
+  });
+
+  return sessionToken;
+}
+
 export async function revokeSessionFromRequest(request: Request): Promise<void> {
-  const token = readSessionCookieFromRequest(request);
-  if (!token || token.trim().length < 16) return;
-  const tokenHash = hashSessionToken(token.trim());
-  await getAuthRepository().deleteSessionByTokenHash(tokenHash);
+  const tokens = [
+    readSessionCookieFromRequest(request),
+    readPendingMergeCookieFromRequest(request),
+  ].filter((t): t is string => Boolean(t && t.trim().length >= 16));
+  if (tokens.length === 0) return;
+
+  const hashes = tokens.map((t) => hashSessionToken(t.trim()));
+  await getAuthRepository().deleteSessionsByTokenHashes(hashes);
 }

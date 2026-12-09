@@ -14,6 +14,7 @@ import {
   readSignedDeviceIdFromRequest,
   setSignedDeviceCookie,
 } from '@/lib/requestSecurity';
+import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 import type { AuthUserDto } from '@/types/auth';
 
 export const dynamic = 'force-dynamic';
@@ -105,11 +106,13 @@ export async function GET(request: Request) {
 
     return response;
   } catch (err) {
-    console.warn('[API /api/profile GET] DB degraded cleanly:', err);
-    return NextResponse.json(
-      { ok: true, persisted: false, profile: null },
-      { headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/profile',
+      method: 'GET',
+      errorCode: 'profile_unavailable',
+      error: err,
+      extraBody: { persisted: false },
+    });
   }
 }
 
@@ -230,10 +233,12 @@ export async function POST(request: Request) {
 
     return response;
   } catch (err) {
-    console.warn('[API /api/profile POST] Degraded gracefully:', err);
-    return NextResponse.json(
-      { ok: true, persisted: false, profile: null },
-      { headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/profile',
+      method: 'POST',
+      errorCode: 'profile_save_failed',
+      error: err,
+      extraBody: { persisted: false },
+    });
   }
 }

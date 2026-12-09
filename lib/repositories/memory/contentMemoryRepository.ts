@@ -245,6 +245,7 @@ export function createContentMemoryRepository(options?: {
         ok: true,
         databaseConfigured: false,
         connected: false,
+        source: 'memory',
         tables: {
           facts: 0,
           vocabularyCards: 0,

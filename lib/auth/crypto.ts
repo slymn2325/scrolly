@@ -1,8 +1,10 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
 export const SESSION_COOKIE_NAME = 'scrolly_session';
+export const PENDING_MERGE_COOKIE_NAME = 'scrolly_pending_merge';
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
 export const OTP_TTL_SECONDS = 480; // 8 minutes
+export const PENDING_MERGE_TTL_SECONDS = OTP_TTL_SECONDS; // 8 minutes (matches OTP flow window)
 export const OTP_COOLDOWN_SECONDS = 60;
 export const OTP_HOURLY_EMAIL_LIMIT = 5;
 export const OTP_HOURLY_IP_LIMIT = 12;
@@ -170,4 +172,66 @@ export function readSessionCookieFromRequest(request: Request): string | null {
 
 export function buildSignedSessionCookieValue(rawToken: string): string {
   return signSessionToken(rawToken);
+}
+
+export function signPendingMergeToken(rawToken: string): string {
+  const sig = createHmac('sha256', getOtpPepper())
+    .update(`pending-merge-cookie:${rawToken}`)
+    .digest('base64url');
+  return `${rawToken}.${sig}`;
+}
+
+export function unsignPendingMergeToken(cookieValue: string): string | null {
+  const raw = String(cookieValue || '').trim();
+  const dot = raw.lastIndexOf('.');
+  if (dot <= 0) return null;
+  const token = raw.slice(0, dot);
+  const sig = raw.slice(dot + 1);
+  if (!token || !sig) return null;
+  const expected = createHmac('sha256', getOtpPepper())
+    .update(`pending-merge-cookie:${token}`)
+    .digest('base64url');
+  try {
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  } catch {
+    return null;
+  }
+  return token;
+}
+
+export function buildSignedPendingMergeCookieValue(rawToken: string): string {
+  return signPendingMergeToken(rawToken);
+}
+
+export function readPendingMergeCookieFromRequest(request: Request): string | null {
+  const cookieHeader = request.headers.get('cookie');
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(';');
+  const prefix = `${PENDING_MERGE_COOKIE_NAME}=`;
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      let raw = trimmed.slice(prefix.length).trim();
+      if (!raw) return null;
+      try {
+        raw = decodeURIComponent(raw);
+      } catch {
+        // keep raw
+      }
+      return unsignPendingMergeToken(raw);
+    }
+  }
+  return null;
+}
+
+export function hasPendingMergeCookieInRequest(request: Request): boolean {
+  const cookieHeader = request.headers.get('cookie');
+  if (!cookieHeader) return false;
+  const prefix = `${PENDING_MERGE_COOKIE_NAME}=`;
+  return cookieHeader.split(';').some((part) => {
+    const trimmed = part.trim();
+    return trimmed.startsWith(prefix) && trimmed.slice(prefix.length).trim().length > 0;
+  });
 }

@@ -14,6 +14,7 @@ import {
   readSignedDeviceIdFromRequest,
   setSignedDeviceCookie,
 } from '@/lib/requestSecurity';
+import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,16 +74,13 @@ export async function GET(request: Request) {
       { headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.warn('[API /api/leaderboard GET] Degraded cleanly:', err);
-    return NextResponse.json(
-      {
-        ok: true,
-        tab,
-        source: 'local',
-        entries: [],
-      },
-      { headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/leaderboard',
+      method: 'GET',
+      errorCode: 'leaderboard_unavailable',
+      error: err,
+      extraBody: { tab },
+    });
   }
 }
 
@@ -178,10 +176,12 @@ export async function POST(request: Request) {
 
     return response;
   } catch (err) {
-    console.warn('[API /api/leaderboard POST] Degraded cleanly:', err);
-    return NextResponse.json(
-      { ok: true, persisted: false },
-      { headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/leaderboard',
+      method: 'POST',
+      errorCode: 'leaderboard_save_failed',
+      error: err,
+      extraBody: { persisted: false },
+    });
   }
 }

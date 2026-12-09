@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import { getPool } from '@/lib/db/pool';
-import { ensureSchema, initDb } from '@/lib/db/schema';
+import { ensureSchema, initDb, seedInitialFactsIfEmpty } from '@/lib/db/schema';
 import {
   loadSeedFactsFromDisk,
   mapDbRowToFactCard,
@@ -34,6 +34,7 @@ export {
   loadSeedFactsFromDisk,
   mapDbRowToFactCard,
   mapDbVocabularyRow,
+  seedInitialFactsIfEmpty,
 };
 
 export type {

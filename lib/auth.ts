@@ -1,6 +1,8 @@
 export {
+  buildSignedPendingMergeCookieValue,
   buildSignedSessionCookieValue,
   canonicalizeEmail,
+  hasPendingMergeCookieInRequest,
   isValidEmailFormat,
   normalizeEmail,
   OTP_COOLDOWN_SECONDS,
@@ -8,6 +10,9 @@ export {
   OTP_HOURLY_IP_LIMIT,
   OTP_MAX_ATTEMPTS,
   OTP_TTL_SECONDS,
+  PENDING_MERGE_COOKIE_NAME,
+  PENDING_MERGE_TTL_SECONDS,
+  readPendingMergeCookieFromRequest,
   readSessionCookieFromRequest,
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SECONDS,
@@ -15,13 +20,20 @@ export {
 } from '@/lib/auth/crypto';
 
 export {
+  getPendingMergeSessionFromRequest,
+  getPendingMergeSessionFromToken,
   getSessionUserFromRequest,
   getSessionUserFromToken,
   getUserById,
+  getUserPlanById,
   mergeGuestDataIntoUser,
+  normalizeAccountPlan,
+  promotePendingMergeSession,
   requestOtpChallenge,
   revokeSessionFromRequest,
+  setMemoryUserPlan,
   verifyOtpAndCreateSession,
+  type PendingMergeSession,
   type RequestOtpOutcome,
   type VerifyOtpOutcome,
 } from '@/lib/auth/sessionService';
