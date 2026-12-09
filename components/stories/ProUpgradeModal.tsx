@@ -13,6 +13,7 @@ export type UpgradeTriggerReason =
   | 'quota_pill'
   | 'ai_limit'
   | 'story_limit'
+  | 'brand_theme'
   | 'hide_branding'
   | 'final_cta'
   | 'embed_domains'
@@ -85,6 +86,11 @@ export default function ProUpgradeModal({
       return isTr
         ? 'Starter planında 3 aktif hikâye sınırına ulaştın.'
         : 'You reached the Starter limit of 3 active published embeds.';
+    }
+    if (reason === 'brand_theme') {
+      return isTr
+        ? 'Özel marka adı ve logo ayarları Studio Pro özelliğidir.'
+        : 'Custom brand name and logo settings unlock with Studio Pro.';
     }
     if (reason === 'hide_branding') {
       return isTr

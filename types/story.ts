@@ -111,6 +111,13 @@ export interface StoryNewsletterLead {
   createdAt: string;
 }
 
+export interface StoryPlanFeatures {
+  customCta: boolean;
+  whiteLabelBranding: boolean;
+  hideScrollyFooter: boolean;
+  allowedEmbedDomains: boolean;
+}
+
 export interface StoryQuotaSummary {
   plan: StoryPlan;
   aiMonthlyLimit: number;
@@ -121,6 +128,7 @@ export interface StoryQuotaSummary {
   dailyGlobalRemaining: number;
   subscriptionStatus?: SubscriptionStatus | null;
   currentPeriodEnd?: string | null;
+  features: StoryPlanFeatures;
 }
 
 export const STORY_ACCENT_PRESETS: ReadonlyArray<{ id: string; label: string; hex: string }> = [

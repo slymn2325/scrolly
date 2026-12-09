@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   const quotaCheck = await checkAiGenerationAllowed(user.id);
   if (!quotaCheck.ok) {
     const isCircuitBreaker = quotaCheck.error === 'daily_circuit_breaker';
-    const upgradeRequired = !isCircuitBreaker && quotaCheck.quota.plan === 'starter';
+    const upgradeRequired = !isCircuitBreaker && quotaCheck.quota.plan !== 'pro';
     return NextResponse.json(
       {
         ok: false,
