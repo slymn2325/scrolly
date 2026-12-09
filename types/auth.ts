@@ -46,6 +46,9 @@ export interface AuthSessionResponse {
   authenticated: boolean;
   guestId: string | null;
   user: AuthUserDto | null;
+  pendingMergeChoice?: boolean;
+  existingAccountSummary?: AccountProgressSummary;
+  guestSummary?: AccountProgressSummary;
 }
 
 export interface RequestOtpPayload {

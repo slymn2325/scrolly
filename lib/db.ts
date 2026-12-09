@@ -702,9 +702,14 @@ export async function ensureSchema(): Promise<void> {
           token_hash TEXT UNIQUE NOT NULL,
           expires_at TIMESTAMPTZ NOT NULL,
           last_seen_at TIMESTAMPTZ DEFAULT NOW(),
-          created_at TIMESTAMPTZ DEFAULT NOW()
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          pending_merge_guest_id TEXT,
+          pending_merge_meta JSONB
         );
       `);
+
+      await pool.query(`ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS pending_merge_guest_id TEXT;`);
+      await pool.query(`ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS pending_merge_meta JSONB;`);
 
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_user_sessions_token_hash
@@ -714,6 +719,16 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id
           ON user_sessions (user_id);
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS guest_merges (
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          guest_device_id TEXT NOT NULL,
+          mode TEXT NOT NULL,
+          completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (user_id, guest_device_id)
+        );
       `);
 
       await pool.query(`
