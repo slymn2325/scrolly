@@ -59,6 +59,7 @@ export function categoryPagePath(
 ): string {
   const canonicalLang: Language = lang === 'tr' ? 'tr' : 'en';
   const base = buildCategoryHref(slug, canonicalLang);
+  if (canonicalLang === 'tr') return base;
   return page > 1 ? `${base}?page=${page}` : base;
 }
 
