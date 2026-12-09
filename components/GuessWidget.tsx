@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, HelpCircle, RotateCw, Sparkles, Target } from 'lucide-react';
 import GuessBellCurve, { type GuessDistributionPayload } from '@/components/GuessBellCurve';
@@ -105,22 +105,53 @@ export default function GuessWidget({
     initialAnsweredState?.accuracyPct ?? 100
   );
   const [submittedGuessValue, setSubmittedGuessValue] = useState<number | null>(
-    typeof initialAnsweredState?.userGuess === 'number' ? initialAnsweredState.userGuess : null
+    typeof initialAnsweredState?.userGuess === 'number' &&
+      Number.isFinite(initialAnsweredState.userGuess)
+      ? initialAnsweredState.userGuess
+      : null
   );
   const [distribution, setDistribution] = useState<GuessDistributionPayload | null>(null);
+  const [isPostingDistribution, setIsPostingDistribution] = useState<boolean>(false);
+  const postAbortRef = useRef<AbortController | null>(null);
+  const prevFactIdRef = useRef<string>(factId);
 
   useEffect(() => {
-    setSliderValue(initialSliderValue);
-    setDistribution(null);
+    return () => {
+      postAbortRef.current?.abort();
+      postAbortRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const factChanged = prevFactIdRef.current !== factId;
+    prevFactIdRef.current = factId;
+
+    if (factChanged) {
+      postAbortRef.current?.abort();
+      postAbortRef.current = null;
+      setIsPostingDistribution(false);
+      setDistribution(null);
+      setSliderValue(initialSliderValue);
+    }
+
     if (initialAnsweredState) {
       setSubmitted(true);
       setTier(initialAnsweredState.tier);
       setEarnedXp(initialAnsweredState.earnedXp);
       setAccuracyPct(initialAnsweredState.accuracyPct);
-      setSubmittedGuessValue(
-        typeof initialAnsweredState.userGuess === 'number' ? initialAnsweredState.userGuess : null
-      );
+      if (
+        typeof initialAnsweredState.userGuess === 'number' &&
+        Number.isFinite(initialAnsweredState.userGuess)
+      ) {
+        setSubmittedGuessValue(initialAnsweredState.userGuess);
+      } else if (factChanged) {
+        setSubmittedGuessValue(null);
+      }
     } else {
+      if (!factChanged) {
+        setSliderValue(initialSliderValue);
+        setDistribution(null);
+      }
       setSubmitted(false);
       setTier(null);
       setEarnedXp(0);
@@ -173,10 +204,16 @@ export default function GuessWidget({
     });
 
     if (typeof window !== 'undefined') {
+      postAbortRef.current?.abort();
+      const controller = new AbortController();
+      postAbortRef.current = controller;
+      setIsPostingDistribution(true);
+
       void fetch('/api/facts/guess-distribution', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           slug: factId,
           guess: sliderValue,
@@ -186,14 +223,22 @@ export default function GuessWidget({
         }),
       })
         .then(async (res) => {
+          if (controller.signal.aborted || postAbortRef.current !== controller) return;
           if (!res.ok) return;
           const json = (await res.json()) as GuessDistributionPayload;
+          if (controller.signal.aborted || postAbortRef.current !== controller) return;
           if (json?.buckets && Array.isArray(json.buckets) && json.buckets.length > 0) {
             setDistribution(json);
           }
         })
         .catch(() => {
           // Bell curve cleanly falls back offline
+        })
+        .finally(() => {
+          if (postAbortRef.current === controller) {
+            postAbortRef.current = null;
+            setIsPostingDistribution(false);
+          }
         });
     }
   };
@@ -477,6 +522,7 @@ export default function GuessWidget({
               correctValue={challenge.correctValue ?? initialSliderValue}
               lang={activeUiLang}
               preloadedDistribution={distribution}
+              skipFetch={isPostingDistribution}
             />
           )}
         </div>
