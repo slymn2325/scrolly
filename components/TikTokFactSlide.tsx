@@ -6,8 +6,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen,
   Bookmark,
-  ChevronDown,
-  ChevronUp,
   ExternalLink,
   Heart,
   Info,
@@ -1202,30 +1200,6 @@ export default function TikTokFactSlide({
             <IconButton label={t.shareFact} data-testid="card-share-btn" onClick={handleShareClick}>
               <Share size={24} strokeWidth={2} />
             </IconButton>
-            <div className="hidden flex-col items-center gap-2 lg:flex">
-              <IconButton
-                label={lang === 'tr' ? 'Önceki kart' : 'Previous card'}
-                data-testid="card-prev-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  window.dispatchEvent(new CustomEvent('scrolly-feed-step', { detail: { direction: -1 } }));
-                }}
-                className="hidden lg:flex"
-              >
-                <ChevronUp size={24} strokeWidth={2} />
-              </IconButton>
-              <IconButton
-                label={lang === 'tr' ? 'Sonraki kart' : 'Next card'}
-                data-testid="card-next-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  window.dispatchEvent(new CustomEvent('scrolly-feed-step', { detail: { direction: 1 } }));
-                }}
-                className="hidden lg:flex"
-              >
-                <ChevronDown size={24} strokeWidth={2} />
-              </IconButton>
-            </div>
           </div>
         )}
 

@@ -13,6 +13,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import { applyGoogleConsentChoice } from '@/utils/consent';
 import type { DuelChallengeConfig } from '@/components/DuelModal';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
+import DesktopFeedSideRail from '@/components/DesktopFeedSideRail';
 import ExploreTopHeader from '@/components/ExploreTopHeader';
 import IosFloatingIslandDock, { type DockTabId } from '@/components/IosFloatingIslandDock';
 import LanguagePickerModal from '@/components/LanguagePickerModal';
@@ -225,7 +226,6 @@ const ShareResultModal = dynamic(() => import('@/components/ShareResultModal'), 
 const WelcomeExploreModal = dynamic(() => import('@/components/WelcomeExploreModal'), { ssr: false });
 const MiniOnboardingHint = dynamic(() => import('@/components/MiniOnboardingHint'), { ssr: false });
 const PwaInstallGuideModal = dynamic(() => import('@/components/PwaInstallGuideModal'), { ssr: false });
-const DesktopFeedSideRail = dynamic(() => import('@/components/DesktopFeedSideRail'), { ssr: false });
 const LazyAuthPrompt = dynamic(() => import('@/components/LazyAuthPrompt'), { ssr: false });
 
 const WELCOME_DISMISS_KEY = 'scrolly_welcome_dismissed_v1';
@@ -3139,7 +3139,7 @@ export default function HomeClient({
   const activeSlideId =
     activeFact?.id ?? (activeSlide?.type === 'vocabulary' ? activeSlide.card.id : null);
   const activeSlideLiked = activeSlideId
-    ? likedRevision >= 0 && isFactLiked(activeSlideId)
+    ? hasHydratedRef.current && likedRevision >= 0 && isFactLiked(activeSlideId)
     : false;
   const activeSlideLikesCount = activeFact
     ? typeof activeFact.likesCount === 'number'
@@ -3523,8 +3523,12 @@ export default function HomeClient({
 
               {showExploreFeed && (
                 <>
-                  <DesktopFeedSideRail
-                    mode="actions"
+                  <div
+                    data-testid="desktop-actions-column"
+                    className="hidden w-11 shrink-0 items-center justify-center self-center lg:flex"
+                  >
+                    <DesktopFeedSideRail
+                      mode="actions"
                     lang={lang}
                     uiLang={uiLang}
                     translatedContent={
@@ -3639,12 +3643,13 @@ export default function HomeClient({
                       dismissCardOverlays();
                       feedRef.current?.scrollToPrev();
                     }}
-                    onNext={() => {
-                      vibrateTap(10);
-                      dismissCardOverlays();
-                      feedRef.current?.scrollToNext();
-                    }}
-                  />
+                      onNext={() => {
+                        vibrateTap(10);
+                        dismissCardOverlays();
+                        feedRef.current?.scrollToNext();
+                      }}
+                    />
+                  </div>
                   <div
                     data-testid="desktop-insight-column"
                     className="hidden h-[calc(100vh-5.5rem)] max-h-[780px] min-h-0 w-[272px] shrink-0 items-stretch lg:flex xl:w-[340px]"
