@@ -34,11 +34,17 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
+      - name: Validate i18n dictionaries
+        run: npm run i18n:check
+
       - name: Run test suite
         run: npm test
 
       - name: ESLint guardrail checks
         run: npm run test:eslint
+
+      - name: Media waterfall tests
+        run: npm run test:media
 
       - name: Sentry scrubbing and API 503 contract checks
         run: npm run test:sentry-api

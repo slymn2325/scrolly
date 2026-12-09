@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import { CATEGORY_DESCRIPTIONS, getCategoryMeta } from '@/i18n/translations';
 import { CATEGORY_PAGE_SIZE } from '@/lib/categoryPages';
 import { getAllFactsServer } from '@/lib/db';
@@ -272,7 +273,7 @@ export default async function MultilingualCategoryArchiveView({
           </nav>
         </header>
 
-        <main className="mx-auto max-w-[42.5rem] px-4 pt-6">
+        <MainLandmark className="mx-auto max-w-[42.5rem] scroll-mt-36 px-4 pt-6">
           <nav
             aria-label="Breadcrumb"
             className="mb-4 flex items-center gap-1.5 text-xs font-semibold text-cik-text"
@@ -447,7 +448,7 @@ export default async function MultilingualCategoryArchiveView({
               </nav>
             )}
           </section>
-        </main>
+        </MainLandmark>
 
         <SiteTrustFooter lang="en" />
       </div>

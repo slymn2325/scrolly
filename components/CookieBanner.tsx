@@ -15,8 +15,10 @@ interface CookieBannerProps {
 }
 
 /**
- * Non-shifting floating consent pill anchored below the top header bar.
- * Provides equal 1-click Accept and Decline actions alongside the Privacy link.
+ * Non-shifting floating consent notice anchored below the top header bar on mobile/tablet
+ * and docked to the bottom-right viewport corner on desktop (`lg` and wider) outside the
+ * centered Explore feed card. Provides equal 1-click Accept and Decline actions alongside
+ * the Privacy link.
  */
 export default function CookieBanner({
   lang,
@@ -45,7 +47,7 @@ export default function CookieBanner({
     <AnimatePresence>
       {visible && (
         <div
-          className="pointer-events-none fixed inset-x-3 top-[calc(max(env(safe-area-inset-top),12px)+48px)] z-dock lg:top-[68px]"
+          className="pointer-events-none fixed inset-x-3 top-[calc(max(env(safe-area-inset-top),12px)+48px)] z-dock lg:inset-x-auto lg:top-auto lg:bottom-6 lg:right-6"
         >
           <motion.aside
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
@@ -54,12 +56,12 @@ export default function CookieBanner({
             transition={motionTiming.reducedFade}
             aria-label={lang === 'tr' ? 'Çerez bildirimi' : 'Cookie notice'}
             data-testid="cookie-banner"
-            className="material-thick pointer-events-auto mx-auto flex w-full max-w-lg flex-col gap-2 rounded-cik-lg border border-cik-line px-3.5 py-2.5 shadow-e1 sm:flex-row sm:items-center sm:gap-2.5 sm:rounded-pill sm:px-3 sm:py-1.5"
+            className="material-thick pointer-events-auto mx-auto flex w-full max-w-lg flex-col gap-2 rounded-cik-lg border border-cik-line px-3.5 py-2.5 shadow-e1 sm:flex-row sm:items-center sm:gap-2.5 sm:rounded-pill sm:px-3 sm:py-1.5 lg:mx-0 lg:w-[304px] lg:max-w-[calc(100vw-3rem)] lg:flex-col lg:items-stretch lg:gap-2.5 lg:rounded-cik-lg lg:p-3.5 lg:shadow-e3"
           >
-            <p className="cik-caption-1 min-w-0 flex-1 text-cik-text sm:truncate sm:pl-1">
+            <p className="cik-caption-1 min-w-0 flex-1 text-cik-text sm:truncate sm:pl-1 lg:flex-none lg:overflow-visible lg:whitespace-normal lg:text-pretty lg:pl-0 lg:leading-snug">
               {t.cookieText}
             </p>
-            <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
+            <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end lg:w-full lg:justify-between">
               <Link
                 href={lang === 'en' ? '/privacy?lang=en' : '/privacy'}
                 data-testid="cookie-privacy-link"

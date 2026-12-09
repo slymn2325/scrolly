@@ -9,7 +9,13 @@ import {
   type GeneratedLanguagePayload,
   type UnifiedCardType,
 } from '@/lib/aiCardGenerator';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import {
+  ensureSchema,
+  getPool,
+  hasDatabaseUrl,
+  invalidateFactsSnapshotCache,
+  invalidateVocabularySnapshotCache,
+} from '@/lib/db';
 import { resolveFactGraphLinks } from '@/lib/factGraphLinker';
 import { checkPostgresRowLimitGuard } from '@/lib/herokuCardScheduler';
 import { getDefaultTargetLang, normalizeEnabledLanguage } from '@/lib/languages';
@@ -375,6 +381,7 @@ export async function POST(request: Request) {
             );
             if ((insRes.rowCount ?? 0) > 0) {
               savedCount += 1;
+              invalidateFactsSnapshotCache();
               dedup.existingTitles.push(fact.title_en, fact.title_tr);
               dedup.existingSummaries.push(fact.summary_en, fact.summary_tr);
             }
@@ -436,7 +443,10 @@ export async function POST(request: Request) {
                 JSON.stringify(vocab.visualIntentQueries),
               ]
             );
-            if ((insRes.rowCount ?? 0) > 0) savedCount += 1;
+            if ((insRes.rowCount ?? 0) > 0) {
+              savedCount += 1;
+              invalidateVocabularySnapshotCache();
+            }
           }
         }
       }

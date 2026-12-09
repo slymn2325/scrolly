@@ -1,8 +1,15 @@
 import { NextResponse } from 'next/server';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
+import { resolveRequestAttribution, toDbAttributionFields } from '@/lib/attribution';
 import { getSessionUserFromRequest, syncAuthenticatedUserFromEvents } from '@/lib/auth';
+import { getChallengeByCode } from '@/lib/challenges';
 import { ensureSchema, getPool, hasDatabaseUrl, loadSeedFactsFromDisk } from '@/lib/db';
-import { getProfileByDeviceId, isValidDeviceId } from '@/lib/dbActions';
+import {
+  getMemoryGrowthEvents,
+  getMemoryProfileMap,
+  getProfileByDeviceId,
+  isValidDeviceId,
+} from '@/lib/dbActions';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import { checkRateLimit, consumeXpBudget, extractClientIp } from '@/lib/rateLimit';
 import {
@@ -72,7 +79,43 @@ const XP_ONCE_EVENT_TYPES = new Set([
   'duel',
 ]);
 
-const ALLOWED_EVENT_TYPES = new Set(Object.keys(EVENT_XP_WEIGHTS));
+const GROWTH_LIFECYCLE_EVENT_TYPES = new Set([
+  'session_landing',
+  'challenge_complete',
+]);
+
+const ALLOWED_EVENT_TYPES = new Set([
+  ...Object.keys(EVENT_XP_WEIGHTS),
+  ...GROWTH_LIFECYCLE_EVENT_TYPES,
+]);
+
+const CHALLENGE_SLUG_RE = /^challenge-([A-Za-z0-9]{6,8})$/;
+const DUEL_SLUG_RE = /^duel-([A-Za-z0-9_-]{3,40})$/;
+const LEAGUE_SLUG_RE = /^league-([A-Za-z0-9_-]{3,40})$/;
+
+type GrowthClassification =
+  | { kind: 'challenge'; code: string; slug: string }
+  | { kind: 'duel'; slug: string }
+  | { kind: 'league'; slug: string }
+  | { kind: 'lifecycle'; slug: string };
+
+function classifyGrowthEvent(eventType: string, factSlug: string): GrowthClassification | null {
+  const challengeMatch = CHALLENGE_SLUG_RE.exec(factSlug);
+  if (challengeMatch?.[1]) {
+    const code = challengeMatch[1].toUpperCase();
+    return { kind: 'challenge', code, slug: `challenge-${code}` };
+  }
+  if (DUEL_SLUG_RE.test(factSlug)) {
+    return { kind: 'duel', slug: factSlug };
+  }
+  if (LEAGUE_SLUG_RE.test(factSlug)) {
+    return { kind: 'league', slug: factSlug };
+  }
+  if (eventType === 'session_landing') {
+    return { kind: 'lifecycle', slug: factSlug || 'session_landing' };
+  }
+  return null;
+}
 
 interface IncomingEventItem {
   device_id?: string;
@@ -94,6 +137,7 @@ interface IncomingEventsPayload {
   xp?: number;
   streak?: number;
   username?: string;
+  attribution?: unknown;
   events?: IncomingEventItem[];
 }
 
@@ -225,6 +269,9 @@ export async function POST(request: Request) {
       : undefined;
 
   const resolvedUserId = sessionUser?.id ?? existing.profile?.userId ?? null;
+  const requestAttribution = resolveRequestAttribution(request, body.attribution);
+  const attrFields = toDbAttributionFields(requestAttribution);
+  const preFilteredDropped = Math.max(0, rawList.length - validEvents.length);
   const knownSlugs = new Set<string>(getStaticKnownSlugs());
   const addedLikes: string[] = [];
   const removedLikes: string[] = [];
@@ -234,11 +281,64 @@ export async function POST(request: Request) {
 
   if (!hasDatabaseUrl()) {
     let memXpDelta = 0;
+    let memProcessed = 0;
+    let memDropped = preFilteredDropped;
     const seenInBatch = new Set<string>();
+    const memGrowthEvents = getMemoryGrowthEvents();
+    const profileMap = getMemoryProfileMap();
+    const prevMemProfile = profileMap.get(targetDeviceId) ?? existing.profile ?? null;
+    const effectiveSource = prevMemProfile?.acquisitionSource ?? attrFields.acquisitionSource;
+    const effectiveMedium = prevMemProfile?.acquisitionMedium ?? attrFields.acquisitionMedium;
+    const effectiveCampaign = prevMemProfile?.acquisitionCampaign ?? attrFields.acquisitionCampaign;
+
     for (const ev of validEvents) {
       if (ev.username) latestUsername = ev.username;
+
+      if (ev.event_type === 'profile_sync') {
+        memProcessed += 1;
+        continue;
+      }
+
+      const growthClass = classifyGrowthEvent(ev.event_type, ev.fact_slug);
+      if (growthClass) {
+        if (growthClass.kind === 'challenge') {
+          const foundChallenge = await getChallengeByCode(growthClass.code);
+          if (!foundChallenge) {
+            memDropped += 1;
+            continue;
+          }
+        }
+        memGrowthEvents.push({
+          deviceId: ev.device_id,
+          userId: resolvedUserId,
+          eventSlug: growthClass.slug,
+          category: ev.category,
+          eventType: ev.event_type,
+          meta: ev.rawMeta ?? {},
+          acquisitionSource: effectiveSource,
+          acquisitionMedium: effectiveMedium,
+          acquisitionCampaign: effectiveCampaign,
+          createdAt: new Date().toISOString(),
+        });
+        if (memGrowthEvents.length > 5000) {
+          memGrowthEvents.splice(0, memGrowthEvents.length - 5000);
+        }
+        memProcessed += 1;
+        continue;
+      }
+
+      if (GROWTH_LIFECYCLE_EVENT_TYPES.has(ev.event_type)) {
+        memDropped += 1;
+        continue;
+      }
+
       const isKnownSlug = Boolean(ev.fact_slug && knownSlugs.has(ev.fact_slug));
-      if (!isKnownSlug) continue;
+      if (!isKnownSlug) {
+        memDropped += 1;
+        continue;
+      }
+
+      memProcessed += 1;
 
       if (ev.event_type === 'like') {
         addedLikes.push(ev.fact_slug);
@@ -279,7 +379,7 @@ export async function POST(request: Request) {
               : EVENT_XP_WEIGHTS.quick_guess;
           memXpDelta += guessXp;
         }
-      } else if (ev.event_type !== 'profile_sync' && ev.event_type !== 'expand') {
+      } else if (ev.event_type !== 'expand') {
         const key = `${ev.event_type}:${ev.fact_slug}`;
         if (!XP_ONCE_EVENT_TYPES.has(ev.event_type) || !seenInBatch.has(key)) {
           seenInBatch.add(key);
@@ -288,6 +388,59 @@ export async function POST(request: Request) {
       }
     }
     const boundedMemXp = Math.min(MAX_XP_PER_BATCH, consumeXpBudget(targetDeviceId, memXpDelta));
+
+    if (memProcessed > 0 || attrFields.firstTouchAttribution) {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const removedLikeSet = new Set(removedLikes);
+      const removedSaveSet = new Set(removedSaves);
+      profileMap.set(targetDeviceId, {
+        deviceId: targetDeviceId,
+        userId: prevMemProfile?.userId ?? resolvedUserId,
+        username: latestUsername || prevMemProfile?.username || 'Merak Kâşifi',
+        handle: prevMemProfile?.handle || '',
+        xp: (prevMemProfile?.xp ?? 0) + boundedMemXp,
+        weeklyXp: (prevMemProfile?.weeklyXp ?? 0) + boundedMemXp,
+        dailyBestScore: prevMemProfile?.dailyBestScore ?? 0,
+        lastDailyQuizDate: prevMemProfile?.lastDailyQuizDate ?? '',
+        streak:
+          boundedMemXp > 0
+            ? Math.max(prevMemProfile?.streak ?? 0, 1)
+            : (prevMemProfile?.streak ?? 0),
+        lastVisitDate: todayStr,
+        seenIds: Array.from(new Set([...(prevMemProfile?.seenIds ?? []), ...viewedSlugs])).slice(-2500),
+        favoriteIds: Array.from(
+          new Set([
+            ...(prevMemProfile?.favoriteIds ?? []).filter((id) => !removedSaveSet.has(id)),
+            ...addedSaves,
+          ])
+        ).slice(-500),
+        likedIds: Array.from(
+          new Set([
+            ...(prevMemProfile?.likedIds ?? []).filter((id) => !removedLikeSet.has(id)),
+            ...addedLikes,
+          ])
+        ).slice(-500),
+        vocabNotebook: prevMemProfile?.vocabNotebook ?? [],
+        categoryWeights: prevMemProfile?.categoryWeights ?? {},
+        categoryAccuracy: prevMemProfile?.categoryAccuracy ?? {},
+        badges: prevMemProfile?.badges ?? [],
+        uiLang: prevMemProfile?.uiLang ?? null,
+        nativeLang: prevMemProfile?.nativeLang ?? null,
+        learningLangs: prevMemProfile?.learningLangs ?? ['en'],
+        activeTargetLang: prevMemProfile?.activeTargetLang ?? 'en',
+        weeklyDigestOptIn: prevMemProfile?.weeklyDigestOptIn ?? false,
+        acquisitionSource: prevMemProfile?.acquisitionSource ?? attrFields.acquisitionSource,
+        acquisitionMedium: prevMemProfile?.acquisitionMedium ?? attrFields.acquisitionMedium,
+        acquisitionCampaign: prevMemProfile?.acquisitionCampaign ?? attrFields.acquisitionCampaign,
+        acquisitionRef: prevMemProfile?.acquisitionRef ?? attrFields.acquisitionRef,
+        landingPath: prevMemProfile?.landingPath ?? attrFields.landingPath,
+        referrerHost: prevMemProfile?.referrerHost ?? attrFields.referrerHost,
+        firstTouchAttribution:
+          prevMemProfile?.firstTouchAttribution ?? attrFields.firstTouchAttribution,
+        createdAt: prevMemProfile?.createdAt ?? new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    }
 
     if (
       sessionUser &&
@@ -315,7 +468,8 @@ export async function POST(request: Request) {
     const response = NextResponse.json(
       {
         ok: true,
-        processed: validEvents.length,
+        processed: memProcessed,
+        dropped: memDropped,
         likesMap: {},
         xpAwarded: boundedMemXp,
       },
@@ -331,9 +485,29 @@ export async function POST(request: Request) {
     await ensureSchema();
     const pool = getPool();
 
+    const candidateChallengeCodes = Array.from(
+      new Set(
+        validEvents
+          .map((ev) => classifyGrowthEvent(ev.event_type, ev.fact_slug))
+          .filter((c): c is { kind: 'challenge'; code: string; slug: string } => c?.kind === 'challenge')
+          .map((c) => c.code)
+      )
+    );
+    const validChallengeCodes = new Set<string>();
+    if (candidateChallengeCodes.length > 0) {
+      const challengeRows = await pool.query<{ code: string }>(
+        `SELECT code FROM challenges WHERE code = ANY($1::text[])`,
+        [candidateChallengeCodes]
+      );
+      for (const row of challengeRows.rows) {
+        if (row.code) validChallengeCodes.add(row.code.toUpperCase());
+      }
+    }
+
     const unknownSlugs = Array.from(
       new Set(
         validEvents
+          .filter((ev) => !classifyGrowthEvent(ev.event_type, ev.fact_slug))
           .map((ev) => ev.fact_slug)
           .filter((slug) => Boolean(slug) && !knownSlugs.has(slug))
       )
@@ -362,15 +536,79 @@ export async function POST(request: Request) {
 
     const likesMap: Record<string, number> = {};
     let processed = 0;
+    let dropped = preFilteredDropped;
     let computedXpDelta = 0;
+    const effectiveSource = existing.profile?.acquisitionSource ?? attrFields.acquisitionSource;
+    const effectiveMedium = existing.profile?.acquisitionMedium ?? attrFields.acquisitionMedium;
+    const effectiveCampaign = existing.profile?.acquisitionCampaign ?? attrFields.acquisitionCampaign;
 
-    // Collect distinct known non-profile_sync slugs and track latestUsername from all valid events.
+    // Collect distinct known non-profile_sync slugs, growth events, dropped counts, and latestUsername from all valid events.
     const batchSlugSet = new Set<string>();
+    const growthEventsToInsert: Array<{
+      event_slug: string;
+      category: string;
+      event_type: string;
+      metaJson: string;
+    }> = [];
+
     for (const ev of validEvents) {
       if (ev.username) latestUsername = ev.username;
-      if (ev.event_type !== 'profile_sync' && ev.fact_slug && knownSlugs.has(ev.fact_slug)) {
-        batchSlugSet.add(ev.fact_slug);
+
+      if (ev.event_type === 'profile_sync') {
+        processed += 1;
+        continue;
       }
+
+      const growthClass = classifyGrowthEvent(ev.event_type, ev.fact_slug);
+      if (growthClass) {
+        if (growthClass.kind === 'challenge' && !validChallengeCodes.has(growthClass.code)) {
+          dropped += 1;
+          continue;
+        }
+        growthEventsToInsert.push({
+          event_slug: growthClass.slug,
+          category: ev.category,
+          event_type: ev.event_type,
+          metaJson: ev.metaJson,
+        });
+        continue;
+      }
+
+      if (GROWTH_LIFECYCLE_EVENT_TYPES.has(ev.event_type) || !ev.fact_slug) {
+        dropped += 1;
+        continue;
+      }
+
+      if (!knownSlugs.has(ev.fact_slug)) {
+        dropped += 1;
+        continue;
+      }
+
+      batchSlugSet.add(ev.fact_slug);
+    }
+
+    if (growthEventsToInsert.length > 0) {
+      await pool.query(
+        `INSERT INTO growth_events (
+           device_id, user_id, event_slug, category, event_type, meta,
+           acquisition_source, acquisition_medium, acquisition_campaign
+         )
+         SELECT $1, $2, u.event_slug, u.category, u.event_type, u.meta::jsonb, $3, $4, $5
+         FROM UNNEST($6::text[], $7::text[], $8::text[], $9::text[])
+           AS u(event_slug, category, event_type, meta)`,
+        [
+          targetDeviceId,
+          resolvedUserId,
+          effectiveSource,
+          effectiveMedium,
+          effectiveCampaign,
+          growthEventsToInsert.map((e) => e.event_slug),
+          growthEventsToInsert.map((e) => e.category),
+          growthEventsToInsert.map((e) => e.event_type),
+          growthEventsToInsert.map((e) => e.metaJson),
+        ]
+      );
+      processed += growthEventsToInsert.length;
     }
 
     const batchSlugs = Array.from(batchSlugSet);
@@ -443,6 +681,8 @@ export async function POST(request: Request) {
 
       for (const ev of validEvents) {
         if (ev.event_type === 'profile_sync' || !ev.fact_slug) continue;
+        if (classifyGrowthEvent(ev.event_type, ev.fact_slug)) continue;
+        if (GROWTH_LIFECYCLE_EVENT_TYPES.has(ev.event_type)) continue;
         if (!knownSlugs.has(ev.fact_slug)) continue;
 
         if (XP_ONCE_EVENT_TYPES.has(ev.event_type) && ev.event_type !== 'quiz_answer') {
@@ -676,7 +916,8 @@ export async function POST(request: Request) {
       addedSaves.length > 0 ||
       removedSaves.length > 0 ||
       viewedSlugs.length > 0 ||
-      validEvents.length > 0;
+      processed > 0 ||
+      Boolean(attrFields.firstTouchAttribution);
 
     if (hasStateMutations) {
       const nextSeenIds = Array.from(
@@ -700,7 +941,10 @@ export async function POST(request: Request) {
       await pool.query(
         `INSERT INTO profiles (
            device_id, user_id, username, xp, weekly_xp, streak,
-           last_visit_date, last_active_date, seen_ids, favorite_ids, liked_ids, updated_at
+           last_visit_date, last_active_date, seen_ids, favorite_ids, liked_ids,
+           acquisition_source, acquisition_medium, acquisition_campaign, acquisition_ref,
+           landing_path, referrer_host, first_touch_attribution,
+           updated_at
          )
          VALUES (
            $1,
@@ -714,6 +958,13 @@ export async function POST(request: Request) {
            $5::jsonb,
            $6::jsonb,
            $7::jsonb,
+           $8,
+           $9,
+           $10,
+           $11,
+           $12,
+           $13,
+           $14::jsonb,
            NOW()
          )
          ON CONFLICT (device_id) DO UPDATE SET
@@ -735,6 +986,13 @@ export async function POST(request: Request) {
            seen_ids = $5::jsonb,
            favorite_ids = $6::jsonb,
            liked_ids = $7::jsonb,
+           acquisition_source = COALESCE(profiles.acquisition_source, EXCLUDED.acquisition_source),
+           acquisition_medium = COALESCE(profiles.acquisition_medium, EXCLUDED.acquisition_medium),
+           acquisition_campaign = COALESCE(profiles.acquisition_campaign, EXCLUDED.acquisition_campaign),
+           acquisition_ref = COALESCE(profiles.acquisition_ref, EXCLUDED.acquisition_ref),
+           landing_path = COALESCE(profiles.landing_path, EXCLUDED.landing_path),
+           referrer_host = COALESCE(profiles.referrer_host, EXCLUDED.referrer_host),
+           first_touch_attribution = COALESCE(profiles.first_touch_attribution, EXCLUDED.first_touch_attribution),
            updated_at = NOW()`,
         [
           targetDeviceId,
@@ -744,6 +1002,13 @@ export async function POST(request: Request) {
           JSON.stringify(nextSeenIds),
           JSON.stringify(nextFavoriteIds),
           JSON.stringify(nextLikedIds),
+          attrFields.acquisitionSource,
+          attrFields.acquisitionMedium,
+          attrFields.acquisitionCampaign,
+          attrFields.acquisitionRef,
+          attrFields.landingPath,
+          attrFields.referrerHost,
+          attrFields.firstTouchAttribution ? JSON.stringify(attrFields.firstTouchAttribution) : null,
         ]
       );
     }
@@ -779,6 +1044,7 @@ export async function POST(request: Request) {
       {
         ok: true,
         processed,
+        dropped,
         likesMap,
         xpAwarded: boundedXpDelta,
       },

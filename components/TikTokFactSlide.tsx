@@ -193,7 +193,23 @@ interface HeartBurst {
   y: number;
 }
 
-export default function TikTokFactSlide({
+export function areTikTokFactSlidePropsEqual(
+  prev: TikTokFactSlideProps,
+  next: TikTokFactSlideProps
+): boolean {
+  const prevKeys = Object.keys(prev) as Array<keyof TikTokFactSlideProps>;
+  const nextKeys = Object.keys(next) as Array<keyof TikTokFactSlideProps>;
+  if (prevKeys.length !== nextKeys.length) return false;
+  const bothInactive = !prev.isActive && !next.isActive;
+  for (let i = 0; i < prevKeys.length; i += 1) {
+    const key = prevKeys[i];
+    if (key === 'seenIds' && bothInactive) continue;
+    if (!Object.is(prev[key], next[key])) return false;
+  }
+  return true;
+}
+
+const TikTokFactSlide = React.memo(function TikTokFactSlide({
   fact,
   lang,
   uiLang,
@@ -335,8 +351,9 @@ export default function TikTokFactSlide({
   const [mediaMeta, setMediaMeta] = useState<{ mediaType: string | null; mediaSource: string | null; posterUrl: string | null } | null>(
     () => CLIENT_MEDIA_META.get(fact.id) || (fact.mediaType ? { mediaType: fact.mediaType, mediaSource: fact.mediaSource || null, posterUrl: fact.posterUrl || null } : null)
   );
-  const [mediaSettled, setMediaSettled] = useState(Boolean(initialGifUrl));
   const [gifFailed, setGifFailed] = useState(false);
+  const resolvedPosterUrl = mediaMeta?.posterUrl || fact.posterUrl || null;
+  const hasResolvedMedia = Boolean(!gifFailed && (resolvedGifUrl || resolvedPosterUrl));
   const [, setGifLoaded] = useState(() => isImageCachedInBrowser(initialGifUrl));
   const gifImgRef = useRef<HTMLImageElement>(null);
 
@@ -358,7 +375,6 @@ export default function TikTokFactSlide({
     if (fact.gifUrl) {
       CLIENT_GIF_CACHE.set(fact.id, fact.gifUrl);
       setResolvedGifUrl(fact.gifUrl);
-      setMediaSettled(true);
       setGifLoaded(isImageCachedInBrowser(fact.gifUrl));
       return;
     }
@@ -366,13 +382,11 @@ export default function TikTokFactSlide({
       const cached = CLIENT_GIF_CACHE.get(fact.id) ?? null;
       setResolvedGifUrl(cached);
       setMediaMeta(CLIENT_MEDIA_META.get(fact.id) || null);
-      setMediaSettled(true);
       setGifLoaded(isImageCachedInBrowser(cached));
       return;
     }
     setGifLoaded(false);
     setResolvedGifUrl(null);
-    setMediaSettled(false);
     if (!isActive || !effectiveVisualQuery) return;
 
     let cancelled = false;
@@ -387,7 +401,6 @@ export default function TikTokFactSlide({
       };
       CLIENT_MEDIA_META.set(fact.id, meta);
       setMediaMeta(meta);
-      setMediaSettled(true);
       if (url) {
         setResolvedGifUrl(url);
         if (isImageCachedInBrowser(url)) setGifLoaded(true);
@@ -852,18 +865,19 @@ export default function TikTokFactSlide({
             tag={localized.tag}
           />
 
-          <CardMediaStage
-            url={gifFailed ? null : resolvedGifUrl}
-            posterUrl={mediaMeta?.posterUrl || fact.posterUrl}
-            mediaType={mediaMeta?.mediaType || fact.mediaType}
-            mediaSource={mediaMeta?.mediaSource || fact.mediaSource}
-            isActive={isActive}
-            priority={isFirstCard}
-            title={localized.title}
-            failed={gifFailed}
-            empty={mediaSettled && !resolvedGifUrl}
-            onFailed={() => setGifFailed(true)}
-          />
+          {hasResolvedMedia ? (
+            <CardMediaStage
+              url={resolvedGifUrl}
+              posterUrl={resolvedPosterUrl}
+              mediaType={mediaMeta?.mediaType || fact.mediaType}
+              mediaSource={mediaMeta?.mediaSource || fact.mediaSource}
+              isActive={isActive}
+              priority={isFirstCard}
+              title={localized.title}
+              failed={gifFailed}
+              onFailed={() => setGifFailed(true)}
+            />
+          ) : null}
         </div>
 
         <div
@@ -1310,4 +1324,6 @@ export default function TikTokFactSlide({
       </div>
     </div>
   );
-}
+}, areTikTokFactSlidePropsEqual);
+
+export default TikTokFactSlide;
