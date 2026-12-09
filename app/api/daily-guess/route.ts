@@ -9,6 +9,7 @@ import {
   readSignedDeviceIdFromRequest,
   setSignedDeviceCookie,
 } from '@/lib/requestSecurity';
+import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 import { parseIsoDate } from '@/utils/viralShare';
 
 export const dynamic = 'force-dynamic';
@@ -39,17 +40,13 @@ export async function GET(request: Request) {
     const stats = await getDailyGuessStats({ date, deviceId });
     return NextResponse.json({ ok: true, ...stats }, { headers: NO_STORE_HEADERS });
   } catch (err) {
-    console.warn('[GET /api/daily-guess] Degraded cleanly:', err);
-    return NextResponse.json(
-      {
-        ok: true,
-        date,
-        puzzleNumber: 1,
-        totalParticipants: 0,
-        attempt: null,
-      },
-      { headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/daily-guess',
+      method: 'GET',
+      errorCode: 'daily_guess_unavailable',
+      error: err,
+      extraBody: { date },
+    });
   }
 }
 
@@ -105,10 +102,11 @@ export async function POST(request: Request) {
     }
     return response;
   } catch (err) {
-    console.error('[POST /api/daily-guess] Failed:', err);
-    return NextResponse.json(
-      { ok: false, error: 'daily_guess_save_failed' },
-      { status: 500, headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/daily-guess',
+      method: 'POST',
+      errorCode: 'daily_guess_save_failed',
+      error: err,
+    });
   }
 }

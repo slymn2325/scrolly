@@ -66,7 +66,14 @@
       "sourceUrl": "https://www.britannica.com/science/birthday-problem"
     },
     "sourceName": "Britannica — Birthday Problem",
-    "sourceUrl": "https://www.britannica.com/science/birthday-problem"
+    "sourceUrl": "https://www.britannica.com/science/birthday-problem",
+    "cardType": "fact",
+    "seriesSlug": "statistics-series-1",
+    "relatedSlugs": [
+      "survivorship-bias-abraham-wald-ww2-planes",
+      "empirical-rule-68-95-99-7-normal-distribution",
+      "self-attention-architecture-behind-modern-ai"
+    ]
   },
   {
     "id": "statistics-02",
@@ -135,7 +142,14 @@
       "sourceUrl": "https://en.wikipedia.org/wiki/Survivorship_bias"
     },
     "sourceName": "AMS — Abraham Wald & Survivorship Bias",
-    "sourceUrl": "https://en.wikipedia.org/wiki/Survivorship_bias"
+    "sourceUrl": "https://en.wikipedia.org/wiki/Survivorship_bias",
+    "cardType": "fact",
+    "seriesSlug": "statistics-series-1",
+    "relatedSlugs": [
+      "monty-hall-problem-switching-doubles-odds",
+      "birthday-paradox-23-people-exceeds-50-percent",
+      "from-glass-vacuum-tubes-to-solid-state-logic"
+    ]
   },
   {
     "id": "statistics-03",
@@ -204,7 +218,23 @@
       "sourceUrl": "https://www.britannica.com/science/Monty-Hall-problem"
     },
     "sourceName": "Britannica — Monty Hall Problem",
-    "sourceUrl": "https://www.britannica.com/science/Monty-Hall-problem"
+    "sourceUrl": "https://www.britannica.com/science/Monty-Hall-problem",
+    "cardType": "myth_fact",
+    "mythFact": {
+      "claim": "In the classic three-door Monty Hall game, switching doors after the host reveals a goat doubles your odds of winning.",
+      "claim_en": "In the classic three-door Monty Hall game, switching doors after the host reveals a goat doubles your odds of winning.",
+      "claim_tr": "Klasik üç kapılı Monty Hall oyununda sunucu keçili kapıyı açtıktan sonra kapı değiştirmek kazanma şansını iki katına çıkarır.",
+      "verdict": "fact",
+      "explanation": "Your initial pick had only a 1/3 chance of hiding the car, leaving a 2/3 chance behind the other two doors—which concentrates onto the single remaining unopened door when the host opens a goat door.",
+      "explanation_en": "Your initial pick had only a 1/3 chance of hiding the car, leaving a 2/3 chance behind the other two doors—which concentrates onto the single remaining unopened door when the host opens a goat door.",
+      "explanation_tr": "İlk seçiminizin arabayı tutturma olasılığı 1/3’tür; diğer iki kapıda kalan 2/3 olasılık, sunucu keçili kapıyı açtığında tek kalan kapalı kapıda toplanır."
+    },
+    "seriesSlug": "statistics-series-1",
+    "relatedSlugs": [
+      "benfords-law-30-percent-of-numbers-start-with-one",
+      "survivorship-bias-abraham-wald-ww2-planes",
+      "measuring-all-information-in-binary-bits"
+    ]
   },
   {
     "id": "statistics-04",
@@ -273,7 +303,14 @@
       "sourceUrl": "https://mathworld.wolfram.com/BenfordsLaw.html"
     },
     "sourceName": "Wolfram MathWorld — Benford's Law",
-    "sourceUrl": "https://mathworld.wolfram.com/BenfordsLaw.html"
+    "sourceUrl": "https://mathworld.wolfram.com/BenfordsLaw.html",
+    "cardType": "fact",
+    "seriesSlug": "statistics-series-1",
+    "relatedSlugs": [
+      "simpsons-paradox-trend-reverses-when-groups-combine",
+      "monty-hall-problem-switching-doubles-odds",
+      "first-computer-algorithm-written-before-computers-existed"
+    ]
   },
   {
     "id": "statistics-05",
@@ -342,7 +379,14 @@
       "sourceUrl": "https://plato.stanford.edu/entries/paradox-simpson/"
     },
     "sourceName": "Stanford Encyclopedia — Simpson's Paradox",
-    "sourceUrl": "https://plato.stanford.edu/entries/paradox-simpson/"
+    "sourceUrl": "https://plato.stanford.edu/entries/paradox-simpson/",
+    "cardType": "fact",
+    "seriesSlug": "statistics-series-1",
+    "relatedSlugs": [
+      "bayes-theorem-base-rate-fallacy-99-percent-test",
+      "benfords-law-30-percent-of-numbers-start-with-one",
+      "decision-that-made-world-wide-web-free-for-everyone"
+    ]
   },
   {
     "id": "statistics-06",
@@ -411,7 +455,60 @@
       "sourceUrl": "https://en.wikipedia.org/wiki/Base_rate_fallacy"
     },
     "sourceName": "Wikipedia — Base Rate Fallacy & Bayes",
-    "sourceUrl": "https://en.wikipedia.org/wiki/Base_rate_fallacy"
+    "sourceUrl": "https://en.wikipedia.org/wiki/Base_rate_fallacy",
+    "cardType": "timeline",
+    "timelineEvents": [
+      {
+        "id": "b1",
+        "year": "1763",
+        "sortYear": 1763,
+        "title": "Thomas Bayes’ essay on inverse probability is published",
+        "title_en": "Thomas Bayes’ essay on inverse probability is published",
+        "title_tr": "Thomas Bayes’in ters olasılık makalesi yayımlandı",
+        "detail": "Richard Price presented Bayes’ unfinished theorem to the Royal Society two years after Bayes’ death.",
+        "detail_en": "Richard Price presented Bayes’ unfinished theorem to the Royal Society two years after Bayes’ death.",
+        "detail_tr": "Richard Price, Bayes’in ölümünden iki yıl sonra teoremini Kraliyet Cemiyeti’ne sundu."
+      },
+      {
+        "id": "b2",
+        "year": "1812",
+        "sortYear": 1812,
+        "title": "Pierre-Simon Laplace writes the modern Bayesian formula",
+        "title_en": "Pierre-Simon Laplace writes the modern Bayesian formula",
+        "title_tr": "Pierre-Simon Laplace modern Bayes formülünü yazdı",
+        "detail": "Laplace generalized conditional probability to astronomy, demographics, and legal evidence.",
+        "detail_en": "Laplace generalized conditional probability to astronomy, demographics, and legal evidence.",
+        "detail_tr": "Laplace koşullu olasılığı astronomi, nüfus bilimi ve hukuki kanıt analizine uyguladı."
+      },
+      {
+        "id": "b3",
+        "year": "1940",
+        "sortYear": 1940,
+        "title": "Alan Turing applies Bayesian odds to crack Enigma",
+        "title_en": "Alan Turing applies Bayesian odds to crack Enigma",
+        "title_tr": "Alan Turing Enigma şifresini kırmak için Bayes olasılıklarını kullandı",
+        "detail": "At Bletchley Park, Turing’s Banburismus method updated cipher probabilities as new intercepts arrived.",
+        "detail_en": "At Bletchley Park, Turing’s Banburismus method updated cipher probabilities as new intercepts arrived.",
+        "detail_tr": "Bletchley Park’ta Turing’in Banburismus yöntemi yeni mesajlar geldikçe şifre olasılıklarını güncelledi."
+      },
+      {
+        "id": "b4",
+        "year": "1998",
+        "sortYear": 1998,
+        "title": "Bayesian filters transform email spam detection and ML",
+        "title_en": "Bayesian filters transform email spam detection and ML",
+        "title_tr": "Bayes filtreleri e-posta spam tespitini ve makine öğrenmesini dönüştürdü",
+        "detail": "Updating prior beliefs with word frequencies became a cornerstone of modern probabilistic AI.",
+        "detail_en": "Updating prior beliefs with word frequencies became a cornerstone of modern probabilistic AI.",
+        "detail_tr": "Önsel olasılıkları kelime sıklıklarıyla güncellemek modern olasılıksal yapay zekânın temel taşlarından biri oldu."
+      }
+    ],
+    "seriesSlug": "statistics-series-2",
+    "relatedSlugs": [
+      "gamblers-fallacy-coins-have-no-memory",
+      "simpsons-paradox-trend-reverses-when-groups-combine",
+      "math-that-lets-strangers-whisper-privately-over-public-networks"
+    ]
   },
   {
     "id": "statistics-07",
@@ -480,7 +577,23 @@
       "sourceUrl": "https://en.wikipedia.org/wiki/Gambler%27s_fallacy"
     },
     "sourceName": "Wikipedia — Gambler's Fallacy",
-    "sourceUrl": "https://en.wikipedia.org/wiki/Gambler%27s_fallacy"
+    "sourceUrl": "https://en.wikipedia.org/wiki/Gambler%27s_fallacy",
+    "cardType": "myth_fact",
+    "mythFact": {
+      "claim": "After a fair coin lands heads ten times in a row, tails becomes mathematically more likely on the eleventh flip.",
+      "claim_en": "After a fair coin lands heads ten times in a row, tails becomes mathematically more likely on the eleventh flip.",
+      "claim_tr": "Hilesiz bir para üst üste on kez yazı geldikten sonra, on birinci atışta tura gelme olasılığı matematiksel olarak artar.",
+      "verdict": "myth",
+      "explanation": "Coins have no memory: each flip of a fair coin is independent, so the probability of tails on flip #11 remains exactly 50%.",
+      "explanation_en": "Coins have no memory: each flip of a fair coin is independent, so the probability of tails on flip #11 remains exactly 50%.",
+      "explanation_tr": "Paranın hafızası yoktur: hilesiz her atış birbirinden bağımsızdır, bu nedenle 11. atışta tura gelme olasılığı hâlâ tam %50’dir."
+    },
+    "seriesSlug": "statistics-series-2",
+    "relatedSlugs": [
+      "average-trap-zero-pilots-fit-the-average-cockpit",
+      "bayes-theorem-base-rate-fallacy-99-percent-test",
+      "do-large-language-models-store-a-copy-of-the-internet"
+    ]
   },
   {
     "id": "statistics-08",
@@ -549,7 +662,14 @@
       "sourceUrl": "https://en.wikipedia.org/wiki/The_End_of_Average"
     },
     "sourceName": "The End of Average — Gilbert Daniels USAF Study",
-    "sourceUrl": "https://en.wikipedia.org/wiki/The_End_of_Average"
+    "sourceUrl": "https://en.wikipedia.org/wiki/The_End_of_Average",
+    "cardType": "fact",
+    "seriesSlug": "statistics-series-2",
+    "relatedSlugs": [
+      "correlation-does-not-imply-causation-ice-cream-sunburn",
+      "gamblers-fallacy-coins-have-no-memory",
+      "was-the-term-computer-bug-invented-because-of-a-real-moth"
+    ]
   },
   {
     "id": "statistics-09",
@@ -618,7 +738,14 @@
       "sourceUrl": "https://en.wikipedia.org/wiki/Correlation_does_not_imply_causation"
     },
     "sourceName": "Wikipedia — Correlation Does Not Imply Causation",
-    "sourceUrl": "https://en.wikipedia.org/wiki/Correlation_does_not_imply_causation"
+    "sourceUrl": "https://en.wikipedia.org/wiki/Correlation_does_not_imply_causation",
+    "cardType": "fact",
+    "seriesSlug": "statistics-series-2",
+    "relatedSlugs": [
+      "empirical-rule-68-95-99-7-normal-distribution",
+      "average-trap-zero-pilots-fit-the-average-cockpit",
+      "order-three-landmark-breakthroughs-in-artificial-intelligence"
+    ]
   },
   {
     "id": "statistics-10",
@@ -687,6 +814,13 @@
       "sourceUrl": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda3661.htm"
     },
     "sourceName": "NIST Engineering Statistics — Normal Distribution",
-    "sourceUrl": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda3661.htm"
+    "sourceUrl": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda3661.htm",
+    "cardType": "fact",
+    "seriesSlug": "statistics-series-2",
+    "relatedSlugs": [
+      "birthday-paradox-23-people-exceeds-50-percent",
+      "correlation-does-not-imply-causation-ice-cream-sunburn",
+      "three-milestones-that-put-the-internet-in-your-pocket"
+    ]
   }
 ]

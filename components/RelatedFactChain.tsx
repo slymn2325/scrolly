@@ -12,8 +12,8 @@ import {
 } from '@/lib/languages';
 import type { FactCard } from '@/types/fact';
 import {
-  buildFactHref,
   getFactPrimarySlug,
+  getFactUrl,
   getRelatedFactsFromPool,
 } from '@/utils/factsData';
 import { buildSeenLookup, isFactSeen } from '@/utils/seenFacts';
@@ -282,7 +282,6 @@ export default function RelatedFactChain({
                 const relCat = getCategoryMeta(rel.category);
                 const relTitle =
                   rel.translations?.[langCode]?.title || rel[uiLang].title;
-                const relSlug = getFactPrimarySlug(rel);
 
                 if (onSelectFact) {
                   return (
@@ -311,7 +310,7 @@ export default function RelatedFactChain({
                 return (
                   <Link
                     key={rel.id}
-                    href={buildFactHref(relSlug, uiLang)}
+                    href={getFactUrl(rel, uiLang)}
                     className="flex items-center justify-between gap-2 rounded-cik-sm border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-left transition hover:border-cik-cta"
                   >
                     <span className="min-w-0 flex-1">

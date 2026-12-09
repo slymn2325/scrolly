@@ -98,14 +98,24 @@ export interface StoryDraft {
   ctaConfig?: StoryCtaConfig;
 }
 
+export type StoryPlan = 'starter' | 'pro';
+
+export interface StoryPlanFeatures {
+  customCta: boolean;
+  whiteLabelBranding: boolean;
+  hideScrollyFooter: boolean;
+  allowedEmbedDomains: boolean;
+}
+
 export interface StoryQuotaSummary {
-  plan: 'starter';
+  plan: StoryPlan;
   aiMonthlyLimit: number;
   aiMonthlyUsed: number;
   aiMonthlyRemaining: number;
   activeStoriesLimit: number;
   activeStoriesCount: number;
   dailyGlobalRemaining: number;
+  features: StoryPlanFeatures;
 }
 
 export interface StoryAccentPreset {
