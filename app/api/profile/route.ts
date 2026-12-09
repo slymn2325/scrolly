@@ -150,11 +150,17 @@ export async function POST(request: Request) {
 
     const isReset = Boolean(body.reset);
     const boundDeviceId = readSignedDeviceIdFromRequest(request);
-    const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
-    const existing = await getProfileByDeviceId(rawDeviceId).catch(() => ({
-      persisted: false,
-      profile: null,
-    }));
+    let existingLoaded = true;
+    const [sessionUser, existing] = await Promise.all([
+      getSessionUserFromRequest(request).catch(() => null),
+      getProfileByDeviceId(rawDeviceId).catch(() => {
+        existingLoaded = false;
+        return {
+          persisted: false,
+          profile: null,
+        };
+      }),
+    ]);
 
     if (
       !isProfileOwnerOrAllowed({
@@ -219,6 +225,7 @@ export async function POST(request: Request) {
       weeklyDigestOptIn: rawWeeklyDigestOptIn,
       attribution: requestAttribution,
       reset: isReset,
+      existingProfile: existingLoaded ? existing.profile : undefined,
     });
 
     if (sessionUser && !isReset) {
@@ -244,6 +251,10 @@ export async function POST(request: Request) {
         userId: sessionUser.id,
         deviceId: rawDeviceId,
         snapshot,
+        existingUser: sessionUser,
+        skipCurrentDeviceProfileUpdate: Boolean(
+          result.persisted && result.profile?.userId === sessionUser.id
+        ),
       }).catch((err) => {
         console.warn('[API /api/profile POST] User session sync skipped:', err);
       });
