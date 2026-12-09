@@ -3098,16 +3098,20 @@ export async function getFactTranslationsServer(
 
 export async function upsertFactTranslationsServer(
   slug: string,
-  translations: Record<string, unknown>
+  translations: Record<string, unknown>,
+  options?: { preserveExisting?: boolean }
 ): Promise<boolean> {
   const cleanSlug = slug.trim();
   if (!cleanSlug || !hasDatabaseUrl()) return false;
   try {
     await ensureSchema();
     const pool = getPool();
+    const mergeExpr = options?.preserveExisting
+      ? "$2::jsonb || COALESCE(facts.translations, '{}'::jsonb)"
+      : "COALESCE(facts.translations, '{}'::jsonb) || $2::jsonb";
     const res = await pool.query(
       `UPDATE facts
-       SET translations = COALESCE(facts.translations, '{}'::jsonb) || $2::jsonb
+       SET translations = ${mergeExpr}
        WHERE slug = $1`,
       [cleanSlug, JSON.stringify(translations)]
     );

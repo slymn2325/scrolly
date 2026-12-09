@@ -18,6 +18,7 @@
     "test:media": "node --experimental-strip-types --test tests/media-waterfall.test.ts",
     "test:sentry-api": "node --experimental-strip-types --test tests/sentry-and-api-503.test.ts",
     "generate-facts": "node scripts/generate-facts.mjs",
+    "translate:facts": "node scripts/translate-facts.mjs",
     "seed:vocab": "node scripts/seed-polyglot-vocab.mjs"
   },
   "dependencies": {
