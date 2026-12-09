@@ -1,7 +1,8 @@
 import type { MetadataRoute } from 'next';
 import { HOMEPAGE_COPY_UPDATED, latestContentDate } from '@/lib/categoryPages';
 import { getAllFactsWithTimestampsServer } from '@/lib/db';
-import { CANONICAL_ORIGIN } from '@/lib/factMultilingual';
+import { CANONICAL_ORIGIN, getIndexableFactLanguages } from '@/lib/factMultilingual';
+import { buildHomeCanonicalUrl, buildHomeHreflangMap } from '@/lib/homeMetadata';
 import { getAllLearnPageEntries } from '@/lib/learnPages';
 import {
   SITEMAP_STATIC_UPDATED,
@@ -34,32 +35,37 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       HOMEPAGE_COPY_UPDATED,
       ...entries.map((entry) => entry.updatedAt),
     ]) ?? HOMEPAGE_COPY_UPDATED;
-  const homeLanguages = {
-    tr: CANONICAL_ORIGIN,
-    en: `${CANONICAL_ORIGIN}/en`,
-    'x-default': CANONICAL_ORIGIN,
-  };
+  const activeHomeLangs = getIndexableFactLanguages(entries.map((entry) => entry.fact));
+  const homeLanguages = buildHomeHreflangMap(activeHomeLangs);
+
+  const localeHubRoutes: MetadataRoute.Sitemap = activeHomeLangs.map((code) => ({
+    url: buildHomeCanonicalUrl(code),
+    lastModified: homeLastModified,
+    changeFrequency: 'daily',
+    priority: code === 'tr' || code === 'en' ? 1.0 : 0.9,
+    alternates: { languages: homeLanguages },
+  }));
 
   const staticRoutes: MetadataRoute.Sitemap = [
-    {
-      url: CANONICAL_ORIGIN,
-      lastModified: homeLastModified,
-      changeFrequency: 'daily',
-      priority: 1.0,
-      alternates: { languages: homeLanguages },
-    },
-    {
-      url: `${CANONICAL_ORIGIN}/en`,
-      lastModified: homeLastModified,
-      changeFrequency: 'daily',
-      priority: 1.0,
-      alternates: { languages: homeLanguages },
-    },
+    ...localeHubRoutes,
     {
       url: `${CANONICAL_ORIGIN}/studio`,
       lastModified: SITEMAP_STATIC_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,
+    },
+    {
+      url: `${CANONICAL_ORIGIN}/publishers`,
+      lastModified: SITEMAP_STATIC_UPDATED,
+      changeFrequency: 'monthly',
+      priority: 0.6,
+      alternates: {
+        languages: {
+          tr: `${CANONICAL_ORIGIN}/publishers?lang=tr`,
+          en: `${CANONICAL_ORIGIN}/publishers?lang=en`,
+          'x-default': `${CANONICAL_ORIGIN}/publishers`,
+        },
+      },
     },
     {
       url: `${CANONICAL_ORIGIN}/about`,
