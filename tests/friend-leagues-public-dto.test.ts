@@ -141,6 +141,9 @@ test('friend league API routes omit creatorDeviceId and creatorUserId while pres
   });
   const createRes = await rootRoute.POST(createReq);
   assert.equal(createRes.status, 201);
+  const creatorDeviceCookie = createRes.cookies.get('scrolly_device')?.value;
+  assert.ok(creatorDeviceCookie, 'POST /api/friend-leagues should set signed scrolly_device cookie');
+  const creatorCookieHeader = `scrolly_device=${encodeURIComponent(creatorDeviceCookie)}`;
   const createJson = (await createRes.json()) as {
     ok: boolean;
     league: Record<string, unknown>;
@@ -173,7 +176,10 @@ test('friend league API routes omit creatorDeviceId and creatorUserId while pres
     `${origin}/api/friend-leagues/${leagueCode}?deviceId=${encodeURIComponent(creatorDeviceId)}`,
     {
       method: 'GET',
-      headers: { 'x-forwarded-for': '10.0.0.3' },
+      headers: {
+        'x-forwarded-for': '10.0.0.3',
+        Cookie: creatorCookieHeader,
+      },
     },
   );
   const creatorGetRes = await codeRoute.GET(creatorGetReq, {
@@ -205,6 +211,9 @@ test('friend league API routes omit creatorDeviceId and creatorUserId while pres
     params: Promise.resolve({ code: leagueCode }),
   });
   assert.equal(joinRes.status, 200);
+  const joinerDeviceCookie = joinRes.cookies.get('scrolly_device')?.value;
+  assert.ok(joinerDeviceCookie, 'POST /api/friend-leagues/[code] should set signed scrolly_device cookie');
+  const joinerCookieHeader = `scrolly_device=${encodeURIComponent(joinerDeviceCookie)}`;
   const joinJson = (await joinRes.json()) as {
     ok: boolean;
     joined: boolean;
@@ -236,6 +245,7 @@ test('friend league API routes omit creatorDeviceId and creatorUserId while pres
       headers: {
         Origin: origin,
         'x-forwarded-for': '10.0.0.5',
+        Cookie: joinerCookieHeader,
       },
     },
   );
@@ -251,6 +261,7 @@ test('friend league API routes omit creatorDeviceId and creatorUserId while pres
       headers: {
         Origin: origin,
         'x-forwarded-for': '10.0.0.6',
+        Cookie: creatorCookieHeader,
       },
     },
   );
