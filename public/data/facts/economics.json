@@ -68,7 +68,13 @@
         "unit": "nations",
         "correctValue": 44
       }
-    }
+    },
+    "seriesSlug": "economics-series-1",
+    "relatedSlugs": [
+      "game-theory-inside-a-slim-phd-thesis",
+      "order-three-forces-that-built-modern-global-trade",
+      "the-three-script-decree-that-unlocked-hieroglyphs"
+    ]
   },
   {
     "id": "economics-02",
@@ -139,7 +145,13 @@
         "unit": "pages",
         "correctValue": 27
       }
-    }
+    },
+    "seriesSlug": "economics-series-1",
+    "relatedSlugs": [
+      "the-80-20-rule-born-from-land-records",
+      "the-summit-that-rebuilt-global-money",
+      "why-brains-across-cultures-call-spiky-shapes-kiki"
+    ]
   },
   {
     "id": "economics-03",
@@ -210,6 +222,633 @@
         "unit": "%",
         "correctValue": 80
       }
-    }
+    },
+    "seriesSlug": "economics-series-1",
+    "relatedSlugs": [
+      "mental-shortcut-that-predicts-when-compounding-doubles-your-money",
+      "game-theory-inside-a-slim-phd-thesis",
+      "false-friends-identical-words-with-opposite-traps"
+    ]
+  },
+  {
+    "id": "economics-04",
+    "category": "economics",
+    "accentColor": "#10b981",
+    "iconName": "TrendingUp",
+    "emoji": "🌱",
+    "readingTimeSec": 25,
+    "visualQuery": "compound growth graph coins exponential chart",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Federal Reserve Bank of St. Louis / Rule of 72",
+    "sourceUrl": "https://www.stlouisfed.org/open-vault/2018/september/how-compound-interest-works",
+    "tr": {
+      "title": "Birikimin İkiye Katlanma Süresini Zihinden Hesaplayan Kural",
+      "slug": "birikimin-ikiye-katlanma-suresini-zihinden-hesaplayan-kural",
+      "factText": "Bileşik büyümede 72 sayısını yıllık getiri oranına bölmek, ana paranın yaklaşık kaç yılda ikiye katlanacağını şaşırtıcı doğrulukla verir.",
+      "deepDiveDetail": "Örneğin yıllık yüzde 8 bileşik büyüyen bir değer yaklaşık 9 yılda ikiye katlanır. Bu pratik yaklaşım, üstel büyümenin zihinden hızla kavranmasını sağlar.",
+      "sourceHint": "St. Louis Fed",
+      "sourceName": "Federal Reserve Bank of St. Louis / Rule of 72",
+      "sourceUrl": "https://www.stlouisfed.org/open-vault/2018/september/how-compound-interest-works",
+      "tag": "Finans Matematiği",
+      "quiz": {
+        "question": "72 Kuralı’na göre yıllık yüzde 6 bileşik getiriyle bir yatırım yaklaşık kaç yılda ikiye katlanır?",
+        "options": [
+          "Yaklaşık 12 yılda",
+          "Yaklaşık 24 yılda",
+          "Yaklaşık 3 yılda"
+        ],
+        "correctIndex": 0,
+        "explanation": "72 / 6 = 12 yıl; bileşik büyüme her dönem önceki kazanç üzerinden de getiri üretir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Yıllık %8 bileşik büyüyen bir portföy 72 Kuralı’na göre yaklaşık kaç yılda ikiye katlanır?",
+        "min": 2,
+        "max": 30,
+        "step": 1,
+        "unit": "yıl",
+        "correctValue": 9
+      }
+    },
+    "en": {
+      "title": "The Mental Shortcut That Predicts When Compounding Doubles Your Money",
+      "slug": "mental-shortcut-that-predicts-when-compounding-doubles-your-money",
+      "factText": "Dividing 72 by an annual compound growth rate gives a remarkably close estimate of how many years it takes to double.",
+      "deepDiveDetail": "Because ln(2) is roughly 0.693 and 72 has many clean divisors, financial planners use the Rule of 72 to make exponential growth intuitive on the fly.",
+      "sourceHint": "St. Louis Fed",
+      "sourceName": "Federal Reserve Bank of St. Louis / Rule of 72",
+      "sourceUrl": "https://www.stlouisfed.org/open-vault/2018/september/how-compound-interest-works",
+      "tag": "Finance Math",
+      "quiz": {
+        "question": "Using the Rule of 72, roughly how long does an investment growing at 6% annually take to double?",
+        "options": [
+          "About 12 years",
+          "About 24 years",
+          "About 3 years"
+        ],
+        "correctIndex": 0,
+        "explanation": "72 divided by 6 equals 12 years, closely matching exact logarithmic compounding."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "At an 8% annual compound return, roughly how many years does it take to double via the Rule of 72?",
+        "min": 2,
+        "max": 30,
+        "step": 1,
+        "unit": "years",
+        "correctValue": 9
+      }
+    },
+    "seriesSlug": "economics-series-1",
+    "relatedSlugs": [
+      "how-used-cars-explained-why-markets-can-collapse-without-trust",
+      "the-80-20-rule-born-from-land-records",
+      "sound-law-discovered-by-fairy-tale-brother"
+    ]
+  },
+  {
+    "id": "economics-05",
+    "category": "economics",
+    "accentColor": "#10b981",
+    "iconName": "TrendingUp",
+    "emoji": "🍋",
+    "readingTimeSec": 26,
+    "visualQuery": "used cars market information asymmetry negotiation",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Nobel Prize / George Akerlof 2001",
+    "sourceUrl": "https://www.nobelprize.org/prizes/economic-sciences/2001/akerlof/facts/",
+    "tr": {
+      "title": "İkinci El Araba Pazarı Ekonomide Neden Nobel Getirdi?",
+      "slug": "ikinci-el-araba-pazari-ekonomide-neden-nobel-getirdi",
+      "factText": "George Akerlof, alıcı ve satıcının farklı bilgiye sahip olduğu \"limon piyasalarında\" kalitesiz ürünlerin kaliteli ürünleri piyasadan kovabileceğini gösterdi.",
+      "deepDiveDetail": "Alıcılar kusurları bilemediği için ortalama fiyat önerir; iyi araç sahipleri satıştan çekilir. Garantiler ve bağımsız ekspertizler bu bilgi asimetrisini çözmek için doğdu.",
+      "sourceHint": "Nobel Prize (2001)",
+      "sourceName": "Nobel Prize / George Akerlof 2001",
+      "sourceUrl": "https://www.nobelprize.org/prizes/economic-sciences/2001/akerlof/facts/",
+      "tag": "Mikroekonomi",
+      "quiz": {
+        "question": "Bilgi asimetrisinin yol açtığı \"limon piyasası\" sorununu azaltan en etkili mekanizma nedir?",
+        "options": [
+          "Bağımsız ekspertiz, garanti ve şeffaf kalite sertifikaları",
+          "Satıcıların ürün bilgisini tamamen gizlemesi",
+          "Tüm ürünlere aynı sabit etiketin yapıştırılması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Güvenilir sinyaller ve garantiler alıcının belirsizliğini azaltarak kaliteli ürünlerin piyasada kalmasını sağlar."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "George Akerlof’un \"The Market for Lemons\" makalesi hangi yılda yayımlandı?",
+        "min": 1940,
+        "max": 2000,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1970
+      }
+    },
+    "en": {
+      "title": "How Used Cars Explained Why Markets Can Collapse Without Trust",
+      "slug": "how-used-cars-explained-why-markets-can-collapse-without-trust",
+      "factText": "George Akerlof proved that when sellers know more about product quality than buyers, bad goods can drive good ones out of the market.",
+      "deepDiveDetail": "Uncertain buyers only offer an average price—pushing owners of reliable cars to withdraw. Warranties and inspections evolved to bridge this information gap.",
+      "sourceHint": "Nobel Prize (2001)",
+      "sourceName": "Nobel Prize / George Akerlof 2001",
+      "sourceUrl": "https://www.nobelprize.org/prizes/economic-sciences/2001/akerlof/facts/",
+      "tag": "Microeconomics",
+      "quiz": {
+        "question": "What market institution directly counters Akerlof’s \"lemons\" problem?",
+        "options": [
+          "Independent inspections, warranties, and verifiable quality signals",
+          "Hiding product history from buyers",
+          "Banning price comparisons"
+        ],
+        "correctIndex": 0,
+        "explanation": "Credible verification lets buyers distinguish high-quality goods from lemons."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did George Akerlof publish \"The Market for Lemons\"?",
+        "min": 1940,
+        "max": 2000,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1970
+      }
+    },
+    "seriesSlug": "economics-series-1",
+    "relatedSlugs": [
+      "why-making-technology-more-efficient-can-increase-total-usage",
+      "mental-shortcut-that-predicts-when-compounding-doubles-your-money",
+      "how-roman-salt-allowance-gave-english-word-salary"
+    ]
+  },
+  {
+    "id": "economics-06",
+    "category": "economics",
+    "accentColor": "#10b981",
+    "iconName": "TrendingUp",
+    "emoji": "⚡",
+    "readingTimeSec": 25,
+    "visualQuery": "energy efficiency lightbulb steam engine economics",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Britannica / William Stanley Jevons",
+    "sourceUrl": "https://www.britannica.com/biography/William-Stanley-Jevons",
+    "tr": {
+      "title": "Verimlilik Arttığında Tüketim Neden Bazen Daha da Artar?",
+      "slug": "verimlilik-arttiginda-tuketim-neden-bazen-daha-da-artar",
+      "factText": "Jevons Paradoksu, bir kaynağı daha verimli kullanmanın birim maliyeti düşürerek toplam tüketimi azaltmak yerine artırabileceğini gösterir.",
+      "deepDiveDetail": "19. yüzyılda daha verimli buhar makineleri kömür tüketimini azaltmadı; aksine buhar gücünü daha fazla fabrikada kârlı kılarak toplam kömür talebini katladı.",
+      "sourceHint": "Britannica — Jevons",
+      "sourceName": "Britannica / William Stanley Jevons",
+      "sourceUrl": "https://www.britannica.com/biography/William-Stanley-Jevons",
+      "tag": "Ekonomi Paradoksu",
+      "quiz": {
+        "question": "Jevons Paradoksu hangi beklenmedik ekonomik mekanizmayı açıklar?",
+        "options": [
+          "Verimlilik artışının maliyeti düşürüp toplam talebi beklenenden fazla büyütmesini",
+          "Fiyatlar yükseldiğinde her zaman daha fazla kömür tüketilmesini",
+          "Teknolojik gelişmenin enerji kullanımını daima sıfırlamasını"
+        ],
+        "correctIndex": 0,
+        "explanation": "Daha ucuz birim kullanım, yeni kullanım alanlarını ekonomik kılarak toplam tüketimi artırabilir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "William Stanley Jevons \"The Coal Question\" kitabını hangi yılda yayımladı?",
+        "min": 1820,
+        "max": 1920,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1865
+      }
+    },
+    "en": {
+      "title": "Why Making Technology More Efficient Can Sometimes Increase Total Usage",
+      "slug": "why-making-technology-more-efficient-can-increase-total-usage",
+      "factText": "The Jevons Paradox shows that efficiency gains lower effective costs and can spark so much new demand that total resource use rises.",
+      "deepDiveDetail": "In 19th-century Britain, more efficient steam engines did not shrink coal consumption—they made steam power profitable across far more industries.",
+      "sourceHint": "Britannica — Jevons",
+      "sourceName": "Britannica / William Stanley Jevons",
+      "sourceUrl": "https://www.britannica.com/biography/William-Stanley-Jevons",
+      "tag": "Economic Paradox",
+      "quiz": {
+        "question": "What causes the rebound effect known as the Jevons Paradox?",
+        "options": [
+          "Lower cost per unit of service unlocks broader adoption and higher total demand",
+          "Consumers deliberately waste efficient resources",
+          "Factories stop upgrading older equipment"
+        ],
+        "correctIndex": 0,
+        "explanation": "When efficiency makes a resource cheaper to use, demand can expand faster than per-unit savings."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did William Stanley Jevons publish \"The Coal Question\"?",
+        "min": 1820,
+        "max": 1920,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1865
+      }
+    },
+    "seriesSlug": "economics-series-2",
+    "relatedSlugs": [
+      "did-tulip-mania-really-bankrupt-the-dutch-economy",
+      "how-used-cars-explained-why-markets-can-collapse-without-trust",
+      "word-robot-coined-for-stage-play-not-engineering-lab"
+    ]
+  },
+  {
+    "id": "economics-07",
+    "category": "economics",
+    "accentColor": "#10b981",
+    "iconName": "TrendingUp",
+    "emoji": "🌷",
+    "readingTimeSec": 24,
+    "visualQuery": "dutch tulip bulbs flower market painting",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Smithsonian Magazine / Tulip Mania Myth",
+    "sourceUrl": "https://www.smithsonianmag.com/history/there-never-was-a-real-tulip-fever-180964915/",
+    "mythFact": {
+      "claim": "The 1637 Dutch Tulip Mania bankrupted the entire Dutch economy and ruined ordinary citizens nationwide.",
+      "claim_en": "The 1637 Dutch Tulip Mania bankrupted the entire Dutch economy and ruined ordinary citizens nationwide.",
+      "claim_tr": "1637’deki Hollanda Lale Çılgınlığı tüm Hollanda ekonomisini batırdı ve sıradan halkı ülke çapında iflasa sürükledi.",
+      "verdict": "myth",
+      "explanation": "Archival research by historian Anne Goldgar shows tulip speculation was largely confined to a small circle of wealthy merchants and did not cause a broad Dutch economic collapse.",
+      "explanation_en": "Archival research by historian Anne Goldgar shows tulip speculation was largely confined to a small circle of wealthy merchants and did not cause a broad Dutch economic collapse.",
+      "explanation_tr": "Tarihçi Anne Goldgar’ın arşiv araştırmaları, lale spekülasyonunun ağırlıklı olarak dar bir zengin tüccar çevresiyle sınırlı kaldığını ve genel bir ekonomik çöküş yaratmadığını gösteriyor."
+    },
+    "tr": {
+      "title": "Lale Çılgınlığı Gerçekten Hollanda Ekonomisini Batırdı mı?",
+      "slug": "lale-cilginligi-gercekten-hollanda-ekonomisini-batirdi-mi",
+      "factText": "Lale soğanı vadeli işlemleri gerçekten şişip patlasa da, bu kriz tüm Hollanda ekonomisini çökertmedi.",
+      "deepDiveDetail": "17. yüzyıl noter kayıtları, işlemlere katılanların çoğunun varlıklı tüccarlar olduğunu ve ülke çapında bir ekonomik çöküş yaşanmadığını ortaya koydu.",
+      "sourceHint": "Smithsonian Magazine",
+      "sourceName": "Smithsonian Magazine / Tulip Mania Myth",
+      "sourceUrl": "https://www.smithsonianmag.com/history/there-never-was-a-real-tulip-fever-180964915/",
+      "tag": "Ekonomi Miti",
+      "quiz": {
+        "question": "Modern arşiv araştırmaları Lale Çılgınlığı hakkında neyi düzeltti?",
+        "options": [
+          "Spekülasyonun dar bir tüccar grubuyla sınırlı kaldığını ve ekonomiyi çökertmediğini",
+          "Hollanda’da hiç lale yetiştirilmediğini",
+          "Lale soğanlarının altın yerine resmi para ilan edildiğini"
+        ],
+        "correctIndex": 0,
+        "explanation": "Fiyat balonu gerçekti ancak etkisi abartılı 19. yüzyıl anlatılarındaki gibi ulusal bir çöküş değildi."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Hollanda’daki ünlü lale vadeli kontrat fiyatları hangi yılda aniden çöktü?",
+        "min": 1580,
+        "max": 1700,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1637
+      }
+    },
+    "en": {
+      "title": "Did Tulip Mania Really Bankrupt the Dutch Economy?",
+      "slug": "did-tulip-mania-really-bankrupt-the-dutch-economy",
+      "factText": "While rare tulip contracts spiked and crashed, archival records show the bust did not collapse the wider Dutch economy.",
+      "deepDiveDetail": "Historian Anne Goldgar combed 17th-century Dutch archives and found speculation stayed mostly among affluent merchants.",
+      "sourceHint": "Smithsonian Magazine",
+      "sourceName": "Smithsonian Magazine / Tulip Mania Myth",
+      "sourceUrl": "https://www.smithsonianmag.com/history/there-never-was-a-real-tulip-fever-180964915/",
+      "tag": "Economics Myth",
+      "quiz": {
+        "question": "What did archival research reveal about the Dutch tulip crash?",
+        "options": [
+          "Trading was concentrated among wealthy merchants without collapsing the national economy",
+          "Tulips were never traded in Amsterdam",
+          "The Dutch government banned all flowers afterward"
+        ],
+        "correctIndex": 0,
+        "explanation": "The price bubble was real, but its macroeconomic damage was vastly exaggerated later."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did the Dutch tulip contract bubble abruptly burst?",
+        "min": 1580,
+        "max": 1700,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1637
+      }
+    },
+    "seriesSlug": "economics-series-2",
+    "relatedSlugs": [
+      "did-ancient-societies-really-run-on-pure-barter-before-coins",
+      "why-making-technology-more-efficient-can-increase-total-usage",
+      "do-inuit-languages-really-have-hundreds-of-words-for-snow"
+    ]
+  },
+  {
+    "id": "economics-08",
+    "category": "economics",
+    "accentColor": "#10b981",
+    "iconName": "TrendingUp",
+    "emoji": "🪙",
+    "readingTimeSec": 23,
+    "visualQuery": "ancient gold coins barter trade market",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Britannica / History of Money",
+    "sourceUrl": "https://www.britannica.com/money/money",
+    "mythFact": {
+      "claim": "Ancient communities ran on pure spot barter (\"two chickens for a pair of shoes\") before inventing coins.",
+      "claim_en": "Ancient communities ran on pure spot barter (\"two chickens for a pair of shoes\") before inventing coins.",
+      "claim_tr": "Antik toplumlar madeni parayı icat etmeden önce gündelik yaşamda tamamen anlık takasla (\"iki tavuk karşılığı bir ayakkabı\") işliyordu.",
+      "verdict": "myth",
+      "explanation": "Anthropological and historical records show early societies relied primarily on social credit, gift reciprocity, and temple ledgers—long before minted coins appeared.",
+      "explanation_en": "Anthropological and historical records show early societies relied primarily on social credit, gift reciprocity, and temple ledgers—long before minted coins appeared.",
+      "explanation_tr": "Antropolojik ve tarihsel kayıtlar, erken toplumların anlık takastan çok toplumsal kredi, karşılıklılık ve tapınak borç kayıtlarıyla işlediğini gösterir."
+    },
+    "tr": {
+      "title": "Paradan Önce Gerçekten Herkes Takasla mı Alışveriş Yapıyordu?",
+      "slug": "paradan-once-gercekten-herkes-takasla-mi-alisveris-yapiyordu",
+      "factText": "Tarihçiler ve antropologlar, madeni paradan binlerce yıl önce bile borç-alacak defterlerinin ve toplumsal kredinin yaygın olduğunu gösteriyor.",
+      "deepDiveDetail": "Mezopotamya kil tabletleri, sikke basımından yaklaşık iki bin yıl önce tahıl ve gümüş ağırlığı cinsinden tutulan kredi kayıtlarını belgeler.",
+      "sourceHint": "Britannica — Money",
+      "sourceName": "Britannica / History of Money",
+      "sourceUrl": "https://www.britannica.com/money/money",
+      "tag": "Para Tarihi Miti",
+      "quiz": {
+        "question": "Tarihsel kanıtlara göre madeni paralardan önce yerel topluluklarda en yaygın değişim biçimi neydi?",
+        "options": [
+          "Toplumsal kredi, karşılıklılık ve yazılı borç kayıtları",
+          "Her gün meydanda yapılan anlık eşya takası",
+          "Kağıt banknot kullanımı"
+        ],
+        "correctIndex": 0,
+        "explanation": "Komşular arasındaki günlük alışverişler çoğu zaman güvene dayalı kredi ve muhasebe kayıtlarıyla yürüyordu."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Bilinen ilk standart elektron sikkeler Lidya’da yaklaşık MÖ hangi yılda basıldı?",
+        "min": 300,
+        "max": 1000,
+        "step": 10,
+        "unit": "MÖ",
+        "correctValue": 600
+      }
+    },
+    "en": {
+      "title": "Did Ancient Societies Really Run on Pure Barter Before Coins?",
+      "slug": "did-ancient-societies-really-run-on-pure-barter-before-coins",
+      "factText": "Historical records show credit ledgers and community reciprocity predated minted coins by millennia—not pure spot barter.",
+      "deepDiveDetail": "Mesopotamian clay tablets tracked debts in barley and silver weights two thousand years before Lydian coinage.",
+      "sourceHint": "Britannica — Money",
+      "sourceName": "Britannica / History of Money",
+      "sourceUrl": "https://www.britannica.com/money/money",
+      "tag": "Money Myth",
+      "quiz": {
+        "question": "What did anthropologists find was far more common than spot barter inside early communities?",
+        "options": [
+          "Credit ledgers and reciprocal social obligations",
+          "Daily gold-coin auctions",
+          "Printed paper currency"
+        ],
+        "correctIndex": 0,
+        "explanation": "Communities tracked favors and debts long before stamped metal coins existed."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Around how many years BCE were the first standardized Lydian electrum coins minted?",
+        "min": 300,
+        "max": 1000,
+        "step": 10,
+        "unit": "BCE",
+        "correctValue": 600
+      }
+    },
+    "seriesSlug": "economics-series-2",
+    "relatedSlugs": [
+      "order-three-turning-points-in-global-finance",
+      "did-tulip-mania-really-bankrupt-the-dutch-economy",
+      "did-posh-really-come-from-port-out-starboard-home"
+    ]
+  },
+  {
+    "id": "economics-09",
+    "category": "economics",
+    "accentColor": "#10b981",
+    "iconName": "TrendingUp",
+    "emoji": "⏳",
+    "readingTimeSec": 25,
+    "visualQuery": "money evolution coins paper digital finance",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Britannica / History of Banking and Money",
+    "sourceUrl": "https://www.britannica.com/money/bank",
+    "timelineEvents": [
+      {
+        "year": "1024",
+        "sortYear": 1024,
+        "title": "Song Dynasty China issues the first state-backed paper currency",
+        "title_en": "Song Dynasty China issues the first state-backed paper currency",
+        "title_tr": "Song Hanedanı ilk devlet destekli kâğıt parayı (Jiaozi) çıkardı",
+        "detail": "Lightened long-distance trade compared with heavy copper coins.",
+        "detail_en": "Lightened long-distance trade compared with heavy copper coins.",
+        "detail_tr": "Ağır bakır sikkeler yerine uzun mesafe ticareti kolaylaştırdı."
+      },
+      {
+        "year": "1602",
+        "sortYear": 1602,
+        "title": "Amsterdam Stock Exchange opens for Dutch East India Company shares",
+        "title_en": "Amsterdam Stock Exchange opens for Dutch East India Company shares",
+        "title_tr": "Amsterdam Borsası ilk halka açık şirket hisseleriyle açıldı",
+        "detail": "Created the first modern secondary market for tradable equity.",
+        "detail_en": "Created the first modern secondary market for tradable equity.",
+        "detail_tr": "Alınıp satılabilen hisse senetleri için ilk modern ikincil piyasayı kurdu."
+      },
+      {
+        "year": "1971",
+        "sortYear": 1971,
+        "title": "US ends direct dollar-to-gold convertibility",
+        "title_en": "US ends direct dollar-to-gold convertibility",
+        "title_tr": "ABD doların altına doğrudan dönüştürülebilirliğini sonlandırdı",
+        "detail": "Transitioned global finance to floating fiat currencies.",
+        "detail_en": "Transitioned global finance to floating fiat currencies.",
+        "detail_tr": "Küresel finansı dalgalı itibari para rejimine geçirdi."
+      }
+    ],
+    "tr": {
+      "title": "Küresel Finansın Üç Büyük Dönüşümünü Sırala",
+      "slug": "kuresel-finansin-uc-buyuk-donusumunu-sirala",
+      "factText": "İlk devlet kâğıt parasından modern hisse borsasına ve altın standardının bitişine kadar para kavramı sürekli soyutlaştı.",
+      "deepDiveDetail": "Her aşama sermayenin daha hızlı dolaşmasını sağladı: kâğıt banknot ağırlığı, borsa sermaye kilidini, dalgalı kur ise altın arzı kısıtını ortadan kaldırdı.",
+      "sourceHint": "Britannica — Banking",
+      "sourceName": "Britannica / History of Banking and Money",
+      "sourceUrl": "https://www.britannica.com/money/bank",
+      "tag": "Finans Zaman Çizelgesi",
+      "quiz": {
+        "question": "Amsterdam Borsası’nı finans tarihinde devrimsel kılan yenilik neydi?",
+        "options": [
+          "Yatırımcıların şirket hisselerini sürekli işleyen bir ikincil piyasada alıp satabilmesi",
+          "Altın madenlerinin tamamen kapatılması",
+          "Tüm şirketlerin kâr payı dağıtmasının yasaklanması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Likidite sağlayan ikincil piyasa, büyük denizcilik ve ticaret girişimlerine sermaye toplamayı kolaylaştırdı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Amsterdam Borsası hangi yılda dünyanın ilk modern hisse piyasası olarak kuruldu?",
+        "min": 1500,
+        "max": 1750,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1602
+      }
+    },
+    "en": {
+      "title": "Order Three Turning Points in Global Finance",
+      "slug": "order-three-turning-points-in-global-finance",
+      "factText": "From Song-dynasty banknotes to the Amsterdam Stock Exchange and the end of gold convertibility, money became progressively more abstract.",
+      "deepDiveDetail": "Each leap lowered friction in moving capital—replacing heavy metal, unlocking liquid equity, and freeing monetary policy from gold supply.",
+      "sourceHint": "Britannica — Banking",
+      "sourceName": "Britannica / History of Banking and Money",
+      "sourceUrl": "https://www.britannica.com/money/bank",
+      "tag": "Finance Timeline",
+      "quiz": {
+        "question": "Why was the Amsterdam Stock Exchange a watershed innovation?",
+        "options": [
+          "It created a continuous secondary market where investors could trade company shares",
+          "It abolished all forms of paper contracts",
+          "It fixed global exchange rates to silver forever"
+        ],
+        "correctIndex": 0,
+        "explanation": "Tradable shares let long-term ventures raise permanent capital while giving investors liquidity."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did the Amsterdam Stock Exchange open for Dutch East India Company shares?",
+        "min": 1500,
+        "max": 1750,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1602
+      }
+    },
+    "seriesSlug": "economics-series-2",
+    "relatedSlugs": [
+      "order-three-forces-that-built-modern-global-trade",
+      "did-ancient-societies-really-run-on-pure-barter-before-coins",
+      "from-clay-tablets-to-unicode-four-milestones-of-writing"
+    ]
+  },
+  {
+    "id": "economics-10",
+    "category": "economics",
+    "accentColor": "#10b981",
+    "iconName": "TrendingUp",
+    "emoji": "📦",
+    "readingTimeSec": 25,
+    "visualQuery": "shipping container cargo port global trade",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Smithsonian / Shipping Container Revolution",
+    "sourceUrl": "https://www.smithsonianmag.com/innovation/how-humble-shipping-container-made-modern-world-180970286/",
+    "timelineEvents": [
+      {
+        "year": "1776",
+        "sortYear": 1776,
+        "title": "Adam Smith publishes The Wealth of Nations",
+        "title_en": "Adam Smith publishes The Wealth of Nations",
+        "title_tr": "Adam Smith Milletlerin Zenginliği’ni yayımladı",
+        "detail": "Explained division of labor and gains from specialization.",
+        "detail_en": "Explained division of labor and gains from specialization.",
+        "detail_tr": "İş bölümü ve uzmanlaşmanın verimlilik artışını açıkladı."
+      },
+      {
+        "year": "1956",
+        "sortYear": 1956,
+        "title": "Malcom McLean launches the first standardized container ship",
+        "title_en": "Malcom McLean launches the first standardized container ship",
+        "title_tr": "Malcom McLean ilk standart konteyner gemisini sefere çıkardı",
+        "detail": "Slashed port loading costs and launched modern global supply chains.",
+        "detail_en": "Slashed port loading costs and launched modern global supply chains.",
+        "detail_tr": "Liman yükleme maliyetlerini dramatik biçimde düşürerek küresel ticareti dönüştürdü."
+      },
+      {
+        "year": "1995",
+        "sortYear": 1995,
+        "title": "World Trade Organization formally replaces GATT",
+        "title_en": "World Trade Organization formally replaces GATT",
+        "title_tr": "Dünya Ticaret Örgütü (DTÖ) resmen kuruldu",
+        "detail": "Established a permanent global framework for trade rules and disputes.",
+        "detail_en": "Established a permanent global framework for trade rules and disputes.",
+        "detail_tr": "Küresel ticaret kuralları ve uyuşmazlık çözümü için kalıcı çerçeve oluşturdu."
+      }
+    ],
+    "tr": {
+      "title": "Küresel Ticareti Büyüten Üç Tarihi Adımı Sırala",
+      "slug": "kuresel-ticareti-buyuten-uc-tarihi-adimi-sirala",
+      "factText": "İş bölümü kuramından standart çelik konteynere ve DTÖ’ye uzanan süreç, sınır ötesi ticareti hızla ucuzlattı.",
+      "deepDiveDetail": "Standart konteyner kutusu, gemi-tren-kamyon aktarmasını tek bir vinç hamlesine indirerek küresel ticarette dev bir maliyet düşüşü yarattı.",
+      "sourceHint": "Smithsonian",
+      "sourceName": "Smithsonian / Shipping Container Revolution",
+      "sourceUrl": "https://www.smithsonianmag.com/innovation/how-humble-shipping-container-made-modern-world-180970286/",
+      "tag": "Ticaret Zaman Çizelgesi",
+      "quiz": {
+        "question": "Standart yük konteyneri küresel ticareti nasıl kökten hızlandırdı?",
+        "options": [
+          "Yükün gemi, tren ve kamyon arasında açılmadan tek hamlede aktarılmasını sağlayarak",
+          "Gemilerin yakıt tüketimini sıfıra indirerek",
+          "Tüm liman vergilerini kaldırarak"
+        ],
+        "correctIndex": 0,
+        "explanation": "İntermodal standartlaşma, liman bekleme sürelerini ve elleçleme maliyetlerini dramatik biçimde azalttı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Malcom McLean’in ilk standart konteyner gemisi Ideal X hangi yılda sefere çıktı?",
+        "min": 1920,
+        "max": 1990,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1956
+      }
+    },
+    "en": {
+      "title": "Order Three Forces That Built Modern Global Trade",
+      "slug": "order-three-forces-that-built-modern-global-trade",
+      "factText": "From Adam Smith’s division of labor to standardized steel containers and the WTO, trade friction fell dramatically.",
+      "deepDiveDetail": "The humble intermodal shipping container let cranes transfer sealed boxes directly from ship to rail to truck, slashing port labor costs.",
+      "sourceHint": "Smithsonian",
+      "sourceName": "Smithsonian / Shipping Container Revolution",
+      "sourceUrl": "https://www.smithsonianmag.com/innovation/how-humble-shipping-container-made-modern-world-180970286/",
+      "tag": "Trade Timeline",
+      "quiz": {
+        "question": "How did standardized containers transform international shipping?",
+        "options": [
+          "Sealed boxes moved seamlessly between ships, trains, and trucks without repacking",
+          "They doubled the top speed of cargo ships",
+          "They eliminated customs inspections globally"
+        ],
+        "correctIndex": 0,
+        "explanation": "Intermodal standardization cut loading times from days to hours and slashed freight costs."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Malcom McLean launch the first standardized container voyage?",
+        "min": 1920,
+        "max": 1990,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1956
+      }
+    },
+    "seriesSlug": "economics-series-2",
+    "relatedSlugs": [
+      "the-summit-that-rebuilt-global-money",
+      "order-three-turning-points-in-global-finance",
+      "how-dictionaries-grew-to-70-year-crowdsourced-archive"
+    ]
   }
 ]
