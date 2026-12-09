@@ -76,6 +76,33 @@ export function getEnabledTranslatedLangsForFact(
   return ENABLED_LANG_CODES.filter((code) => hasFactTranslatedContent(fact, code));
 }
 
+export function getTranslatedFactCountByLang(
+  facts: FactCard[]
+): Record<EnabledLanguageCode, number> {
+  const counts = Object.fromEntries(
+    ENABLED_LANG_CODES.map((code) => [code, 0])
+  ) as Record<EnabledLanguageCode, number>;
+
+  const seenSlugs = new Set<string>();
+  for (const fact of facts) {
+    const slug = (fact.slug || fact.en?.slug || fact.tr?.slug || fact.id || '').trim();
+    if (!slug || seenSlugs.has(slug)) continue;
+    seenSlugs.add(slug);
+
+    for (const code of ENABLED_LANG_CODES) {
+      if (hasFactTranslatedContent(fact, code)) {
+        counts[code] += 1;
+      }
+    }
+  }
+  return counts;
+}
+
+export function getIndexableFactLanguages(facts: FactCard[]): EnabledLanguageCode[] {
+  const counts = getTranslatedFactCountByLang(facts);
+  return ENABLED_LANG_CODES.filter((code) => counts[code] > 0);
+}
+
 export function buildFactPathForLang(
   primarySlug: string,
   lang: EnabledLanguageCode
@@ -232,8 +259,17 @@ export function getOgLocaleForLang(lang: EnabledLanguageCode): string {
   return getBcp47ForLang(lang).replace('-', '_');
 }
 
-function countWords(text: string): number {
-  return text.trim().split(/\s+/).filter(Boolean).length;
+function isCharCountLanguage(lang: EnabledLanguageCode): boolean {
+  return lang === 'ja' || lang === 'zh';
+}
+
+export function countWords(text: string, lang: EnabledLanguageCode = 'en'): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  if (isCharCountLanguage(lang)) {
+    return Array.from(trimmed.replace(/\s+/g, '')).length;
+  }
+  return trimmed.split(/\s+/).filter(Boolean).length;
 }
 
 function normalizeSentenceCompare(text: string): string {
@@ -244,21 +280,67 @@ function splitCleanSentences(text: string): string[] {
   return text
     .replace(/\s+/g, ' ')
     .trim()
-    .split(/(?<=[.!?。！？])\s+/u)
+    .split(/(?<=[.!?])\s+|(?<=[。！？])\s*/u)
     .map((s) => s.trim())
     .filter(Boolean);
 }
 
-function clipWordsToRange(text: string, maxWords: number): string {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  if (words.length <= maxWords) return text.trim();
-  const sliced = words.slice(0, maxWords).join(' ').replace(/[,;:\-–—]+$/u, '').trim();
+function clipWordsToRange(
+  text: string,
+  maxUnits: number,
+  lang: EnabledLanguageCode = 'en'
+): string {
+  const trimmed = text.trim();
+  if (isCharCountLanguage(lang)) {
+    const chars = Array.from(trimmed.replace(/\s+/g, ''));
+    if (chars.length <= maxUnits) return trimmed;
+    const sliced = chars
+      .slice(0, maxUnits)
+      .join('')
+      .replace(/[、，,;:\-–—]+$/u, '')
+      .trim();
+    return /[.!?。！？]$/u.test(sliced) ? sliced : `${sliced}。`;
+  }
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length <= maxUnits) return trimmed;
+  const sliced = words.slice(0, maxUnits).join(' ').replace(/[,;:\-–—]+$/u, '').trim();
   return /[.!?。！？]$/u.test(sliced) ? sliced : `${sliced}.`;
 }
 
+const METRIC_MEASUREMENT_TEMPLATE: Record<EnabledLanguageCode, (formatted: string) => string> = {
+  tr: (v) => `Doğrulanmış temel ölçüm: ${v}.`,
+  en: (v) => `Verified key measurement: ${v}.`,
+  es: (v) => `Medición clave verificada: ${v}.`,
+  de: (v) => `Bestätigter Schlüsselwert: ${v}.`,
+  fr: (v) => `Mesure clé vérifiée : ${v}.`,
+  it: (v) => `Misurazione chiave verificata: ${v}.`,
+  pt: (v) => `Medição-chave verificada: ${v}.`,
+  ja: (v) => `確認済みの主要な測定値：${v}。`,
+  ko: (v) => `검증된 핵심 측정치: ${v}.`,
+  ar: (v) => `القياس الرئيسي الموثّق: ${v}.`,
+  ru: (v) => `Подтверждённый ключевой показатель: ${v}.`,
+  zh: (v) => `经核实的关键数据：${v}。`,
+};
+
+const METRIC_OUTCOME_TEMPLATE: Record<EnabledLanguageCode, (answer: string) => string> = {
+  tr: (a) => `Doğrulanmış yanıt: ${a}.`,
+  en: (a) => `Verified outcome: ${a}.`,
+  es: (a) => `Resultado verificado: ${a}.`,
+  de: (a) => `Bestätigtes Ergebnis: ${a}.`,
+  fr: (a) => `Résultat vérifié : ${a}.`,
+  it: (a) => `Risultato verificato: ${a}.`,
+  pt: (a) => `Resultado verificado: ${a}.`,
+  ja: (a) => `確認済みの結果：${a}。`,
+  ko: (a) => `검증된 결과: ${a}.`,
+  ar: (a) => `النتيجة الموثّقة: ${a}.`,
+  ru: (a) => `Подтверждённый результат: ${a}.`,
+  zh: (a) => `经核实的结论：${a}。`,
+};
+
 /**
- * Build a 40–60 word BLUF (Bottom Line Up Front) direct answer summary for GEO
- * and semantic `<article>` rendering using the card's verified prose.
+ * Build a 40–60 word (or 80–150 character for CJK `ja`/`zh`) BLUF (Bottom Line
+ * Up Front) direct answer summary for GEO and semantic `<article>` rendering
+ * using the card's verified prose.
  */
 export function buildDirectAnswerSummary(
   content: LocalizedContent,
@@ -267,20 +349,27 @@ export function buildDirectAnswerSummary(
   const lead = (content.factText || '').replace(/\s+/g, ' ').trim();
   if (!lead) return '';
 
-  const leadWords = countWords(lead);
-  if (leadWords >= 40 && leadWords <= 60) {
+  const isCjk = isCharCountLanguage(lang);
+  const minTarget = isCjk ? 80 : 40;
+  const maxTarget = isCjk ? 150 : 60;
+  const clipTarget = isCjk ? 145 : 58;
+  const minChunkBudget = isCjk ? 16 : 8;
+  const joiner = isCjk ? '' : ' ';
+
+  const leadUnits = countWords(lead, lang);
+  if (leadUnits >= minTarget && leadUnits <= maxTarget) {
     return lead;
   }
-  if (leadWords > 60) {
+  if (leadUnits > maxTarget) {
     const sentences = splitCleanSentences(lead);
     let acc = '';
     for (const sentence of sentences) {
-      const next = acc ? `${acc} ${sentence}` : sentence;
-      if (countWords(next) > 60) break;
+      const next = acc ? `${acc}${joiner}${sentence}` : sentence;
+      if (countWords(next, lang) > maxTarget) break;
       acc = next;
     }
-    if (acc && countWords(acc) >= 40) return acc;
-    return clipWordsToRange(lead, 58);
+    if (acc && countWords(acc, lang) >= minTarget) return acc;
+    return clipWordsToRange(lead, clipTarget, lang);
   }
 
   let combined = lead;
@@ -295,35 +384,39 @@ export function buildDirectAnswerSummary(
     if (!norm || seenNorm.has(norm) || normalizeSentenceCompare(combined).includes(norm)) {
       continue;
     }
-    const candidate = `${combined} ${sentence}`.trim();
-    const words = countWords(candidate);
-    if (words <= 60) {
+    const candidate = `${combined}${joiner}${sentence}`.trim();
+    const units = countWords(candidate, lang);
+    if (units <= maxTarget) {
       combined = candidate;
       seenNorm.add(norm);
-      if (words >= 40) return combined;
-    } else if (countWords(combined) < 40) {
-      const remainingBudget = 60 - countWords(combined);
-      if (remainingBudget >= 8) {
-        const clipped = clipWordsToRange(sentence, Math.min(remainingBudget, 58 - countWords(combined)));
-        const nextCandidate = `${combined} ${clipped}`.trim();
-        if (countWords(nextCandidate) >= 40 && countWords(nextCandidate) <= 60) {
+      if (units >= minTarget) return combined;
+    } else if (countWords(combined, lang) < minTarget) {
+      const currentUnits = countWords(combined, lang);
+      const remainingBudget = maxTarget - currentUnits;
+      if (remainingBudget >= minChunkBudget) {
+        const clipped = clipWordsToRange(
+          sentence,
+          Math.min(remainingBudget, clipTarget - currentUnits),
+          lang
+        );
+        const nextCandidate = `${combined}${joiner}${clipped}`.trim();
+        const nextUnits = countWords(nextCandidate, lang);
+        if (nextUnits >= minTarget && nextUnits <= maxTarget) {
           return nextCandidate;
         }
       }
     }
   }
 
-  if (countWords(combined) < 40 && content.guessChallenge) {
+  if (countWords(combined, lang) < minTarget && content.guessChallenge) {
     const gc = content.guessChallenge;
     let metricSentence = '';
     if (gc.type === 'slider' && typeof gc.correctValue === 'number') {
       const formatted = gc.unit
-        ? formatValueWithUnit(gc.correctValue, gc.unit, lang === 'tr' ? 'tr' : 'en')
+        ? formatValueWithUnit(gc.correctValue, gc.unit, lang)
         : String(gc.correctValue);
-      metricSentence =
-        lang === 'tr'
-          ? `Doğrulanmış temel ölçüm: ${formatted}.`
-          : `Verified key measurement: ${formatted}.`;
+      const formatter = METRIC_MEASUREMENT_TEMPLATE[lang] ?? METRIC_MEASUREMENT_TEMPLATE.en;
+      metricSentence = formatter(formatted);
     } else if (
       gc.type === 'binary' &&
       Array.isArray(gc.options) &&
@@ -331,19 +424,19 @@ export function buildDirectAnswerSummary(
     ) {
       const ans = gc.options[gc.correctOptionIndex];
       if (ans) {
-        metricSentence =
-          lang === 'tr'
-            ? `Doğrulanmış yanıt: ${ans}.`
-            : `Verified outcome: ${ans}.`;
+        const formatter = METRIC_OUTCOME_TEMPLATE[lang] ?? METRIC_OUTCOME_TEMPLATE.en;
+        metricSentence = formatter(ans);
       }
     }
     if (metricSentence) {
-      const withMetric = `${combined} ${metricSentence}`.trim();
-      if (countWords(withMetric) <= 60) {
+      const withMetric = `${combined}${joiner}${metricSentence}`.trim();
+      if (countWords(withMetric, lang) <= maxTarget) {
         combined = withMetric;
       }
     }
   }
 
-  return countWords(combined) > 60 ? clipWordsToRange(combined, 58) : combined;
+  return countWords(combined, lang) > maxTarget
+    ? clipWordsToRange(combined, clipTarget, lang)
+    : combined;
 }

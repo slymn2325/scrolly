@@ -1,7 +1,11 @@
 import React from 'react';
 import Script from 'next/script';
-import type { Language } from '@/i18n/translations';
 import { fontVariableClassName } from '@/lib/fonts';
+import {
+  ENABLED_LANG_CODES,
+  getLanguageMeta,
+  type EnabledLanguageCode,
+} from '@/lib/languages';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
 
 const RAW_GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || 'GTM-TQ6VVKM7';
@@ -13,6 +17,8 @@ const RAW_CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID || 'zh55547w0a';
 const CLARITY_ID = /^[a-z0-9]{6,20}$/i.test(RAW_CLARITY_ID.trim())
   ? RAW_CLARITY_ID.trim()
   : 'zh55547w0a';
+
+const ENABLED_CODES_LIST_JS = JSON.stringify(ENABLED_LANG_CODES);
 
 const CONSENT_MODE_BOOTSTRAP_SCRIPT = `
 window.dataLayer = window.dataLayer || [];
@@ -26,13 +32,21 @@ gtag('consent', 'default', {
   wait_for_update: 500
 });
 try {
+  var enabledLangs = ${ENABLED_CODES_LIST_JS};
   var searchStr = window.location.search || '';
-  var hasLangEn = /(?:^|[?&])lang=en(?:&|$)/.test(searchStr);
-  var hasLangTr = /(?:^|[?&])lang=tr(?:&|$)/.test(searchStr);
-  if (hasLangEn || window.location.pathname === '/en' || window.location.pathname.indexOf('/en/') === 0) {
-    document.documentElement.lang = 'en';
-  } else if (hasLangTr) {
-    document.documentElement.lang = 'tr';
+  var queryMatch = /(?:^|[?&])lang=([a-z]{2})(?:&|$)/i.exec(searchStr);
+  var queryLang = queryMatch ? queryMatch[1].toLowerCase() : '';
+  var pathSeg = (window.location.pathname || '').split('/')[1] || '';
+  var pathLang = pathSeg.toLowerCase();
+  var resolvedLang = '';
+  if (enabledLangs.indexOf(pathLang) !== -1) {
+    resolvedLang = pathLang;
+  } else if (enabledLangs.indexOf(queryLang) !== -1) {
+    resolvedLang = queryLang;
+  }
+  if (resolvedLang) {
+    document.documentElement.lang = resolvedLang;
+    document.documentElement.dir = resolvedLang === 'ar' ? 'rtl' : 'ltr';
   }
   var root = document.documentElement;
   function scrollyApplyTheme() {
@@ -69,14 +83,15 @@ try {
 `.trim();
 
 interface RootHtmlShellProps {
-  lang: Language;
+  lang: EnabledLanguageCode;
   jsonLd?: Record<string, unknown>;
   children: React.ReactNode;
 }
 
 export default function RootHtmlShell({ lang, jsonLd, children }: RootHtmlShellProps) {
+  const dir = getLanguageMeta(lang)?.dir ?? 'ltr';
   return (
-    <html lang={lang} className={fontVariableClassName} suppressHydrationWarning>
+    <html lang={lang} dir={dir} className={fontVariableClassName} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
