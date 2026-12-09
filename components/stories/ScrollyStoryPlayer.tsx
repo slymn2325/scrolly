@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import {
   ArrowUpRight,
@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
+import AccessibleLoopVideo from '@/components/AccessibleLoopVideo';
 import GuessWidget from '@/components/GuessWidget';
 import type { GuessChallenge } from '@/types/fact';
 import {
@@ -23,6 +24,7 @@ import {
   type StoryTheme,
 } from '@/types/story';
 import { safeExternalHref } from '@/utils/phoneticDisplay';
+import { appendUtmParams, PUBLIC_SITE_ORIGIN } from '@/utils/viralShare';
 
 interface ScrollyStoryPlayerProps {
   storyId?: string;
@@ -143,7 +145,7 @@ export default function ScrollyStoryPlayer({
     }
   }, [currentIndex, cards.length, storyId]);
 
-  const clearScrollSync = () => {
+  const clearScrollSync = useCallback(() => {
     if (scrollSyncRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(scrollSyncRafRef.current);
       scrollSyncRafRef.current = null;
@@ -159,59 +161,62 @@ export default function ScrollyStoryPlayer({
     if (scrollContainerRef.current && scrollContainerRef.current.style.scrollSnapType === 'none') {
       scrollContainerRef.current.style.scrollSnapType = '';
     }
-  };
+  }, []);
 
-  const getStorySlideTop = (el: HTMLElement, idx: number): number => {
+  const getStorySlideTop = useCallback((el: HTMLElement, idx: number): number => {
     const node = el.querySelector<HTMLElement>(`[data-story-slide-index="${idx}"]`);
     if (node) return node.offsetTop;
     return idx * (el.clientHeight || 1);
-  };
+  }, []);
 
-  useEffect(() => clearScrollSync, []);
+  useEffect(() => clearScrollSync, [clearScrollSync]);
 
-  const scrollContainerToSlide = (targetIdx: number, behavior: 'smooth' | 'auto') => {
-    const el = scrollContainerRef.current;
-    if (!el || el.clientHeight <= 0) return;
+  const scrollContainerToSlide = useCallback(
+    (targetIdx: number, behavior: 'smooth' | 'auto') => {
+      const el = scrollContainerRef.current;
+      if (!el || el.clientHeight <= 0) return;
 
-    clearScrollSync();
-    const targetTop = getStorySlideTop(el, targetIdx);
-    programmaticTargetRef.current = targetIdx;
-    programmaticLockUntilRef.current = Date.now() + (behavior === 'smooth' ? 900 : 250);
-    el.style.scrollSnapType = 'none';
-    el.scrollTo({ top: targetTop, behavior });
+      clearScrollSync();
+      const targetTop = getStorySlideTop(el, targetIdx);
+      programmaticTargetRef.current = targetIdx;
+      programmaticLockUntilRef.current = Date.now() + (behavior === 'smooth' ? 900 : 250);
+      el.style.scrollSnapType = 'none';
+      el.scrollTo({ top: targetTop, behavior });
 
-    const reconcile = () => {
-      if (snapVerifyTimerRef.current) {
-        clearTimeout(snapVerifyTimerRef.current);
-        snapVerifyTimerRef.current = null;
-      }
-      if (snapScrollEndCleanupRef.current) {
-        snapScrollEndCleanupRef.current();
-        snapScrollEndCleanupRef.current = null;
-      }
-      const currentEl = scrollContainerRef.current;
-      if (currentEl) {
-        const exactTop = getStorySlideTop(currentEl, targetIdx);
-        if (Math.abs(currentEl.scrollTop - exactTop) > 1) {
-          currentEl.scrollTop = exactTop;
+      const reconcile = () => {
+        if (snapVerifyTimerRef.current) {
+          clearTimeout(snapVerifyTimerRef.current);
+          snapVerifyTimerRef.current = null;
         }
-        currentEl.style.scrollSnapType = '';
+        if (snapScrollEndCleanupRef.current) {
+          snapScrollEndCleanupRef.current();
+          snapScrollEndCleanupRef.current = null;
+        }
+        const currentEl = scrollContainerRef.current;
+        if (currentEl) {
+          const exactTop = getStorySlideTop(currentEl, targetIdx);
+          if (Math.abs(currentEl.scrollTop - exactTop) > 1) {
+            currentEl.scrollTop = exactTop;
+          }
+          currentEl.style.scrollSnapType = '';
+        }
+        programmaticLockUntilRef.current = Date.now() + 180;
+        programmaticTargetRef.current = null;
+      };
+
+      if (behavior === 'auto') {
+        scrollSyncRafRef.current = requestAnimationFrame(reconcile);
+        return;
       }
-      programmaticLockUntilRef.current = Date.now() + 180;
-      programmaticTargetRef.current = null;
-    };
 
-    if (behavior === 'auto') {
-      scrollSyncRafRef.current = requestAnimationFrame(reconcile);
-      return;
-    }
-
-    el.addEventListener('scrollend', reconcile, { once: true });
-    snapScrollEndCleanupRef.current = () => {
-      el.removeEventListener('scrollend', reconcile);
-    };
-    snapVerifyTimerRef.current = setTimeout(reconcile, 560);
-  };
+      el.addEventListener('scrollend', reconcile, { once: true });
+      snapScrollEndCleanupRef.current = () => {
+        el.removeEventListener('scrollend', reconcile);
+      };
+      snapVerifyTimerRef.current = setTimeout(reconcile, 560);
+    },
+    [clearScrollSync, getStorySlideTop],
+  );
 
   const setActiveSlide = (nextIdx: number) => {
     const clamped = Math.max(0, Math.min(Math.max(0, cards.length - 1), nextIdx));
@@ -264,7 +269,7 @@ export default function ScrollyStoryPlayer({
         scrollSyncRafRef.current = null;
       }
     };
-  }, [controlled, activeCardIndex, cards.length]);
+  }, [controlled, activeCardIndex, cards.length, getStorySlideTop, scrollContainerToSlide]);
 
   useEffect(() => {
     const el = scrollContainerRef.current;
@@ -280,7 +285,7 @@ export default function ScrollyStoryPlayer({
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [getStorySlideTop]);
 
   const quizCards = cards.filter((c) => c.quizEnabled !== false);
   const answeredQuizCount = quizCards.filter((c) => Boolean(answersByCardId[c.id])).length;
@@ -525,16 +530,15 @@ export default function ScrollyStoryPlayer({
                   ) : null}
                   {resolvedMediaUrl ? (
                     isVideo ? (
-                      <video
+                      <AccessibleLoopVideo
                         src={resolvedMediaUrl}
                         poster={posterUrl}
+                        active={idx === currentIndex}
                         preload={idx === 0 ? 'auto' : 'metadata'}
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
+                        lang={language}
                         onLoadedData={handleMediaLoad}
                         onError={handleMediaErr}
+                        buttonClassName="absolute right-3 top-3 z-20"
                         className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                       />
                     ) : (
@@ -570,7 +574,7 @@ export default function ScrollyStoryPlayer({
                   }}
                   className="relative z-content flex h-full min-h-0 flex-col justify-between overflow-hidden"
                 >
-                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
+                  <div className={`flex shrink-0 flex-wrap items-center justify-between gap-2 p-3 ${isVideo ? 'pr-16' : ''}`}>
                     <span className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-bg/85 px-2.5 py-1 text-[11px] font-extrabold text-cik-cta backdrop-blur-md">
                       <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>
@@ -891,7 +895,12 @@ export default function ScrollyStoryPlayer({
           </span>
         ) : (
           <a
-            href="https://scrolly.live"
+            href={appendUtmParams(PUBLIC_SITE_ORIGIN, {
+              source: 'story_embed',
+              medium: 'embed',
+              campaign: 'powered_by',
+              ...(storyId ? { content: storyId } : {}),
+            })}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold tracking-tight text-cik-text-2 transition-colors hover:text-cik-cta"

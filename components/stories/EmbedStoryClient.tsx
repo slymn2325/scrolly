@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback } from 'react';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
 import type { StoryRecord } from '@/types/story';
@@ -21,7 +22,7 @@ export default function EmbedStoryClient({ story }: EmbedStoryClientProps) {
   }, [story.id]);
 
   return (
-    <main className="flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-cik-bg p-1.5 sm:p-3">
+    <MainLandmark className="flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-cik-bg p-1.5 sm:p-3">
       <div className="h-full w-full max-w-[460px]">
         <ScrollyStoryPlayer
           storyId={story.id}
@@ -35,6 +36,6 @@ export default function EmbedStoryClient({ story }: EmbedStoryClientProps) {
           onCompleteStory={handleCompleteStory}
         />
       </div>
-    </main>
+    </MainLandmark>
   );
 }

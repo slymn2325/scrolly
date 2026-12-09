@@ -5,11 +5,13 @@ import type { VocabularyCard } from '@/types/vocabulary';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 import {
   normalizeRoomCode,
+  type DuelMatchHistoryRecord,
   type ScrollaPlayer,
   type ScrollaReactionGif,
   type ScrollaRoom,
   type ScrollaRoomStatus,
 } from '@/lib/duelStore';
+import { createAdaptivePoller, type AdaptivePoller } from '@/lib/adaptivePoller';
 import {
   CLIENT_FETCH_TIMEOUTS,
   clientFetch,
@@ -19,7 +21,13 @@ import {
 } from '@/lib/clientFetch';
 import { pickSeededFacts } from '@/utils/seededRandom';
 
-export type { ScrollaPlayer, ScrollaReactionGif, ScrollaRoom, ScrollaRoomStatus };
+export type {
+  DuelMatchHistoryRecord,
+  ScrollaPlayer,
+  ScrollaReactionGif,
+  ScrollaRoom,
+  ScrollaRoomStatus,
+};
 
 export const DUEL_QUESTION_COUNTS = [3, 5, 7, 10] as const;
 export type DuelQuestionCount = (typeof DUEL_QUESTION_COUNTS)[number];
@@ -263,6 +271,8 @@ export interface ScrollaApiResult {
   retryAfterMs?: number | null;
   timedOut?: boolean;
   aborted?: boolean;
+  etag?: string;
+  notModified?: boolean;
 }
 
 function parseServerNow(raw?: string): number {
@@ -314,22 +324,40 @@ export async function createScrollaRoom(params: {
 export async function fetchScrollaRoom(
   code: string,
   playerId: string,
-  options?: { signal?: AbortSignal; timeoutMs?: number }
+  options?: { etag?: string; signal?: AbortSignal; timeoutMs?: number }
 ): Promise<ScrollaApiResult> {
   const cleanCode = normalizeRoomCode(code);
   if (cleanCode.length !== 6) {
     return { ok: false, error: 'invalid_code', status: 400 };
   }
+  const signal = options?.signal;
+  if (signal?.aborted) {
+    return { ok: false, error: 'aborted' };
+  }
   try {
+    const headers: Record<string, string> = {};
+    if (options?.etag) {
+      headers['If-None-Match'] = options.etag;
+    }
     const res = await clientFetch(
       `/api/duels/${encodeURIComponent(cleanCode)}?playerId=${encodeURIComponent(playerId)}`,
       {
         cache: 'no-store',
         credentials: 'same-origin',
+        headers,
         signal: options?.signal,
         timeoutMs: options?.timeoutMs ?? CLIENT_FETCH_TIMEOUTS.duelPoll,
       }
     );
+    const nextEtag = res.headers.get('etag') ?? options?.etag;
+    if (res.status === 304) {
+      return {
+        ok: true,
+        notModified: true,
+        etag: nextEtag ?? undefined,
+        status: 304,
+      };
+    }
     const json = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       kicked?: boolean;
@@ -345,6 +373,7 @@ export async function fetchScrollaRoom(
       error: json.error,
       status: res.status,
       retryAfterMs: res.status === 429 ? parseRetryAfterMs(res.headers.get('Retry-After')) : null,
+      etag: nextEtag ?? undefined,
     };
   } catch (error) {
     if (isFetchAbortError(error)) {
@@ -354,6 +383,226 @@ export async function fetchScrollaRoom(
       return { ok: false, error: 'timeout', timedOut: true };
     }
     return { ok: false, error: 'network_error' };
+  }
+}
+
+export type DuelConnectionIssue = 'reconnecting' | 'rate_limited' | 'not_found';
+
+export interface ScrollaRoomSubscriptionCallbacks {
+  onRoom: (room: ScrollaRoom, serverNowMs: number) => void;
+  onKicked?: () => void;
+  onDeleted?: () => void;
+  shouldSkipPoll?: () => boolean;
+  onConnectionIssue?: (issue: DuelConnectionIssue | null) => void;
+  onRetryHandle?: (retryNow: (() => void) | null) => void;
+  /** Optional hook to adjust fallback poll cadence or stop polling after a room update. */
+  getNextPollIntervalMs?: (room: ScrollaRoom) => number | 'stop' | undefined;
+}
+
+/**
+ * Subscribes to live Scrolla room updates over SSE (`GET /api/duels/[code]/stream`),
+ * automatically falling back to ETag-aware adaptive polling (with hidden-tab pause,
+ * exponential backoff + jitter, and Retry-After handling) whenever SSE disconnects
+ * or is unsupported, and stopping fallback polling as soon as SSE reconnects.
+ */
+export function subscribeToScrollaRoom(
+  code: string,
+  playerId: string,
+  callbacks: ScrollaRoomSubscriptionCallbacks
+): () => void {
+  const cleanCode = normalizeRoomCode(code);
+  if (cleanCode.length !== 6 || typeof window === 'undefined') {
+    return () => {};
+  }
+
+  let closed = false;
+  let etag: string | undefined;
+  let consecutiveErrors = 0;
+  let fallbackPoller: AdaptivePoller | null = null;
+  let eventSource: EventSource | null = null;
+
+  const stopFallbackPolling = () => {
+    if (fallbackPoller !== null) {
+      fallbackPoller.stop();
+      fallbackPoller = null;
+      callbacks.onRetryHandle?.(null);
+    }
+  };
+
+  const startFallbackPolling = () => {
+    if (closed || fallbackPoller !== null) return;
+    const poller = createAdaptivePoller({
+      baseIntervalMs: 2500,
+      maxIntervalMs: 15_000,
+      runImmediately: true,
+      poll: async (signal) => {
+        if (closed) return { status: 'stop' };
+        if (callbacks.shouldSkipPoll?.()) return { status: 'ok' };
+        const res = await fetchScrollaRoom(cleanCode, playerId, { etag, signal });
+        if (closed || signal.aborted || res.aborted || res.error === 'aborted') {
+          return { status: 'stop' };
+        }
+        if (res.etag) etag = res.etag;
+        if (res.notModified) {
+          consecutiveErrors = 0;
+          callbacks.onConnectionIssue?.(null);
+          return { status: 'ok' };
+        }
+        if (res.kicked) {
+          callbacks.onConnectionIssue?.(null);
+          callbacks.onKicked?.();
+          return { status: 'stop' };
+        }
+        if (res.status === 404 || res.error === 'room_not_found') {
+          callbacks.onConnectionIssue?.('not_found');
+          callbacks.onDeleted?.();
+          return { status: 'stop' };
+        }
+        if (res.status === 429 || res.error === 'rate_limited') {
+          consecutiveErrors += 1;
+          callbacks.onConnectionIssue?.('rate_limited');
+          return { status: 'rate_limited', retryAfterMs: res.retryAfterMs };
+        }
+        if (res.ok && res.room) {
+          consecutiveErrors = 0;
+          callbacks.onConnectionIssue?.(null);
+          callbacks.onRoom(res.room, res.serverNowMs ?? Date.now());
+          const next = callbacks.getNextPollIntervalMs?.(res.room);
+          if (next === 'stop') {
+            return { status: 'stop' };
+          }
+          if (typeof next === 'number') {
+            return { status: 'ok', nextIntervalMs: next };
+          }
+          return { status: 'ok' };
+        }
+        consecutiveErrors += 1;
+        if (consecutiveErrors >= 2) {
+          callbacks.onConnectionIssue?.('reconnecting');
+        }
+        return { status: 'error' };
+      },
+    });
+    fallbackPoller = poller;
+    callbacks.onRetryHandle?.(() => {
+      poller.triggerNow();
+    });
+    poller.start();
+  };
+
+  if (typeof EventSource !== 'undefined') {
+    const streamUrl = `/api/duels/${encodeURIComponent(cleanCode)}/stream?playerId=${encodeURIComponent(playerId)}`;
+    try {
+      eventSource = new EventSource(streamUrl, { withCredentials: true });
+      eventSource.onopen = () => {
+        consecutiveErrors = 0;
+        callbacks.onConnectionIssue?.(null);
+        stopFallbackPolling();
+      };
+      eventSource.addEventListener('room', (evt) => {
+        if (closed) return;
+        consecutiveErrors = 0;
+        callbacks.onConnectionIssue?.(null);
+        stopFallbackPolling();
+        try {
+          const data = JSON.parse((evt as MessageEvent<string>).data) as {
+            ok?: boolean;
+            kicked?: boolean;
+            room?: ScrollaRoom;
+            serverNow?: string;
+          };
+          if (data.kicked) {
+            callbacks.onKicked?.();
+            return;
+          }
+          if (data.ok && data.room) {
+            callbacks.onRoom(data.room, parseServerNow(data.serverNow));
+          }
+        } catch {
+          // Ignore malformed SSE payload
+        }
+      });
+      eventSource.addEventListener('room_deleted', () => {
+        if (closed) return;
+        stopFallbackPolling();
+        eventSource?.close();
+        callbacks.onConnectionIssue?.('not_found');
+        callbacks.onDeleted?.();
+      });
+      eventSource.onerror = () => {
+        if (closed) return;
+        startFallbackPolling();
+      };
+    } catch {
+      startFallbackPolling();
+    }
+  } else {
+    startFallbackPolling();
+  }
+
+  return () => {
+    closed = true;
+    stopFallbackPolling();
+    callbacks.onConnectionIssue?.(null);
+    if (eventSource) {
+      eventSource.close();
+      eventSource = null;
+    }
+  };
+}
+
+export async function fetchPublicScrollaRooms(options?: {
+  mode?: '1v1' | 'arena';
+  category?: string;
+  limit?: number;
+}): Promise<{ ok: boolean; rooms: ScrollaRoom[]; serverNowMs?: number }> {
+  try {
+    const params = new URLSearchParams({ public: 'true' });
+    if (options?.mode) params.set('mode', options.mode);
+    if (options?.category && options.category !== 'all') params.set('category', options.category);
+    if (options?.limit) params.set('limit', String(options.limit));
+    const res = await clientFetch(`/api/duels?${params.toString()}`, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      rooms?: ScrollaRoom[];
+      serverNow?: string;
+    };
+    return {
+      ok: Boolean(res.ok && json.ok),
+      rooms: Array.isArray(json.rooms) ? json.rooms : [],
+      serverNowMs: parseServerNow(json.serverNow),
+    };
+  } catch {
+    return { ok: false, rooms: [] };
+  }
+}
+
+export async function fetchDuelMatchHistory(
+  playerId?: string,
+  limit = 15
+): Promise<{ ok: boolean; history: DuelMatchHistoryRecord[] }> {
+  try {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (playerId) params.set('playerId', playerId);
+    const res = await clientFetch(`/api/duels/history?${params.toString()}`, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      timeoutMs: CLIENT_FETCH_TIMEOUTS.default,
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      history?: DuelMatchHistoryRecord[];
+    };
+    return {
+      ok: Boolean(res.ok && json.ok),
+      history: Array.isArray(json.history) ? json.history : [],
+    };
+  } catch {
+    return { ok: false, history: [] };
   }
 }
 
@@ -431,15 +680,21 @@ export function startScrollaRoom(
 export function completeScrollaRoom(
   code: string,
   playerId: string,
-  score: number,
-  options?: { elapsedSec?: number; answers?: boolean[] }
+  _score: number,
+  options?: {
+    elapsedSec?: number;
+    selectedOptionIndices?: (number | null)[];
+    lang?: Language;
+  }
 ): Promise<ScrollaApiResult> {
   return postScrollaAction(code, {
     action: 'complete',
     playerId,
-    score,
     ...(options?.elapsedSec !== undefined ? { elapsedSec: options.elapsedSec } : {}),
-    ...(options?.answers !== undefined ? { answers: options.answers } : {}),
+    ...(options?.selectedOptionIndices !== undefined
+      ? { selectedOptionIndices: options.selectedOptionIndices }
+      : {}),
+    ...(options?.lang ? { lang: options.lang } : {}),
   });
 }
 

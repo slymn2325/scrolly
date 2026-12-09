@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { animate, motion, useReducedMotion } from 'framer-motion';
-import confetti from 'canvas-confetti';
+import { fireAccessibleConfetti } from '@/utils/confetti';
 import {
   ArrowRight,
   Award,
@@ -34,7 +34,6 @@ import {
   type Language,
   translations,
 } from '@/i18n/translations';
-import { createAdaptivePoller, type AdaptivePoller } from '@/lib/adaptivePoller';
 import {
   CLIENT_FETCH_TIMEOUTS,
   clientFetch,
@@ -46,9 +45,9 @@ import { copyTextToClipboard } from '@/utils/clipboard';
 import { buildDailyResultShareText, duelInviteUrl } from '@/utils/viralShare';
 import {
   createScrollaRoom,
-  fetchScrollaRoom,
   getOrCreateScrollaPlayerId,
   sendScrollaReaction,
+  subscribeToScrollaRoom,
 } from '@/utils/duelLobby';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
 import { useEscapeClose } from '@/utils/useEscapeClose';
@@ -61,7 +60,7 @@ interface ShareResultModalProps {
   badgeCategory: CategoryId;
   earnedXp: number;
   elapsedSec?: number;
-  quizMode?: 'memory' | 'daily' | 'weekly' | 'duel' | 'vocabulary';
+  quizMode?: 'memory' | 'daily' | 'weekly' | 'duel' | 'vocabulary' | 'srs_review';
   quizDate?: string;
   challengerNickname?: string;
   playerId?: string;
@@ -122,7 +121,7 @@ export default function ShareResultModal({
   );
   const [nicknameSaved, setNicknameSaved] = useState(false);
   const pendingRoomRef = useRef<Promise<string | null> | null>(null);
-  const resultPollerRef = useRef<AdaptivePoller | null>(null);
+  const resultRetryRef = useRef<(() => void) | null>(null);
   const opponentFinishedAtRef = useRef<number | null>(null);
   const t = translations[lang];
 
@@ -334,7 +333,7 @@ export default function ShareResultModal({
     };
   }, [badgeCategory, challengerNickname, createdRoomCode, effectiveQuestionIds]);
 
-  // Adaptive sequential polling for live 1v1 opponent completion and post-match reaction GIFs
+  // Subscribe to live 1v1 Scrolla room via SSE (with ETag-aware adaptive polling fallback) for opponent completion and reaction GIFs
   useEffect(() => {
     if (!isRealServerDuel || !duelConfig?.duelId) {
       setPollConnectionIssue(null);
@@ -343,69 +342,31 @@ export default function ShareResultModal({
     const roomCode = duelConfig.duelId;
     const REACTION_GRACE_WINDOW_MS = 30_000;
     const REACTION_POLL_INTERVAL_MS = 4_000;
-    let cancelled = false;
-    let consecutiveErrors = 0;
     opponentFinishedAtRef.current = null;
 
-    const poller = createAdaptivePoller({
-      baseIntervalMs: 1_500,
-      maxIntervalMs: 15_000,
-      runImmediately: true,
-      poll: async (signal) => {
-        const res = await fetchScrollaRoom(roomCode, activePlayerId, { signal });
-        if (cancelled || res.aborted) {
-          return { status: 'stop' };
-        }
-
-        if (res.ok && res.room) {
-          consecutiveErrors = 0;
-          setPollConnectionIssue(null);
-          setPolledRoom(res.room);
-
-          const opponent = res.room.players.find((p) => p.id !== activePlayerId);
-          const hasOpponentFinished = opponent?.score !== null && opponent?.score !== undefined;
-          if (hasOpponentFinished) {
-            if (opponentFinishedAtRef.current === null) {
-              opponentFinishedAtRef.current = Date.now();
-            }
-            if (Date.now() - opponentFinishedAtRef.current >= REACTION_GRACE_WINDOW_MS) {
-              return { status: 'stop' };
-            }
-            return { status: 'ok', nextIntervalMs: REACTION_POLL_INTERVAL_MS };
+    return subscribeToScrollaRoom(roomCode, activePlayerId, {
+      onConnectionIssue: setPollConnectionIssue,
+      onRetryHandle: (retry) => {
+        resultRetryRef.current = retry;
+      },
+      onRoom: (nextRoom) => {
+        setPolledRoom(nextRoom);
+      },
+      getNextPollIntervalMs: (nextRoom) => {
+        const opponent = nextRoom.players.find((p) => p.id !== activePlayerId);
+        const hasOpponentFinished = opponent?.score !== null && opponent?.score !== undefined;
+        if (hasOpponentFinished) {
+          if (opponentFinishedAtRef.current === null) {
+            opponentFinishedAtRef.current = Date.now();
           }
-          return { status: 'ok' };
+          if (Date.now() - opponentFinishedAtRef.current >= REACTION_GRACE_WINDOW_MS) {
+            return 'stop';
+          }
+          return REACTION_POLL_INTERVAL_MS;
         }
-
-        if (res.status === 404 || res.error === 'room_not_found') {
-          setPollConnectionIssue('not_found');
-          return { status: 'stop' };
-        }
-
-        if (res.status === 429 || res.error === 'rate_limited') {
-          consecutiveErrors += 1;
-          setPollConnectionIssue('rate_limited');
-          return { status: 'rate_limited', retryAfterMs: res.retryAfterMs };
-        }
-
-        consecutiveErrors += 1;
-        if (consecutiveErrors >= 2) {
-          setPollConnectionIssue('reconnecting');
-        }
-        return { status: 'error' };
+        return undefined;
       },
     });
-
-    resultPollerRef.current = poller;
-    poller.start();
-
-    return () => {
-      cancelled = true;
-      poller.stop();
-      if (resultPollerRef.current === poller) {
-        resultPollerRef.current = null;
-      }
-      setPollConnectionIssue(null);
-    };
   }, [activePlayerId, duelConfig?.duelId, isRealServerDuel]);
 
   const handleSendReaction = async (gif: ReactionGifSelection) => {
@@ -433,18 +394,14 @@ export default function ShareResultModal({
   };
 
   useEffect(() => {
-    try {
-      const style = getComputedStyle(document.documentElement);
-      const token = (name: string) => style.getPropertyValue(name).trim();
-      confetti({
-        particleCount: 24,
-        spread: 75,
-        origin: { y: 0.55 },
-        colors: [token('--accent-primary') || '#4F46E5', token('--accent-success') || '#059669', token('--accent-amber') || '#D97706', '#6366F1'].filter(Boolean),
-      });
-    } catch {
-      // Ignore confetti errors in headless environments
-    }
+    const style = getComputedStyle(document.documentElement);
+    const token = (name: string) => style.getPropertyValue(name).trim();
+    fireAccessibleConfetti({
+      particleCount: 24,
+      spread: 75,
+      origin: { y: 0.55 },
+      colors: [token('--accent-primary') || '#4F46E5', token('--accent-success') || '#059669', token('--accent-amber') || '#D97706', '#6366F1'].filter(Boolean),
+    });
   }, []);
 
   const handleCopy = async () => {
@@ -631,7 +588,11 @@ export default function ShareResultModal({
         ? t.quizResultWeekly
         : quizMode === 'vocabulary'
           ? t.quizResultWordLab
-          : t.quizResultMemory;
+          : quizMode === 'srs_review'
+            ? lang === 'tr'
+              ? 'Tekrar Oturumu Tamamlandı'
+              : 'Due Reviews Complete'
+            : t.quizResultMemory;
 
   return (
     <div
@@ -843,7 +804,7 @@ export default function ShareResultModal({
                   data-testid="share-duel-retry-btn"
                   onClick={() => {
                     setPollConnectionIssue(null);
-                    resultPollerRef.current?.triggerNow();
+                    resultRetryRef.current?.();
                   }}
                   className="inline-flex h-8 items-center gap-1 rounded-cik-sm bg-cik-surface px-2.5 text-xs font-bold text-cik-text shadow-sm focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
                 >

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -1322,8 +1323,9 @@ export default function DailyTripleGame({
     <div className="flex min-h-[100dvh] w-full bg-cik-bg text-cik-text">
       <DesktopLeftNav
         activeRoute="daily"
-        activeTab="explore"
+        activeTab="quiz"
         lang={baseLang}
+        uiLang={langCode}
         darkMode={sidebarMem.darkMode}
         showQuizDot={false}
         xp={sidebarMem.xp}
@@ -1331,7 +1333,7 @@ export default function DailyTripleGame({
         accountLabel={sidebarMem.nickname}
       />
 
-      <main
+      <MainLandmark
         dir={dir}
         data-testid="daily-triple-game"
         className="min-w-0 flex-1 bg-cik-bg text-cik-text"
@@ -1365,7 +1367,7 @@ export default function DailyTripleGame({
 
           {bodyContent}
         </div>
-      </main>
+      </MainLandmark>
     </div>
   );
 }

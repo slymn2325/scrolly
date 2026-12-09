@@ -10,6 +10,41 @@ const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 export const PUBLIC_SITE_HOST = 'scrolly.live';
 export const PUBLIC_SITE_ORIGIN = `https://${PUBLIC_SITE_HOST}`;
 
+export interface UtmTagOptions {
+  source: string;
+  medium: string;
+  campaign?: string;
+  content?: string;
+  term?: string;
+}
+
+/**
+ * Append standardized UTM parameters to an absolute or relative URL without
+ * overwriting unrelated query parameters.
+ */
+export function appendUtmParams(rawUrl: string, utm: UtmTagOptions): string {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return trimmed;
+  const isAbsolute = /^https?:\/\//i.test(trimmed);
+  try {
+    const parsed = new URL(trimmed, PUBLIC_SITE_ORIGIN);
+    if (utm.source.trim()) parsed.searchParams.set('utm_source', utm.source.trim().toLowerCase());
+    if (utm.medium.trim()) parsed.searchParams.set('utm_medium', utm.medium.trim().toLowerCase());
+    if (utm.campaign?.trim()) {
+      parsed.searchParams.set('utm_campaign', utm.campaign.trim().toLowerCase());
+    }
+    if (utm.content?.trim()) {
+      parsed.searchParams.set('utm_content', utm.content.trim().slice(0, 80));
+    }
+    if (utm.term?.trim()) {
+      parsed.searchParams.set('utm_term', utm.term.trim().slice(0, 80));
+    }
+    return isAbsolute ? parsed.toString() : `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return trimmed;
+  }
+}
+
 export function parseIsoDate(raw: string | null | undefined): string | null {
   const value = String(raw || '').trim();
   const match = ISO_DATE.exec(value);
@@ -47,15 +82,16 @@ export function istanbulTodayIso(now = new Date()): string {
 
 export function canonicalFactShareUrl(
   slugOrFact: string | Pick<FactCard, 'id' | 'slug' | 'tr' | 'en'>,
-  lang: 'tr' | 'en'
+  lang: 'tr' | 'en',
+  utm: UtmTagOptions = { source: 'fact_share', medium: 'social', campaign: 'fact_card' }
 ): string {
-  if (typeof slugOrFact !== 'string') {
-    if (lang === 'tr') {
-      return `${PUBLIC_SITE_ORIGIN}${getTurkishFactHref(slugOrFact)}`;
-    }
-    return `${PUBLIC_SITE_ORIGIN}${buildFactHref(getFactPrimarySlug(slugOrFact as FactCard), 'en')}`;
-  }
-  return `${PUBLIC_SITE_ORIGIN}${buildFactHref(slugOrFact, lang)}`;
+  const baseUrl =
+    typeof slugOrFact !== 'string'
+      ? lang === 'tr'
+        ? `${PUBLIC_SITE_ORIGIN}${getTurkishFactHref(slugOrFact)}`
+        : `${PUBLIC_SITE_ORIGIN}${buildFactHref(getFactPrimarySlug(slugOrFact as FactCard), 'en')}`
+      : `${PUBLIC_SITE_ORIGIN}${buildFactHref(slugOrFact, lang)}`;
+  return appendUtmParams(baseUrl, utm);
 }
 
 export function dailyResultPath(isoDate: string, lang: 'tr' | 'en'): string {
@@ -79,11 +115,14 @@ export function buildDailyResultShareText(input: {
   const correct = input.results.filter(Boolean).length;
   const total = input.results.length;
   const seconds = Math.max(0, Math.round(input.elapsedSec));
-  const path = `${PUBLIC_SITE_HOST}${dailyResultPath(input.isoDate, input.lang)}`;
+  const taggedUrl = appendUtmParams(
+    `${PUBLIC_SITE_ORIGIN}${dailyResultPath(input.isoDate, input.lang)}`,
+    { source: 'daily_share', medium: 'social', campaign: 'daily_quiz' }
+  );
   if (input.lang === 'en') {
-    return `Scrolly Daily #${number} ${grid} ${correct}/${total} ⏱ ${seconds}s ${path}`;
+    return `Scrolly Daily #${number} ${grid} ${correct}/${total} ⏱ ${seconds}s ${taggedUrl}`;
   }
-  return `Scrolly Günlük #${number} ${grid} ${correct}/${total} ⏱ ${seconds} sn ${path}`;
+  return `Scrolly Günlük #${number} ${grid} ${correct}/${total} ⏱ ${seconds} sn ${taggedUrl}`;
 }
 
 export function duelInvitePath(code: string, lang: 'tr' | 'en'): string {
@@ -91,9 +130,14 @@ export function duelInvitePath(code: string, lang: 'tr' | 'en'): string {
   return lang === 'en' ? `/en/duel/${safe}` : `/duello/${safe}`;
 }
 
-export function duelInviteUrl(code: string, lang: 'tr' | 'en', origin?: string): string {
+export function duelInviteUrl(
+  code: string,
+  lang: 'tr' | 'en',
+  origin?: string,
+  utm: UtmTagOptions = { source: 'duel_invite', medium: 'viral', campaign: 'duel_room' }
+): string {
   const base = origin && /^https?:\/\//.test(origin) ? origin.replace(/\/$/, '') : PUBLIC_SITE_ORIGIN;
-  return `${base}${duelInvitePath(code, lang)}`;
+  return appendUtmParams(`${base}${duelInvitePath(code, lang)}`, utm);
 }
 
 export function duelJoinHref(code: string, lang: 'tr' | 'en'): string {
