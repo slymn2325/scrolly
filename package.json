@@ -7,6 +7,9 @@
     "build": "next build",
     "start": "NODE_OPTIONS='--max-old-space-size=384' next start -p $PORT",
     "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky",
     "seo:audit": "node scripts/seoAudit.mjs",
     "test:contrast": "node --experimental-strip-types --test tests/contrast.test.ts",
     "generate-facts": "node scripts/generate-facts.mjs",
@@ -30,9 +33,22 @@
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.20",
     "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.2.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
     "postcss": "^8.5.33",
+    "prettier": "^3.10.2",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.74.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs}": [
+      "prettier --write",
+      "eslint --no-warn-ignored"
+    ],
+    "*.{json,css,md,yml,yaml}": [
+      "prettier --write"
+    ]
   }
 }

@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import eslintConfigPrettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
 
 const cikTokenPlugin = {
@@ -151,5 +152,6 @@ export default tseslint.config(
       ],
       'no-empty': ['error', { allowEmptyCatch: true }],
     },
-  }
+  },
+  eslintConfigPrettier
 );

@@ -1,0 +1,12 @@
+.next
+out
+node_modules
+coverage
+public/sw.js
+package-lock.json
+public/data/facts
+data/factsGenerated.json
+data/vocabularyGenerated.json
+icons8.json
+next-env.d.ts
+*.tsbuildinfo
