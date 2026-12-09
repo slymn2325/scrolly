@@ -7,7 +7,7 @@ import StoryStudioClient from '@/components/stories/StoryStudioClient';
 import StudioLandingView from '@/components/stories/StudioLandingView';
 import { AUTH_CHANGED_EVENT, fetchSession } from '@/lib/authClient';
 import { readLanguageCookie, writeLanguageCookie } from '@/lib/locale';
-import type { AuthUserDto } from '@/types/auth';
+import type { AccountProgressSummary, AuthUserDto } from '@/types/auth';
 import type { StoryLanguage } from '@/types/story';
 import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
 
@@ -23,6 +23,10 @@ export default function StudioGateClient({
   const [language, setLanguage] = useState<StoryLanguage>(initialLanguage);
   const [sessionUser, setSessionUser] = useState<AuthUserDto | null>(initialSessionUser);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [pendingMerge, setPendingMerge] = useState<{
+    existingAccountSummary: AccountProgressSummary;
+    guestSummary: AccountProgressSummary;
+  } | null>(null);
   const [sidebarMem, setSidebarMem] = useState<{
     xp: number;
     streakDays: number;
@@ -63,7 +67,21 @@ export default function StudioGateClient({
 
   const refreshSession = useCallback(async () => {
     const res = await fetchSession();
-    setSessionUser(res.authenticated && res.user ? res.user : null);
+    if (res.authenticated && res.user) {
+      setPendingMerge(null);
+      setSessionUser(res.user);
+    } else {
+      setSessionUser(null);
+      if (res.pendingMergeChoice && res.existingAccountSummary && res.guestSummary) {
+        setPendingMerge({
+          existingAccountSummary: res.existingAccountSummary,
+          guestSummary: res.guestSummary,
+        });
+        setAuthModalOpen(true);
+      } else {
+        setPendingMerge(null);
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -105,6 +123,7 @@ export default function StudioGateClient({
           <StoryStudioClient
             user={sessionUser}
             initialLanguage={language}
+            initialCountry={initialCountry}
             onLanguageChange={handleLanguageChange}
             onSignedOut={() => setSessionUser(null)}
           />
@@ -124,11 +143,14 @@ export default function StudioGateClient({
         nudgePlacement="hidden"
         trigger="manual"
         lang={language}
-        currentXp={sessionUser?.xp ?? 0}
+        currentXp={sessionUser?.xp ?? sidebarMem.xp}
+        pendingMerge={pendingMerge}
+        onPendingMergeCleared={() => setPendingMerge(null)}
         onCloseModal={() => setAuthModalOpen(false)}
         onDismissNudge={() => {}}
         onOpenModalFromNudge={() => setAuthModalOpen(true)}
         onAuthenticated={(user) => {
+          setPendingMerge(null);
           setSessionUser(user);
           setAuthModalOpen(false);
         }}
