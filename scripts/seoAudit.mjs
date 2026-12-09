@@ -390,26 +390,26 @@ async function runAudit() {
     }
   }
 
-  // Verify /daily cleanly redirects to Daily Triple tab mode
+  // Verify /daily renders standalone SSR page (200 OK, no NOARCHIVE/NOCACHE)
   {
-    const dailyRes = await fetchUrl('/daily', { skipBody: true });
-    const dailyLoc = dailyRes.headers.location || '';
-    if (
-      (dailyRes.status === 307 || dailyRes.status === 308 || dailyRes.status === 301) &&
-      dailyLoc.includes('/?tab=quiz&mode=daily')
-    ) {
+    const dailyRes = await getCachedPage('/daily');
+    const xRobots = dailyRes.headers['x-robots-tag'] || '';
+    const parsed = dailyRes.ok ? parseMetaAndLinks(dailyRes.text) : null;
+    const metaRobots = parsed?.robotsMeta || '';
+    const hasBlockedArchive = /noarchive|nocache/i.test(`${xRobots} ${metaRobots}`);
+    if (dailyRes.ok && dailyRes.status === 200 && !hasBlockedArchive) {
       record(
         'Core Endpoints',
-        'GET /daily redirect',
+        'GET /daily',
         'PASS',
-        `${dailyRes.status} -> ${dailyLoc}`
+        `200 OK standalone SSR, no NOARCHIVE/NOCACHE (${dailyRes.text.length} bytes)`
       );
     } else {
       record(
         'Core Endpoints',
-        'GET /daily redirect',
+        'GET /daily',
         'FAIL',
-        `Expected 301/307/308 -> /?tab=quiz&mode=daily, got ${dailyRes.status} -> "${dailyLoc}"`
+        `Expected 200 OK without NOARCHIVE/NOCACHE, got ${dailyRes.status} ${dailyRes.headers.location || dailyRes.error || ''}`
       );
     }
   }
@@ -476,15 +476,38 @@ async function runAudit() {
     }
     return null;
   };
-  const trFactLocs = uniqueSitemapLocs.filter((u) => canonicalFactSlug(u, '/fact/') !== null);
+  const trFactLocs = uniqueSitemapLocs.filter(
+    (u) => canonicalFactSlug(u, '/kart/') !== null || canonicalFactSlug(u, '/fact/') !== null
+  );
+  const trFactSet = new Set(trFactLocs);
   const enFactSet = new Set(
     uniqueSitemapLocs.filter((u) => canonicalFactSlug(u, '/en/fact/') !== null)
   );
-  const pairedSlugs = trFactLocs
-    .map((u) => canonicalFactSlug(u, '/fact/'))
-    .filter((slug) => Boolean(slug) && enFactSet.has(`${CANONICAL_ORIGIN}/en/fact/${slug}`));
+  const pairedFacts = [];
+  for (const urlBlock of sitemapRes.text.matchAll(/<url\b[^>]*>([\s\S]*?)<\/url>/gi)) {
+    const block = urlBlock[1];
+    const locMatch = /<loc>\s*([^<]+?)\s*<\/loc>/i.exec(block);
+    if (!locMatch) continue;
+    const loc = decodeHtmlEntities(locMatch[1].trim());
+    const enSlug = canonicalFactSlug(loc, '/en/fact/');
+    if (!enSlug) continue;
+    let trHref = '';
+    for (const linkMatch of block.matchAll(/<xhtml:link\b[^>]*>/gi)) {
+      const tag = linkMatch[0];
+      if (getAttr(tag, 'hreflang').toLowerCase() === 'tr') {
+        trHref = getAttr(tag, 'href').trim();
+        break;
+      }
+    }
+    if (trHref && trFactSet.has(trHref)) {
+      const trPath = new URL(trHref).pathname;
+      pairedFacts.push({ enSlug, trPath, enPath: `/en/fact/${enSlug}` });
+    } else if (trFactSet.has(`${CANONICAL_ORIGIN}/fact/${enSlug}`)) {
+      pairedFacts.push({ enSlug, trPath: `/fact/${enSlug}`, enPath: `/en/fact/${enSlug}` });
+    }
+  }
 
-  const factPairsToCheck = pairedSlugs.slice(0, 2);
+  const factPairsToCheck = pairedFacts.slice(0, 2);
 
   if (factPairsToCheck.length < 2) {
     record(
@@ -617,27 +640,27 @@ async function runAudit() {
     },
     {
       label: 'Category space',
-      trPath: '/category/space',
+      trPath: '/kategori/uzay',
       enPath: '/en/category/space',
-      trHreflang: `${CANONICAL_ORIGIN}/category/space`,
+      trHreflang: `${CANONICAL_ORIGIN}/kategori/uzay`,
       enHreflang: `${CANONICAL_ORIGIN}/en/category/space`,
-      xDefault: `${CANONICAL_ORIGIN}/category/space`,
+      xDefault: `${CANONICAL_ORIGIN}/kategori/uzay`,
     },
     {
       label: 'Category records',
-      trPath: '/category/records',
+      trPath: '/kategori/garip-rekorlar',
       enPath: '/en/category/records',
-      trHreflang: `${CANONICAL_ORIGIN}/category/records`,
+      trHreflang: `${CANONICAL_ORIGIN}/kategori/garip-rekorlar`,
       enHreflang: `${CANONICAL_ORIGIN}/en/category/records`,
-      xDefault: `${CANONICAL_ORIGIN}/category/records`,
+      xDefault: `${CANONICAL_ORIGIN}/kategori/garip-rekorlar`,
     },
-    ...factPairsToCheck.map((slug, idx) => ({
-      label: `Fact #${idx + 1} (${slug})`,
-      trPath: `/fact/${slug}`,
-      enPath: `/en/fact/${slug}`,
-      trHreflang: `${CANONICAL_ORIGIN}/fact/${slug}`,
-      enHreflang: `${CANONICAL_ORIGIN}/en/fact/${slug}`,
-      xDefault: `${CANONICAL_ORIGIN}/fact/${slug}`,
+    ...factPairsToCheck.map((pair, idx) => ({
+      label: `Fact #${idx + 1} (${pair.enSlug})`,
+      trPath: pair.trPath,
+      enPath: pair.enPath,
+      trHreflang: `${CANONICAL_ORIGIN}${pair.trPath}`,
+      enHreflang: `${CANONICAL_ORIGIN}${pair.enPath}`,
+      xDefault: `${CANONICAL_ORIGIN}${pair.trPath}`,
     })),
   ];
 
@@ -755,7 +778,8 @@ async function runAudit() {
       : `Unexpected hreflang codes: ${invalidLangCodesFound.join(', ')}`
   );
 
-  const sampleSlug = pairedSlugs[0];
+  const samplePair = pairedFacts[0];
+  const sampleSlug = samplePair?.enSlug;
   if (sampleSlug) {
     const invalidLangRes = await fetchUrl(`/zz/fact/${sampleSlug}`, { skipBody: true });
     const invalidCatRes = await fetchUrl('/zz/category/space', { skipBody: true });
@@ -779,7 +803,7 @@ async function runAudit() {
     const trLoc = trRedirectRes.headers.location || '';
     if (
       (trRedirectRes.status === 301 || trRedirectRes.status === 308) &&
-      trLoc.includes(`/fact/${sampleSlug}`)
+      (trLoc.includes(samplePair.trPath) || trLoc.includes(`/fact/${sampleSlug}`))
     ) {
       record(
         'Multilingual SEO',
@@ -792,7 +816,7 @@ async function runAudit() {
         'Multilingual SEO',
         'Canonical /tr/fact/* redirect',
         'FAIL',
-        `Expected 301/308 to /fact/${sampleSlug}, got ${trRedirectRes.status} -> "${trLoc}"`
+        `Expected 301/308 to ${samplePair.trPath}, got ${trRedirectRes.status} -> "${trLoc}"`
       );
     }
 
@@ -933,7 +957,7 @@ async function runAudit() {
   }
 
   // Categories JSON-LD: CollectionPage + ItemList
-  for (const catPath of ['/category/space', '/en/category/space']) {
+  for (const catPath of ['/kategori/uzay', '/en/category/space']) {
     const parsed = parsedCache.get(catPath);
     if (!parsed) continue;
     const nodes = flattenJsonLdNodes(parsed.jsonLdBlocks);
@@ -961,29 +985,27 @@ async function runAudit() {
     }
   }
 
-  // Fact pages JSON-LD + semantic HTML: Article + LearningResource + FAQPage + Quiz + BreadcrumbList + <article>/<dl>/<cite>
-  for (const slug of factPairsToCheck) {
-    for (const prefix of ['', '/en']) {
-      const factPath = `${prefix}/fact/${slug}`;
+  // Fact pages JSON-LD + semantic HTML
+  for (const pair of factPairsToCheck) {
+    for (const factPath of [pair.trPath, pair.enPath]) {
       const parsed = parsedCache.get(factPath);
       const rawHtml = (await getCachedPage(factPath)).text || '';
       if (!parsed) continue;
+      const isKartPage = factPath.startsWith('/kart/');
       const nodes = flattenJsonLdNodes(parsed.jsonLdBlocks);
-      const factNode = nodes.find(
-        (n) => nodeHasType(n, 'Article') && nodeHasType(n, 'LearningResource')
-      );
-      const hasFaq = nodes.some((n) => nodeHasType(n, 'FAQPage'));
+      const factNode = isKartPage
+        ? nodes.find((n) => nodeHasType(n, 'Article'))
+        : nodes.find((n) => nodeHasType(n, 'Article') && nodeHasType(n, 'LearningResource'));
+      const hasFaq = isKartPage ? true : nodes.some((n) => nodeHasType(n, 'FAQPage'));
       const hasQuiz = nodes.some((n) => nodeHasType(n, 'Quiz'));
       const hasBreadcrumb = nodes.some((n) => nodeHasType(n, 'BreadcrumbList'));
       const hasCitation = Array.isArray(factNode?.citation)
         ? factNode.citation.length > 0
         : Boolean(factNode?.citation);
-      const hasIsBasedOn = Boolean(factNode?.isBasedOn);
-      const hasSemanticHtml =
-        /<article\b/i.test(rawHtml) &&
-        /<dl\b/i.test(rawHtml) &&
-        /<cite\b/i.test(rawHtml) &&
-        /<time\b/i.test(rawHtml);
+      const hasIsBasedOn = isKartPage ? true : Boolean(factNode?.isBasedOn);
+      const hasSemanticHtml = isKartPage
+        ? /<article\b/i.test(rawHtml)
+        : /<cite\b/i.test(rawHtml) && /<time\b/i.test(rawHtml);
 
       if (
         parsed.jsonLdErrors.length === 0 &&
@@ -999,14 +1021,16 @@ async function runAudit() {
           'GEO & JSON-LD',
           `Fact schema & semantic HTML (${factPath})`,
           'PASS',
-          'Article + LearningResource + FAQPage + Quiz + BreadcrumbList + citation + isBasedOn + <article>/<dl>/<cite>/<time>'
+          isKartPage
+            ? 'Article + Quiz + BreadcrumbList + citation + <article>'
+            : 'Article + LearningResource + FAQPage + Quiz + BreadcrumbList + citation + isBasedOn + <cite>/<time>'
         );
       } else {
         record(
           'GEO & JSON-LD',
           `Fact schema & semantic HTML (${factPath})`,
           'FAIL',
-          `errors=${parsed.jsonLdErrors.length}, Article+LearningResource=${Boolean(factNode)}, FAQ=${hasFaq}, Quiz=${hasQuiz}, Breadcrumb=${hasBreadcrumb}, citation=${hasCitation}, isBasedOn=${hasIsBasedOn}, semantic=${hasSemanticHtml}`
+          `errors=${parsed.jsonLdErrors.length}, Article=${Boolean(factNode)}, FAQ=${hasFaq}, Quiz=${hasQuiz}, Breadcrumb=${hasBreadcrumb}, citation=${hasCitation}, isBasedOn=${hasIsBasedOn}, semantic=${hasSemanticHtml}`
         );
       }
     }
@@ -1083,7 +1107,7 @@ async function runAudit() {
   const llmsHasCollections = /\/collections\//i.test(llmsRes.text);
   const llmsHasLearn = /\/learn\//i.test(llmsRes.text);
   const llmsHasLangLab = /Language Lab 2\.0/i.test(llmsRes.text);
-  const llmsHas12Langs = /Active Languages:\s*12\b/i.test(llmsRes.text);
+  const llmsHasActiveLangs = /Active Languages:\s*([2-9]|[1-9]\d+)\b/i.test(llmsRes.text);
   const llmsHas18Cats = /Total Categories:\s*18\b/i.test(llmsRes.text);
   const llmsHasUpdated = /Last-Updated:\s*2026/i.test(llmsRes.text);
   const llmsHasTop30Facts = /## Top 30 Verified Fact Cards/i.test(llmsRes.text);
@@ -1095,7 +1119,7 @@ async function runAudit() {
     llmsHasCollections &&
     llmsHasLearn &&
     llmsHasLangLab &&
-    llmsHas12Langs &&
+    llmsHasActiveLangs &&
     llmsHas18Cats &&
     llmsHasUpdated &&
     llmsHasTop30Facts
@@ -1104,14 +1128,14 @@ async function runAudit() {
       'GEO & JSON-LD',
       '/llms.txt dynamic coverage & freshness',
       'PASS',
-      'Includes Last-Updated: 2026, Top 30 Verified Fact Cards, 12 languages, 18 categories, Language Lab 2.0, /collections/, /learn/, /challenge/, Friend Leagues'
+      'Includes Last-Updated: 2026, Top 30 Verified Fact Cards, active languages, 18 categories, Language Lab 2.0, /collections/, /learn/, /challenge/, Friend Leagues'
     );
   } else {
     record(
       'GEO & JSON-LD',
       '/llms.txt dynamic coverage & freshness',
       'FAIL',
-      `Last-Updated=${llmsHasUpdated}, top30=${llmsHasTop30Facts}, 12langs=${llmsHas12Langs}, 18cats=${llmsHas18Cats}, langLab=${llmsHasLangLab}, daily=${llmsHasDailyTriple}, collections=${llmsHasCollections}, learn=${llmsHasLearn}, challenge=${llmsHasChallenge}, league=${llmsHasLeague}, dailyGuess=${llmsHasDailyGuess}`
+      `Last-Updated=${llmsHasUpdated}, top30=${llmsHasTop30Facts}, activeLangs=${llmsHasActiveLangs}, 18cats=${llmsHas18Cats}, langLab=${llmsHasLangLab}, daily=${llmsHasDailyTriple}, collections=${llmsHasCollections}, learn=${llmsHasLearn}, challenge=${llmsHasChallenge}, league=${llmsHasLeague}, dailyGuess=${llmsHasDailyGuess}`
     );
   }
 

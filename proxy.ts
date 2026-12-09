@@ -1,5 +1,11 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import {
+  ATTRIBUTION_COOKIE_MAX_AGE,
+  ATTRIBUTION_COOKIE_NAME,
+  extractAttributionFromUrlAndHeaders,
+  serializeAttributionCookie,
+} from '@/lib/attribution';
 import { ENABLED_LANG_CODES } from '@/lib/languages';
 import {
   LANG_COOKIE_NAME,
@@ -12,7 +18,10 @@ import {
 } from '@/lib/locale';
 import { sanitizeInternalRedirectPath, verifySameOriginRequest } from '@/lib/originPolicy';
 import { buildEmbedContentSecurityPolicy, getStoryEmbedPolicy } from '@/lib/stories';
+import { resolveFactByKartSlug } from '@/lib/turkishSeoServer';
+import { categoryIdToRouteSlug } from '@/utils/factsData';
 import { looksLikeIpaPhonetic } from '@/utils/phoneticDisplay';
+import { findTurkishCategoryHub } from '@/utils/turkishSeo';
 
 function urlPrefixLanguageForRequest(pathname: string): AppLocale | null {
   for (const code of ENABLED_LANG_CODES) {
@@ -28,19 +37,36 @@ function queryLanguageForRequest(request: NextRequest): AppLocale | null {
 }
 
 /** `?lang=en` on a path that already has an English URL becomes that URL. */
-function englishPathFor(pathname: string): string | null {
+async function englishPathFor(pathname: string): Promise<string | null> {
   if (pathname === '/') return '/en';
   const fact = /^\/fact\/([^/]+)$/u.exec(pathname);
   if (fact?.[1]) return `/en/fact/${fact[1]}`;
   const category = /^\/category\/([^/]+)$/u.exec(pathname);
   if (category?.[1]) return `/en/category/${category[1]}`;
+  const kart = /^\/kart\/([^/]+)$/u.exec(pathname);
+  if (kart?.[1]) {
+    const resolved = await resolveFactByKartSlug(kart[1]).catch(() => null);
+    if (resolved) {
+      return `/en/fact/${encodeURIComponent(resolved.entry.primarySlug)}`;
+    }
+    return `/en/fact/${kart[1]}`;
+  }
+  const kategori = /^\/kategori\/([^/]+)$/u.exec(pathname);
+  if (kategori?.[1]) {
+    const matched = findTurkishCategoryHub(kategori[1]);
+    if (matched?.hub.kind === 'topic' && matched.hub.categoryIds.length === 1) {
+      const englishSlug = categoryIdToRouteSlug(matched.hub.categoryIds[0]);
+      return `/en/category/${encodeURIComponent(englishSlug)}`;
+    }
+    return '/en';
+  }
   return null;
 }
 
-function redirectEnglishQuery(request: NextRequest): NextResponse | null {
+async function redirectEnglishQuery(request: NextRequest): Promise<NextResponse | null> {
   const url = request.nextUrl;
   if (url.searchParams.get('lang') !== 'en') return null;
-  const candidate = englishPathFor(url.pathname);
+  const candidate = await englishPathFor(url.pathname);
   if (!candidate) return null;
   const pathname = sanitizeInternalRedirectPath(candidate, '');
   if (!pathname || !pathname.startsWith('/') || pathname.startsWith('//')) return null;
@@ -73,6 +99,16 @@ export function isSingleSegmentIpaPath(pathname: string): boolean {
 const PUBLIC_STORY_COMPLETE_POST_RE = /^\/api\/stories\/[a-zA-Z0-9_-]{4,40}$/u;
 const EMBED_STORY_PATH_RE = /^\/embed\/([^/]+)$/u;
 
+export function extractEmbedStoryId(pathname: string): string {
+  const embedMatch = EMBED_STORY_PATH_RE.exec(pathname);
+  if (!embedMatch?.[1]) return '';
+  try {
+    return decodeURIComponent(embedMatch[1]);
+  } catch {
+    return '';
+  }
+}
+
 function setUiLangCookie(
   response: NextResponse,
   request: NextRequest,
@@ -89,6 +125,47 @@ function setUiLangCookie(
     httpOnly: false,
     secure: request.nextUrl.protocol === 'https:',
   });
+}
+
+function setFirstTouchAttributionCookie(
+  response: NextResponse,
+  request: NextRequest
+): void {
+  if (request.cookies.get(ATTRIBUTION_COOKIE_NAME)?.value) return;
+  const captured = extractAttributionFromUrlAndHeaders(
+    request.nextUrl,
+    request.headers.get('referer')
+  );
+  const serialized = serializeAttributionCookie(captured);
+  if (!serialized) return;
+  response.cookies.set({
+    name: ATTRIBUTION_COOKIE_NAME,
+    value: serialized,
+    path: '/',
+    maxAge: ATTRIBUTION_COOKIE_MAX_AGE,
+    sameSite: 'lax',
+    httpOnly: false,
+    secure: request.nextUrl.protocol === 'https:',
+  });
+}
+
+export function isTurkishDefaultCanonicalPath(pathname: string): boolean {
+  return (
+    pathname === '/studio' ||
+    pathname === '/contact' ||
+    pathname === '/about' ||
+    pathname === '/privacy' ||
+    pathname === '/terms' ||
+    pathname === '/hakkimizda' ||
+    pathname === '/gizlilik-politikasi' ||
+    pathname === '/kullanim-kosullari' ||
+    pathname === '/iletisim' ||
+    pathname.startsWith('/fact/') ||
+    pathname.startsWith('/category/') ||
+    pathname.startsWith('/kart/') ||
+    pathname.startsWith('/kategori/') ||
+    pathname.startsWith('/kelime/')
+  );
 }
 
 export async function proxy(request: NextRequest) {
@@ -119,8 +196,15 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(vocabDest, 301);
   }
 
-  const redirected = redirectEnglishQuery(request);
-  if (redirected) return redirected;
+  const isBot = isSearchOrAiBot(request.headers.get('user-agent'));
+
+  const redirected = await redirectEnglishQuery(request);
+  if (redirected) {
+    if (!isBot) {
+      setFirstTouchAttributionCookie(redirected, request);
+    }
+    return redirected;
+  }
 
   const { pathname } = request.nextUrl;
   const urlPrefixLang = urlPrefixLanguageForRequest(pathname);
@@ -129,18 +213,8 @@ export async function proxy(request: NextRequest) {
   const cookieLang =
     normalizeAppLocale(request.cookies.get(UI_LANG_COOKIE_NAME)?.value) ??
     normalizeAppLocale(request.cookies.get(LANG_COOKIE_NAME)?.value);
-  const isBot = isSearchOrAiBot(request.headers.get('user-agent'));
-  const isTurkishCanonicalPath =
-    pathname === '/' ||
-    pathname.startsWith('/fact/') ||
-    pathname.startsWith('/category/') ||
-    pathname.startsWith('/kart/') ||
-    pathname.startsWith('/kategori/') ||
-    pathname.startsWith('/kelime/') ||
-    pathname === '/hakkimizda' ||
-    pathname === '/gizlilik-politikasi' ||
-    pathname === '/kullanim-kosullari' ||
-    pathname === '/iletisim';
+  const isTurkishDefaultCanonical = isTurkishDefaultCanonicalPath(pathname);
+  const isTurkishCanonicalPath = pathname === '/' || isTurkishDefaultCanonical;
 
   const detectedLang: AppLocale = isBot
     ? explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : cookieLang ?? 'tr')
@@ -165,19 +239,14 @@ export async function proxy(request: NextRequest) {
         },
       });
       setUiLangCookie(redirectResponse, request, detectedLang);
+      setFirstTouchAttributionCookie(redirectResponse, request);
       return redirectResponse;
     }
   }
 
-  const isCanonicalFactOrCategory =
-    pathname.startsWith('/fact/') ||
-    pathname.startsWith('/category/') ||
-    pathname.startsWith('/kart/') ||
-    pathname.startsWith('/kategori/') ||
-    pathname.startsWith('/kelime/');
   const scrollyLang: AppLocale = isBot
     ? explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : cookieLang ?? 'tr')
-    : isCanonicalFactOrCategory && explicitUrlLang === null
+    : isTurkishDefaultCanonical && explicitUrlLang === null
       ? 'tr'
       : detectedLang;
 
@@ -191,14 +260,14 @@ export async function proxy(request: NextRequest) {
 
   if (!isBot) {
     setUiLangCookie(response, request, detectedLang);
+    setFirstTouchAttributionCookie(response, request);
   }
 
   if (isPrivateDuelPath(pathname)) {
     response.headers.set('X-Robots-Tag', 'noindex, follow');
   }
   if (pathname === '/embed' || pathname.startsWith('/embed/')) {
-    const embedMatch = EMBED_STORY_PATH_RE.exec(pathname);
-    const storyId = embedMatch?.[1] ? decodeURIComponent(embedMatch[1]) : '';
+    const storyId = extractEmbedStoryId(pathname);
     const policy = storyId ? await getStoryEmbedPolicy(storyId).catch(() => null) : null;
     response.headers.set('Content-Security-Policy', buildEmbedContentSecurityPolicy(policy));
     if (!policy || !policy.isPublic || !policy.allowEmbed) {

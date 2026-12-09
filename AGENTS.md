@@ -8,14 +8,19 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Local Verification
+
+- Run `npm run lint` before committing to match the `Run ESLint` step in `.github/workflows/ci.yml`.
+- The lint script runs `eslint . --max-warnings=0`, so any ESLint warning (including `@typescript-eslint/no-unused-vars`) fails the check with a non-zero exit code.
+
 ## Local SEO & Sitemap Audits
 
 Keep local verification aligned with `.github/workflows/ci.yml` and `.github/workflows/post-deploy-audit.yml`:
 
-- **Local CI smoke audit (matches PR CI):** Build the app, start a local production server on `127.0.0.1:3199`, and run `seo:audit` against it (`scripts/seoAudit.mjs` rewrites canonical `https://scrolly.live` URLs to `--base-url` automatically):
+- **Local CI smoke audit (matches PR CI):** Build the app, start a local production server on `127.0.0.1:3199` with an ephemeral `AUTH_SECRET` (required by `instrumentation.ts` in production mode), and run `seo:audit` against it (`scripts/seoAudit.mjs` rewrites canonical `https://scrolly.live` URLs to `--base-url` automatically):
   ```bash
   npm run build
-  npx next start -H 127.0.0.1 -p 3199
+  AUTH_SECRET="$(node -e "import('node:crypto').then(({ randomBytes }) => console.log(randomBytes(32).toString('hex')))")" npx next start -H 127.0.0.1 -p 3199
   # In another shell:
   npm run seo:audit -- --base-url=http://127.0.0.1:3199
   ```
@@ -29,4 +34,3 @@ Keep local verification aligned with `.github/workflows/ci.yml` and `.github/wor
   # Or target a staging sitemap:
   npm run sitemap:check -- https://staging.example.com/sitemap.xml
   ```
-
