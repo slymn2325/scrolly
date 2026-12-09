@@ -74,8 +74,11 @@ const {
   SITEMAP_STATIC_UPDATED,
   buildCollectionSitemapEntries,
   buildLearnSitemapEntries,
+  buildTurkishKelimeSitemapEntries,
   buildCategorySitemapEntries,
+  buildTurkishCategorySitemapEntries,
   buildFactSitemapEntries,
+  buildTurkishKartSitemapEntries,
   toNextSitemapEntries,
 } = sitemapEntriesMod;
 const { buildSitemapXmlResponse } = sitemapXmlMod;
@@ -167,8 +170,14 @@ test('buildCollectionSitemapEntries emits canonical tr, en, and x-default altern
   });
 });
 
-test('buildLearnSitemapEntries applies showcase priority, static timestamp, and nativeLang alternates', () => {
+test('buildLearnSitemapEntries filters tr-en, applies showcase priority, and buildTurkishKelimeSitemapEntries emits /kelime/ routes', () => {
   const entries = buildLearnSitemapEntries([
+    {
+      pair: 'tr-en',
+      wordSlug: 'serendipity',
+      nativeLang: 'tr',
+      isShowcase: true,
+    },
     {
       pair: 'tr-es',
       wordSlug: 'sobremesa',
@@ -205,9 +214,23 @@ test('buildLearnSitemapEntries applies showcase priority, static timestamp, and 
       },
     },
   ]);
+
+  const kelimeEntries = buildTurkishKelimeSitemapEntries([{ slug: 'serendipity' }]);
+  assert.deepEqual(kelimeEntries, [
+    {
+      url: 'https://scrolly.live/kelime/serendipity',
+      lastModified: SITEMAP_STATIC_UPDATED,
+      changeFrequency: 'weekly',
+      priority: 0.75,
+      alternates: {
+        tr: 'https://scrolly.live/kelime/serendipity',
+        'x-default': 'https://scrolly.live/kelime/serendipity',
+      },
+    },
+  ]);
 });
 
-test('buildCategorySitemapEntries deduplicates slugs, paginates above page size, and preserves null-date fallback', async () => {
+test('buildCategorySitemapEntries and buildTurkishCategorySitemapEntries deduplicate slugs, paginate, and emit localized Turkish /kategori/ routes', async () => {
   const validDate = new Date('2026-10-15T00:00:00.000Z');
   const paginatedSpaceEntries = [
     ...Array.from({ length: 13 }, (_, index) => ({
@@ -230,41 +253,48 @@ test('buildCategorySitemapEntries deduplicates slugs, paginates above page size,
   ];
 
   const entries = buildCategorySitemapEntries(paginatedSpaceEntries);
-  assert.equal(entries.length, 4); // 2 pages x (tr, en)
+  assert.equal(entries.length, 2); // 2 pages x en (tr is emitted via /kategori/ hubs)
 
-  const page1Tr = entries.find((e: { url: string }) => e.url === 'https://scrolly.live/category/space');
   const page1En = entries.find((e: { url: string }) => e.url === 'https://scrolly.live/en/category/space');
-  const page2Tr = entries.find((e: { url: string }) => e.url === 'https://scrolly.live/category/space?page=2');
   const page2En = entries.find((e: { url: string }) => e.url === 'https://scrolly.live/en/category/space?page=2');
 
-  assert.ok(page1Tr && page1En && page2Tr && page2En);
-  assert.equal(page1Tr.priority, 0.8);
+  assert.ok(page1En && page2En);
   assert.equal(page1En.priority, 0.8);
-  assert.equal(page2Tr.priority, 0.6);
   assert.equal(page2En.priority, 0.6);
-  assert.deepEqual(page1Tr.lastModified, validDate);
-  assert.deepEqual(page2Tr.alternates, {
-    tr: 'https://scrolly.live/category/space?page=2',
+  assert.deepEqual(page1En.lastModified, validDate);
+  assert.deepEqual(page2En.alternates, {
+    tr: 'https://scrolly.live/kategori/uzay',
     en: 'https://scrolly.live/en/category/space?page=2',
-    'x-default': 'https://scrolly.live/category/space?page=2',
+    'x-default': 'https://scrolly.live/kategori/uzay',
   });
 
-  // Fallback timestamp + omitted alternates when only 1 language has content
+  const trHubs = buildTurkishCategorySitemapEntries(paginatedSpaceEntries, validDate);
+  const uzayHub = trHubs.find((e: { url: string }) => e.url === 'https://scrolly.live/kategori/uzay');
+  assert.ok(uzayHub);
+  assert.equal(uzayHub.priority, 0.8);
+  assert.deepEqual(uzayHub.lastModified, validDate);
+  assert.deepEqual(uzayHub.alternates, {
+    tr: 'https://scrolly.live/kategori/uzay',
+    en: 'https://scrolly.live/en/category/space',
+    'x-default': 'https://scrolly.live/kategori/uzay',
+  });
+
+  // Fallback timestamp + omitted alternates when only 1 non-TR language has content
   const singleLangCategory = buildCategorySitemapEntries([
     {
       fact: makeFact({
-        id: 'nature-only-tr',
-        slug: 'nature-tr-only',
+        id: 'nature-only-en',
+        slug: 'nature-en-only',
         category: 'nature',
-        includeTr: true,
-        includeEn: false,
+        includeTr: false,
+        includeEn: true,
       }),
       updatedAt: new Date('invalid'),
     },
   ]);
 
   assert.equal(singleLangCategory.length, 1);
-  assert.equal(singleLangCategory[0].url, 'https://scrolly.live/category/nature');
+  assert.equal(singleLangCategory[0].url, 'https://scrolly.live/en/category/nature');
   assert.deepEqual(singleLangCategory[0].lastModified, new Date('2026-01-01T00:00:00.000Z'));
   assert.equal('alternates' in singleLangCategory[0], false);
 
@@ -272,21 +302,41 @@ test('buildCategorySitemapEntries deduplicates slugs, paginates above page size,
   assert.equal(xml.includes('xmlns:xhtml'), false);
 });
 
-test('buildFactSitemapEntries deduplicates URLs, applies language priorities, and omits undefined alternates', async () => {
+test('buildFactSitemapEntries and buildTurkishKartSitemapEntries handle kart slugs, deduplication, priorities, and thin-guarded alternates', async () => {
   const earlier = new Date('2026-08-01T00:00:00.000Z');
   const later = new Date('2026-09-01T00:00:00.000Z');
 
-  const entries = buildFactSitemapEntries([
+  const sharedFact = makeFact({
+    id: 'fact-1',
+    slug: 'shared-fact-slug',
+    includeTr: true,
+    includeEn: true,
+    includeDe: true,
+  });
+  const trOnlyFact = makeFact({
+    id: 'fact-tr-only',
+    slug: 'turkish-only-fact',
+    includeTr: true,
+    includeEn: false,
+  });
+
+  const trFactEntries = [
     {
-      fact: makeFact({
-        id: 'fact-1',
-        slug: 'shared-fact-slug',
-        includeTr: true,
-        includeEn: true,
-        includeDe: true,
-      }),
+      fact: sharedFact,
+      primarySlug: 'shared-fact-slug',
+      kartSlug: 'ortak-kart-slug',
       updatedAt: earlier,
     },
+    {
+      fact: trOnlyFact,
+      primarySlug: 'turkish-only-fact',
+      kartSlug: 'sadece-turkce-kart',
+      updatedAt: later,
+    },
+  ];
+
+  const factInputs = [
+    { fact: sharedFact, updatedAt: earlier },
     // Duplicate slug should be deduplicated and keep the first entry
     {
       fact: makeFact({
@@ -308,40 +358,49 @@ test('buildFactSitemapEntries deduplicates URLs, applies language priorities, an
       }),
       updatedAt: later,
     },
-    // Single-language fact must omit alternates
-    {
-      fact: makeFact({
-        id: 'fact-tr-only',
-        slug: 'turkish-only-fact',
-        includeTr: true,
-        includeEn: false,
-      }),
-      updatedAt: later,
-    },
-  ]);
+    // Single-language fact must omit alternates in buildFactSitemapEntries
+    { fact: trOnlyFact, updatedAt: later },
+  ];
 
+  const entries = buildFactSitemapEntries(factInputs, { trFactEntries });
   assert.equal(entries.length, 4);
 
-  const trEntry = entries.find((e: { url: string }) => e.url === 'https://scrolly.live/fact/shared-fact-slug');
+  const trEntry = entries.find((e: { url: string }) => e.url === 'https://scrolly.live/kart/ortak-kart-slug');
   const enEntry = entries.find((e: { url: string }) => e.url === 'https://scrolly.live/en/fact/shared-fact-slug');
   const deEntry = entries.find((e: { url: string }) => e.url === 'https://scrolly.live/de/fact/shared-fact-slug');
-  const trOnlyEntry = entries.find((e: { url: string }) => e.url === 'https://scrolly.live/fact/turkish-only-fact');
+  const trOnlyEntry = entries.find((e: { url: string }) => e.url === 'https://scrolly.live/kart/sadece-turkce-kart');
 
   assert.ok(trEntry && enEntry && deEntry && trOnlyEntry);
-  assert.equal(trEntry.priority, 0.7);
+  assert.equal(trEntry.priority, 0.8);
   assert.equal(enEntry.priority, 0.7);
   assert.equal(deEntry.priority, 0.6);
   assert.deepEqual(trEntry.lastModified, earlier);
   assert.deepEqual(trEntry.alternates, {
-    tr: 'https://scrolly.live/fact/shared-fact-slug',
+    tr: 'https://scrolly.live/kart/ortak-kart-slug',
     en: 'https://scrolly.live/en/fact/shared-fact-slug',
     de: 'https://scrolly.live/de/fact/shared-fact-slug',
-    'x-default': 'https://scrolly.live/fact/shared-fact-slug',
+    'x-default': 'https://scrolly.live/kart/ortak-kart-slug',
   });
 
   assert.equal('alternates' in trOnlyEntry, false);
   const xml = await buildSitemapXmlResponse([trOnlyEntry]).text();
   assert.equal(xml.includes('xmlns:xhtml'), false);
+
+  // includeTurkish: false skips /kart/ entries (used by app/sitemap.ts)
+  const nonTrEntries = buildFactSitemapEntries(factInputs, {
+    trFactEntries,
+    includeTurkish: false,
+  });
+  assert.equal(nonTrEntries.length, 2);
+  assert.equal(nonTrEntries.some((e: { url: string }) => e.url.includes('/kart/')), false);
+
+  // buildTurkishKartSitemapEntries emits /kart/ entries with fallback alternates
+  const kartEntries = buildTurkishKartSitemapEntries(trFactEntries);
+  assert.equal(kartEntries.length, 2);
+  assert.deepEqual(kartEntries[1]?.alternates, {
+    tr: 'https://scrolly.live/kart/sadece-turkce-kart',
+    'x-default': 'https://scrolly.live/kart/sadece-turkce-kart',
+  });
 });
 
 test('toNextSitemapEntries wraps alternates under languages and omits empty or absent alternates', () => {
@@ -358,13 +417,13 @@ test('toNextSitemapEntries wraps alternates under languages and omits empty or a
       },
     },
     {
-      url: 'https://scrolly.live/fact/turkish-only-fact',
+      url: 'https://scrolly.live/kart/sadece-turkce-kart',
       lastModified: SITEMAP_STATIC_UPDATED,
       changeFrequency: 'weekly',
-      priority: 0.7,
+      priority: 0.8,
     },
     {
-      url: 'https://scrolly.live/fact/empty-alternates',
+      url: 'https://scrolly.live/en/fact/empty-alternates',
       lastModified: SITEMAP_STATIC_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,

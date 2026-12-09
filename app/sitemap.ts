@@ -9,13 +9,15 @@ import {
   buildCollectionSitemapEntries,
   buildFactSitemapEntries,
   buildLearnSitemapEntries,
+  buildTurkishCategorySitemapEntries,
+  buildTurkishKartSitemapEntries,
+  buildTurkishKelimeSitemapEntries,
   toNextSitemapEntries,
 } from '@/lib/sitemapEntries';
 import {
   getAllTurkishWordEntries,
   getIndexableTurkishFacts,
 } from '@/lib/turkishSeoServer';
-import { TURKISH_CATEGORY_HUBS } from '@/utils/turkishSeo';
 
 export const revalidate = 3600;
 
@@ -140,28 +142,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const collectionRoutes = toNextSitemapEntries(buildCollectionSitemapEntries());
   const learnRoutes = toNextSitemapEntries(buildLearnSitemapEntries(learnEntries));
   const categoryRoutes = toNextSitemapEntries(buildCategorySitemapEntries(entries));
-  const factRoutes = toNextSitemapEntries(buildFactSitemapEntries(entries));
-
-  const turkishCategoryRoutes: MetadataRoute.Sitemap = TURKISH_CATEGORY_HUBS.map((hub) => ({
-    url: `${CANONICAL_ORIGIN}/kategori/${encodeURIComponent(hub.slug)}`,
-    lastModified: homeLastModified,
-    changeFrequency: 'weekly',
-    priority: hub.kind === 'supergroup' || hub.kind === 'vocabulary' ? 0.85 : 0.8,
-  }));
-
-  const turkishKartRoutes: MetadataRoute.Sitemap = trFactEntries.map((entry) => ({
-    url: `${CANONICAL_ORIGIN}/kart/${encodeURIComponent(entry.kartSlug)}`,
-    lastModified: entry.updatedAt,
-    changeFrequency: 'weekly',
-    priority: 0.8,
-  }));
-
-  const turkishKelimeRoutes: MetadataRoute.Sitemap = trWordEntries.map((entry) => ({
-    url: `${CANONICAL_ORIGIN}/kelime/${encodeURIComponent(entry.slug)}`,
-    lastModified: SITEMAP_STATIC_UPDATED,
-    changeFrequency: 'weekly',
-    priority: 0.75,
-  }));
+  const factRoutes = toNextSitemapEntries(
+    buildFactSitemapEntries(entries, { trFactEntries, includeTurkish: false })
+  );
+  const turkishCategoryRoutes = toNextSitemapEntries(
+    buildTurkishCategorySitemapEntries(entries, homeLastModified)
+  );
+  const turkishKartRoutes = toNextSitemapEntries(buildTurkishKartSitemapEntries(trFactEntries));
+  const turkishKelimeRoutes = toNextSitemapEntries(buildTurkishKelimeSitemapEntries(trWordEntries));
 
   return [
     ...staticRoutes,
