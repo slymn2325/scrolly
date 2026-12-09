@@ -42,7 +42,6 @@ const cikTokenPlugin = {
  * The ban applies to every other file under components/, including components/cikartma.
  */
 const LEGACY_PALETTE_FILES = [
-  'components/InteractiveSketchArt.tsx',
   'components/LazyAuthPrompt.tsx',
   'components/LeaderboardModal.tsx',
   'components/MemoryQuizCard.tsx',
@@ -58,9 +57,6 @@ const LEGACY_PALETTE_FILES = [
   'components/GiphyReactionPicker.tsx',
   'components/GuessWidget.tsx',
   'components/HomeClient.tsx',
-  'components/sketch/ScienceWeirdSketches.tsx',
-  'components/sketch/SketchPrimitives.tsx',
-  'components/sketch/SpaceNatureSketches.tsx',
   'components/BrandLogo.tsx',
   'components/CategoryMotionArt.tsx',
   'components/QuizHubModal.tsx',
@@ -70,7 +66,6 @@ const LEGACY_PALETTE_FILES = [
   'components/TikTokFactSlide.tsx',
   'components/TikTokFeed.tsx',
   'components/TopicRadarChart.tsx',
-  'components/sketch/BodyHistorySketches.tsx',
   'components/NativeAdSlide.tsx',
   'components/NotificationsBell.tsx',
   'components/PoweredByGiphyBadge.tsx',
