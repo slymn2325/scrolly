@@ -24,6 +24,7 @@ import { isDisposableEmailDomain } from '@/lib/disposableDomains';
 import { sendOtpEmail } from '@/lib/mailer';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import type {
+  AccountPlan,
   AccountProgressSummary,
   AuthUserDto,
   GuestMergeMode,
@@ -33,7 +34,9 @@ import type { SavedVocabularyEntry } from '@/types/vocabulary';
 
 export const SESSION_COOKIE_NAME = 'scrolly_session';
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
+export const PENDING_MERGE_COOKIE_NAME = 'scrolly_pending_merge';
 export const OTP_TTL_SECONDS = 480; // 8 minutes
+export const PENDING_MERGE_TTL_SECONDS = OTP_TTL_SECONDS; // 8 minutes (matches OTP flow window)
 export const OTP_COOLDOWN_SECONDS = 60;
 export const OTP_HOURLY_EMAIL_LIMIT = 5;
 export const OTP_HOURLY_IP_LIMIT = 12;
@@ -46,6 +49,11 @@ const GENERIC_NICKNAME_PATTERN =
 
 type MemoryUserRecord = AuthUserDto;
 
+interface PendingMergeMeta {
+  existingAccountSummary: AccountProgressSummary;
+  guestSummary: AccountProgressSummary;
+}
+
 interface MemorySessionRecord {
   id: string;
   userId: string;
@@ -53,6 +61,13 @@ interface MemorySessionRecord {
   expiresAtMs: number;
   lastSeenAtMs: number;
   createdAtMs: number;
+  pendingMergeGuestId?: string | null;
+  pendingMergeMeta?: PendingMergeMeta | null;
+}
+
+interface MemoryGuestMergeRecord {
+  mode: GuestMergeMode;
+  completedAt: string;
 }
 
 interface MemoryOtpRecord {
@@ -71,6 +86,7 @@ declare global {
   var __scrollyMemoryUsersById: Map<string, MemoryUserRecord> | undefined;
   var __scrollyMemoryUserIdByEmail: Map<string, string> | undefined;
   var __scrollyMemorySessionsByHash: Map<string, MemorySessionRecord> | undefined;
+  var __scrollyMemoryGuestMerges: Map<string, MemoryGuestMergeRecord> | undefined;
   var __scrollyMemoryOtps: MemoryOtpRecord[] | undefined;
   var __scrollyMemoryUserActiveDate: Map<string, string> | undefined;
 }
@@ -80,6 +96,38 @@ function getMemoryUsersById(): Map<string, MemoryUserRecord> {
     globalThis.__scrollyMemoryUsersById = new Map<string, MemoryUserRecord>();
   }
   return globalThis.__scrollyMemoryUsersById;
+}
+
+export function normalizeAccountPlan(raw: unknown): AccountPlan {
+  return raw === 'pro' ? 'pro' : 'starter';
+}
+
+export async function getUserPlanById(userId: string): Promise<AccountPlan> {
+  const cleanId = String(userId || '').trim();
+  if (!cleanId) return 'starter';
+
+  if (!hasDatabaseUrl()) {
+    const user = getMemoryUsersById().get(cleanId);
+    return normalizeAccountPlan(user?.plan);
+  }
+
+  await ensureSchema();
+  const pool = getPool();
+  const res = await pool.query<{ plan: string | null }>(
+    `SELECT plan FROM users WHERE id = $1 LIMIT 1`,
+    [cleanId]
+  );
+  return normalizeAccountPlan(res.rows[0]?.plan);
+}
+
+export function setMemoryUserPlan(userId: string, plan: AccountPlan): void {
+  const cleanId = String(userId || '').trim();
+  if (!cleanId) return;
+  const map = getMemoryUsersById();
+  const existing = map.get(cleanId);
+  if (existing) {
+    map.set(cleanId, { ...existing, plan: normalizeAccountPlan(plan), updatedAt: new Date().toISOString() });
+  }
 }
 
 function getMemoryUserIdByEmail(): Map<string, string> {
@@ -94,6 +142,13 @@ function getMemorySessionsByHash(): Map<string, MemorySessionRecord> {
     globalThis.__scrollyMemorySessionsByHash = new Map<string, MemorySessionRecord>();
   }
   return globalThis.__scrollyMemorySessionsByHash;
+}
+
+function getMemoryGuestMerges(): Map<string, MemoryGuestMergeRecord> {
+  if (!globalThis.__scrollyMemoryGuestMerges) {
+    globalThis.__scrollyMemoryGuestMerges = new Map<string, MemoryGuestMergeRecord>();
+  }
+  return globalThis.__scrollyMemoryGuestMerges;
 }
 
 function getMemoryOtps(): MemoryOtpRecord[] {
@@ -155,14 +210,17 @@ export function canonicalizeEmail(raw: unknown): string {
   return `${local}@${domain}`;
 }
 
-function signSessionToken(rawToken: string): string {
+function signScopedAuthCookie(domain: 'session-cookie' | 'pending-merge-cookie', rawToken: string): string {
   const sig = createHmac('sha256', getOtpPepper())
-    .update(`session-cookie:${rawToken}`)
+    .update(`${domain}:${rawToken}`)
     .digest('base64url');
   return `${rawToken}.${sig}`;
 }
 
-function unsignSessionToken(cookieValue: string): string | null {
+function unsignScopedAuthCookie(
+  domain: 'session-cookie' | 'pending-merge-cookie',
+  cookieValue: string
+): string | null {
   const raw = String(cookieValue || '').trim();
   const dot = raw.lastIndexOf('.');
   if (dot <= 0) return null;
@@ -170,7 +228,7 @@ function unsignSessionToken(cookieValue: string): string | null {
   const sig = raw.slice(dot + 1);
   if (!token || !sig) return null;
   const expected = createHmac('sha256', getOtpPepper())
-    .update(`session-cookie:${token}`)
+    .update(`${domain}:${token}`)
     .digest('base64url');
   try {
     const a = Buffer.from(sig);
@@ -180,6 +238,22 @@ function unsignSessionToken(cookieValue: string): string | null {
     return null;
   }
   return token;
+}
+
+function signSessionToken(rawToken: string): string {
+  return signScopedAuthCookie('session-cookie', rawToken);
+}
+
+function unsignSessionToken(cookieValue: string): string | null {
+  return unsignScopedAuthCookie('session-cookie', cookieValue);
+}
+
+function signPendingMergeToken(rawToken: string): string {
+  return signScopedAuthCookie('pending-merge-cookie', rawToken);
+}
+
+function unsignPendingMergeToken(cookieValue: string): string | null {
+  return unsignScopedAuthCookie('pending-merge-cookie', cookieValue);
 }
 
 export function isValidEmailFormat(email: string): boolean {
@@ -273,6 +347,38 @@ export function buildSignedSessionCookieValue(rawToken: string): string {
   return signSessionToken(rawToken);
 }
 
+export function buildSignedPendingMergeCookieValue(rawToken: string): string {
+  return signPendingMergeToken(rawToken);
+}
+
+export function readPendingMergeCookieFromRequest(request: Request): string | null {
+  const cookieHeader = request.headers.get('cookie');
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(';');
+  const prefix = `${PENDING_MERGE_COOKIE_NAME}=`;
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      let raw = trimmed.slice(prefix.length).trim();
+      if (!raw) return null;
+      try {
+        raw = decodeURIComponent(raw);
+      } catch {
+        // keep raw
+      }
+      return unsignPendingMergeToken(raw);
+    }
+  }
+  return null;
+}
+
+export function hasPendingMergeCookieInRequest(request: Request): boolean {
+  const cookieHeader = request.headers.get('cookie');
+  if (!cookieHeader) return false;
+  const prefix = `${PENDING_MERGE_COOKIE_NAME}=`;
+  return cookieHeader.split(';').some((part) => part.trim().startsWith(prefix));
+}
+
 function isGenericNickname(name: string): boolean {
   const clean = name.trim();
   if (!clean) return true;
@@ -364,6 +470,7 @@ const USER_COLUMNS = [
   'id',
   'email',
   'canonical_email',
+  'plan',
   'nickname',
   'xp',
   'weekly_xp',
@@ -391,6 +498,7 @@ interface DbUserRow {
   id: string;
   email: string;
   canonical_email?: string | null;
+  plan?: string | null;
   nickname: string | null;
   xp: number | null;
   weekly_xp: number | null;
@@ -422,6 +530,7 @@ function mapDbUserRowToDto(row: DbUserRow): AuthUserDto {
   return {
     id: row.id,
     email: normalizeEmail(row.email),
+    plan: normalizeAccountPlan(row.plan),
     nickname: typeof row.nickname === 'string' ? sanitizeDisplayText(row.nickname, 28) : '',
     xp: sanitizeNonNegInt(row.xp, 0),
     weeklyXp: sanitizeNonNegInt(row.weekly_xp, 0),
@@ -454,6 +563,7 @@ function createZeroStartUserRecord(email: string, id = randomUUID()): AuthUserDt
   return {
     id,
     email: normalizeEmail(email),
+    plan: 'starter',
     nickname: '',
     xp: 0,
     weeklyXp: 0,
@@ -760,7 +870,7 @@ async function claimUnownedGuestDevice(
 async function saveMergedUserToDb(
   user: AuthUserDto,
   linkedGuestId?: string | null,
-  options?: { overwriteGuestProfile?: boolean },
+  options?: { overwriteGuestProfile?: boolean; queryClient?: PoolClient },
   client?: PoolClient
 ): Promise<AuthUserDto> {
   const validLinkedGuestId =
@@ -808,9 +918,10 @@ async function saveMergedUserToDb(
     return user;
   }
 
+  const txClient = client ?? options?.queryClient;
   let db: Pick<PoolClient, 'query'>;
-  if (client) {
-    db = client;
+  if (txClient) {
+    db = txClient;
   } else {
     await ensureSchema();
     db = getPool();
@@ -1395,6 +1506,7 @@ export interface VerifyOtpOutcome {
   status: number;
   user: AuthUserDto | null;
   sessionToken?: string;
+  pendingMergeToken?: string;
   replaceLocal?: boolean;
   resetDeviceId?: boolean;
   needsMergeChoice?: boolean;
@@ -1860,6 +1972,57 @@ async function completeOtpSignIn(
     }
   }
 
+  if (needsMergeChoice && existingAccountSummary && guestSummary && cleanGuestId) {
+    const pendingMergeToken = randomBytes(32).toString('base64url');
+    const pendingTokenHash = hashSessionToken(pendingMergeToken);
+    const pendingSessionId = randomUUID();
+    const pendingMeta: PendingMergeMeta = {
+      existingAccountSummary,
+      guestSummary,
+    };
+
+    if (!hasDatabaseUrl()) {
+      getMemorySessionsByHash().set(pendingTokenHash, {
+        id: pendingSessionId,
+        userId: persistedUser.id,
+        tokenHash: pendingTokenHash,
+        expiresAtMs: nowMs + PENDING_MERGE_TTL_SECONDS * 1000,
+        lastSeenAtMs: nowMs,
+        createdAtMs: nowMs,
+        pendingMergeGuestId: cleanGuestId,
+        pendingMergeMeta: pendingMeta,
+      });
+    } else {
+      const db: Pick<PoolClient, 'query'> = client ?? getPool();
+      await db.query(
+        `INSERT INTO user_sessions (
+           id, user_id, token_hash, expires_at, pending_merge_guest_id, pending_merge_meta
+         )
+         VALUES (
+           $1, $2, $3, NOW() + ($4::int * INTERVAL '1 second'), $5, $6::jsonb
+         )`,
+        [
+          pendingSessionId,
+          persistedUser.id,
+          pendingTokenHash,
+          PENDING_MERGE_TTL_SECONDS,
+          cleanGuestId,
+          JSON.stringify(pendingMeta),
+        ]
+      );
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      user: null,
+      pendingMergeToken,
+      needsMergeChoice: true,
+      existingAccountSummary,
+      guestSummary,
+    };
+  }
+
   const sessionToken = randomBytes(32).toString('base64url');
   const tokenHash = hashSessionToken(sessionToken);
   const sessionId = randomUUID();
@@ -1872,6 +2035,8 @@ async function completeOtpSignIn(
       expiresAtMs: nowMs + SESSION_MAX_AGE_SECONDS * 1000,
       lastSeenAtMs: nowMs,
       createdAtMs: nowMs,
+      pendingMergeGuestId: null,
+      pendingMergeMeta: null,
     });
   } else {
     const db: Pick<PoolClient, 'query'> = client ?? getPool();
@@ -1889,13 +2054,6 @@ async function completeOtpSignIn(
     sessionToken,
     ...(replaceLocal ? { replaceLocal: true } : {}),
     ...(resetDeviceId ? { resetDeviceId: true } : {}),
-    ...(needsMergeChoice
-      ? {
-          needsMergeChoice: true,
-          existingAccountSummary,
-          guestSummary,
-        }
-      : {}),
   };
 }
 
@@ -1905,73 +2063,324 @@ export async function mergeGuestDataIntoUser(params: {
   boundDeviceId?: string | null;
   localSnapshot?: LocalMemorySnapshot;
   mode?: GuestMergeMode;
+  /** Internal test hook invoked after claiming the guest device and before persisting the user record. */
+  __beforeSaveHook?: () => void | Promise<void>;
 }): Promise<AuthUserDto | null> {
-  const user = await getUserById(params.userId);
-  if (!user) return null;
-
   const mode: GuestMergeMode = params.mode === 'keep_existing' ? 'keep_existing' : 'merge';
   const cleanGuestId = isValidDeviceId(params.guestId) ? params.guestId.trim().slice(0, 128) : undefined;
   const boundMismatch = Boolean(
     params.boundDeviceId && cleanGuestId && params.boundDeviceId !== cleanGuestId
   );
-  const guestProfileRes =
-    cleanGuestId && !boundMismatch ? await getProfileByDeviceId(cleanGuestId) : { profile: null };
-  const deviceOwnedByOtherUser = Boolean(
-    cleanGuestId &&
-      ((guestProfileRes.profile?.userId && guestProfileRes.profile.userId !== user.id) ||
-        (await isDeviceLinkedToAnotherUser(cleanGuestId, user.id)))
-  );
 
-  if (deviceOwnedByOtherUser || boundMismatch) {
-    return user;
-  }
+  if (!hasDatabaseUrl()) {
+    const usersById = getMemoryUsersById();
+    const userIdByEmail = getMemoryUserIdByEmail();
+    const profileMap = getMemoryProfileMap();
+    const guestMerges = getMemoryGuestMerges();
 
-  const canAttachGuest = Boolean(
-    cleanGuestId &&
-      (!guestProfileRes.profile?.userId || guestProfileRes.profile.userId === user.id)
-  );
+    const user = usersById.get(params.userId) ?? null;
+    if (!user) return null;
 
-  if (mode === 'keep_existing') {
-    let canOverwriteAndLink = canAttachGuest && Boolean(cleanGuestId);
-    if (cleanGuestId && !guestProfileRes.profile?.userId) {
-      canOverwriteAndLink = await claimUnownedGuestDevice(cleanGuestId, user.id, user.nickname);
+    const mergeKey = cleanGuestId ? `${user.id}:${cleanGuestId}` : null;
+    if (mergeKey && guestMerges.has(mergeKey)) {
+      return user;
     }
-    const linkedDeviceIds = sanitizeStringArray(
-      [...user.linkedDeviceIds, ...(canOverwriteAndLink && cleanGuestId ? [cleanGuestId] : [])],
-      50
+
+    const existingProfile = cleanGuestId && !boundMismatch ? (profileMap.get(cleanGuestId) ?? null) : null;
+    const deviceOwnedByOtherUser = Boolean(
+      cleanGuestId &&
+        ((existingProfile?.userId && existingProfile.userId !== user.id) ||
+          (await isDeviceLinkedToAnotherUser(cleanGuestId, user.id)))
     );
-    const updatedUser: AuthUserDto = {
-      ...user,
-      linkedDeviceIds,
-      updatedAt: new Date().toISOString(),
-    };
-    return saveMergedUserToDb(updatedUser, canOverwriteAndLink ? cleanGuestId : null, {
-      overwriteGuestProfile: true,
-    });
+
+    if (deviceOwnedByOtherUser || boundMismatch) {
+      return user;
+    }
+
+    // Snapshot for atomic rollback on any failure in memory mode
+    const userSnapshot = structuredClone(user);
+    const profileSnapshot = existingProfile ? structuredClone(existingProfile) : null;
+    const hadProfile = Boolean(cleanGuestId && profileMap.has(cleanGuestId));
+
+    try {
+      if (mode === 'keep_existing') {
+        let canOverwriteAndLink = Boolean(
+          cleanGuestId && (!existingProfile?.userId || existingProfile.userId === user.id)
+        );
+        if (cleanGuestId && !existingProfile?.userId) {
+          canOverwriteAndLink = await claimUnownedGuestDevice(cleanGuestId, user.id, user.nickname);
+        }
+        if (params.__beforeSaveHook) {
+          await params.__beforeSaveHook();
+        }
+        const linkedDeviceIds = sanitizeStringArray(
+          [...user.linkedDeviceIds, ...(canOverwriteAndLink && cleanGuestId ? [cleanGuestId] : [])],
+          50
+        );
+        const updatedUser: AuthUserDto = {
+          ...user,
+          linkedDeviceIds,
+          updatedAt: new Date().toISOString(),
+        };
+        const saved = await saveMergedUserToDb(
+          updatedUser,
+          canOverwriteAndLink ? cleanGuestId : null,
+          { overwriteGuestProfile: true }
+        );
+        if (mergeKey && canOverwriteAndLink) {
+          guestMerges.set(mergeKey, {
+            mode: 'keep_existing',
+            completedAt: new Date().toISOString(),
+          });
+        }
+        return saved;
+      }
+
+      if (!cleanGuestId || user.linkedDeviceIds.includes(cleanGuestId) || existingProfile?.userId) {
+        return user;
+      }
+
+      const claimed = await claimUnownedGuestDevice(cleanGuestId, user.id, user.nickname);
+      if (!claimed) {
+        return user;
+      }
+
+      if (params.__beforeSaveHook) {
+        await params.__beforeSaveHook();
+      }
+
+      const guestExtra = await fetchGuestDbExtras(cleanGuestId);
+      const merged = mergeUserProgress(
+        user,
+        existingProfile,
+        guestExtra,
+        cleanGuestId,
+        params.localSnapshot,
+        { addUnlinkedDeviceXp: true }
+      );
+      merged.guestMergedAt = new Date().toISOString();
+
+      const saved = await saveMergedUserToDb(merged, cleanGuestId);
+      if (mergeKey) {
+        guestMerges.set(mergeKey, {
+          mode: 'merge',
+          completedAt: new Date().toISOString(),
+        });
+      }
+      return saved;
+    } catch (err) {
+      // Atomic rollback of in-memory state
+      usersById.set(userSnapshot.id, userSnapshot);
+      userIdByEmail.set(userSnapshot.email, userSnapshot.id);
+      if (cleanGuestId) {
+        if (hadProfile && profileSnapshot) {
+          profileMap.set(cleanGuestId, profileSnapshot);
+        } else {
+          profileMap.delete(cleanGuestId);
+        }
+      }
+      if (mergeKey) {
+        guestMerges.delete(mergeKey);
+      }
+      throw err;
+    }
   }
 
-  // Idempotency and single-owner guard: only merge when device is genuinely unowned and atomically claimed now.
-  if (!cleanGuestId || user.linkedDeviceIds.includes(cleanGuestId) || guestProfileRes.profile?.userId) {
-    return user;
+  await ensureSchema();
+  const pool = getPool();
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const userRes = await client.query<DbUserRow>(
+      `SELECT ${USER_SELECT_COLUMNS}
+       FROM users
+       WHERE id = $1
+       FOR UPDATE`,
+      [params.userId]
+    );
+    const userRow = userRes.rows[0];
+    if (!userRow) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    const user = mapDbUserRowToDto(userRow);
+
+    if (cleanGuestId) {
+      const existingMergeRes = await client.query<{ mode: string }>(
+        `SELECT mode
+         FROM guest_merges
+         WHERE user_id = $1 AND guest_device_id = $2
+         LIMIT 1`,
+        [user.id, cleanGuestId]
+      );
+      if ((existingMergeRes.rowCount ?? 0) > 0) {
+        await client.query('COMMIT');
+        return user;
+      }
+    }
+
+    if (boundMismatch) {
+      await client.query('COMMIT');
+      return user;
+    }
+
+    // Lock the guest profile row if it exists so concurrent merge attempts serialize cleanly.
+    let guestProfile: Awaited<ReturnType<typeof getProfileByDeviceId>>['profile'] = null;
+    if (cleanGuestId) {
+      const profRes = await client.query<{
+        device_id: string;
+        user_id: string | null;
+        username: string | null;
+        handle: string | null;
+        xp: number | null;
+        weekly_xp: number | null;
+        daily_best_score: number | null;
+        last_daily_quiz_date: string | null;
+        streak: number | null;
+        last_visit_date: string | null;
+        seen_ids: unknown;
+        favorite_ids: unknown;
+        liked_ids: unknown;
+        vocab_notebook: unknown;
+        category_weights: unknown;
+        category_accuracy: unknown;
+        badges: unknown;
+        updated_at: Date | string | null;
+      }>(
+        `SELECT device_id, user_id, username, handle, xp, weekly_xp, daily_best_score,
+                last_daily_quiz_date, streak, last_visit_date, seen_ids, favorite_ids,
+                liked_ids, vocab_notebook, category_weights, category_accuracy, badges, updated_at
+         FROM profiles
+         WHERE device_id = $1
+         FOR UPDATE`,
+        [cleanGuestId]
+      );
+      const pRow = profRes.rows[0];
+      if (pRow) {
+        guestProfile = {
+          deviceId: pRow.device_id,
+          userId: pRow.user_id || null,
+          username: typeof pRow.username === 'string' ? pRow.username : '',
+          handle: typeof pRow.handle === 'string' ? pRow.handle : '',
+          xp: sanitizeNonNegInt(pRow.xp, 0),
+          weeklyXp: sanitizeNonNegInt(pRow.weekly_xp, 0),
+          dailyBestScore: sanitizeNonNegInt(pRow.daily_best_score, 0),
+          lastDailyQuizDate: sanitizeDateStr(pRow.last_daily_quiz_date),
+          streak: sanitizeNonNegInt(pRow.streak, 0, 36500),
+          lastVisitDate: sanitizeDateStr(pRow.last_visit_date),
+          seenIds: sanitizeStringArray(pRow.seen_ids, 2500),
+          favoriteIds: sanitizeStringArray(pRow.favorite_ids, 500),
+          likedIds: sanitizeStringArray(pRow.liked_ids, 500),
+          vocabNotebook: sanitizeVocabNotebook(pRow.vocab_notebook, 250),
+          categoryWeights: sanitizeCategoryWeights(pRow.category_weights),
+          categoryAccuracy: sanitizeCategoryAccuracy(pRow.category_accuracy),
+          badges: normalizeBadgeList(pRow.badges),
+          updatedAt:
+            pRow.updated_at instanceof Date
+              ? pRow.updated_at.toISOString()
+              : String(pRow.updated_at || new Date().toISOString()),
+        };
+      }
+    }
+
+    const deviceOwnedByOtherUser = Boolean(
+      cleanGuestId &&
+        ((guestProfile?.userId && guestProfile.userId !== user.id) ||
+          (await isDeviceLinkedToAnotherUser(cleanGuestId, user.id, client)))
+    );
+
+    if (deviceOwnedByOtherUser) {
+      await client.query('COMMIT');
+      return user;
+    }
+
+    const canAttachGuest = Boolean(
+      cleanGuestId && (!guestProfile?.userId || guestProfile.userId === user.id)
+    );
+
+    if (mode === 'keep_existing') {
+      let canOverwriteAndLink = canAttachGuest && Boolean(cleanGuestId);
+      if (cleanGuestId && !guestProfile?.userId) {
+        canOverwriteAndLink = await claimUnownedGuestDevice(
+          cleanGuestId,
+          user.id,
+          user.nickname,
+          client
+        );
+      }
+      if (params.__beforeSaveHook) {
+        await params.__beforeSaveHook();
+      }
+      const linkedDeviceIds = sanitizeStringArray(
+        [...user.linkedDeviceIds, ...(canOverwriteAndLink && cleanGuestId ? [cleanGuestId] : [])],
+        50
+      );
+      const updatedUser: AuthUserDto = {
+        ...user,
+        linkedDeviceIds,
+        updatedAt: new Date().toISOString(),
+      };
+      const saved = await saveMergedUserToDb(
+        updatedUser,
+        canOverwriteAndLink ? cleanGuestId : null,
+        { overwriteGuestProfile: true, queryClient: client }
+      );
+      if (canOverwriteAndLink && cleanGuestId) {
+        await client.query(
+          `INSERT INTO guest_merges (user_id, guest_device_id, mode)
+           VALUES ($1, $2, 'keep_existing')
+           ON CONFLICT (user_id, guest_device_id) DO NOTHING`,
+          [user.id, cleanGuestId]
+        );
+      }
+      await client.query('COMMIT');
+      return saved;
+    }
+
+    // Idempotency and single-owner guard: only merge when device is genuinely unowned and atomically claimed now.
+    if (!cleanGuestId || user.linkedDeviceIds.includes(cleanGuestId) || guestProfile?.userId) {
+      await client.query('COMMIT');
+      return user;
+    }
+
+    const claimed = await claimUnownedGuestDevice(cleanGuestId, user.id, user.nickname, client);
+    if (!claimed) {
+      await client.query('COMMIT');
+      return user;
+    }
+
+    if (params.__beforeSaveHook) {
+      await params.__beforeSaveHook();
+    }
+
+    const guestExtra = await fetchGuestDbExtras(cleanGuestId, client);
+    const merged = mergeUserProgress(
+      user,
+      guestProfile,
+      guestExtra,
+      cleanGuestId,
+      params.localSnapshot,
+      { addUnlinkedDeviceXp: true }
+    );
+    merged.guestMergedAt = new Date().toISOString();
+
+    const saved = await saveMergedUserToDb(merged, cleanGuestId, { queryClient: client });
+    await client.query(
+      `INSERT INTO guest_merges (user_id, guest_device_id, mode)
+       VALUES ($1, $2, 'merge')
+       ON CONFLICT (user_id, guest_device_id) DO NOTHING`,
+      [user.id, cleanGuestId]
+    );
+    await client.query('COMMIT');
+    return saved;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
   }
-
-  const claimed = await claimUnownedGuestDevice(cleanGuestId, user.id, user.nickname);
-  if (!claimed) {
-    return user;
-  }
-
-  const guestExtra = await fetchGuestDbExtras(cleanGuestId);
-  const merged = mergeUserProgress(
-    user,
-    guestProfileRes.profile,
-    guestExtra,
-    cleanGuestId,
-    params.localSnapshot,
-    { addUnlinkedDeviceXp: true }
-  );
-  merged.guestMergedAt = new Date().toISOString();
-
-  return saveMergedUserToDb(merged, cleanGuestId);
 }
 
 export async function getSessionUserFromToken(
@@ -1989,6 +2398,7 @@ export async function getSessionUserFromToken(
       sessions.delete(tokenHash);
       return null;
     }
+    if (session.pendingMergeGuestId) return null;
     if (!timingSafeHexMatch(session.tokenHash, tokenHash)) return null;
     session.lastSeenAtMs = nowMs;
     return getMemoryUsersById().get(session.userId) ?? null;
@@ -2002,6 +2412,7 @@ export async function getSessionUserFromToken(
      INNER JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1
        AND s.expires_at > NOW()
+       AND s.pending_merge_guest_id IS NULL
      LIMIT 1`,
     [tokenHash]
   );
@@ -2021,19 +2432,200 @@ export async function getSessionUserFromRequest(request: Request): Promise<AuthU
   return getSessionUserFromToken(token);
 }
 
-export async function revokeSessionFromRequest(request: Request): Promise<void> {
-  const token = readSessionCookieFromRequest(request);
-  if (!token || token.trim().length < 16) return;
-  const tokenHash = hashSessionToken(token.trim());
+export interface PendingMergeSession {
+  sessionId: string;
+  user: AuthUserDto;
+  guestId: string;
+  existingAccountSummary: AccountProgressSummary;
+  guestSummary: AccountProgressSummary;
+}
+
+function parsePendingMergeMeta(raw: unknown): PendingMergeMeta | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Partial<PendingMergeMeta>;
+  const existing = obj.existingAccountSummary;
+  const guest = obj.guestSummary;
+  if (!existing || !guest || typeof existing !== 'object' || typeof guest !== 'object') {
+    return null;
+  }
+  return {
+    existingAccountSummary: {
+      nickname: typeof existing.nickname === 'string' ? existing.nickname : 'Curiosity Explorer',
+      xp: sanitizeNonNegInt(existing.xp, 0),
+      streak: sanitizeNonNegInt(existing.streak, 0, 36500),
+      savedCount: sanitizeNonNegInt(existing.savedCount, 0),
+    },
+    guestSummary: {
+      nickname: typeof guest.nickname === 'string' ? guest.nickname : 'Guest Explorer',
+      xp: sanitizeNonNegInt(guest.xp, 0),
+      streak: sanitizeNonNegInt(guest.streak, 0, 36500),
+      savedCount: sanitizeNonNegInt(guest.savedCount, 0),
+    },
+  };
+}
+
+export async function getPendingMergeSessionFromToken(
+  rawToken: string | null | undefined
+): Promise<PendingMergeSession | null> {
+  if (!rawToken || rawToken.trim().length < 16) return null;
+  const tokenHash = hashSessionToken(rawToken.trim());
+  const nowMs = Date.now();
 
   if (!hasDatabaseUrl()) {
-    getMemorySessionsByHash().delete(tokenHash);
+    const sessions = getMemorySessionsByHash();
+    const session = sessions.get(tokenHash);
+    if (!session) return null;
+    if (session.expiresAtMs <= nowMs) {
+      sessions.delete(tokenHash);
+      return null;
+    }
+    if (!session.pendingMergeGuestId || !session.pendingMergeMeta) return null;
+    if (!timingSafeHexMatch(session.tokenHash, tokenHash)) return null;
+    const user = getMemoryUsersById().get(session.userId);
+    if (!user) return null;
+    session.lastSeenAtMs = nowMs;
+    const existingSavedSet = new Set<string>([...user.favoriteIds, ...user.likedIds]);
+    return {
+      sessionId: session.id,
+      user,
+      guestId: session.pendingMergeGuestId,
+      existingAccountSummary: {
+        nickname: user.nickname || session.pendingMergeMeta.existingAccountSummary.nickname,
+        xp: user.xp,
+        streak: user.streak,
+        savedCount: existingSavedSet.size + user.vocabNotebook.length,
+      },
+      guestSummary: session.pendingMergeMeta.guestSummary,
+    };
+  }
+
+  await ensureSchema();
+  const pool = getPool();
+  const res = await pool.query<
+    DbUserRow & {
+      session_id: string;
+      token_hash: string;
+      pending_merge_guest_id: string | null;
+      pending_merge_meta: unknown;
+      expires_at: Date | string;
+    }
+  >(
+    `SELECT ${USER_SELECT_COLUMNS_U},
+            s.id AS session_id,
+            s.token_hash,
+            s.pending_merge_guest_id,
+            s.pending_merge_meta,
+            s.expires_at
+     FROM user_sessions s
+     INNER JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = $1
+       AND s.pending_merge_guest_id IS NOT NULL
+     LIMIT 1`,
+    [tokenHash]
+  );
+
+  const row = res.rows[0];
+  if (!row || !timingSafeHexMatch(row.token_hash, tokenHash)) return null;
+
+  const expiresMs = new Date(row.expires_at).getTime();
+  if (expiresMs <= nowMs) {
+    await pool.query(`DELETE FROM user_sessions WHERE id = $1`, [row.session_id]).catch(() => {});
+    return null;
+  }
+
+  const meta = parsePendingMergeMeta(row.pending_merge_meta);
+  if (!row.pending_merge_guest_id || !meta) return null;
+
+  const user = mapDbUserRowToDto(row);
+  const existingSavedSet = new Set<string>([...user.favoriteIds, ...user.likedIds]);
+  return {
+    sessionId: row.session_id,
+    user,
+    guestId: row.pending_merge_guest_id,
+    existingAccountSummary: {
+      nickname: user.nickname || meta.existingAccountSummary.nickname,
+      xp: user.xp,
+      streak: user.streak,
+      savedCount: existingSavedSet.size + user.vocabNotebook.length,
+    },
+    guestSummary: meta.guestSummary,
+  };
+}
+
+export async function getPendingMergeSessionFromRequest(
+  request: Request
+): Promise<PendingMergeSession | null> {
+  const token = readPendingMergeCookieFromRequest(request);
+  return getPendingMergeSessionFromToken(token);
+}
+
+export async function promotePendingMergeSession(
+  rawPendingToken: string,
+  userId: string
+): Promise<string> {
+  const pendingHash = hashSessionToken(rawPendingToken.trim());
+  const sessionToken = randomBytes(32).toString('base64url');
+  const nextTokenHash = hashSessionToken(sessionToken);
+  const nextSessionId = randomUUID();
+  const nowMs = Date.now();
+
+  if (!hasDatabaseUrl()) {
+    const sessions = getMemorySessionsByHash();
+    sessions.delete(pendingHash);
+    sessions.set(nextTokenHash, {
+      id: nextSessionId,
+      userId,
+      tokenHash: nextTokenHash,
+      expiresAtMs: nowMs + SESSION_MAX_AGE_SECONDS * 1000,
+      lastSeenAtMs: nowMs,
+      createdAtMs: nowMs,
+      pendingMergeGuestId: null,
+      pendingMergeMeta: null,
+    });
+    return sessionToken;
+  }
+
+  await ensureSchema();
+  const pool = getPool();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`DELETE FROM user_sessions WHERE token_hash = $1`, [pendingHash]);
+    await client.query(
+      `INSERT INTO user_sessions (id, user_id, token_hash, expires_at)
+       VALUES ($1, $2, $3, NOW() + INTERVAL '30 days')`,
+      [nextSessionId, userId, nextTokenHash]
+    );
+    await client.query('COMMIT');
+    return sessionToken;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function revokeSessionFromRequest(request: Request): Promise<void> {
+  const tokens = [
+    readSessionCookieFromRequest(request),
+    readPendingMergeCookieFromRequest(request),
+  ].filter((t): t is string => Boolean(t && t.trim().length >= 16));
+  if (tokens.length === 0) return;
+
+  const hashes = tokens.map((t) => hashSessionToken(t.trim()));
+
+  if (!hasDatabaseUrl()) {
+    const sessions = getMemorySessionsByHash();
+    for (const h of hashes) {
+      sessions.delete(h);
+    }
     return;
   }
 
   await ensureSchema();
   const pool = getPool();
-  await pool.query(`DELETE FROM user_sessions WHERE token_hash = $1`, [tokenHash]);
+  await pool.query(`DELETE FROM user_sessions WHERE token_hash = ANY($1::text[])`, [hashes]);
 }
 
 export async function syncAuthenticatedUserFromProfile(params: {

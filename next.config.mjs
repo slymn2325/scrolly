@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sentryConfig from '@sentry/nextjs/config';
+
+const { withSentryConfig } = sentryConfig;
 
 const duplicateSlugToKeeper = JSON.parse(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'lib/duplicateSlugs.json'), 'utf8')
@@ -134,7 +137,7 @@ const contentSecurityPolicy = [
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV !== 'production' ? " 'unsafe-eval'" : ''} https://static.cloudflareinsights.com https://www.googletagmanager.com https://www.google-analytics.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://fundingchoicesmessages.google.com https://www.clarity.ms https://scripts.clarity.ms`,
   `img-src 'self' data: blob: https://*.pexels.com https://*.pixabay.com https://pixabay.com https://*.giphy.com https://upload.wikimedia.org https://thumb.wikimedia.org https://commons.wikimedia.org https://images.unsplash.com https://apod.nasa.gov https://images-assets.nasa.gov ${googleRegionalOrigins} https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.googlesyndication.com https://*.adtrafficquality.google https://*.clarity.ms https://c.bing.com`,
   "media-src 'self' blob: data: https://*.pexels.com https://*.pixabay.com https://pixabay.com https://*.giphy.com https://upload.wikimedia.org https://commons.wikimedia.org https://images-assets.nasa.gov",
-  `connect-src 'self' https://cloudflareinsights.com https://static.cloudflareinsights.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://*.googletagmanager.com ${googleRegionalOrigins} https://*.g.doubleclick.net https://*.googlesyndication.com https://*.adtrafficquality.google https://fundingchoicesmessages.google.com https://*.clarity.ms https://c.bing.com`,
+  `connect-src 'self' https://cloudflareinsights.com https://static.cloudflareinsights.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://*.googletagmanager.com ${googleRegionalOrigins} https://*.g.doubleclick.net https://*.googlesyndication.com https://*.adtrafficquality.google https://fundingchoicesmessages.google.com https://*.clarity.ms https://c.bing.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io`,
   "frame-src 'self' https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://ep2.adtrafficquality.google https://fundingchoicesmessages.google.com",
   ...(process.env.NODE_ENV === 'production' ? ['upgrade-insecure-requests'] : []),
 ].join('; ');
@@ -373,4 +376,28 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+const hasSentryUploadConfig = Boolean(
+  process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT
+);
+
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+  sourcemaps: {
+    disable: !hasSentryUploadConfig,
+    delete: hasSentryUploadConfig,
+  },
+  release: {
+    name: process.env.SENTRY_RELEASE || process.env.HEROKU_SLUG_COMMIT || undefined,
+    create: hasSentryUploadConfig,
+    finalize: hasSentryUploadConfig,
+  },
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
+    excludeReplayIframe: true,
+    excludeReplayShadowDOM: true,
+  },
+});

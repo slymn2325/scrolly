@@ -12,6 +12,7 @@ import {
   readSignedDeviceIdFromRequest,
   setSignedDeviceCookie,
 } from '@/lib/requestSecurity';
+import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 import {
   computeSm2NextState,
   gradeToQuality,
@@ -115,11 +116,12 @@ export async function GET(request: Request) {
       { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.warn('[GET /api/srs] Degraded cleanly:', err);
-    return NextResponse.json(
-      { ok: true, source: 'memory', items: [] },
-      { status: 200, headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/srs',
+      method: 'GET',
+      errorCode: 'srs_unavailable',
+      error: err,
+    });
   }
 }
 
@@ -224,10 +226,11 @@ export async function POST(request: Request) {
     }
     return response;
   } catch (err) {
-    console.error('[POST /api/srs] Failed to persist SRS review:', err);
-    return NextResponse.json(
-      { ok: false, error: 'Database SRS write failed.' },
-      { status: 500, headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/srs',
+      method: 'POST',
+      errorCode: 'srs_save_failed',
+      error: err,
+    });
   }
 }

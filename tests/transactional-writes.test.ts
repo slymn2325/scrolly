@@ -1207,7 +1207,7 @@ test('concurrent SRS reviews serialize on FOR UPDATE, follow 1->3->7->21 SM-2 la
     assert.ok(dbRow);
     assert.equal(dbRow.next_review_at.toISOString(), body4.item.nextReviewAt);
 
-    // Forced DB failure must propagate (500 from POST /api/srs, rejection from upsertSrsReviewServer)
+    // Forced DB failure must propagate (503 from POST /api/srs, rejection from upsertSrsReviewServer)
     pool.failOnQuery = (sql) =>
       sql.startsWith('UPDATE user_srs_queue') ? new Error('forced_srs_db_error') : null;
 
@@ -1216,7 +1216,7 @@ test('concurrent SRS reviews serialize on FOR UPDATE, follow 1->3->7->21 SM-2 la
       /forced_srs_db_error/
     );
     const errResp = await postSrs(makeSrsReq());
-    assert.equal(errResp.status, 500);
+    assert.equal(errResp.status, 503);
     const errBody = (await errResp.json()) as { ok: boolean };
     assert.equal(errBody.ok, false);
     assert.equal(pool.activeClients, 0);

@@ -420,9 +420,22 @@ export function loadSeedFactsFromDisk(): FactCard[] {
   return merged;
 }
 
-async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
+export async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
   const initialFacts = loadSeedFactsFromDisk();
   const initialSlugs = initialFacts.map((fact) => getFactPrimarySlug(fact));
+  const mythSlugs = initialFacts
+    .filter((fact) => fact.cardType === 'myth_fact' || fact.cardType === 'myth_buster' || Boolean(fact.mythFact))
+    .map((fact) => getFactPrimarySlug(fact));
+  const timelineSlugs = initialFacts
+    .filter((fact) => fact.cardType === 'timeline' || (Array.isArray(fact.timelineEvents) && fact.timelineEvents.length >= 3))
+    .map((fact) => getFactPrimarySlug(fact));
+  const seriesSlugs = initialFacts
+    .filter((fact) => typeof fact.seriesSlug === 'string' && fact.seriesSlug.trim().length > 0)
+    .map((fact) => getFactPrimarySlug(fact));
+  const relatedLinkSlugs = initialFacts
+    .filter((fact) => Array.isArray(fact.relatedSlugs) && fact.relatedSlugs.length > 0)
+    .map((fact) => getFactPrimarySlug(fact));
+
   const checkRes = await pool.query<{
     total: number;
     stats_count: number;
@@ -435,10 +448,18 @@ async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
        COUNT(*) FILTER (WHERE slug = ANY($1::text[]))::INT AS seeded_static_count,
        COUNT(*) FILTER (
          WHERE slug = ANY($1::text[])
-           AND (visual_query IS NULL OR quiz_tr IS NULL OR quiz_en IS NULL)
+           AND (
+             visual_query IS NULL
+             OR quiz_tr IS NULL
+             OR quiz_en IS NULL
+             OR (slug = ANY($2::text[]) AND (myth_fact_payload IS NULL OR card_type IS DISTINCT FROM 'myth_fact'))
+             OR (slug = ANY($3::text[]) AND (timeline_payload IS NULL OR card_type IS DISTINCT FROM 'timeline'))
+             OR (slug = ANY($4::text[]) AND (series_slug IS NULL OR TRIM(series_slug) = ''))
+             OR (slug = ANY($5::text[]) AND (related_slugs IS NULL OR COALESCE(array_length(related_slugs, 1), 0) = 0))
+           )
        )::INT AS missing_static_fields
      FROM facts`,
-    [initialSlugs]
+    [initialSlugs, mythSlugs, timelineSlugs, seriesSlugs, relatedLinkSlugs]
   );
   const {
     total = 0,
@@ -499,8 +520,20 @@ async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
         quiz_tr = COALESCE(EXCLUDED.quiz_tr, facts.quiz_tr),
         quiz_en = COALESCE(EXCLUDED.quiz_en, facts.quiz_en),
         translations = COALESCE(NULLIF(facts.translations, '{}'::jsonb), EXCLUDED.translations),
-        card_type = COALESCE(NULLIF(TRIM(facts.card_type), ''), EXCLUDED.card_type),
-        verification_status = COALESCE(NULLIF(TRIM(facts.verification_status), ''), EXCLUDED.verification_status)`,
+        card_type = CASE
+          WHEN EXCLUDED.card_type IS NOT NULL AND TRIM(EXCLUDED.card_type) <> '' AND EXCLUDED.card_type <> 'fact'
+            THEN EXCLUDED.card_type
+          ELSE COALESCE(NULLIF(TRIM(facts.card_type), ''), EXCLUDED.card_type)
+        END,
+        verification_status = COALESCE(NULLIF(TRIM(facts.verification_status), ''), EXCLUDED.verification_status),
+        related_slugs = CASE
+          WHEN facts.related_slugs IS NULL OR COALESCE(array_length(facts.related_slugs, 1), 0) = 0
+            THEN EXCLUDED.related_slugs
+          ELSE facts.related_slugs
+        END,
+        series_slug = COALESCE(NULLIF(TRIM(facts.series_slug), ''), EXCLUDED.series_slug),
+        myth_fact_payload = COALESCE(facts.myth_fact_payload, EXCLUDED.myth_fact_payload),
+        timeline_payload = COALESCE(facts.timeline_payload, EXCLUDED.timeline_payload)`,
       [
         slug,
         fact.category,
@@ -663,6 +696,7 @@ export async function ensureSchema(): Promise<void> {
         CREATE TABLE IF NOT EXISTS users (
           id TEXT PRIMARY KEY,
           email TEXT UNIQUE NOT NULL,
+          plan TEXT NOT NULL DEFAULT 'starter',
           nickname TEXT DEFAULT '',
           xp INT DEFAULT 0,
           weekly_xp INT DEFAULT 0,
@@ -684,6 +718,7 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'starter';`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname TEXT DEFAULT '';`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS xp INT DEFAULT 0;`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS weekly_xp INT DEFAULT 0;`);
@@ -722,9 +757,14 @@ export async function ensureSchema(): Promise<void> {
           token_hash TEXT UNIQUE NOT NULL,
           expires_at TIMESTAMPTZ NOT NULL,
           last_seen_at TIMESTAMPTZ DEFAULT NOW(),
-          created_at TIMESTAMPTZ DEFAULT NOW()
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          pending_merge_guest_id TEXT,
+          pending_merge_meta JSONB
         );
       `);
+
+      await pool.query(`ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS pending_merge_guest_id TEXT;`);
+      await pool.query(`ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS pending_merge_meta JSONB;`);
 
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_user_sessions_token_hash
@@ -734,6 +774,16 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id
           ON user_sessions (user_id);
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS guest_merges (
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          guest_device_id TEXT NOT NULL,
+          mode TEXT NOT NULL,
+          completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (user_id, guest_device_id)
+        );
       `);
 
       await pool.query(`
@@ -1261,6 +1311,29 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_story_events_story_created
           ON story_events (story_id, created_at DESC);
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS studio_pro_waitlist (
+          id BIGSERIAL PRIMARY KEY,
+          user_id TEXT,
+          email TEXT NOT NULL,
+          canonical_email TEXT NOT NULL,
+          name TEXT DEFAULT '',
+          trigger_source TEXT NOT NULL DEFAULT 'unknown',
+          currency TEXT NOT NULL DEFAULT 'USD',
+          country_code TEXT NOT NULL DEFAULT 'US',
+          language TEXT NOT NULL DEFAULT 'tr',
+          organization TEXT DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_studio_pro_waitlist_canonical_email
+          ON studio_pro_waitlist (canonical_email, created_at DESC);
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_studio_pro_waitlist_created_at
+          ON studio_pro_waitlist (created_at DESC);
       `);
 
       // Auto-recover crashed dyno locks left behind after unexpected restarts
@@ -3091,8 +3164,8 @@ export async function getDueSrsItemsServer(
     );
     return res.rows.map(mapDbSrsRow);
   } catch (err) {
-    console.warn('[lib/db] getDueSrsItemsServer failed:', err);
-    return [];
+    console.error('[lib/db] getDueSrsItemsServer failed:', err);
+    throw err;
   }
 }
 
@@ -3105,63 +3178,68 @@ export async function upsertSrsReviewServer(
   if (!deviceId || !itemId || !hasDatabaseUrl()) return null;
 
   const q = Math.max(0, Math.min(5, Math.round(input.quality)));
-  return withTransaction(async (client) => {
-    await client.query(
-      `INSERT INTO user_srs_queue (device_id, item_type, item_id)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (device_id, item_type, item_id) DO NOTHING`,
-      [deviceId, itemType, itemId]
-    );
+  try {
+    return await withTransaction(async (client) => {
+      await client.query(
+        `INSERT INTO user_srs_queue (device_id, item_type, item_id)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (device_id, item_type, item_id) DO NOTHING`,
+        [deviceId, itemType, itemId]
+      );
 
-    const existingRes = await client.query<DbSrsRow>(
-      `SELECT * FROM user_srs_queue
-       WHERE device_id = $1 AND item_type = $2 AND item_id = $3
-       FOR UPDATE`,
-      [deviceId, itemType, itemId]
-    );
-    const existing = existingRes.rows[0];
-    const prevState = existing
-      ? {
-          itemType: normalizeSrsItemType(existing.item_type),
-          itemId: existing.item_id,
-          easeFactor: Number(existing.ease_factor ?? 2.5),
-          intervalDays: Number(existing.interval_days ?? 1),
-          repetitions: Number(existing.repetitions ?? 0),
-          nextReviewAt: parseTimestamp(existing.next_review_at).toISOString(),
-          lastReviewedAt: existing.last_reviewed_at
-            ? parseTimestamp(existing.last_reviewed_at).toISOString()
-            : null,
-          createdAt: parseTimestamp(existing.created_at).toISOString(),
-        }
-      : {
-          itemType: normalizeSrsItemType(itemType),
+      const existingRes = await client.query<DbSrsRow>(
+        `SELECT * FROM user_srs_queue
+         WHERE device_id = $1 AND item_type = $2 AND item_id = $3
+         FOR UPDATE`,
+        [deviceId, itemType, itemId]
+      );
+      const existing = existingRes.rows[0];
+      const prevState = existing
+        ? {
+            itemType: normalizeSrsItemType(existing.item_type),
+            itemId: existing.item_id,
+            easeFactor: Number(existing.ease_factor ?? 2.5),
+            intervalDays: Number(existing.interval_days ?? 1),
+            repetitions: Number(existing.repetitions ?? 0),
+            nextReviewAt: parseTimestamp(existing.next_review_at).toISOString(),
+            lastReviewedAt: existing.last_reviewed_at
+              ? parseTimestamp(existing.last_reviewed_at).toISOString()
+              : null,
+            createdAt: parseTimestamp(existing.created_at).toISOString(),
+          }
+        : {
+            itemType: normalizeSrsItemType(itemType),
+            itemId,
+          };
+
+      const nextState = computeSm2NextState(prevState, q);
+
+      const res = await client.query<DbSrsRow>(
+        `UPDATE user_srs_queue
+         SET ease_factor = $4,
+             interval_days = $5,
+             repetitions = $6,
+             next_review_at = $7::timestamptz,
+             last_reviewed_at = $8::timestamptz
+         WHERE device_id = $1 AND item_type = $2 AND item_id = $3
+         RETURNING *`,
+        [
+          deviceId,
+          itemType,
           itemId,
-        };
-
-    const nextState = computeSm2NextState(prevState, q);
-
-    const res = await client.query<DbSrsRow>(
-      `UPDATE user_srs_queue
-       SET ease_factor = $4,
-           interval_days = $5,
-           repetitions = $6,
-           next_review_at = $7::timestamptz,
-           last_reviewed_at = $8::timestamptz
-       WHERE device_id = $1 AND item_type = $2 AND item_id = $3
-       RETURNING *`,
-      [
-        deviceId,
-        itemType,
-        itemId,
-        nextState.easeFactor,
-        nextState.intervalDays,
-        nextState.repetitions,
-        nextState.nextReviewAt,
-        nextState.lastReviewedAt,
-      ]
-    );
-    return res.rows[0] ? mapDbSrsRow(res.rows[0]) : null;
-  });
+          nextState.easeFactor,
+          nextState.intervalDays,
+          nextState.repetitions,
+          nextState.nextReviewAt,
+          nextState.lastReviewedAt,
+        ]
+      );
+      return res.rows[0] ? mapDbSrsRow(res.rows[0]) : null;
+    });
+  } catch (err) {
+    console.error('[lib/db] upsertSrsReviewServer failed:', err);
+    throw err;
+  }
 }
 
 export interface FactGuessBucket {
