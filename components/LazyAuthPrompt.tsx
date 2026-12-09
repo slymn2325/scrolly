@@ -16,7 +16,7 @@ import {
 import type { Language } from '@/i18n/translations';
 import { mergeGuestToUser, requestEmailOtp, verifyEmailOtp } from '@/lib/authClient';
 import type { AccountProgressSummary, AuthUserDto, GuestMergeMode } from '@/types/auth';
-import { useEscapeClose } from '@/utils/useEscapeClose';
+import { useModalSurface } from '@/components/cikartma/useModalSurface';
 
 export const AUTH_NUDGE_DISMISS_KEY = 'scrolly_auth_nudge_dismissed_until';
 export const AUTH_NUDGE_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
@@ -202,7 +202,7 @@ export default function LazyAuthPrompt({
   const [existingSummary, setExistingSummary] = useState<AccountProgressSummary | null>(null);
   const [guestSummary, setGuestSummary] = useState<AccountProgressSummary | null>(null);
 
-  useEscapeClose(open, onCloseModal);
+  const { panelRef, layerRef } = useModalSurface(open && mounted, onCloseModal);
 
   useEffect(() => {
     setMounted(true);
@@ -414,10 +414,8 @@ export default function LazyAuthPrompt({
             <AnimatePresence>
               {open && (
                 <div
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby="lazy-auth-title"
-                  data-testid="lazy-auth-prompt"
+                  ref={layerRef}
+                  role="presentation"
                   data-cik-layer="auth-modal"
                   className="pointer-events-auto fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4"
                 >
@@ -430,12 +428,18 @@ export default function LazyAuthPrompt({
                     }}
                   />
                   <motion.div
+                    ref={panelRef}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="lazy-auth-title"
+                    tabIndex={-1}
+                    data-testid="lazy-auth-prompt"
                     initial={reduced ? { opacity: 0 } : { y: '100%' }}
                     animate={reduced ? { opacity: 1 } : { y: 0 }}
                     exit={reduced ? { opacity: 0 } : { y: '100%' }}
                     transition={reduced ? { duration: 0.15 } : { type: 'spring', stiffness: 380, damping: 38 }}
                     onClick={(e) => e.stopPropagation()}
-                    className={`cik-sheet pointer-events-auto relative z-10 max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 shadow-e3 ${surfaceClass}`}
+                    className={`cik-sheet pointer-events-auto relative z-10 max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 shadow-e3 outline-none ${surfaceClass}`}
                     style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}
                   >
                     <button

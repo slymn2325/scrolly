@@ -17,7 +17,7 @@ import {
   Swords,
 } from 'lucide-react';
 import AdSlot from '@/components/AdSlot';
-import { Button, Toast } from '@/components/cikartma';
+import { Button, ModalDialog, Toast } from '@/components/cikartma';
 import { motionSpring } from '@/lib/motion';
 import type { DuelChallengeConfig } from '@/components/DuelModal';
 import GiphyReactionPicker, {
@@ -56,6 +56,7 @@ interface ShareResultModalProps {
   questionIds?: string[];
   questionSnapshots?: ChallengeQuestionSnapshot[];
   duelConfig?: DuelChallengeConfig | null;
+  presentation?: 'modal' | 'page';
   onButtonPop: () => void;
   onClose: () => void;
 }
@@ -73,6 +74,7 @@ export default function ShareResultModal({
   questionIds = [],
   questionSnapshots = [],
   duelConfig,
+  presentation = 'page',
   onButtonPop,
   onClose,
 }: ShareResultModalProps) {
@@ -131,7 +133,7 @@ export default function ShareResultModal({
     duelConfig?.duelId && isShortRoomCode(duelConfig.duelId) && !duelConfig.isBotPractice
   );
 
-  useEscapeClose(true, onClose);
+  useEscapeClose(presentation === 'page', onClose);
 
   const correctCount = results.filter(Boolean).length;
   const totalCount = results.length;
@@ -527,13 +529,8 @@ export default function ShareResultModal({
           ? t.quizResultWordLab
           : t.quizResultMemory;
 
-  return (
-    <div
-      aria-labelledby="share-modal-title"
-      data-testid="share-result-modal"
-      data-presentation="page"
-      className="relative z-20 mx-auto w-full max-w-3xl px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-24 text-cik-text sm:px-6 lg:px-10 lg:py-8 lg:pb-12"
-    >
+  const content = (
+    <>
       <motion.div
         initial={reduced ? { opacity: 1 } : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -902,6 +899,33 @@ export default function ShareResultModal({
                 : null
         }
       />
+    </>
+  );
+
+  if (presentation === 'modal') {
+    return (
+      <ModalDialog
+        open
+        onClose={onClose}
+        aria-labelledby="share-modal-title"
+        panelTestId="share-result-modal"
+        presentation="modal"
+        panelClassName="relative z-10 max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated p-5 text-cik-text shadow-e3 outline-none sm:p-6"
+      >
+        {content}
+      </ModalDialog>
+    );
+  }
+
+  return (
+    <div
+      role="region"
+      aria-labelledby="share-modal-title"
+      data-testid="share-result-modal"
+      data-presentation="page"
+      className="relative z-20 mx-auto w-full max-w-3xl px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-24 text-cik-text sm:px-6 lg:px-10 lg:py-8 lg:pb-12"
+    >
+      {content}
     </div>
   );
 }

@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BookmarkPlus, Check, Sparkles, Volume2, X } from 'lucide-react';
+import { useModalSurface } from '@/components/cikartma/useModalSurface';
 import {
   getLanguageMeta,
   normalizeEnabledLanguage,
@@ -491,12 +493,19 @@ export function ClilWordDrawer({
   const resolvedUiLang = normalizeEnabledLanguage(uiLang) ?? 'tr';
   const copy = CLIL_COPY[resolvedUiLang] ?? CLIL_COPY.en;
   const isOpen = (open ?? true) && Boolean(card);
+  const [mounted, setMounted] = useState(false);
 
   const [saved, setSaved] = useState(false);
   const [srsAdded, setSrsAdded] = useState(false);
   const [playingRate, setPlayingRate] = useState<'normal' | 'slow' | null>(null);
   const [videoFailed, setVideoFailed] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const { panelRef, layerRef } = useModalSurface(mounted && isOpen, onClose);
 
   useEffect(() => {
     if (!card) return;
@@ -509,18 +518,10 @@ export function ClilWordDrawer({
 
   useEffect(() => {
     if (!isOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
     const onCloseOverlays = () => onClose();
-    window.addEventListener('keydown', onKeyDown);
     window.addEventListener('scrolly-close-card-overlays', onCloseOverlays);
     window.addEventListener('scrolly-collapse-active-drawer', onCloseOverlays);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('scrolly-close-card-overlays', onCloseOverlays);
       window.removeEventListener('scrolly-collapse-active-drawer', onCloseOverlays);
     };
@@ -594,15 +595,16 @@ export function ClilWordDrawer({
     window.dispatchEvent(new CustomEvent('scrolly-toast', { detail: { text: copy.srsToast } }));
   }, [card, copy.srsToast, onAddedToSrs, onSaved]);
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && card ? (
         <div
+          ref={layerRef}
+          role="presentation"
+          data-cik-layer="clil-drawer"
           className="fixed inset-0 z-sheet flex items-end justify-center"
-          role="dialog"
-          aria-modal="true"
-          aria-label={card.word}
-          data-testid="clil-word-drawer"
           onClick={(event) => {
             event.stopPropagation();
             onClose();
@@ -618,13 +620,19 @@ export function ClilWordDrawer({
           />
 
           <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={card.word}
+            tabIndex={-1}
+            data-testid="clil-word-drawer"
             initial={reduced ? { opacity: 0 } : { y: '100%' }}
             animate={reduced ? { opacity: 1 } : { y: 0 }}
             exit={reduced ? { opacity: 0 } : { y: '100%' }}
             transition={reduced ? motionTiming.reducedFade : { type: 'spring', damping: 28, stiffness: 320 }}
             data-scroll-contain="true"
             onClick={(event) => event.stopPropagation()}
-            className="relative z-10 max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-sheet border-t border-cik-line bg-cik-bg-elevated p-4 pb-[calc(env(safe-area-inset-bottom)+20px)] text-cik-text shadow-e3"
+            className="relative z-10 max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-sheet border-t border-cik-line bg-cik-bg-elevated p-4 pb-[calc(env(safe-area-inset-bottom)+20px)] text-cik-text shadow-e3 outline-none"
           >
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-pill bg-cik-line" aria-hidden="true" />
 
@@ -799,7 +807,8 @@ export function ClilWordDrawer({
           </motion.div>
         </div>
       ) : null}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 

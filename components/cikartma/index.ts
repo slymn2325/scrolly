@@ -2,6 +2,8 @@ export { default as Sticker } from './Sticker';
 export { default as Chip } from './Chip';
 export { default as Button } from './Button';
 export { default as Sheet } from './Sheet';
+export { default as ModalDialog } from './ModalDialog';
+export { useModalSurface } from './useModalSurface';
 export { default as Card } from './Card';
 export { default as Skeleton } from './Skeleton';
 export { default as Icon } from './Icon';

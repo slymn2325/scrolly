@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useId, useState } from 'react';
 import { Check, Globe, X } from 'lucide-react';
+import ModalDialog from '@/components/cikartma/ModalDialog';
 import {
   writeStoredLanguagePreferences,
   type CefrLevelFilter,
@@ -46,41 +46,14 @@ export default function LanguagePickerModal({
   onChangeUiLang,
   onChangeLanguagePair,
 }: LanguagePickerModalProps) {
-  const [mounted, setMounted] = useState(false);
+  const titleId = useId();
   const [activeTab, setActiveTab] = useState<'site' | 'learning'>('site');
-  const dialogRef = useRef<HTMLDivElement>(null);
 
   const activeUiLang = normalizeEnabledLanguage(uiLang) ?? lang;
   const effectiveTarget =
     targetLang === activeUiLang ? getDefaultTargetLang(activeUiLang) : targetLang;
   const chrome = getUiChromeCopy(activeUiLang);
   const uiDir = getLanguageMeta(activeUiLang)?.dir ?? 'ltr';
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!open || !mounted) return;
-    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialogRef.current?.focus();
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-      }
-    };
-
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true);
-      prevFocus?.focus();
-    };
-  }, [open, mounted, onClose]);
-
-  if (!open || !mounted) return null;
 
   const commitSiteLang = (code: EnabledLanguageCode) => {
     const nextTarget =
@@ -120,35 +93,30 @@ export default function LanguagePickerModal({
     onChangeLanguagePair(nextPair);
   };
 
-  return createPortal(
-    <div
-      data-testid="language-modal-backdrop"
-      className="overscroll-contain fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-4"
-      onClick={onClose}
-      onWheel={(e) => e.stopPropagation()}
-      onTouchMove={(e) => e.stopPropagation()}
+  return (
+    <ModalDialog
+      open={open}
+      onClose={onClose}
+      aria-labelledby={titleId}
+      dir={uiDir}
+      backdropTestId="language-modal-backdrop"
+      panelTestId="lang-menu"
+      scrollContain
+      onBackdropWheel={(e) => e.stopPropagation()}
+      onBackdropTouchMove={(e) => e.stopPropagation()}
+      onPanelWheel={(e) => e.stopPropagation()}
+      onPanelTouchMove={(e) => e.stopPropagation()}
+      layerClassName="overscroll-contain fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4"
+      scrimClassName="absolute inset-0 bg-black/55 backdrop-blur-sm"
+      panelClassName="overscroll-contain relative z-10 max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-4 text-cik-text shadow-2xl outline-none sm:p-6"
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={chrome.langSettingsTitle}
-        tabIndex={-1}
-        dir={uiDir}
-        data-testid="lang-menu"
-        data-scroll-contain="true"
-        onClick={(event) => event.stopPropagation()}
-        onWheel={(event) => event.stopPropagation()}
-        onTouchMove={(event) => event.stopPropagation()}
-        className="overscroll-contain relative max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-4 text-cik-text shadow-2xl outline-none sm:p-6"
-      >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cik-cta/10 text-cik-cta">
               <Globe className="h-4 w-4" aria-hidden="true" />
             </span>
-            <h2 className="font-display truncate text-base font-extrabold text-cik-text sm:text-lg">
+            <h2 id={titleId} className="font-display truncate text-base font-extrabold text-cik-text sm:text-lg">
               {chrome.langSettingsTitle}
             </h2>
           </div>
@@ -380,8 +348,6 @@ export default function LanguagePickerModal({
             {chrome.applyBtn}
           </button>
         </div>
-      </div>
-    </div>,
-    document.body
+    </ModalDialog>
   );
 }

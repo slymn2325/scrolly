@@ -7,6 +7,7 @@ import { Check, Copy, Download, Film, Loader2, MessageCircle, Share2, X } from '
 import BrandLogo from '@/components/BrandLogo';
 import IconButton from '@/components/cikartma/IconButton';
 import Skeleton from '@/components/cikartma/Skeleton';
+import { useModalSurface } from '@/components/cikartma/useModalSurface';
 import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import { type Language } from '@/i18n/translations';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
@@ -25,10 +26,6 @@ import {
   shareOrDownloadOgStoryImage,
 } from '@/utils/viralShare';
 import type { GeneratedCanvasAsset } from '@/utils/storyCanvasGenerator';
-import { useEscapeClose } from '@/utils/useEscapeClose';
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** The still the open card is already showing, so the share frame matches it. */
 function visibleCardStill(): string | null {
@@ -124,11 +121,10 @@ export default function StoryShareModal({
   onButtonPop,
 }: StoryShareModalProps) {
   const titleId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
-  const layerRef = useRef<HTMLDivElement>(null);
   const dragControls = useDragControls();
   const reduced = useReducedMotion() === true;
   const [mounted, setMounted] = useState(false);
+  const { panelRef, layerRef } = useModalSurface(mounted && open && Boolean(fact), onClose);
   const [previewHasImage, setPreviewHasImage] = useState(false);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
   const apiTriedRef = useRef(false);
@@ -158,8 +154,6 @@ export default function StoryShareModal({
       [baseLang]: localized,
     };
   }, [fact, localized, baseLang]);
-
-  useEscapeClose(open, onClose);
 
   useEffect(() => {
     setMounted(true);
@@ -210,56 +204,6 @@ export default function StoryShareModal({
       window.dispatchEvent(new CustomEvent('scrolly-chrome-block', { detail: { open: false } }));
     };
   }, [open]);
-
-  useEffect(() => {
-    if (!open || !mounted) return;
-    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    panelRef.current?.focus();
-
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab' || !panelRef.current) return;
-      const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
-      if (focusable.length === 0) {
-        event.preventDefault();
-        panelRef.current.focus();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (event.shiftKey && (active === first || active === panelRef.current)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      previouslyFocused?.focus();
-    };
-  }, [open, mounted]);
-
-  useEffect(() => {
-    if (!open || !mounted) return;
-    const layer = layerRef.current;
-    if (!layer) return;
-    const changed: HTMLElement[] = [];
-    Array.from(document.body.children).forEach((node) => {
-      if (!(node instanceof HTMLElement)) return;
-      if (node === layer || node.contains(layer)) return;
-      if (node.dataset.cikLayer === 'auth-modal') return;
-      if (node.hasAttribute('inert')) return;
-      node.setAttribute('inert', '');
-      changed.push(node);
-    });
-    return () => {
-      changed.forEach((node) => node.removeAttribute('inert'));
-    };
-  }, [open, mounted]);
 
   useEffect(() => {
     if (!open || !localizedFact) {

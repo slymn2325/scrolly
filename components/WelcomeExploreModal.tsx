@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Dices, UserCheck, X } from 'lucide-react';
 import { type Language } from '@/i18n/translations';
 import BrandLogo from '@/components/BrandLogo';
 import Button from '@/components/cikartma/Button';
+import { useModalSurface } from '@/components/cikartma/useModalSurface';
 import { motionTiming } from '@/lib/motion';
 import { isGenericDefaultNickname, localizeDisplayNickname } from '@/utils/userMemory';
 
@@ -64,6 +66,8 @@ export default function WelcomeExploreModal({
   initialNickname,
   onStart,
 }: WelcomeExploreModalProps) {
+  const titleId = useId();
+  const [mounted, setMounted] = useState(false);
   const hasCustomInitial =
     Boolean(initialNickname?.trim()) && !isGenericDefaultNickname(initialNickname);
 
@@ -73,6 +77,10 @@ export default function WelcomeExploreModal({
   const [nicknameInput, setNicknameInput] = useState<string>(() =>
     hasCustomInitial ? initialNickname!.trim() : ''
   );
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -108,34 +116,50 @@ export default function WelcomeExploreModal({
     onStart(resolvedNickname.slice(0, 24));
   };
 
-  return (
+  const { panelRef, layerRef } = useModalSurface(mounted && open, () => {
+    onStart(resolvedNickname.slice(0, 24));
+  });
+
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div
-          aria-label={title}
-          data-testid="welcome-explore-modal"
-          data-presentation="page"
+          ref={layerRef}
+          role="presentation"
+          data-cik-layer="welcome-modal"
           className="fixed inset-0 z-[95] flex min-h-full w-full flex-col overflow-y-auto bg-cik-bg text-cik-text"
         >
-          <motion.form
-            onSubmit={handleSubmit}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={motionTiming.reducedFade}
-            className="relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-4 py-8"
+          <div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            tabIndex={-1}
+            data-testid="welcome-explore-modal"
+            data-presentation="page"
+            className="flex min-h-full w-full flex-col outline-none"
           >
-            <div className="mb-4 flex items-center gap-3">
-              <BrandLogo size={40} id="welcome-brand" />
-              <div>
-                <p className="cik-title-2 text-cik-text">Scrolly</p>
-                <p className="cik-caption-2 text-cik-text-2">
-                  {lang === 'tr' ? 'Kaydır · Öğren · Şaşır' : 'Scroll · Learn · Wonder'}
-                </p>
+            <motion.form
+              onSubmit={handleSubmit}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={motionTiming.reducedFade}
+              className="relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-4 py-8"
+            >
+              <div className="mb-4 flex items-center gap-3">
+                <BrandLogo size={40} id="welcome-brand" />
+                <div>
+                  <p className="cik-title-2 text-cik-text">Scrolly</p>
+                  <p className="cik-caption-2 text-cik-text-2">
+                    {lang === 'tr' ? 'Kaydır · Öğren · Şaşır' : 'Scroll · Learn · Wonder'}
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <h2 className="cik-title-3 text-cik-text">{title}</h2>
+              <h2 id={titleId} className="cik-title-3 text-cik-text">{title}</h2>
             <p className="cik-body mt-2 text-cik-text-2">{body}</p>
 
             <div className="mt-4 rounded-cik-lg border border-cik-line bg-cik-surface p-4 shadow-e1">
@@ -184,9 +208,11 @@ export default function WelcomeExploreModal({
               {cta}
             </Button>
           </motion.form>
+          </div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 

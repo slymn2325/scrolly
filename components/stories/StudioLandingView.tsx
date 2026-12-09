@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
+import ModalDialog from '@/components/cikartma/ModalDialog';
 import {
   ArrowLeft,
   ArrowRight,
@@ -45,6 +46,7 @@ export default function StudioLandingView({
   onOpenAuthModal,
 }: StudioLandingViewProps) {
   const isTr = language === 'tr';
+  const waitlistTitleId = useId();
   const [detectedCountry, setDetectedCountry] = useState<string>(
     () => initialCountry || (language === 'tr' ? 'TR' : 'US')
   );
@@ -610,18 +612,13 @@ export default function StudioLandingView({
       </main>
 
       {/* Pro Waitlist Modal */}
-      {waitlistOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={isTr ? 'Pro Bekleme Listesi' : 'Pro Waitlist'}
-          className="cik-scrim pointer-events-auto fixed inset-0 z-[100] flex items-center justify-center p-4"
-          onClick={() => setWaitlistOpen(false)}
-        >
-          <div
-            className="pointer-events-auto relative z-10 w-full max-w-md rounded-3xl border border-cik-line bg-cik-bg-elevated p-6 text-cik-text shadow-e3"
-            onClick={(e) => e.stopPropagation()}
-          >
+      <ModalDialog
+        open={waitlistOpen}
+        onClose={() => setWaitlistOpen(false)}
+        aria-labelledby={waitlistTitleId}
+        layerClassName="pointer-events-auto fixed inset-0 z-[100] flex items-center justify-center p-4"
+        panelClassName="pointer-events-auto relative z-10 w-full max-w-md rounded-3xl border border-cik-line bg-cik-bg-elevated p-6 text-cik-text shadow-e3 outline-none"
+      >
             <button
               type="button"
               aria-label={isTr ? 'Kapat' : 'Close'}
@@ -636,7 +633,7 @@ export default function StudioLandingView({
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
 
-            <h3 className="cik-title-2 pr-10 tabular-nums text-cik-text">
+            <h3 id={waitlistTitleId} className="cik-title-2 pr-10 tabular-nums text-cik-text">
               {isTr
                 ? `Pro Plan (${pricing.proFormatted}/ay) Bekleme Listesi`
                 : `Join the Pro (${pricing.proFormatted}/mo) Waitlist`}
@@ -713,9 +710,7 @@ export default function StudioLandingView({
                 </button>
               </form>
             )}
-          </div>
-        </div>
-      ) : null}
+      </ModalDialog>
     </div>
   );
 }

@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Bell, BellOff, LogOut, Mail, MailCheck } from 'lucide-react';
 import Button from '@/components/cikartma/Button';
+import ModalDialog from '@/components/cikartma/ModalDialog';
 import Sheet from '@/components/cikartma/Sheet';
 import { profileCopy } from '@/components/profile/copy';
 import type { AppearanceMode } from '@/lib/theme';
@@ -130,27 +130,10 @@ export default function SettingsSheet({
   const t = translations[lang];
   const copy = profileCopy(lang);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const privacyHref = lang === 'en' ? '/privacy?lang=en&from=profile' : '/privacy?from=profile';
   const contactHref = lang === 'en' ? '/contact?lang=en&from=profile' : '/contact?from=profile';
   const aboutHref = lang === 'en' ? '/about?lang=en&from=profile' : '/about?from=profile';
   const termsHref = lang === 'en' ? '/terms?lang=en&from=profile' : '/terms?from=profile';
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!open || !confirmReset) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setConfirmReset(false);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, confirmReset]);
 
   const closeAll = () => {
     setConfirmReset(false);
@@ -159,7 +142,7 @@ export default function SettingsSheet({
 
   return (
     <>
-    <Sheet open={open && !confirmReset} title={t.profileSettings} onClose={closeAll}>
+    <Sheet open={open} title={t.profileSettings} onClose={closeAll}>
         <div className="flex flex-col gap-4 pb-4">
           {justReset ? (
             <p
@@ -342,56 +325,46 @@ export default function SettingsSheet({
           </section>
         </div>
     </Sheet>
-    {mounted && open && confirmReset
-      ? createPortal(
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="reset-memory-modal-title"
-            data-testid="reset-memory-confirm-modal"
-            onClick={() => setConfirmReset(false)}
-            className="cik-scrim fixed inset-0 z-modal flex items-center justify-center p-4"
-          >
-            <div
-              onClick={(event) => event.stopPropagation()}
-              className="w-full max-w-sm rounded-sticker border border-cik-line bg-cik-bg-elevated p-5 text-cik-text shadow-e3"
-            >
-              <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-cik-rose text-cik-rose-text">
-                  <AlertTriangle size={20} strokeWidth={2} aria-hidden="true" />
-                </span>
-                <h2 id="reset-memory-modal-title" className="cik-title-3 text-cik-text">
-                  {copy.resetTitle}
-                </h2>
-              </div>
-              <p className="cik-body mt-3 text-cik-text-2">{copy.resetBody}</p>
-              <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
-                <button
-                  type="button"
-                  data-testid="diploma-reset-btn"
-                  onClick={() => {
-                    onReset();
-                    setConfirmReset(false);
-                  }}
-                  className="cik-headline inline-flex min-h-11 flex-1 items-center justify-center rounded-pill bg-cik-rose px-4 text-cik-rose-text"
-                >
-                  {copy.resetConfirm}
-                </button>
-                <Button
-                  type="button"
-                  tone="ghost"
-                  data-testid="diploma-reset-cancel-btn"
-                  onClick={() => setConfirmReset(false)}
-                  className="min-h-11 flex-1 border border-cik-line"
-                >
-                  {copy.cancel}
-                </Button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )
-      : null}
+    <ModalDialog
+      open={open && confirmReset}
+      onClose={() => setConfirmReset(false)}
+      role="alertdialog"
+      aria-labelledby="reset-memory-modal-title"
+      panelTestId="reset-memory-confirm-modal"
+      panelClassName="relative z-10 w-full max-w-sm rounded-sticker border border-cik-line bg-cik-bg-elevated p-5 text-cik-text shadow-e3 outline-none"
+    >
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-cik-rose text-cik-rose-text">
+          <AlertTriangle size={20} strokeWidth={2} aria-hidden="true" />
+        </span>
+        <h2 id="reset-memory-modal-title" className="cik-title-3 text-cik-text">
+          {copy.resetTitle}
+        </h2>
+      </div>
+      <p className="cik-body mt-3 text-cik-text-2">{copy.resetBody}</p>
+      <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
+        <button
+          type="button"
+          data-testid="diploma-reset-btn"
+          onClick={() => {
+            onReset();
+            setConfirmReset(false);
+          }}
+          className="cik-headline inline-flex min-h-11 flex-1 items-center justify-center rounded-pill bg-cik-rose px-4 text-cik-rose-text"
+        >
+          {copy.resetConfirm}
+        </button>
+        <Button
+          type="button"
+          tone="ghost"
+          data-testid="diploma-reset-cancel-btn"
+          onClick={() => setConfirmReset(false)}
+          className="min-h-11 flex-1 border border-cik-line"
+        >
+          {copy.cancel}
+        </Button>
+      </div>
+    </ModalDialog>
     </>
   );
 }

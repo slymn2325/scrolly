@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import CategoryIcon from '@/components/CategoryIcon';
 import DailyTripleGame from '@/components/DailyTripleGame';
-import { IconButton } from '@/components/cikartma';
+import { IconButton, ModalDialog } from '@/components/cikartma';
 import { getSyncUiStrings } from '@/i18n/lazyLoader';
 import {
   CATEGORIES,
@@ -32,7 +32,6 @@ import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/langua
 import type { LocalizedContent } from '@/types/fact';
 import { sheetTransition } from '@/lib/motion';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
-import { useEscapeClose } from '@/utils/useEscapeClose';
 import { normalizeCategoryAccuracy, type UserMemoryState } from '@/utils/userMemory';
 
 export type QuizModeChoice = 'daily' | 'weekly' | 'memory' | 'vocabulary';
@@ -95,8 +94,6 @@ export default function QuizHubModal({
   const reduced = useReducedMotion() === true;
   const clampedRecent = Math.min(5, Math.max(0, recentCount));
   const sprintSlotsFilled = dailyCompleted ? 5 : 0;
-
-  useEscapeClose(open && !isPage, onClose);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -448,31 +445,39 @@ export default function QuizHubModal({
     </div>
   );
 
-  return (
-    <div
-      role={isPage ? 'region' : 'dialog'}
-      aria-modal={isPage ? undefined : true}
-      aria-label={t.quizHubTitle}
-      data-testid="quiz-hub-modal"
-      data-presentation={presentation}
-      className={
-        isPage
-          ? 'relative z-20 w-full flex-1 bg-cik-bg text-cik-text'
-          : 'fixed inset-0 z-modal flex h-full w-full items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm'
-      }
-    >
-      <motion.div
-        initial={reduced || isPage ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={sheetTransition(reduced, 'open')}
-        className={
-          isPage
-            ? `relative outline-none ring-0 focus:outline-none focus:ring-0 ${pageContainer}`
-            : 'relative max-h-[86dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated p-6 pb-8 text-cik-text shadow-2xl outline-none ring-0 focus:outline-none focus:ring-0'
-        }
+  if (isPage) {
+    return (
+      <div
+        role="region"
+        aria-label={t.quizHubTitle}
+        data-testid="quiz-hub-modal"
+        data-presentation={presentation}
+        className="relative z-20 w-full flex-1 bg-cik-bg text-cik-text"
       >
-        {body}
-      </motion.div>
-    </div>
+        <motion.div
+          initial={{ opacity: 1, y: 0 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={sheetTransition(reduced, 'open')}
+          className={`relative outline-none ring-0 focus:outline-none focus:ring-0 ${pageContainer}`}
+        >
+          {body}
+        </motion.div>
+      </div>
+    );
+  }
+
+  return (
+    <ModalDialog
+      open={open}
+      onClose={onClose}
+      aria-label={t.quizHubTitle}
+      panelTestId="quiz-hub-modal"
+      presentation={presentation}
+      layerClassName="fixed inset-0 z-modal flex h-full w-full items-center justify-center p-4"
+      scrimClassName="absolute inset-0 bg-slate-950/50 backdrop-blur-sm"
+      panelClassName="relative z-10 max-h-[86dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated p-6 pb-8 text-cik-text shadow-2xl outline-none ring-0 focus:outline-none focus:ring-0"
+    >
+      {body}
+    </ModalDialog>
   );
 }

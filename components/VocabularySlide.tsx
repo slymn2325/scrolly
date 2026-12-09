@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Bookmark,
@@ -27,6 +28,7 @@ import LanguagePickerBar, {
   type LanguagePairSelection,
 } from '@/components/LanguagePickerBar';
 import IconButton from '@/components/cikartma/IconButton';
+import { useModalSurface } from '@/components/cikartma/useModalSurface';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import {
   FEED_EXPERIENCE_COPY,
@@ -536,6 +538,9 @@ export default function VocabularySlide({
     [cardTargetLang]
   );
 
+  const quizTitleId = useId();
+  const pairTitleId = useId();
+  const [mounted, setMounted] = useState(false);
   const [saved, setSaved] = useState(false);
   const [liked, setLiked] = useState(false);
   const [mastered, setMastered] = useState(false);
@@ -543,6 +548,13 @@ export default function VocabularySlide({
   const [showTranslation, setShowTranslation] = useState(false);
   const [isQuizOpen, setIsQuizOpen] = useState(false);
   const [isPairSwitcherOpen, setIsPairSwitcherOpen] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const quizSurface = useModalSurface(mounted && isQuizOpen, () => setIsQuizOpen(false));
+  const pairSurface = useModalSurface(mounted && isPairSwitcherOpen, () => setIsPairSwitcherOpen(false));
   const [wrongOptions, setWrongOptions] = useState<string[]>([]);
   const [pickedOptionText, setPickedOptionText] = useState<string | null>(null);
   const [wasCorrect, setWasCorrect] = useState<boolean | null>(null);
@@ -1358,177 +1370,208 @@ export default function VocabularySlide({
         </div>
       </div>
 
-      {/* In-Card 1-Tap Micro-Quiz Bottom Sheet */}
-      <AnimatePresence>
-        {isQuizOpen ? (
-          <motion.div
-            key={`vocab-quiz-sheet-${card.id}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={reduced ? motionTiming.reducedFade : motionTiming.cardFade}
-            className="absolute inset-0 z-30 flex items-end justify-center bg-black/60 backdrop-blur-sm"
-            onClick={(event) => {
-              event.stopPropagation();
-              setIsQuizOpen(false);
-            }}
-          >
-            <motion.div
-              initial={reduced ? { opacity: 0 } : { y: '100%' }}
-              animate={reduced ? { opacity: 1 } : { y: 0 }}
-              exit={reduced ? { opacity: 0 } : { y: '100%' }}
-              transition={reduced ? motionTiming.reducedFade : { type: 'spring', damping: 28, stiffness: 320 }}
-              data-testid="vocab-quick-guess"
-              data-scroll-contain="true"
-              onClick={(event) => event.stopPropagation()}
-              className="max-h-[75dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-sheet border-t border-cik-line bg-cik-bg-elevated p-4 pb-[calc(env(safe-area-inset-bottom)+84px)] text-cik-text shadow-e3 md:pb-6"
-            >
-              <div className="mx-auto mb-3 h-1.5 w-10 rounded-pill bg-cik-line" aria-hidden="true" />
-              <div className="mb-3 flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-pill bg-cik-butter px-2 py-0.5 text-[11px] font-extrabold text-cik-butter-text">
-                      +15 XP
-                    </span>
-                    <span className="text-xs font-extrabold text-cik-text-2">{card.word}</span>
-                  </div>
-                  <p className="mt-1 text-sm font-extrabold text-cik-text">{slideCopy.quizPrompt}</p>
-                </div>
-                <button
-                  type="button"
-                  aria-label={slideCopy.closeLabel}
-                  onClick={() => setIsQuizOpen(false)}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cik-line bg-cik-surface text-cik-text hover:bg-cik-pink"
+      {/* In-Card 1-Tap Micro-Quiz Bottom Sheet (portaled to body for inert & focus trap) */}
+      {mounted
+        ? createPortal(
+            <AnimatePresence>
+              {isQuizOpen ? (
+                <motion.div
+                  ref={quizSurface.layerRef}
+                  key={`vocab-quiz-sheet-${card.id}`}
+                  role="presentation"
+                  data-cik-layer="vocab-quiz-sheet"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={reduced ? motionTiming.reducedFade : motionTiming.cardFade}
+                  className="fixed inset-0 z-sheet flex items-end justify-center bg-black/60 backdrop-blur-sm"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setIsQuizOpen(false);
+                  }}
                 >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-
-              <div className="grid gap-2">
-                {quiz.options.map((opt, idx) => {
-                  const isCorrect = idx === quiz.correctIdx;
-                  const isPickedWrong =
-                    (pickedOptionText === opt && !isCorrect) ||
-                    (wrongOptions.includes(opt) && !isCorrect);
-                  let style = 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-pink';
-                  if (isQuizAnswered && isCorrect) {
-                    style = 'border-cik-mint bg-cik-mint text-cik-mint-text';
-                  } else if (isQuizAnswered && isPickedWrong) {
-                    style = 'border-cik-rose bg-cik-rose text-cik-rose-text';
-                  } else if (isQuizAnswered) {
-                    style = 'border-cik-line bg-cik-surface text-cik-text-2 opacity-60';
-                  }
-                  return (
-                    <button
-                      key={`${card.id}-${effectiveUiLang}-q-${idx}`}
-                      type="button"
-                      disabled={isQuizAnswered}
-                      onClick={() => handleQuizPick(idx)}
-                      data-testid={`vocab-quiz-option-${idx}`}
-                      data-option-text={opt}
-                      className={`flex min-h-11 w-full items-center justify-center rounded-cik-md border px-3 py-2 text-center text-xs font-bold transition sm:text-sm ${style}`}
-                    >
-                      {opt}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {isQuizAnswered ? (
-                <div className="mt-3 space-y-2.5">
-                  <div
-                    data-testid="vocab-meaning-reveal"
-                    className={`rounded-cik-md p-3 ${
-                      wasCorrect === false
-                        ? 'border border-cik-rose bg-cik-rose text-cik-rose-text'
-                        : 'border border-cik-mint bg-cik-mint text-cik-mint-text'
-                    }`}
+                  <motion.div
+                    ref={quizSurface.panelRef}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby={quizTitleId}
+                    tabIndex={-1}
+                    initial={reduced ? { opacity: 0 } : { y: '100%' }}
+                    animate={reduced ? { opacity: 1 } : { y: 0 }}
+                    exit={reduced ? { opacity: 0 } : { y: '100%' }}
+                    transition={reduced ? motionTiming.reducedFade : { type: 'spring', damping: 28, stiffness: 320 }}
+                    data-testid="vocab-quick-guess"
+                    data-scroll-contain="true"
+                    onClick={(event) => event.stopPropagation()}
+                    className="max-h-[75dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-sheet border-t border-cik-line bg-cik-bg-elevated p-4 pb-[calc(env(safe-area-inset-bottom)+84px)] text-cik-text shadow-e3 outline-none md:pb-6"
                   >
-                    <p
-                      data-testid={wasCorrect === false ? 'vocab-wrong-feedback' : 'vocab-xp-badge'}
-                      className="text-xs font-extrabold uppercase tracking-wide"
-                    >
-                      {wasCorrect === false ? slideCopy.wrongBanner : slideCopy.correctBanner}
-                    </p>
-                    <p className="mt-1 text-sm font-extrabold">{shortMeaning}</p>
-                    {wasCorrect !== false ? (
-                      <p className="mt-0.5 text-xs font-semibold opacity-90">
-                        {slideCopy.correctNote}
-                      </p>
+                    <div className="mx-auto mb-3 h-1.5 w-10 rounded-pill bg-cik-line" aria-hidden="true" />
+                    <div className="mb-3 flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-pill bg-cik-butter px-2 py-0.5 text-[11px] font-extrabold text-cik-butter-text">
+                            +15 XP
+                          </span>
+                          <span className="text-xs font-extrabold text-cik-text-2">{card.word}</span>
+                        </div>
+                        <h2 id={quizTitleId} className="mt-1 text-sm font-extrabold text-cik-text">
+                          {slideCopy.quizPrompt}
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={slideCopy.closeLabel}
+                        onClick={() => setIsQuizOpen(false)}
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cik-line bg-cik-surface text-cik-text hover:bg-cik-pink"
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="grid gap-2">
+                      {quiz.options.map((opt, idx) => {
+                        const isCorrect = idx === quiz.correctIdx;
+                        const isPickedWrong =
+                          (pickedOptionText === opt && !isCorrect) ||
+                          (wrongOptions.includes(opt) && !isCorrect);
+                        let style = 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-pink';
+                        if (isQuizAnswered && isCorrect) {
+                          style = 'border-cik-mint bg-cik-mint text-cik-mint-text';
+                        } else if (isQuizAnswered && isPickedWrong) {
+                          style = 'border-cik-rose bg-cik-rose text-cik-rose-text';
+                        } else if (isQuizAnswered) {
+                          style = 'border-cik-line bg-cik-surface text-cik-text-2 opacity-60';
+                        }
+                        return (
+                          <button
+                            key={`${card.id}-${effectiveUiLang}-q-${idx}`}
+                            type="button"
+                            disabled={isQuizAnswered}
+                            onClick={() => handleQuizPick(idx)}
+                            data-testid={`vocab-quiz-option-${idx}`}
+                            data-option-text={opt}
+                            className={`flex min-h-11 w-full items-center justify-center rounded-cik-md border px-3 py-2 text-center text-xs font-bold transition sm:text-sm ${style}`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {isQuizAnswered ? (
+                      <div className="mt-3 space-y-2.5">
+                        <div
+                          data-testid="vocab-meaning-reveal"
+                          className={`rounded-cik-md p-3 ${
+                            wasCorrect === false
+                              ? 'border border-cik-rose bg-cik-rose text-cik-rose-text'
+                              : 'border border-cik-mint bg-cik-mint text-cik-mint-text'
+                          }`}
+                        >
+                          <p
+                            data-testid={wasCorrect === false ? 'vocab-wrong-feedback' : 'vocab-xp-badge'}
+                            className="text-xs font-extrabold uppercase tracking-wide"
+                          >
+                            {wasCorrect === false ? slideCopy.wrongBanner : slideCopy.correctBanner}
+                          </p>
+                          <p className="mt-1 text-sm font-extrabold">{shortMeaning}</p>
+                          {wasCorrect !== false ? (
+                            <p className="mt-0.5 text-xs font-semibold opacity-90">
+                              {slideCopy.correctNote}
+                            </p>
+                          ) : null}
+                        </div>
+
+                        <button
+                          type="button"
+                          data-testid="vocab-next-word-btn"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            vibrateTap(10);
+                            onButtonPop();
+                            setIsQuizOpen(false);
+                            onNextSlide?.();
+                          }}
+                          className="inline-flex min-h-11 w-full items-center justify-center rounded-pill bg-cik-cta px-4 py-2 text-xs font-extrabold text-cik-on-cta shadow-e1 transition hover:brightness-105"
+                        >
+                          {slideCopy.nextWordBtn}
+                        </button>
+                      </div>
                     ) : null}
-                  </div>
-
-                  <button
-                    type="button"
-                    data-testid="vocab-next-word-btn"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      vibrateTap(10);
-                      onButtonPop();
-                      setIsQuizOpen(false);
-                      onNextSlide?.();
-                    }}
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-pill bg-cik-cta px-4 py-2 text-xs font-extrabold text-cik-on-cta shadow-e1 transition hover:brightness-105"
-                  >
-                    {slideCopy.nextWordBtn}
-                  </button>
-                </div>
+                  </motion.div>
+                </motion.div>
               ) : null}
-            </motion.div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+            </AnimatePresence>,
+            document.body
+          )
+        : null}
 
-      {/* Lightweight In-Slide Language Pair Switcher Overlay */}
-      <AnimatePresence>
-        {isPairSwitcherOpen ? (
-          <motion.div
-            key={`vocab-pair-sheet-${card.id}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={reduced ? motionTiming.reducedFade : motionTiming.cardFade}
-            className="absolute inset-0 z-30 flex items-end justify-center bg-black/65 p-3 pb-[calc(env(safe-area-inset-bottom)+84px)] backdrop-blur-sm md:items-center md:pb-3"
-            onWheel={(e) => e.stopPropagation()}
-            onTouchMove={(e) => e.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              setIsPairSwitcherOpen(false);
-            }}
-          >
-            <div
-              data-testid="vocab-pair-switcher-sheet"
-              data-scroll-contain="true"
-              onClick={(event) => event.stopPropagation()}
-              className="max-h-[75dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-cik-lg border border-cik-line bg-cik-bg-elevated p-3 shadow-e3"
-            >
-              <div className="mb-2 flex items-center justify-between gap-2 px-1">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-cik-text-2">
-                  {slideCopy.pairLabel}
-                </span>
-                <button
-                  type="button"
-                  aria-label={slideCopy.closeLabel}
-                  onClick={() => setIsPairSwitcherOpen(false)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-cik-line bg-cik-surface text-cik-text hover:bg-cik-pink"
+      {/* Lightweight In-Slide Language Pair Switcher Overlay (portaled to body for inert & focus trap) */}
+      {mounted
+        ? createPortal(
+            <AnimatePresence>
+              {isPairSwitcherOpen ? (
+                <motion.div
+                  ref={pairSurface.layerRef}
+                  key={`vocab-pair-sheet-${card.id}`}
+                  role="presentation"
+                  data-cik-layer="vocab-pair-sheet"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={reduced ? motionTiming.reducedFade : motionTiming.cardFade}
+                  className="fixed inset-0 z-sheet flex items-end justify-center bg-black/65 p-3 pb-[calc(env(safe-area-inset-bottom)+84px)] backdrop-blur-sm md:items-center md:pb-3"
+                  onWheel={(e) => e.stopPropagation()}
+                  onTouchMove={(e) => e.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setIsPairSwitcherOpen(false);
+                  }}
                 >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-              <LanguagePickerBar
-                variant="compact"
-                uiLang={effectiveUiLang}
-                nativeLang={filterNativeLang}
-                targetLang={filterTargetLang}
-                onChangePair={(pair) => {
-                  setStoredPrefs(pair);
-                  onChangePair?.(pair);
-                }}
-              />
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+                  <div
+                    ref={pairSurface.panelRef}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby={pairTitleId}
+                    tabIndex={-1}
+                    data-testid="vocab-pair-switcher-sheet"
+                    data-scroll-contain="true"
+                    onClick={(event) => event.stopPropagation()}
+                    className="max-h-[75dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-cik-lg border border-cik-line bg-cik-bg-elevated p-3 shadow-e3 outline-none"
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                      <h2
+                        id={pairTitleId}
+                        className="text-xs font-extrabold uppercase tracking-wider text-cik-text-2"
+                      >
+                        {slideCopy.pairLabel}
+                      </h2>
+                      <button
+                        type="button"
+                        aria-label={slideCopy.closeLabel}
+                        onClick={() => setIsPairSwitcherOpen(false)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-cik-line bg-cik-surface text-cik-text hover:bg-cik-pink"
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <LanguagePickerBar
+                      variant="compact"
+                      uiLang={effectiveUiLang}
+                      nativeLang={filterNativeLang}
+                      targetLang={filterTargetLang}
+                      onChangePair={(pair) => {
+                        setStoredPrefs(pair);
+                        onChangePair?.(pair);
+                      }}
+                    />
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>,
+            document.body
+          )
+        : null}
     </div>
   );
 }

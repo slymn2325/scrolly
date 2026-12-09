@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -14,7 +14,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { Button, EmptyState, Skeleton } from '@/components/cikartma';
+import { Button, EmptyState, ModalDialog, Skeleton } from '@/components/cikartma';
 import type { Language } from '@/i18n/translations';
 import type {
   FriendLeagueMemberEntry,
@@ -78,6 +78,7 @@ export default function FriendLeaguePanel({
   onClearInitialLeagueCode,
 }: FriendLeaguePanelProps) {
   const isEn = lang === 'en';
+  const confirmTitleId = useId();
   const [leagueName, setLeagueName] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [myLeagues, setMyLeagues] = useState<FriendLeagueSummary[]>([]);
@@ -893,19 +894,18 @@ export default function FriendLeaguePanel({
         />
       )}
 
-      {pendingConfirm && (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          data-testid="friend-league-confirm-bar"
-          onClick={() => !busyAction && setPendingConfirm(null)}
-          className="cik-scrim fixed inset-0 z-modal flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-sticker border border-cik-line bg-cik-bg-elevated p-5 text-cik-text shadow-e3"
-          >
-            <h3 className="cik-title-3 text-cik-text">
+      <ModalDialog
+        open={Boolean(pendingConfirm)}
+        onClose={() => setPendingConfirm(null)}
+        role="alertdialog"
+        dismissible={!busyAction}
+        aria-labelledby={confirmTitleId}
+        panelTestId="friend-league-confirm-bar"
+        panelClassName="relative z-10 w-full max-w-sm rounded-sticker border border-cik-line bg-cik-bg-elevated p-5 text-cik-text shadow-e3 outline-none"
+      >
+        {pendingConfirm ? (
+          <>
+            <h3 id={confirmTitleId} className="cik-title-3 text-cik-text">
               {pendingConfirm.mode === 'delete'
                 ? isEn
                   ? 'Delete League?'
@@ -961,9 +961,9 @@ export default function FriendLeaguePanel({
                 {isEn ? 'Cancel' : 'Vazgeç'}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        ) : null}
+      </ModalDialog>
     </div>
   );
 }

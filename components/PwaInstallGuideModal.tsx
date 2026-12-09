@@ -1,10 +1,12 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, PlusSquare, Share, Smartphone, Sparkles } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useModalSurface } from '@/components/cikartma/useModalSurface';
 import { translations, type Language } from '@/i18n/translations';
 import { motionTiming } from '@/lib/motion';
-import { useEscapeClose } from '@/utils/useEscapeClose';
 
 interface PwaInstallGuideModalProps {
   open: boolean;
@@ -26,12 +28,17 @@ export default function PwaInstallGuideModal({
   onButtonPop,
 }: PwaInstallGuideModalProps) {
   const reduced = useReducedMotion() === true;
+  const [mounted, setMounted] = useState(false);
   const handleClose = () => {
     onButtonPop();
     onClose();
   };
 
-  useEscapeClose(open, onClose);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const { panelRef, layerRef } = useModalSurface(mounted && open, onClose);
 
   const t = translations[lang];
   const steps = [
@@ -52,21 +59,26 @@ export default function PwaInstallGuideModal({
     },
   ];
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
+        <div ref={layerRef} role="presentation" data-cik-layer="pwa-guide-modal">
         <motion.div
+          ref={panelRef}
           key="pwa-install-guide-page"
           data-testid="pwa-install-guide-modal"
           data-presentation="page"
           role="dialog"
           aria-modal="true"
           aria-labelledby="pwa-guide-title"
+          tabIndex={-1}
           initial={reduced ? { opacity: 0 } : { opacity: 0, x: 8 }}
           animate={{ opacity: 1, x: 0 }}
           exit={reduced ? { opacity: 0 } : { opacity: 0, x: 8 }}
           transition={motionTiming.reducedFade}
-          className="fixed inset-0 z-[95] flex h-full w-full flex-col overflow-hidden bg-cik-bg text-cik-text"
+          className="fixed inset-0 z-[95] flex h-full w-full flex-col overflow-hidden bg-cik-bg text-cik-text outline-none"
         >
           <div
             className="mx-auto flex w-full max-w-2xl shrink-0 items-center justify-between gap-3 border-b border-cik-line bg-cik-bg px-4 pb-3"
@@ -140,7 +152,9 @@ export default function PwaInstallGuideModal({
             </button>
           </div>
         </motion.div>
+        </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

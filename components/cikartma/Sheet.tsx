@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import IconButton from '@/components/cikartma/IconButton';
+import { useModalSurface } from '@/components/cikartma/useModalSurface';
 import { translations, type Language } from '@/i18n/translations';
 import { sheetDismiss, sheetTransition } from '@/lib/motion';
 
@@ -16,13 +17,8 @@ interface SheetProps {
   closeLabel?: string;
 }
 
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 export default function Sheet({ open, title, onClose, children, closeLabel }: SheetProps) {
   const titleId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
-  const layerRef = useRef<HTMLDivElement>(null);
   const scrollBodyRef = useRef<HTMLDivElement>(null);
   const touchStartYRef = useRef<number | null>(null);
   const startedOnHandleRef = useRef(false);
@@ -33,6 +29,7 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
   const [dragY, setDragY] = useState(0);
   const [isTouchDragging, setIsTouchDragging] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
+  const { panelRef, layerRef } = useModalSurface(open && mounted, onClose);
 
   useEffect(() => {
     setMounted(true);
@@ -54,80 +51,6 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
     }
     setLang(document.documentElement.lang === 'en' ? 'en' : 'tr');
   }, [open]);
-
-  useEffect(() => {
-    if (!open || !mounted) return;
-    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    panelRef.current?.focus();
-
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-      if (event.key !== 'Tab' || !panelRef.current) return;
-      const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
-      if (focusable.length === 0) {
-        event.preventDefault();
-        panelRef.current.focus();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (event.shiftKey && (active === first || active === panelRef.current)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    const onFocusIn = (event: FocusEvent) => {
-      const panel = panelRef.current;
-      if (!panel) return;
-      if (event.target instanceof Element && event.target.closest('[data-cik-layer="auth-modal"]')) return;
-      if (event.target instanceof Node && panel.contains(event.target)) return;
-      panel.focus();
-    };
-
-    const panel = panelRef.current;
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('focusin', onFocusIn);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('focusin', onFocusIn);
-      const authModalActive = Boolean(document.querySelector('[data-cik-layer="auth-modal"]'));
-      const activeEl = document.activeElement;
-      const focusStillInsideOrBody =
-        activeEl === document.body ||
-        activeEl === null ||
-        (panel !== null && activeEl instanceof Node && panel.contains(activeEl));
-      if (!authModalActive && focusStillInsideOrBody) {
-        previouslyFocused?.focus();
-      }
-    };
-  }, [open, onClose, mounted]);
-
-  useEffect(() => {
-    if (!open || !mounted) return;
-    const layer = layerRef.current;
-    if (!layer) return;
-    const changed: HTMLElement[] = [];
-    Array.from(document.body.children).forEach((node) => {
-      if (!(node instanceof HTMLElement)) return;
-      if (node === layer || node.contains(layer)) return;
-      if (node.dataset.cikLayer === 'auth-modal') return;
-      if (node.hasAttribute('inert')) return;
-      node.setAttribute('inert', '');
-      changed.push(node);
-    });
-    return () => {
-      changed.forEach((node) => node.removeAttribute('inert'));
-    };
-  }, [open, mounted]);
 
   if (!mounted) return null;
 

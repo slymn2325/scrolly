@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen,
@@ -19,6 +18,7 @@ import CardMediaStage from '@/components/CardMediaStage';
 import CategoryMotionArt from '@/components/CategoryMotionArt';
 import { ClilHighlightText, ClilWordDrawer } from '@/components/ClilWordDrawer';
 import IconButton from '@/components/cikartma/IconButton';
+import ModalDialog from '@/components/cikartma/ModalDialog';
 import GuessWidget from '@/components/GuessWidget';
 import RelatedFactChain from '@/components/RelatedFactChain';
 import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
@@ -1231,74 +1231,61 @@ export default function TikTokFactSlide({
 
       </div>
 
-      {cardOverlay === 'source' &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            data-testid="source-modal-backdrop"
-            className="cik-scrim pointer-events-auto fixed inset-0 z-[100] flex items-end justify-center px-4 pt-4 pb-24 sm:items-center sm:p-4"
-            onClick={(e) => {
-              e.stopPropagation();
-              setCardOverlay(null);
-            }}
+      <ModalDialog
+        open={cardOverlay === 'source'}
+        onClose={() => setCardOverlay(null)}
+        aria-label={chrome.sourceLabel}
+        backdropTestId="source-modal-backdrop"
+        panelTestId="source-modal"
+        layerClassName="pointer-events-auto fixed inset-0 z-[100] flex items-end justify-center px-4 pt-4 pb-24 sm:items-center sm:p-4"
+        panelClassName="pointer-events-auto relative z-10 w-full max-w-[420px] rounded-sheet border border-cik-line bg-cik-bg-elevated/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-cik-text shadow-e3 backdrop-blur-xl outline-none"
+      >
+        <button
+          type="button"
+          aria-label={chrome.closeLabel}
+          data-testid="source-modal-close"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setCardOverlay(null);
+          }}
+          className="pointer-events-auto absolute right-3 top-3 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill bg-cik-surface text-cik-text shadow-e1"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <p className="cik-footnote pr-12 text-cik-text-2">{chrome.sourceLabel}</p>
+        <p className="cik-headline mt-2 text-cik-text" data-testid="fact-source-name">
+          {resolvedSourceName}
+        </p>
+        {mediaProviderLabel ? (
+          <p className="cik-subhead mt-1 text-cik-text-2" data-testid="source-provider-label">
+            {mediaProviderLabel}
+          </p>
+        ) : null}
+        {resolvedSourceUrl ? (
+          <a
+            href={resolvedSourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="cik-subhead mt-3 inline-flex min-h-11 items-center gap-2 text-cik-cta underline"
           >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label={chrome.sourceLabel}
-              data-testid="source-modal"
-              className="pointer-events-auto relative z-10 w-full max-w-[420px] rounded-sheet border border-cik-line bg-cik-bg-elevated/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-cik-text shadow-e3 backdrop-blur-xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
-                aria-label={chrome.closeLabel}
-                data-testid="source-modal-close"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setCardOverlay(null);
-                }}
-                className="pointer-events-auto absolute right-3 top-3 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill bg-cik-surface text-cik-text shadow-e1"
-              >
-                <X className="h-4 w-4" />
-              </button>
-              <p className="cik-footnote pr-12 text-cik-text-2">{chrome.sourceLabel}</p>
-              <p className="cik-headline mt-2 text-cik-text" data-testid="fact-source-name">
-                {resolvedSourceName}
-              </p>
-              {mediaProviderLabel ? (
-                <p className="cik-subhead mt-1 text-cik-text-2" data-testid="source-provider-label">
-                  {mediaProviderLabel}
-                </p>
-              ) : null}
-              {resolvedSourceUrl ? (
-                <a
-                  href={resolvedSourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="cik-subhead mt-3 inline-flex min-h-11 items-center gap-2 text-cik-cta underline"
-                >
-                  <span>{lang === 'tr' ? 'Kaynağı aç' : 'Open source'}</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              ) : null}
-              <MediaAttributionBadge
-                className="mt-3"
-                lang={lang}
-                card={{
-                  gifUrl: resolvedGifUrl || fact.gifUrl,
-                  posterUrl: mediaMeta?.posterUrl || fact.posterUrl,
-                  mediaSource: mediaMeta?.mediaSource || fact.mediaSource,
-                  mediaProvider: fact.mediaSource,
-                  mediaCredit: fact.mediaCredit,
-                }}
-              />
-            </div>
-          </div>,
-          document.body
-        )}
+            <span>{lang === 'tr' ? 'Kaynağı aç' : 'Open source'}</span>
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        ) : null}
+        <MediaAttributionBadge
+          className="mt-3"
+          lang={lang}
+          card={{
+            gifUrl: resolvedGifUrl || fact.gifUrl,
+            posterUrl: mediaMeta?.posterUrl || fact.posterUrl,
+            mediaSource: mediaMeta?.mediaSource || fact.mediaSource,
+            mediaProvider: fact.mediaSource,
+            mediaCredit: fact.mediaCredit,
+          }}
+        />
+      </ModalDialog>
 
       <AnimatePresence>
         {heartBursts.map((burst) => (
