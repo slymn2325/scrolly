@@ -56,7 +56,7 @@ import {
   type CategorySuperGroupId,
   type Language,
 } from '@/i18n/translations';
-import type { AuthUserDto } from '@/types/auth';
+import type { AccountProgressSummary, AuthUserDto } from '@/types/auth';
 import type { ChallengeQuestionSnapshot } from '@/types/challenge';
 import type { LocalizedContent } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
@@ -727,6 +727,10 @@ export default function HomeClient({
   const authUserRef = useRef<AuthUserDto | null>(null);
   authUserRef.current = authUser;
   const [authPromptOpen, setAuthPromptOpen] = useState(false);
+  const [pendingMerge, setPendingMerge] = useState<{
+    existingAccountSummary: AccountProgressSummary;
+    guestSummary: AccountProgressSummary;
+  } | null>(null);
   const [authNudgeOpen, setAuthNudgeOpen] = useState(false);
   const [authTrigger, setAuthTrigger] = useState<AuthTriggerSource | string>('manual');
   const [miniOnboardingDismissed, setMiniOnboardingDismissed] = useState(true);
@@ -1253,6 +1257,7 @@ export default function HomeClient({
         const sessionRes = await fetchSession();
         if (cancelled) return;
         if (sessionRes.authenticated && sessionRes.user) {
+          setPendingMerge(null);
           const user = sessionRes.user;
           setAuthUser(user);
           skipNextProfileSyncRef.current = true;
@@ -1261,6 +1266,18 @@ export default function HomeClient({
           setSavedVocabWords(loadSavedVocabNotebook().map((entry) => entry.word.toLowerCase()));
           setLikedRevision((prev) => prev + 1);
           return;
+        }
+        if (
+          sessionRes.pendingMergeChoice &&
+          sessionRes.existingAccountSummary &&
+          sessionRes.guestSummary
+        ) {
+          setPendingMerge({
+            existingAccountSummary: sessionRes.existingAccountSummary,
+            guestSummary: sessionRes.guestSummary,
+          });
+          setAuthPromptOpen(true);
+          setAuthNudgeOpen(false);
         }
 
         const remote = await fetchProfileFromApi();
@@ -3995,6 +4012,8 @@ export default function HomeClient({
         lang={lang}
         darkMode={isDark}
         currentXp={memory.xp}
+        pendingMerge={pendingMerge}
+        onPendingMergeCleared={() => setPendingMerge(null)}
         onCloseModal={() => setAuthPromptOpen(false)}
         onDismissNudge={() => {
           persistAuthNudgeDismissed();
@@ -4005,6 +4024,7 @@ export default function HomeClient({
           setAuthPromptOpen(true);
         }}
         onAuthenticated={(user, mode, options) => {
+          setPendingMerge(null);
           let freshDeviceId: string | undefined;
           if (options?.resetDeviceId) {
             const reset = resetTelemetryClientState();
