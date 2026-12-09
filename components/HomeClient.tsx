@@ -886,6 +886,14 @@ export default function HomeClient({
         setIncomingRoomCode(roomCodeCandidate);
         setIncomingDuel(null);
         setActiveQuiz(null);
+      } else if (!resolvedTab) {
+        try {
+          if (window.sessionStorage.getItem('scrolly_duel_lobby_state_v1')) {
+            resolvedTab = 'duel';
+          }
+        } catch {
+          // Ignore sessionStorage errors
+        }
       }
 
       requestedFactSlugRef.current =

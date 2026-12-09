@@ -250,9 +250,28 @@ export interface ScrollaApiResult {
   ok: boolean;
   room?: ScrollaRoom;
   serverNowMs?: number;
+  roundRemainingSec?: number;
+  revealRemainingSec?: number;
   kicked?: boolean;
   error?: string;
   status?: number;
+  retryAfterSec?: number;
+}
+
+export function parseRetryAfterSec(rawHeader: string | null | undefined): number | undefined {
+  if (!rawHeader) return undefined;
+  const trimmed = rawHeader.trim();
+  if (!trimmed) return undefined;
+  const asNumber = Number(trimmed);
+  if (Number.isFinite(asNumber)) {
+    return asNumber > 0 ? Math.max(1, Math.ceil(asNumber)) : undefined;
+  }
+  const asDateMs = Date.parse(trimmed);
+  if (Number.isFinite(asDateMs)) {
+    const diffSec = Math.ceil((asDateMs - Date.now()) / 1000);
+    return diffSec > 0 ? diffSec : 1;
+  }
+  return undefined;
 }
 
 function parseServerNow(raw?: string): number {
@@ -275,18 +294,25 @@ export async function createScrollaRoom(params: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
     });
-    const json = (await res.json()) as {
+    const retryAfterSec = parseRetryAfterSec(res.headers.get('Retry-After'));
+    let json: {
       ok?: boolean;
       room?: ScrollaRoom;
       serverNow?: string;
       error?: string;
-    };
+    } = {};
+    try {
+      json = (await res.json()) as typeof json;
+    } catch {
+      // Non-JSON response
+    }
     return {
       ok: Boolean(res.ok && json.ok && json.room),
       room: json.room,
       serverNowMs: parseServerNow(json.serverNow),
       error: json.error,
       status: res.status,
+      ...(retryAfterSec !== undefined ? { retryAfterSec } : {}),
     };
   } catch {
     return { ok: false, error: 'network_error' };
@@ -306,20 +332,33 @@ export async function fetchScrollaRoom(
       `/api/duels/${encodeURIComponent(cleanCode)}?playerId=${encodeURIComponent(playerId)}`,
       { cache: 'no-store', credentials: 'same-origin' }
     );
-    const json = (await res.json()) as {
+    const retryAfterSec = parseRetryAfterSec(res.headers.get('Retry-After'));
+    let json: {
       ok?: boolean;
       kicked?: boolean;
       room?: ScrollaRoom;
+      roundRemainingSec?: number;
+      revealRemainingSec?: number;
       serverNow?: string;
       error?: string;
-    };
+    } = {};
+    try {
+      json = (await res.json()) as typeof json;
+    } catch {
+      // Non-JSON response
+    }
     return {
       ok: Boolean(res.ok && json.ok && json.room),
       kicked: Boolean(json.kicked),
       room: json.room,
+      roundRemainingSec:
+        typeof json.roundRemainingSec === 'number' ? json.roundRemainingSec : undefined,
+      revealRemainingSec:
+        typeof json.revealRemainingSec === 'number' ? json.revealRemainingSec : undefined,
       serverNowMs: parseServerNow(json.serverNow),
-      error: json.error,
+      error: json.error ?? (!res.ok ? `http_${res.status}` : undefined),
       status: res.status,
+      ...(retryAfterSec !== undefined ? { retryAfterSec } : {}),
     };
   } catch {
     return { ok: false, error: 'network_error' };
@@ -341,18 +380,31 @@ async function postScrollaAction(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    const json = (await res.json()) as {
+    const retryAfterSec = parseRetryAfterSec(res.headers.get('Retry-After'));
+    let json: {
       ok?: boolean;
       room?: ScrollaRoom | null;
+      roundRemainingSec?: number;
+      revealRemainingSec?: number;
       serverNow?: string;
       error?: string;
-    };
+    } = {};
+    try {
+      json = (await res.json()) as typeof json;
+    } catch {
+      // Non-JSON response
+    }
     return {
       ok: Boolean(res.ok && json.ok && json.room),
       room: json.room ?? undefined,
+      roundRemainingSec:
+        typeof json.roundRemainingSec === 'number' ? json.roundRemainingSec : undefined,
+      revealRemainingSec:
+        typeof json.revealRemainingSec === 'number' ? json.revealRemainingSec : undefined,
       serverNowMs: parseServerNow(json.serverNow),
-      error: json.error,
+      error: json.error ?? (!res.ok ? `http_${res.status}` : undefined),
       status: res.status,
+      ...(retryAfterSec !== undefined ? { retryAfterSec } : {}),
     };
   } catch {
     return { ok: false, error: 'network_error' };

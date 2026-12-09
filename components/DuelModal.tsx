@@ -17,6 +17,7 @@ import {
   LogIn,
   MessageCircle,
   Play,
+  RefreshCw,
   Rocket,
   Share2,
   ShieldAlert,
@@ -40,11 +41,13 @@ import {
   translations,
 } from '@/i18n/translations';
 import {
+  getArenaRevealRemainingSec,
   getArenaRoundRemainingSec,
   getArenaStandings,
   isShortRoomCode,
   normalizeRoomCode,
   normalizeRoomMode,
+  resolveEffectiveRoom,
   type ScrollaPlayer,
   type ScrollaRoom,
   type ScrollaRoomMode,
@@ -120,12 +123,15 @@ function estimateTargetTime(questionCount: number): number {
 
 const BOT_PLAYER_ID = 'scrolla-local-bot';
 const DUEL_LOBBY_SESSION_KEY = 'scrolly_duel_lobby_state_v1';
+const POLL_BASE_MS = 1500;
+const POLL_MAX_BACKOFF_MS = 15_000;
 
 interface PersistedDuelLobbyState {
   code: string;
   isBotPractice: boolean;
   botLocalRoom: ScrollaRoom | null;
   playerId: string;
+  selectedArenaOption?: Record<number, number>;
 }
 
 function readPersistedDuelLobby(): PersistedDuelLobbyState | null {
@@ -135,15 +141,54 @@ function readPersistedDuelLobby(): PersistedDuelLobbyState | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedDuelLobbyState>;
     if (!parsed || typeof parsed.code !== 'string' || !parsed.code) return null;
+    const rawPicks =
+      parsed.selectedArenaOption && typeof parsed.selectedArenaOption === 'object'
+        ? parsed.selectedArenaOption
+        : undefined;
     return {
       code: parsed.code,
       isBotPractice: Boolean(parsed.isBotPractice),
       botLocalRoom: parsed.botLocalRoom ?? null,
       playerId: typeof parsed.playerId === 'string' ? parsed.playerId : '',
+      ...(rawPicks ? { selectedArenaOption: rawPicks } : {}),
     };
   } catch {
     return null;
   }
+}
+
+function hydrateSelectedArenaOptions(
+  targetRoom: ScrollaRoom,
+  actorId: string,
+  allFacts: FactCard[],
+  lang: Language,
+  savedPicks?: Record<number, number>
+): Record<number, number> {
+  const hydrated: Record<number, number> = {};
+  if (savedPicks) {
+    for (const [key, val] of Object.entries(savedPicks)) {
+      const roundNum = Number(key);
+      if (Number.isInteger(roundNum) && roundNum >= 1 && typeof val === 'number') {
+        hydrated[roundNum] = val;
+      }
+    }
+  }
+  const self = targetRoom.players.find((p) => p.id === actorId);
+  const lastAnswered = self?.lastAnsweredRound ?? 0;
+  if (self && lastAnswered > 0) {
+    const facts = resolveFactsByIds(allFacts, targetRoom.cardIds);
+    for (let r = 1; r <= lastAnswered; r += 1) {
+      if (hydrated[r] !== undefined) continue;
+      const wasCorrect = Array.isArray(self.answers) ? self.answers[r - 1] : undefined;
+      const fact = facts[r - 1];
+      if (wasCorrect === true && fact) {
+        hydrated[r] = fact[lang].quiz.correctIndex;
+      } else {
+        hydrated[r] = -1;
+      }
+    }
+  }
+  return hydrated;
 }
 
 function writePersistedDuelLobby(state: PersistedDuelLobbyState): void {
@@ -293,6 +338,14 @@ export default function DuelModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
   const [roundRemainingSec, setRoundRemainingSec] = useState<number>(20);
+  const [revealRemainingSec, setRevealRemainingSec] = useState<number>(0);
+  const [pollRetrySec, setPollRetrySec] = useState<number | null>(null);
+  const [resumableArena, setResumableArena] = useState<{
+    room: ScrollaRoom;
+    playerId: string;
+    serverNowMs?: number;
+    savedPicks?: Record<number, number>;
+  } | null>(null);
   const [selectedArenaOption, setSelectedArenaOption] = useState<Record<number, number>>({});
   const [sharingPodium, setSharingPodium] = useState(false);
   const [podiumShareMsg, setPodiumShareMsg] = useState<string | null>(null);
@@ -463,10 +516,19 @@ export default function DuelModal({
       matchLaunchedRef.current = null;
       setIsBotPractice(false);
       setBotLocalRoom(null);
+      setResumableArena(null);
+      setPollRetrySec(null);
+      if (normalizeRoomMode(res.room.mode) === 'arena' && res.room.status === 'started') {
+        setSelectedArenaOption(
+          hydrateSelectedArenaOptions(res.room, myPlayerId, allFacts, lang)
+        );
+      } else {
+        setSelectedArenaOption({});
+      }
       applyRoomSync(res.room, res.serverNowMs, { fromMutation: true });
       setPhase('lobby');
     },
-    [applyRoomSync, cleanName, lang, myPlayerId]
+    [allFacts, applyRoomSync, cleanName, lang, myPlayerId]
   );
 
   // Initialize modal fields strictly when opening (never reset nickname or active lobby while polling/re-rendering)
@@ -494,14 +556,18 @@ export default function DuelModal({
     );
   }, [defaultNickname, open]);
 
-  // Restore active lobby from sessionStorage across accidental remounts
+  // Restore active lobby or started Arena match from sessionStorage across accidental remounts/refreshes
   useEffect(() => {
-    if (!open || phase !== 'setup' || room || botLocalRoom || initialRoomCode || incomingDuel) return;
+    if (!open || phase !== 'setup' || room || botLocalRoom) return;
     if (restoredLobbyRef.current) return;
     restoredLobbyRef.current = true;
     const saved = readPersistedDuelLobby();
-    if (!saved) return;
+    if (!saved) {
+      setResumableArena(null);
+      return;
+    }
     if (saved.botLocalRoom) {
+      if (initialRoomCode || incomingDuel) return;
       if (saved.playerId) setBasePlayerId(saved.playerId);
       setIsBotPractice(saved.isBotPractice);
       setBotLocalRoom(saved.botLocalRoom);
@@ -512,35 +578,83 @@ export default function DuelModal({
     if (saved.code && isShortRoomCode(saved.code)) {
       let active = true;
       void fetchScrollaRoom(saved.code, actor).then((res) => {
-        if (!active || !res.ok || !res.room) {
+        if (!active) return;
+        if (!res.ok || !res.room || res.kicked) {
           clearPersistedDuelLobby();
+          setResumableArena(null);
           return;
         }
         const inRoom = res.room.players.some((p) => p.id === actor);
-        if (!inRoom || res.room.status === 'started') {
+        const isArenaRoom = normalizeRoomMode(res.room.mode) === 'arena';
+        const isFinishedArena =
+          isArenaRoom &&
+          res.room.status === 'started' &&
+          (res.room.currentRound ?? 1) > res.room.questionCount;
+        if (!inRoom || isFinishedArena || (!isArenaRoom && res.room.status === 'started')) {
           clearPersistedDuelLobby();
+          setResumableArena(null);
+          return;
+        }
+        if (initialRoomCode || incomingDuel) {
+          if (isArenaRoom) {
+            setResumableArena({
+              room: res.room,
+              playerId: actor,
+              serverNowMs: res.serverNowMs,
+              savedPicks: saved.selectedArenaOption,
+            });
+          }
           return;
         }
         if (saved.playerId) setBasePlayerId(saved.playerId);
+        if (isArenaRoom) {
+          setSelectedArenaOption(
+            hydrateSelectedArenaOptions(res.room, actor, allFacts, lang, saved.selectedArenaOption)
+          );
+        }
+        setResumableArena(null);
         applyRoomSync(res.room, res.serverNowMs, { fromMutation: true });
         setPhase('lobby');
       });
       return () => {
         active = false;
+        restoredLobbyRef.current = false;
       };
     }
-  }, [open, phase, room, botLocalRoom, initialRoomCode, incomingDuel, myPlayerId, applyRoomSync]);
+  }, [
+    open,
+    phase,
+    room,
+    botLocalRoom,
+    initialRoomCode,
+    incomingDuel,
+    myPlayerId,
+    allFacts,
+    lang,
+    applyRoomSync,
+  ]);
 
-  // Persist active lobby while seated in lobby/countdown
+  // Persist active lobby/countdown and started Arena matches until final podium finishes
   useEffect(() => {
-    if (!open || phase !== 'lobby' || !activeRoom || activeRoom.status === 'started') return;
+    if (!open || phase !== 'lobby' || !activeRoom) return;
+    const isArena = normalizeRoomMode(activeRoom.mode) === 'arena';
+    if (!isArena && activeRoom.status === 'started') return;
+    if (
+      isArena &&
+      activeRoom.status === 'started' &&
+      (activeRoom.currentRound ?? 1) > activeRoom.questionCount
+    ) {
+      clearPersistedDuelLobby();
+      return;
+    }
     writePersistedDuelLobby({
       code: activeRoom.code,
       isBotPractice,
       botLocalRoom,
       playerId: myPlayerId,
+      ...(isArena ? { selectedArenaOption } : {}),
     });
-  }, [open, phase, activeRoom, isBotPractice, botLocalRoom, myPlayerId]);
+  }, [open, phase, activeRoom, isBotPractice, botLocalRoom, myPlayerId, selectedArenaOption]);
 
   // Sync incoming room code (?duel=K8M2P9) or legacy base64 payload once per open/code
   useEffect(() => {
@@ -585,19 +699,40 @@ export default function DuelModal({
     applyRoomSync,
   ]);
 
-  // Real-time room polling every 850ms while inside server lobby/countdown (ignores stale pre-mutation responses)
+  // Adaptive room polling (1500ms steady state, exponential backoff + jitter on 429/network errors)
   useEffect(() => {
-    if (!open || phase !== 'lobby' || !room?.code || botLocalRoom) return;
+    if (!open || phase !== 'lobby' || !room?.code || botLocalRoom) {
+      setPollRetrySec(null);
+      return;
+    }
     let active = true;
+    let timeoutId: number | null = null;
+    let consecutiveFailures = 0;
+
+    const scheduleNext = (delayMs: number) => {
+      if (!active) return;
+      timeoutId = window.setTimeout(() => {
+        void poll();
+      }, delayMs);
+    };
 
     const poll = async () => {
-      if (busyActionRef.current === 'ready' || busyActionRef.current === 'start') return;
+      if (!active) return;
+      if (busyActionRef.current === 'ready' || busyActionRef.current === 'start') {
+        scheduleNext(POLL_BASE_MS);
+        return;
+      }
       const seqAtStart = mutationSeqRef.current;
       const res = await fetchScrollaRoom(room.code, myPlayerId);
-      if (!active || seqAtStart !== mutationSeqRef.current) return;
+      if (!active) return;
+      if (seqAtStart !== mutationSeqRef.current) {
+        scheduleNext(POLL_BASE_MS);
+        return;
+      }
 
       if (res.kicked) {
         clearPersistedDuelLobby();
+        setPollRetrySec(null);
         setRoom(null);
         setIsBotPractice(false);
         setBotLocalRoom(null);
@@ -614,19 +749,55 @@ export default function DuelModal({
       }
 
       if (res.ok && res.room) {
+        consecutiveFailures = 0;
+        setPollRetrySec(null);
         applyRoomSync(res.room, res.serverNowMs);
+        scheduleNext(POLL_BASE_MS);
+        return;
       }
+
+      if (
+        res.status === 429 ||
+        res.error === 'network_error' ||
+        (typeof res.status === 'number' && res.status >= 500)
+      ) {
+        consecutiveFailures += 1;
+        const expDelayMs = Math.min(
+          POLL_MAX_BACKOFF_MS,
+          POLL_BASE_MS * Math.pow(2, Math.min(consecutiveFailures - 1, 4))
+        );
+        const jitterMs = Math.floor(Math.random() * 400);
+        const retryAfterMs =
+          typeof res.retryAfterSec === 'number' && res.retryAfterSec > 0
+            ? res.retryAfterSec * 1000
+            : 0;
+        const nextDelayMs = Math.max(retryAfterMs, expDelayMs) + jitterMs;
+        setPollRetrySec(Math.max(1, Math.ceil(nextDelayMs / 1000)));
+        scheduleNext(nextDelayMs);
+        return;
+      }
+
+      scheduleNext(POLL_BASE_MS);
     };
 
-    const interval = window.setInterval(() => {
-      void poll();
-    }, 850);
+    scheduleNext(POLL_BASE_MS);
 
     return () => {
       active = false;
-      window.clearInterval(interval);
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
     };
   }, [open, phase, room?.code, botLocalRoom, myPlayerId, applyRoomSync, lang, onClearRoomCode]);
+
+  // Tick down displayed retry seconds while waiting for a backed-off poll
+  useEffect(() => {
+    if (pollRetrySec === null || pollRetrySec <= 1) return;
+    const timer = window.setInterval(() => {
+      setPollRetrySec((prev) => (prev !== null && prev > 1 ? prev - 1 : prev));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [pollRetrySec]);
 
   // Synchronized 5-second server-timestamp countdown & live Arena round timer
   useEffect(() => {
@@ -678,7 +849,20 @@ export default function DuelModal({
           const estimatedServerNow = botLocalRoom
             ? Date.now()
             : Date.now() + serverOffsetMsRef.current;
-          setRoundRemainingSec(getArenaRoundRemainingSec(activeRoom, estimatedServerNow));
+          const effective = resolveEffectiveRoom(activeRoom, estimatedServerNow);
+          setRoundRemainingSec(getArenaRoundRemainingSec(effective, estimatedServerNow));
+          setRevealRemainingSec(getArenaRevealRemainingSec(effective, estimatedServerNow));
+          if (
+            !botLocalRoom &&
+            (effective.currentRound !== activeRoom.currentRound ||
+              effective.startsAt !== activeRoom.startsAt)
+          ) {
+            setRoom((prev) =>
+              prev && prev.code === activeRoom.code
+                ? resolveEffectiveRoom(prev, estimatedServerNow)
+                : prev
+            );
+          }
         };
         tickArenaTimer();
         const arenaTimer = window.setInterval(tickArenaTimer, 200);
@@ -687,6 +871,7 @@ export default function DuelModal({
       launchMatch();
       return;
     }
+    setRevealRemainingSec(0);
 
     if (activeRoom.status !== 'countdown' || !activeRoom.startsAt) {
       setCountdownSec(null);
@@ -996,6 +1181,9 @@ export default function DuelModal({
     setBotLocalRoom(null);
     setIsBotPractice(false);
     setCountdownSec(null);
+    setRevealRemainingSec(0);
+    setPollRetrySec(null);
+    setResumableArena(null);
     setSelectedArenaOption({});
     setPodiumShareMsg(null);
     setShowReactionDrawer(false);
@@ -1087,6 +1275,36 @@ export default function DuelModal({
     }
   };
 
+  const handleResumeActiveArena = async () => {
+    if (!resumableArena) return;
+    onButtonPop();
+    const { room: savedRoom, playerId: savedActor, savedPicks } = resumableArena;
+    setBusyAction('join');
+    setErrorMsg(null);
+    const res = await joinScrollaRoom(savedRoom.code, {
+      playerId: savedActor,
+      name: cleanName,
+    });
+    setBusyAction(null);
+    if (res.ok && res.room) {
+      if (savedActor) setBasePlayerId(savedActor);
+      setSelectedArenaOption(
+        hydrateSelectedArenaOptions(res.room, savedActor, allFacts, lang, savedPicks)
+      );
+      setResumableArena(null);
+      applyRoomSync(res.room, res.serverNowMs, { fromMutation: true });
+      setPhase('lobby');
+      return;
+    }
+    clearPersistedDuelLobby();
+    setResumableArena(null);
+    setErrorMsg(
+      lang === 'tr'
+        ? 'Aktif Arena odasına geri dönülemedi.'
+        : 'Could not rejoin the active Arena room.'
+    );
+  };
+
   const handleArenaNextRound = async () => {
     if (!activeRoom || !isHost || !room || busyAction === 'next-round') return;
     onButtonPop();
@@ -1095,6 +1313,7 @@ export default function DuelModal({
     const res = await postArenaRoomAction(activeRoom.code, {
       action: 'next_round',
       playerId: myPlayerId,
+      fromRound: Math.max(1, Number(activeRoom.currentRound) || 1),
     });
     setBusyAction(null);
     if (res.ok && res.room) {
@@ -1221,6 +1440,34 @@ export default function DuelModal({
             )}
 
             {phase === 'setup' && (
+              <div className="space-y-4">
+                {resumableArena && (
+                  <div
+                    data-testid="arena-resume-banner"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cik-line bg-cik-butter px-4 py-3 text-cik-butter-text shadow-sm"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-black">
+                        {lang === 'tr' ? 'Aktif Arena Maçı Devam Ediyor' : 'Active Arena Match In Progress'}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-semibold tabular-nums opacity-90">
+                        {lang === 'tr'
+                          ? `Oda ${resumableArena.room.code} · Tur ${Math.max(1, resumableArena.room.currentRound ?? 1)} / ${resumableArena.room.questionCount}`
+                          : `Room ${resumableArena.room.code} · Round ${Math.max(1, resumableArena.room.currentRound ?? 1)} / ${resumableArena.room.questionCount}`}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyAction === 'join'}
+                      data-testid="arena-resume-btn"
+                      onClick={() => void handleResumeActiveArena()}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-cik-cta px-3.5 py-2 text-xs font-black text-cik-on-cta shadow-sticker disabled:opacity-60"
+                    >
+                      <Play className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true" />
+                      <span>{lang === 'tr' ? 'Aktif Arenaya Dön' : 'Resume Active Arena'}</span>
+                    </button>
+                  </div>
+                )}
               <div className={`grid grid-cols-1 items-start gap-6 ${isPage ? 'lg:grid-cols-12' : ''}`}>
                 <section className={`space-y-4 rounded-2xl border border-cik-line bg-cik-surface p-6 shadow-sm ${isPage ? 'lg:col-span-7' : ''}`}>
                 <h3 className="font-display text-lg font-bold text-cik-text">{t.duelCreateTitle}</h3>
@@ -1630,11 +1877,32 @@ export default function DuelModal({
                   </section>
                 </div>
               </div>
+              </div>
             )}
 
             {phase === 'lobby' && activeRoom && (
               <div className={`grid grid-cols-1 items-start gap-6 ${isPage ? 'lg:grid-cols-12' : ''}`}>
                 <div className={`space-y-4 ${isPage ? 'lg:col-span-7' : ''}`}>
+                {pollRetrySec !== null && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    data-testid="duel-reconnecting-banner"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-cik-line bg-cik-butter px-3.5 py-2.5 text-xs font-bold text-cik-butter-text"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <RefreshCw className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                      <span className="truncate tabular-nums">
+                        {lang === 'tr'
+                          ? `Bağlantı yavaş. ${pollRetrySec} sn içinde yeniden deneniyor`
+                          : `Connection slow. Retrying in ${pollRetrySec}s`}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[11px] font-semibold opacity-85">
+                      {lang === 'tr' ? 'Geri dönüş kaydedildi' : 'Rejoin saved'}
+                    </span>
+                  </div>
+                )}
                 {/* Room code badge */}
                 <div
                   data-testid="duel-lobby-meta"
@@ -1722,6 +1990,9 @@ export default function DuelModal({
                       const isFinished = activeRound > activeRoom.questionCount;
                       const currentFact = arenaQuestions[activeRound - 1];
                       const chosenOpt = selectedArenaOption[activeRound];
+                      const selfPlayer = activeRoom.players.find((p) => p.id === myPlayerId);
+                      const alreadyAnsweredOnServer =
+                        (selfPlayer?.lastAnsweredRound ?? 0) >= activeRound;
                       const answeredThisRound = activeRoom.players.filter(
                         (p) => (p.lastAnsweredRound ?? 0) >= activeRound
                       ).length;
@@ -1769,7 +2040,10 @@ export default function DuelModal({
                                 {currentFact[lang].quiz.options.map((opt, optIdx) => {
                                   const isPicked = chosenOpt === optIdx;
                                   const isCorrectOpt = currentFact[lang].quiz.correctIndex === optIdx;
-                                  const revealed = chosenOpt !== undefined || roundRemainingSec <= 0;
+                                  const revealed =
+                                    chosenOpt !== undefined ||
+                                    alreadyAnsweredOnServer ||
+                                    roundRemainingSec <= 0;
                                   return (
                                     <button
                                       key={optIdx}
@@ -1797,29 +2071,45 @@ export default function DuelModal({
                                 })}
                               </div>
 
-                              <div className="flex items-center justify-between gap-2 pt-1 text-[11px] font-bold text-cik-text-2">
-                                <span>
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cik-line/60 pt-2 text-[11px] font-bold text-cik-text-2">
+                                <span className="tabular-nums">
                                   {lang === 'tr'
                                     ? `Yanıtlayan: ${answeredThisRound}/${activeRoom.players.length}`
                                     : `Answered: ${answeredThisRound}/${activeRoom.players.length}`}
                                 </span>
-                                {isHost ? (
-                                  <button
-                                    type="button"
-                                    disabled={busyAction === 'next-round'}
-                                    data-testid="arena-next-round-btn"
-                                    onClick={() => void handleArenaNextRound()}
-                                    className="rounded-pill bg-cik-cta px-3.5 py-1.5 text-xs font-black text-cik-on-cta shadow-sticker disabled:opacity-50"
-                                  >
-                                    {activeRound >= activeRoom.questionCount
-                                      ? lang === 'tr'
-                                        ? 'Final Podyumu →'
-                                        : 'Final Podium →'
-                                      : lang === 'tr'
-                                        ? 'Sonraki Tur →'
-                                        : 'Next Round →'}
-                                  </button>
-                                ) : null}
+                                <div className="flex items-center gap-2">
+                                  {roundRemainingSec <= 0 ? (
+                                    <span
+                                      data-testid="arena-auto-advance-pill"
+                                      className="rounded-pill bg-cik-butter px-3 py-1 text-xs font-bold tabular-nums text-cik-butter-text"
+                                    >
+                                      {activeRound >= activeRoom.questionCount
+                                        ? lang === 'tr'
+                                          ? `Final podyumu ${Math.max(1, revealRemainingSec)} sn`
+                                          : `Final podium in ${Math.max(1, revealRemainingSec)}s`
+                                        : lang === 'tr'
+                                          ? `Sonraki tur ${Math.max(1, revealRemainingSec)} sn`
+                                          : `Next round in ${Math.max(1, revealRemainingSec)}s`}
+                                    </span>
+                                  ) : null}
+                                  {isHost ? (
+                                    <button
+                                      type="button"
+                                      disabled={busyAction === 'next-round'}
+                                      data-testid="arena-next-round-btn"
+                                      onClick={() => void handleArenaNextRound()}
+                                      className="rounded-pill bg-cik-cta px-3.5 py-1.5 text-xs font-black text-cik-on-cta shadow-sticker disabled:opacity-50"
+                                    >
+                                      {activeRound >= activeRoom.questionCount
+                                        ? lang === 'tr'
+                                          ? 'Final Podyumu →'
+                                          : 'Final Podium →'
+                                        : lang === 'tr'
+                                          ? 'Sonraki Tur →'
+                                          : 'Next Round →'}
+                                    </button>
+                                  ) : null}
+                                </div>
                               </div>
                             </div>
                           ) : null}

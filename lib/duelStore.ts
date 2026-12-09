@@ -189,45 +189,93 @@ export function toPublicScrollaRoom(room: ScrollaRoom): ScrollaRoom {
   };
 }
 
+export const ARENA_REVEAL_SECONDS = 5;
+
 /**
  * Resolves live status from `startsAt` against current server clock so
- * countdown automatically transitions to `'started'` once 5s expires.
+ * countdown automatically transitions to `'started'` once 5s expires,
+ * and Arena rounds auto-advance deterministically after `roundSeconds` +
+ * `ARENA_REVEAL_SECONDS` even when the host disconnects.
  */
 export function resolveEffectiveRoom(room: ScrollaRoom, nowMs = Date.now()): ScrollaRoom {
   const normalizedMode = normalizeRoomMode(room.mode);
   const maxPlayers = sanitizeArenaMaxPlayers(normalizedMode, room.maxPlayers);
   const roundSeconds = sanitizeRoundSeconds(room.roundSeconds);
-  const baseCurrentRound = Math.max(0, Math.floor(Number(room.currentRound) || 0));
+  let effectiveStatus: ScrollaRoomStatus = room.status;
+  let effectiveRound = Math.max(0, Math.floor(Number(room.currentRound) || 0));
+  let effectiveStartsAt = room.startsAt;
+  let effectivePlayers = room.players;
 
-  if (room.status === 'countdown' && room.startsAt) {
-    const targetMs = Date.parse(room.startsAt);
+  if (effectiveStatus === 'countdown' && effectiveStartsAt) {
+    const targetMs = Date.parse(effectiveStartsAt);
     if (Number.isFinite(targetMs) && nowMs >= targetMs) {
-      return {
-        ...room,
-        mode: normalizedMode,
-        maxPlayers,
-        roundSeconds,
-        currentRound: Math.max(1, baseCurrentRound),
-        status: 'started',
-      };
+      effectiveStatus = 'started';
+      effectiveRound = Math.max(1, effectiveRound);
     }
   }
+
+  if (
+    normalizedMode === 'arena' &&
+    effectiveStatus === 'started' &&
+    effectiveStartsAt &&
+    room.questionCount > 0
+  ) {
+    effectiveRound = Math.max(1, effectiveRound);
+    const startMs = Date.parse(effectiveStartsAt);
+    if (Number.isFinite(startMs) && effectiveRound <= room.questionCount) {
+      const slotMs = (roundSeconds + ARENA_REVEAL_SECONDS) * 1000;
+      const elapsedMs = nowMs - startMs;
+      if (elapsedMs >= slotMs) {
+        const roundsElapsed = Math.floor(elapsedMs / slotMs);
+        const maxRemainingRounds = room.questionCount + 1 - effectiveRound;
+        const advanceBy = Math.min(roundsElapsed, maxRemainingRounds);
+        effectiveRound = effectiveRound + advanceBy;
+        const nextStartsAtMs = startMs + advanceBy * slotMs;
+        effectiveStartsAt = new Date(nextStartsAtMs).toISOString();
+
+        if (effectiveRound > room.questionCount) {
+          effectivePlayers = room.players.map((p) => ({
+            ...p,
+            finishedAt: p.finishedAt ?? effectiveStartsAt,
+            score: p.score === null ? 0 : p.score,
+          }));
+        }
+      }
+    }
+  }
+
   return {
     ...room,
     mode: normalizedMode,
     maxPlayers,
     roundSeconds,
-    currentRound: baseCurrentRound,
+    currentRound: effectiveRound,
+    status: effectiveStatus,
+    startsAt: effectiveStartsAt,
+    players: effectivePlayers,
   };
 }
 
 export function getArenaRoundRemainingSec(room: ScrollaRoom, nowMs = Date.now()): number {
   const roundSeconds = sanitizeRoundSeconds(room.roundSeconds);
   if (room.status !== 'started' || !room.startsAt) return roundSeconds;
+  if ((room.currentRound ?? 0) > room.questionCount) return 0;
   const startMs = Date.parse(room.startsAt);
   if (!Number.isFinite(startMs)) return roundSeconds;
   const elapsedSec = Math.max(0, (nowMs - startMs) / 1000);
   return Math.max(0, Math.ceil(roundSeconds - elapsedSec));
+}
+
+export function getArenaRevealRemainingSec(room: ScrollaRoom, nowMs = Date.now()): number {
+  if (normalizeRoomMode(room.mode) !== 'arena') return 0;
+  if (room.status !== 'started' || !room.startsAt) return 0;
+  if ((room.currentRound ?? 0) > room.questionCount) return 0;
+  const roundSeconds = sanitizeRoundSeconds(room.roundSeconds);
+  const startMs = Date.parse(room.startsAt);
+  if (!Number.isFinite(startMs)) return 0;
+  const elapsedSec = Math.max(0, (nowMs - startMs) / 1000);
+  if (elapsedSec < roundSeconds) return 0;
+  return Math.max(0, Math.ceil(roundSeconds + ARENA_REVEAL_SECONDS - elapsedSec));
 }
 
 export function getArenaStandings(room: ScrollaRoom): ScrollaPlayer[] {

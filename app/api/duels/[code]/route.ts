@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { getScrollaRoomServer, mutateScrollaRoomServer } from '@/lib/duelServer';
 import {
+  getArenaRevealRemainingSec,
   getArenaRoundRemainingSec,
   isDummyActorId,
   isShortRoomCode,
@@ -64,11 +65,26 @@ function isActorKeyKicked(
 
 export async function GET(request: Request, context: RouteContext) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`duel_get:${ip}`, 180, 60_000);
-  if (!rl.allowed) {
+  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
+  const sessionActorKey = sessionUser ? `u:${sessionUser.id}` : null;
+  const rawCookieActor = readSignedDuelActorFromRequest(request);
+  const cookieActorKey = rawCookieActor ? `a:${rawCookieActor}` : null;
+  const verifiedActorKey = sessionActorKey || cookieActorKey;
+
+  if (verifiedActorKey) {
+    const rlActor = checkRateLimit(`duel_get:actor:${verifiedActorKey}`, 120, 60_000);
+    if (!rlActor.allowed) {
+      return NextResponse.json(
+        { ok: false, error: 'rate_limited' },
+        { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlActor.retryAfterSec) } }
+      );
+    }
+  }
+  const rlIp = checkRateLimit(`duel_get:ip:${ip}`, 3600, 60_000);
+  if (!rlIp.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
-      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rl.retryAfterSec) } }
+      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlIp.retryAfterSec) } }
     );
   }
 
@@ -83,10 +99,6 @@ export async function GET(request: Request, context: RouteContext) {
 
   const url = new URL(request.url);
   const playerId = (url.searchParams.get('playerId') || '').trim();
-  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
-  const sessionActorKey = sessionUser ? `u:${sessionUser.id}` : null;
-  const rawCookieActor = readSignedDuelActorFromRequest(request);
-  const cookieActorKey = rawCookieActor ? `a:${rawCookieActor}` : null;
 
   try {
     const found = await getScrollaRoomServer(code);
@@ -108,6 +120,7 @@ export async function GET(request: Request, context: RouteContext) {
         kicked,
         room: toPublicScrollaRoom(found.room),
         roundRemainingSec: getArenaRoundRemainingSec(found.room, serverNowMs),
+        revealRemainingSec: getArenaRevealRemainingSec(found.room, serverNowMs),
         serverNow: found.serverNow,
       },
       { headers: NO_STORE_HEADERS }
@@ -126,11 +139,26 @@ export async function POST(request: Request, context: RouteContext) {
   if (originErr) return originErr;
 
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`duel_action:${ip}`, 120, 60_000);
-  if (!rl.allowed) {
+  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
+  const sessionActorKey = sessionUser ? `u:${sessionUser.id}` : null;
+  const rawCookieActor = readSignedDuelActorFromRequest(request);
+  const cookieActorKey = rawCookieActor ? `a:${rawCookieActor}` : null;
+  const verifiedActorKey = sessionActorKey || cookieActorKey;
+
+  if (verifiedActorKey) {
+    const rlActor = checkRateLimit(`duel_action:actor:${verifiedActorKey}`, 120, 60_000);
+    if (!rlActor.allowed) {
+      return NextResponse.json(
+        { ok: false, error: 'rate_limited' },
+        { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlActor.retryAfterSec) } }
+      );
+    }
+  }
+  const rlIp = checkRateLimit(`duel_action:ip:${ip}`, 2400, 60_000);
+  if (!rlIp.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
-      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rl.retryAfterSec) } }
+      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlIp.retryAfterSec) } }
     );
   }
 
@@ -143,11 +171,24 @@ export async function POST(request: Request, context: RouteContext) {
   }
   const code = normalizeRoomCode(rawCode);
 
-  const rlRoom = checkRateLimit(`duel_room_action:${ip}:${code}`, 60, 60_000);
-  if (!rlRoom.allowed) {
+  if (verifiedActorKey) {
+    const rlActorRoom = checkRateLimit(
+      `duel_room_action:actor:${verifiedActorKey}:${code}`,
+      60,
+      60_000
+    );
+    if (!rlActorRoom.allowed) {
+      return NextResponse.json(
+        { ok: false, error: 'rate_limited' },
+        { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlActorRoom.retryAfterSec) } }
+      );
+    }
+  }
+  const rlRoomIp = checkRateLimit(`duel_room_action:ip:${ip}:${code}`, 1200, 60_000);
+  if (!rlRoomIp.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
-      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlRoom.retryAfterSec) } }
+      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlRoomIp.retryAfterSec) } }
     );
   }
 
@@ -171,10 +212,6 @@ export async function POST(request: Request, context: RouteContext) {
       );
     }
 
-    const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
-    const sessionActorKey = sessionUser ? `u:${sessionUser.id}` : null;
-    const rawCookieActor = readSignedDuelActorFromRequest(request);
-    const cookieActorKey = rawCookieActor ? `a:${rawCookieActor}` : null;
     const mintedActor =
       action === 'join' && !sessionActorKey && !cookieActorKey ? mintDuelActorId() : null;
     const effectiveActorKey =
@@ -198,17 +235,22 @@ export async function POST(request: Request, context: RouteContext) {
         const hasExplicitEmoji = typeof body.emoji === 'string' && body.emoji.trim().length > 0;
 
         if (existing) {
+          if (room.status !== 'lobby' && !sessionActorKey && !cookieActorKey) {
+            return { next: room, errorStatus: 403, errorCode: 'forbidden_player_identity' };
+          }
           if (!matchesStoredActorKey(existing.actorKey, sessionActorKey, cookieActorKey)) {
             return { next: room, errorStatus: 403, errorCode: 'forbidden_player_identity' };
           }
           if (!existing.actorKey && effectiveActorKey) {
             existing.actorKey = effectiveActorKey;
           }
-          if (hasExplicitName) {
-            existing.name = sanitizePlayerName(body.name as string);
-          }
-          if (hasExplicitEmoji) {
-            existing.emoji = sanitizePlayerEmoji(body.emoji as string);
+          if (room.status === 'lobby') {
+            if (hasExplicitName) {
+              existing.name = sanitizePlayerName(body.name as string);
+            }
+            if (hasExplicitEmoji) {
+              existing.emoji = sanitizePlayerEmoji(body.emoji as string);
+            }
           }
           return { next: room };
         }
@@ -362,6 +404,11 @@ export async function POST(request: Request, context: RouteContext) {
           return { next: room, errorStatus: 409, errorCode: 'match_not_started' };
         }
         const current = Math.max(1, Number(room.currentRound) || 1);
+        const rawFromRound = Number(body.fromRound);
+        if (Number.isFinite(rawFromRound) && rawFromRound >= 1 && current > Math.floor(rawFromRound)) {
+          // Round already auto-advanced (or duplicate click); return current room idempotently.
+          return { next: room };
+        }
         const nextRound = Math.min(room.questionCount + 1, current + 1);
         room.status = 'started';
         room.currentRound = nextRound;
@@ -487,6 +534,7 @@ export async function POST(request: Request, context: RouteContext) {
         ok: true,
         room: toPublicScrollaRoom(result.room),
         roundRemainingSec: getArenaRoundRemainingSec(result.room, serverNowMs),
+        revealRemainingSec: getArenaRevealRemainingSec(result.room, serverNowMs),
         serverNow: result.serverNow,
       },
       { headers: NO_STORE_HEADERS }
