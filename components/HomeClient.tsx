@@ -3696,7 +3696,7 @@ export default function HomeClient({
               <MemoryQuizCard
                 key={activeQuiz.key}
                 questions={activeQuiz.questions}
-                lang={lang}
+                lang={uiLang}
                 quizMode={activeQuiz.mode}
                 duelConfig={activeQuiz.duelConfig}
                 vocabularyPool={mergedVocabulary}

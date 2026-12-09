@@ -7,7 +7,8 @@ import LazyAuthPrompt from '@/components/LazyAuthPrompt';
 import StoryStudioClient from '@/components/stories/StoryStudioClient';
 import StudioLandingView from '@/components/stories/StudioLandingView';
 import { AUTH_CHANGED_EVENT, fetchSession } from '@/lib/authClient';
-import { readLanguageCookie, writeLanguageCookie } from '@/lib/locale';
+import { readUiLanguageCookie, writeLanguageCookie } from '@/lib/locale';
+import { resolveStudioGateLanguage } from '@/lib/slideLocale';
 import type { AuthUserDto } from '@/types/auth';
 import type { StoryLanguage } from '@/types/story';
 import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
@@ -17,7 +18,7 @@ export default function StudioGateClient({
 }: {
   initialCountry?: string | null;
 }) {
-  const [language, setLanguage] = useState<StoryLanguage>('tr');
+  const [language, setLanguage] = useState<StoryLanguage>('en');
   const [checkingSession, setCheckingSession] = useState<boolean>(true);
   const [sessionUser, setSessionUser] = useState<AuthUserDto | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
@@ -31,14 +32,14 @@ export default function StudioGateClient({
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const queryLang = new URLSearchParams(window.location.search).get('lang');
-    const cookieLang = readLanguageCookie();
+    const cookieLang = readUiLanguageCookie();
     const mem = loadUserMemory();
-    const memLang = mem.lang;
-    const docLang = document.documentElement.lang === 'en' ? 'en' : 'tr';
-    const resolved: StoryLanguage =
-      queryLang === 'en' || queryLang === 'tr'
-        ? queryLang
-        : cookieLang || memLang || docLang || 'tr';
+    const resolved: StoryLanguage = resolveStudioGateLanguage({
+      queryLang,
+      cookieLang,
+      memLang: mem.lang,
+      docLang: document.documentElement.lang,
+    });
     setLanguage(resolved);
     document.documentElement.lang = resolved;
     setSidebarMem({

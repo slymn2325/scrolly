@@ -273,9 +273,8 @@ export default function GuessBellCurve({
 }: GuessBellCurveProps) {
   const gradId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const reduced = useReducedMotion() === true;
-  const code = normalizeEnabledLanguage(lang) ?? 'tr';
+  const code = normalizeEnabledLanguage(lang) ?? 'en';
   const copy = BELL_COPY[code] ?? BELL_COPY.en;
-  const unitLang = code === 'en' ? 'en' : 'tr';
 
   const fallbackDist = useMemo(
     () => buildLocalFallbackDistribution(slug, min, max, correctValue),
@@ -375,10 +374,10 @@ export default function GuessBellCurve({
       : computeClientPercentile(distribution.buckets, userGuess as number, correctValue)
     : null;
 
-  const formattedMedian = formatValueWithUnit(distribution.median, unit, unitLang);
-  const formattedActual = formatValueWithUnit(correctValue, unit, unitLang);
+  const formattedMedian = formatValueWithUnit(distribution.median, unit, code);
+  const formattedActual = formatValueWithUnit(correctValue, unit, code);
   const formattedUser = hasUserGuess
-    ? formatValueWithUnit(userGuess as number, unit, unitLang)
+    ? formatValueWithUnit(userGuess as number, unit, code)
     : null;
 
   return (
@@ -510,7 +509,7 @@ export default function GuessBellCurve({
             fontWeight={700}
             fill="var(--cik-text-3)"
           >
-            {formatValueWithUnit(safeMin, unit, unitLang)}
+            {formatValueWithUnit(safeMin, unit, code)}
           </text>
           <text
             x={SVG_W - PAD_X}
@@ -520,7 +519,7 @@ export default function GuessBellCurve({
             fontWeight={700}
             fill="var(--cik-text-3)"
           >
-            {formatValueWithUnit(safeMax, unit, unitLang)}
+            {formatValueWithUnit(safeMax, unit, code)}
           </text>
         </svg>
       </div>

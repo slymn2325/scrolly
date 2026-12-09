@@ -33,6 +33,32 @@ export function normalizeAppLocale(value: unknown): AppLocale | null {
   return normalizeEnabledLanguage(value);
 }
 
+/**
+ * Shared client-safe English-first base fallback resolver.
+ * Returns `'tr'` ONLY for Turkish (`tr`), and `'en'` for the other 11 enabled locales
+ * (as well as unknown/empty values).
+ */
+export function resolveBaseFallbackLocale(value: unknown): SupportedLocale {
+  return normalizeEnabledLanguage(typeof value === 'string' ? value : null) === 'tr'
+    ? 'tr'
+    : 'en';
+}
+
+/**
+ * Client-safe locale-aware fact path builder.
+ * Preserves `/fact/<slug>` for Turkish, `/en/fact/<slug>` for English,
+ * and `/<lang>/fact/<slug>` for the other 10 enabled locales.
+ */
+export function buildFactPathForLang(
+  primarySlug: string,
+  lang: EnabledLanguageCode
+): string {
+  const cleanSlug = encodeURIComponent(String(primarySlug || '').trim());
+  if (lang === 'tr') return `/fact/${cleanSlug}`;
+  if (lang === 'en') return `/en/fact/${cleanSlug}`;
+  return `/${lang}/fact/${cleanSlug}`;
+}
+
 function readNamedCookieFromHeader(
   cookieHeader: string | null | undefined,
   cookieName: string

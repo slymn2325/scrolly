@@ -8,8 +8,11 @@ import {
   getLanguageMeta,
   type EnabledLanguageCode,
 } from '@/lib/languages';
+import { buildFactPathForLang } from '@/lib/locale';
 import type { FactCard, LocalizedContent } from '@/types/fact';
 import { factHasLocale } from '@/utils/factsData';
+
+export { buildFactPathForLang };
 
 export const CANONICAL_ORIGIN = 'https://scrolly.live';
 
@@ -74,16 +77,6 @@ export function getEnabledTranslatedLangsForFact(
   fact: FactCard
 ): EnabledLanguageCode[] {
   return ENABLED_LANG_CODES.filter((code) => hasFactTranslatedContent(fact, code));
-}
-
-export function buildFactPathForLang(
-  primarySlug: string,
-  lang: EnabledLanguageCode
-): string {
-  const cleanSlug = encodeURIComponent(String(primarySlug || '').trim());
-  if (lang === 'tr') return `/fact/${cleanSlug}`;
-  if (lang === 'en') return `/en/fact/${cleanSlug}`;
-  return `/${lang}/fact/${cleanSlug}`;
 }
 
 export function buildFactCanonicalUrlForLang(

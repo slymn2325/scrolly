@@ -17,21 +17,31 @@ import {
 import type { DuelChallengeConfig } from '@/components/DuelModal';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import {
-  type CategoryFilter,
-  getCategoryMeta,
-  type Language,
-  translations,
-  VOCABULARY_META,
-} from '@/i18n/translations';
+  getSyncUiStrings,
+  getUiDirection,
+  loadUiStrings,
+  type UiStrings,
+} from '@/i18n/lazyLoader';
+import { getCategoryMeta } from '@/i18n/translations';
+import {
+  normalizeEnabledLanguage,
+  type EnabledLanguageCode,
+} from '@/lib/languages';
+import { resolveBaseFallbackLocale } from '@/lib/locale';
+import {
+  buildVocabQuizEntry,
+  factToEffectiveQuizEntry,
+  QUIZ_CARD_COPY,
+  resolveVocabPosLabel,
+  type EffectiveQuizEntry,
+} from '@/lib/quizLocalization';
 import type { VocabPartOfSpeech, VocabularyCard } from '@/types/vocabulary';
 import type { ChallengeQuestionSnapshot } from '@/types/challenge';
-import type { FactCard, GuessChallenge } from '@/types/fact';
 import { Button } from '@/components/cikartma';
 import SpoilerRevealText from '@/components/SpoilerRevealText';
 import { motionSpring } from '@/lib/motion';
 import { trackEvent } from '@/lib/telemetry';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
-import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 import { prepareQuizOptions, type QuizQuestionItem } from '@/utils/recommendation';
 import { pickSeededFacts } from '@/utils/seededRandom';
 import { extractNumericHintsFromText, type SpoilerTarget } from '@/utils/spoilerMask';
@@ -43,7 +53,7 @@ export type ActiveQuizMode = 'memory' | 'daily' | 'weekly' | 'duel' | 'vocabular
 
 interface MemoryQuizCardProps {
   questions: QuizQuestionItem[];
-  lang: Language;
+  lang: EnabledLanguageCode;
   quizMode?: ActiveQuizMode;
   duelConfig?: DuelChallengeConfig | null;
   vocabularyPool?: VocabularyCard[];
@@ -76,212 +86,6 @@ function formatComboMultiplier(streak: number): string {
   return '1.0x';
 }
 
-interface EffectiveQuizLocalized {
-  title: string;
-  tag?: string;
-  factText: string;
-  deepDiveDetail?: string;
-  sourceHint?: string;
-  sourceName?: string;
-  guessChallenge?: GuessChallenge;
-  quiz: {
-    question: string;
-    options: [string, string, string];
-    correctIndex: 0 | 1 | 2;
-    explanation?: string;
-  };
-}
-
-interface EffectiveQuizEntry {
-  id: string;
-  displayCategory: CategoryFilter;
-  sourceCategory: string;
-  emoji: string;
-  sourceName?: string;
-  tr: EffectiveQuizLocalized;
-  en: EffectiveQuizLocalized;
-  vocabMeta?: {
-    word: string;
-    phonetic: string;
-    partOfSpeech: string;
-    meaningTr: string;
-    exampleEn: string;
-    exampleTr: string;
-  };
-}
-
-function maskStandaloneWord(sentence: string, word: string): string {
-  const cleanWord = word.trim();
-  if (!sentence || !cleanWord) return '';
-  const escaped = cleanWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const matcher = new RegExp(`\\b${escaped}\\b`, 'i');
-  return matcher.test(sentence) ? sentence.replace(matcher, '_____') : '';
-}
-
-const VOCAB_POS_LABELS: Record<VocabPartOfSpeech, { tr: string; en: string }> = {
-  isim: { tr: 'İsim', en: 'Noun' },
-  sıfat: { tr: 'Sıfat', en: 'Adjective' },
-  fiil: { tr: 'Fiil', en: 'Verb' },
-  zarf: { tr: 'Zarf', en: 'Adverb' },
-  edat: { tr: 'Edat', en: 'Preposition' },
-};
-
-function resolveVocabPosLabel(partOfSpeech: VocabPartOfSpeech, lang: Language): string {
-  return VOCAB_POS_LABELS[partOfSpeech]?.[lang] ?? partOfSpeech;
-}
-
-function factToEffectiveQuizEntry(
-  fact: FactCard,
-  forceVocabularyCategory = false
-): EffectiveQuizEntry {
-  const rawCategory = fact.category as string;
-  const isVocabCat = forceVocabularyCategory || rawCategory === 'vocabulary';
-  return {
-    id: fact.id,
-    displayCategory: isVocabCat ? 'vocabulary' : fact.category,
-    sourceCategory: isVocabCat ? 'vocabulary' : rawCategory,
-    emoji: fact.emoji ?? getCategoryMeta(isVocabCat ? 'vocabulary' : rawCategory).emoji,
-    sourceName: fact.sourceName,
-    tr: {
-      title: fact.tr.title,
-      tag: fact.tr.tag,
-      factText: fact.tr.factText,
-      deepDiveDetail: fact.tr.deepDiveDetail,
-      sourceHint: fact.tr.sourceHint,
-      sourceName: fact.tr.sourceName,
-      guessChallenge: fact.tr.guessChallenge,
-      quiz: fact.tr.quiz,
-    },
-    en: {
-      title: fact.en.title,
-      tag: fact.en.tag,
-      factText: fact.en.factText,
-      deepDiveDetail: fact.en.deepDiveDetail,
-      sourceHint: fact.en.sourceHint,
-      sourceName: fact.en.sourceName,
-      guessChallenge: fact.en.guessChallenge,
-      quiz: fact.en.quiz,
-    },
-  };
-}
-
-function buildVocabQuizEntry(
-  card: VocabularyCard,
-  allVocab: VocabularyCard[],
-  index: number,
-  seedKey: string
-): EffectiveQuizEntry {
-  const others = allVocab.filter(
-    (other) => other.id !== card.id && other.word.toLowerCase() !== card.word.toLowerCase()
-  );
-  const samePos = others.filter((other) => other.partOfSpeech === card.partOfSpeech);
-  const diffPos = others.filter((other) => other.partOfSpeech !== card.partOfSpeech);
-  const pickedSame = pickSeededFacts(samePos, 3, `${seedKey}-pos-${card.id}`);
-  const pickedDiff = pickSeededFacts(diffPos, 3, `${seedKey}-diff-${card.id}`);
-  const distractorWords: string[] = [];
-  const distractorMeanings: string[] = [];
-
-  for (const candidate of [...pickedSame, ...pickedDiff]) {
-    if (
-      distractorWords.length < 2 &&
-      candidate.word.toLowerCase() !== card.word.toLowerCase() &&
-      !distractorWords.some((w) => w.toLowerCase() === candidate.word.toLowerCase())
-    ) {
-      distractorWords.push(candidate.word);
-    }
-    if (
-      distractorMeanings.length < 2 &&
-      candidate.meaningTr.toLowerCase() !== card.meaningTr.toLowerCase() &&
-      !distractorMeanings.some((m) => m.toLowerCase() === candidate.meaningTr.toLowerCase())
-    ) {
-      distractorMeanings.push(candidate.meaningTr);
-    }
-  }
-
-  const fallbackEn1 = distractorWords[0] ?? 'ephemeral';
-  const fallbackEn2 = distractorWords[1] ?? 'pragmatic';
-  const enOptions: [string, string, string] = [card.word, fallbackEn1, fallbackEn2];
-
-  const sourceOpts = Array.isArray(card.quizOptions)
-    ? card.quizOptions.map((o) => o.trim()).filter(Boolean).slice(0, 4)
-    : [];
-  let validTrOpts: [string, string, string];
-  let validTrIdx: 0 | 1 | 2;
-  if (sourceOpts.length >= 3 && card.correctIndex <= 2) {
-    validTrOpts = [sourceOpts[0], sourceOpts[1], sourceOpts[2]];
-    validTrIdx = card.correctIndex as 0 | 1 | 2;
-  } else if (sourceOpts.length >= 3) {
-    const correct = sourceOpts[card.correctIndex] || card.meaningTr;
-    const rest = sourceOpts.filter((_, i) => i !== card.correctIndex).slice(0, 2);
-    validTrOpts = [correct, rest[0] ?? 'geçici', rest[1] ?? 'belirsiz'];
-    validTrIdx = 0;
-  } else {
-    validTrOpts = [
-      card.meaningTr,
-      distractorMeanings[0] ?? 'geçici',
-      distractorMeanings[1] ?? 'belirsiz',
-    ];
-    validTrIdx = 0;
-  }
-
-  const posTr = resolveVocabPosLabel(card.partOfSpeech, 'tr');
-  const posEn = resolveVocabPosLabel(card.partOfSpeech, 'en');
-  const synonymList = card.synonyms?.filter((s) => s.trim().length > 0).slice(0, 2) ?? [];
-
-  const maskedSentence = maskStandaloneWord(card.exampleEn, card.word);
-  const trQuestion =
-    index % 2 === 0 && card.exampleEn
-      ? `"${card.exampleEn}" cümlesindeki "${card.word}" (${formatPhoneticForDisplay(card.phonetic)}) kelimesi ne anlama gelir?`
-      : `"${card.word}" (${formatPhoneticForDisplay(card.phonetic)}) kelimesinin Türkçe karşılığı hangisidir?`;
-
-  const enQuestion =
-    index % 2 === 1 && maskedSentence
-      ? `Complete the sentence: "${maskedSentence}"`
-      : `Which English word matches this definition: "${card.definitionEn}"?`;
-
-  return {
-    id: card.id,
-    displayCategory: 'vocabulary',
-    sourceCategory: 'vocabulary',
-    emoji: VOCABULARY_META.emoji,
-    sourceName: 'Scrolly Dil Laboratuvarı',
-    tr: {
-      title: `${card.word} · ${formatPhoneticForDisplay(card.phonetic)}`,
-      tag: `Dil Öğrenme · ${posTr}`,
-      factText: `${card.exampleEn} · "${card.exampleTr}"`,
-      deepDiveDetail: `${card.word} (${posTr}): ${card.meaningTr}. Tanım: ${card.definitionEn}`,
-      sourceName: 'Scrolly Dil Laboratuvarı',
-      quiz: {
-        question: trQuestion,
-        options: validTrOpts,
-        correctIndex: validTrIdx,
-        explanation: `"${card.word}" (${posTr}) = ${card.meaningTr}. Tanım: ${card.definitionEn} · Örnek: "${card.exampleTr}"${synonymList.length ? ` · Eş anlam: ${synonymList.join(', ')}` : ''}`,
-      },
-    },
-    en: {
-      title: `${card.word} · ${formatPhoneticForDisplay(card.phonetic)}`,
-      tag: `Language Lab · ${posEn}`,
-      factText: `${card.definitionEn} · "${card.exampleEn}"`,
-      deepDiveDetail: `${card.word} (${posEn}, ${formatPhoneticForDisplay(card.phonetic)}): ${card.definitionEn}`,
-      sourceName: 'Scrolly Language Lab',
-      quiz: {
-        question: enQuestion,
-        options: enOptions,
-        correctIndex: 0,
-        explanation: `"${card.word}" (${posEn}, ${formatPhoneticForDisplay(card.phonetic)}) means: ${card.definitionEn} Example: "${card.exampleEn}"${synonymList.length ? ` · Synonyms: ${synonymList.join(', ')}` : ''}`,
-      },
-    },
-    vocabMeta: {
-      word: card.word,
-      phonetic: formatPhoneticForDisplay(card.phonetic),
-      partOfSpeech: card.partOfSpeech,
-      meaningTr: card.meaningTr,
-      exampleEn: card.exampleEn,
-      exampleTr: card.exampleTr,
-    },
-  };
-}
-
 export default function MemoryQuizCard({
   questions,
   lang,
@@ -295,6 +99,23 @@ export default function MemoryQuizCard({
   onComplete,
   onSkip,
 }: MemoryQuizCardProps) {
+  const langCode: EnabledLanguageCode = normalizeEnabledLanguage(lang) ?? 'en';
+  const baseLang = resolveBaseFallbackLocale(langCode);
+  const dir = getUiDirection(langCode);
+  const quizCopy = QUIZ_CARD_COPY[langCode] ?? QUIZ_CARD_COPY.en;
+  const [t, setT] = useState<UiStrings>(() => getSyncUiStrings(langCode));
+
+  useEffect(() => {
+    let active = true;
+    setT(getSyncUiStrings(langCode));
+    void loadUiStrings(langCode).then((loaded) => {
+      if (active) setT(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [langCode]);
+
   const initialTotalSeconds = duelConfig || quizMode === 'duel' ? 60 : getDefaultDuration(quizMode);
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -341,7 +162,7 @@ export default function MemoryQuizCard({
         const match = vocabMap.get(id);
         if (match && !seenIds.has(match.id)) {
           seenIds.add(match.id);
-          entries.push(buildVocabQuizEntry(match, poolVocab, entries.length, seedKey));
+          entries.push(buildVocabQuizEntry(match, poolVocab, entries.length, seedKey, langCode));
         }
       }
 
@@ -349,10 +170,10 @@ export default function MemoryQuizCard({
         const match = vocabMap.get(q.fact.id);
         if (match && !seenIds.has(match.id)) {
           seenIds.add(match.id);
-          entries.push(buildVocabQuizEntry(match, poolVocab, entries.length, seedKey));
+          entries.push(buildVocabQuizEntry(match, poolVocab, entries.length, seedKey, langCode));
         } else if (!seenIds.has(q.fact.id)) {
           seenIds.add(q.fact.id);
-          entries.push(factToEffectiveQuizEntry(q.fact, true));
+          entries.push(factToEffectiveQuizEntry(q.fact, langCode, true));
         }
       }
 
@@ -365,7 +186,7 @@ export default function MemoryQuizCard({
         );
         for (const item of extra) {
           seenIds.add(item.id);
-          entries.push(buildVocabQuizEntry(item, poolVocab, entries.length, seedKey));
+          entries.push(buildVocabQuizEntry(item, poolVocab, entries.length, seedKey, langCode));
         }
       }
 
@@ -375,15 +196,14 @@ export default function MemoryQuizCard({
     return questions.map((item, idx) => {
       const matchedVocab = vocabMap.get(item.fact.id);
       if (matchedVocab) {
-        return buildVocabQuizEntry(matchedVocab, poolVocab, idx, seedKey);
+        return buildVocabQuizEntry(matchedVocab, poolVocab, idx, seedKey, langCode);
       }
-      return factToEffectiveQuizEntry(item.fact);
+      return factToEffectiveQuizEntry(item.fact, langCode);
     });
-  }, [questions, duelConfig, quizMode, vocabularyPool]);
+  }, [questions, duelConfig, quizMode, vocabularyPool, langCode]);
 
-  const t = translations[lang];
   const currentEntry = effectiveQuestions[currentIndex];
-  const localized = currentEntry?.[lang];
+  const localized = currentEntry?.active;
   const catMeta = currentEntry
     ? getCategoryMeta(currentEntry.displayCategory)
     : getCategoryMeta('science');
@@ -392,8 +212,8 @@ export default function MemoryQuizCard({
     if (!currentEntry || !localized) {
       return { options: [] as string[], correctIndex: 0 };
     }
-    return prepareQuizOptions(localized.quiz, `${currentEntry.id}-${lang}`);
-  }, [localized, currentEntry, lang]);
+    return prepareQuizOptions(localized.quiz, `${currentEntry.id}-${langCode}`);
+  }, [localized, currentEntry, langCode]);
 
   const quizSpoilerTarget = useMemo<SpoilerTarget | null>(() => {
     if (!localized) return null;
@@ -427,9 +247,9 @@ export default function MemoryQuizCard({
         sourceHint: localized.sourceHint,
         quiz: localized.quiz,
       },
-      lang
+      baseLang
     );
-  }, [localized, lang]);
+  }, [localized, baseLang]);
 
   const hasAnswered = selectedOption !== null || timedOut;
   const isCorrect = selectedOption !== null && selectedOption === prepared.correctIndex;
@@ -660,7 +480,7 @@ export default function MemoryQuizCard({
 
   const timerPct = Math.min(100, Math.round((timeLeft / totalBudgetUsed) * 100));
   const urgentTimer = timeLeft <= 10 && !timedOut;
-  const scrollaLabel = lang === 'tr' ? 'Scrolla Düellosu' : 'Scrolla Duel';
+  const scrollaLabel = quizCopy.scrollaDuel;
   const modeLabel = isDuelMode
     ? scrollaLabel
     : quizMode === 'daily'
@@ -678,7 +498,7 @@ export default function MemoryQuizCard({
     localized.factText;
   const resolvedSource = localized.sourceName || currentEntry.sourceName || localized.sourceHint;
   const resolvedVocabPos = currentEntry.vocabMeta
-    ? resolveVocabPosLabel(currentEntry.vocabMeta.partOfSpeech as VocabPartOfSpeech, lang)
+    ? resolveVocabPosLabel(currentEntry.vocabMeta.partOfSpeech as VocabPartOfSpeech, langCode)
     : '';
   const hideVocabTargetBeforeAnswer = Boolean(
     currentEntry.vocabMeta &&
@@ -702,6 +522,7 @@ export default function MemoryQuizCard({
 
   return (
     <motion.div
+      dir={dir}
       initial={reduced ? { opacity: 1 } : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={reduced ? { duration: 0.15 } : motionSpring.sheetOpen}
@@ -740,7 +561,7 @@ export default function MemoryQuizCard({
                   data-testid="duel-live-pill"
                   className="cik-caption-2 rounded-pill bg-cik-mint px-2 py-1 text-cik-mint-text"
                 >
-                  {lang === 'tr' ? 'Canlı' : 'Live'}
+                  {quizCopy.live}
                 </span>
               ))}
           </div>
@@ -816,9 +637,7 @@ export default function MemoryQuizCard({
             data-testid="quiz-progress-counter"
             className="cik-caption-2 cik-tabular inline-flex items-center rounded-pill bg-cik-surface-2 px-2.5 py-1 text-cik-text-2"
           >
-            {lang === 'tr'
-              ? `Çözülen: ${solvedCount}/${totalCount} · Soru ${currentIndex + 1}/${totalCount}`
-              : `Solved: ${solvedCount}/${totalCount} · Q ${currentIndex + 1}/${totalCount}`}
+            {quizCopy.progressCounter(solvedCount, totalCount, currentIndex + 1)}
           </span>
         </div>
         <span className="cik-footnote inline-flex items-center gap-2 text-cik-text-2">
@@ -830,7 +649,7 @@ export default function MemoryQuizCard({
             height={16}
             className="h-4 w-4 shrink-0 object-contain"
           />
-          {catMeta.label[lang]}
+          {catMeta.label[langCode] ?? catMeta.label[baseLang]}
           {quizMode === 'weekly' ? <span className="cik-tabular">· 2x</span> : null}
         </span>
       </div>
@@ -846,7 +665,7 @@ export default function MemoryQuizCard({
               height={16}
               className="h-4 w-4 shrink-0 object-contain"
             />
-            <span>{localized.tag || catMeta.label[lang]}</span>
+            <span>{localized.tag || catMeta.label[langCode] || catMeta.label[baseLang]}</span>
           </p>
           {currentEntry.vocabMeta && !hideVocabTargetBeforeAnswer ? (
             <button
@@ -859,7 +678,7 @@ export default function MemoryQuizCard({
               className="cik-caption-2 inline-flex min-h-11 items-center gap-1 rounded-xl border border-cik-line bg-cik-surface px-3 text-cik-text hover:bg-cik-surface-2 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
             >
               <Volume2 size={16} strokeWidth={2} aria-hidden="true" />
-              <span>{lang === 'tr' ? 'Dinle' : 'Listen'}</span>
+              <span>{quizCopy.listen}</span>
             </button>
           ) : null}
         </div>
@@ -870,7 +689,7 @@ export default function MemoryQuizCard({
           >
             <HelpCircle size={16} strokeWidth={2} aria-hidden="true" />
             <span>
-              {lang === 'tr' ? 'Gizli kelime' : 'Mystery word'} · {resolvedVocabPos}
+              {quizCopy.mysteryWord} · {resolvedVocabPos}
             </span>
           </p>
         ) : (
@@ -879,7 +698,7 @@ export default function MemoryQuizCard({
               text={localized.title}
               target={quizSpoilerTarget}
               revealed={hasAnswered}
-              badgeLabel={lang === 'tr' ? 'Gizli cevap' : 'Hidden answer'}
+              badgeLabel={quizCopy.hiddenAnswer}
             />
           </p>
         )}

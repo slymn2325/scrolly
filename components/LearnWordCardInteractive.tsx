@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { CheckCircle2, Sparkles, Volume2, XCircle } from 'lucide-react';
+import { resolveVocabPosLabel } from '@/lib/quizLocalization';
 import type { VocabularyCard } from '@/types/vocabulary';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 
@@ -66,7 +67,7 @@ export default function LearnWordCardInteractive({
               {card.cefrLevel || 'B2'}
             </span>
             <span className="rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta">
-              {card.partOfSpeech}
+              {resolveVocabPosLabel(card.partOfSpeech, nativeLang)}
             </span>
             {card.examTags?.slice(0, 2).map((tag) => (
               <span

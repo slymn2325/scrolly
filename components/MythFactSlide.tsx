@@ -26,12 +26,13 @@ import {
   normalizeEnabledLanguage,
   type EnabledLanguageCode,
 } from '@/lib/languages';
+import { resolveBaseFallbackLocale } from '@/lib/locale';
+import { resolveMythSourceMeta } from '@/lib/slideLocale';
 import { motionSpring, pressTransition } from '@/lib/motion';
 import { trackEvent } from '@/lib/telemetry';
 import type { FactCard, MythFactPayload } from '@/types/fact';
 import { getFactPrimarySlug } from '@/utils/factsData';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
-import { safeExternalHref } from '@/utils/phoneticDisplay';
 
 export interface MythFactAnswerResult {
   factId: string;
@@ -277,8 +278,8 @@ export default function MythFactSlide({
   onSuccessSound,
   onWrongSound,
 }: MythFactSlideProps) {
-  const langCode = normalizeEnabledLanguage(lang) ?? 'tr';
-  const uiLang: Language = langCode === 'en' ? 'en' : 'tr';
+  const langCode = normalizeEnabledLanguage(lang) ?? 'en';
+  const baseLang = resolveBaseFallbackLocale(langCode);
   const copy = MYTH_COPY[langCode] ?? MYTH_COPY.en;
   const dir = getLanguageMeta(langCode)?.dir ?? 'ltr';
   const catMeta = getCategoryMeta(fact.category);
@@ -345,9 +346,10 @@ export default function MythFactSlide({
 
   const isCorrect =
     choice !== null && (payload.verdict === 'nuanced' || choice === payload.verdict);
-  const sourceUrl = safeExternalHref(fact[uiLang].sourceUrl || fact.sourceUrl);
-  const sourceName =
-    fact[uiLang].sourceName || fact.sourceName || fact[uiLang].sourceHint || '';
+  const { sourceUrl, sourceName } = useMemo(
+    () => resolveMythSourceMeta(fact, langCode),
+    [fact, langCode]
+  );
 
   return (
     <div
@@ -406,7 +408,7 @@ export default function MythFactSlide({
         <div className="flex items-center justify-between gap-2">
           <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-bg-elevated/90 px-3 py-1 text-cik-text shadow-e1 backdrop-blur-md">
             <span>{catMeta.emoji}</span>
-            <span>{catMeta.label[langCode] ?? catMeta.label[uiLang]}</span>
+            <span>{catMeta.label[langCode] ?? catMeta.label[baseLang]}</span>
           </span>
 
           <div className="flex items-center gap-1.5">

@@ -10,9 +10,10 @@ import {
   normalizeEnabledLanguage,
   type EnabledLanguageCode,
 } from '@/lib/languages';
+import { resolveBaseFallbackLocale } from '@/lib/locale';
+import { resolveRelatedFactPresentation } from '@/lib/slideLocale';
 import type { FactCard } from '@/types/fact';
 import {
-  buildFactHref,
   getFactPrimarySlug,
   getRelatedFactsFromPool,
 } from '@/utils/factsData';
@@ -106,8 +107,8 @@ export default function RelatedFactChain({
   onSeriesCompleted,
   className = '',
 }: RelatedFactChainProps) {
-  const langCode = normalizeEnabledLanguage(lang) ?? 'tr';
-  const uiLang: Language = langCode === 'en' ? 'en' : 'tr';
+  const langCode = normalizeEnabledLanguage(lang) ?? 'en';
+  const baseLang = resolveBaseFallbackLocale(langCode);
   const copy = CHAIN_COPY[langCode] ?? CHAIN_COPY.en;
   const dir = getLanguageMeta(langCode)?.dir ?? 'ltr';
   const reduced = useReducedMotion() === true;
@@ -280,9 +281,12 @@ export default function RelatedFactChain({
             <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
               {relatedCards.map((rel) => {
                 const relCat = getCategoryMeta(rel.category);
-                const relTitle =
-                  rel.translations?.[langCode]?.title || rel[uiLang].title;
                 const relSlug = getFactPrimarySlug(rel);
+                const { title: relTitle, href: relHref } = resolveRelatedFactPresentation(
+                  rel,
+                  langCode,
+                  relSlug
+                );
 
                 if (onSelectFact) {
                   return (
@@ -297,7 +301,7 @@ export default function RelatedFactChain({
                     >
                       <span className="min-w-0 flex-1">
                         <span className="cik-caption-2 block text-cik-text-2">
-                          {relCat.emoji} {relCat.label[langCode] ?? relCat.label[uiLang]}
+                          {relCat.emoji} {relCat.label[langCode] ?? relCat.label[baseLang]}
                         </span>
                         <span className="cik-caption-1 line-clamp-2 text-cik-text">
                           {relTitle}
@@ -311,12 +315,12 @@ export default function RelatedFactChain({
                 return (
                   <Link
                     key={rel.id}
-                    href={buildFactHref(relSlug, uiLang)}
+                    href={relHref}
                     className="flex items-center justify-between gap-2 rounded-cik-sm border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-left transition hover:border-cik-cta"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="cik-caption-2 block text-cik-text-2">
-                        {relCat.emoji} {relCat.label[langCode] ?? relCat.label[uiLang]}
+                        {relCat.emoji} {relCat.label[langCode] ?? relCat.label[baseLang]}
                       </span>
                       <span className="cik-caption-1 line-clamp-2 text-cik-text">
                         {relTitle}

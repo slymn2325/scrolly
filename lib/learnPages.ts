@@ -1,6 +1,11 @@
+import {
+  getAllStarterVocabProjectedCards,
+  projectStarterVocabCardsForPair,
+} from '@/data/starterVocabConcepts';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { getVocabularyCardsFilteredServer } from '@/lib/db';
 import {
+  ENABLED_LANG_CODES,
   isEnabledLanguage,
   type EnabledLanguageCode,
 } from '@/lib/languages';
@@ -488,6 +493,20 @@ export async function getAllLearnPageEntries(): Promise<LearnPageEntry[]> {
     });
   }
 
+  for (const projected of getAllStarterVocabProjectedCards()) {
+    const baseSlug = slugifyLearnWord(projected.card.romanization || projected.card.word);
+    const key = `${projected.pair}::${baseSlug}`;
+    const wordSlug = seenKeys.has(key) ? `${baseSlug}-${projected.conceptId}` : baseSlug;
+    pushEntry({
+      pair: projected.pair,
+      wordSlug,
+      nativeLang: projected.nativeLang,
+      targetLang: projected.targetLang,
+      card: projected.card,
+      isShowcase: false,
+    });
+  }
+
   const dbResult = await getVocabularyCardsFilteredServer({ limit: 500 }).catch(() => ({
     source: 'local' as const,
     vocabulary: [] as VocabularyCard[],
@@ -510,6 +529,59 @@ export async function getAllLearnPageEntries(): Promise<LearnPageEntry[]> {
   }
 
   return entries;
+}
+
+const STATIC_A1_STARTER_PAIR_LIMIT = 24;
+
+/**
+ * Returns a bounded static-param list for `app/learn/[pair]/[wordSlug]/page.tsx`:
+ * all curated showcase cards, existing `tr-en` bundled cards, and a bounded A1 starter subset.
+ * All remaining projected pair pages resolve dynamically via ISR (`revalidate = 3600`).
+ */
+export function getStaticLearnPageParams(): Array<{ pair: string; wordSlug: string }> {
+  const params: Array<{ pair: string; wordSlug: string }> = [];
+  const seen = new Set<string>();
+
+  const pushParam = (pair: string, wordSlug: string) => {
+    const key = `${pair}::${wordSlug}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    params.push({ pair, wordSlug });
+  };
+
+  for (const showcase of CURATED_LEARN_SHOWCASE_CARDS) {
+    pushParam(showcase.pair, showcase.wordSlug);
+  }
+
+  for (const vocab of getVocabularyFacts()) {
+    pushParam('tr-en', slugifyLearnWord(vocab.word));
+  }
+
+  const starterPairs: Array<[EnabledLanguageCode, EnabledLanguageCode]> = [
+    ['es', 'de'],
+    ['ja', 'fr'],
+  ];
+  for (const code of ENABLED_LANG_CODES) {
+    if (code !== 'en') {
+      starterPairs.push(['en', code]);
+      starterPairs.push([code, 'en']);
+    }
+  }
+
+  let addedStarter = 0;
+  for (const [nativeLang, targetLang] of starterPairs) {
+    if (addedStarter >= STATIC_A1_STARTER_PAIR_LIMIT) break;
+    const projected = projectStarterVocabCardsForPair(nativeLang, targetLang);
+    const firstA1 = projected.find((item) => item.card.cefrLevel === 'A1');
+    if (!firstA1) continue;
+    const baseSlug = slugifyLearnWord(firstA1.card.romanization || firstA1.card.word);
+    const key = `${firstA1.pair}::${baseSlug}`;
+    const wordSlug = seen.has(key) ? `${baseSlug}-${firstA1.conceptId}` : baseSlug;
+    pushParam(firstA1.pair, wordSlug);
+    addedStarter += 1;
+  }
+
+  return params;
 }
 
 export async function resolveLearnPageEntry(

@@ -18,6 +18,11 @@ import {
   normalizeEnabledLanguage,
   type EnabledLanguageCode,
 } from '@/lib/languages';
+import { resolveBaseFallbackLocale } from '@/lib/locale';
+import {
+  resolveClientFactCopy,
+  resolveTimelineFallbackEvents,
+} from '@/lib/slideLocale';
 import { motionSpring, pressTransition } from '@/lib/motion';
 import { trackEvent } from '@/lib/telemetry';
 import type { FactCard, TimelineEventItem } from '@/types/fact';
@@ -223,7 +228,7 @@ function parseChronologicalYear(rawYear: string): number {
 
 function buildInitialShuffledEvents(
   fact: FactCard,
-  uiLang: Language
+  langCode: EnabledLanguageCode
 ): { sorted: IndexedTimelineEvent[]; initial: IndexedTimelineEvent[] } {
   const rawList = Array.isArray(fact.timelineEvents) ? fact.timelineEvents.slice(0, 3) : [];
   const sourceEvents: TimelineEventItem[] =
@@ -231,13 +236,7 @@ function buildInitialShuffledEvents(
       ? rawList
       : [
           ...rawList,
-          ...(rawList.length === 0
-            ? [
-                { year: '1903', title: fact[uiLang].title },
-                { year: '1969', title: fact[uiLang].factText.slice(0, 64) },
-                { year: '2024', title: fact[uiLang].deepDiveDetail.slice(0, 64) || fact[uiLang].title },
-              ]
-            : []),
+          ...(rawList.length === 0 ? resolveTimelineFallbackEvents(fact, langCode) : []),
         ].slice(0, 3);
 
   const indexed: IndexedTimelineEvent[] = sourceEvents.map((ev, idx) => ({
@@ -280,16 +279,20 @@ export default function TimelineSlide({
   onSuccessSound,
   onWrongSound,
 }: TimelineSlideProps) {
-  const langCode = normalizeEnabledLanguage(lang) ?? 'tr';
-  const uiLang: Language = langCode === 'en' ? 'en' : 'tr';
+  const langCode = normalizeEnabledLanguage(lang) ?? 'en';
+  const baseLang = resolveBaseFallbackLocale(langCode);
+  const localizedFact = useMemo(
+    () => resolveClientFactCopy(fact, langCode),
+    [fact, langCode]
+  );
   const copy = TIMELINE_COPY[langCode] ?? TIMELINE_COPY.en;
   const dir = getLanguageMeta(langCode)?.dir ?? 'ltr';
   const catMeta = getCategoryMeta(fact.category);
   const reduced = useReducedMotion() === true;
 
   const { sorted, initial } = useMemo(
-    () => buildInitialShuffledEvents(fact, uiLang),
-    [fact, uiLang]
+    () => buildInitialShuffledEvents(fact, langCode),
+    [fact, langCode]
   );
 
   const [ordered, setOrdered] = useState<IndexedTimelineEvent[]>(initial);
@@ -395,7 +398,7 @@ export default function TimelineSlide({
           emoji={fact.emoji ?? catMeta.emoji}
           lang={langCode}
           isActive={isActive}
-          topicText={fact[uiLang].title}
+          topicText={localizedFact.title}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-cik-bg/75 via-cik-bg/65 to-cik-bg/95" />
       </div>
@@ -414,11 +417,11 @@ export default function TimelineSlide({
               <span>{copy.badge}</span>
             </span>
             <span className="cik-caption-2 rounded-pill border border-cik-line bg-cik-surface-2 px-2.5 py-1 text-cik-text-2">
-              {catMeta.emoji} {catMeta.label[langCode] ?? catMeta.label[uiLang]}
+              {catMeta.emoji} {catMeta.label[langCode] ?? catMeta.label[baseLang]}
             </span>
           </div>
 
-          <h2 className="cik-title-3 mt-3 text-cik-text">{fact[uiLang].title}</h2>
+          <h2 className="cik-title-3 mt-3 text-cik-text">{localizedFact.title}</h2>
           <p className="cik-caption-1 mt-1 text-cik-text-2">{copy.instruction}</p>
 
           <div className="mt-3 flex items-center justify-between text-cik-text-3">

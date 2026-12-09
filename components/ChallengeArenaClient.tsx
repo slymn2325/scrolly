@@ -14,6 +14,11 @@ import {
 } from 'lucide-react';
 import { Button, Toast } from '@/components/cikartma';
 import MemoryQuizCard from '@/components/MemoryQuizCard';
+import {
+  normalizeEnabledLanguage,
+  type EnabledLanguageCode,
+} from '@/lib/languages';
+import { readUiLanguageCookie } from '@/lib/locale';
 import type { ChallengeQuestionSnapshot, ChallengeRecord } from '@/types/challenge';
 import { syncProfileToApi, trackEvent } from '@/lib/telemetry';
 import type { VocabularyCard } from '@/types/vocabulary';
@@ -49,6 +54,9 @@ export default function ChallengeArenaClient({
 }: ChallengeArenaClientProps) {
   const lang = challenge.lang;
   const isEn = lang === 'en';
+  const [uiLang, setUiLang] = useState<EnabledLanguageCode>(
+    () => normalizeEnabledLanguage(challenge.lang) ?? 'en'
+  );
   const [stage, setStage] = useState<'intro' | 'playing' | 'result'>('intro');
   const [nickname, setNickname] = useState('');
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -61,6 +69,10 @@ export default function ChallengeArenaClient({
   const displayQuestionCount = questions.length > 0 ? questions.length : challenge.totalQuestions;
 
   useEffect(() => {
+    const cookieLang = readUiLanguageCookie();
+    if (cookieLang) {
+      setUiLang(cookieLang);
+    }
     const mem = loadUserMemory();
     setSoundEnabled(mem.soundEnabled);
     if (mem.nickname) {
@@ -276,7 +288,7 @@ export default function ChallengeArenaClient({
           <div className="flex min-h-0 flex-1 flex-col">
             <MemoryQuizCard
               questions={questions}
-              lang={lang}
+              lang={uiLang}
               quizMode={quizModeForChallenge}
               vocabularyPool={vocabularyPool}
               onAnswerSound={(isCorrect) =>

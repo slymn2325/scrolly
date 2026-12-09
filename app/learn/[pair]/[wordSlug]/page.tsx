@@ -6,7 +6,7 @@ import LearnWordCardInteractive from '@/components/LearnWordCardInteractive';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import { CANONICAL_ORIGIN } from '@/lib/factMultilingual';
 import { getLanguageMeta } from '@/lib/languages';
-import { getAllLearnPageEntries, resolveLearnPageEntry } from '@/lib/learnPages';
+import { getStaticLearnPageParams, resolveLearnPageEntry } from '@/lib/learnPages';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
 import { buildFactMetaDescription, fitDocumentTitle } from '@/utils/factSeo';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
@@ -46,11 +46,7 @@ function buildLearnDescription(
 }
 
 export async function generateStaticParams() {
-  const entries = await getAllLearnPageEntries();
-  return entries.map((entry) => ({
-    pair: entry.pair,
-    wordSlug: entry.wordSlug,
-  }));
+  return getStaticLearnPageParams();
 }
 
 export async function generateMetadata({
