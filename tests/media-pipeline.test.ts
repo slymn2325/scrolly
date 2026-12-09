@@ -186,8 +186,9 @@ test('shared Giphy quota enforcement across quota, mediaMatcher, gifService, ser
     // resolveCardMedia skips Giphy when exhausted (only Wikimedia may be attempted)
     let giphyFetchedInResolve = false;
     globalThis.fetch = (async (input: RequestInfo | URL) => {
-      const urlStr = String(input);
-      if (urlStr.includes('api.giphy.com')) giphyFetchedInResolve = true;
+      const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const { hostname } = new URL(urlStr);
+      if (hostname === 'api.giphy.com') giphyFetchedInResolve = true;
       return new Response(JSON.stringify({ query: { pages: {} } }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
