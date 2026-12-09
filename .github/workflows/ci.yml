@@ -25,19 +25,14 @@ jobs:
       - name: Setup Node.js 22
         uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version-file: 'package.json'
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
       - name: Validate scripts & fact JSON shards
-        run: |
-          node --check scripts/generateFacts.mjs
-          node --check scripts/scientificFactReservoir.mjs
-          node --check scripts/seedVocabularyFacts.mjs
-          node scripts/generateFacts.mjs --dry-run
-          node --input-type=module -e "import fs from 'node:fs'; for (const f of ['space.json','nature.json','human_body.json','history.json','science.json','records.json','statistics.json','facts.json']) { const d = JSON.parse(fs.readFileSync('public/data/facts/' + f, 'utf8')); if (!Array.isArray(d) || d.length === 0) throw new Error(f); } for (const g of ['data/factsGenerated.json','data/vocabularyGenerated.json']) { const d = JSON.parse(fs.readFileSync(g, 'utf8')); if (!Array.isArray(d)) throw new Error(g); }"
+        run: node scripts/validate-ci.mjs
 
   typecheck:
     name: TypeScript type check
@@ -51,7 +46,7 @@ jobs:
       - name: Setup Node.js 22
         uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version-file: 'package.json'
           cache: 'npm'
 
       - name: Install dependencies
@@ -72,7 +67,7 @@ jobs:
       - name: Setup Node.js 22
         uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version-file: 'package.json'
           cache: 'npm'
 
       - name: Install dependencies
@@ -81,8 +76,8 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-  contrast:
-    name: Contrast and theme checks
+  test:
+    name: Run test suite
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -93,14 +88,14 @@ jobs:
       - name: Setup Node.js 22
         uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version-file: 'package.json'
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Contrast and theme checks
-        run: npm run test:contrast
+      - name: Run test suite
+        run: npm test
 
   sentry-api:
     name: Sentry scrubbing and API 503 contract checks
@@ -114,7 +109,7 @@ jobs:
       - name: Setup Node.js 22
         uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version-file: 'package.json'
           cache: 'npm'
 
       - name: Install dependencies
@@ -135,7 +130,7 @@ jobs:
       - name: Setup Node.js 22
         uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version-file: 'package.json'
           cache: 'npm'
 
       - name: Install dependencies
@@ -161,7 +156,7 @@ jobs:
         run: npm run build
 
   verify:
-    needs: [validate, typecheck, lint, contrast, sentry-api, build]
+    needs: [validate, typecheck, lint, test, sentry-api, build]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -172,12 +167,12 @@ jobs:
           VALIDATE_RESULT: ${{ needs.validate.result }}
           TYPECHECK_RESULT: ${{ needs.typecheck.result }}
           LINT_RESULT: ${{ needs.lint.result }}
-          CONTRAST_RESULT: ${{ needs.contrast.result }}
+          TEST_RESULT: ${{ needs.test.result }}
           SENTRY_API_RESULT: ${{ needs.sentry-api.result }}
           BUILD_RESULT: ${{ needs.build.result }}
         run: |
           failed=0
-          for job in VALIDATE_RESULT TYPECHECK_RESULT LINT_RESULT CONTRAST_RESULT SENTRY_API_RESULT BUILD_RESULT; do
+          for job in VALIDATE_RESULT TYPECHECK_RESULT LINT_RESULT TEST_RESULT SENTRY_API_RESULT BUILD_RESULT; do
             result="${!job}"
             echo "${job}=${result}"
             if [ "${result}" != "success" ]; then
