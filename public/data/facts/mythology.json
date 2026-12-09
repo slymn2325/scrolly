@@ -68,7 +68,13 @@
         "unit": "tablets",
         "correctValue": 12
       }
-    }
+    },
+    "seriesSlug": "mythology-series-1",
+    "relatedSlugs": [
+      "why-ten-labours-of-heracles-became-twelve",
+      "order-three-archaeological-breakthroughs-behind-ancient-myths",
+      "antarctic-icefish-has-transparent-blood-zero-hemoglobin"
+    ]
   },
   {
     "id": "mythology-02",
@@ -139,7 +145,13 @@
         "unit": "labours",
         "correctValue": 12
       }
-    }
+    },
+    "seriesSlug": "mythology-series-1",
+    "relatedSlugs": [
+      "the-cosmic-ash-tree-linking-nine-norse-worlds",
+      "twelve-clay-tablets-of-the-epic-of-gilgamesh",
+      "trees-communicate-underground-wood-wide-web"
+    ]
   },
   {
     "id": "mythology-03",
@@ -210,6 +222,633 @@
         "unit": "worlds",
         "correctValue": 9
       }
-    }
+    },
+    "seriesSlug": "mythology-series-1",
+    "relatedSlugs": [
+      "ancient-egyptian-trial-that-weighed-a-heart-against-a-feather",
+      "why-ten-labours-of-heracles-became-twelve",
+      "greenland-shark-eye-lens-radiocarbon-400-years"
+    ]
+  },
+  {
+    "id": "mythology-04",
+    "category": "mythology",
+    "accentColor": "#eab308",
+    "iconName": "Scroll",
+    "emoji": "⚖️",
+    "readingTimeSec": 25,
+    "visualQuery": "ancient egyptian papyrus feather scale anubis",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "British Museum / Egyptian Book of the Dead",
+    "sourceUrl": "https://www.britishmuseum.org/collection/galleries/egyptian-death-and-afterlife-mummies",
+    "tr": {
+      "title": "Antik Mısır’da Kalbin Bir Devekuşu Tüyüyle Tartıldığı Mahkeme",
+      "slug": "antik-misirda-kalbin-bir-devekusu-tuyuyle-tartildigi-mahkeme",
+      "factText": "Antik Mısır mitolojisinde ölen kişinin kalbi, hakikat ve kozmik düzen tanrıçası Ma’at’ın tüyüne karşı teraziye konurdu.",
+      "deepDiveDetail": "Mısırlılar aklın ve vicdanın merkezini beyin değil kalp saydığı için mumyalama sırasında kalp bedende bırakılır, kalbi tüyden hafif gelenlerin öte dünyaya geçtiğine inanılırdı.",
+      "sourceHint": "British Museum — Book of the Dead",
+      "sourceName": "British Museum / Egyptian Book of the Dead",
+      "sourceUrl": "https://www.britishmuseum.org/collection/galleries/egyptian-death-and-afterlife-mummies",
+      "tag": "Mısır Mitolojisi",
+      "quiz": {
+        "question": "Antik Mısır mumyalama ritüellerinde kalp neden diğer organlar gibi çıkarılmayıp bedende bırakılırdı?",
+        "options": [
+          "Ahlaki hafızanın ve öte dünya yargılamasının merkezi kabul edildiği için",
+          "Kalbin mumyalanmasının teknik olarak imkânsız olması nedeniyle",
+          "Yalnızca firavunlarda kalp bulunduğu için"
+        ],
+        "correctIndex": 0,
+        "explanation": "Ölüler Kitabı’na göre Anubis’in terazisinde Ma’at’ın tüyüyle tartılacak olan organ kalpti."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Antik Mısır Ölüler Kitabı’ndaki \"Olumsuz İtiraflar\" listesinde kişi kaç yargıç önünde masumiyetini beyan ederdi?",
+        "min": 10,
+        "max": 80,
+        "step": 1,
+        "unit": "yargıç",
+        "correctValue": 42
+      }
+    },
+    "en": {
+      "title": "The Ancient Egyptian Trial That Weighed a Heart Against a Feather",
+      "slug": "ancient-egyptian-trial-that-weighed-a-heart-against-a-feather",
+      "factText": "In Egyptian mythology, the deceased’s heart was weighed on Anubis’s scales against the ostrich feather of Ma’at, goddess of truth.",
+      "deepDiveDetail": "Because Egyptians saw the heart—not the brain—as the seat of conscience and memory, embalmers left it inside the mummy so it could testify in the Hall of Two Truths.",
+      "sourceHint": "British Museum — Book of the Dead",
+      "sourceName": "British Museum / Egyptian Book of the Dead",
+      "sourceUrl": "https://www.britishmuseum.org/collection/galleries/egyptian-death-and-afterlife-mummies",
+      "tag": "Egyptian Myth",
+      "quiz": {
+        "question": "Why did ancient Egyptian embalmers leave the heart inside the body while removing other organs?",
+        "options": [
+          "They believed the heart held moral memory and was needed for the Weighing of the Heart",
+          "They lacked tools to reach the chest cavity",
+          "Only royal mummies had hearts removed"
+        ],
+        "correctIndex": 0,
+        "explanation": "A heart lighter than Ma’at’s feather granted passage into the afterlife."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "How many divine assessors listened to the Negative Confession in the Egyptian Book of the Dead?",
+        "min": 10,
+        "max": 80,
+        "step": 1,
+        "unit": "judges",
+        "correctValue": 42
+      }
+    },
+    "seriesSlug": "mythology-series-1",
+    "relatedSlugs": [
+      "how-bronze-mirror-lured-sun-out-of-a-cave-in-japanese-myth",
+      "the-cosmic-ash-tree-linking-nine-norse-worlds",
+      "honeybees-can-recognize-human-faces"
+    ]
+  },
+  {
+    "id": "mythology-05",
+    "category": "mythology",
+    "accentColor": "#eab308",
+    "iconName": "Scroll",
+    "emoji": "☀️",
+    "readingTimeSec": 25,
+    "visualQuery": "japanese shinto torii gate sunrise myth art",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Britannica / Amaterasu & Kojiki",
+    "sourceUrl": "https://www.britannica.com/topic/Amaterasu",
+    "tr": {
+      "title": "Güneşi Bir Aynayla Mağaradan Çıkaran Japon Mitolojisi Öyküsü",
+      "slug": "gunesi-bir-aynayla-magaradan-cikaran-japon-mitolojisi-oykusu",
+      "factText": "Japonya’nın en eski yazılı kroniği Kojiki’de güneş tanrıçası Amaterasu bir mağaraya çekilince dünya karanlığa gömülür; diğer tanrılar onu bir bronz ayna ve şenlikle dışarı çeker.",
+      "deepDiveDetail": "Amaterasu mağara aralığından baktığında kendi parlak yansımasını başka bir tanrıça sanarak dışarı adım atar; ayna (Yata no Kagami) Japon imparatorluk sembollerinden biri hâline gelmiştir.",
+      "sourceHint": "Britannica — Amaterasu",
+      "sourceName": "Britannica / Amaterasu & Kojiki",
+      "sourceUrl": "https://www.britannica.com/topic/Amaterasu",
+      "tag": "Japon Mitolojisi",
+      "quiz": {
+        "question": "Kojiki anlatısında Amaterasu’yu karanlık mağaradan dışarı çıkaran kurnaz düzenek neydi?",
+        "options": [
+          "Mağara girişine asılan ayna ve dışarıdaki neşeli dans şenliği",
+          "Mağaranın içine su doldurulması",
+          "Güneşin yerine dev bir fener yakılması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Merakla dışarı bakan Amaterasu aynada kendi ışığını görünce adım attı ve dünya yeniden aydınlandı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Japonya’nın en eski mitolojik kroniği Kojiki hangi yılda derlendi?",
+        "min": 400,
+        "max": 1100,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 712
+      }
+    },
+    "en": {
+      "title": "How a Bronze Mirror Lured the Sun Out of a Cave in Japanese Myth",
+      "slug": "how-bronze-mirror-lured-sun-out-of-a-cave-in-japanese-myth",
+      "factText": "In Japan’s oldest chronicle, the Kojiki, sun goddess Amaterasu hid in a rock cave—plunging the world into darkness until gods tempted her out with a mirror and laughter.",
+      "deepDiveDetail": "Peeking out at the commotion, Amaterasu saw her own radiant reflection in the sacred mirror Yata no Kagami and stepped forth, restoring daylight to heaven and earth.",
+      "sourceHint": "Britannica — Amaterasu",
+      "sourceName": "Britannica / Amaterasu & Kojiki",
+      "sourceUrl": "https://www.britannica.com/topic/Amaterasu",
+      "tag": "Japanese Myth",
+      "quiz": {
+        "question": "What drew Amaterasu out of the heavenly rock cave in the Kojiki myth?",
+        "options": [
+          "Curiosity over festive laughter and seeing her own bright reflection in a mirror",
+          "A thunderstorm sent by the sea god",
+          "An offer of golden armor"
+        ],
+        "correctIndex": 0,
+        "explanation": "Her own dazzling reflection tricked her into stepping out so the gods could seal the cave behind her."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year CE was the Kojiki, Japan’s oldest surviving chronicle, compiled?",
+        "min": 400,
+        "max": 1100,
+        "step": 1,
+        "unit": "CE",
+        "correctValue": 712
+      }
+    },
+    "seriesSlug": "mythology-series-1",
+    "relatedSlugs": [
+      "trickster-spider-who-won-all-worlds-stories-with-wit",
+      "ancient-egyptian-trial-that-weighed-a-heart-against-a-feather",
+      "alpine-swift-flies-nonstop-for-200-days-without-landing"
+    ]
+  },
+  {
+    "id": "mythology-06",
+    "category": "mythology",
+    "accentColor": "#eab308",
+    "iconName": "Scroll",
+    "emoji": "🕷️",
+    "readingTimeSec": 25,
+    "visualQuery": "west african kente woven textile spider folklore",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Britannica / Anansi Folklore",
+    "sourceUrl": "https://www.britannica.com/topic/Anansi",
+    "tr": {
+      "title": "Kaba Kuvvet Yerine Zekâsıyla Tüm Hikâyeleri Kazanan Örümcek Kahraman",
+      "slug": "kaba-kuvvet-yerine-zekasiyla-tum-hikayeleri-kazanan-orumcek-kahraman",
+      "factText": "Batı Afrika Akan geleneğinin düzenbaz kahramanı Anansi, gök tanrısı Nyame’nin imkânsız görevlerini güçle değil kıvrak zekâyla aşarak tüm hikâyeleri insanlığa getirdi.",
+      "deepDiveDetail": "Anansi öyküleri, Atlantik ötesine taşınarak Karayipler ve Amerika’da da kuşaklar boyu sözlü direniş ve bilgelik geleneğinin sembolüne dönüştü.",
+      "sourceHint": "Britannica — Anansi",
+      "sourceName": "Britannica / Anansi Folklore",
+      "sourceUrl": "https://www.britannica.com/topic/Anansi",
+      "tag": "Afrika Mitolojisi",
+      "quiz": {
+        "question": "Anansi öykülerinin temel teması hangi yeteneğin üstünlüğünü vurgular?",
+        "options": [
+          "Fiziksel güç yerine zekâ, strateji ve söz ustalığının",
+          "Savaş silahlarının",
+          "Kraliyet soyunun"
+        ],
+        "correctIndex": 0,
+        "explanation": "Küçük bir örümcek olan Anansi, çok daha güçlü rakipleri akıl oyunlarıyla alt eder."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Klasik Akan efsanesinde gök tanrısı Nyame, hikâye sandığı karşılığında Anansi’den kaç tehlikeli yaratık yakalamasını istedi?",
+        "min": 1,
+        "max": 12,
+        "step": 1,
+        "unit": "yaratık",
+        "correctValue": 4
+      }
+    },
+    "en": {
+      "title": "The Trickster Spider Who Won All the World’s Stories With Wit",
+      "slug": "trickster-spider-who-won-all-worlds-stories-with-wit",
+      "factText": "In West African Akan folklore, Anansi the spider outsmarted far larger creatures to earn the Sky God’s box of stories for humanity.",
+      "deepDiveDetail": "Carried across the Atlantic into Caribbean and American storytelling, Anansi became an enduring emblem of cleverness triumphing over brute force.",
+      "sourceHint": "Britannica — Anansi",
+      "sourceName": "Britannica / Anansi Folklore",
+      "sourceUrl": "https://www.britannica.com/topic/Anansi",
+      "tag": "African Folklore",
+      "quiz": {
+        "question": "What core lesson runs through West African Anansi trickster tales?",
+        "options": [
+          "Cleverness and strategy can overcome overwhelming physical strength",
+          "Size always wins in nature",
+          "Stories belong strictly to kings"
+        ],
+        "correctIndex": 0,
+        "explanation": "Anansi uses patience and ingenuity to capture beasts far mightier than himself."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In the classic Akan tale, how many dangerous creatures did Sky God Nyame challenge Anansi to capture?",
+        "min": 1,
+        "max": 12,
+        "step": 1,
+        "unit": "creatures",
+        "correctValue": 4
+      }
+    },
+    "seriesSlug": "mythology-series-2",
+    "relatedSlugs": [
+      "was-pandoras-famous-container-actually-a-box",
+      "how-bronze-mirror-lured-sun-out-of-a-cave-in-japanese-myth",
+      "koala-fingerprints-nearly-identical-to-humans"
+    ]
+  },
+  {
+    "id": "mythology-07",
+    "category": "mythology",
+    "accentColor": "#eab308",
+    "iconName": "Scroll",
+    "emoji": "🏺",
+    "readingTimeSec": 23,
+    "visualQuery": "ancient greek pottery jar amphora museum",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Britannica / Pandora Myth",
+    "sourceUrl": "https://www.britannica.com/topic/Pandora-Greek-mythology",
+    "mythFact": {
+      "claim": "In Hesiod’s original Greek myth, Pandora opened a wooden treasure box rather than a clay storage jar.",
+      "claim_en": "In Hesiod’s original Greek myth, Pandora opened a wooden treasure box rather than a clay storage jar.",
+      "claim_tr": "Hesiodos’un özgün Antik Yunan mitinde Pandora bir kil küp yerine ahşap bir kutu açmıştır.",
+      "verdict": "myth",
+      "explanation": "Hesiod wrote \"pithos\" (a large ceramic storage jar). In the 16th century, scholar Erasmus accidentally translated pithos into Latin as \"pyxis\" (box), creating the lasting phrase \"Pandora’s box.\"",
+      "explanation_en": "Hesiod wrote \"pithos\" (a large ceramic storage jar). In the 16th century, scholar Erasmus accidentally translated pithos into Latin as \"pyxis\" (box), creating the lasting phrase \"Pandora’s box.\"",
+      "explanation_tr": "Hesiodos metinde \"pithos\" (büyük kil küp) sözcüğünü kullandı. 16. yüzyılda Erasmus bunu Latinceye yanlışlıkla \"pyxis\" (kutu) diye çevirince deyim \"Pandora’nın kutusu\" olarak yerleşti."
+    },
+    "tr": {
+      "title": "Pandora’nın Açtığı Şey Gerçekten Bir \"Kutu\" muydu?",
+      "slug": "pandoranin-actigi-sey-gercekten-bir-kutu-muydu",
+      "factText": "Özgün Antik Yunan metninde Pandora’nın açtığı nesne bir kutu değil, büyük bir kil küp (pithos) idi.",
+      "deepDiveDetail": "Rönesans hümanisti Erasmus, 1508’de Yunanca \"pithos\" sözcüğünü Latince \"pyxis\" (küçük kutu) ile karıştırınca tüm dünya edebiyatına bir çeviri hatası yerleşti.",
+      "sourceHint": "Britannica — Pandora",
+      "sourceName": "Britannica / Pandora Myth",
+      "sourceUrl": "https://www.britannica.com/topic/Pandora-Greek-mythology",
+      "tag": "Mitoloji Miti",
+      "quiz": {
+        "question": "\"Pandora’nın kutusu\" ifadesindeki kutu kelimesi tarihte nasıl ortaya çıktı?",
+        "options": [
+          "Erasmus’un Yunanca \"pithos\" (küp) sözcüğünü Latinceye \"pyxis\" (kutu) diye çevirmesiyle",
+          "Arkeologların ahşap bir sandık bulmasıyla",
+          "Hesiodos’un metni sonradan değiştirmesiyle"
+        ],
+        "correctIndex": 0,
+        "explanation": "16. yüzyıldaki tek bir çeviri kayması, antik küpü modern kültüre kutu olarak aktardı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Erasmus’un \"pithos\"u \"pyxis\" (kutu) olarak çevirdiği Adagia derlemesi hangi yılda yayımlandı?",
+        "min": 1450,
+        "max": 1600,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1508
+      }
+    },
+    "en": {
+      "title": "Was Pandora’s Famous Container Actually a Box?",
+      "slug": "was-pandoras-famous-container-actually-a-box",
+      "factText": "In Hesiod’s original Greek poem, Pandora opened a large clay storage jar (pithos)—not a box.",
+      "deepDiveDetail": "Renaissance scholar Erasmus accidentally mistranslated Greek \"pithos\" into Latin \"pyxis\" (box) in 1508, and the slip stuck forever.",
+      "sourceHint": "Britannica — Pandora",
+      "sourceName": "Britannica / Pandora Myth",
+      "sourceUrl": "https://www.britannica.com/topic/Pandora-Greek-mythology",
+      "tag": "Mythology Myth",
+      "quiz": {
+        "question": "How did Pandora’s jar turn into \"Pandora’s box\"?",
+        "options": [
+          "Erasmus mistranslated Greek \"pithos\" (jar) as Latin \"pyxis\" (box) in the 16th century",
+          "Greek potters stopped making jars",
+          "Homer changed the story into a wooden chest"
+        ],
+        "correctIndex": 0,
+        "explanation": "One Renaissance translation slip reshaped a global idiom."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Erasmus publish the Adagia edition containing the \"box\" mistranslation?",
+        "min": 1450,
+        "max": 1600,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1508
+      }
+    },
+    "seriesSlug": "mythology-series-2",
+    "relatedSlugs": [
+      "did-viking-warriors-actually-wear-horned-helmets-in-battle",
+      "trickster-spider-who-won-all-worlds-stories-with-wit",
+      "dolphins-call-each-other-by-signature-whistles"
+    ]
+  },
+  {
+    "id": "mythology-08",
+    "category": "mythology",
+    "accentColor": "#eab308",
+    "iconName": "Scroll",
+    "emoji": "⚔️",
+    "readingTimeSec": 23,
+    "visualQuery": "viking iron helmet museum archaeology norse",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Smithsonian / Viking Horned Helmet Myth",
+    "sourceUrl": "https://www.smithsonianmag.com/smart-news/why-vikings-didnt-wear-horned-helmets-180979348/",
+    "mythFact": {
+      "claim": "Historical Viking warriors routinely wore horned helmets into battle.",
+      "claim_en": "Historical Viking warriors routinely wore horned helmets into battle.",
+      "claim_tr": "Tarihi Viking savaşçıları savaş meydanlarında düzenli olarak boynuzlu miğferler takıyordu.",
+      "verdict": "myth",
+      "explanation": "Archaeologists have never found a Viking Age battle helmet with horns. The iconic image was popularized in the 19th century by costume designer Carl Emil Doepler for Richard Wagner’s Ring opera cycle.",
+      "explanation_en": "Archaeologists have never found a Viking Age battle helmet with horns. The iconic image was popularized in the 19th century by costume designer Carl Emil Doepler for Richard Wagner’s Ring opera cycle.",
+      "explanation_tr": "Arkeologlar Viking Çağı’na ait tek bir boynuzlu savaş miğferi bile bulmamıştır. Bu imge 19. yüzyılda Richard Wagner’in opera kostümleriyle popüler kültürde yerleşti."
+    },
+    "tr": {
+      "title": "Viking Savaşçıları Gerçekten Boynuzlu Miğfer Takar mıydı?",
+      "slug": "viking-savascilari-gercekten-boynuzlu-migfer-takar-miydi",
+      "factText": "Viking Çağı arkeolojisinde tek bir boynuzlu savaş miğferi bile yoktur; bu görüntü 19. yüzyıl opera sahnesinin ürünüdür.",
+      "deepDiveDetail": "1876’daki Bayreuth Festivali’nde Wagner’in Nibelungen Yüzüğü operası için tasarlanan boynuzlu kostümler, gerçek İskandinav arkeolojisinin önüne geçerek kalıcı bir klişeye dönüştü.",
+      "sourceHint": "Smithsonian Magazine",
+      "sourceName": "Smithsonian / Viking Horned Helmet Myth",
+      "sourceUrl": "https://www.smithsonianmag.com/smart-news/why-vikings-didnt-wear-horned-helmets-180979348/",
+      "tag": "Mitoloji Miti",
+      "quiz": {
+        "question": "Boynuzlu Viking miğferi imgesi modern popüler kültüre nereden yayıldı?",
+        "options": [
+          "19. yüzyılda Wagner operaları için hazırlanan sahne kostümlerinden",
+          "Norveç’te bulunan yüzlerce boynuzlu savaş miğferinden",
+          "Romalı tarihçilerin Viking tariflerinden"
+        ],
+        "correctIndex": 0,
+        "explanation": "Gerçek Viking miğferleri sade yuvarlak demir başlıklardı; boynuzlar savaşta tehlikeli bir dezavantaj olurdu."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Wagner’in boynuzlu kostümlerle sahnelenen ilk Nibelungen Yüzüğü festivali hangi yılda düzenlendi?",
+        "min": 1820,
+        "max": 1920,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1876
+      }
+    },
+    "en": {
+      "title": "Did Viking Warriors Actually Wear Horned Helmets in Battle?",
+      "slug": "did-viking-warriors-actually-wear-horned-helmets-in-battle",
+      "factText": "No Viking Age horned battle helmet has ever been excavated—the look was invented for 19th-century opera costumes.",
+      "deepDiveDetail": "Costume designer Carl Emil Doepler added horns for Wagner’s Ring cycle premiere in Bayreuth, creating an image historians have spent a century debunking.",
+      "sourceHint": "Smithsonian Magazine",
+      "sourceName": "Smithsonian / Viking Horned Helmet Myth",
+      "sourceUrl": "https://www.smithsonianmag.com/smart-news/why-vikings-didnt-wear-horned-helmets-180979348/",
+      "tag": "History Myth",
+      "quiz": {
+        "question": "Where did the famous image of horned Viking helmets actually come from?",
+        "options": [
+          "19th-century opera costumes designed for Wagner’s Ring cycle",
+          "Excavated Viking ship burials in Norway",
+          "Medieval Icelandic legal codes"
+        ],
+        "correctIndex": 0,
+        "explanation": "Real Viking helmets were practical rounded iron caps without protruding horns."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Wagner’s Ring cycle premiere at Bayreuth with horned Viking costumes?",
+        "min": 1820,
+        "max": 1920,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1876
+      }
+    },
+    "seriesSlug": "mythology-series-2",
+    "relatedSlugs": [
+      "order-three-landmark-written-sources-of-world-mythology",
+      "was-pandoras-famous-container-actually-a-box",
+      "sea-otters-hold-hands-while-sleeping"
+    ]
+  },
+  {
+    "id": "mythology-09",
+    "category": "mythology",
+    "accentColor": "#eab308",
+    "iconName": "Scroll",
+    "emoji": "⏳",
+    "readingTimeSec": 25,
+    "visualQuery": "ancient clay tablet epic scroll manuscripts",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Britannica / World Mythological Epics",
+    "sourceUrl": "https://www.britannica.com/art/epic",
+    "timelineEvents": [
+      {
+        "year": "2100 BCE",
+        "sortYear": -2100,
+        "title": "Earliest Sumerian poems of Gilgamesh recorded on clay",
+        "title_en": "Earliest Sumerian poems of Gilgamesh recorded on clay",
+        "title_tr": "Gılgamış’ın en eski Sümer şiirleri kil tabletlere yazıldı",
+        "detail": "Formed the roots of the oldest surviving literary epic.",
+        "detail_en": "Formed the roots of the oldest surviving literary epic.",
+        "detail_tr": "Günümüze ulaşan en eski edebi destanın temelini oluşturdu."
+      },
+      {
+        "year": "750 BCE",
+        "sortYear": -750,
+        "title": "Homeric epics Iliad and Odyssey take written form",
+        "title_en": "Homeric epics Iliad and Odyssey take written form",
+        "title_tr": "Homeros’un İlyada ve Odysseia destanları yazıya geçirildi",
+        "detail": "Shaped Mediterranean mythology and Western storytelling.",
+        "detail_en": "Shaped Mediterranean mythology and Western storytelling.",
+        "detail_tr": "Akdeniz mitolojisine ve anlatı geleneğine yön verdi."
+      },
+      {
+        "year": "1220 CE",
+        "sortYear": 1220,
+        "title": "Snorri Sturluson compiles the Prose Edda in Iceland",
+        "title_en": "Snorri Sturluson compiles the Prose Edda in Iceland",
+        "title_tr": "Snorri Sturluson İzlanda’da Mensur Edda’yı derledi",
+        "detail": "Preserved core Norse myths of Odin, Thor, and Yggdrasil.",
+        "detail_en": "Preserved core Norse myths of Odin, Thor, and Yggdrasil.",
+        "detail_tr": "Odin, Thor ve Yggdrasil anlatılarını günümüze taşıdı."
+      }
+    ],
+    "tr": {
+      "title": "Dünya Mitolojisinin Üç Büyük Yazılı Kaynağını Sırala",
+      "slug": "dunya-mitolojisinin-uc-buyuk-yazili-kaynagini-sirala",
+      "factText": "Sümer kil tabletlerinden Homeros destanlarına ve İzlanda Edda’sına kadar sözlü mitler yazıyla ölümsüzleşti.",
+      "deepDiveDetail": "Snorri Sturluson’un 13. yüzyılda derlediği Mensur Edda olmasaydı İskandinav mitolojisinin büyük bölümü unutulup gidecekti.",
+      "sourceHint": "Britannica — Epic",
+      "sourceName": "Britannica / World Mythological Epics",
+      "sourceUrl": "https://www.britannica.com/art/epic",
+      "tag": "Mitoloji Zaman Çizelgesi",
+      "quiz": {
+        "question": "İskandinav mitolojisinin günümüze ulaşmasında Snorri Sturluson’un Mensur Edda’sı neden kritik öneme sahiptir?",
+        "options": [
+          "Sözlü aktarılan Kuzey mitlerini yazılı bir el kitabında sistemli biçimde koruduğu için",
+          "Gılgamış Destanı’nı Latinceye çevirdiği için",
+          "Antik Yunan tanrılarını ilk kez listelediği için"
+        ],
+        "correctIndex": 0,
+        "explanation": "13. yüzyıl İzlanda derlemesi, Odin ve Thor öykülerinin ana yazılı kaynağıdır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Snorri Sturluson İskandinav mitlerini derlediği Mensur Edda’yı yaklaşık hangi yılda yazdı?",
+        "min": 900,
+        "max": 1500,
+        "step": 10,
+        "unit": "yılı",
+        "correctValue": 1220
+      }
+    },
+    "en": {
+      "title": "Order Three Landmark Written Sources of World Mythology",
+      "slug": "order-three-landmark-written-sources-of-world-mythology",
+      "factText": "From Sumerian Gilgamesh tablets to Homeric epics and Iceland’s Prose Edda, writing preserved ancient oral mythologies.",
+      "deepDiveDetail": "Without Snorri Sturluson’s 13th-century Prose Edda, much of Norse mythology would have vanished from historical memory.",
+      "sourceHint": "Britannica — Epic",
+      "sourceName": "Britannica / World Mythological Epics",
+      "sourceUrl": "https://www.britannica.com/art/epic",
+      "tag": "Mythology Timeline",
+      "quiz": {
+        "question": "Why is Snorri Sturluson’s Prose Edda vital to our knowledge of Norse mythology?",
+        "options": [
+          "It systematically recorded oral Norse myths in writing during the 13th century",
+          "It translated Gilgamesh into Greek",
+          "It was carved onto Egyptian obelisks"
+        ],
+        "correctIndex": 0,
+        "explanation": "The Prose Edda preserves detailed stories of Odin, Thor, Loki, and Yggdrasil."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Around which year CE did Snorri Sturluson compile the Prose Edda in Iceland?",
+        "min": 900,
+        "max": 1500,
+        "step": 10,
+        "unit": "CE",
+        "correctValue": 1220
+      }
+    },
+    "seriesSlug": "mythology-series-2",
+    "relatedSlugs": [
+      "order-three-archaeological-breakthroughs-behind-ancient-myths",
+      "did-viking-warriors-actually-wear-horned-helmets-in-battle",
+      "worlds-largest-living-organism-is-an-underground-fungus"
+    ]
+  },
+  {
+    "id": "mythology-10",
+    "category": "mythology",
+    "accentColor": "#eab308",
+    "iconName": "Scroll",
+    "emoji": "🏛️",
+    "readingTimeSec": 24,
+    "visualQuery": "troy knossos archaeology ruins mythology discovery",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Britannica / Archaeology of Mythical Cities",
+    "sourceUrl": "https://www.britannica.com/place/Troy-ancient-city-Turkey",
+    "timelineEvents": [
+      {
+        "year": "1870",
+        "sortYear": 1870,
+        "title": "Excavations begin at Hisarlık, site of ancient Troy",
+        "title_en": "Excavations begin at Hisarlık, site of ancient Troy",
+        "title_tr": "Antik Troya’nın yeri Hisarlık’ta büyük kazılar başladı",
+        "detail": "Revealed multi-layered Bronze Age citadels behind the Iliad legend.",
+        "detail_en": "Revealed multi-layered Bronze Age citadels behind the Iliad legend.",
+        "detail_tr": "İlyada efsanesinin ardındaki çok katmanlı Tunç Çağı kentini ortaya çıkardı."
+      },
+      {
+        "year": "1900",
+        "sortYear": 1900,
+        "title": "Arthur Evans uncovers the Minoan palace of Knossos",
+        "title_en": "Arthur Evans uncovers the Minoan palace of Knossos",
+        "title_tr": "Arthur Evans Girit’te Minos uygarlığının Knossos Sarayı’nı ortaya çıkardı",
+        "detail": "Its maze-like halls echoed the Greek myth of the Labyrinth.",
+        "detail_en": "Its maze-like halls echoed the Greek myth of the Labyrinth.",
+        "detail_tr": "Karmaşık koridorları Labirent mitinin tarihsel esin kaynağına ışık tuttu."
+      },
+      {
+        "year": "1952",
+        "sortYear": 1952,
+        "title": "Michael Ventris deciphers Bronze Age Linear B script",
+        "title_en": "Michael Ventris deciphers Bronze Age Linear B script",
+        "title_tr": "Michael Ventris Tunç Çağı Linear B yazısını çözdü",
+        "detail": "Proved Mycenaean tablets recorded early Greek and familiar deity names.",
+        "detail_en": "Proved Mycenaean tablets recorded early Greek and familiar deity names.",
+        "detail_tr": "Miken tabletlerinin erken Yunanca ve tanıdık tanrı adlarını içerdiğini kanıtladı."
+      }
+    ],
+    "tr": {
+      "title": "Mitolojinin Ardındaki Gerçek Kentleri Ortaya Çıkaran Üç Keşif",
+      "slug": "mitolojinin-ardindaki-gercek-kentleri-ortaya-cikaran-uc-kesif",
+      "factText": "Troya kazılarından Knossos Sarayı’na ve Linear B’nin çözülmesine kadar arkeoloji, efsanelerin Tunç Çağı köklerini aydınlattı.",
+      "deepDiveDetail": "Linear B tabletlerinin çözülmesiyle Zeus, Poseidon ve Athena gibi isimlerin Homeros’tan yüzlerce yıl önce bile kayıtlarda yer aldığı kanıtlandı.",
+      "sourceHint": "Britannica — Troy & Knossos",
+      "sourceName": "Britannica / Archaeology of Mythical Cities",
+      "sourceUrl": "https://www.britannica.com/place/Troy-ancient-city-Turkey",
+      "tag": "Arkeoloji Zaman Çizelgesi",
+      "quiz": {
+        "question": "Michael Ventris’in Linear B yazısını çözmesi mitoloji tarihçilerini neden heyecanlandırdı?",
+        "options": [
+          "Homeros’tan yüzyıllar önce Miken tabletlerinde Yunan tanrı adlarının geçtiğini gösterdiği için",
+          "Atlantis’in tam koordinatlarını verdiği için",
+          "Mısır hiyerogliflerini geçersiz kıldığı için"
+        ],
+        "correctIndex": 0,
+        "explanation": "Linear B, Miken döneminin erken Yunanca konuştuğunu ve klasik tanrı adlarının çok eskiye dayandığını kanıtladı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Mimar Michael Ventris, Tunç Çağı Linear B yazısını hangi yılda çözdü?",
+        "min": 1910,
+        "max": 1990,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1952
+      }
+    },
+    "en": {
+      "title": "Order Three Archaeological Breakthroughs Behind Ancient Myths",
+      "slug": "order-three-archaeological-breakthroughs-behind-ancient-myths",
+      "factText": "From excavating Troy and Knossos to deciphering Linear B, archaeology uncovered the Bronze Age world behind Greek legends.",
+      "deepDiveDetail": "Deciphering Linear B revealed early Greek names of Olympian gods recorded on clay tablets centuries before Homer.",
+      "sourceHint": "Britannica — Troy & Knossos",
+      "sourceName": "Britannica / Archaeology of Mythical Cities",
+      "sourceUrl": "https://www.britannica.com/place/Troy-ancient-city-Turkey",
+      "tag": "Archaeology Timeline",
+      "quiz": {
+        "question": "What did Michael Ventris’s decipherment of Linear B prove?",
+        "options": [
+          "Mycenaean tablets were written in early Greek and already named familiar gods",
+          "Knossos was built by Romans",
+          "Troy never existed"
+        ],
+        "correctIndex": 0,
+        "explanation": "Linear B bridged Bronze Age palace archives directly to later Greek language and myth."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Michael Ventris decipher the Bronze Age Linear B script?",
+        "min": 1910,
+        "max": 1990,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1952
+      }
+    },
+    "seriesSlug": "mythology-series-2",
+    "relatedSlugs": [
+      "twelve-clay-tablets-of-the-epic-of-gilgamesh",
+      "order-three-landmark-written-sources-of-world-mythology",
+      "saguaro-cactus-expands-like-accordion-to-store-water"
+    ]
   }
 ]
