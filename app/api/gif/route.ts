@@ -40,10 +40,16 @@ export async function GET(request: Request) {
     if (mode === 'studio') {
       const sessionUser = await getSessionUserFromRequest(request);
       if (!sessionUser) {
-        return NextResponse.json(
-          { ok: false, error: 'unauthorized' },
-          { status: 401, headers: NO_STORE_HEADERS }
-        );
+        const guestRl = checkRateLimit(`gif_studio_guest:${ip}`, 20, 60_000);
+        if (!guestRl.allowed) {
+          return NextResponse.json(
+            { ok: false, error: 'rate_limited' },
+            {
+              status: 429,
+              headers: { ...NO_STORE_HEADERS, 'Retry-After': String(guestRl.retryAfterSec) },
+            }
+          );
+        }
       }
       const rawLimit = Number(url.searchParams.get('limit') || '8');
       const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(8, Math.floor(rawLimit))) : 8;

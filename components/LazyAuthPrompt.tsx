@@ -60,7 +60,18 @@ export type AuthTriggerSource =
   | 'leaderboard'
   | 'duel'
   | 'profile'
-  | 'manual';
+  | 'manual'
+  | 'studio_publish'
+  | 'studio_ai'
+  | 'studio_account';
+
+export function isStudioAuthTrigger(trigger: string | undefined): boolean {
+  return (
+    trigger === 'studio_publish' ||
+    trigger === 'studio_ai' ||
+    trigger === 'studio_account'
+  );
+}
 
 interface LazyAuthPromptProps {
   open: boolean;
@@ -81,7 +92,41 @@ interface LazyAuthPromptProps {
   ) => void;
 }
 
+function getEmailStepTitle(trigger: string | undefined, lang: Language): string {
+  if (trigger === 'studio_publish') {
+    return lang === 'tr'
+      ? 'Hikâyeni yayınlamak için giriş yap'
+      : 'Sign in to publish your story';
+  }
+  if (trigger === 'studio_ai') {
+    return lang === 'tr'
+      ? 'AI kart üretimini açmak için giriş yap'
+      : 'Sign in to unlock AI card generation';
+  }
+  if (trigger === 'studio_account') {
+    return lang === 'tr'
+      ? 'Creator Studio hesabına giriş yap'
+      : 'Sign in to Creator Studio';
+  }
+  return lang === 'tr' ? 'E-posta ile hesabını bağla' : 'Link your account';
+}
+
 function getContextualReason(trigger: string | undefined, lang: Language): string {
+  if (trigger === 'studio_publish') {
+    return lang === 'tr'
+      ? 'Yerel taslağını kaybetmeden yayınlamak, tek satır <iframe> embed kodunu almak ve ayda 2 ücretsiz AI hikâye açmak için e-posta kodu ile doğrula.'
+      : 'Verify with email OTP to publish your local draft, get your 1-line <iframe> embed, and unlock 2 free monthly AI stories.';
+  }
+  if (trigger === 'studio_ai') {
+    return lang === 'tr'
+      ? 'Ayda 2 ücretsiz AI hikâye üretimini açmak için e-posta kodu ile doğrula. Mevcut yerel taslağın korunur.'
+      : 'Verify with email OTP to unlock 2 free monthly AI story generations. Your local draft stays intact.';
+  }
+  if (trigger === 'studio_account') {
+    return lang === 'tr'
+      ? 'Hikâyelerini bulutta saklamak, yayınlanan embedlerini yönetmek ve ayda 2 ücretsiz AI hikâye açmak için e-posta ile giriş yap.'
+      : 'Sign in with email OTP to save drafts to the cloud, manage published embeds, and unlock 2 free monthly AI stories.';
+  }
   if (trigger === 'quiz') {
     return lang === 'tr'
       ? 'Quiz skorun ve XP ilerlemen tüm cihazlarında saklansın.'
@@ -103,6 +148,15 @@ function getContextualReason(trigger: string | undefined, lang: Language): strin
 }
 
 function getNudgeHeadline(trigger: string | undefined, lang: Language): string {
+  if (trigger === 'studio_publish') {
+    return lang === 'tr' ? 'Taslağını yayınla' : 'Publish your draft';
+  }
+  if (trigger === 'studio_ai') {
+    return lang === 'tr' ? 'AI hikâye üretimini aç' : 'Unlock AI generation';
+  }
+  if (trigger === 'studio_account') {
+    return lang === 'tr' ? 'Stüdyo hesabına giriş yap' : 'Sign in to Studio';
+  }
   if (trigger === 'quiz') {
     return lang === 'tr' ? 'Quiz XP puanını kaydet' : 'Save your quiz XP';
   }
@@ -466,9 +520,7 @@ export default function LazyAuthPrompt({
                 <div className="min-w-0">
                   <h2 id="lazy-auth-title" className="cik-title-3 text-cik-text">
                     {step === 'email'
-                      ? lang === 'tr'
-                        ? 'E-posta ile hesabını bağla'
-                        : 'Link your account'
+                      ? getEmailStepTitle(trigger, lang)
                       : step === 'code'
                         ? lang === 'tr'
                           ? '6 haneli kod'
@@ -491,7 +543,7 @@ export default function LazyAuthPrompt({
                 </div>
               </div>
 
-              {step !== 'merge-choice' && currentXp > 0 && (
+              {step !== 'merge-choice' && currentXp > 0 && !isStudioAuthTrigger(trigger) && (
                 <div className="cik-footnote mt-3 flex items-center gap-2 rounded-cik-md bg-cik-mint px-3 py-2 text-cik-mint-text">
                   <Sparkles size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
                   <span>

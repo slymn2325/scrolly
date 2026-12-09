@@ -35,6 +35,7 @@ interface StudioLandingViewProps {
   language: StoryLanguage;
   initialCountry?: string | null;
   onChangeLanguage: (lang: StoryLanguage) => void;
+  onEnterGuestStudio: () => void;
   onOpenAuthModal: () => void;
 }
 
@@ -42,6 +43,7 @@ export default function StudioLandingView({
   language,
   initialCountry = null,
   onChangeLanguage,
+  onEnterGuestStudio,
   onOpenAuthModal,
 }: StudioLandingViewProps) {
   const isTr = language === 'tr';
@@ -246,7 +248,7 @@ export default function StudioLandingView({
             <button
               type="button"
               data-testid="landing-nav-login-btn"
-              onClick={onOpenAuthModal}
+              onClick={onEnterGuestStudio}
               className="scrolly-tactile inline-flex min-h-10 items-center gap-1.5 rounded-pill bg-cik-cta px-4 text-xs font-extrabold text-cik-on-cta shadow-sticker"
             >
               <span>{isTr ? 'Ücretsiz Stüdyoya Gir' : 'Enter Free Studio'}</span>
@@ -285,7 +287,7 @@ export default function StudioLandingView({
               <button
                 type="button"
                 data-testid="landing-hero-cta-btn"
-                onClick={onOpenAuthModal}
+                onClick={onEnterGuestStudio}
                 className="scrolly-tactile inline-flex min-h-12 items-center gap-2 rounded-pill bg-cik-cta px-6 text-sm font-extrabold text-cik-on-cta shadow-sticker"
               >
                 <span>{isTr ? 'Ücretsiz Stüdyoya Gir' : 'Enter Free Studio'}</span>
@@ -400,7 +402,8 @@ export default function StudioLandingView({
             </div>
             <button
               type="button"
-              onClick={onOpenAuthModal}
+              data-testid="landing-try-free-btn"
+              onClick={onEnterGuestStudio}
               className="scrolly-tactile inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 text-xs font-extrabold text-cik-cta hover:bg-cik-cta/10"
             >
               <span>{isTr ? 'Hemen Dene' : 'Try It Free'}</span>
@@ -532,7 +535,7 @@ export default function StudioLandingView({
                 onClick={onOpenAuthModal}
                 className="scrolly-tactile mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-5 text-sm font-extrabold text-cik-on-cta shadow-sticker"
               >
-                <span>{isTr ? 'Ücretsiz Stüdyoya Gir' : 'Start Free With Email OTP'}</span>
+                <span>{isTr ? 'E-posta OTP ile Ücretsiz Başla' : 'Start Free With Email OTP'}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>

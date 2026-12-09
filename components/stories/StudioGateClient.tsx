@@ -3,11 +3,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
-import LazyAuthPrompt from '@/components/LazyAuthPrompt';
+import LazyAuthPrompt, {
+  isStudioAuthTrigger,
+  type AuthTriggerSource,
+} from '@/components/LazyAuthPrompt';
 import StoryStudioClient from '@/components/stories/StoryStudioClient';
 import StudioLandingView from '@/components/stories/StudioLandingView';
 import { AUTH_CHANGED_EVENT, fetchSession } from '@/lib/authClient';
 import { readLanguageCookie, writeLanguageCookie } from '@/lib/locale';
+import {
+  isStudioGuestModeActive,
+  loadStudioGuestDraft,
+  setStudioGuestModeActive,
+} from '@/lib/studioGuestDraft';
 import type { AuthUserDto } from '@/types/auth';
 import type { StoryLanguage } from '@/types/story';
 import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
@@ -20,7 +28,9 @@ export default function StudioGateClient({
   const [language, setLanguage] = useState<StoryLanguage>('tr');
   const [checkingSession, setCheckingSession] = useState<boolean>(true);
   const [sessionUser, setSessionUser] = useState<AuthUserDto | null>(null);
+  const [guestMode, setGuestMode] = useState<boolean>(false);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [authTrigger, setAuthTrigger] = useState<AuthTriggerSource>('studio_account');
   const [sidebarMem, setSidebarMem] = useState<{
     xp: number;
     streakDays: number;
@@ -41,6 +51,9 @@ export default function StudioGateClient({
         : cookieLang || memLang || docLang || 'tr';
     setLanguage(resolved);
     document.documentElement.lang = resolved;
+    if (isStudioGuestModeActive() || Boolean(loadStudioGuestDraft())) {
+      setGuestMode(true);
+    }
     setSidebarMem({
       xp: mem.xp,
       streakDays: mem.streakDays,
@@ -59,6 +72,16 @@ export default function StudioGateClient({
     if (currentMem.lang !== nextLang) {
       saveUserMemory({ ...currentMem, lang: nextLang });
     }
+  }, []);
+
+  const openAuthModal = useCallback((trigger: AuthTriggerSource) => {
+    setAuthTrigger(trigger);
+    setAuthModalOpen(true);
+  }, []);
+
+  const handleEnterGuestStudio = useCallback(() => {
+    setStudioGuestModeActive(true);
+    setGuestMode(true);
   }, []);
 
   const refreshSession = useCallback(async () => {
@@ -85,6 +108,8 @@ export default function StudioGateClient({
       window.removeEventListener(AUTH_CHANGED_EVENT, handleAuthChanged as EventListener);
   }, [refreshSession]);
 
+  const inStudioWorkspace = Boolean(sessionUser || guestMode);
+
   return (
     <div className="flex min-h-[100dvh] w-full min-w-0 overflow-x-hidden bg-cik-bg text-cik-text">
       <DesktopLeftNav
@@ -97,8 +122,8 @@ export default function StudioGateClient({
         streakDays={sidebarMem.streakDays}
         accountLabel={sessionUser?.nickname ?? sidebarMem.nickname}
         accountEmail={sessionUser?.email ?? null}
-        onBindEmail={sessionUser ? undefined : () => setAuthModalOpen(true)}
-        collapsible={Boolean(sessionUser)}
+        onBindEmail={sessionUser ? undefined : () => openAuthModal('manual')}
+        collapsible={inStudioWorkspace}
         defaultCollapsed={Boolean(sessionUser)}
       />
 
@@ -110,19 +135,26 @@ export default function StudioGateClient({
               <span>{language === 'tr' ? 'Stüdyo hazırlanıyor...' : 'Loading Studio...'}</span>
             </div>
           </main>
-        ) : sessionUser ? (
+        ) : inStudioWorkspace ? (
           <StoryStudioClient
             user={sessionUser}
             initialLanguage={language}
+            authModalOpen={authModalOpen}
             onLanguageChange={handleLanguageChange}
-            onSignedOut={() => setSessionUser(null)}
+            onRequestAuth={openAuthModal}
+            onSignedOut={() => {
+              setSessionUser(null);
+              setGuestMode(false);
+              setStudioGuestModeActive(false);
+            }}
           />
         ) : (
           <StudioLandingView
             language={language}
             initialCountry={initialCountry}
             onChangeLanguage={handleLanguageChange}
-            onOpenAuthModal={() => setAuthModalOpen(true)}
+            onEnterGuestStudio={handleEnterGuestStudio}
+            onOpenAuthModal={() => openAuthModal('studio_account')}
           />
         )}
       </div>
@@ -131,14 +163,15 @@ export default function StudioGateClient({
         open={authModalOpen}
         nudgeOpen={false}
         nudgePlacement="hidden"
-        trigger="manual"
+        trigger={authTrigger}
         lang={language}
-        currentXp={sessionUser?.xp ?? 0}
+        currentXp={isStudioAuthTrigger(authTrigger) ? 0 : (sessionUser?.xp ?? 0)}
         onCloseModal={() => setAuthModalOpen(false)}
         onDismissNudge={() => {}}
         onOpenModalFromNudge={() => setAuthModalOpen(true)}
         onAuthenticated={(user) => {
           setSessionUser(user);
+          setStudioGuestModeActive(false);
           setAuthModalOpen(false);
         }}
       />

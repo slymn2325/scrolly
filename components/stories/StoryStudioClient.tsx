@@ -19,6 +19,7 @@ import {
   HelpCircle,
   ImagePlus,
   Loader2,
+  LogIn,
   LogOut,
   Moon,
   Palette,
@@ -34,6 +35,11 @@ import {
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import { logoutSession } from '@/lib/authClient';
 import { writeLanguageCookie } from '@/lib/locale';
+import {
+  clearStudioGuestDraft,
+  loadStudioGuestDraft,
+  saveStudioGuestDraft,
+} from '@/lib/studioGuestDraft';
 import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
 import {
   DEFAULT_STORY_THEME,
@@ -210,19 +216,26 @@ function makeEmptyCard(lang: StoryLanguage, idx: number): StoryCardItem {
   };
 }
 
+type StudioAuthTrigger = 'studio_publish' | 'studio_ai' | 'studio_account';
+
 interface StoryStudioClientProps {
-  user: AuthUserDto;
+  user: AuthUserDto | null;
   initialLanguage?: StoryLanguage;
+  authModalOpen?: boolean;
   onLanguageChange?: (nextLang: StoryLanguage) => void;
+  onRequestAuth?: (trigger: StudioAuthTrigger) => void;
   onSignedOut?: () => void;
 }
 
 export default function StoryStudioClient({
   user,
   initialLanguage = 'tr',
+  authModalOpen = false,
   onLanguageChange,
+  onRequestAuth,
   onSignedOut,
 }: StoryStudioClientProps) {
+  const isGuest = !user;
   const [language, setLanguage] = useState<StoryLanguage>(initialLanguage);
   const [editingStoryId, setEditingStoryId] = useState<string | null>(null);
   const [inputType, setInputType] = useState<'url' | 'text'>('text');
@@ -263,7 +276,10 @@ export default function StoryStudioClient({
 
   const [quota, setQuota] = useState<StoryQuotaSummary>(INITIAL_QUOTA);
   const [myStories, setMyStories] = useState<StoryRecord[]>([]);
-  const [loadingDashboard, setLoadingDashboard] = useState<boolean>(true);
+  const [loadingDashboard, setLoadingDashboard] = useState<boolean>(Boolean(user));
+  const [draftHydrated, setDraftHydrated] = useState<boolean>(false);
+  const pendingAuthActionRef = useRef<'publish' | 'ai' | 'account' | null>(null);
+  const prevUserRef = useRef<AuthUserDto | null>(user);
 
   const [gifQuery, setGifQuery] = useState<string>('space planet');
   const [gifResults, setGifResults] = useState<StudioGifChoice[]>([]);
@@ -292,6 +308,10 @@ export default function StoryStudioClient({
   const activeCard = cards[activePreviewIndex] ?? cards[0] ?? null;
 
   const loadDashboard = useCallback(async () => {
+    if (!user) {
+      setLoadingDashboard(false);
+      return;
+    }
     setLoadingDashboard(true);
     try {
       const res = await fetch('/api/stories', {
@@ -314,7 +334,7 @@ export default function StoryStudioClient({
     } finally {
       setLoadingDashboard(false);
     }
-  }, []);
+  }, [user]);
 
   const searchStudioGifChoices = useCallback(async (queryText: string) => {
     setGifLoading(true);
@@ -341,9 +361,80 @@ export default function StoryStudioClient({
   }, []);
 
   useEffect(() => {
-    void loadDashboard();
+    const saved = loadStudioGuestDraft();
+    if (saved) {
+      setTitle(saved.title);
+      setSourceUrl(saved.sourceUrl);
+      setCards(saved.cards);
+      setSelectedCardId(saved.selectedCardId);
+      setTheme({ ...DEFAULT_STORY_THEME, ...saved.theme });
+      setCtaConfig((prev) => ({ ...prev, ...saved.ctaConfig }));
+      setBrandTheme((prev) => ({ ...prev, ...saved.brandTheme }));
+      setIsPublic(saved.isPublic);
+      setAllowEmbed(saved.allowEmbed);
+      setAllowedDomainsInput(saved.allowedDomainsInput);
+      const queryLang =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('lang')
+          : null;
+      if (queryLang !== 'en' && queryLang !== 'tr') {
+        setLanguage(saved.language);
+        onLanguageChange?.(saved.language);
+      }
+    }
+    setDraftHydrated(true);
+    // Hydrate guest draft once on mount
+  }, []);
+
+  useEffect(() => {
+    if (!draftHydrated || !isGuest || editingStoryId) return;
+    saveStudioGuestDraft({
+      title,
+      sourceUrl,
+      language,
+      cards,
+      theme,
+      ctaConfig,
+      brandTheme,
+      isPublic,
+      allowEmbed,
+      allowedDomainsInput,
+      selectedCardId,
+    });
+  }, [
+    draftHydrated,
+    isGuest,
+    editingStoryId,
+    title,
+    sourceUrl,
+    language,
+    cards,
+    theme,
+    ctaConfig,
+    brandTheme,
+    isPublic,
+    allowEmbed,
+    allowedDomainsInput,
+    selectedCardId,
+  ]);
+
+  useEffect(() => {
+    if (user) {
+      void loadDashboard();
+    } else {
+      setLoadingDashboard(false);
+    }
+  }, [user, loadDashboard]);
+
+  useEffect(() => {
     void searchStudioGifChoices('cosmos science');
-  }, [loadDashboard, searchStudioGifChoices]);
+  }, [searchStudioGifChoices]);
+
+  useEffect(() => {
+    if (!authModalOpen && !user) {
+      pendingAuthActionRef.current = null;
+    }
+  }, [authModalOpen, user]);
 
   const handleLanguageSwitch = (nextLang: StoryLanguage) => {
     setLanguage(nextLang);
@@ -378,6 +469,12 @@ export default function StoryStudioClient({
   };
 
   const handleGenerate = async () => {
+    if (!user) {
+      pendingAuthActionRef.current = 'ai';
+      onRequestAuth?.('studio_ai');
+      return;
+    }
+
     const cleanInput = (inputType === 'url' ? urlInputContent : textInputContent).trim();
     if (!cleanInput) {
       setErrorMsg(
@@ -459,6 +556,12 @@ export default function StoryStudioClient({
   };
 
   const handlePublish = async () => {
+    if (!user) {
+      pendingAuthActionRef.current = 'publish';
+      onRequestAuth?.('studio_publish');
+      return;
+    }
+
     if (!title.trim() || cards.length === 0) {
       setErrorMsg(
         isTr
@@ -531,6 +634,7 @@ export default function StoryStudioClient({
       }
 
       setEditingStoryId(data.id);
+      clearStudioGuestDraft();
       setPublishedResult({
         id: data.id,
         embedUrl: data.embedUrl,
@@ -600,6 +704,7 @@ export default function StoryStudioClient({
   };
 
   const handleDeleteExistingStory = async (storyId: string) => {
+    if (!user) return;
     setDeletingId(storyId);
     setErrorMsg(null);
     try {
@@ -625,6 +730,9 @@ export default function StoryStudioClient({
   };
 
   const handleResetNewDraft = () => {
+    if (isGuest) {
+      clearStudioGuestDraft();
+    }
     setEditingStoryId(null);
     setPublishedResult(null);
     setTitle(isTr ? 'Yeni Etkileşimli Hikâye' : 'New Interactive Story');
@@ -861,6 +969,31 @@ export default function StoryStudioClient({
     onSignedOut?.();
   };
 
+  useEffect(() => {
+    const wasGuest = !prevUserRef.current;
+    prevUserRef.current = user;
+    if (!wasGuest || !user) return;
+
+    const pending = pendingAuthActionRef.current;
+    pendingAuthActionRef.current = null;
+    if (pending === 'publish') {
+      void handlePublish();
+    } else if (pending === 'ai') {
+      setStatusMsg(
+        isTr
+          ? 'Giriş yapıldı! Taslağın korundu — şimdi AI ile kart üretebilirsin.'
+          : 'Signed in! Your draft is preserved — you are ready to generate AI cards.'
+      );
+    } else {
+      setStatusMsg(
+        isTr
+          ? 'Giriş yapıldı! Yerel taslağın korundu.'
+          : 'Signed in! Your local draft has been preserved.'
+      );
+    }
+    // Only trigger when transitioning from guest -> authenticated
+  }, [user]);
+
   return (
     <div className="min-h-[100dvh] w-full min-w-0 overflow-x-hidden bg-cik-bg text-cik-text">
       {/* Studio Top Bar */}
@@ -879,25 +1012,40 @@ export default function StoryStudioClient({
                 <Sparkles className="h-4 w-4 text-cik-cta" aria-hidden="true" />
                 <span>{isTr ? 'Scrolly Hikâye Stüdyosu' : 'Scrolly Creator Studio'}</span>
               </h1>
-              <p className="cik-caption-2 text-cik-text-2">{user.email}</p>
+              <p data-testid="studio-account-subtitle" className="cik-caption-2 text-cik-text-2">
+                {user
+                  ? user.email
+                  : isTr
+                    ? 'Misafir Taslak · Yerel olarak kaydedildi'
+                    : 'Guest Draft · Saved locally'}
+              </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div
-              data-testid="studio-quota-pill"
-              className="scrolly-glass-pill inline-flex items-center gap-2 rounded-pill bg-cik-surface px-3 py-1.5 text-xs font-extrabold text-cik-text"
-            >
-              <span className="text-cik-cta">
-                {quota.aiMonthlyRemaining}/{quota.aiMonthlyLimit}{' '}
-                {isTr ? 'AI Hakkı' : 'AI Left'}
+            {user ? (
+              <div
+                data-testid="studio-quota-pill"
+                className="scrolly-glass-pill inline-flex items-center gap-2 rounded-pill bg-cik-surface px-3 py-1.5 text-xs font-extrabold text-cik-text"
+              >
+                <span className="text-cik-cta">
+                  {quota.aiMonthlyRemaining}/{quota.aiMonthlyLimit}{' '}
+                  {isTr ? 'AI Hakkı' : 'AI Left'}
+                </span>
+                <span className="text-cik-text-3">·</span>
+                <span className="text-cik-text-2">
+                  {quota.activeStoriesCount}/{quota.activeStoriesLimit}{' '}
+                  {isTr ? 'Yayında' : 'Live'}
+                </span>
+              </div>
+            ) : (
+              <span
+                data-testid="studio-guest-badge"
+                className="inline-flex items-center rounded-pill border border-cik-cta/25 bg-cik-cta/10 px-3 py-1.5 text-xs font-extrabold text-cik-cta"
+              >
+                {isTr ? 'Misafir Modu' : 'Guest Mode'}
               </span>
-              <span className="text-cik-text-3">·</span>
-              <span className="text-cik-text-2">
-                {quota.activeStoriesCount}/{quota.activeStoriesLimit}{' '}
-                {isTr ? 'Yayında' : 'Live'}
-              </span>
-            </div>
+            )}
 
             <div className="scrolly-glass-pill inline-flex rounded-pill bg-cik-surface p-0.5">
               <button
@@ -919,6 +1067,21 @@ export default function StoryStudioClient({
                 EN
               </button>
             </div>
+
+            {!user ? (
+              <button
+                type="button"
+                data-testid="studio-signin-btn"
+                onClick={() => {
+                  pendingAuthActionRef.current = 'account';
+                  onRequestAuth?.('studio_account');
+                }}
+                className="scrolly-glass-pill scrolly-tactile inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-3.5 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
+              >
+                <LogIn className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
+                <span>{isTr ? 'Kaydetmek için giriş yap' : 'Sign in to save'}</span>
+              </button>
+            ) : null}
 
             <button
               type="button"
@@ -943,16 +1106,18 @@ export default function StoryStudioClient({
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={handleSignOut}
-              disabled={signingOut}
-              title={isTr ? 'Çıkış yap' : 'Sign out'}
-              aria-label={isTr ? 'Çıkış yap' : 'Sign out'}
-              className="scrolly-glass-pill scrolly-tactile flex h-10 w-10 items-center justify-center rounded-pill bg-cik-surface text-cik-text-2 hover:text-cik-text"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-            </button>
+            {user ? (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={signingOut}
+                title={isTr ? 'Çıkış yap' : 'Sign out'}
+                aria-label={isTr ? 'Çıkış yap' : 'Sign out'}
+                className="scrolly-glass-pill scrolly-tactile flex h-10 w-10 items-center justify-center rounded-pill bg-cik-surface text-cik-text-2 hover:text-cik-text"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -973,6 +1138,10 @@ export default function StoryStudioClient({
                 if (tab.id === 'stories') {
                   setInspectorTab('stories');
                   setMobilePane('inspector');
+                  if (!user) {
+                    pendingAuthActionRef.current = 'account';
+                    onRequestAuth?.('studio_account');
+                  }
                 } else {
                   if (tab.id === 'inspector' && inspectorTab === 'stories') {
                     setInspectorTab('content');
@@ -1411,7 +1580,13 @@ export default function StoryStudioClient({
                     type="button"
                     data-testid={`studio-inspector-tab-${tab.id}`}
                     title={tab.label}
-                    onClick={() => setInspectorTab(tab.id)}
+                    onClick={() => {
+                      setInspectorTab(tab.id);
+                      if (tab.id === 'stories' && !user) {
+                        pendingAuthActionRef.current = 'account';
+                        onRequestAuth?.('studio_account');
+                      }
+                    }}
                     className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-extrabold transition ${
                       tab.id === 'stories' ? 'flex-[1.35]' : 'flex-1'
                     } ${
@@ -1461,6 +1636,11 @@ export default function StoryStudioClient({
                           type="button"
                           disabled={generating || quota.aiMonthlyRemaining <= 0}
                           onClick={async () => {
+                            if (!user) {
+                              pendingAuthActionRef.current = 'ai';
+                              onRequestAuth?.('studio_ai');
+                              return;
+                            }
                             setInputType('url');
                             setUrlInputContent(sourceUrl.trim());
                             setGenerating(true);
@@ -1680,6 +1860,17 @@ export default function StoryStudioClient({
                     />
                   </div>
                 </div>
+
+                {isGuest ? (
+                  <p
+                    data-testid="studio-guest-editor-note"
+                    className="border-t border-cik-line pt-3 text-xs font-medium text-cik-text-2"
+                  >
+                    {isTr
+                      ? 'Düzenlemek için hesap gerekmez. Yalnızca embed yayınlamak için giriş yap.'
+                      : 'No account needed to edit. Sign in only to publish your embed.'}
+                  </p>
+                ) : null}
               </div>
             ) : null}
 
@@ -2285,7 +2476,37 @@ export default function StoryStudioClient({
                   </button>
                 </div>
 
-                {loadingDashboard ? (
+                {!user ? (
+                  <div
+                    data-testid="studio-my-stories-guest-gate"
+                    className="space-y-3 rounded-2xl border border-dashed border-cik-line bg-cik-surface-2 p-5 text-center"
+                  >
+                    <p className="text-xs font-bold text-cik-text">
+                      {isTr
+                        ? 'Bulut hikâyelerini ve embed analizlerini görmek için giriş yap'
+                        : 'Sign in to access your cloud stories & embed analytics'}
+                    </p>
+                    <p className="text-[11px] font-semibold text-cik-text-2">
+                      {isTr
+                        ? 'Mevcut yerel taslağın bu tarayıcıda saklanır ve giriş yaptığında korunur.'
+                        : 'Your current local draft stays saved in this browser and carries over after sign-in.'}
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="studio-my-stories-signin-btn"
+                      onClick={() => {
+                        pendingAuthActionRef.current = 'account';
+                        onRequestAuth?.('studio_account');
+                      }}
+                      className="scrolly-tactile inline-flex min-h-10 items-center justify-center gap-1.5 rounded-pill bg-cik-cta px-4 text-xs font-extrabold text-cik-on-cta shadow-sticker"
+                    >
+                      <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {isTr ? 'E-posta OTP ile Giriş Yap' : 'Sign In With Email OTP'}
+                      </span>
+                    </button>
+                  </div>
+                ) : loadingDashboard ? (
                   <div className="flex items-center justify-center py-8 text-xs font-bold text-cik-text-2">
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
                     <span>{isTr ? 'Yükleniyor...' : 'Loading stories...'}</span>
