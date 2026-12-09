@@ -10,6 +10,8 @@
     "build": "next build",
     "start": "NODE_OPTIONS='--max-old-space-size=384' next start -p $PORT",
     "lint": "eslint . --max-warnings=0",
+    "i18n:check": "node scripts/sync-i18n.mjs --dry-run",
+    "i18n:sync": "node scripts/sync-i18n.mjs",
     "seo:audit": "node scripts/seoAudit.mjs",
     "test": "node --experimental-strip-types --import ./tests/helpers/register-loader.mjs --test \"tests/**/*.test.ts\"",
     "test:contrast": "node --experimental-strip-types --test tests/contrast.test.ts",

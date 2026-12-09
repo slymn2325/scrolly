@@ -3798,6 +3798,8 @@ export default function HomeClient({
             open
             presentation="page"
             lang={lang}
+            uiLang={uiLang}
+            uiStrings={uiStrings}
             defaultNickname={memory.nickname}
             playerId={memory.playerId}
             userXp={memory.xp}
@@ -4024,6 +4026,8 @@ export default function HomeClient({
         nudgePlacement={activeTab === 'diploma' || activeTab === 'leaderboard' ? 'page-top' : 'hidden'}
         trigger={authTrigger}
         lang={lang}
+        uiLang={uiLang}
+        uiStrings={uiStrings}
         darkMode={isDark}
         currentXp={memory.xp}
         pendingMerge={pendingMerge}
