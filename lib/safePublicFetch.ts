@@ -66,6 +66,7 @@ export async function resolvePublicHttpTarget(
   rawUrl: string,
   options: {
     invalidUrlErrorCode?: string;
+    requireHttps?: boolean;
     dnsLookup?: DnsLookupAllFn;
   } = {}
 ): Promise<ResolvedPublicHttpTarget> {
@@ -77,13 +78,18 @@ export async function resolvePublicHttpTarget(
     throw new Error(invalidUrlErrorCode);
   }
 
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+  if (options.requireHttps) {
+    if (parsed.protocol !== 'https:') {
+      throw new Error('unsupported_protocol');
+    }
+  } else if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new Error('unsupported_protocol');
   }
   if (parsed.username !== '' || parsed.password !== '') {
     throw new Error('credentials_not_allowed');
   }
-  if (parsed.port !== '' && parsed.port !== '80' && parsed.port !== '443') {
+  const allowedPorts = options.requireHttps ? ['', '443'] : ['', '80', '443'];
+  if (!allowedPorts.includes(parsed.port)) {
     throw new Error('port_not_allowed');
   }
   if (isBlockedMediaHost(parsed.hostname)) {

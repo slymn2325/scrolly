@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { Home, RotateCcw } from 'lucide-react';
 import type { Language } from '@/i18n/translations';
+import { captureClientException } from '@/lib/sentryClient';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/fluentAssets';
 
 interface ErrorFallbackViewProps {
@@ -19,7 +20,12 @@ export default function ErrorFallbackView({
 }: ErrorFallbackViewProps) {
   useEffect(() => {
     console.error('[Scrolly Error Boundary]:', error);
-  }, [error]);
+    captureClientException(error, {
+      boundary: 'route_error',
+      lang,
+      digest: error?.digest,
+    });
+  }, [error, lang]);
 
   const isEn = lang === 'en';
 
