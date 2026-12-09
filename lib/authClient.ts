@@ -247,6 +247,13 @@ export async function fetchSession(): Promise<AuthSessionResponse> {
       authenticated: false,
       guestId: data?.guestId ?? null,
       user: null,
+      ...(data?.pendingMergeChoice && data.existingAccountSummary && data.guestSummary
+        ? {
+            pendingMergeChoice: true,
+            existingAccountSummary: data.existingAccountSummary,
+            guestSummary: data.guestSummary,
+          }
+        : {}),
     };
   } catch {
     return { ok: false, authenticated: false, guestId: null, user: null };
@@ -311,23 +318,30 @@ export async function verifyEmailOtp(
       body: JSON.stringify(fullPayload),
     });
     const data = (await res.json()) as Partial<VerifyOtpResponse>;
+    if (
+      res.ok &&
+      data?.ok &&
+      data.needsMergeChoice &&
+      data.existingAccountSummary &&
+      data.guestSummary
+    ) {
+      return {
+        ok: true,
+        authenticated: false,
+        user: null,
+        needsMergeChoice: true,
+        existingAccountSummary: data.existingAccountSummary,
+        guestSummary: data.guestSummary,
+      };
+    }
     if (res.ok && data?.ok && data?.authenticated && data.user) {
-      if (!data.needsMergeChoice) {
-        persistAuthCacheAndEmit(data.user);
-      }
+      persistAuthCacheAndEmit(data.user);
       return {
         ok: true,
         authenticated: true,
         user: data.user,
         ...(data.replaceLocal ? { replaceLocal: true } : {}),
         ...(data.resetDeviceId ? { resetDeviceId: true } : {}),
-        ...(data.needsMergeChoice
-          ? {
-              needsMergeChoice: true,
-              existingAccountSummary: data.existingAccountSummary,
-              guestSummary: data.guestSummary,
-            }
-          : {}),
       };
     }
     return {

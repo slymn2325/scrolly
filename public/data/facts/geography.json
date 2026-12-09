@@ -68,7 +68,13 @@
         "unit": "m",
         "correctValue": 3682
       }
-    }
+    },
+    "seriesSlug": "geography-series-1",
+    "relatedSlugs": [
+      "point-nemo-earths-loneliest-patch-of-ocean",
+      "order-three-milestones-of-deep-ocean-exploration",
+      "cleopatra-lived-closer-to-moon-landing-than-pyramids"
+    ]
   },
   {
     "id": "geography-02",
@@ -139,7 +145,13 @@
         "unit": "km",
         "correctValue": 2688
       }
-    }
+    },
+    "seriesSlug": "geography-series-1",
+    "relatedSlugs": [
+      "only-three-sovereign-nations-are-true-enclaves",
+      "just-how-deep-the-average-ocean-actually-runs",
+      "oxford-university-older-than-aztec-empire"
+    ]
   },
   {
     "id": "geography-03",
@@ -210,6 +222,633 @@
         "unit": "states",
         "correctValue": 3
       }
-    }
+    },
+    "seriesSlug": "geography-series-1",
+    "relatedSlugs": [
+      "horseshoe-belt-where-most-of-earths-earthquakes-strike",
+      "point-nemo-earths-loneliest-patch-of-ocean",
+      "shortest-war-in-history-lasted-38-minutes"
+    ]
+  },
+  {
+    "id": "geography-04",
+    "category": "geography",
+    "accentColor": "#0ea5e9",
+    "iconName": "Globe",
+    "emoji": "🌋",
+    "readingTimeSec": 25,
+    "visualQuery": "pacific ring of fire volcanic island arc aerial",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "USGS / Ring of Fire",
+    "sourceUrl": "https://www.usgs.gov/faqs/what-ring-fire",
+    "tr": {
+      "title": "Dünya Depremlerinin Büyük Çoğunluğunu Barındıran Dev Kuşak",
+      "slug": "dunya-depremlerinin-buyuk-cogunlugunu-barindiran-dev-kusak",
+      "factText": "Pasifik Ateş Çemberi, tektonik levhaların birbirinin altına daldığı yaklaşık 40 bin kilometrelik at nalı biçimli bir kuşaktır.",
+      "deepDiveDetail": "Dünyadaki aktif yanardağların büyük bölümü ve kaydedilen en şiddetli depremlerin neredeyse tamamı bu dalma-batma sınırları boyunca yoğunlaşır.",
+      "sourceHint": "USGS — Ring of Fire",
+      "sourceName": "USGS / Ring of Fire",
+      "sourceUrl": "https://www.usgs.gov/faqs/what-ring-fire",
+      "tag": "Tektonik Coğrafya",
+      "quiz": {
+        "question": "Pasifik Ateş Çemberi boyunca bu kadar çok yanardağ ve deprem görülmesinin ana nedeni nedir?",
+        "options": [
+          "Okyanus levhalarının kıta levhalarının altına dalması (dalma-batma zonları)",
+          "Pasifik Okyanusu’nun diğer okyanuslardan daha sıcak olması",
+          "Ay’ın çekiminin yalnızca Pasifik’i etkilemesi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Dalma-batma zonlarında biriken tektonik gerilim ve magma üretimi sık deprem ve volkanizmaya yol açar."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Dünyadaki tüm depremlerin yaklaşık yüzde kaçı Pasifik Ateş Çemberi kuşağında meydana gelir?",
+        "min": 20,
+        "max": 98,
+        "step": 1,
+        "unit": "%",
+        "correctValue": 90
+      }
+    },
+    "en": {
+      "title": "The Horseshoe Belt Where Most of Earth’s Earthquakes Strike",
+      "slug": "horseshoe-belt-where-most-of-earths-earthquakes-strike",
+      "factText": "The Pacific Ring of Fire is a 40,000-kilometer horseshoe of tectonic subduction zones lined with trenches and active volcanoes.",
+      "deepDiveDetail": "Where dense oceanic plates plunge beneath neighboring plates, immense friction triggers megathrust quakes and melts rock into volcanic arcs.",
+      "sourceHint": "USGS — Ring of Fire",
+      "sourceName": "USGS / Ring of Fire",
+      "sourceUrl": "https://www.usgs.gov/faqs/what-ring-fire",
+      "tag": "Tectonic Geography",
+      "quiz": {
+        "question": "What geological process drives intense volcanism and earthquakes along the Ring of Fire?",
+        "options": [
+          "Subduction of oceanic tectonic plates beneath adjacent plates",
+          "Stronger lunar tides over the Pacific Ocean",
+          "Higher surface salinity in Pacific waters"
+        ],
+        "correctIndex": 0,
+        "explanation": "Subduction zones generate both megathrust earthquakes and magma-feeding volcanic arcs."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Roughly what percentage of the world’s earthquakes occur along the Pacific Ring of Fire?",
+        "min": 20,
+        "max": 98,
+        "step": 1,
+        "unit": "%",
+        "correctValue": 90
+      }
+    },
+    "seriesSlug": "geography-series-1",
+    "relatedSlugs": [
+      "why-most-of-earths-land-sits-in-just-one-hemisphere",
+      "only-three-sovereign-nations-are-true-enclaves",
+      "ancient-tyrian-purple-came-from-sea-snails"
+    ]
+  },
+  {
+    "id": "geography-05",
+    "category": "geography",
+    "accentColor": "#0ea5e9",
+    "iconName": "Globe",
+    "emoji": "🧭",
+    "readingTimeSec": 25,
+    "visualQuery": "equator globe map continents south america africa",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "NOAA / Earth Equator and Latitude",
+    "sourceUrl": "https://oceanservice.noaa.gov/facts/equator.html",
+    "tr": {
+      "title": "Dünya’nın Çoğu Kara Parçası Neden Tek Bir Yarımkürede Toplanmıştır?",
+      "slug": "dunyanin-cogu-kara-parcasi-neden-tek-bir-yarimkurede-toplanmistir",
+      "factText": "Gezegenimizin toplam kara alanının yaklaşık üçte ikisi Kuzey Yarımküre’de yer alırken Güney Yarımküre ezici biçimde okyanuslarla kaplıdır.",
+      "deepDiveDetail": "Bu asimetri yalnızca harita görünümünü değil küresel iklimi de etkiler: Güney’deki geniş kesintisiz okyanuslar güçlü batı rüzgârlarının ve Antarktika Çevresi Akıntısı’nın oluşmasına yol açar.",
+      "sourceHint": "NOAA Ocean Service",
+      "sourceName": "NOAA / Earth Equator and Latitude",
+      "sourceUrl": "https://oceanservice.noaa.gov/facts/equator.html",
+      "tag": "Fiziki Coğrafya",
+      "quiz": {
+        "question": "Güney Yarımküre’nin büyük ölçüde okyanuslarla kaplı olması iklimi nasıl etkiler?",
+        "options": [
+          "Karalar tarafından kesilmeyen çok güçlü okyanus akıntıları ve rüzgâr kuşakları oluşturur",
+          "Güney Yarımküre’de mevsimlerin oluşmasını engeller",
+          "Güney’de hiç yağış görülmemesine yol açar"
+        ],
+        "correctIndex": 0,
+        "explanation": "Açık okyanus şeridi Antarktika çevresinde kesintisiz güçlü rüzgâr ve akıntıların dönmesine izin verir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Dünya’daki toplam kara alanının yaklaşık yüzde kaçı Kuzey Yarımküre’de bulunur?",
+        "min": 30,
+        "max": 90,
+        "step": 1,
+        "unit": "%",
+        "correctValue": 68
+      }
+    },
+    "en": {
+      "title": "Why Most of Earth’s Land Sits in Just One Hemisphere",
+      "slug": "why-most-of-earths-land-sits-in-just-one-hemisphere",
+      "factText": "Roughly two-thirds of Earth’s total land area lies north of the Equator, leaving the Southern Hemisphere dominated by open ocean.",
+      "deepDiveDetail": "This lopsided geography shapes global climate: uninterrupted southern seas allow fierce westerly winds and the Antarctic Circumpolar Current to circle the globe.",
+      "sourceHint": "NOAA Ocean Service",
+      "sourceName": "NOAA / Earth Equator and Latitude",
+      "sourceUrl": "https://oceanservice.noaa.gov/facts/equator.html",
+      "tag": "Physical Geography",
+      "quiz": {
+        "question": "How does the Southern Hemisphere’s vast open ocean influence Earth’s climate?",
+        "options": [
+          "It allows uninterrupted circumpolar winds and ocean currents around Antarctica",
+          "It prevents seasonal temperature changes",
+          "It blocks rainfall over South America"
+        ],
+        "correctIndex": 0,
+        "explanation": "With few continental barriers at high southern latitudes, winds and currents accelerate around the pole."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Roughly what percentage of Earth’s total land area lies in the Northern Hemisphere?",
+        "min": 30,
+        "max": 90,
+        "step": 1,
+        "unit": "%",
+        "correctValue": 68
+      }
+    },
+    "seriesSlug": "geography-series-1",
+    "relatedSlugs": [
+      "why-mount-everest-is-not-point-farthest-from-earths-center",
+      "horseshoe-belt-where-most-of-earths-earthquakes-strike",
+      "woolly-mammoths-still-lived-when-pyramids-were-built"
+    ]
+  },
+  {
+    "id": "geography-06",
+    "category": "geography",
+    "accentColor": "#0ea5e9",
+    "iconName": "Globe",
+    "emoji": "🏔️",
+    "readingTimeSec": 25,
+    "visualQuery": "chimborazo ecuador volcano snow peak equador",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "NOAA / Highest Point From Earth Center",
+    "sourceUrl": "https://oceanservice.noaa.gov/facts/highestpoint.html",
+    "tr": {
+      "title": "Dünya’nın Merkezinden En Uzaktaki Zirve Neden Everest Değildir?",
+      "slug": "dunyanin-merkezinden-en-uzaktaki-zirve-neden-everest-degildir",
+      "factText": "Dünya kendi ekseninde döndüğü için Ekvator’da dışa doğru şişkindir; bu yüzden Ekvador’daki Chimborazo zirvesi Dünya merkezine Everest’ten daha uzaktır.",
+      "deepDiveDetail": "Everest deniz seviyesine göre en yüksek dağ olsa da Chimborazo’nun zirvesi gezegenin ekvator şişkinliği üzerinde oturduğu için uzaya Everest’ten yaklaşık 2 kilometre daha yakındır.",
+      "sourceHint": "NOAA Ocean Service",
+      "sourceName": "NOAA / Highest Point From Earth Center",
+      "sourceUrl": "https://oceanservice.noaa.gov/facts/highestpoint.html",
+      "tag": "Jeodezi",
+      "quiz": {
+        "question": "Chimborazo Dağı deniz seviyesinden daha alçak olmasına rağmen neden Dünya merkezine Everest’ten daha uzaktır?",
+        "options": [
+          "Dünya’nın dönüşünden kaynaklanan ekvator şişkinliği üzerinde yer aldığı için",
+          "Everest’in her yıl birkaç kilometre çöktüğü için",
+          "Ekvador’da deniz seviyesinin daha düşük ölçülmesi nedeniyle"
+        ],
+        "correctIndex": 0,
+        "explanation": "Dünya tam küre değil basık bir küremsidir; Ekvator yarıçapı kutup yarıçapından yaklaşık 21 km daha büyüktür."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Dünya’nın ekvator yarıçapı kutup yarıçapından yaklaşık kaç kilometre daha büyüktür?",
+        "min": 1,
+        "max": 80,
+        "step": 1,
+        "unit": "km",
+        "correctValue": 21
+      }
+    },
+    "en": {
+      "title": "Why Mount Everest Is Not the Point Farthest From Earth’s Center",
+      "slug": "why-mount-everest-is-not-point-farthest-from-earths-center",
+      "factText": "Because Earth bulges at the Equator from spinning, Ecuador’s Mount Chimborazo sticks farther out from Earth’s center than Mount Everest.",
+      "deepDiveDetail": "Everest wins when measured above sea level, yet Chimborazo sits atop Earth’s equatorial bulge—putting its summit over 2 kilometers closer to space from the planet’s core.",
+      "sourceHint": "NOAA Ocean Service",
+      "sourceName": "NOAA / Highest Point From Earth Center",
+      "sourceUrl": "https://oceanservice.noaa.gov/facts/highestpoint.html",
+      "tag": "Geodesy",
+      "quiz": {
+        "question": "Why is Chimborazo’s peak farther from Earth’s center than Everest despite being lower above sea level?",
+        "options": [
+          "Earth’s rotation creates an equatorial bulge of about 21 kilometers",
+          "Everest sits below sea level",
+          "Gravity is absent at the Equator"
+        ],
+        "correctIndex": 0,
+        "explanation": "Earth is an oblate spheroid wider at the Equator than from pole to pole."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Roughly how many kilometers wider is Earth’s equatorial radius than its polar radius?",
+        "min": 1,
+        "max": 80,
+        "step": 1,
+        "unit": "km",
+        "correctValue": 21
+      }
+    },
+    "seriesSlug": "geography-series-2",
+    "relatedSlugs": [
+      "is-antarctica-really-largest-desert-on-earth",
+      "why-most-of-earths-land-sits-in-just-one-hemisphere",
+      "ancient-rome-had-street-fast-food-counters"
+    ]
+  },
+  {
+    "id": "geography-07",
+    "category": "geography",
+    "accentColor": "#0ea5e9",
+    "iconName": "Globe",
+    "emoji": "🏜️",
+    "readingTimeSec": 23,
+    "visualQuery": "antarctica ice sheet polar desert landscape",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "National Geographic / Antarctica Polar Desert",
+    "sourceUrl": "https://education.nationalgeographic.org/resource/desert/",
+    "mythFact": {
+      "claim": "Antarctica is technically the largest desert on Earth.",
+      "claim_en": "Antarctica is technically the largest desert on Earth.",
+      "claim_tr": "Antarktika teknik olarak Dünya üzerindeki en büyük çöldür.",
+      "verdict": "fact",
+      "explanation": "Deserts are defined by extremely low annual precipitation—not heat. Antarctica’s interior averages less than 50 mm of precipitation per year, making its 14 million sq km expanse Earth’s largest desert.",
+      "explanation_en": "Deserts are defined by extremely low annual precipitation—not heat. Antarctica’s interior averages less than 50 mm of precipitation per year, making its 14 million sq km expanse Earth’s largest desert.",
+      "explanation_tr": "Çöl tanımı sıcaklığa değil yıllık yağış azlığına dayanır. Antarktika’nın iç kesimleri yılda 50 mm’den az yağış alır ve 14 milyon km²’lik alanıyla gezegenin en büyük çölüdür."
+    },
+    "tr": {
+      "title": "Antarktika Gerçekten Dünya’nın En Büyük Çölü müdür?",
+      "slug": "antarktika-gercekten-dunyanin-en-buyuk-colu-mudur",
+      "factText": "Çöl tanımı kum veya sıcaklıkla değil düşük yağışla yapılır; bu ölçüt Antarktika’yı Sahra’dan bile büyük bir kutup çölü yapar.",
+      "deepDiveDetail": "Aşırı soğuk hava çok az nem tutabildiği için Antarktika’nın iç kesimlerine yılda yalnızca birkaç santimetre kar düşer; dev buz tabakası milyonlarca yılda birikmiştir.",
+      "sourceHint": "National Geographic — Desert",
+      "sourceName": "National Geographic / Antarctica Polar Desert",
+      "sourceUrl": "https://education.nationalgeographic.org/resource/desert/",
+      "tag": "Coğrafya Gerçeği",
+      "quiz": {
+        "question": "Antarktika buzla kaplı olmasına rağmen neden coğrafyada çöl sınıfına girer?",
+        "options": [
+          "Yıllık yağış miktarı aşırı düşük olduğu için",
+          "Yaz aylarında sıcaklığı 40°C’yi aştığı için",
+          "Yüzeyinin tamamen kum tepelerinden oluştuğu için"
+        ],
+        "correctIndex": 0,
+        "explanation": "Çöl, yıllık ortalama yağışı çok düşük (genellikle 250 mm altı) bölgeleri tanımlar."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Antarktika kıtasının toplam yüzölçümü yaklaşık kaç milyon kilometrekaredir?",
+        "min": 3,
+        "max": 30,
+        "step": 1,
+        "unit": "milyon km²",
+        "correctValue": 14
+      }
+    },
+    "en": {
+      "title": "Is Antarctica Really the Largest Desert on Earth?",
+      "slug": "is-antarctica-really-largest-desert-on-earth",
+      "factText": "Deserts are defined by scarce precipitation rather than heat—making icy Antarctica larger than the Sahara as a polar desert.",
+      "deepDiveDetail": "Frigid air holds very little moisture, so interior Antarctica receives scant annual snowfall that accumulated into thick ice sheets over millions of years.",
+      "sourceHint": "National Geographic — Desert",
+      "sourceName": "National Geographic / Antarctica Polar Desert",
+      "sourceUrl": "https://education.nationalgeographic.org/resource/desert/",
+      "tag": "Geography Fact",
+      "quiz": {
+        "question": "Why is ice-covered Antarctica scientifically classified as a desert?",
+        "options": [
+          "Because it receives extremely low annual precipitation",
+          "Because summer temperatures exceed 40°C",
+          "Because it has no rivers or oceans nearby"
+        ],
+        "correctIndex": 0,
+        "explanation": "Climatology defines deserts by aridity—very low yearly precipitation—not temperature."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Roughly how many million square kilometers does the Antarctic continent cover?",
+        "min": 3,
+        "max": 30,
+        "step": 1,
+        "unit": "million km²",
+        "correctValue": 14
+      }
+    },
+    "seriesSlug": "geography-series-2",
+    "relatedSlugs": [
+      "is-greenland-really-as-big-as-africa",
+      "why-mount-everest-is-not-point-farthest-from-earths-center",
+      "ancient-alexandria-built-steam-engine-2000-years-ago"
+    ]
+  },
+  {
+    "id": "geography-08",
+    "category": "geography",
+    "accentColor": "#0ea5e9",
+    "iconName": "Globe",
+    "emoji": "🗺️",
+    "readingTimeSec": 23,
+    "visualQuery": "mercator world map greenland africa comparison",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Britannica / Mercator Projection",
+    "sourceUrl": "https://www.britannica.com/science/Mercator-projection",
+    "mythFact": {
+      "claim": "Greenland is roughly the same land area as the entire continent of Africa, just like it appears on classic wall maps.",
+      "claim_en": "Greenland is roughly the same land area as the entire continent of Africa, just like it appears on classic wall maps.",
+      "claim_tr": "Grönland, klasik duvar haritalarında göründüğü gibi neredeyse tüm Afrika kıtasıyla aynı yüzölçümüne sahiptir.",
+      "verdict": "myth",
+      "explanation": "Africa is about 14 times larger than Greenland (30.3 million km² vs. 2.16 million km²). The Mercator projection preserves compass angles for sea navigation by inflating land near the poles.",
+      "explanation_en": "Africa is about 14 times larger than Greenland (30.3 million km² vs. 2.16 million km²). The Mercator projection preserves compass angles for sea navigation by inflating land near the poles.",
+      "explanation_tr": "Afrika, Grönland’dan yaklaşık 14 kat daha büyüktür (30,3 milyon km²’ye karşılık 2,16 milyon km²). Merkatör projeksiyonu denizcilikte pusula açılarını korumak için kutuplara yakın karaları abartır."
+    },
+    "tr": {
+      "title": "Grönland Gerçekten Afrika Kadar Büyük mü?",
+      "slug": "gronland-gercekten-afrika-kadar-buyuk-mu",
+      "factText": "Klasik Merkatör haritaları kutuplara yakın bölgeleri devasa gösterir; oysa Afrika kıtası Grönland’ın yaklaşık 14 katı büyüklüğündedir.",
+      "deepDiveDetail": "Gerardus Mercator’un 1569 haritası, sabit pusula rotasını düz çizgi olarak gösterebilmek için yüksek enlemleri yatay ve dikey olarak genişletir.",
+      "sourceHint": "Britannica — Mercator Projection",
+      "sourceName": "Britannica / Mercator Projection",
+      "sourceUrl": "https://www.britannica.com/science/Mercator-projection",
+      "tag": "Harita Miti",
+      "quiz": {
+        "question": "Merkatör harita projeksiyonu kutuplara yakın ülkeleri neden gerçekte olduğundan çok daha büyük gösterir?",
+        "options": [
+          "Denizcilikte pusula açılarını ve yönleri koruyabilmek için yüksek enlemleri gerdiğinden",
+          "Kutuplardaki buzulların kara sayılmasından",
+          "Ekvator çevresinin ölçülmemiş olmasından"
+        ],
+        "correctIndex": 0,
+        "explanation": "Küre yüzeyi düzleme açılırken açı doğruluğunu korumak alan bozulmasına yol açar."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Afrika kıtası yüzölçümü bakımından Grönland’ın yaklaşık kaç katıdır?",
+        "min": 1,
+        "max": 30,
+        "step": 1,
+        "unit": "kat",
+        "correctValue": 14
+      }
+    },
+    "en": {
+      "title": "Is Greenland Really as Big as Africa?",
+      "slug": "is-greenland-really-as-big-as-africa",
+      "factText": "Classic Mercator maps wildly inflate polar landmasses—in reality, Africa is roughly fourteen times larger than Greenland.",
+      "deepDiveDetail": "Gerardus Mercator designed his 1569 projection so constant-compass ship bearings appear as straight lines, sacrificing true area near the poles.",
+      "sourceHint": "Britannica — Mercator Projection",
+      "sourceName": "Britannica / Mercator Projection",
+      "sourceUrl": "https://www.britannica.com/science/Mercator-projection",
+      "tag": "Map Myth",
+      "quiz": {
+        "question": "Why does the Mercator projection make Greenland look as large as Africa?",
+        "options": [
+          "It stretches high latitudes to preserve true compass angles for navigation",
+          "Greenland’s ice sheet is counted twice",
+          "Africa is mapped at a smaller scale intentionally"
+        ],
+        "correctIndex": 0,
+        "explanation": "Conformal map projections preserve local angles at the expense of severe area distortion near the poles."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Roughly how many times larger in land area is Africa compared with Greenland?",
+        "min": 1,
+        "max": 30,
+        "step": 1,
+        "unit": "x",
+        "correctValue": 14
+      }
+    },
+    "seriesSlug": "geography-series-2",
+    "relatedSlugs": [
+      "order-three-milestones-in-measuring-and-mapping-earth",
+      "is-antarctica-really-largest-desert-on-earth",
+      "human-alarm-clocks-called-knocker-uppers"
+    ]
+  },
+  {
+    "id": "geography-09",
+    "category": "geography",
+    "accentColor": "#0ea5e9",
+    "iconName": "Globe",
+    "emoji": "⏳",
+    "readingTimeSec": 25,
+    "visualQuery": "ancient map compass satellite earth cartography",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Britannica / History of Cartography",
+    "sourceUrl": "https://www.britannica.com/science/map",
+    "timelineEvents": [
+      {
+        "year": "240 BCE",
+        "sortYear": -240,
+        "title": "Eratosthenes calculates Earth’s circumference using shadows",
+        "title_en": "Eratosthenes calculates Earth’s circumference using shadows",
+        "title_tr": "Eratosthenes gölge açılarıyla Dünya’nın çevresini hesapladı",
+        "detail": "Compared midday Sun angles between Syene and Alexandria.",
+        "detail_en": "Compared midday Sun angles between Syene and Alexandria.",
+        "detail_tr": "Siyene ve İskenderiye’deki öğle gölgelerini karşılaştırarak şaşırtıcı doğruluğa ulaştı."
+      },
+      {
+        "year": "1569",
+        "sortYear": 1569,
+        "title": "Gerardus Mercator publishes his nautical world map",
+        "title_en": "Gerardus Mercator publishes his nautical world map",
+        "title_tr": "Gerardus Mercator denizcilik için dünya haritasını yayımladı",
+        "detail": "Allowed sailors to plot constant-bearing courses as straight lines.",
+        "detail_en": "Allowed sailors to plot constant-bearing courses as straight lines.",
+        "detail_tr": "Denizcilerin sabit pusula rotalarını düz çizgiyle çizmesini sağladı."
+      },
+      {
+        "year": "1972",
+        "sortYear": 1972,
+        "title": "Landsat 1 begins continuous satellite mapping of Earth",
+        "title_en": "Landsat 1 begins continuous satellite mapping of Earth",
+        "title_tr": "Landsat 1 uydusu Dünya’nın kesintisiz uzaydan haritalamasını başlattı",
+        "detail": "Opened the modern era of multispectral Earth observation.",
+        "detail_en": "Opened the modern era of multispectral Earth observation.",
+        "detail_tr": "Çok bantlı uydu görüntülemesiyle modern yeryüzü gözlemini başlattı."
+      }
+    ],
+    "tr": {
+      "title": "Dünya’yı Ölçme ve Haritalamanın Üç Büyük Eşiğini Sırala",
+      "slug": "dunyayi-olcme-ve-haritalamanin-uc-buyuk-esigini-sirala",
+      "factText": "Eratosthenes’in çubuk gölgesinden Merkatör’ün deniz haritasına ve Landsat uydusuna kadar haritacılık küresel bir hassasiyet kazandı.",
+      "deepDiveDetail": "Eratosthenes, yaz gündönümünde iki şehir arasındaki gölge farkını basit geometriyle kullanarak gezegenin çevresini gerçeğe çok yakın hesapladı.",
+      "sourceHint": "Britannica — Cartography",
+      "sourceName": "Britannica / History of Cartography",
+      "sourceUrl": "https://www.britannica.com/science/map",
+      "tag": "Harita Zaman Çizelgesi",
+      "quiz": {
+        "question": "Eratosthenes Dünya’nın çevresini antik çağda hangi basit gözleme dayanarak hesapladı?",
+        "options": [
+          "Aynı gün öğle vakti iki farklı şehirdeki güneş gölge açısı farkına",
+          "Gemilerin tüm dünyayı dolaşma süresine",
+          "Ay tutulmasının rengine"
+        ],
+        "correctIndex": 0,
+        "explanation": "Siyene’de dik gelen güneş ışığıyla İskenderiye’deki 7,2 derecelik gölge farkı tüm çevreyi verdi."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "İlk Dünya gözlem uydusu Landsat 1 hangi yılda yörüngeye fırlatıldı?",
+        "min": 1955,
+        "max": 2000,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1972
+      }
+    },
+    "en": {
+      "title": "Order Three Milestones in Measuring and Mapping Earth",
+      "slug": "order-three-milestones-in-measuring-and-mapping-earth",
+      "factText": "From Eratosthenes’s shadow geometry to Mercator’s sea chart and Landsat 1, cartography scaled from sticks to satellites.",
+      "deepDiveDetail": "By comparing noon shadow angles in Syene and Alexandria, Eratosthenes estimated Earth’s circumference over two millennia before spaceflight.",
+      "sourceHint": "Britannica — Cartography",
+      "sourceName": "Britannica / History of Cartography",
+      "sourceUrl": "https://www.britannica.com/science/map",
+      "tag": "Cartography Timeline",
+      "quiz": {
+        "question": "What simple measurement allowed Eratosthenes to estimate Earth’s circumference?",
+        "options": [
+          "The difference in noon shadow angles between two distant cities",
+          "Timing a ship sailing around Africa",
+          "Measuring ocean tide heights"
+        ],
+        "correctIndex": 0,
+        "explanation": "A 7.2-degree shadow difference between Syene and Alexandria implied 1/50th of a full circle."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year was Landsat 1 launched to begin continuous satellite Earth mapping?",
+        "min": 1955,
+        "max": 2000,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1972
+      }
+    },
+    "seriesSlug": "geography-series-2",
+    "relatedSlugs": [
+      "order-three-milestones-of-deep-ocean-exploration",
+      "is-greenland-really-as-big-as-africa",
+      "people-rented-pineapples-as-status-symbols"
+    ]
+  },
+  {
+    "id": "geography-10",
+    "category": "geography",
+    "accentColor": "#0ea5e9",
+    "iconName": "Globe",
+    "emoji": "🌊",
+    "readingTimeSec": 25,
+    "visualQuery": "deep ocean trench submarine mariana exploration",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "NOAA / History of Ocean Exploration",
+    "sourceUrl": "https://oceanexplorer.noaa.gov/history/timeline/welcome.html",
+    "timelineEvents": [
+      {
+        "year": "1872",
+        "sortYear": 1872,
+        "title": "HMS Challenger begins the first global oceanographic expedition",
+        "title_en": "HMS Challenger begins the first global oceanographic expedition",
+        "title_tr": "HMS Challenger ilk küresel oşinografi seferine çıktı",
+        "detail": "Measured the Mariana Trench and cataloged thousands of marine species.",
+        "detail_en": "Measured the Mariana Trench and cataloged thousands of marine species.",
+        "detail_tr": "Mariana Çukuru’nu ölçtü ve binlerce yeni deniz türünü katalogladı."
+      },
+      {
+        "year": "1960",
+        "sortYear": 1960,
+        "title": "Bathyscaphe Trieste reaches the bottom of Challenger Deep",
+        "title_en": "Bathyscaphe Trieste reaches the bottom of Challenger Deep",
+        "title_tr": "Trieste batiskafı Challenger Çukuru’nun tabanına indi",
+        "detail": "Jacques Piccard and Don Walsh descended nearly 11 km underwater.",
+        "detail_en": "Jacques Piccard and Don Walsh descended nearly 11 km underwater.",
+        "detail_tr": "Jacques Piccard ve Don Walsh yaklaşık 11 km derinliğe ulaşan ilk insanlar oldu."
+      },
+      {
+        "year": "1977",
+        "sortYear": 1977,
+        "title": "Submersible Alvin discovers deep-sea hydrothermal vents",
+        "title_en": "Submersible Alvin discovers deep-sea hydrothermal vents",
+        "title_tr": "Alvin denizaltısı güneşsiz derin deniz hidrotermal bacalarını keşfetti",
+        "detail": "Revealed chemosynthetic ecosystems thriving without sunlight.",
+        "detail_en": "Revealed chemosynthetic ecosystems thriving without sunlight.",
+        "detail_tr": "Güneş ışığı olmadan kemosentezle yaşayan ekosistemleri ortaya çıkardı."
+      }
+    ],
+    "tr": {
+      "title": "Derin Okyanus Keşfinin Üç Büyük Anını Sırala",
+      "slug": "derin-okyanus-kesfinin-uc-buyuk-anini-sirala",
+      "factText": "HMS Challenger seferinden Mariana tabanına inişe ve hidrotermal bacalara kadar okyanus bilimi yaşamın sınırlarını yeniden çizdi.",
+      "deepDiveDetail": "1977’deki hidrotermal baca keşfi, fotosentez olmadan kimyasal enerjiyle beslenen canlı topluluklarının varlığını kanıtlayarak astrobiyolojiye de ışık tuttu.",
+      "sourceHint": "NOAA Ocean Explorer",
+      "sourceName": "NOAA / History of Ocean Exploration",
+      "sourceUrl": "https://oceanexplorer.noaa.gov/history/timeline/welcome.html",
+      "tag": "Okyanus Zaman Çizelgesi",
+      "quiz": {
+        "question": "Derin deniz hidrotermal bacalarının keşfi biyoloji anlayışımızı nasıl değiştirdi?",
+        "options": [
+          "Yaşamın güneş ışığı olmadan kemosentezle de sürebileceğini kanıtladı",
+          "Okyanus tabanında hiçbir canlı yaşamadığını gösterdi",
+          "Deniz suyunun kaynama noktasını düşürdü"
+        ],
+        "correctIndex": 0,
+        "explanation": "Bakteriler hidrojen sülfür gibi kimyasallardan enerji üreterek tüm besin zincirini destekler."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Trieste batiskafı Mariana Çukuru’ndaki Challenger Deep tabanına hangi yılda indi?",
+        "min": 1930,
+        "max": 1995,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1960
+      }
+    },
+    "en": {
+      "title": "Order Three Milestones of Deep-Ocean Exploration",
+      "slug": "order-three-milestones-of-deep-ocean-exploration",
+      "factText": "From the HMS Challenger voyage to Trieste’s Mariana dive and hydrothermal vents, oceanography rewrote the limits of life.",
+      "deepDiveDetail": "Discovering ecosystems around pitch-black hydrothermal vents proved complex life can thrive on chemosynthesis without sunlight.",
+      "sourceHint": "NOAA Ocean Explorer",
+      "sourceName": "NOAA / History of Ocean Exploration",
+      "sourceUrl": "https://oceanexplorer.noaa.gov/history/timeline/welcome.html",
+      "tag": "Ocean Timeline",
+      "quiz": {
+        "question": "Why was discovering deep-sea hydrothermal vents a turning point for biology?",
+        "options": [
+          "It proved thriving ecosystems can run on chemosynthesis without sunlight",
+          "It showed the seafloor is completely sterile",
+          "It revealed liquid freshwater rivers underwater"
+        ],
+        "correctIndex": 0,
+        "explanation": "Chemosynthetic microbes convert vent minerals into energy, sustaining entire deep-sea food webs."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did the bathyscaphe Trieste first reach the bottom of Challenger Deep?",
+        "min": 1930,
+        "max": 1995,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1960
+      }
+    },
+    "seriesSlug": "geography-series-2",
+    "relatedSlugs": [
+      "just-how-deep-the-average-ocean-actually-runs",
+      "order-three-milestones-in-measuring-and-mapping-earth",
+      "piri-reis-world-map-drawn-in-1513"
+    ]
   }
 ]

@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { getUserPlanById, normalizeAccountPlan } from '@/lib/auth';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import {
@@ -11,6 +12,8 @@ import {
   type StoryFontStyle,
   type StoryLanguage,
   type StoryMediaChoice,
+  type StoryPlan,
+  type StoryPlanFeatures,
   type StoryQuotaSummary,
   type StoryRecord,
   type StorySubscriberRecord,
@@ -22,6 +25,48 @@ import { PUBLIC_SITE_ORIGIN } from '@/utils/viralShare';
 
 export const STARTER_MONTHLY_AI_LIMIT = 2;
 export const STARTER_ACTIVE_STORIES_LIMIT = 3;
+export const PRO_MONTHLY_AI_LIMIT = 200;
+export const PRO_ACTIVE_STORIES_LIMIT = 100;
+
+export type ProFeatureKey =
+  | 'final_slide_cta'
+  | 'brand_theme'
+  | 'hide_branding'
+  | 'allowed_embed_domains';
+
+export function getStoryPlanFeatures(plan: StoryPlan): StoryPlanFeatures {
+  const isPro = plan === 'pro';
+  return {
+    customCta: isPro,
+    whiteLabelBranding: isPro,
+    hideScrollyFooter: isPro,
+    allowedEmbedDomains: isPro,
+  };
+}
+
+export function detectProFeatureUsage(params: {
+  ctaConfig?: StoryCtaConfig | null;
+  brandTheme?: StoryBrandTheme | null;
+  allowedEmbedDomains?: string[] | null;
+}): ProFeatureKey | null {
+  if (params.ctaConfig?.enabled) {
+    return 'final_slide_cta';
+  }
+  if (params.brandTheme?.hideBranding) {
+    return 'hide_branding';
+  }
+  if (
+    (typeof params.brandTheme?.logoUrl === 'string' && params.brandTheme.logoUrl.trim().length > 0) ||
+    (typeof params.brandTheme?.brandName === 'string' &&
+      params.brandTheme.brandName.trim().length > 0)
+  ) {
+    return 'brand_theme';
+  }
+  if (Array.isArray(params.allowedEmbedDomains) && params.allowedEmbedDomains.length > 0) {
+    return 'allowed_embed_domains';
+  }
+  return null;
+}
 
 const STORY_ID_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 const STORY_ID_REGEX = /^[a-zA-Z0-9_-]{4,40}$/;
@@ -460,6 +505,10 @@ export async function getStoryQuotaSummary(userId: string): Promise<StoryQuotaSu
   const dailyMax = getMaxDailyAiGenerations();
 
   if (!hasDatabaseUrl()) {
+    const plan = await getUserPlanById(userId);
+    const aiMonthlyLimit = plan === 'pro' ? PRO_MONTHLY_AI_LIMIT : STARTER_MONTHLY_AI_LIMIT;
+    const activeStoriesLimit =
+      plan === 'pro' ? PRO_ACTIVE_STORIES_LIMIT : STARTER_ACTIVE_STORIES_LIMIT;
     const usage = getMemoryStoryUsageMap();
     const stories = Array.from(getMemoryStoriesMap().values()).filter(
       (s) => s.ownerUserId === userId
@@ -467,19 +516,20 @@ export async function getStoryQuotaSummary(userId: string): Promise<StoryQuotaSu
     const aiMonthlyUsed = Math.max(0, usage.get(userBucket) ?? 0);
     const dailyUsed = Math.max(0, usage.get(globalBucket) ?? 0);
     return {
-      plan: 'starter',
-      aiMonthlyLimit: STARTER_MONTHLY_AI_LIMIT,
+      plan,
+      aiMonthlyLimit,
       aiMonthlyUsed,
-      aiMonthlyRemaining: Math.max(0, STARTER_MONTHLY_AI_LIMIT - aiMonthlyUsed),
-      activeStoriesLimit: STARTER_ACTIVE_STORIES_LIMIT,
+      aiMonthlyRemaining: Math.max(0, aiMonthlyLimit - aiMonthlyUsed),
+      activeStoriesLimit,
       activeStoriesCount: stories.length,
       dailyGlobalRemaining: Math.max(0, dailyMax - dailyUsed),
+      features: getStoryPlanFeatures(plan),
     };
   }
 
   await ensureSchema();
   const pool = getPool();
-  const [usageRes, countRes] = await Promise.all([
+  const [usageRes, countRes, userRes] = await Promise.all([
     pool.query<{ bucket_key: string; count: number }>(
       `SELECT bucket_key, count FROM story_usage WHERE bucket_key = ANY($1::text[])`,
       [[userBucket, globalBucket]]
@@ -488,7 +538,16 @@ export async function getStoryQuotaSummary(userId: string): Promise<StoryQuotaSu
       `SELECT COUNT(*)::INT AS total FROM stories WHERE owner_user_id = $1`,
       [userId]
     ),
+    pool.query<{ plan: string | null }>(
+      `SELECT plan FROM users WHERE id = $1 LIMIT 1`,
+      [userId]
+    ),
   ]);
+
+  const plan = normalizeAccountPlan(userRes.rows[0]?.plan);
+  const aiMonthlyLimit = plan === 'pro' ? PRO_MONTHLY_AI_LIMIT : STARTER_MONTHLY_AI_LIMIT;
+  const activeStoriesLimit =
+    plan === 'pro' ? PRO_ACTIVE_STORIES_LIMIT : STARTER_ACTIVE_STORIES_LIMIT;
 
   let aiMonthlyUsed = 0;
   let dailyUsed = 0;
@@ -499,13 +558,14 @@ export async function getStoryQuotaSummary(userId: string): Promise<StoryQuotaSu
   const activeStoriesCount = Math.max(0, Number(countRes.rows[0]?.total) || 0);
 
   return {
-    plan: 'starter',
-    aiMonthlyLimit: STARTER_MONTHLY_AI_LIMIT,
+    plan,
+    aiMonthlyLimit,
     aiMonthlyUsed,
-    aiMonthlyRemaining: Math.max(0, STARTER_MONTHLY_AI_LIMIT - aiMonthlyUsed),
-    activeStoriesLimit: STARTER_ACTIVE_STORIES_LIMIT,
+    aiMonthlyRemaining: Math.max(0, aiMonthlyLimit - aiMonthlyUsed),
+    activeStoriesLimit,
     activeStoriesCount,
     dailyGlobalRemaining: Math.max(0, dailyMax - dailyUsed),
+    features: getStoryPlanFeatures(plan),
   };
 }
 
@@ -600,6 +660,7 @@ export async function createStory(input: {
 }): Promise<
   | { ok: true; story: StoryRecord }
   | { ok: false; error: 'invalid_title' | 'invalid_cards' | 'story_limit_reached' }
+  | { ok: false; error: 'pro_feature_required'; feature: ProFeatureKey }
 > {
   const ownerUserId = String(input.ownerUserId || '').trim();
   const language: StoryLanguage = input.language === 'en' ? 'en' : 'tr';
@@ -614,7 +675,7 @@ export async function createStory(input: {
   }
 
   const quota = await getStoryQuotaSummary(ownerUserId);
-  if (quota.activeStoriesCount >= STARTER_ACTIVE_STORIES_LIMIT) {
+  if (quota.activeStoriesCount >= quota.activeStoriesLimit) {
     return { ok: false, error: 'story_limit_reached' };
   }
 
@@ -625,6 +686,17 @@ export async function createStory(input: {
   const isPublic = input.isPublic === false ? false : true;
   const allowEmbed = input.allowEmbed === false ? false : true;
   const allowedEmbedDomains = sanitizeAllowedEmbedDomains(input.allowedEmbedDomains);
+
+  if (quota.plan !== 'pro') {
+    const gatedFeature = detectProFeatureUsage({
+      ctaConfig,
+      brandTheme,
+      allowedEmbedDomains,
+    });
+    if (gatedFeature) {
+      return { ok: false, error: 'pro_feature_required', feature: gatedFeature };
+    }
+  }
   const nowIso = new Date().toISOString();
 
   if (!hasDatabaseUrl()) {
@@ -712,6 +784,7 @@ export async function updateStory(
 ): Promise<
   | { ok: true; story: StoryRecord }
   | { ok: false; error: 'not_found' | 'forbidden' | 'invalid_title' | 'invalid_cards' }
+  | { ok: false; error: 'pro_feature_required'; feature: ProFeatureKey }
 > {
   const id = String(rawId || '').trim();
   if (!isValidStoryId(id)) return { ok: false, error: 'not_found' };
@@ -738,22 +811,41 @@ export async function updateStory(
     const existing = map.get(id);
     if (!existing) return { ok: false, error: 'not_found' };
     if (existing.ownerUserId !== ownerUserId) return { ok: false, error: 'forbidden' };
+
+    const nextCtaConfig = hasCtaPatch
+      ? sanitizeStoryCtaConfig(patch.ctaConfig)
+      : existing.ctaConfig ?? {};
+    const nextBrandTheme = hasBrandPatch
+      ? sanitizeStoryBrandTheme(patch.brandTheme)
+      : existing.brandTheme ?? {};
+    const nextAllowedDomains = hasAllowedDomainsPatch
+      ? sanitizeAllowedEmbedDomains(patch.allowedEmbedDomains)
+      : existing.allowedEmbedDomains ?? [];
+
+    const plan = await getUserPlanById(ownerUserId);
+    if (plan !== 'pro') {
+      const gatedFeature = detectProFeatureUsage({
+        ctaConfig: nextCtaConfig,
+        brandTheme: nextBrandTheme,
+        allowedEmbedDomains: nextAllowedDomains,
+      });
+      if (gatedFeature) {
+        return { ok: false, error: 'pro_feature_required', feature: gatedFeature };
+      }
+    }
+
     const updated: StoryRecord = {
       ...existing,
       title,
       sourceUrl,
       language,
       theme,
-      ctaConfig: hasCtaPatch ? sanitizeStoryCtaConfig(patch.ctaConfig) : existing.ctaConfig ?? {},
-      brandTheme: hasBrandPatch
-        ? sanitizeStoryBrandTheme(patch.brandTheme)
-        : existing.brandTheme ?? {},
+      ctaConfig: nextCtaConfig,
+      brandTheme: nextBrandTheme,
       cards,
       isPublic: hasIsPublicPatch ? Boolean(patch.isPublic) : existing.isPublic !== false,
       allowEmbed: hasAllowEmbedPatch ? Boolean(patch.allowEmbed) : existing.allowEmbed !== false,
-      allowedEmbedDomains: hasAllowedDomainsPatch
-        ? sanitizeAllowedEmbedDomains(patch.allowedEmbedDomains)
-        : existing.allowedEmbedDomains ?? [],
+      allowedEmbedDomains: nextAllowedDomains,
       updatedAt: new Date().toISOString(),
     };
     map.set(id, updated);
@@ -796,6 +888,18 @@ export async function updateStory(
   const nextAllowedDomains = hasAllowedDomainsPatch
     ? sanitizeAllowedEmbedDomains(patch.allowedEmbedDomains)
     : sanitizeAllowedEmbedDomains(existingRes.rows[0].allowed_embed_domains);
+
+  const plan = await getUserPlanById(ownerUserId);
+  if (plan !== 'pro') {
+    const gatedFeature = detectProFeatureUsage({
+      ctaConfig: nextCtaConfig,
+      brandTheme: nextBrandTheme,
+      allowedEmbedDomains: nextAllowedDomains,
+    });
+    if (gatedFeature) {
+      return { ok: false, error: 'pro_feature_required', feature: gatedFeature };
+    }
+  }
 
   const res = await pool.query<StoryDbRow>(
     `UPDATE stories
