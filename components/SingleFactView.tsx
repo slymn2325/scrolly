@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import confetti from 'canvas-confetti';
+import { fireAccessibleConfetti } from '@/utils/confetti';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -25,6 +25,7 @@ import {
   Layers,
   Lightbulb,
   Loader2,
+  Lock,
   MessageCircle,
   Microscope,
   Play,
@@ -53,11 +54,11 @@ import { writeLanguageCookie } from '@/lib/locale';
 import { createScrollaRoom, getOrCreateScrollaPlayerId } from '@/utils/duelLobby';
 import {
   buildCategoryHref,
-  buildFactHref,
   categoryIdToRouteSlug,
   type FactCard,
   type LocalizedContent,
   getFactPrimarySlug,
+  getFactUrl,
 } from '@/utils/factsData';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
 import {
@@ -212,6 +213,8 @@ export default function SingleFactView({
   const [resolvedGifUrl, setResolvedGifUrl] = useState<string | null>(fact.gifUrl || null);
   const [gifFailed, setGifFailed] = useState(false);
   const trackedDetailViewRef = useRef(false);
+  const keyMetricCardRef = useRef<HTMLDivElement | null>(null);
+  const firstGuessControlRef = useRef<HTMLInputElement | HTMLButtonElement | null>(null);
 
   const primarySlug = getFactPrimarySlug(fact);
   const categorySlug = categoryIdToRouteSlug(fact.category);
@@ -448,7 +451,7 @@ export default function SingleFactView({
     setSelectedOption(null);
     const state = loadUserMemory();
     saveUserMemory({ ...state, lang: safeLang });
-    router.push(buildFactHref(primarySlug, safeLang));
+    router.push(getFactUrl(fact, safeLang));
   };
 
   const handleToggleSound = () => {
@@ -485,6 +488,13 @@ export default function SingleFactView({
     setIsFavorite(updated.favoriteIds.includes(fact.id));
     setUserXp(updated.xp);
     syncMemorySnapshot(updated);
+  };
+
+  const handleJumpToGuess = () => {
+    vibrateTap(10);
+    playPop(soundEnabled);
+    keyMetricCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    firstGuessControlRef.current?.focus({ preventScroll: true });
   };
 
   const handleLockDetailGuess = (binaryIdx?: number) => {
@@ -527,19 +537,15 @@ export default function SingleFactView({
         setQuizXpAwarded(true);
         syncMemorySnapshot(updated);
       }
-      try {
-        const colors = ['--cik-cta', '--cik-mint', '--cik-butter']
-          .map((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim())
-          .filter(Boolean);
-        confetti({
-          particleCount: 45,
-          spread: 60,
-          origin: { y: 0.72 },
-          ...(colors.length > 0 ? { colors } : {}),
-        });
-      } catch {
-        // Ignore confetti errors in headless browsers
-      }
+      const colors = ['--cik-cta', '--cik-mint', '--cik-butter']
+        .map((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim())
+        .filter(Boolean);
+      fireAccessibleConfetti({
+        particleCount: 45,
+        spread: 60,
+        origin: { y: 0.72 },
+        ...(colors.length > 0 ? { colors } : {}),
+      });
     } else {
       playWrong(soundEnabled);
       if (!quizXpAwarded) {
@@ -585,7 +591,7 @@ export default function SingleFactView({
   const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
   const pageDir = getLanguageMeta(lang)?.dir ?? 'ltr';
   const categoryHref = buildCategoryHref(categorySlug, safeLang);
-  const canonicalPath = buildFactHref(primarySlug, safeLang);
+  const canonicalPath = getFactUrl(fact, safeLang);
   const feedOpenHref = `/?fact=${encodeURIComponent(primarySlug)}`;
   const optionLetters = ['A', 'B', 'C'] as const;
 
@@ -800,17 +806,36 @@ export default function SingleFactView({
             {guessQaAnswer ? (
               <div className="rounded-xl bg-cik-surface-2 px-3 py-2.5">
                 <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
-                  {lang === 'tr' ? 'Doğrulanmış Değer' : 'Verified Number'}
+                  {t.factVerifiedNumberLabel}
                 </dt>
-                <dd className="mt-0.5 text-sm font-extrabold text-cik-cta">
-                  {guessQaAnswer.answer}
-                  {guessQaAnswer.type === 'slider' ? (
-                    <span className="block text-xs font-semibold text-cik-text-2">
-                      {guessQaAnswer.unit
-                        ? `${formatValueWithUnit(guessQaAnswer.min, guessQaAnswer.unit, baseUiLang)} – ${formatValueWithUnit(guessQaAnswer.max, guessQaAnswer.unit, baseUiLang)}`
-                        : `${guessQaAnswer.min} – ${guessQaAnswer.max}`}
-                    </span>
-                  ) : null}
+                <dd className="mt-0.5">
+                  {guessRevealed ? (
+                    <div className="text-sm font-extrabold text-cik-cta">
+                      {guessQaAnswer.answer}
+                      {guessQaAnswer.type === 'slider' ? (
+                        <span className="block text-xs font-semibold text-cik-text-2">
+                          {guessQaAnswer.unit
+                            ? `${formatValueWithUnit(guessQaAnswer.min, guessQaAnswer.unit, baseUiLang)} – ${formatValueWithUnit(guessQaAnswer.max, guessQaAnswer.unit, baseUiLang)}`
+                            : `${guessQaAnswer.min} – ${guessQaAnswer.max}`}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleJumpToGuess}
+                      data-testid="locked-verified-number-btn"
+                      className="group w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cik-focus"
+                    >
+                      <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-cik-cta">
+                        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{t.factGuessToUnlock}</span>
+                      </span>
+                      <span className="mt-0.5 block text-xs font-semibold text-cik-cta underline-offset-2 group-hover:underline">
+                        {t.factJumpToGuess}
+                      </span>
+                    </button>
+                  )}
                 </dd>
               </div>
             ) : null}
@@ -861,6 +886,7 @@ export default function SingleFactView({
               emoji={fact.emoji}
               lang={baseUiLang}
               variant="hero"
+              showMotionControl={!(resolvedGifUrl && !gifFailed)}
               topicText={`${content.title} ${content.factText} ${content.tag || ''}`}
               tag={content.tag}
               onButtonPop={() => playPop(soundEnabled)}
@@ -948,6 +974,8 @@ export default function SingleFactView({
           >
             {/* Card 1: Interactive Key Number / Guess Challenge */}
             <div
+              id="key-metric-guess"
+              ref={keyMetricCardRef}
               className={`rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm ${
                 insightAlreadyVisible ? 'col-span-full' : 'sm:col-span-1'
               }`}
@@ -974,9 +1002,16 @@ export default function SingleFactView({
                         {guessQaAnswer.options.map((opt, bIdx) => (
                           <button
                             key={opt}
+                            ref={
+                              bIdx === 0
+                                ? (el) => {
+                                    firstGuessControlRef.current = el;
+                                  }
+                                : undefined
+                            }
                             type="button"
                             onClick={() => handleLockDetailGuess(bIdx)}
-                            className="rounded-xl border border-cik-line bg-cik-butter px-2.5 py-1.5 text-left text-xs font-bold text-cik-butter-text transition hover:brightness-95"
+                            className="rounded-xl border border-cik-line bg-cik-butter px-2.5 py-1.5 text-left text-xs font-bold text-cik-butter-text transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cik-focus"
                           >
                             {opt}
                           </button>
@@ -993,6 +1028,9 @@ export default function SingleFactView({
                           </span>
                         </div>
                         <input
+                          ref={(el) => {
+                            firstGuessControlRef.current = el;
+                          }}
                           type="range"
                           min={guessQaAnswer.min}
                           max={guessQaAnswer.max}
@@ -1000,7 +1038,7 @@ export default function SingleFactView({
                           value={sliderGuessVal}
                           onChange={(e) => setSliderGuessVal(Number(e.target.value))}
                           aria-label={guessQaAnswer.prompt}
-                          className="w-full accent-cik-cta"
+                          className="w-full accent-cik-cta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cik-focus"
                         />
                         <button
                           type="button"
@@ -1226,7 +1264,7 @@ export default function SingleFactView({
           ) : null}
         </motion.article>
 
-        {/* Gamified Primary CTAs: Scrolla Challenge + Open in Feed */}
+        {/* Gamified Primary CTAs: Open in Feed + Scrolla 1v1 Duel */}
         <div className="mt-6 rounded-sticker border border-cik-line bg-cik-pink p-5 text-center shadow-e1">
           <p className="inline-flex items-center justify-center gap-1.5 text-xs font-black uppercase tracking-wider text-cik-cta">
             <img
@@ -1238,14 +1276,24 @@ export default function SingleFactView({
               decoding="async"
               className="h-3.5 w-3.5 shrink-0 object-contain"
             />
-            <span>{lang === 'tr' ? 'Scrolla Arena & Etkileşimli Akış' : 'Scrolla Arena & Interactive Feed'}</span>
+            <span>{t.factConversionBannerTitle}</span>
           </p>
-          <p className="mt-1 text-sm font-medium text-cik-text">
-            {lang === 'tr'
-              ? 'Bu konudan 6 haneli Scrolla 1v1 odası kur ya da kartı tam ekran keşif akışında aç!'
-              : 'Launch a 6-character Scrolla 1v1 duel from this topic or open it in the full-screen feed!'}
+          <p className="mx-auto mt-1 max-w-xl text-sm font-medium text-cik-text">
+            {t.factConversionBannerSubtitle}
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            <Link href={feedOpenHref} onClick={() => playPop(soundEnabled)}>
+              <motion.span
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.94 }}
+                data-testid="seo-explore-cta"
+                className="cik-headline inline-flex min-h-12 items-center gap-2 rounded-pill bg-cik-cta px-6 py-3 text-cik-on-cta shadow-sticker hover:brightness-105"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                <span>{t.factOpenInFeedCta}</span>
+              </motion.span>
+            </Link>
+
             <motion.button
               type="button"
               whileHover={{ scale: 1.02 }}
@@ -1253,45 +1301,26 @@ export default function SingleFactView({
               disabled={creatingScrolla}
               onClick={handleScrollaChallenge}
               data-testid="scrolla-challenge-cta"
-              className="cik-headline inline-flex min-h-12 items-center gap-2 rounded-pill bg-cik-cta px-6 py-3 text-cik-on-cta shadow-sticker disabled:opacity-40"
+              className="inline-flex min-h-12 items-center gap-2 rounded-pill border-2 border-cik-line bg-cik-surface px-5 py-3 font-display text-sm font-bold text-cik-text shadow-sm hover:bg-cik-surface-2 disabled:opacity-40 sm:text-base"
             >
               {creatingScrolla ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin text-cik-cta" />
               ) : (
-                <Swords className="h-4 w-4" />
+                <Swords className="h-4 w-4 text-cik-cta" />
               )}
               <span>
-                {creatingScrolla
-                  ? lang === 'tr'
-                    ? 'Scrolla Odası Kuruluyor...'
-                    : 'Opening Scrolla Room...'
-                  : lang === 'tr'
-                    ? "Scrolla'da Meydan Oku"
-                    : 'Challenge in Scrolla'}
+                {creatingScrolla ? t.factCreatingScrollaCta : t.factChallengeInScrollaCta}
               </span>
-              <span className="rounded-pill bg-cik-surface px-2 py-0.5 cik-caption-2 font-black uppercase">
+              <span className="rounded-pill bg-cik-pink px-2 py-0.5 cik-caption-2 font-black uppercase text-cik-berry">
                 1v1
               </span>
             </motion.button>
-
-            <Link href={feedOpenHref} onClick={() => playPop(soundEnabled)}>
-              <motion.span
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.94 }}
-                data-testid="seo-explore-cta"
-                className="inline-flex min-h-12 items-center gap-2 rounded-pill border-2 border-cik-line bg-cik-surface px-5 py-3 font-display text-sm font-bold text-cik-cta shadow-sm hover:bg-cik-pink sm:text-base"
-              >
-                <Play className="h-4 w-4 fill-current text-cik-cta" />
-                <span>
-                  {lang === 'tr' ? 'Bu Kartı Akışta Aç →' : 'Open in Interactive Feed →'}
-                </span>
-              </motion.span>
-            </Link>
-
+          </div>
+          <div className="mt-3 flex justify-center">
             <Link
               href={categoryHref}
               onClick={() => playPop(soundEnabled)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 py-2.5 text-xs font-extrabold text-cik-cta hover:bg-cik-pink sm:text-sm"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 py-1.5 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2 sm:text-sm"
             >
               <span>{catMeta.emoji}</span>
               <span>
@@ -1509,9 +1538,21 @@ export default function SingleFactView({
                 <p className="mt-1 text-xs font-extrabold text-cik-text">
                   {guessQaAnswer.prompt}
                 </p>
-                <p className="mt-2 inline-block rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-butter-text shadow-sm">
-                  {guessQaAnswer.answer}
-                </p>
+                {guessRevealed ? (
+                  <p className="mt-2 inline-block rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-butter-text shadow-sm">
+                    {guessQaAnswer.answer}
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleJumpToGuess}
+                    data-testid="qa-guess-locked-btn"
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-sm transition hover:bg-cik-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cik-focus"
+                  >
+                    <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{t.factGuessToUnlock}</span>
+                  </button>
+                )}
               </div>
             )}
 
@@ -1580,7 +1621,7 @@ export default function SingleFactView({
                   : '/fact/';
                 const relHref = relTranslated
                   ? `${safeTranslatedPrefix}${encodeURIComponent(relSlug)}`
-                  : buildFactHref(relSlug, safeLang);
+                  : getFactUrl(rel, safeLang);
                 const relTitle = relTranslated?.title || rel[baseUiLang].title;
                 const relFactText = relTranslated?.factText || rel[baseUiLang].factText;
                 const relSubIcon = CATEGORY_SUB_ICON_MAP[rel.category];

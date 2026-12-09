@@ -6,8 +6,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen,
   Bookmark,
-  ChevronDown,
-  ChevronUp,
   ExternalLink,
   Heart,
   Info,
@@ -248,6 +246,7 @@ export default function TikTokFactSlide({
     tier: 'spotOn' | 'close' | 'participated';
     earnedXp: number;
     accuracyPct: number;
+    userGuess?: number;
   } | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [cardOverlay, setCardOverlay] = useState<CardOverlay | null>(null);
@@ -854,6 +853,7 @@ export default function TikTokFactSlide({
             lang={lang}
             isFirstCard={isFirstCard}
             isActive={isActive}
+            showMotionControl={!(resolvedGifUrl && !gifFailed)}
             onButtonPop={onButtonPop}
             topicText={topicText}
             tag={localized.tag}
@@ -1112,6 +1112,10 @@ export default function TikTokFactSlide({
                           tier: nextTier,
                           earnedXp: xpAwarded,
                           accuracyPct: details.accuracyPct,
+                          ...(typeof details.userGuess === 'number' &&
+                          Number.isFinite(details.userGuess)
+                            ? { userGuess: details.userGuess }
+                            : {}),
                         });
                         setLocalGuessLocked(true);
                         onGuessLocked?.(fact.id);
@@ -1217,30 +1221,6 @@ export default function TikTokFactSlide({
             <IconButton label={t.shareFact} data-testid="card-share-btn" onClick={handleShareClick}>
               <Share size={24} strokeWidth={2} />
             </IconButton>
-            <div className="hidden flex-col items-center gap-2 lg:flex">
-              <IconButton
-                label={lang === 'tr' ? 'Önceki kart' : 'Previous card'}
-                data-testid="card-prev-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  window.dispatchEvent(new CustomEvent('scrolly-feed-step', { detail: { direction: -1 } }));
-                }}
-                className="hidden lg:flex"
-              >
-                <ChevronUp size={24} strokeWidth={2} />
-              </IconButton>
-              <IconButton
-                label={lang === 'tr' ? 'Sonraki kart' : 'Next card'}
-                data-testid="card-next-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  window.dispatchEvent(new CustomEvent('scrolly-feed-step', { detail: { direction: 1 } }));
-                }}
-                className="hidden lg:flex"
-              >
-                <ChevronDown size={24} strokeWidth={2} />
-              </IconButton>
-            </div>
           </div>
         )}
 

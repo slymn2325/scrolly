@@ -39,17 +39,48 @@ function isSafeHttpsMediaUrl(raw: unknown): raw is string {
 
 function isAllowedHostOrStoredAlternative(
   urlStr: string,
-  storedAlternatives: MediaAlternative[]
+  storedAlternatives: MediaAlternative[],
+  includeStoredPosterUrls = false
 ): boolean {
-  if (storedAlternatives.some((alt) => alt.url === urlStr)) {
+  if (
+    storedAlternatives.some(
+      (alt) => alt.url === urlStr || (includeStoredPosterUrls && alt.posterUrl === urlStr)
+    )
+  ) {
     return true;
   }
   try {
-    const host = new URL(urlStr).hostname.toLowerCase();
+    const parsed = new URL(urlStr);
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.username !== '' ||
+      parsed.password !== '' ||
+      parsed.port !== ''
+    ) {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
     return ALLOWED_MEDIA_HOSTS.has(host);
   } catch {
     return false;
   }
+}
+
+function validateCandidatePosterUrl(
+  rawPosterUrl: unknown,
+  storedAlternatives: MediaAlternative[]
+): { ok: true; posterUrl: string | undefined } | { ok: false } {
+  if (rawPosterUrl === undefined || rawPosterUrl === null || typeof rawPosterUrl !== 'string') {
+    return { ok: true, posterUrl: undefined };
+  }
+  const clean = rawPosterUrl.trim();
+  if (!clean) {
+    return { ok: true, posterUrl: undefined };
+  }
+  if (!isSafeHttpsMediaUrl(clean) || !isAllowedHostOrStoredAlternative(clean, storedAlternatives, true)) {
+    return { ok: false };
+  }
+  return { ok: true, posterUrl: clean };
 }
 
 function normalizeStoredAlternatives(raw: unknown): MediaAlternative[] {
@@ -226,12 +257,27 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
         ? 'vocab'
         : 'fact';
 
+  const hasGlobalTargetId = Boolean(slug || cardId || vocabId || word);
+  if ((targetType === 'fact' || targetType === 'vocab') && hasGlobalTargetId && auth.mode !== 'secret') {
+    return NextResponse.json(
+      { ok: false, error: 'forbidden' },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
   // Client-only preview swap when no persisted target ID is supplied or DB is unconfigured
   if ((!slug && !cardId && !vocabId && !word && !storyId) || !hasDatabaseUrl()) {
     if (!isSafeHttpsMediaUrl(selectedUrlRaw) || !isAllowedHostOrStoredAlternative(selectedUrlRaw, [])) {
       return NextResponse.json(
         { ok: false, error: 'invalid_selected_media' },
         { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+    const posterValidation = validateCandidatePosterUrl(candidateObj?.posterUrl, []);
+    if (!posterValidation.ok) {
+      return NextResponse.json(
+        { ok: false, error: 'forbidden_media_host' },
+        { status: 403, headers: NO_STORE_HEADERS }
       );
     }
     return NextResponse.json(
@@ -241,7 +287,7 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
         persisted: false,
         active: {
           url: selectedUrlRaw,
-          posterUrl: isSafeHttpsMediaUrl(candidateObj?.posterUrl) ? candidateObj.posterUrl : undefined,
+          posterUrl: posterValidation.posterUrl,
           provider: candidateObj?.provider || undefined,
           type: candidateObj?.type || (/\.mp4(\?|$)/i.test(selectedUrlRaw) ? 'video' : 'gif'),
           credit: candidateObj?.credit || undefined,
@@ -265,6 +311,13 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
       return NextResponse.json(
         { ok: false, error: 'invalid_selected_media' },
         { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+    const storyPosterValidation = validateCandidatePosterUrl(candidateObj?.posterUrl, []);
+    if (!storyPosterValidation.ok) {
+      return NextResponse.json(
+        { ok: false, error: 'forbidden_media_host' },
+        { status: 403, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -325,6 +378,12 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
   }
 
   if (targetType === 'vocab') {
+    if (auth.mode !== 'secret') {
+      return NextResponse.json(
+        { ok: false, error: 'forbidden' },
+        { status: 403, headers: NO_STORE_HEADERS }
+      );
+    }
     const lookupKey = vocabId || cardId || word;
     if (!lookupKey) {
       return NextResponse.json(
@@ -373,6 +432,13 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
           { status: 403, headers: NO_STORE_HEADERS }
         );
       }
+      const posterValidation = validateCandidatePosterUrl(candidateObj?.posterUrl, storedAlts);
+      if (!posterValidation.ok) {
+        return NextResponse.json(
+          { ok: false, error: 'forbidden_media_host' },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
+      }
       const existingAlt = storedAlts.find((a) => a.url === selectedUrlRaw);
       chosen = existingAlt ?? {
         url: selectedUrlRaw,
@@ -380,9 +446,7 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
         ...(candidateObj?.type
           ? { type: String(candidateObj.type) }
           : { type: /\.mp4(\?|$)/i.test(selectedUrlRaw) ? 'video' : 'gif' }),
-        ...(isSafeHttpsMediaUrl(candidateObj?.posterUrl)
-          ? { posterUrl: candidateObj.posterUrl.trim() }
-          : {}),
+        ...(posterValidation.posterUrl ? { posterUrl: posterValidation.posterUrl } : {}),
         ...(candidateObj?.aspectRatio ? { aspectRatio: String(candidateObj.aspectRatio) } : {}),
         ...(candidateObj?.credit ? { credit: String(candidateObj.credit) } : {}),
       };
@@ -456,6 +520,12 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
   }
 
   // Fact card swap
+  if (auth.mode !== 'secret') {
+    return NextResponse.json(
+      { ok: false, error: 'forbidden' },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
   const factSlug = slug || cardId;
   if (!factSlug) {
     return NextResponse.json(
@@ -498,6 +568,13 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
         { status: 403, headers: NO_STORE_HEADERS }
       );
     }
+    const posterValidation = validateCandidatePosterUrl(candidateObj?.posterUrl, storedAlts);
+    if (!posterValidation.ok) {
+      return NextResponse.json(
+        { ok: false, error: 'forbidden_media_host' },
+        { status: 403, headers: NO_STORE_HEADERS }
+      );
+    }
     const existingAlt = storedAlts.find((a) => a.url === selectedUrlRaw);
     chosen = existingAlt ?? {
       url: selectedUrlRaw,
@@ -505,9 +582,7 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
       ...(candidateObj?.type
         ? { type: String(candidateObj.type) }
         : { type: /\.mp4(\?|$)/i.test(selectedUrlRaw) ? 'video' : 'gif' }),
-      ...(isSafeHttpsMediaUrl(candidateObj?.posterUrl)
-        ? { posterUrl: candidateObj.posterUrl.trim() }
-        : {}),
+      ...(posterValidation.posterUrl ? { posterUrl: posterValidation.posterUrl } : {}),
       ...(candidateObj?.aspectRatio ? { aspectRatio: String(candidateObj.aspectRatio) } : {}),
       ...(candidateObj?.credit ? { credit: String(candidateObj.credit) } : {}),
     };

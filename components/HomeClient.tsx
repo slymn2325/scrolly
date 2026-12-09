@@ -11,8 +11,11 @@ import { vocabCardToFactCard } from '@/utils/duelLobby';
 import DeferredAdSense from '@/components/DeferredAdSense';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { applyGoogleConsentChoice } from '@/utils/consent';
-import type { DuelChallengeConfig } from '@/components/DuelModal';
+import DuelModal, { type DuelChallengeConfig } from '@/components/DuelModal';
+import DiplomaProfileModal from '@/components/DiplomaProfileModal';
+import LeaderboardModal from '@/components/LeaderboardModal';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
+import DesktopFeedSideRail from '@/components/DesktopFeedSideRail';
 import ExploreTopHeader from '@/components/ExploreTopHeader';
 import IosFloatingIslandDock, { type DockTabId } from '@/components/IosFloatingIslandDock';
 import LanguagePickerModal from '@/components/LanguagePickerModal';
@@ -29,7 +32,7 @@ import PwaInstallPrompt, {
   clearPwaDismissed,
   type BeforeInstallPromptEvent,
 } from '@/components/PwaInstallPrompt';
-import type { QuizModeChoice } from '@/components/QuizHubModal';
+import QuizHubModal, { type QuizModeChoice } from '@/components/QuizHubModal';
 import TikTokFeed, {
   type FeedSlideItem,
   type TikTokFeedHandle,
@@ -75,6 +78,7 @@ import {
   type DailyTripleBundle,
 } from '@/lib/dailyTriple';
 import { isShortRoomCode, normalizeRoomCode } from '@/lib/duelStore';
+import { resolveInitialHomeTab } from '@/lib/homeTab';
 import {
   getDefaultTargetLang,
   normalizeEnabledLanguage,
@@ -204,27 +208,10 @@ const MemoryQuizCard = dynamic(() => import('@/components/MemoryQuizCard'), {
   ssr: false,
   loading: () => <StageLoadingSkeleton />,
 });
-const LeaderboardModal = dynamic(() => import('@/components/LeaderboardModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const QuizHubModal = dynamic(() => import('@/components/QuizHubModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const DuelModal = dynamic(() => import('@/components/DuelModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const DiplomaProfileModal = dynamic(() => import('@/components/DiplomaProfileModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
 const ShareResultModal = dynamic(() => import('@/components/ShareResultModal'), { ssr: false });
 const WelcomeExploreModal = dynamic(() => import('@/components/WelcomeExploreModal'), { ssr: false });
 const MiniOnboardingHint = dynamic(() => import('@/components/MiniOnboardingHint'), { ssr: false });
 const PwaInstallGuideModal = dynamic(() => import('@/components/PwaInstallGuideModal'), { ssr: false });
-const DesktopFeedSideRail = dynamic(() => import('@/components/DesktopFeedSideRail'), { ssr: false });
 const LazyAuthPrompt = dynamic(() => import('@/components/LazyAuthPrompt'), { ssr: false });
 
 const WELCOME_DISMISS_KEY = 'scrolly_welcome_dismissed_v1';
@@ -347,6 +334,7 @@ interface HomeClientProps {
   initialLang?: 'tr' | 'en';
   initialUiLang?: EnabledLanguageCode;
   initialUiStrings?: UiStrings;
+  initialTab?: DockTabId;
 }
 
 type RemoteProfileWithLang = NonNullable<Awaited<ReturnType<typeof fetchProfileFromApi>>> & {
@@ -398,12 +386,17 @@ function mergeFactsById(base: FactCardType[], incoming: FactCardType[]): FactCar
 }
 
 const FEED_SESSION_STORAGE_KEY = 'scrolly_feed_session_v1';
+const FEED_SESSION_SLIDE_INDEX_KEY = 'scrolly_feed_session_index_v1';
 
 interface StoredFeedSession {
   category: CategoryFilter;
   deckIds: string[];
   slideIndex: number;
 }
+
+let lastPersistedSessionCategory: CategoryFilter | null = null;
+let lastPersistedSessionDeck: FactCardType[] | null = null;
+let lastPersistedSessionDeckLength = -1;
 
 function readFeedSession(): StoredFeedSession | null {
   if (typeof window === 'undefined') return null;
@@ -418,13 +411,19 @@ function readFeedSession(): StoredFeedSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredFeedSession>;
     if (!Array.isArray(parsed.deckIds) || parsed.deckIds.length === 0) return null;
+    const rawSlideIndex = window.sessionStorage.getItem(FEED_SESSION_SLIDE_INDEX_KEY);
+    const parsedSlideIndex =
+      rawSlideIndex !== null ? Number.parseInt(rawSlideIndex, 10) : Number.NaN;
+    const slideIndex =
+      Number.isFinite(parsedSlideIndex) && parsedSlideIndex >= 0
+        ? Math.floor(parsedSlideIndex)
+        : typeof parsed.slideIndex === 'number' && parsed.slideIndex >= 0
+          ? Math.floor(parsed.slideIndex)
+          : 0;
     return {
       category: (parsed.category as CategoryFilter) ?? 'all',
       deckIds: parsed.deckIds.filter((id): id is string => typeof id === 'string'),
-      slideIndex:
-        typeof parsed.slideIndex === 'number' && parsed.slideIndex >= 0
-          ? Math.floor(parsed.slideIndex)
-          : 0,
+      slideIndex,
     };
   } catch {
     return null;
@@ -438,21 +437,38 @@ function persistFeedSession(
 ): void {
   if (typeof window === 'undefined') return;
   try {
+    const safeSlideIndex = Math.max(0, Math.floor(slideIndex));
+    if (
+      category === lastPersistedSessionCategory &&
+      deck === lastPersistedSessionDeck &&
+      deck.length === lastPersistedSessionDeckLength
+    ) {
+      window.sessionStorage.setItem(FEED_SESSION_SLIDE_INDEX_KEY, String(safeSlideIndex));
+      return;
+    }
     const payload: StoredFeedSession = {
       category,
       deckIds: deck.map((item) => item.id),
-      slideIndex: Math.max(0, Math.floor(slideIndex)),
+      slideIndex: safeSlideIndex,
     };
     window.sessionStorage.setItem(FEED_SESSION_STORAGE_KEY, JSON.stringify(payload));
+    window.sessionStorage.setItem(FEED_SESSION_SLIDE_INDEX_KEY, String(safeSlideIndex));
+    lastPersistedSessionCategory = category;
+    lastPersistedSessionDeck = deck;
+    lastPersistedSessionDeckLength = deck.length;
   } catch {
     // Ignore storage failures in private mode
   }
 }
 
 function clearFeedSession(): void {
+  lastPersistedSessionCategory = null;
+  lastPersistedSessionDeck = null;
+  lastPersistedSessionDeckLength = -1;
   if (typeof window === 'undefined') return;
   try {
     window.sessionStorage.removeItem(FEED_SESSION_STORAGE_KEY);
+    window.sessionStorage.removeItem(FEED_SESSION_SLIDE_INDEX_KEY);
   } catch {
     // Ignore storage failures
   }
@@ -627,6 +643,7 @@ export default function HomeClient({
   initialLang = 'tr',
   initialUiLang,
   initialUiStrings,
+  initialTab = 'explore',
 }: HomeClientProps) {
   const resolvedInitialUiLang: EnabledLanguageCode =
     normalizeEnabledLanguage(initialUiLang) ?? initialLang;
@@ -695,7 +712,7 @@ export default function HomeClient({
   const pendingToastRef = useRef<string | null>(null);
   const toastFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [activeTab, setActiveTab] = useState<DockTabId>('explore');
+  const [activeTab, setActiveTab] = useState<DockTabId>(initialTab);
   const [visitedTabs, setVisitedTabs] = useState<Partial<Record<DockTabId, true>>>({});
   const [notebookFocus, setNotebookFocus] = useState(0);
   const [chromeBlocked, setChromeBlocked] = useState(false);
@@ -881,19 +898,13 @@ export default function HomeClient({
       const roomParam = searchParams.get('room');
       const leagueParam = searchParams.get('league')?.trim().toUpperCase() ?? null;
       openQuizParam = searchParams.get('openQuiz');
-      const rawMode = searchParams.get('mode')?.toLowerCase() ?? null;
       const rawTab = searchParams.get('tab')?.toLowerCase() ?? null;
-      if (rawTab === 'quiz' || rawMode === 'daily') resolvedTab = 'quiz';
-      else if (rawTab === 'leaderboard') resolvedTab = 'leaderboard';
-      else if (rawTab === 'duel') resolvedTab = 'duel';
-      else if (rawTab === 'profile' || rawTab === 'diploma') resolvedTab = 'diploma';
-      else if (rawTab === 'language' || rawTab === 'dil') {
-        resolvedTab = 'explore';
-        if (!requestedCategory) requestedCategory = 'vocabulary';
+      resolvedTab = resolveInitialHomeTab(searchParams).explicitTab;
+      if ((rawTab === 'language' || rawTab === 'dil') && !requestedCategory) {
+        requestedCategory = 'vocabulary';
       }
 
       if (leagueParam && /^[A-Z0-9]{6,8}$/.test(leagueParam)) {
-        resolvedTab = 'leaderboard';
         setIncomingLeagueCode(leagueParam);
       }
 
@@ -903,7 +914,6 @@ export default function HomeClient({
         roomCodeCandidate = normalizeRoomCode(duelParam);
       }
       if (roomCodeCandidate) {
-        resolvedTab = 'duel';
         setIncomingRoomCode(roomCodeCandidate);
         setIncomingDuel(null);
         setActiveQuiz(null);
@@ -2627,7 +2637,8 @@ export default function HomeClient({
     elapsedSec: number,
     usedQuestionIds: string[],
     usedSnapshots?: ChallengeQuestionSnapshot[],
-    alreadyAwardedStepXp = 0
+    alreadyAwardedStepXp = 0,
+    selectedOptionIndices?: (number | null)[]
   ) => {
     vibrateSuccess();
 
@@ -2696,7 +2707,8 @@ export default function HomeClient({
       void import('@/utils/duelLobby').then(({ completeScrollaRoom }) => {
         void completeScrollaRoom(duelRoomId, duelPlayerId, totalBonusXp, {
           elapsedSec,
-          answers: results,
+          selectedOptionIndices,
+          lang,
         });
       });
     }
@@ -3106,36 +3118,6 @@ export default function HomeClient({
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    let cancelled = false;
-    const warmChunks = () => {
-      if (cancelled) return;
-      void Promise.allSettled([
-        import('@/components/QuizHubModal'),
-        import('@/components/LeaderboardModal'),
-        import('@/components/DuelModal'),
-        import('@/components/DiplomaProfileModal'),
-      ]);
-    };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === 'function') {
-      const idleId = w.requestIdleCallback(warmChunks, { timeout: 1400 });
-      return () => {
-        cancelled = true;
-        w.cancelIdleCallback?.(idleId);
-      };
-    }
-    const tid = window.setTimeout(warmChunks, 700);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(tid);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeTab, activeQuiz]);
 
@@ -3244,7 +3226,7 @@ export default function HomeClient({
   const activeSlideId =
     activeFact?.id ?? (activeSlide?.type === 'vocabulary' ? activeSlide.card.id : null);
   const activeSlideLiked = activeSlideId
-    ? likedRevision >= 0 && isFactLiked(activeSlideId)
+    ? hasHydratedRef.current && likedRevision >= 0 && isFactLiked(activeSlideId)
     : false;
   const activeSlideLikesCount = activeFact
     ? typeof activeFact.likesCount === 'number'
@@ -3626,8 +3608,12 @@ export default function HomeClient({
 
               {showExploreFeed && (
                 <>
-                  <DesktopFeedSideRail
-                    mode="actions"
+                  <div
+                    data-testid="desktop-actions-column"
+                    className="hidden w-11 shrink-0 items-center justify-center self-center lg:flex"
+                  >
+                    <DesktopFeedSideRail
+                      mode="actions"
                     lang={lang}
                     uiLang={uiLang}
                     translatedContent={
@@ -3742,12 +3728,13 @@ export default function HomeClient({
                       dismissCardOverlays();
                       feedRef.current?.scrollToPrev();
                     }}
-                    onNext={() => {
-                      vibrateTap(10);
-                      dismissCardOverlays();
-                      feedRef.current?.scrollToNext();
-                    }}
-                  />
+                      onNext={() => {
+                        vibrateTap(10);
+                        dismissCardOverlays();
+                        feedRef.current?.scrollToNext();
+                      }}
+                    />
+                  </div>
                   <div
                     data-testid="desktop-insight-column"
                     className="hidden h-[calc(100vh-5.5rem)] max-h-[780px] min-h-0 w-[272px] shrink-0 items-stretch lg:flex xl:w-[340px]"
