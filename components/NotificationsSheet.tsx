@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { Award, Bell, BookOpen, Flame, Sparkles, Swords, Target, Trophy } from 'lucide-react';
 import type { Language } from '@/i18n/translations';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
@@ -57,16 +57,6 @@ export default function NotificationsSheet({
 }: NotificationsSheetProps) {
   const chrome = getUiChromeCopy(uiLang ?? lang);
   const title = chrome.notifications;
-  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default');
-
-  useEffect(() => {
-    if (!open) return;
-    if (typeof Notification === 'undefined') {
-      setPermission('unsupported');
-      return;
-    }
-    setPermission(Notification.permission);
-  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -76,40 +66,22 @@ export default function NotificationsSheet({
     };
   }, [open]);
 
-  const enableReminders = () => {
-    if (typeof Notification === 'undefined') return;
-    void Notification.requestPermission().then((result) => {
-      setPermission(result);
-    });
-  };
-
-  const reminderLabel =
-    permission === 'granted'
-      ? lang === 'tr'
-        ? 'Hatırlatmalar açık'
-        : 'Reminders are on'
-      : lang === 'tr'
-        ? 'Hatırlatmaları aç'
-        : 'Turn on reminders';
-
   return (
     <Sheet open={open} title={title} onClose={onClose}>
       <div data-testid="notification-center" className="flex flex-col gap-3">
-        <button
-          type="button"
-          onClick={onMarkAll}
-          className="cik-footnote inline-flex h-11 items-center text-cik-cta"
-        >
-          {chrome.markAllRead}
-        </button>
+        {notes.length > 0 && !allRead ? (
+          <button
+            type="button"
+            onClick={onMarkAll}
+            className="cik-footnote inline-flex h-11 items-center text-cik-cta"
+          >
+            {chrome.markAllRead}
+          </button>
+        ) : null}
         {notes.length === 0 ? (
           <EmptyState
-            title={lang === 'tr' ? 'Bildirim yok' : 'Nothing new'}
-            body={
-              lang === 'tr'
-                ? 'Seri, lig ve düello haberleri burada durur.'
-                : 'Streak, league, and duel news will land here.'
-            }
+            title={chrome.notificationsEmptyTitle}
+            body={chrome.notificationsEmptyBody}
             imageSrc="/assets/fluent/empty-nest.png"
           />
         ) : (
@@ -136,17 +108,6 @@ export default function NotificationsSheet({
               </li>
             ))}
           </ul>
-        )}
-        {permission !== 'unsupported' && (
-          <button
-            type="button"
-            data-testid="notification-reminders-btn"
-            onClick={enableReminders}
-            disabled={permission === 'granted'}
-            className="cik-headline inline-flex h-11 w-full items-center justify-center rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
-          >
-            {reminderLabel}
-          </button>
         )}
       </div>
     </Sheet>
