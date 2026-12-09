@@ -40,6 +40,7 @@ import {
   getOrCreateScrollaPlayerId,
   sendScrollaReaction,
 } from '@/utils/duelLobby';
+import { startGuardedPolling } from '@/utils/guardedPolling';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
 import { useEscapeClose } from '@/utils/useEscapeClose';
 
@@ -283,29 +284,33 @@ export default function ShareResultModal({
     };
   }, [badgeCategory, challengerNickname, createdRoomCode, effectiveQuestionIds]);
 
-  // Poll live 1v1 Scrolla room for opponent completion and reaction GIFs
+  // Poll live 1v1 Scrolla room until opponent finishes
   useEffect(() => {
-    if (!isRealServerDuel || !duelConfig?.duelId) return;
+    if (!isRealServerDuel || !duelConfig?.duelId || opponentFinished) return;
     const roomCode = duelConfig.duelId;
     let cancelled = false;
 
-    const pullRoom = async () => {
-      const res = await fetchScrollaRoom(roomCode, activePlayerId);
-      if (!cancelled && res.ok && res.room) {
-        setPolledRoom(res.room);
-      }
-    };
-
-    void pullRoom();
-    const timer = setInterval(() => {
-      void pullRoom();
-    }, 1500);
+    const stopPolling = startGuardedPolling({
+      intervalMs: 1500,
+      immediate: true,
+      run: async (signal) => {
+        const res = await fetchScrollaRoom(roomCode, activePlayerId, signal);
+        if (cancelled || signal.aborted || res.error === 'aborted') return;
+        if (res.ok && res.room) {
+          setPolledRoom(res.room);
+          const opponent = res.room.players.find((p) => p.id !== activePlayerId);
+          if (opponent && opponent.score !== null) {
+            return false;
+          }
+        }
+      },
+    });
 
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stopPolling();
     };
-  }, [activePlayerId, duelConfig?.duelId, isRealServerDuel]);
+  }, [activePlayerId, duelConfig?.duelId, isRealServerDuel, opponentFinished]);
 
   const handleSendReaction = async (gif: ReactionGifSelection) => {
     if (sendingReaction) return;

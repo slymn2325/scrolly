@@ -295,16 +295,20 @@ export async function createScrollaRoom(params: {
 
 export async function fetchScrollaRoom(
   code: string,
-  playerId: string
+  playerId: string,
+  signal?: AbortSignal
 ): Promise<ScrollaApiResult> {
   const cleanCode = normalizeRoomCode(code);
   if (cleanCode.length !== 6) {
     return { ok: false, error: 'invalid_code', status: 400 };
   }
+  if (signal?.aborted) {
+    return { ok: false, error: 'aborted' };
+  }
   try {
     const res = await fetch(
       `/api/duels/${encodeURIComponent(cleanCode)}?playerId=${encodeURIComponent(playerId)}`,
-      { cache: 'no-store', credentials: 'same-origin' }
+      { cache: 'no-store', credentials: 'same-origin', signal }
     );
     const json = (await res.json()) as {
       ok?: boolean;
@@ -321,7 +325,10 @@ export async function fetchScrollaRoom(
       error: json.error,
       status: res.status,
     };
-  } catch {
+  } catch (err) {
+    if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {
+      return { ok: false, error: 'aborted' };
+    }
     return { ok: false, error: 'network_error' };
   }
 }

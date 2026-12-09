@@ -72,6 +72,7 @@ import {
   startScrollaRoom,
   joinScrollaRoom,
 } from '@/utils/duelLobby';
+import { startGuardedPolling } from '@/utils/guardedPolling';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
 import { extractInviteCode } from '@/utils/inviteCode';
 import { useEscapeClose } from '@/utils/useEscapeClose';
@@ -588,43 +589,51 @@ export default function DuelModal({
   // Real-time room polling every 850ms while inside server lobby/countdown (ignores stale pre-mutation responses)
   useEffect(() => {
     if (!open || phase !== 'lobby' || !room?.code || botLocalRoom) return;
+    const roomCode = room.code;
     let active = true;
 
-    const poll = async () => {
-      if (busyActionRef.current === 'ready' || busyActionRef.current === 'start') return;
-      const seqAtStart = mutationSeqRef.current;
-      const res = await fetchScrollaRoom(room.code, myPlayerId);
-      if (!active || seqAtStart !== mutationSeqRef.current) return;
+    const stopPolling = startGuardedPolling({
+      intervalMs: 850,
+      immediate: false,
+      run: async (signal) => {
+        if (busyActionRef.current === 'ready' || busyActionRef.current === 'start') return;
+        const seqAtStart = mutationSeqRef.current;
+        const res = await fetchScrollaRoom(roomCode, myPlayerId, signal);
+        if (
+          !active ||
+          signal.aborted ||
+          res.error === 'aborted' ||
+          seqAtStart !== mutationSeqRef.current
+        ) {
+          return;
+        }
 
-      if (res.kicked) {
-        clearPersistedDuelLobby();
-        setRoom(null);
-        setIsBotPractice(false);
-        setBotLocalRoom(null);
-        setPhase('setup');
-        setCountdownSec(null);
-        autoJoinedCodeRef.current = null;
-        onClearRoomCode?.();
-        setErrorMsg(
-          lang === 'tr'
-            ? 'Lobi lideri seni odadan çıkardı.'
-            : 'You were removed by the room leader.'
-        );
-        return;
-      }
+        if (res.kicked) {
+          clearPersistedDuelLobby();
+          setRoom(null);
+          setIsBotPractice(false);
+          setBotLocalRoom(null);
+          setPhase('setup');
+          setCountdownSec(null);
+          autoJoinedCodeRef.current = null;
+          onClearRoomCode?.();
+          setErrorMsg(
+            lang === 'tr'
+              ? 'Lobi lideri seni odadan çıkardı.'
+              : 'You were removed by the room leader.'
+          );
+          return false;
+        }
 
-      if (res.ok && res.room) {
-        applyRoomSync(res.room, res.serverNowMs);
-      }
-    };
-
-    const interval = window.setInterval(() => {
-      void poll();
-    }, 850);
+        if (res.ok && res.room) {
+          applyRoomSync(res.room, res.serverNowMs);
+        }
+      },
+    });
 
     return () => {
       active = false;
-      window.clearInterval(interval);
+      stopPolling();
     };
   }, [open, phase, room?.code, botLocalRoom, myPlayerId, applyRoomSync, lang, onClearRoomCode]);
 
