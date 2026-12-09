@@ -3,11 +3,10 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { type Language, translations } from '@/i18n/translations';
+import { useUiLocale } from '@/i18n/UiLocaleContext';
 import { motionTiming } from '@/lib/motion';
 
 interface CookieBannerProps {
-  lang: Language;
   visible: boolean;
   onAccept: () => void;
   onDecline?: () => void;
@@ -19,19 +18,18 @@ interface CookieBannerProps {
  * existing callback. Settings only reveals the already-wired decline action.
  */
 export default function CookieBanner({
-  lang,
   visible,
   onAccept,
   onDecline,
   onDismiss: _onDismiss,
 }: CookieBannerProps) {
-  const t = translations[lang];
+  const { uiLang, uiStrings: t, dir } = useUiLocale();
   const reduced = useReducedMotion() === true;
   const [showChoices, setShowChoices] = useState(false);
   const [bottomPx, setBottomPx] = useState(80);
-  const acceptLabel = lang === 'tr' ? 'Kabul et' : 'Accept';
-  const settingsLabel = lang === 'tr' ? 'Ayarlar' : 'Settings';
-  const declineLabel = lang === 'tr' ? 'Reddet' : 'Decline';
+  const acceptLabel = t.onboardingConsentAccept;
+  const settingsLabel = t.onboardingConsentSettings;
+  const declineLabel = t.onboardingConsentDecline;
 
   useEffect(() => {
     if (!visible) {
@@ -86,17 +84,19 @@ export default function CookieBanner({
             animate={{ opacity: 1, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
             transition={motionTiming.reducedFade}
-            aria-label={lang === 'tr' ? 'Çerez bildirimi' : 'Cookie notice'}
+            aria-label={t.cookieNoticeAria}
+            lang={uiLang}
+            dir={dir}
             data-testid="cookie-banner"
             className="material-thick pointer-events-auto mx-auto flex min-h-11 w-full max-w-lg flex-wrap items-center gap-2 rounded-pill px-3 py-1.5 shadow-e1 sm:flex-nowrap"
           >
-            <p className="cik-caption-1 min-w-0 flex-1 truncate pl-1 text-cik-text">{t.cookieText}</p>
+            <p className="cik-caption-1 min-w-0 flex-1 truncate ps-1 text-cik-text">{t.cookieText}</p>
             <Link
-              href={lang === 'en' ? '/privacy?lang=en' : '/privacy'}
+              href={`/privacy?lang=${encodeURIComponent(uiLang)}`}
               data-testid="cookie-privacy-link"
               className="cik-caption-1 shrink-0 px-1.5 text-cik-text-2 underline"
             >
-              {lang === 'tr' ? 'Gizlilik' : 'Privacy'}
+              {t.privacyShortLabel}
             </Link>
             <button
               type="button"

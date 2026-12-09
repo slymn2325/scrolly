@@ -1,20 +1,16 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import type { Language } from '@/i18n/translations';
-import { translations } from '@/i18n/translations';
+import { useUiLocale } from '@/i18n/UiLocaleContext';
 import { usePrefersReducedMotion } from '@/components/onboarding/usePrefersReducedMotion';
 
 const MIN = 0;
 const MAX = 100;
 const REST = 42;
 
-interface SliderDemoProps {
-  lang: Language;
-}
-
-export default function SliderDemo({ lang }: SliderDemoProps) {
-  const copy = translations[lang];
+export default function SliderDemo() {
+  const { uiStrings: copy, dir } = useUiLocale();
+  const isRtl = dir === 'rtl';
   const reduced = usePrefersReducedMotion();
   const trackRef = useRef<HTMLDivElement>(null);
   const [value, setValue] = useState(REST);
@@ -49,7 +45,7 @@ export default function SliderDemo({ lang }: SliderDemoProps) {
   const span = MAX - MIN;
   const ratio = span === 0 ? 0 : (value - MIN) / span;
   const travel = Math.max(0, trackWidth - 28);
-  const thumbX = ratio * travel;
+  const thumbX = isRtl ? travel - ratio * travel : ratio * travel;
   const valueText = `${value} ${copy.onboardingDemoUnit}`;
 
   const nudge = (direction: number) => {
@@ -58,7 +54,7 @@ export default function SliderDemo({ lang }: SliderDemoProps) {
   };
 
   return (
-    <div className="flex flex-col gap-4 rounded-cik-md bg-cik-surface-2 p-5">
+    <div dir={dir} className="flex flex-col gap-4 rounded-cik-md bg-cik-surface-2 p-5">
       <p className="cik-title-2 cik-tabular flex items-baseline gap-2 text-cik-text">
         <span>{value}</span>
         <span className="cik-footnote text-cik-text-2">{copy.onboardingDemoUnit}</span>
@@ -66,17 +62,20 @@ export default function SliderDemo({ lang }: SliderDemoProps) {
       <div ref={trackRef} className="relative h-11">
         <div className="absolute left-0 right-0 top-4 h-2 overflow-hidden rounded-pill bg-cik-line">
           <div
-            className="h-full w-full origin-left rounded-pill bg-cik-cta"
+            data-testid="onboarding-slider-fill"
+            className={`h-full w-full rounded-pill bg-cik-cta ${isRtl ? 'origin-right' : 'origin-left'}`}
             style={{ transform: `scaleX(${ratio})` }}
           />
         </div>
         <div
           aria-hidden="true"
-          className="absolute top-2 h-7 w-7 rounded-pill bg-cik-surface shadow-sticker"
+          data-testid="onboarding-slider-thumb"
+          className="absolute left-0 top-2 h-7 w-7 rounded-pill bg-cik-surface shadow-sticker"
           style={{ transform: `translateX(${thumbX}px)` }}
         />
         <input
           type="range"
+          dir={dir}
           min={MIN}
           max={MAX}
           step={1}
@@ -99,7 +98,11 @@ export default function SliderDemo({ lang }: SliderDemoProps) {
               return;
             }
             event.preventDefault();
-            const direction = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 10 : -10;
+            let direction = 0;
+            if (event.key === 'ArrowUp') direction = 10;
+            else if (event.key === 'ArrowDown') direction = -10;
+            else if (event.key === 'ArrowRight') direction = isRtl ? -10 : 10;
+            else if (event.key === 'ArrowLeft') direction = isRtl ? 10 : -10;
             nudge(direction);
           }}
         />

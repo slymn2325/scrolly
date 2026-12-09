@@ -1,3 +1,4 @@
+import type { EnabledLanguageCode } from '@/lib/languages';
 import type { SavedVocabularyEntry } from '@/types/vocabulary';
 
 export interface LocalMemorySnapshot {
@@ -50,8 +51,8 @@ export interface AuthSessionResponse {
 
 export interface RequestOtpPayload {
   email: string;
-  locale?: 'tr' | 'en';
-  lang?: 'tr' | 'en';
+  locale?: EnabledLanguageCode;
+  lang?: EnabledLanguageCode;
 }
 
 export interface RequestOtpResponse {
@@ -73,8 +74,8 @@ export interface AccountProgressSummary {
 export interface VerifyOtpPayload {
   email: string;
   code: string;
-  locale?: 'tr' | 'en';
-  lang?: 'tr' | 'en';
+  locale?: EnabledLanguageCode;
+  lang?: EnabledLanguageCode;
   guestId?: string;
   localSnapshot?: LocalMemorySnapshot;
 }

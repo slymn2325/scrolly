@@ -1,4 +1,6 @@
+import { getUiDirection, loadUiStrings } from '@/i18n/lazyLoader';
 import type { Language } from '@/i18n/translations';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const DEFAULT_EMAIL_FROM = 'Scrolly <no-reply@scrolly.live>';
@@ -165,77 +167,60 @@ async function postToResend(payload: {
   }
 }
 
-export async function sendOtpEmail(params: {
-  to: string;
+export interface OtpEmailContent {
+  uiLang: EnabledLanguageCode;
+  dir: 'ltr' | 'rtl';
+  subject: string;
+  html: string;
+  text: string;
+}
+
+export async function buildOtpEmailContent(params: {
   code: string;
-  locale?: Language;
-  lang?: Language;
+  locale?: EnabledLanguageCode | Language | string;
+  lang?: EnabledLanguageCode | Language | string;
   expiresInMin?: number;
-}): Promise<MailDeliveryResult> {
-  const safeTo = stripHeaderBreaks(params.to).toLowerCase();
+}): Promise<OtpEmailContent> {
   const safeCode = stripHeaderBreaks(params.code).replace(/[\s-]+/g, '');
-  const lang: Language = (params.locale ?? params.lang) === 'en' ? 'en' : 'tr';
+  const uiLang: EnabledLanguageCode =
+    normalizeEnabledLanguage(params.locale) ??
+    normalizeEnabledLanguage(params.lang) ??
+    'tr';
+  const dir = getUiDirection(uiLang);
   const expiresInMin = Math.max(1, Math.floor(params.expiresInMin ?? 10));
-  const from = getEmailFromAddress();
+  const t = await loadUiStrings(uiLang);
 
-  console.info('[lib/mailer] sendOtpEmail attempt', {
-    hasResendApiKey: hasResendApiKey(),
-    emailFrom: from,
-    locale: lang,
-    toDomain: safeTo.includes('@') ? safeTo.split('@')[1] : null,
-  });
+  const minutesStr = String(expiresInMin);
+  const subject = t.otpEmailSubject.replace('{code}', safeCode);
+  const preheader = t.otpEmailPreheader
+    .replace('{code}', safeCode)
+    .replace('{minutes}', minutesStr);
+  const tagline = t.welcomeTagline;
+  const headline = t.otpEmailHeadline;
+  const intro = t.otpEmailIntro.replace('{minutes}', minutesStr);
+  const codeLabel = t.otpEmailCodeLabel;
+  const plainCodeLine = t.otpEmailPlainCodeLine.replace('{code}', safeCode);
+  const validityNote = t.otpEmailValidityNote.replace('{minutes}', minutesStr);
+  const ignoreNote = t.otpEmailIgnoreNote;
 
-  const subject =
-    lang === 'en'
-      ? `Your Scrolly Sign-In Code: ${safeCode}`
-      : `Scrolly Giriş Kodun: ${safeCode}`;
-
-  const preheader =
-    lang === 'en'
-      ? `Your Scrolly verification code is: ${safeCode} — valid for ${expiresInMin} minutes`
-      : `Scrolly doğrulama kodun: ${safeCode} — ${expiresInMin} dakika geçerli`;
-
-  const tagline =
-    lang === 'en' ? 'Scroll · Learn · Wonder' : 'Kaydır · Öğren · Şaşır';
-
-  const headline =
-    lang === 'en' ? 'Your sign-in code is ready' : 'Giriş kodun hazır';
-
-  const intro =
-    lang === 'en'
-      ? `Enter the 6-digit code below within ${expiresInMin} minutes to sync your XP, streak, saved facts, and Word Lab across devices.`
-      : `XP, seri, kaydedilen kartlar ve kelime defterini cihazların arasında eşitlemek için aşağıdaki 6 haneli doğrulama kodunu ${expiresInMin} dakika içinde gir.`;
-
-  const codeLabel =
-    lang === 'en' ? 'Your Scrolly verification code is:' : 'Scrolly doğrulama kodun:';
-
-  const plainCodeLine =
-    lang === 'en'
-      ? `Your Scrolly verification code is: ${safeCode}`
-      : `Scrolly doğrulama kodun: ${safeCode}`;
-
-  const validityNote =
-    lang === 'en'
-      ? `This code is valid for ${expiresInMin} minutes and can only be used once.`
-      : `Bu kod ${expiresInMin} dakika geçerlidir ve yalnızca tek kullanımlıktır.`;
-
-  const ignoreNote =
-    lang === 'en'
-      ? "If you didn't request this code, you can safely ignore this email."
-      : 'Bu isteği sen yapmadıysan güvenle yok sayabilirsin.';
-
-  const homeUrl = lang === 'en' ? 'https://scrolly.live/en' : 'https://scrolly.live';
-  const privacyUrl =
-    lang === 'en' ? 'https://scrolly.live/privacy?lang=en' : 'https://scrolly.live/privacy';
+  const homeUrl =
+    uiLang === 'en'
+      ? 'https://scrolly.live/en'
+      : uiLang === 'tr'
+        ? 'https://scrolly.live'
+        : `https://scrolly.live/?lang=${encodeURIComponent(uiLang)}`;
+  const privacyUrl = `https://scrolly.live/privacy?lang=${encodeURIComponent(uiLang)}`;
   const contactUrl =
-    lang === 'en' ? 'https://scrolly.live/contact?lang=en' : 'https://scrolly.live/contact';
-  const privacyLabel = lang === 'en' ? 'Privacy' : 'Gizlilik';
-  const contactLabel = lang === 'en' ? 'Contact' : 'İletişim';
+    uiLang === 'tr' ? 'https://scrolly.live/contact' : 'https://scrolly.live/contact?lang=en';
+  const privacyLabel = t.privacyShortLabel;
+  const contactLabel = t.otpEmailContactLabel;
+  const textAlign = dir === 'rtl' ? 'right' : 'left';
+  const logoCellPadding = dir === 'rtl' ? 'padding-left:12px;' : 'padding-right:12px;';
 
   const preheaderPadding = '&zwnj;&nbsp;'.repeat(28);
 
   const html = `<!DOCTYPE html>
-<html lang="${lang}">
+<html lang="${uiLang}" dir="${dir}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -243,22 +228,22 @@ export async function sendOtpEmail(params: {
   <meta name="supported-color-schemes" content="light">
   <title>${escapeHtml(subject)}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#FDF5F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1F1720;-webkit-font-smoothing:antialiased;">
+<body dir="${dir}" style="margin:0;padding:0;background-color:#FDF5F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1F1720;-webkit-font-smoothing:antialiased;text-align:${textAlign};">
   <div style="display:none;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#FDF5F7;">
     ${escapeHtml(preheader)}${preheaderPadding}
   </div>
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background-color:#FDF5F7;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" dir="${dir}" style="width:100%;background-color:#FDF5F7;">
     <tr>
       <td align="center" style="padding:32px 16px;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;margin:0 auto;background-color:#FFFFFF;border:1px solid #F1DCE3;border-radius:24px;overflow:hidden;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" dir="${dir}" style="max-width:520px;margin:0 auto;background-color:#FFFFFF;border:1px solid #F1DCE3;border-radius:24px;overflow:hidden;text-align:${textAlign};">
           <tr>
             <td style="padding:28px 28px 20px 28px;border-bottom:1px solid #F7E8ED;">
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" dir="${dir}">
                 <tr>
-                  <td width="46" valign="middle" style="padding-right:12px;">
+                  <td width="46" valign="middle" style="${logoCellPadding}">
                     <img src="https://scrolly.live/icon-192.png" alt="Scrolly" width="36" height="36" style="display:block;width:36px;height:36px;border-radius:10px;border:0;" />
                   </td>
-                  <td valign="middle">
+                  <td valign="middle" style="text-align:${textAlign};">
                     <div style="font-size:18px;font-weight:800;line-height:1.2;color:#1F1720;">Scrolly</div>
                     <div style="margin-top:2px;font-size:12px;font-weight:600;line-height:1.3;color:#7A5C6A;">${escapeHtml(tagline)}</div>
                   </td>
@@ -267,14 +252,14 @@ export async function sendOtpEmail(params: {
             </td>
           </tr>
           <tr>
-            <td style="padding:28px 28px 24px 28px;">
+            <td style="padding:28px 28px 24px 28px;text-align:${textAlign};">
               <h1 style="margin:0 0 10px 0;font-size:22px;font-weight:800;line-height:1.3;color:#1F1720;">${escapeHtml(headline)}</h1>
               <p style="margin:0 0 24px 0;font-size:15px;font-weight:400;line-height:1.6;color:#5C4B55;">${escapeHtml(intro)}</p>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#FFF3F7;border:1.5px solid #F2C6D4;border-radius:16px;">
                 <tr>
                   <td align="center" style="padding:20px 24px;">
                     <div style="margin:0 0 10px 0;font-size:13px;font-weight:700;color:#9E2450;">${escapeHtml(codeLabel)}</div>
-                    <span style="display:inline-block;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,Courier,monospace;font-size:34px;font-weight:800;line-height:1.2;letter-spacing:10px;padding-left:10px;color:#9E2450;-webkit-user-select:all;user-select:all;">${escapeHtml(safeCode)}</span>
+                    <span dir="ltr" style="display:inline-block;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,Courier,monospace;font-size:34px;font-weight:800;line-height:1.2;letter-spacing:10px;padding-left:10px;color:#9E2450;-webkit-user-select:all;user-select:all;">${escapeHtml(safeCode)}</span>
                   </td>
                 </tr>
               </table>
@@ -317,12 +302,38 @@ export async function sendOtpEmail(params: {
     `${contactLabel}: ${contactUrl}`,
   ].join('\n');
 
+  return { uiLang, dir, subject, html, text };
+}
+
+export async function sendOtpEmail(params: {
+  to: string;
+  code: string;
+  locale?: EnabledLanguageCode | Language | string;
+  lang?: EnabledLanguageCode | Language | string;
+  expiresInMin?: number;
+}): Promise<MailDeliveryResult> {
+  const safeTo = stripHeaderBreaks(params.to).toLowerCase();
+  const from = getEmailFromAddress();
+  const content = await buildOtpEmailContent({
+    code: params.code,
+    locale: params.locale,
+    lang: params.lang,
+    expiresInMin: params.expiresInMin,
+  });
+
+  console.info('[lib/mailer] sendOtpEmail attempt', {
+    hasResendApiKey: hasResendApiKey(),
+    emailFrom: from,
+    locale: content.uiLang,
+    toDomain: safeTo.includes('@') ? safeTo.split('@')[1] : null,
+  });
+
   return postToResend({
     from,
     to: [safeTo],
-    subject: stripHeaderBreaks(subject),
-    html,
-    text,
+    subject: stripHeaderBreaks(content.subject),
+    html: content.html,
+    text: content.text,
   });
 }
 

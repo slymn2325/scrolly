@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import CookieBanner from '@/components/CookieBanner';
 import Skeleton from '@/components/cikartma/Skeleton';
+import { UiLocaleProvider } from '@/i18n/UiLocaleContext';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { vocabCardToFactCard } from '@/utils/duelLobby';
 import DeferredAdSense from '@/components/DeferredAdSense';
@@ -3168,6 +3169,7 @@ export default function HomeClient({
       }
       onReset={() => refreshExploreDeck(false)}
     >
+      <UiLocaleProvider uiLang={uiLang} uiStrings={uiStrings} dir={getUiDirection(uiLang)}>
       <div
         data-testid="reels-desktop-shell"
         data-theme={isDark ? 'dark' : 'light'}
@@ -3180,7 +3182,6 @@ export default function HomeClient({
         {showWelcome ? (
         <WelcomeExploreModal
           open
-          lang={lang}
           initialNickname={memory.nickname}
           onStart={(chosenNickname) => {
             persistWelcomeDismissed();
@@ -3311,7 +3312,6 @@ export default function HomeClient({
                 <MiniOnboardingHint
                   visible={showExploreFeed && !showWelcome && !chromeBlocked && !miniOnboardingDismissed}
                   xp={memory.xp}
-                  lang={lang}
                   darkMode={isDark}
                   cookieAccepted={memory.cookieAccepted}
                   onSelectCategory={handleSelectCategory}
@@ -3948,7 +3948,6 @@ export default function HomeClient({
 
       {/* Rendered directly under desktop shell so lg:right-6 lg:bottom-6 docks outside the centered stage */}
       <CookieBanner
-        lang={lang}
         visible={cookieBannerVisible}
         onAccept={() => {
           vibrateTap(12);
@@ -3992,7 +3991,6 @@ export default function HomeClient({
         }
         nudgePlacement={activeTab === 'diploma' || activeTab === 'leaderboard' ? 'page-top' : 'hidden'}
         trigger={authTrigger}
-        lang={lang}
         darkMode={isDark}
         currentXp={memory.xp}
         onCloseModal={() => setAuthPromptOpen(false)}
@@ -4053,6 +4051,7 @@ export default function HomeClient({
         )}
       </AnimatePresence>
     </div>
+    </UiLocaleProvider>
     </ErrorBoundary>
   );
 }

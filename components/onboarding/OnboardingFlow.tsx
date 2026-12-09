@@ -3,7 +3,9 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls } from 'framer-motion';
-import { translations, type CategoryFilter, type Language, type TranslationDict } from '@/i18n/translations';
+import { type CategoryFilter } from '@/i18n/translations';
+import { useUiLocale } from '@/i18n/UiLocaleContext';
+import type { UiStrings } from '@/i18n/lazyLoader';
 import Button from '@/components/cikartma/Button';
 import { sheetDismiss, sheetTransition } from '@/lib/motion';
 import type { ConsentChoice } from '@/utils/consent';
@@ -19,7 +21,6 @@ type StepIndex = (typeof STEPS)[number];
 
 interface OnboardingFlowProps {
   open: boolean;
-  lang: Language;
   cookieAccepted: boolean;
   onDismiss: () => void;
   onSelectCategory?: (category: CategoryFilter) => void;
@@ -28,13 +29,12 @@ interface OnboardingFlowProps {
 
 export default function OnboardingFlow({
   open,
-  lang,
   cookieAccepted,
   onDismiss,
   onSelectCategory,
   onConsent,
 }: OnboardingFlowProps) {
-  const copy = translations[lang];
+  const { uiLang, uiStrings: copy, dir } = useUiLocale();
   const titleId = useId();
   const reduced = usePrefersReducedMotion();
   const dragControls = useDragControls();
@@ -102,7 +102,8 @@ export default function OnboardingFlow({
           tabIndex={-1}
           data-testid="onboarding-flow"
           data-step={step + 1}
-          lang={lang}
+          lang={uiLang}
+          dir={dir}
           drag={reduced ? false : 'y'}
           dragControls={dragControls}
           dragListener={false}
@@ -165,12 +166,12 @@ export default function OnboardingFlow({
                   className="h-[72px] w-[72px] object-contain"
                 />
               ) : null}
-              <h2 id={titleId} className="cik-title-2 text-cik-text">
+              <h2 id={titleId} className="cik-title-2 text-start text-cik-text">
                 {title}
               </h2>
-              <p className="cik-body text-cik-text-2">{body}</p>
-              {step === 1 ? <SliderDemo lang={lang} /> : null}
-              {step === 2 ? <CategoryPick lang={lang} selected={category} onSelect={setCategory} /> : null}
+              <p className="cik-body text-start text-cik-text-2">{body}</p>
+              {step === 1 ? <SliderDemo /> : null}
+              {step === 2 ? <CategoryPick selected={category} onSelect={setCategory} /> : null}
             </div>
           </div>
           <div
@@ -180,7 +181,7 @@ export default function OnboardingFlow({
             <Button data-testid="onboarding-next" className="w-full" onClick={advance}>
               {primary}
             </Button>
-            <ConsentStrip lang={lang} accepted={consentDone} onChoice={chooseConsent} />
+            <ConsentStrip accepted={consentDone} onChoice={chooseConsent} />
           </div>
         </motion.div>
       </div>
@@ -190,7 +191,7 @@ export default function OnboardingFlow({
   );
 }
 
-function stepTitle(step: StepIndex, copy: TranslationDict): string {
+function stepTitle(step: StepIndex, copy: UiStrings): string {
   switch (step) {
     case 0:
       return copy.onboardingStep1Title;
@@ -205,7 +206,7 @@ function stepTitle(step: StepIndex, copy: TranslationDict): string {
   }
 }
 
-function stepBody(step: StepIndex, copy: TranslationDict): string {
+function stepBody(step: StepIndex, copy: UiStrings): string {
   switch (step) {
     case 0:
       return copy.onboardingStep1Body;

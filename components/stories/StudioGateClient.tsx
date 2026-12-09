@@ -6,6 +6,8 @@ import DesktopLeftNav from '@/components/DesktopLeftNav';
 import LazyAuthPrompt from '@/components/LazyAuthPrompt';
 import StoryStudioClient from '@/components/stories/StoryStudioClient';
 import StudioLandingView from '@/components/stories/StudioLandingView';
+import { getSyncUiStrings } from '@/i18n/lazyLoader';
+import { UiLocaleProvider } from '@/i18n/UiLocaleContext';
 import { AUTH_CHANGED_EVENT, fetchSession } from '@/lib/authClient';
 import { readLanguageCookie, writeLanguageCookie } from '@/lib/locale';
 import type { AuthUserDto } from '@/types/auth';
@@ -127,21 +129,22 @@ export default function StudioGateClient({
         )}
       </div>
 
-      <LazyAuthPrompt
-        open={authModalOpen}
-        nudgeOpen={false}
-        nudgePlacement="hidden"
-        trigger="manual"
-        lang={language}
-        currentXp={sessionUser?.xp ?? 0}
-        onCloseModal={() => setAuthModalOpen(false)}
-        onDismissNudge={() => {}}
-        onOpenModalFromNudge={() => setAuthModalOpen(true)}
-        onAuthenticated={(user) => {
-          setSessionUser(user);
-          setAuthModalOpen(false);
-        }}
-      />
+      <UiLocaleProvider uiLang={language} uiStrings={getSyncUiStrings(language)}>
+        <LazyAuthPrompt
+          open={authModalOpen}
+          nudgeOpen={false}
+          nudgePlacement="hidden"
+          trigger="manual"
+          currentXp={sessionUser?.xp ?? 0}
+          onCloseModal={() => setAuthModalOpen(false)}
+          onDismissNudge={() => {}}
+          onOpenModalFromNudge={() => setAuthModalOpen(true)}
+          onAuthenticated={(user) => {
+            setSessionUser(user);
+            setAuthModalOpen(false);
+          }}
+        />
+      </UiLocaleProvider>
     </div>
   );
 }

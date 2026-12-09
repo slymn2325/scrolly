@@ -10,7 +10,9 @@ interface PageProps {
 }
 
 function resolveLang(langParam?: string): Language {
-  return langParam === 'en' ? 'en' : 'tr';
+  const normalized = langParam?.trim().toLowerCase();
+  if (!normalized || normalized === 'tr') return 'tr';
+  return 'en';
 }
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {

@@ -2,18 +2,16 @@
 
 import React, { useId, useState } from 'react';
 import Link from 'next/link';
-import type { Language } from '@/i18n/translations';
-import { translations } from '@/i18n/translations';
+import { useUiLocale } from '@/i18n/UiLocaleContext';
 import type { ConsentChoice } from '@/utils/consent';
 
 interface ConsentStripProps {
-  lang: Language;
   accepted: boolean;
   onChoice: (choice: ConsentChoice) => void;
 }
 
-export default function ConsentStrip({ lang, accepted, onChoice }: ConsentStripProps) {
-  const copy = translations[lang];
+export default function ConsentStrip({ accepted, onChoice }: ConsentStripProps) {
+  const { uiLang, uiStrings: copy, dir } = useUiLocale();
   const detailsId = useId();
   const [open, setOpen] = useState(false);
 
@@ -23,8 +21,10 @@ export default function ConsentStrip({ lang, accepted, onChoice }: ConsentStripP
     <div
       data-testid="onboarding-consent"
       role="region"
+      dir={dir}
+      lang={uiLang}
       aria-label={copy.onboardingConsentSettings}
-      className={`material-thick flex flex-col gap-2 px-4 py-2 ${open ? 'rounded-cik-lg' : 'rounded-pill'}`}
+      className={`material-thick flex flex-col gap-2 px-4 py-2 text-start ${open ? 'rounded-cik-lg' : 'rounded-pill'}`}
     >
       <div className="flex items-center gap-2">
         <p className="cik-caption-1 min-w-0 flex-1 truncate text-cik-text-2">{copy.onboardingConsent}</p>
@@ -52,11 +52,11 @@ export default function ConsentStrip({ lang, accepted, onChoice }: ConsentStripP
           <p className="cik-caption-1 text-pretty text-cik-text-2">
             {copy.cookieText}{' '}
             <Link
-              href={lang === 'en' ? '/privacy?lang=en' : '/privacy'}
+              href={`/privacy?lang=${encodeURIComponent(uiLang)}`}
               data-testid="onboarding-consent-privacy-link"
               className="cik-caption-1 text-cik-cta underline"
             >
-              {lang === 'tr' ? 'Gizlilik Politikası' : 'Privacy Policy'}
+              {copy.privacyPolicyLabel}
             </Link>
           </p>
           <button

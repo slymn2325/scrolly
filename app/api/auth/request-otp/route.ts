@@ -8,7 +8,7 @@ import {
   requestOtpChallenge,
 } from '@/lib/auth';
 import { isDisposableEmailDomain } from '@/lib/disposableDomains';
-import { resolveApiLocale } from '@/lib/locale';
+import { resolveApiAppLocale } from '@/lib/locale';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import { enforceSameOrigin, readJsonBodyWithLimit } from '@/lib/requestSecurity';
 import type { RequestOtpPayload, RequestOtpResponse } from '@/types/auth';
@@ -52,7 +52,8 @@ export async function POST(request: Request) {
   }
   const body = parsed.data;
 
-  const lang = resolveApiLocale(request, body.locale, body.lang);
+  const uiLang = resolveApiAppLocale(request, body.locale, body.lang);
+  const lang = uiLang === 'tr' ? 'tr' : 'en';
   const rawEmail = typeof body.email === 'string' ? body.email : '';
   const cleanEmail = normalizeEmail(rawEmail);
   const canonical = canonicalizeEmail(cleanEmail);
@@ -135,7 +136,7 @@ export async function POST(request: Request) {
   try {
     const outcome = await requestOtpChallenge({
       email: rawEmail,
-      lang,
+      lang: uiLang,
       clientIp,
     });
 

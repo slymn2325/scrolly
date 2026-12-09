@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import CelebrationHost from '@/components/celebrations/CelebrationHost';
 import { isFirstVisitProfile } from '@/components/onboarding/firstVisit';
 import OnboardingFlow from '@/components/onboarding/OnboardingFlow';
+import { useUiLocale } from '@/i18n/UiLocaleContext';
 import type { CategoryFilter, Language } from '@/i18n/translations';
 import type { ConsentChoice } from '@/utils/consent';
 
@@ -39,7 +40,6 @@ export function clearMiniOnboardingDismissed(): void {
 interface MiniOnboardingHintProps {
   visible: boolean;
   xp: number;
-  lang: Language;
   darkMode?: boolean;
   onDismiss: () => void;
   cookieAccepted?: boolean;
@@ -50,13 +50,14 @@ interface MiniOnboardingHintProps {
 export default function MiniOnboardingHint({
   visible,
   xp,
-  lang,
   darkMode: _darkMode = true,
   onDismiss,
   cookieAccepted = false,
   onSelectCategory,
   onConsent,
 }: MiniOnboardingHintProps) {
+  const { uiLang } = useUiLocale();
+  const celebrationLang: Language = uiLang === 'tr' ? 'tr' : 'en';
   const latched = useRef(false);
   const [open, setOpen] = useState(false);
 
@@ -74,10 +75,9 @@ export default function MiniOnboardingHint({
 
   return (
     <>
-      <CelebrationHost lang={lang} />
+      <CelebrationHost lang={celebrationLang} />
       <OnboardingFlow
         open={open}
-        lang={lang}
         cookieAccepted={cookieAccepted}
         onDismiss={onDismiss}
         onSelectCategory={onSelectCategory}

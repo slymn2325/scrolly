@@ -8,7 +8,7 @@ import {
   verifyOtpAndCreateSession,
 } from '@/lib/auth';
 import { isValidDeviceId } from '@/lib/dbActions';
-import { resolveApiLocale } from '@/lib/locale';
+import { resolveApiAppLocale } from '@/lib/locale';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
   DEVICE_COOKIE_NAME,
@@ -58,7 +58,8 @@ export async function POST(request: Request) {
   }
   const body = parsed.data;
 
-  const lang = resolveApiLocale(request, body.locale, body.lang);
+  const uiLang = resolveApiAppLocale(request, body.locale, body.lang);
+  const lang = uiLang === 'tr' ? 'tr' : 'en';
   const email = typeof body.email === 'string' ? body.email : '';
   const canonical = canonicalizeEmail(email);
 
@@ -113,7 +114,7 @@ export async function POST(request: Request) {
       guestId,
       boundDeviceId,
       localSnapshot,
-      lang,
+      lang: uiLang,
     });
 
     if (!outcome.ok || !outcome.user || !outcome.sessionToken) {

@@ -4,8 +4,10 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Dices, UserCheck, X } from 'lucide-react';
 import { type Language } from '@/i18n/translations';
+import { useUiLocale } from '@/i18n/UiLocaleContext';
 import BrandLogo from '@/components/BrandLogo';
 import Button from '@/components/cikartma/Button';
+import type { EnabledLanguageCode } from '@/lib/languages';
 import { motionTiming } from '@/lib/motion';
 import { isGenericDefaultNickname, localizeDisplayNickname } from '@/utils/userMemory';
 
@@ -22,18 +24,7 @@ export function valuePropLine(lang: Language): string {
   return lang === 'tr' ? VALUE_PROP_TR : VALUE_PROP_EN;
 }
 
-const SYSTEM_NICKNAMES_TR = [
-  'Kozmik Tilki',
-  'Veri Kâşifi',
-  'Kuantum Baykuş',
-  'Merak Avcısı',
-  'Yıldız Gezgini',
-  'Süpernova Zihin',
-  'Bilgi Kartalı',
-  'Zaman Yolcusu',
-];
-
-const SYSTEM_NICKNAMES_EN = [
+const SYSTEM_NICKNAME_BASES = [
   'Cosmic Fox',
   'Data Explorer',
   'Quantum Owl',
@@ -42,33 +33,31 @@ const SYSTEM_NICKNAMES_EN = [
   'Nova Mind',
   'Fact Falcon',
   'Time Traveler',
-];
+] as const;
 
-export function generateSystemNickname(lang: Language): string {
-  const pool = lang === 'tr' ? SYSTEM_NICKNAMES_TR : SYSTEM_NICKNAMES_EN;
-  const base = pool[Math.floor(Math.random() * pool.length)];
+export function generateSystemNickname(lang: EnabledLanguageCode | Language): string {
+  const base = SYSTEM_NICKNAME_BASES[Math.floor(Math.random() * SYSTEM_NICKNAME_BASES.length)];
   const code = Math.floor(10 + Math.random() * 89);
-  return `${base} #${code}`;
+  return localizeDisplayNickname(`${base} #${code}`, lang);
 }
 
 interface WelcomeExploreModalProps {
   open: boolean;
-  lang: Language;
   initialNickname?: string;
   onStart: (chosenNickname: string) => void;
 }
 
 export default function WelcomeExploreModal({
   open,
-  lang,
   initialNickname,
   onStart,
 }: WelcomeExploreModalProps) {
+  const { uiLang, uiStrings: copy, dir } = useUiLocale();
   const hasCustomInitial =
     Boolean(initialNickname?.trim()) && !isGenericDefaultNickname(initialNickname);
 
   const [systemSuggested, setSystemSuggested] = useState<string>(() =>
-    hasCustomInitial ? initialNickname!.trim() : generateSystemNickname(lang)
+    hasCustomInitial ? initialNickname!.trim() : generateSystemNickname(uiLang)
   );
   const [nicknameInput, setNicknameInput] = useState<string>(() =>
     hasCustomInitial ? initialNickname!.trim() : ''
@@ -83,21 +72,21 @@ export default function WelcomeExploreModal({
       return;
     }
     setSystemSuggested((prev) =>
-      prev ? localizeDisplayNickname(prev, lang) : generateSystemNickname(lang)
+      prev ? localizeDisplayNickname(prev, uiLang) : generateSystemNickname(uiLang)
     );
     setNicknameInput((prev) =>
-      prev && isGenericDefaultNickname(prev) ? localizeDisplayNickname(prev, lang) : prev
+      prev && isGenericDefaultNickname(prev) ? localizeDisplayNickname(prev, uiLang) : prev
     );
-  }, [open, initialNickname, lang]);
+  }, [open, initialNickname, uiLang]);
 
-  const title = lang === 'tr' ? 'Skoruna bir ad koy' : 'Put a name on your score';
-  const body = valuePropLine(lang);
-  const cta = lang === 'tr' ? 'Bu adla devam et' : 'Continue with this name';
+  const title = copy.welcomeTitle;
+  const body = copy.welcomeValueProp;
+  const cta = copy.welcomeCta;
 
   const resolvedNickname = nicknameInput.trim() || systemSuggested;
 
   const handleRollNew = () => {
-    const rolled = generateSystemNickname(lang);
+    const rolled = generateSystemNickname(uiLang);
     setSystemSuggested(rolled);
     setNicknameInput(rolled);
   };
@@ -113,6 +102,8 @@ export default function WelcomeExploreModal({
       {open && (
         <div
           aria-label={title}
+          lang={uiLang}
+          dir={dir}
           data-testid="welcome-explore-modal"
           data-presentation="page"
           className="fixed inset-0 z-[95] flex min-h-full w-full flex-col overflow-y-auto bg-cik-bg text-cik-text"
@@ -123,14 +114,14 @@ export default function WelcomeExploreModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={motionTiming.reducedFade}
-            className="relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-4 py-8"
+            className="relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-4 py-8 text-start"
           >
             <div className="mb-4 flex items-center gap-3">
               <BrandLogo size={40} id="welcome-brand" />
               <div>
                 <p className="cik-title-2 text-cik-text">Scrolly</p>
                 <p className="cik-caption-2 text-cik-text-2">
-                  {lang === 'tr' ? 'Kaydır · Öğren · Şaşır' : 'Scroll · Learn · Wonder'}
+                  {copy.welcomeTagline}
                 </p>
               </div>
             </div>
@@ -145,7 +136,7 @@ export default function WelcomeExploreModal({
                   className="cik-footnote inline-flex items-center gap-2 text-cik-text"
                 >
                   <UserCheck className="h-4 w-4" aria-hidden="true" />
-                  <span>{lang === 'tr' ? 'Takma adın' : 'Your nickname'}</span>
+                  <span>{copy.welcomeNicknameLabel}</span>
                 </label>
                 <button
                   type="button"
@@ -154,7 +145,7 @@ export default function WelcomeExploreModal({
                   className="cik-caption-1 inline-flex h-11 items-center gap-2 rounded-pill border border-cik-line bg-cik-surface-2 px-3 text-cik-text"
                 >
                   <Dices className="h-4 w-4" aria-hidden="true" />
-                  <span>{lang === 'tr' ? 'Rastgele' : 'Roll'}</span>
+                  <span>{copy.welcomeRollBtn}</span>
                 </button>
               </div>
 
@@ -171,12 +162,8 @@ export default function WelcomeExploreModal({
 
               <p className="cik-caption-1 mt-2 text-cik-text-2">
                 {nicknameInput.trim()
-                  ? lang === 'tr'
-                    ? `Bu adla devam: ${nicknameInput.trim()}`
-                    : `Continuing as ${nicknameInput.trim()}`
-                  : lang === 'tr'
-                    ? `Boş bırakırsan: ${systemSuggested}`
-                    : `Leave blank for ${systemSuggested}`}
+                  ? copy.welcomeContinuingAs.replace('{name}', nicknameInput.trim())
+                  : copy.welcomeLeaveBlankFor.replace('{name}', systemSuggested)}
               </p>
             </div>
 
@@ -276,24 +263,26 @@ export function clearValuePropDismissed(): void {
 
 interface ValuePropBannerProps {
   visible: boolean;
-  lang: Language;
   onDismiss: () => void;
 }
 
-export function ValuePropBanner({ visible, lang, onDismiss }: ValuePropBannerProps) {
+export function ValuePropBanner({ visible, onDismiss }: ValuePropBannerProps) {
+  const { uiLang, uiStrings: copy, dir } = useUiLocale();
   if (!visible) return null;
   return (
     <div className="pointer-events-none absolute inset-x-4 top-[calc(env(safe-area-inset-top)+64px)] z-toast flex justify-center">
       <div
         data-testid="value-prop-line"
-        className="material-thick pointer-events-auto flex max-w-md items-start gap-2 rounded-cik-lg border border-cik-line px-3 py-2 text-cik-text shadow-e1"
+        lang={uiLang}
+        dir={dir}
+        className="material-thick pointer-events-auto flex max-w-md items-start gap-2 rounded-cik-lg border border-cik-line px-3 py-2 text-start text-cik-text shadow-e1"
       >
-        <p className="cik-footnote">{valuePropLine(lang)}</p>
+        <p className="cik-footnote">{copy.welcomeValueProp}</p>
         <button
           type="button"
           data-testid="value-prop-dismiss"
           onClick={onDismiss}
-          aria-label={lang === 'tr' ? 'Kapat' : 'Dismiss'}
+          aria-label={copy.welcomeDismissAria}
           className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-cik-text"
         >
           <X className="h-5 w-5" aria-hidden="true" />

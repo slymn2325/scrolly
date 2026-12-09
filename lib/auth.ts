@@ -21,6 +21,7 @@ import {
 } from '@/lib/dbActions';
 import { isDisposableEmailDomain } from '@/lib/disposableDomains';
 import { sendOtpEmail } from '@/lib/mailer';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import type {
   AccountProgressSummary,
@@ -1011,10 +1012,11 @@ export interface RequestOtpOutcome {
 
 export async function requestOtpChallenge(params: {
   email: string;
-  lang?: Language;
+  lang?: EnabledLanguageCode | Language;
   clientIp: string;
 }): Promise<RequestOtpOutcome> {
-  const lang: Language = params.lang === 'en' ? 'en' : 'tr';
+  const uiLang: EnabledLanguageCode = normalizeEnabledLanguage(params.lang) ?? 'tr';
+  const lang: Language = uiLang === 'tr' ? 'tr' : 'en';
   const email = normalizeEmail(params.email);
 
   if (!isValidEmailFormat(email)) {
@@ -1159,8 +1161,8 @@ export async function requestOtpChallenge(params: {
     const mailResult = await sendOtpEmail({
       to: email,
       code,
-      locale: lang,
-      lang,
+      locale: uiLang,
+      lang: uiLang,
       expiresInMin: OTP_TTL_SECONDS / 60,
     });
 
@@ -1314,8 +1316,8 @@ export async function requestOtpChallenge(params: {
   const mailResult = await sendOtpEmail({
     to: email,
     code,
-    locale: lang,
-    lang,
+    locale: uiLang,
+    lang: uiLang,
     expiresInMin: OTP_TTL_SECONDS / 60,
   });
 
@@ -1371,9 +1373,10 @@ export async function verifyOtpAndCreateSession(params: {
   guestId?: string;
   boundDeviceId?: string | null;
   localSnapshot?: LocalMemorySnapshot;
-  lang?: Language;
+  lang?: EnabledLanguageCode | Language;
 }): Promise<VerifyOtpOutcome> {
-  const lang: Language = params.lang === 'en' ? 'en' : 'tr';
+  const uiLang: EnabledLanguageCode = normalizeEnabledLanguage(params.lang) ?? 'tr';
+  const lang: Language = uiLang === 'tr' ? 'tr' : 'en';
   const email = normalizeEmail(params.email);
   const code = String(params.code || '').replace(/\s+/g, '');
 

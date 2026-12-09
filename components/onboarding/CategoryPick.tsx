@@ -6,25 +6,20 @@ import {
   getCategoriesBySuperGroup,
   getCategoryLabel,
   SUPER_GROUPS,
-  translations,
   type CategoryFilter,
   type CategorySuperGroupId,
-  type Language,
 } from '@/i18n/translations';
-import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import { useUiLocale } from '@/i18n/UiLocaleContext';
 import { vibrateTap } from '@/utils/haptics';
 
 interface CategoryPickProps {
-  lang: EnabledLanguageCode | Language;
   selected: CategoryFilter;
   onSelect: (category: CategoryFilter) => void;
 }
 
-export default function CategoryPick({ lang, selected, onSelect }: CategoryPickProps) {
+export default function CategoryPick({ selected, onSelect }: CategoryPickProps) {
   const [activeGroup, setActiveGroup] = useState<CategorySuperGroupId>('all');
-  const uiLang: EnabledLanguageCode = normalizeEnabledLanguage(lang) ?? 'en';
-  const legacyLang: Language = uiLang === 'tr' ? 'tr' : 'en';
-  const copy = translations[legacyLang];
+  const { uiLang, uiStrings: copy } = useUiLocale();
 
   const visibleCategories = useMemo(
     () => getCategoriesBySuperGroup(activeGroup),
@@ -95,7 +90,7 @@ export default function CategoryPick({ lang, selected, onSelect }: CategoryPickP
               />
               <span className="cik-footnote line-clamp-2 w-full">{label}</span>
               {isSelected ? (
-                <span className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-pill bg-cik-cta text-cik-on-cta">
+                <span className="absolute end-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-pill bg-cik-cta text-cik-on-cta">
                   <Check size={16} strokeWidth={2} aria-hidden="true" />
                 </span>
               ) : null}
