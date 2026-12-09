@@ -1,3 +1,4 @@
+import { defineConfig } from 'eslint/config';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
@@ -78,7 +79,7 @@ const LEGACY_PALETTE_FILES = [
   'components/QuizCtaSlide.tsx',
 ];
 
-export default tseslint.config(
+export default defineConfig(
   {
     ignores: ['.next/**', 'node_modules/**', 'out/**', 'public/sw.js'],
   },
@@ -149,7 +150,17 @@ export default tseslint.config(
         'warn',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
-      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-empty': ['error', { allowEmptyCatch: false }],
+    },
+  },
+  {
+    files: ['app/api/**/*.{ts,tsx}', 'lib/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+      'no-empty': ['error', { allowEmptyCatch: false }],
     },
   }
 );

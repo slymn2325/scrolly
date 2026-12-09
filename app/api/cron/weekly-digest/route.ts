@@ -19,7 +19,7 @@ import { getEmailFromAddress } from '@/lib/mailer';
 import { timingSafeStringEqual } from '@/lib/requestSecurity';
 import type { FactCard } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
-import { buildFactHref, getFactPrimarySlug } from '@/utils/factsData';
+import { getFactPrimarySlug, getFactUrl } from '@/utils/factsData';
 import { PUBLIC_SITE_ORIGIN } from '@/utils/viralShare';
 
 export const dynamic = 'force-dynamic';
@@ -224,8 +224,7 @@ function resolveFactCopyForLang(fact: FactCard, lang: EnabledLanguageCode) {
   ).trim();
   const catMeta = getCategoryMeta(fact.category);
   const catLabel = catMeta.label[lang] ?? catMeta.label.en;
-  const slug = getFactPrimarySlug(fact);
-  const href = `${PUBLIC_SITE_ORIGIN}${buildFactHref(slug, lang === 'tr' ? 'tr' : 'en')}`;
+  const href = `${PUBLIC_SITE_ORIGIN}${getFactUrl(fact, lang === 'tr' ? 'tr' : 'en')}`;
   return { title, summary, source, emoji: fact.emoji || catMeta.emoji, catLabel, href };
 }
 
