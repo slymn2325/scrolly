@@ -264,6 +264,8 @@ const TikTokFactSlide = React.memo(function TikTokFactSlide({
   const shouldAutoExpandFirstCard = Boolean(
     isFirstCard && hasGuessChallenge && !hasSwipedPastFirst
   );
+  const shouldAutoExpandFirstCardRef = useRef<boolean>(shouldAutoExpandFirstCard);
+  shouldAutoExpandFirstCardRef.current = shouldAutoExpandFirstCard;
   const userCollapsedRef = useRef<boolean>(false);
   const preserveAutoExpandRef = useRef<boolean>(false);
   preserveAutoExpandRef.current = Boolean(
@@ -294,7 +296,7 @@ const TikTokFactSlide = React.memo(function TikTokFactSlide({
 
   useEffect(() => {
     userCollapsedRef.current = false;
-    setIsExpanded(shouldAutoExpandFirstCard);
+    setIsExpanded(shouldAutoExpandFirstCardRef.current);
     setCardOverlay(null);
     setClilCard(null);
   }, [fact.id]);
