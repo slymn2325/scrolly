@@ -76,6 +76,7 @@ CREATE INDEX IF NOT EXISTS idx_fact_events_device
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
+  plan TEXT NOT NULL DEFAULT 'starter',
   nickname TEXT DEFAULT '',
   xp INT DEFAULT 0,
   weekly_xp INT DEFAULT 0,
@@ -96,6 +97,7 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+ALTER TABLE users ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'starter';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname TEXT DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS xp INT DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS weekly_xp INT DEFAULT 0;
@@ -131,14 +133,27 @@ CREATE TABLE IF NOT EXISTS user_sessions (
   token_hash TEXT UNIQUE NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
   last_seen_at TIMESTAMPTZ DEFAULT NOW(),
-  created_at TIMESTAMPTZ DEFAULT NOW()
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  pending_merge_guest_id TEXT,
+  pending_merge_meta JSONB
 );
+
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS pending_merge_guest_id TEXT;
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS pending_merge_meta JSONB;
 
 CREATE INDEX IF NOT EXISTS idx_user_sessions_token_hash
   ON user_sessions (token_hash);
 
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id
   ON user_sessions (user_id);
+
+CREATE TABLE IF NOT EXISTS guest_merges (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  guest_device_id TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, guest_device_id)
+);
 
 CREATE TABLE IF NOT EXISTS auth_otps (
   id TEXT PRIMARY KEY,
@@ -432,6 +447,26 @@ CREATE INDEX IF NOT EXISTS idx_friend_league_members_user_id
 
 CREATE INDEX IF NOT EXISTS idx_friend_league_members_device_id
   ON friend_league_members (device_id);
+
+CREATE TABLE IF NOT EXISTS studio_pro_waitlist (
+  id BIGSERIAL PRIMARY KEY,
+  user_id TEXT,
+  email TEXT NOT NULL,
+  canonical_email TEXT NOT NULL,
+  name TEXT DEFAULT '',
+  trigger_source TEXT NOT NULL DEFAULT 'unknown',
+  currency TEXT NOT NULL DEFAULT 'USD',
+  country_code TEXT NOT NULL DEFAULT 'US',
+  language TEXT NOT NULL DEFAULT 'tr',
+  organization TEXT DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_studio_pro_waitlist_canonical_email
+  ON studio_pro_waitlist (canonical_email, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_studio_pro_waitlist_created_at
+  ON studio_pro_waitlist (created_at DESC);
 
 CREATE OR REPLACE VIEW fact_engagement_summary AS
 SELECT

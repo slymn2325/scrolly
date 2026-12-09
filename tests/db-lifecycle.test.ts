@@ -285,6 +285,7 @@ test('SQL migrations reconcile all core tables and run idempotently twice under 
     'fact_events',
     'users',
     'user_sessions',
+    'guest_merges',
     'auth_otps',
     'profiles',
     'user_srs_queue',
@@ -301,6 +302,7 @@ test('SQL migrations reconcile all core tables and run idempotently twice under 
     'stories',
     'story_usage',
     'story_events',
+    'studio_pro_waitlist',
     'fact_engagement_summary',
   ]) {
     assert.ok(

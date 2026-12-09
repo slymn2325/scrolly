@@ -48,7 +48,23 @@
     },
     "sourceName": "Encyclopaedia Britannica",
     "sourceUrl": "https://www.britannica.com/biography/Cleopatra-queen-of-Egypt",
-    "visualQuery": "giza pyramids egypt"
+    "visualQuery": "giza pyramids egypt",
+    "cardType": "myth_fact",
+    "mythFact": {
+      "claim": "Cleopatra lived closer in time to the 1969 Moon landing than to the construction of the Great Pyramid of Giza.",
+      "claim_en": "Cleopatra lived closer in time to the 1969 Moon landing than to the construction of the Great Pyramid of Giza.",
+      "claim_tr": "Kleopatra zaman olarak Büyük Giza Piramidi’nin inşasından çok 1969 Ay inişine daha yakın bir dönemde yaşadı.",
+      "verdict": "fact",
+      "explanation": "The Great Pyramid was completed around 2560 BCE—roughly 2,500 years before Cleopatra’s birth (69 BCE)—whereas Apollo 11 landed less than 2,000 years after her death.",
+      "explanation_en": "The Great Pyramid was completed around 2560 BCE—roughly 2,500 years before Cleopatra’s birth (69 BCE)—whereas Apollo 11 landed less than 2,000 years after her death.",
+      "explanation_tr": "Büyük Piramit MÖ 2560 civarında tamamlandı (Kleopatra’dan ~2.500 yıl önce); Apollo 11 ise onun ölümünden 2.000 yıldan az bir süre sonra Ay’a indi."
+    },
+    "seriesSlug": "history-series-1",
+    "relatedSlugs": [
+      "oxford-university-older-than-aztec-empire",
+      "piri-reis-world-map-drawn-in-1513",
+      "babies-are-born-with-around-300-bones"
+    ]
   },
   {
     "id": "history-02",
@@ -99,7 +115,60 @@
     },
     "sourceName": "University of Oxford Archives",
     "sourceUrl": "https://www.ox.ac.uk/about/organisation/history",
-    "visualQuery": "historic oxford library"
+    "visualQuery": "historic oxford library",
+    "cardType": "timeline",
+    "timelineEvents": [
+      {
+        "id": "o1",
+        "year": "1096",
+        "sortYear": 1096,
+        "title": "Earliest recorded teaching takes place at Oxford",
+        "title_en": "Earliest recorded teaching takes place at Oxford",
+        "title_tr": "Oxford’da kayıtlara geçen ilk eğitim başladı",
+        "detail": "Scholars gathered in Oxford over two centuries before Tenochtitlan was founded.",
+        "detail_en": "Scholars gathered in Oxford over two centuries before Tenochtitlan was founded.",
+        "detail_tr": "Bilginler, Tenochtitlan’ın kuruluşundan iki yüzyıldan fazla önce Oxford’da ders vermeye başladı."
+      },
+      {
+        "id": "o2",
+        "year": "1209",
+        "sortYear": 1209,
+        "title": "Oxford scholars migrate to establish Cambridge",
+        "title_en": "Oxford scholars migrate to establish Cambridge",
+        "title_tr": "Oxford’dan ayrılan akademisyenler Cambridge’i kurdu",
+        "detail": "Disputes between townspeople and students sparked England’s second ancient university.",
+        "detail_en": "Disputes between townspeople and students sparked England’s second ancient university.",
+        "detail_tr": "Şehir halkıyla öğrenciler arasındaki gerilim İngiltere’nin ikinci köklü üniversitesini doğurdu."
+      },
+      {
+        "id": "o3",
+        "year": "1325",
+        "sortYear": 1325,
+        "title": "Mexica people found Tenochtitlan on Lake Texcoco",
+        "title_en": "Mexica people found Tenochtitlan on Lake Texcoco",
+        "title_tr": "Aztekler Texcoco Gölü üzerinde Tenochtitlan’ı kurdu",
+        "detail": "The island capital grew into one of the largest cities in the pre-Columbian Americas.",
+        "detail_en": "The island capital grew into one of the largest cities in the pre-Columbian Americas.",
+        "detail_tr": "Ada başkenti, Kolomb öncesi Amerika’nın en büyük kentlerinden biri haline geldi."
+      },
+      {
+        "id": "o4",
+        "year": "1428",
+        "sortYear": 1428,
+        "title": "Aztec Triple Alliance consolidates the empire",
+        "title_en": "Aztec Triple Alliance consolidates the empire",
+        "title_tr": "Aztek Üçlü İttifakı imparatorluğu kurdu",
+        "detail": "By the time the Aztec Empire formed, Oxford had already been teaching for over 300 years.",
+        "detail_en": "By the time the Aztec Empire formed, Oxford had already been teaching for over 300 years.",
+        "detail_tr": "Aztek İmparatorluğu kurulduğunda Oxford 300 yılı aşkın süredir eğitim veriyordu."
+      }
+    ],
+    "seriesSlug": "history-series-1",
+    "relatedSlugs": [
+      "shortest-war-in-history-lasted-38-minutes",
+      "cleopatra-lived-closer-to-moon-landing-than-pyramids",
+      "human-brain-cannot-feel-pain"
+    ]
   },
   {
     "id": "history-03",
@@ -150,7 +219,14 @@
     },
     "sourceName": "Guinness World Records / UK Archives",
     "sourceUrl": "https://www.guinnessworldrecords.com/world-records/shortest-war",
-    "visualQuery": "vintage naval warship"
+    "visualQuery": "vintage naval warship",
+    "cardType": "fact",
+    "seriesSlug": "history-series-1",
+    "relatedSlugs": [
+      "ancient-tyrian-purple-came-from-sea-snails",
+      "oxford-university-older-than-aztec-empire",
+      "blood-vessels-circle-earth-twice"
+    ]
   },
   {
     "id": "history-04",
@@ -201,7 +277,14 @@
     },
     "sourceName": "Metropolitan Museum of Art",
     "sourceUrl": "https://en.wikipedia.org/wiki/Tyrian_purple",
-    "visualQuery": "royal purple silk"
+    "visualQuery": "royal purple silk",
+    "cardType": "fact",
+    "seriesSlug": "history-series-1",
+    "relatedSlugs": [
+      "woolly-mammoths-still-lived-when-pyramids-were-built",
+      "shortest-war-in-history-lasted-38-minutes",
+      "stomach-acid-strong-enough-to-dissolve-metal"
+    ]
   },
   {
     "id": "history-05",
@@ -252,7 +335,23 @@
     },
     "sourceName": "Current Biology / Radiocarbon Study",
     "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/25913407/",
-    "visualQuery": "arctic snowy tundra"
+    "visualQuery": "arctic snowy tundra",
+    "cardType": "myth_fact",
+    "mythFact": {
+      "claim": "Woolly mammoths went completely extinct tens of thousands of years before the Egyptian pyramids were built.",
+      "claim_en": "Woolly mammoths went completely extinct tens of thousands of years before the Egyptian pyramids were built.",
+      "claim_tr": "Tüylü mamutlar, Mısır piramitleri inşa edilmeden on binlerce yıl önce tamamen yok olmuştu.",
+      "verdict": "myth",
+      "explanation": "An isolated population of woolly mammoths survived on Siberia’s Wrangel Island until roughly 2000–1700 BCE, centuries after the Great Pyramid of Giza was completed.",
+      "explanation_en": "An isolated population of woolly mammoths survived on Siberia’s Wrangel Island until roughly 2000–1700 BCE, centuries after the Great Pyramid of Giza was completed.",
+      "explanation_tr": "Sibirya’daki Wrangel Adası’nda izole bir tüylü mamut topluluğu, Büyük Piramit tamamlandıktan yüzyıllar sonra bile (MÖ ~1700’e kadar) yaşamaya devam etti."
+    },
+    "seriesSlug": "history-series-1",
+    "relatedSlugs": [
+      "ancient-rome-had-street-fast-food-counters",
+      "ancient-tyrian-purple-came-from-sea-snails",
+      "cornea-gets-oxygen-directly-from-the-air"
+    ]
   },
   {
     "id": "history-06",
@@ -303,7 +402,14 @@
     },
     "sourceName": "Archaeological Park of Pompeii",
     "sourceUrl": "https://pompeiisites.org/en/comunicati/the-ancient-snack-bar-of-regio-v-resurfaces-in-its-entirety-with-scenes-of-still-life-food-residues-animal-bones-and-victims-of-the-eruption/",
-    "visualQuery": "pompeii roman ruins"
+    "visualQuery": "pompeii roman ruins",
+    "cardType": "fact",
+    "seriesSlug": "history-series-2",
+    "relatedSlugs": [
+      "ancient-alexandria-built-steam-engine-2000-years-ago",
+      "woolly-mammoths-still-lived-when-pyramids-were-built",
+      "humans-and-bananas-share-60-percent-core-genes"
+    ]
   },
   {
     "id": "history-07",
@@ -354,7 +460,14 @@
     },
     "sourceName": "Science Museum London",
     "sourceUrl": "https://en.wikipedia.org/wiki/Aeolipile",
-    "visualQuery": "spinning steam turbine"
+    "visualQuery": "spinning steam turbine",
+    "cardType": "fact",
+    "seriesSlug": "history-series-2",
+    "relatedSlugs": [
+      "human-alarm-clocks-called-knocker-uppers",
+      "ancient-rome-had-street-fast-food-counters",
+      "your-tongue-print-is-as-unique-as-your-fingerprint"
+    ]
   },
   {
     "id": "history-08",
@@ -405,7 +518,14 @@
     },
     "sourceName": "BBC History Archives",
     "sourceUrl": "https://www.atlasobscura.com/articles/what-did-people-use-before-alarm-clocks",
-    "visualQuery": "foggy vintage london"
+    "visualQuery": "foggy vintage london",
+    "cardType": "fact",
+    "seriesSlug": "history-series-2",
+    "relatedSlugs": [
+      "people-rented-pineapples-as-status-symbols",
+      "ancient-alexandria-built-steam-engine-2000-years-ago",
+      "your-heart-beats-about-2-5-billion-times-in-a-lifetime"
+    ]
   },
   {
     "id": "history-09",
@@ -456,7 +576,14 @@
     },
     "sourceName": "Royal Botanic Gardens, Kew",
     "sourceUrl": "https://en.wikipedia.org/wiki/Pineapple",
-    "visualQuery": "golden pineapple table"
+    "visualQuery": "golden pineapple table",
+    "cardType": "fact",
+    "seriesSlug": "history-series-2",
+    "relatedSlugs": [
+      "piri-reis-world-map-drawn-in-1513",
+      "human-alarm-clocks-called-knocker-uppers",
+      "smallest-bone-in-the-body-is-in-your-ear"
+    ]
   },
   {
     "id": "history-10",
@@ -507,6 +634,13 @@
     },
     "sourceName": "UNESCO / Topkapı Palace Archives",
     "sourceUrl": "https://www.unesco.org/en/memory-world/piri-reis-world-map-1513",
-    "visualQuery": "antique nautical compass"
+    "visualQuery": "antique nautical compass",
+    "cardType": "fact",
+    "seriesSlug": "history-series-2",
+    "relatedSlugs": [
+      "cleopatra-lived-closer-to-moon-landing-than-pyramids",
+      "people-rented-pineapples-as-status-symbols",
+      "humans-cannot-smell-while-fast-asleep"
+    ]
   }
 ]

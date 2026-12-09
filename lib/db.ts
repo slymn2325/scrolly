@@ -7,6 +7,7 @@ import {
   loadSeedFactsFromDisk,
   parsePositiveTimeoutMs,
   runDatabaseMigrations,
+  seedInitialFactsIfEmpty,
 } from '@/lib/dbMigrations';
 import { formatValueWithUnit } from '@/lib/formatUnit';
 import type {
@@ -24,7 +25,7 @@ import type { VocabPartOfSpeech, VocabularyCard } from '@/types/vocabulary';
 import { getFactPrimarySlug, isRetiredDuplicateFact } from '@/utils/factsData';
 import { LEGACY_SLUG_TO_FACT_ID } from '@/utils/factsServerData';
 
-export { loadSeedFactsFromDisk };
+export { loadSeedFactsFromDisk, seedInitialFactsIfEmpty };
 
 export interface DbFactRow {
   id: number;
@@ -1988,8 +1989,8 @@ export async function getDueSrsItemsServer(
     );
     return res.rows.map(mapDbSrsRow);
   } catch (err) {
-    console.warn('[lib/db] getDueSrsItemsServer failed:', err);
-    return [];
+    console.error('[lib/db] getDueSrsItemsServer failed:', err);
+    throw err;
   }
 }
 
@@ -2044,8 +2045,8 @@ export async function upsertSrsReviewServer(
     );
     return res.rows[0] ? mapDbSrsRow(res.rows[0]) : null;
   } catch (err) {
-    console.warn('[lib/db] upsertSrsReviewServer failed:', err);
-    return null;
+    console.error('[lib/db] upsertSrsReviewServer failed:', err);
+    throw err;
   }
 }
 
