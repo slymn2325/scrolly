@@ -60,11 +60,11 @@ import { writeLanguageCookie } from '@/lib/locale';
 import { createScrollaRoom, getOrCreateScrollaPlayerId } from '@/utils/duelLobby';
 import {
   buildCategoryHref,
-  buildFactHref,
   categoryIdToRouteSlug,
   type FactCard,
   type LocalizedContent,
   getFactPrimarySlug,
+  getFactUrl,
   maskFactAnswerSpoiler,
 } from '@/utils/factsData';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
@@ -507,7 +507,7 @@ export default function SingleFactView({
     setLangMenuOpen(false);
     const state = loadUserMemory();
     saveUserMemory({ ...state, lang: nextLang === 'tr' ? 'tr' : 'en' });
-    router.push(buildFactHref(primarySlug, nextLang));
+    router.push(getFactUrl(fact, nextLang));
   };
 
   const handleToggleSound = () => {
@@ -651,7 +651,7 @@ export default function SingleFactView({
   const activeLangMeta = getLanguageMeta(lang);
   const pageDir = activeLangMeta?.dir ?? 'ltr';
   const categoryHref = buildCategoryHref(categorySlug, lang);
-  const canonicalPath = buildFactHref(primarySlug, lang);
+  const canonicalPath = getFactUrl(fact, lang);
   const safeLangParam = encodeURIComponent(normalizeEnabledLanguage(lang) ?? 'tr');
   const homeHref = lang === 'tr' ? '/' : lang === 'en' ? '/en' : `/?lang=${safeLangParam}`;
   const feedOpenHref =
@@ -1638,7 +1638,6 @@ export default function SingleFactView({
             <div className="grid gap-3 sm:grid-cols-2">
               {relatedFacts.map((rel) => {
                 const relMeta = getCategoryMeta(rel.category);
-                const relSlug = getFactPrimarySlug(rel);
                 const relTranslated =
                   lang !== 'tr' &&
                   lang !== 'en' &&
@@ -1646,7 +1645,7 @@ export default function SingleFactView({
                   rel.translations?.[lang]?.factText
                     ? rel.translations[lang]
                     : null;
-                const relHref = buildFactHref(relSlug, lang);
+                const relHref = getFactUrl(rel, lang);
                 const relTitle = relTranslated?.title || rel[baseUiLang].title;
                 const relFactText = relTranslated?.factText || rel[baseUiLang].factText;
                 const relSubIcon = CATEGORY_SUB_ICON_MAP[rel.category];

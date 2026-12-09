@@ -60,7 +60,8 @@ const { buildCategoryHref, buildFactHref, maskFactAnswerSpoiler } = await import
 
 test('buildFactHref preserves canonical paths for tr, en, and all 10 additional enabled locales', () => {
   const slug = 'the-moon-is-slowly-drifting-away-from-earth';
-  assert.equal(buildFactHref(slug, 'tr'), `/fact/${slug}`);
+  assert.equal(buildFactHref(slug, 'tr'), `/kart/${slug}`);
+  assert.equal(buildFactHref(slug, 'tr', 'ay-dunyadan-uzaklasiyor'), '/kart/ay-dunyadan-uzaklasiyor');
   assert.equal(buildFactHref(slug, 'en'), `/en/fact/${slug}`);
 
   for (const code of ENABLED_LANG_CODES) {
@@ -68,13 +69,13 @@ test('buildFactHref preserves canonical paths for tr, en, and all 10 additional 
     assert.equal(buildFactHref(slug, code), `/${code}/fact/${slug}`);
   }
 
-  assert.equal(buildFactHref(slug, undefined), `/fact/${slug}`);
-  assert.equal(buildFactHref(slug, 'unknown-xx'), `/fact/${slug}`);
+  assert.equal(buildFactHref(slug, undefined), `/kart/${slug}`);
+  assert.equal(buildFactHref(slug, 'unknown-xx'), `/kart/${slug}`);
 });
 
 test('buildCategoryHref preserves canonical paths for tr, en, and all 10 additional enabled locales', () => {
   const slug = 'space';
-  assert.equal(buildCategoryHref(slug, 'tr'), `/category/${slug}`);
+  assert.equal(buildCategoryHref(slug, 'tr'), '/kategori/uzay');
   assert.equal(buildCategoryHref(slug, 'en'), `/en/category/${slug}`);
 
   for (const code of ENABLED_LANG_CODES) {
@@ -82,8 +83,8 @@ test('buildCategoryHref preserves canonical paths for tr, en, and all 10 additio
     assert.equal(buildCategoryHref(slug, code), `/${code}/category/${slug}`);
   }
 
-  assert.equal(buildCategoryHref(slug, undefined), `/category/${slug}`);
-  assert.equal(buildCategoryHref(slug, 'invalid'), `/category/${slug}`);
+  assert.equal(buildCategoryHref(slug, undefined), '/kategori/uzay');
+  assert.equal(buildCategoryHref(slug, 'invalid'), '/kategori/uzay');
 });
 
 test('maskFactAnswerSpoiler masks numeric guess answer until revealed', () => {
