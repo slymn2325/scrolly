@@ -168,11 +168,13 @@ export async function POST(request: Request) {
   }
 
   const boundDeviceId = readSignedDeviceIdFromRequest(request);
-  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
-  const existing = await getProfileByDeviceId(targetDeviceId).catch(() => ({
-    persisted: false,
-    profile: null,
-  }));
+  const [sessionUser, existing] = await Promise.all([
+    getSessionUserFromRequest(request).catch(() => null),
+    getProfileByDeviceId(targetDeviceId).catch(() => ({
+      persisted: false,
+      profile: null,
+    })),
+  ]);
 
   if (
     (existing.profile?.userId && sessionUser?.id !== existing.profile.userId) ||
@@ -207,6 +209,7 @@ export async function POST(request: Request) {
     })
     .map((item) => ({
       fact_slug: String(item.fact_slug || '').trim().slice(0, 200),
+      category: String(item.category || 'general').trim().slice(0, 64),
       event_type: String(item.event_type || '').trim(),
       rawMeta:
         item.meta && typeof item.meta === 'object' && !Array.isArray(item.meta)
@@ -228,6 +231,8 @@ export async function POST(request: Request) {
     const result = await progressRepo.applyEventsBatch({
       deviceId: targetDeviceId,
       userId: resolvedUserId,
+      existingProfile: existing.profile,
+      skipDeviceLinkLookup: true,
       events: validEvents,
       knownSlugs,
       xpWeights: EVENT_XP_WEIGHTS,
@@ -240,7 +245,7 @@ export async function POST(request: Request) {
       {
         ok: true,
         processed: result.inserted,
-        likesMap: {},
+        likesMap: result.likesMap ?? {},
         xpAwarded: result.xpAwarded,
       },
       { headers: NO_STORE_HEADERS }

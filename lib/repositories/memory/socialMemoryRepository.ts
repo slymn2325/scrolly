@@ -77,6 +77,21 @@ export function createSocialMemoryRepository(options?: { isolated?: boolean }): 
       return globalThis.__scrollyMemoryStudioWaitlist;
     },
 
+    async hasDeviceState(deviceId: string): Promise<boolean> {
+      const { leagues, members } = this.getFriendLeagueMemoryMaps();
+      for (const league of leagues.values()) {
+        if ((league as { creatorDeviceId?: string })?.creatorDeviceId === deviceId) {
+          return true;
+        }
+      }
+      for (const memberList of members.values()) {
+        if (memberList.some((m) => (m as { deviceId?: string })?.deviceId === deviceId)) {
+          return true;
+        }
+      }
+      return false;
+    },
+
     async queryRaw<T = Record<string, unknown>>(): Promise<{ rows: T[]; rowCount: number | null }> {
       return { rows: [], rowCount: 0 };
     },

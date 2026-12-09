@@ -1,5 +1,6 @@
 import { getPool } from '@/lib/db/pool';
 import { ensureSchema } from '@/lib/db/schema';
+import { DUEL_PG_NOTIFY_CHANNEL } from '@/lib/duelEvents';
 import {
   generateRoomCode,
   isShortRoomCode,
@@ -11,11 +12,20 @@ import {
   sanitizePlayerEmoji,
   sanitizePlayerName,
   sanitizeRoundSeconds,
+  type DuelAnswerKeyMap,
+  type DuelMatchHistoryParticipant,
   type ScrollaPlayer,
   type ScrollaRoom,
   type ScrollaRoomStatus,
 } from '@/lib/duelStore';
+import {
+  buildMatchHistoryRecord,
+  isRoomArchivable,
+  mergeParticipants,
+  shouldArchiveImmediately,
+} from '@/lib/repositories/gamesHelpers';
 import { computeSm2NextState, normalizeSrsItemType } from '@/lib/srs';
+import type { ChallengeAttemptRecord } from '@/types/challenge';
 import type {
   CreateScrollaRoomInput,
   DailyGuessAttemptRow,
@@ -47,6 +57,8 @@ interface DbDuelRoomRow {
   category: string;
   question_count: number;
   card_ids: unknown;
+  answer_key?: unknown;
+  is_public?: boolean | null;
   host_id: string;
   players: unknown;
   kicked_ids: unknown;
@@ -96,6 +108,11 @@ function mapDbSrsRow(row: DbSrsRow): SrsQueueItem {
   };
 }
 
+function parseAnswerKey(raw: unknown): DuelAnswerKeyMap {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return raw as DuelAnswerKeyMap;
+}
+
 function mapDbRoomRow(row: DbDuelRoomRow): ScrollaRoom {
   const normalizedMode = normalizeRoomMode(row.mode);
   return {
@@ -104,6 +121,8 @@ function mapDbRoomRow(row: DbDuelRoomRow): ScrollaRoom {
     category: normalizeDuelCategory(row.category),
     questionCount: Number(row.question_count || 5),
     cardIds: Array.isArray(row.card_ids) ? (row.card_ids as string[]) : [],
+    answerKey: parseAnswerKey(row.answer_key),
+    isPublic: Boolean(row.is_public),
     hostId: String(row.host_id),
     players: Array.isArray(row.players) ? (row.players as ScrollaPlayer[]) : [],
     kickedIds: Array.isArray(row.kicked_ids) ? (row.kicked_ids as string[]) : [],
@@ -145,6 +164,80 @@ function mapDbChallengeRow(row: DbChallengeRow): StoredChallengeRecord {
     createdAt:
       row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
   };
+}
+
+async function archiveRoomInPostgres(
+  room: ScrollaRoom,
+  finishedAtIso: string,
+  queryable: PgQueryable
+): Promise<void> {
+  if (!isRoomArchivable(room)) return;
+  const { record, participantIds, participantActorKeys } = buildMatchHistoryRecord(
+    room,
+    finishedAtIso
+  );
+
+  const existingRes = await queryable.query<{
+    participants: unknown;
+    participant_ids: string[] | null;
+    participant_actor_keys: string[] | null;
+  }>(
+    `SELECT participants, participant_ids, participant_actor_keys
+     FROM duel_match_history
+     WHERE room_code = $1`,
+    [record.roomCode]
+  );
+  const existingRow = existingRes.rows[0];
+  let finalParticipants = record.participants;
+  let finalParticipantIds = participantIds;
+  let finalParticipantActorKeys = participantActorKeys;
+  if (existingRow) {
+    const prevParticipants = Array.isArray(existingRow.participants)
+      ? (existingRow.participants as DuelMatchHistoryParticipant[])
+      : [];
+    finalParticipants = mergeParticipants(prevParticipants, record.participants);
+    finalParticipantIds = Array.from(
+      new Set([...(existingRow.participant_ids ?? []), ...participantIds])
+    );
+    finalParticipantActorKeys = Array.from(
+      new Set([...(existingRow.participant_actor_keys ?? []), ...participantActorKeys])
+    );
+  }
+  const winner = finalParticipants[0] ?? null;
+
+  await queryable.query(
+    `INSERT INTO duel_match_history (
+       room_code, mode, category, question_count, host_id,
+       winner_id, winner_name, participants, participant_ids, participant_actor_keys,
+       started_at, finished_at, created_at
+     ) VALUES (
+       $1, $2, $3, $4, $5,
+       $6, $7, $8::jsonb, $9::text[], $10::text[],
+       $11::timestamptz, $12::timestamptz, $13::timestamptz
+     )
+     ON CONFLICT (room_code) DO UPDATE SET
+       winner_id = EXCLUDED.winner_id,
+       winner_name = EXCLUDED.winner_name,
+       participants = EXCLUDED.participants,
+       participant_ids = EXCLUDED.participant_ids,
+       participant_actor_keys = EXCLUDED.participant_actor_keys,
+       finished_at = EXCLUDED.finished_at`,
+    [
+      record.roomCode,
+      record.mode,
+      record.category,
+      record.questionCount,
+      record.hostId,
+      winner?.id ?? null,
+      winner?.name ?? null,
+      JSON.stringify(finalParticipants),
+      finalParticipantIds,
+      finalParticipantActorKeys,
+      record.startedAt,
+      record.finishedAt,
+      record.createdAt,
+    ]
+  );
 }
 
 export function createGamesPostgresRepository(injectedDb?: PgQueryable): GamesRepository {
@@ -365,7 +458,19 @@ export function createGamesPostgresRepository(injectedDb?: PgQueryable): GamesRe
       const mode = normalizeRoomMode(params.mode);
       const maxPlayers = sanitizeArenaMaxPlayers(mode, params.maxPlayers);
       const roundSeconds = sanitizeRoundSeconds(params.roundSeconds);
+      const answerKey = params.answerKey ?? {};
+      const isPublic = Boolean(params.isPublic);
 
+      const staleRes = await db.query<DbDuelRoomRow>(
+        `SELECT * FROM duel_rooms WHERE updated_at < NOW() - INTERVAL '6 hours'`
+      );
+      const archiveIso = new Date().toISOString();
+      for (const staleRow of staleRes.rows) {
+        const staleRoom = mapDbRoomRow(staleRow);
+        if (isRoomArchivable(staleRoom)) {
+          await archiveRoomInPostgres(staleRoom, staleRoom.updatedAt || archiveIso, db);
+        }
+      }
       await db.query(`DELETE FROM duel_rooms WHERE updated_at < NOW() - INTERVAL '6 hours'`);
 
       const nowPlaceholder = new Date().toISOString();
@@ -385,13 +490,13 @@ export function createGamesPostgresRepository(injectedDb?: PgQueryable): GamesRe
         const code = generateRoomCode(6);
         const res = await db.query<DbDuelRoomRow & { db_now?: Date }>(
           `INSERT INTO duel_rooms (
-             code, mode, category, question_count, card_ids, host_id, players,
-             kicked_ids, kicked_actor_keys, status, starts_at,
+             code, mode, category, question_count, card_ids, answer_key, is_public,
+             host_id, players, kicked_ids, kicked_actor_keys, status, starts_at,
              round_seconds, current_round, max_players, created_at, updated_at
            ) VALUES (
-             $1, $2, $3, $4, $5::jsonb, $6, $7::jsonb,
-             '[]'::jsonb, '[]'::jsonb, 'lobby', NULL,
-             $8, 0, $9, NOW(), NOW()
+             $1, $2, $3, $4, $5::jsonb, $6::jsonb, $7,
+             $8, $9::jsonb, '[]'::jsonb, '[]'::jsonb, 'lobby', NULL,
+             $10, 0, $11, NOW(), NOW()
            )
            ON CONFLICT (code) DO NOTHING
            RETURNING *, NOW() AS db_now`,
@@ -401,6 +506,8 @@ export function createGamesPostgresRepository(injectedDb?: PgQueryable): GamesRe
             params.category,
             params.questionCount,
             JSON.stringify(params.cardIds),
+            JSON.stringify(answerKey),
+            isPublic,
             hostPlayer.id,
             JSON.stringify([hostPlayer]),
             roundSeconds,
@@ -480,30 +587,52 @@ export function createGamesPostgresRepository(injectedDb?: PgQueryable): GamesRe
         };
       }
       const updated = { ...outcome.next, updatedAt: nowIso };
-      if (updated.players.length === 0) {
+      const isDeleted = updated.players.length === 0;
+      if (isDeleted) {
+        if (isRoomArchivable(effective)) {
+          await archiveRoomInPostgres(effective, nowIso, db);
+        }
         await db.query(`DELETE FROM duel_rooms WHERE code = $1`, [code]);
       } else {
+        if (updated.players.length < effective.players.length && isRoomArchivable(effective)) {
+          await archiveRoomInPostgres(effective, nowIso, db);
+        }
         await db.query(
           `UPDATE duel_rooms
-           SET status = $2,
+           SET host_id = $2,
                players = $3::jsonb,
                kicked_ids = $4::jsonb,
                kicked_actor_keys = $5::jsonb,
-               starts_at = $6::timestamptz,
-               current_round = $7,
+               status = $6,
+               starts_at = $7::timestamptz,
+               current_round = $8,
+               round_seconds = $9,
+               max_players = $10,
                updated_at = NOW()
            WHERE code = $1`,
           [
             code,
-            updated.status,
+            updated.hostId,
             JSON.stringify(updated.players),
             JSON.stringify(updated.kickedIds),
             JSON.stringify(updated.kickedActorKeys ?? []),
+            updated.status,
             updated.startsAt,
-            updated.currentRound ?? 0,
+            Math.max(0, Math.floor(Number(updated.currentRound) || 0)),
+            sanitizeRoundSeconds(updated.roundSeconds),
+            sanitizeArenaMaxPlayers(updated.mode, updated.maxPlayers),
           ]
         );
+        if (shouldArchiveImmediately(updated)) {
+          await archiveRoomInPostgres(updated, nowIso, db);
+        }
       }
+      await db
+        .query(`SELECT pg_notify($1, $2)`, [
+          DUEL_PG_NOTIFY_CHANNEL,
+          JSON.stringify({ code, updatedAt: nowIso, deleted: isDeleted }),
+        ])
+        .catch(() => {});
       return {
         ok: true,
         status: 200,
@@ -511,6 +640,128 @@ export function createGamesPostgresRepository(injectedDb?: PgQueryable): GamesRe
         serverNow: nowIso,
         source: 'postgres' as const,
       };
+    },
+
+    async listPublicScrollaRooms(opts) {
+      const limit = Math.max(1, Math.min(30, Math.floor(opts?.limit ?? 20)));
+      const filterMode = opts?.mode ? normalizeRoomMode(opts.mode) : null;
+      const filterCategory =
+        opts?.category && opts.category !== 'all'
+          ? normalizeDuelCategory(opts.category)
+          : null;
+      const db = await getDb();
+      const res = await db.query<DbDuelRoomRow & { db_now?: Date }>(
+        `SELECT *, NOW() AS db_now
+         FROM duel_rooms
+         WHERE is_public = TRUE
+           AND status = 'lobby'
+           AND updated_at >= NOW() - INTERVAL '30 minutes'
+         ORDER BY updated_at DESC
+         LIMIT 60`
+      );
+      const dbNowDate = res.rows[0]?.db_now instanceof Date ? res.rows[0].db_now : new Date();
+      const nowMs = dbNowDate.getTime();
+      const rooms: ScrollaRoom[] = [];
+      for (const row of res.rows) {
+        const effective = resolveEffectiveRoom(mapDbRoomRow(row), nowMs);
+        if (effective.status !== 'lobby') continue;
+        const maxPlayers = sanitizeArenaMaxPlayers(effective.mode, effective.maxPlayers);
+        if (effective.players.length === 0 || effective.players.length >= maxPlayers) continue;
+        if (filterMode && normalizeRoomMode(effective.mode) !== filterMode) continue;
+        if (filterCategory && effective.category !== filterCategory) continue;
+        rooms.push(effective);
+        if (rooms.length >= limit) break;
+      }
+      return { rooms, serverNow: dbNowDate.toISOString(), source: 'postgres' as const };
+    },
+
+    async listDuelMatchHistory(opts) {
+      const limit = Math.max(1, Math.min(50, Math.floor(opts?.limit ?? 20)));
+      const cleanPlayerId = opts?.playerId?.trim() || null;
+      const cleanActorKeys = (opts?.actorKeys ?? []).filter(
+        (k): k is string => typeof k === 'string' && k.trim().length > 0
+      );
+      const db = await getDb();
+
+      type HistoryRow = {
+        room_code: string;
+        mode: string;
+        category: string;
+        question_count: number;
+        host_id: string;
+        winner_id: string | null;
+        winner_name: string | null;
+        participants: unknown;
+        started_at: Date | string | null;
+        finished_at: Date | string;
+        created_at: Date | string;
+      };
+
+      let res: { rows: HistoryRow[] };
+      if (cleanPlayerId && cleanActorKeys.length > 0) {
+        res = await db.query<HistoryRow>(
+          `SELECT room_code, mode, category, question_count, host_id,
+                  winner_id, winner_name, participants, started_at, finished_at, created_at
+           FROM duel_match_history
+           WHERE $1 = ANY(participant_ids)
+              OR participant_actor_keys && $2::text[]
+           ORDER BY finished_at DESC
+           LIMIT $3`,
+          [cleanPlayerId, cleanActorKeys, limit]
+        );
+      } else if (cleanPlayerId) {
+        res = await db.query<HistoryRow>(
+          `SELECT room_code, mode, category, question_count, host_id,
+                  winner_id, winner_name, participants, started_at, finished_at, created_at
+           FROM duel_match_history
+           WHERE $1 = ANY(participant_ids)
+           ORDER BY finished_at DESC
+           LIMIT $2`,
+          [cleanPlayerId, limit]
+        );
+      } else if (cleanActorKeys.length > 0) {
+        res = await db.query<HistoryRow>(
+          `SELECT room_code, mode, category, question_count, host_id,
+                  winner_id, winner_name, participants, started_at, finished_at, created_at
+           FROM duel_match_history
+           WHERE participant_actor_keys && $1::text[]
+           ORDER BY finished_at DESC
+           LIMIT $2`,
+          [cleanActorKeys, limit]
+        );
+      } else {
+        res = await db.query<HistoryRow>(
+          `SELECT room_code, mode, category, question_count, host_id,
+                  winner_id, winner_name, participants, started_at, finished_at, created_at
+           FROM duel_match_history
+           ORDER BY finished_at DESC
+           LIMIT $1`,
+          [limit]
+        );
+      }
+
+      return res.rows.map((row) => ({
+        roomCode: row.room_code,
+        mode: normalizeRoomMode(row.mode),
+        category: normalizeDuelCategory(row.category),
+        questionCount: Number(row.question_count || 5),
+        hostId: row.host_id,
+        winnerId: row.winner_id,
+        winnerName: row.winner_name,
+        participants: Array.isArray(row.participants)
+          ? (row.participants as DuelMatchHistoryParticipant[])
+          : [],
+        startedAt:
+          row.started_at instanceof Date
+            ? row.started_at.toISOString()
+            : row.started_at
+              ? String(row.started_at)
+              : null,
+        finishedAt:
+          row.finished_at instanceof Date ? row.finished_at.toISOString() : String(row.finished_at),
+        createdAt:
+          row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+      }));
     },
 
     async createChallenge(record: StoredChallengeRecord) {
@@ -555,6 +806,100 @@ export function createGamesPostgresRepository(injectedDb?: PgQueryable): GamesRe
         record: res.rows[0] ? mapDbChallengeRow(res.rows[0]) : null,
         source: 'postgres' as const,
       };
+    },
+
+    async getChallengeAttempts(code: string, limit = 50): Promise<ChallengeAttemptRecord[]> {
+      const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+      const db = await getDb();
+      const res = await db.query<{
+        id: string | number;
+        challenge_code: string;
+        challenger_nickname: string;
+        score: number;
+        correct_count: number;
+        total_questions: number;
+        elapsed_sec: number;
+        answers: unknown;
+        created_at: Date | string;
+      }>(
+        `SELECT id, challenge_code, challenger_nickname, score, correct_count,
+                total_questions, elapsed_sec, answers, created_at
+         FROM challenge_attempts
+         WHERE challenge_code = $1
+         ORDER BY score DESC, elapsed_sec ASC, created_at ASC
+         LIMIT $2`,
+        [code.trim().toUpperCase(), safeLimit]
+      );
+      return res.rows.map((row) => ({
+        id: Number(row.id) || 0,
+        challengeCode: row.challenge_code,
+        challengerNickname: row.challenger_nickname,
+        score: Math.max(0, Number(row.score) || 0),
+        correctCount: Math.max(0, Number(row.correct_count) || 0),
+        totalQuestions: Math.max(1, Number(row.total_questions) || 5),
+        elapsedSec: Math.max(0, Number(row.elapsed_sec) || 0),
+        answers: Array.isArray(row.answers) ? row.answers.map((v) => Boolean(v)) : [],
+        createdAt:
+          row.created_at instanceof Date
+            ? row.created_at.toISOString()
+            : String(row.created_at || ''),
+      }));
+    },
+
+    async recordChallengeAttempt(input) {
+      const code = input.challengeCode.trim().toUpperCase();
+      const db = await getDb();
+      const res = await db.query<{
+        id: string | number;
+        created_at: Date | string;
+      }>(
+        `INSERT INTO challenge_attempts (
+           challenge_code, challenger_nickname, actor_key,
+           score, correct_count, total_questions, elapsed_sec,
+           selected_option_indices, answers
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb)
+         RETURNING id, created_at`,
+        [
+          code,
+          input.challengerNickname,
+          input.actorKey,
+          input.score,
+          input.correctCount,
+          input.totalQuestions,
+          input.elapsedSec,
+          JSON.stringify(input.selectedOptionIndices),
+          JSON.stringify(input.answers),
+        ]
+      );
+      const row = res.rows[0];
+      const attempt: ChallengeAttemptRecord = {
+        id: Number(row?.id) || 0,
+        challengeCode: code,
+        challengerNickname: input.challengerNickname,
+        score: input.score,
+        correctCount: input.correctCount,
+        totalQuestions: input.totalQuestions,
+        elapsedSec: input.elapsedSec,
+        answers: input.answers,
+        createdAt:
+          row?.created_at instanceof Date
+            ? row.created_at.toISOString()
+            : String(row?.created_at || input.createdAt),
+      };
+      const attempts = await repo.getChallengeAttempts(code, 50);
+      return { attempt, attempts };
+    },
+
+    async hasDeviceState(deviceId: string): Promise<boolean> {
+      const db = await getDb();
+      const res = await db.query<{ has_state: boolean }>(
+        `SELECT (
+           EXISTS (SELECT 1 FROM user_srs_queue WHERE device_id = $1)
+           OR EXISTS (SELECT 1 FROM daily_guess_attempts WHERE device_id = $1)
+         ) AS has_state`,
+        [deviceId]
+      );
+      return Boolean(res.rows[0]?.has_state);
     },
   };
 

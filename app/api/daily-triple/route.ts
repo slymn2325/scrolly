@@ -9,15 +9,14 @@ import {
   isValidDailyTripleFact,
   selectDailyTripleFactsFromPool,
 } from '@/lib/dailyTriple';
-import { isValidDeviceId } from '@/lib/dbActions';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import { getGamesRepository } from '@/lib/repositories/factory';
 import type { DailyTripleAttemptDto, DailyTripleStepRecord } from '@/lib/repositories/types';
 import {
+  applyAuthorizedDeviceCookie,
   enforceSameOrigin,
   readJsonBodyWithLimit,
-  readSignedDeviceIdFromRequest,
-  setSignedDeviceCookie,
+  resolveAuthorizedDeviceId,
 } from '@/lib/requestSecurity';
 import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 import type { FactCard } from '@/types/fact';
@@ -176,11 +175,9 @@ export async function GET(request: Request) {
   const requestedDate = parseIsoDate(url.searchParams.get('date')) ?? utcToday;
   const date = requestedDate > utcToday ? utcToday : requestedDate;
   const puzzleNumber = Math.max(1, dailyPuzzleNumber(date));
-  const rawQueryDevice = url.searchParams.get('deviceId');
-  const boundDevice = readSignedDeviceIdFromRequest(request);
-  const deviceId =
-    boundDevice ??
-    (isValidDeviceId(rawQueryDevice) ? rawQueryDevice.trim().slice(0, 128) : null);
+  const auth = await resolveAuthorizedDeviceId(request, url.searchParams.get('deviceId'));
+  if (!auth.ok) return auth.response;
+  const deviceId = auth.deviceId;
 
   try {
     const facts = await selectUtcDailyTripleFacts(date);
@@ -252,10 +249,10 @@ export async function POST(request: Request) {
   const date = requestedDate > utcToday ? utcToday : requestedDate;
   const puzzleNumber = Math.max(1, dailyPuzzleNumber(date));
 
-  const boundDevice = readSignedDeviceIdFromRequest(request);
   const rawDeviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
-  const deviceId =
-    boundDevice ?? (isValidDeviceId(rawDeviceId) ? rawDeviceId.slice(0, 128) : '');
+  const auth = await resolveAuthorizedDeviceId(request, rawDeviceId);
+  if (!auth.ok) return auth.response;
+  const deviceId = auth.deviceId ?? '';
 
   if (!deviceId) {
     return NextResponse.json(
@@ -389,9 +386,7 @@ export async function POST(request: Request) {
       },
       { status: 200, headers: NO_STORE_HEADERS }
     );
-    if (!boundDevice && isValidDeviceId(deviceId)) {
-      setSignedDeviceCookie(response, deviceId, request);
-    }
+    applyAuthorizedDeviceCookie(response, auth, request);
     return response;
   } catch (err) {
     return apiServiceUnavailableResponse({

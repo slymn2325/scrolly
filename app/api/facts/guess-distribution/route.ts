@@ -35,9 +35,16 @@ function normalizeFactLookupKey(rawSlug: string): string {
   return clean;
 }
 
-function clampBucketCount(raw: unknown): number {
+function parseFiniteNumber(raw: unknown): number | undefined {
+  if (raw === null || raw === undefined || typeof raw === 'boolean') return undefined;
+  if (typeof raw === 'string' && raw.trim() === '') return undefined;
   const num = Number(raw);
-  if (!Number.isFinite(num)) return DEFAULT_BUCKET_COUNT;
+  return Number.isFinite(num) ? num : undefined;
+}
+
+function clampBucketCount(raw: unknown): number {
+  const num = parseFiniteNumber(raw);
+  if (num === undefined) return DEFAULT_BUCKET_COUNT;
   return Math.max(6, Math.min(20, Math.round(num)));
 }
 
@@ -54,31 +61,33 @@ function resolveChallengeBounds(
         ? fact.tr.guessChallenge
         : undefined;
 
-  const minCandidate = Number(rawMin);
-  const maxCandidate = Number(rawMax);
-  const correctCandidate = Number(rawCorrect);
-
-  const min = Number.isFinite(minCandidate)
-    ? minCandidate
-    : typeof challenge?.min === 'number'
+  const storedMin =
+    typeof challenge?.min === 'number' && Number.isFinite(challenge.min)
       ? challenge.min
-      : 0;
-
-  let max = Number.isFinite(maxCandidate)
-    ? maxCandidate
-    : typeof challenge?.max === 'number'
+      : undefined;
+  const storedMax =
+    typeof challenge?.max === 'number' && Number.isFinite(challenge.max)
       ? challenge.max
-      : 100;
+      : undefined;
+  const storedCorrect =
+    typeof challenge?.correctValue === 'number' && Number.isFinite(challenge.correctValue)
+      ? challenge.correctValue
+      : undefined;
+
+  const minCandidate = parseFiniteNumber(rawMin);
+  const maxCandidate = parseFiniteNumber(rawMax);
+  const correctCandidate = parseFiniteNumber(rawCorrect);
+
+  const min = storedMin ?? minCandidate ?? 0;
+
+  let max = storedMax ?? maxCandidate ?? 100;
 
   if (max <= min) {
     max = min + 100;
   }
 
-  const fallbackCorrect =
-    typeof challenge?.correctValue === 'number' ? challenge.correctValue : (min + max) / 2;
-  const correctValue = Number.isFinite(correctCandidate)
-    ? Math.min(max, Math.max(min, correctCandidate))
-    : Math.min(max, Math.max(min, fallbackCorrect));
+  const rawResolvedCorrect = storedCorrect ?? correctCandidate ?? (min + max) / 2;
+  const correctValue = Math.min(max, Math.max(min, rawResolvedCorrect));
 
   return { min, max, correctValue };
 }
@@ -307,16 +316,33 @@ export async function GET(request: Request) {
       ? Number(rawUserGuess)
       : null;
 
+  let fact: FactCard | undefined;
   try {
-    const fact = await getFactBySlugServer(lookupKey).catch(() => undefined);
-    const canonicalSlug = fact ? getFactPrimarySlug(fact) : lookupKey;
-    const { min, max, correctValue } = resolveChallengeBounds(
-      fact,
-      url.searchParams.get('min'),
-      url.searchParams.get('max'),
-      url.searchParams.get('correctValue')
+    fact = await getFactBySlugServer(lookupKey);
+  } catch (err) {
+    console.warn('[GET /api/facts/guess-distribution] Fact lookup failed:', err);
+    return NextResponse.json(
+      { ok: false, error: 'fact_lookup_failed' },
+      { status: 503, headers: NO_STORE_HEADERS }
     );
+  }
 
+  if (!fact) {
+    return NextResponse.json(
+      { ok: false, error: 'fact_not_found' },
+      { status: 404, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  const canonicalSlug = getFactPrimarySlug(fact);
+  const { min, max, correctValue } = resolveChallengeBounds(
+    fact,
+    url.searchParams.get('min'),
+    url.searchParams.get('max'),
+    url.searchParams.get('correctValue')
+  );
+
+  try {
     const payload = await buildDistributionPayload({
       canonicalSlug,
       min,
@@ -329,15 +355,8 @@ export async function GET(request: Request) {
     return NextResponse.json(payload, { status: 200, headers: NO_STORE_HEADERS });
   } catch (err) {
     console.warn('[GET /api/facts/guess-distribution] Degraded cleanly:', err);
-    const min = Number.isFinite(Number(url.searchParams.get('min')))
-      ? Number(url.searchParams.get('min'))
-      : 0;
-    const maxRaw = Number(url.searchParams.get('max'));
-    const max = Number.isFinite(maxRaw) && maxRaw > min ? maxRaw : min + 100;
-    const correctRaw = Number(url.searchParams.get('correctValue'));
-    const correctValue = Number.isFinite(correctRaw) ? correctRaw : (min + max) / 2;
     const buckets = buildEmptyBuckets(min, max, bucketCount);
-    const synth = buildSyntheticCounts(lookupKey, min, max, correctValue, bucketCount);
+    const synth = buildSyntheticCounts(canonicalSlug, min, max, correctValue, bucketCount);
     buckets.forEach((b, idx) => {
       b.count = synth[idx];
     });
@@ -345,7 +364,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         ok: true,
-        slug: lookupKey,
+        slug: canonicalSlug,
         source: 'synthetic',
         min,
         max,
@@ -402,18 +421,35 @@ export async function POST(request: Request) {
 
   const bucketCount = clampBucketCount(body.bucketCount);
 
+  let fact: FactCard | undefined;
   try {
-    const fact = await getFactBySlugServer(lookupKey).catch(() => undefined);
-    const canonicalSlug = fact ? getFactPrimarySlug(fact) : lookupKey;
-    const { min, max, correctValue } = resolveChallengeBounds(
-      fact,
-      body.min,
-      body.max,
-      body.correctValue
+    fact = await getFactBySlugServer(lookupKey);
+  } catch (err) {
+    console.warn('[POST /api/facts/guess-distribution] Fact lookup failed:', err);
+    return NextResponse.json(
+      { ok: false, error: 'fact_lookup_failed' },
+      { status: 503, headers: NO_STORE_HEADERS }
     );
+  }
 
-    const clampedGuess = Math.min(max, Math.max(min, guessValue));
-    const bucketIndex = computeBucketIndex(clampedGuess, min, max, bucketCount);
+  if (!fact) {
+    return NextResponse.json(
+      { ok: false, error: 'fact_not_found' },
+      { status: 404, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  const canonicalSlug = getFactPrimarySlug(fact);
+  const { min, max, correctValue } = resolveChallengeBounds(
+    fact,
+    body.min,
+    body.max,
+    body.correctValue
+  );
+  const clampedGuess = Math.min(max, Math.max(min, guessValue));
+  const bucketIndex = computeBucketIndex(clampedGuess, min, max, bucketCount);
+
+  try {
     const step = (max - min) / bucketCount;
     const bucketMin = Number((min + bucketIndex * step).toFixed(4));
     const bucketMax =
@@ -446,24 +482,17 @@ export async function POST(request: Request) {
     return NextResponse.json(payload, { status: 200, headers: NO_STORE_HEADERS });
   } catch (err) {
     console.warn('[POST /api/facts/guess-distribution] Fallback to synthetic:', err);
-    const min = Number.isFinite(Number(body.min)) ? Number(body.min) : 0;
-    const maxRaw = Number(body.max);
-    const max = Number.isFinite(maxRaw) && maxRaw > min ? maxRaw : min + 100;
-    const correctRaw = Number(body.correctValue);
-    const correctValue = Number.isFinite(correctRaw) ? correctRaw : (min + max) / 2;
     const buckets = buildEmptyBuckets(min, max, bucketCount);
-    const synth = buildSyntheticCounts(lookupKey, min, max, correctValue, bucketCount);
+    const synth = buildSyntheticCounts(canonicalSlug, min, max, correctValue, bucketCount);
     buckets.forEach((b, idx) => {
       b.count = synth[idx];
     });
-    const clampedGuess = Math.min(max, Math.max(min, guessValue));
-    const bIdx = computeBucketIndex(clampedGuess, min, max, bucketCount);
-    buckets[bIdx].count += 1;
+    buckets[bucketIndex].count += 1;
 
     return NextResponse.json(
       {
         ok: true,
-        slug: lookupKey,
+        slug: canonicalSlug,
         source: 'memory',
         min,
         max,

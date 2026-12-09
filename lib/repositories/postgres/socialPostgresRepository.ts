@@ -35,6 +35,18 @@ export function createSocialPostgresRepository(injectedDb?: PgQueryable): Social
       return [];
     },
 
+    async hasDeviceState(deviceId: string): Promise<boolean> {
+      const db = await getDb();
+      const res = await db.query<{ has_state: boolean }>(
+        `SELECT (
+           EXISTS (SELECT 1 FROM friend_league_members WHERE device_id = $1)
+           OR EXISTS (SELECT 1 FROM friend_leagues WHERE creator_device_id = $1)
+         ) AS has_state`,
+        [deviceId]
+      );
+      return Boolean(res.rows[0]?.has_state);
+    },
+
     async queryRaw<T = Record<string, unknown>>(
       sql: string,
       params?: unknown[]

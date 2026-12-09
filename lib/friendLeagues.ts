@@ -21,6 +21,25 @@ export interface FriendLeagueRecord {
   createdAt: string;
 }
 
+export interface PublicFriendLeague {
+  code: string;
+  name: string;
+  isCreator: boolean;
+  createdAt: string;
+}
+
+export function toPublicFriendLeague(
+  league: Pick<FriendLeagueRecord, 'code' | 'name' | 'createdAt'> & { isCreator?: boolean },
+  isCreatorOverride?: boolean
+): PublicFriendLeague {
+  return {
+    code: league.code,
+    name: league.name,
+    isCreator: Boolean(isCreatorOverride ?? league.isCreator),
+    createdAt: league.createdAt,
+  };
+}
+
 export interface FriendLeagueMemberEntry {
   id: string;
   rank: number;
@@ -163,7 +182,7 @@ export async function createFriendLeague(input: {
   linkedDeviceIds?: string[];
   username?: string;
   lang?: Language;
-}): Promise<FriendLeagueRecord> {
+}): Promise<PublicFriendLeague> {
   const cleanDevice = input.deviceId.trim().slice(0, 128);
   const cleanUser = input.userId?.trim() || null;
   const leagueName = sanitizeLeagueName(input.name, input.lang);
@@ -208,7 +227,7 @@ export async function createFriendLeague(input: {
         joinedAt: createdAt,
       },
     ]);
-    return league;
+    return toPublicFriendLeague(league, true);
   }
   const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
 
@@ -238,15 +257,15 @@ export async function createFriendLeague(input: {
       [row.code, cleanDevice, cleanUser]
     );
 
-    return {
-      code: row.code,
-      name: row.name,
-      creatorDeviceId: row.creator_device_id,
-      creatorUserId: row.creator_user_id ?? null,
-      isCreator: true,
-      createdAt:
-        row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
-    };
+    return toPublicFriendLeague(
+      {
+        code: row.code,
+        name: row.name,
+        createdAt:
+          row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+      },
+      true
+    );
   }
 
   throw new Error('Failed to create friend league.');
@@ -258,7 +277,7 @@ export async function joinFriendLeague(input: {
   userId?: string | null;
   linkedDeviceIds?: string[];
   username?: string;
-}): Promise<FriendLeagueRecord | null> {
+}): Promise<PublicFriendLeague | null> {
   const code = normalizeLeagueCode(input.code);
   if (!isValidLeagueCode(code) || !isValidDeviceId(input.deviceId)) return null;
   const cleanDevice = input.deviceId.trim().slice(0, 128);
@@ -298,16 +317,16 @@ export async function joinFriendLeague(input: {
       });
     }
     membersMap.set(code, list);
-    return {
-      ...league,
-      isCreator: isLeagueCreator({
+    return toPublicFriendLeague(
+      league,
+      isLeagueCreator({
         creatorDeviceId: league.creatorDeviceId,
         creatorUserId: league.creatorUserId,
         viewerDeviceId: cleanDevice,
         viewerUserId: cleanUser,
         viewerLinkedDeviceIds: input.linkedDeviceIds,
-      }),
-    };
+      })
+    );
   }
   const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   const leagueRes = await pool.query<{
@@ -340,23 +359,23 @@ export async function joinFriendLeague(input: {
     [code, cleanDevice, cleanUser]
   );
 
-  return {
-    code: leagueRow.code,
-    name: leagueRow.name,
-    creatorDeviceId: leagueRow.creator_device_id,
-    creatorUserId: leagueRow.creator_user_id ?? null,
-    isCreator: isLeagueCreator({
+  return toPublicFriendLeague(
+    {
+      code: leagueRow.code,
+      name: leagueRow.name,
+      createdAt:
+        leagueRow.created_at instanceof Date
+          ? leagueRow.created_at.toISOString()
+          : String(leagueRow.created_at),
+    },
+    isLeagueCreator({
       creatorDeviceId: leagueRow.creator_device_id,
       creatorUserId: leagueRow.creator_user_id,
       viewerDeviceId: cleanDevice,
       viewerUserId: cleanUser,
       viewerLinkedDeviceIds: input.linkedDeviceIds,
-    }),
-    createdAt:
-      leagueRow.created_at instanceof Date
-        ? leagueRow.created_at.toISOString()
-        : String(leagueRow.created_at),
-  };
+    })
+  );
 }
 
 export async function leaveFriendLeague(input: {
@@ -522,7 +541,7 @@ export async function getFriendLeagueBoard(input: {
   viewerUserId?: string | null;
   viewerLinkedDeviceIds?: string[];
 }): Promise<{
-  league: FriendLeagueRecord;
+  league: PublicFriendLeague;
   entries: FriendLeagueMemberEntry[];
 } | null> {
   const code = normalizeLeagueCode(input.code);
@@ -543,22 +562,22 @@ export async function getFriendLeagueBoard(input: {
     joinedAt: string;
   }
 
-  let league: FriendLeagueRecord;
+  let league: PublicFriendLeague;
   let rawMembers: RawMemberRow[];
 
   if (!getSocialRepository().isPersistent()) {
     const foundLeague = getMemoryLeaguesMap().get(code) ?? null;
     if (!foundLeague) return null;
-    league = {
-      ...foundLeague,
-      isCreator: isLeagueCreator({
+    league = toPublicFriendLeague(
+      foundLeague,
+      isLeagueCreator({
         creatorDeviceId: foundLeague.creatorDeviceId,
         creatorUserId: foundLeague.creatorUserId,
         viewerDeviceId: cleanViewerDevice,
         viewerUserId: input.viewerUserId,
         viewerLinkedDeviceIds: input.viewerLinkedDeviceIds,
-      }),
-    };
+      })
+    );
     const members = getMemoryLeagueMembersMap().get(code) ?? [];
     rawMembers = await Promise.all(
       members.map(async (m) => {
@@ -596,23 +615,23 @@ export async function getFriendLeagueBoard(input: {
     const leagueRow = leagueRes.rows[0];
     if (!leagueRow) return null;
 
-    league = {
-      code: leagueRow.code,
-      name: leagueRow.name,
-      creatorDeviceId: leagueRow.creator_device_id,
-      creatorUserId: leagueRow.creator_user_id ?? null,
-      isCreator: isLeagueCreator({
+    league = toPublicFriendLeague(
+      {
+        code: leagueRow.code,
+        name: leagueRow.name,
+        createdAt:
+          leagueRow.created_at instanceof Date
+            ? leagueRow.created_at.toISOString()
+            : String(leagueRow.created_at),
+      },
+      isLeagueCreator({
         creatorDeviceId: leagueRow.creator_device_id,
         creatorUserId: leagueRow.creator_user_id,
         viewerDeviceId: cleanViewerDevice,
         viewerUserId: input.viewerUserId,
         viewerLinkedDeviceIds: input.viewerLinkedDeviceIds,
-      }),
-      createdAt:
-        leagueRow.created_at instanceof Date
-          ? leagueRow.created_at.toISOString()
-          : String(leagueRow.created_at),
-    };
+      })
+    );
 
     const membersRes = await pool.query<{
       device_id: string;

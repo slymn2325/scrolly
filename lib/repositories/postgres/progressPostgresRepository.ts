@@ -502,11 +502,43 @@ export function createProgressPostgresRepository(injectedDb?: PgQueryable): Prog
     async applyEventsBatch(input: ApplyEventsBatchInput): Promise<ApplyEventsBatchResult> {
       const db = await getDb();
       const cleanDeviceId = input.deviceId.trim().slice(0, 128);
-      const resolvedUserId = input.userId || (await resolveLinkedUserId(db, cleanDeviceId));
+      const resolvedUserId =
+        input.userId ?? (input.skipDeviceLinkLookup ? null : await resolveLinkedUserId(db, cleanDeviceId));
       const rowId = resolvedUserId ? `user:${resolvedUserId}` : `device:${cleanDeviceId}`;
 
-      let totalXpDelta = 0;
-      let insertedCount = 0;
+      const knownSlugs = new Set<string>(input.knownSlugs);
+      const unknownSlugs = Array.from(
+        new Set(
+          input.events
+            .map((ev) => ev.fact_slug)
+            .filter((slug) => Boolean(slug) && !knownSlugs.has(slug))
+        )
+      );
+      if (unknownSlugs.length > 0) {
+        const [dbFacts, dbVocab] = await Promise.all([
+          db.query<{ matched: string }>(
+            `SELECT slug AS matched FROM facts WHERE slug = ANY($1::text[])
+             UNION
+             SELECT sketch_type AS matched FROM facts WHERE sketch_type = ANY($1::text[])
+             UNION
+             SELECT id::text AS matched FROM facts WHERE id::text = ANY($1::text[])`,
+            [unknownSlugs]
+          ),
+          db.query<{ matched: string }>(
+            `SELECT id AS matched FROM vocabulary_cards WHERE id = ANY($1::text[])
+             UNION
+             SELECT word AS matched FROM vocabulary_cards WHERE word = ANY($1::text[])`,
+            [unknownSlugs]
+          ),
+        ]);
+        for (const row of [...dbFacts.rows, ...dbVocab.rows]) {
+          if (row.matched) knownSlugs.add(row.matched);
+        }
+      }
+
+      const likesMap: Record<string, number> = {};
+      let processed = 0;
+      let computedXpDelta = 0;
       const addedLikes: string[] = [];
       const removedLikes: string[] = [];
       const addedSaves: string[] = [];
@@ -514,74 +546,317 @@ export function createProgressPostgresRepository(injectedDb?: PgQueryable): Prog
       const viewedSlugs: string[] = [];
       let latestUsername = '';
 
+      const batchSlugSet = new Set<string>();
       for (const ev of input.events) {
         if (ev.username) latestUsername = ev.username;
-        const isKnownSlug = Boolean(ev.fact_slug && input.knownSlugs.has(ev.fact_slug));
-        if (!isKnownSlug) continue;
+        if (ev.event_type !== 'profile_sync' && ev.fact_slug && knownSlugs.has(ev.fact_slug)) {
+          batchSlugSet.add(ev.fact_slug);
+        }
+      }
 
-        const res = await db.query<{ id: number }>(
-          `INSERT INTO fact_events (fact_slug, event_type, device_id, meta)
-           VALUES ($1, $2, $3, $4::jsonb)
-           ON CONFLICT DO NOTHING
-           RETURNING id`,
-          [ev.fact_slug, ev.event_type, cleanDeviceId, ev.metaJson]
+      const batchSlugs = Array.from(batchSlugSet);
+      if (batchSlugs.length > 0) {
+        const existingEventsRes = await db.query<{
+          fact_slug: string;
+          event_type: string;
+          has_qualifying_quiz: boolean;
+        }>(
+          `SELECT
+             fact_slug,
+             event_type,
+             BOOL_OR(
+               event_type = 'quiz_answer'
+               AND (meta->>'correct') = 'true'
+               AND (meta->>'award_xp') = 'true'
+             ) AS has_qualifying_quiz
+           FROM fact_events
+           WHERE device_id = $1
+             AND fact_slug = ANY($2::text[])
+           GROUP BY fact_slug, event_type`,
+          [cleanDeviceId, batchSlugs]
         );
-        const wasInserted = (res.rowCount ?? res.rows.length) > 0;
-        if (wasInserted) insertedCount += 1;
 
-        if (ev.event_type === 'like') {
-          addedLikes.push(ev.fact_slug);
-          if (wasInserted) {
-            totalXpDelta += input.xpWeights.like ?? 0;
-            await db.query(`UPDATE facts SET likes_count = COALESCE(likes_count, 0) + 1 WHERE slug = $1`, [
-              ev.fact_slug,
-            ]);
+        const existingEventKeys = new Set<string>();
+        const existingLikedSlugs = new Set<string>();
+        const existingViewedSlugs = new Set<string>();
+        const existingQuizXpSlugs = new Set<string>();
+
+        for (const row of existingEventsRes.rows) {
+          existingEventKeys.add(`${row.fact_slug}\0${row.event_type}`);
+          if (row.event_type === 'like') existingLikedSlugs.add(row.fact_slug);
+          if (row.event_type === 'view' || row.event_type === 'card_dwell') {
+            existingViewedSlugs.add(row.fact_slug);
           }
-        } else if (ev.event_type === 'unlike') {
-          removedLikes.push(ev.fact_slug);
+          if (row.event_type === 'quiz_answer' && row.has_qualifying_quiz === true) {
+            existingQuizXpSlugs.add(row.fact_slug);
+          }
+        }
+
+        const seenConditionalKeys = new Set<string>(existingEventKeys);
+        const seenViewedSlugs = new Set<string>(existingViewedSlugs);
+        const seenQualifyingQuizSlugs = new Set<string>(existingQuizXpSlugs);
+
+        const unconditionalEvents: Array<{
+          fact_slug: string;
+          category: string;
+          event_type: string;
+          metaJson: string;
+        }> = [];
+        const conditionalEvents: Array<{
+          fact_slug: string;
+          category: string;
+          event_type: string;
+          metaJson: string;
+          potentialXp: number;
+        }> = [];
+        const likeStateBySlug = new Map<
+          string,
+          {
+            hasLikeInBatch: boolean;
+            finalState: 'liked' | 'unliked';
+            hadPriorLikeEvent: boolean;
+          }
+        >();
+
+        for (const ev of input.events) {
+          if (ev.event_type === 'profile_sync' || !ev.fact_slug) continue;
+          if (!knownSlugs.has(ev.fact_slug)) continue;
+          const evCategory = ev.category || 'general';
+
+          if (input.xpOnceTypes.has(ev.event_type) && ev.event_type !== 'quiz_answer') {
+            if (ev.event_type === 'save') {
+              addedSaves.push(ev.fact_slug);
+            } else if (ev.event_type === 'view' || ev.event_type === 'card_dwell') {
+              viewedSlugs.push(ev.fact_slug);
+            }
+
+            const key = `${ev.fact_slug}\0${ev.event_type}`;
+            if (!seenConditionalKeys.has(key)) {
+              seenConditionalKeys.add(key);
+
+              let potentialXp = 0;
+              if (ev.event_type === 'save') {
+                potentialXp = input.xpWeights.save ?? 0;
+              } else if (ev.event_type === 'view' || ev.event_type === 'card_dwell') {
+                if (!seenViewedSlugs.has(ev.fact_slug)) {
+                  seenViewedSlugs.add(ev.fact_slug);
+                  potentialXp = input.xpWeights.view ?? 0;
+                }
+              } else if (ev.event_type === 'quick_guess' || ev.event_type === 'guess') {
+                const rawAward = Number(ev.rawMeta?.xp_awarded);
+                potentialXp =
+                  Number.isFinite(rawAward) && rawAward >= 0
+                    ? Math.min(20, Math.floor(rawAward))
+                    : input.xpWeights.quick_guess ?? 15;
+              } else {
+                potentialXp = input.xpWeights[ev.event_type] ?? 0;
+              }
+
+              conditionalEvents.push({
+                fact_slug: ev.fact_slug,
+                category: evCategory,
+                event_type: ev.event_type,
+                metaJson: ev.metaJson,
+                potentialXp,
+              });
+            }
+          } else {
+            unconditionalEvents.push({
+              fact_slug: ev.fact_slug,
+              category: evCategory,
+              event_type: ev.event_type,
+              metaJson: ev.metaJson,
+            });
+
+            if (ev.event_type === 'like') {
+              addedLikes.push(ev.fact_slug);
+              const prev = likeStateBySlug.get(ev.fact_slug);
+              if (prev) {
+                prev.hasLikeInBatch = true;
+                prev.finalState = 'liked';
+              } else {
+                likeStateBySlug.set(ev.fact_slug, {
+                  hasLikeInBatch: true,
+                  finalState: 'liked',
+                  hadPriorLikeEvent: existingLikedSlugs.has(ev.fact_slug),
+                });
+              }
+            } else if (ev.event_type === 'unlike') {
+              removedLikes.push(ev.fact_slug);
+              const prev = likeStateBySlug.get(ev.fact_slug);
+              if (prev) {
+                prev.finalState = 'unliked';
+              } else {
+                likeStateBySlug.set(ev.fact_slug, {
+                  hasLikeInBatch: false,
+                  finalState: 'unliked',
+                  hadPriorLikeEvent: existingLikedSlugs.has(ev.fact_slug),
+                });
+              }
+            } else if (ev.event_type === 'unsave') {
+              removedSaves.push(ev.fact_slug);
+            } else if (ev.event_type === 'quiz_answer') {
+              const shouldAward =
+                ev.rawMeta?.correct === true && ev.rawMeta?.award_xp === true;
+              if (shouldAward && !seenQualifyingQuizSlugs.has(ev.fact_slug)) {
+                seenQualifyingQuizSlugs.add(ev.fact_slug);
+                computedXpDelta += input.xpWeights.quiz_answer ?? 0;
+              }
+            }
+          }
+        }
+
+        if (unconditionalEvents.length > 0) {
           await db.query(
-            `UPDATE facts SET likes_count = GREATEST(0, COALESCE(likes_count, 0) - 1) WHERE slug = $1`,
-            [ev.fact_slug]
+            `INSERT INTO fact_events (device_id, user_id, fact_slug, category, event_type, meta)
+             SELECT $1, $2, u.fact_slug, u.category, u.event_type, u.meta::jsonb
+             FROM UNNEST($3::text[], $4::text[], $5::text[], $6::text[])
+               AS u(fact_slug, category, event_type, meta)`,
+            [
+              cleanDeviceId,
+              resolvedUserId,
+              unconditionalEvents.map((e) => e.fact_slug),
+              unconditionalEvents.map((e) => e.category),
+              unconditionalEvents.map((e) => e.event_type),
+              unconditionalEvents.map((e) => e.metaJson),
+            ]
           );
-        } else if (ev.event_type === 'save') {
-          addedSaves.push(ev.fact_slug);
-          if (wasInserted) totalXpDelta += input.xpWeights.save ?? 0;
-        } else if (ev.event_type === 'unsave') {
-          removedSaves.push(ev.fact_slug);
-        } else if (ev.event_type === 'view' || ev.event_type === 'card_dwell') {
-          viewedSlugs.push(ev.fact_slug);
-          if (wasInserted) totalXpDelta += input.xpWeights.view ?? 0;
-        } else if (ev.event_type === 'quiz_answer') {
-          if (wasInserted && ev.rawMeta?.correct === true && ev.rawMeta?.award_xp === true) {
-            totalXpDelta += input.xpWeights.quiz_answer ?? 0;
+          processed += unconditionalEvents.length;
+        }
+
+        if (conditionalEvents.length > 0) {
+          const insertedConditional = await db.query<{ fact_slug: string; event_type: string }>(
+            `INSERT INTO fact_events (device_id, user_id, fact_slug, category, event_type, meta)
+             SELECT $1, $2, u.fact_slug, u.category, u.event_type, u.meta::jsonb
+             FROM UNNEST($3::text[], $4::text[], $5::text[], $6::text[])
+               AS u(fact_slug, category, event_type, meta)
+             WHERE NOT EXISTS (
+               SELECT 1 FROM fact_events fe
+               WHERE fe.device_id = $1
+                 AND fe.fact_slug = u.fact_slug
+                 AND fe.event_type = u.event_type
+             )
+             ON CONFLICT DO NOTHING
+             RETURNING fact_slug, event_type`,
+            [
+              cleanDeviceId,
+              resolvedUserId,
+              conditionalEvents.map((e) => e.fact_slug),
+              conditionalEvents.map((e) => e.category),
+              conditionalEvents.map((e) => e.event_type),
+              conditionalEvents.map((e) => e.metaJson),
+            ]
+          );
+
+          const potentialXpByKey = new Map<string, number>();
+          for (const item of conditionalEvents) {
+            potentialXpByKey.set(`${item.fact_slug}\0${item.event_type}`, item.potentialXp);
           }
-        } else if (ev.event_type === 'quick_guess' || ev.event_type === 'guess') {
-          if (wasInserted) {
-            const rawAward = Number(ev.rawMeta?.xp_awarded);
-            const guessXp =
-              Number.isFinite(rawAward) && rawAward >= 0
-                ? Math.min(20, Math.floor(rawAward))
-                : input.xpWeights.quick_guess ?? 15;
-            totalXpDelta += guessXp;
+          for (const row of insertedConditional.rows) {
+            const key = `${row.fact_slug}\0${row.event_type}`;
+            if (potentialXpByKey.has(key)) {
+              processed += 1;
+              computedXpDelta += potentialXpByKey.get(key) ?? 0;
+            }
           }
-        } else if (wasInserted && ev.event_type !== 'profile_sync' && ev.event_type !== 'expand') {
-          totalXpDelta += input.xpWeights[ev.event_type] ?? 0;
+        }
+
+        const slugsToLike: string[] = [];
+        const slugsToUnlike: string[] = [];
+        for (const [slug, state] of likeStateBySlug.entries()) {
+          if (state.finalState === 'liked') {
+            slugsToLike.push(slug);
+          } else {
+            slugsToUnlike.push(slug);
+          }
+        }
+
+        const likeDeltaSlugs: string[] = [];
+        const likeDeltas: number[] = [];
+
+        if (slugsToLike.length > 0) {
+          const insertedLikes = await db.query<{ fact_slug: string }>(
+            `INSERT INTO fact_likes (fact_slug, device_id)
+             SELECT u.fact_slug, $2
+             FROM UNNEST($1::text[]) AS u(fact_slug)
+             ON CONFLICT (fact_slug, device_id) DO NOTHING
+             RETURNING fact_slug`,
+            [slugsToLike, cleanDeviceId]
+          );
+          for (const row of insertedLikes.rows) {
+            likeDeltaSlugs.push(row.fact_slug);
+            likeDeltas.push(1);
+            const state = likeStateBySlug.get(row.fact_slug);
+            if (state && !state.hadPriorLikeEvent) {
+              computedXpDelta += input.xpWeights.like ?? 0;
+            }
+          }
+        }
+
+        if (slugsToUnlike.length > 0) {
+          const deletedLikes = await db.query<{ fact_slug: string }>(
+            `DELETE FROM fact_likes
+             WHERE device_id = $1 AND fact_slug = ANY($2::text[])
+             RETURNING fact_slug`,
+            [cleanDeviceId, slugsToUnlike]
+          );
+          const deletedSlugSet = new Set(deletedLikes.rows.map((r) => r.fact_slug));
+          for (const slug of deletedSlugSet) {
+            likeDeltaSlugs.push(slug);
+            likeDeltas.push(-1);
+          }
+          for (const slug of slugsToUnlike) {
+            const state = likeStateBySlug.get(slug);
+            if (
+              state &&
+              state.hasLikeInBatch &&
+              !state.hadPriorLikeEvent &&
+              !deletedSlugSet.has(slug)
+            ) {
+              computedXpDelta += input.xpWeights.like ?? 0;
+            }
+          }
+        }
+
+        if (likeDeltaSlugs.length > 0) {
+          const updatedFacts = await db.query<{
+            input_slug: string;
+            slug: string;
+            likes_count: number;
+          }>(
+            `UPDATE facts AS f
+             SET likes_count = GREATEST(COALESCE(f.likes_count, 0) + v.delta, 0)
+             FROM UNNEST($1::text[], $2::int[]) AS v(input_slug, delta)
+             WHERE f.slug = v.input_slug OR f.sketch_type = v.input_slug
+             RETURNING v.input_slug, f.slug, f.likes_count`,
+            [likeDeltaSlugs, likeDeltas]
+          );
+          for (const row of updatedFacts.rows) {
+            const count = Number(row.likes_count ?? 0);
+            if (row.input_slug) likesMap[row.input_slug] = count;
+            if (row.slug) likesMap[row.slug] = count;
+          }
         }
       }
 
       const boundedXp = Math.min(
         input.maxXpPerBatch,
-        input.consumeXpBudgetFn(resolvedUserId || cleanDeviceId, totalXpDelta)
+        input.consumeXpBudgetFn(resolvedUserId || cleanDeviceId, computedXpDelta)
       );
 
       // Single canonical progress row update (no dual users+profiles sync!)
-      const existingRes = await db.query<DbProgressRow>(
-        `SELECT ${PROGRESS_SELECT_COLUMNS} FROM user_progress WHERE id = $1 LIMIT 1`,
-        [rowId]
-      );
-      const existing = existingRes.rows[0]
-        ? mapDbProgressRowToDto(existingRes.rows[0], cleanDeviceId)
-        : null;
+      let existing: PersistedProfileDto | null;
+      if (input.existingProfile !== undefined) {
+        existing = input.existingProfile;
+      } else {
+        const existingRes = await db.query<DbProgressRow>(
+          `SELECT ${PROGRESS_SELECT_COLUMNS} FROM user_progress WHERE id = $1 LIMIT 1`,
+          [rowId]
+        );
+        existing = existingRes.rows[0]
+          ? mapDbProgressRowToDto(existingRes.rows[0], cleanDeviceId)
+          : null;
+      }
 
       const removedLikeSet = new Set(removedLikes);
       const likedSet = new Set((existing?.likedIds ?? []).filter((id) => !removedLikeSet.has(id)));
@@ -652,7 +927,7 @@ export function createProgressPostgresRepository(injectedDb?: PgQueryable): Prog
         ]
       );
 
-      return { inserted: insertedCount, xpAwarded: boundedXp, source: 'postgres' };
+      return { inserted: processed, xpAwarded: boundedXp, likesMap, source: 'postgres' };
     },
 
     async getLeaderboardRows(

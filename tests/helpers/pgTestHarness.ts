@@ -503,9 +503,86 @@ export function createPgTestHarness(): PgQueryable {
         };
       }
 
-      // --- FACT EVENTS ---
+      // --- FACT EVENTS & FACT LIKES ---
+      if (/^SELECT .* FROM fact_events WHERE device_id = \$1 AND fact_slug = ANY/i.test(q)) {
+        const deviceId = String(params[0] ?? '');
+        const slugs = new Set((params[1] as string[]) ?? []);
+        const grouped = new Map<
+          string,
+          { fact_slug: string; event_type: string; has_qualifying_quiz: boolean }
+        >();
+        for (const ev of factEvents) {
+          if (ev.device_id !== deviceId || !slugs.has(String(ev.fact_slug))) continue;
+          const key = `${ev.fact_slug}\0${ev.event_type}`;
+          const meta = (ev.meta as Record<string, unknown>) ?? {};
+          const qualifying =
+            ev.event_type === 'quiz_answer' &&
+            String(meta.correct) === 'true' &&
+            String(meta.award_xp) === 'true';
+          const prev = grouped.get(key);
+          if (prev) {
+            prev.has_qualifying_quiz = prev.has_qualifying_quiz || qualifying;
+          } else {
+            grouped.set(key, {
+              fact_slug: String(ev.fact_slug),
+              event_type: String(ev.event_type),
+              has_qualifying_quiz: qualifying,
+            });
+          }
+        }
+        const rows = Array.from(grouped.values());
+        return { rows: rows as T[], rowCount: rows.length };
+      }
+
       if (/^INSERT INTO fact_events\b/i.test(q)) {
-        const [deviceId, userId, factSlug, eventType, metaJson] = params as [string, string | null, string, string, string];
+        if (/UNNEST/i.test(q)) {
+          const [deviceId, userId, slugArr, catArr, typeArr, metaArr] = params as [
+            string,
+            string | null,
+            string[],
+            string[],
+            string[],
+            string[],
+          ];
+          const isConditional = /WHERE NOT EXISTS/i.test(q);
+          const inserted: Array<{ fact_slug: string; event_type: string }> = [];
+          for (let i = 0; i < (slugArr?.length ?? 0); i += 1) {
+            const factSlug = slugArr[i];
+            const eventType = typeArr[i];
+            if (isConditional) {
+              const dup = factEvents.some(
+                (e) =>
+                  e.device_id === deviceId &&
+                  e.fact_slug === factSlug &&
+                  e.event_type === eventType
+              );
+              if (dup) continue;
+            }
+            const row: Row = {
+              id: nextSeqId++,
+              device_id: deviceId,
+              user_id: userId,
+              fact_slug: factSlug,
+              category: catArr?.[i] ?? 'general',
+              event_type: eventType,
+              meta: parseJson(metaArr?.[i], {}),
+              created_at: nowIso(),
+            };
+            factEvents.push(row);
+            inserted.push({ fact_slug: factSlug, event_type: eventType });
+          }
+          return {
+            rows: (isConditional ? inserted : []) as T[],
+            rowCount: inserted.length,
+          };
+        }
+        const [deviceId, userId, factSlug, eventType, metaJson] = params as [
+          string,
+          string | null,
+          string,
+          string,
+          string,
+        ];
         if (/WHERE NOT EXISTS/i.test(q)) {
           const dup = factEvents.some(
             (e) => e.device_id === deviceId && e.fact_slug === factSlug && e.event_type === eventType
@@ -523,6 +600,39 @@ export function createPgTestHarness(): PgQueryable {
         };
         factEvents.push(row);
         return { rows: [{ id: row.id } as T], rowCount: 1 };
+      }
+
+      if (/^INSERT INTO fact_likes\b/i.test(q)) {
+        const [slugArr, deviceId] = params as [string[], string];
+        const inserted: Array<{ fact_slug: string }> = [];
+        for (const slug of slugArr ?? []) {
+          const exists = factEvents.some(
+            (e) => e._kind === 'fact_like' && e.device_id === deviceId && e.fact_slug === slug
+          );
+          if (!exists) {
+            factEvents.push({
+              _kind: 'fact_like',
+              device_id: deviceId,
+              fact_slug: slug,
+            });
+            inserted.push({ fact_slug: slug });
+          }
+        }
+        return { rows: inserted as T[], rowCount: inserted.length };
+      }
+
+      if (/^DELETE FROM fact_likes\b/i.test(q)) {
+        const [deviceId, slugArr] = params as [string, string[]];
+        const slugSet = new Set(slugArr ?? []);
+        const deleted: Array<{ fact_slug: string }> = [];
+        for (let i = factEvents.length - 1; i >= 0; i -= 1) {
+          const ev = factEvents[i];
+          if (ev._kind === 'fact_like' && ev.device_id === deviceId && slugSet.has(String(ev.fact_slug))) {
+            deleted.push({ fact_slug: String(ev.fact_slug) });
+            factEvents.splice(i, 1);
+          }
+        }
+        return { rows: deleted as T[], rowCount: deleted.length };
       }
 
       if (/^SELECT DISTINCT fact_slug FROM fact_events WHERE device_id = \$1 AND event_type = 'like'/i.test(q)) {
@@ -699,8 +809,17 @@ export function createPgTestHarness(): PgQueryable {
       // --- GAMES: duel_rooms ---
       if (/^INSERT INTO duel_rooms\b/i.test(q)) {
         const [
-          code, mode, category, questionCount, cardIds, hostId, players,
-          kickedIds, kickedActorKeys, status, startsAt, roundSeconds, currentRound, maxPlayers,
+          code,
+          mode,
+          category,
+          questionCount,
+          cardIds,
+          answerKey,
+          isPublic,
+          hostId,
+          players,
+          roundSeconds,
+          maxPlayers,
         ] = params;
         const ts = nowIso();
         const row: Row = {
@@ -709,14 +828,16 @@ export function createPgTestHarness(): PgQueryable {
           category,
           question_count: questionCount,
           card_ids: parseJson(cardIds, []),
+          answer_key: parseJson(answerKey, {}),
+          is_public: Boolean(isPublic),
           host_id: hostId,
           players: parseJson(players, []),
-          kicked_ids: parseJson(kickedIds, []),
-          kicked_actor_keys: parseJson(kickedActorKeys, []),
-          status,
-          starts_at: startsAt,
+          kicked_ids: [],
+          kicked_actor_keys: [],
+          status: 'lobby',
+          starts_at: null,
           round_seconds: roundSeconds,
-          current_round: currentRound,
+          current_round: 0,
           max_players: maxPlayers,
           created_at: ts,
           updated_at: ts,
@@ -733,25 +854,29 @@ export function createPgTestHarness(): PgQueryable {
 
       if (/^UPDATE duel_rooms SET\b/i.test(q)) {
         const [
-          code, mode, category, questionCount, cardIds, hostId, players,
-          kickedIds, kickedActorKeys, status, startsAt, roundSeconds, currentRound, maxPlayers,
+          code,
+          hostId,
+          players,
+          kickedIds,
+          kickedActorKeys,
+          status,
+          startsAt,
+          currentRound,
+          roundSeconds,
+          maxPlayers,
         ] = params;
         const existing = duelRooms.get(String(code));
         if (!existing) return { rows: [], rowCount: 0 };
         const next: Row = {
           ...existing,
-          mode,
-          category,
-          question_count: questionCount,
-          card_ids: parseJson(cardIds, []),
           host_id: hostId,
           players: parseJson(players, []),
           kicked_ids: parseJson(kickedIds, []),
           kicked_actor_keys: parseJson(kickedActorKeys, []),
           status,
           starts_at: startsAt,
-          round_seconds: roundSeconds,
           current_round: currentRound,
+          round_seconds: roundSeconds,
           max_players: maxPlayers,
           updated_at: nowIso(),
         };

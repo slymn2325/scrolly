@@ -1,7 +1,12 @@
 import type { CategoryFilter } from '@/i18n/translations';
 import type { GuestExtraSignals } from '@/lib/auth/mergeProgress';
 import type { ServerFactsFetchResult, ServerVocabularyFetchResult } from '@/lib/db/seedFacts';
-import type { ScrollaRoom } from '@/lib/duelStore';
+import type {
+  DuelAnswerKeyMap,
+  DuelMatchHistoryRecord,
+  ScrollaRoom,
+} from '@/lib/duelStore';
+import type { ChallengeAttemptRecord } from '@/types/challenge';
 import type { DbLeaderboardRow, PersistedProfileDto, ProfileUpsertInput } from '@/lib/progress/types';
 import type { SrsCardState } from '@/lib/srs';
 import type {
@@ -129,6 +134,7 @@ export interface AuthRepository {
 
 export interface ProgressEventItem {
   fact_slug: string;
+  category?: string;
   event_type: string;
   username?: string;
   rawMeta?: Record<string, unknown>;
@@ -138,6 +144,8 @@ export interface ProgressEventItem {
 export interface ApplyEventsBatchInput {
   deviceId: string;
   userId?: string | null;
+  existingProfile?: PersistedProfileDto | null;
+  skipDeviceLinkLookup?: boolean;
   events: ProgressEventItem[];
   knownSlugs: Set<string>;
   xpWeights: Record<string, number>;
@@ -149,6 +157,7 @@ export interface ApplyEventsBatchInput {
 export interface ApplyEventsBatchResult {
   inserted: number;
   xpAwarded: number;
+  likesMap?: Record<string, number>;
   source: PersistenceMode;
 }
 
@@ -404,6 +413,8 @@ export interface CreateScrollaRoomInput {
   category: CategoryFilter;
   questionCount: number;
   cardIds: string[];
+  answerKey?: DuelAnswerKeyMap;
+  isPublic?: boolean;
 }
 
 export interface StoredChallengeRecord {
@@ -480,6 +491,30 @@ export interface GamesRepository {
   getChallengeByCode(
     code: string
   ): Promise<{ record: StoredChallengeRecord | null; source: PersistenceMode }>;
+  getChallengeAttempts(code: string, limit?: number): Promise<ChallengeAttemptRecord[]>;
+  recordChallengeAttempt(input: {
+    challengeCode: string;
+    challengerNickname: string;
+    actorKey: string | null;
+    score: number;
+    correctCount: number;
+    totalQuestions: number;
+    elapsedSec: number;
+    selectedOptionIndices: Array<number | null>;
+    answers: boolean[];
+    createdAt: string;
+  }): Promise<{ attempt: ChallengeAttemptRecord; attempts: ChallengeAttemptRecord[] }>;
+  listPublicScrollaRooms(options?: {
+    mode?: '1v1' | 'arena';
+    category?: string;
+    limit?: number;
+  }): Promise<{ rooms: ScrollaRoom[]; serverNow: string; source: PersistenceMode }>;
+  listDuelMatchHistory(options?: {
+    playerId?: string | null;
+    actorKeys?: string[];
+    limit?: number;
+  }): Promise<DuelMatchHistoryRecord[]>;
+  hasDeviceState(deviceId: string): Promise<boolean>;
 }
 
 // ---------------------------------------------------------------------------
@@ -502,6 +537,7 @@ export interface SocialRepository {
   // Studio Pro waitlist
   getStudioWaitlistMemoryList(): unknown[];
   isPersistent(): boolean;
+  hasDeviceState(deviceId: string): Promise<boolean>;
   queryRaw<T = Record<string, unknown>>(
     sql: string,
     params?: unknown[]

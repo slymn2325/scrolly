@@ -1,8 +1,30 @@
-import { getContentRepository } from '@/lib/repositories/factory';
 import { ensureSchema, getPool } from '@/lib/db';
+import {
+  BANNED_MEDIA_TITLE_PATTERN,
+  BANNED_QUERY_TOKENS,
+  QUERY_STOPWORDS,
+  redactSecrets,
+} from '@/lib/media/filters';
+import {
+  fetchGiphyGifs,
+  fetchPexelsVideos,
+  fetchPixabayVideos,
+} from '@/lib/media/providers';
+import {
+  loadProviderStateMap,
+  PROVIDER_HOURLY_LIMITS,
+  PROVIDER_ORDER,
+  recordProviderOutcome,
+  reserveProviderSlot,
+  type ProviderStateEntry,
+  type ProviderStateMap,
+} from '@/lib/media/quota';
+import type { MediaProviderId } from '@/lib/mediaProvider';
+import { getContentRepository } from '@/lib/repositories/factory';
 import type { CategoryId, MediaAlternative } from '@/types/fact';
 
-export type MediaProviderName = 'giphy' | 'pexels' | 'pixabay' | 'nasa';
+export type MediaProviderName = Extract<MediaProviderId, 'giphy' | 'pexels' | 'pixabay' | 'nasa'>;
+export type { ProviderStateEntry, ProviderStateMap };
 export type VisualIntentLayer = 'emotion' | 'action' | 'cinematic';
 
 export interface VisualIntentQueries {
@@ -26,17 +48,6 @@ export interface MediaCandidate {
   queryUsed: string;
   score: number;
 }
-
-export interface ProviderStateEntry {
-  windowStartIso: string;
-  requestsInWindow: number;
-  cooldownUntilIso: string | null;
-  lastRequestAtMs: number;
-  lastStatus: number | null;
-  lastError: string | null;
-}
-
-export type ProviderStateMap = Partial<Record<MediaProviderName, ProviderStateEntry>>;
 
 export interface ProviderDiagnostic {
   attempted: boolean;
@@ -76,122 +87,8 @@ export interface MediaMatchResult {
   providerDiagnostics: Record<MediaProviderName, ProviderDiagnostic>;
 }
 
-const PROVIDER_ORDER: readonly MediaProviderName[] = ['giphy', 'pexels', 'pixabay', 'nasa'];
-
-const PROVIDER_HOURLY_LIMITS: Record<MediaProviderName, number> = {
-  giphy: 90,
-  pexels: 150,
-  pixabay: 90,
-  nasa: 200,
-};
-
-const HOUR_MS = 60 * 60 * 1000;
 const DEFAULT_THROTTLE_MS = 650; // 500–1000ms guard between calls to the same provider
-const RATE_LIMIT_COOLDOWN_MS = 20 * 60 * 1000;
-const AUTH_ERROR_COOLDOWN_MS = 45 * 60 * 1000;
 const PROVIDER_FETCH_TIMEOUT_MS = 5000;
-
-const BANNED_MEDIA_TITLE_PATTERN =
-  /(?:^|[^a-z0-9])(meme|memes|reaction|reactions|funny|anime|text|quote|quotes|caption|captions|subtitles|typography|wordart|word\s*art|sticker|stickers|lol|wtf|mrw|mfw|gif\s*text|title\s*card|shrug|texting|watermark)(?:$|[^a-z0-9])/i;
-
-const BANNED_QUERY_TOKENS = new Set([
-  'meme',
-  'memes',
-  'reaction',
-  'reactions',
-  'funny',
-  'anime',
-  'text',
-  'quote',
-  'quotes',
-  'caption',
-  'captions',
-  'lol',
-  'wtf',
-  'mrw',
-  'mfw',
-  'subtitles',
-  'sticker',
-  'stickers',
-  'typography',
-  'wordart',
-]);
-
-const QUERY_STOPWORDS = new Set([
-  'the',
-  'a',
-  'an',
-  'and',
-  'or',
-  'of',
-  'in',
-  'on',
-  'at',
-  'to',
-  'for',
-  'from',
-  'by',
-  'with',
-  'is',
-  'are',
-  'was',
-  'were',
-  'be',
-  'been',
-  'being',
-  'can',
-  'could',
-  'would',
-  'should',
-  'may',
-  'might',
-  'will',
-  'than',
-  'that',
-  'this',
-  'these',
-  'those',
-  'your',
-  'our',
-  'their',
-  'its',
-  'only',
-  'more',
-  'most',
-  'nearly',
-  'almost',
-  'over',
-  'under',
-  'about',
-  'around',
-  'just',
-  'into',
-  'like',
-  'not',
-  'every',
-  'each',
-  'many',
-  'much',
-  'very',
-  'even',
-  'also',
-  'between',
-  'through',
-  'during',
-  'before',
-  'after',
-  'how',
-  'why',
-  'what',
-  'when',
-  'where',
-  'which',
-  'who',
-  'fact',
-  'facts',
-  'study',
-  'research',
-]);
 
 const CATEGORY_DEFAULT_LAYERS: Record<string, VisualIntentQueries> = {
   space: {
@@ -280,31 +177,6 @@ const CATEGORY_DEFAULT_LAYERS: Record<string, VisualIntentQueries> = {
     cinematicQuery: 'pendulum motion slow',
   },
 };
-
-declare global {
-  var __scrollyMediaProviderState: ProviderStateMap | undefined;
-}
-
-function getMemoryProviderState(): ProviderStateMap {
-  if (!globalThis.__scrollyMediaProviderState) {
-    globalThis.__scrollyMediaProviderState = {};
-  }
-  return globalThis.__scrollyMediaProviderState;
-}
-
-function sleep(ms: number): Promise<void> {
-  if (!ms || ms <= 0 || process.env.SCROLLY_NO_RETRY_DELAY === '1') {
-    return Promise.resolve();
-  }
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function redactSecrets(text: string): string {
-  return String(text || '').replace(
-    /([?&](?:api_key|key|token|authorization)=)[^&\s]+/gi,
-    '$1[REDACTED]'
-  );
-}
 
 export function sanitizeVisualIntentQuery(raw?: string | null): string {
   if (!raw) return '';
@@ -421,165 +293,6 @@ export function computeAspectRatioLabel(width?: number, height?: number): string
   return '16:9';
 }
 
-function createFreshProviderEntry(nowMs = Date.now()): ProviderStateEntry {
-  return {
-    windowStartIso: new Date(nowMs).toISOString(),
-    requestsInWindow: 0,
-    cooldownUntilIso: null,
-    lastRequestAtMs: 0,
-    lastStatus: null,
-    lastError: null,
-  };
-}
-
-function normalizeProviderEntry(raw: unknown, nowMs = Date.now()): ProviderStateEntry {
-  if (!raw || typeof raw !== 'object') return createFreshProviderEntry(nowMs);
-  const obj = raw as Partial<ProviderStateEntry>;
-  const windowStartMs = obj.windowStartIso ? Date.parse(obj.windowStartIso) : NaN;
-  const windowExpired = !Number.isFinite(windowStartMs) || nowMs - windowStartMs >= HOUR_MS;
-  const cooldownMs = obj.cooldownUntilIso ? Date.parse(obj.cooldownUntilIso) : NaN;
-  const cooldownActive = Number.isFinite(cooldownMs) && cooldownMs > nowMs;
-
-  return {
-    windowStartIso: windowExpired
-      ? new Date(nowMs).toISOString()
-      : new Date(windowStartMs).toISOString(),
-    requestsInWindow: windowExpired
-      ? 0
-      : Math.max(0, Math.floor(Number(obj.requestsInWindow ?? 0))),
-    cooldownUntilIso: cooldownActive ? new Date(cooldownMs).toISOString() : null,
-    lastRequestAtMs: Math.max(0, Number(obj.lastRequestAtMs ?? 0)),
-    lastStatus: typeof obj.lastStatus === 'number' ? obj.lastStatus : null,
-    lastError: typeof obj.lastError === 'string' ? obj.lastError : null,
-  };
-}
-
-async function loadProviderStateMap(): Promise<ProviderStateMap> {
-  const mem = getMemoryProviderState();
-  const nowMs = Date.now();
-  const merged: ProviderStateMap = {};
-
-  for (const p of PROVIDER_ORDER) {
-    merged[p] = normalizeProviderEntry(mem[p], nowMs);
-  }
-
-  if (!getContentRepository().isPersistent()) {
-    return merged;
-  }
-
-  try {
-    await ensureSchema();
-    const pool = getPool();
-    const res = await pool.query<{ provider_state: unknown }>(
-      `SELECT provider_state FROM scheduler_state WHERE id = 1 LIMIT 1`
-    );
-    const dbRaw = res.rows[0]?.provider_state;
-    if (dbRaw && typeof dbRaw === 'object' && !Array.isArray(dbRaw)) {
-      const dbObj = dbRaw as Record<string, unknown>;
-      for (const p of PROVIDER_ORDER) {
-        if (dbObj[p]) {
-          const dbEntry = normalizeProviderEntry(dbObj[p], nowMs);
-          const memEntry = merged[p]!;
-          merged[p] = {
-            windowStartIso:
-              Date.parse(dbEntry.windowStartIso) >= Date.parse(memEntry.windowStartIso)
-                ? dbEntry.windowStartIso
-                : memEntry.windowStartIso,
-            requestsInWindow: Math.max(dbEntry.requestsInWindow, memEntry.requestsInWindow),
-            cooldownUntilIso: dbEntry.cooldownUntilIso || memEntry.cooldownUntilIso,
-            lastRequestAtMs: Math.max(dbEntry.lastRequestAtMs, memEntry.lastRequestAtMs),
-            lastStatus: dbEntry.lastStatus ?? memEntry.lastStatus,
-            lastError: dbEntry.lastError ?? memEntry.lastError,
-          };
-          mem[p] = merged[p];
-        }
-      }
-    }
-  } catch (err) {
-    console.warn('[mediaMatcher] Failed reading scheduler_state.provider_state:', err);
-  }
-
-  return merged;
-}
-
-async function persistProviderStateEntry(
-  provider: MediaProviderName,
-  entry: ProviderStateEntry
-): Promise<void> {
-  getMemoryProviderState()[provider] = entry;
-  if (!getContentRepository().isPersistent()) return;
-  try {
-    await ensureSchema();
-    const pool = getPool();
-    await pool.query(
-      `UPDATE scheduler_state
-       SET provider_state = COALESCE(provider_state, '{}'::jsonb) || jsonb_build_object($1::text, $2::jsonb),
-           updated_at = NOW()
-       WHERE id = 1`,
-      [provider, JSON.stringify(entry)]
-    );
-  } catch (err) {
-    console.warn(`[mediaMatcher] Failed persisting provider_state for ${provider}:`, err);
-  }
-}
-
-async function reserveProviderSlot(
-  provider: MediaProviderName,
-  stateMap: ProviderStateMap,
-  throttleMs: number
-): Promise<{ ok: boolean; entry: ProviderStateEntry; skipReason?: string }> {
-  const nowMs = Date.now();
-  const limit = PROVIDER_HOURLY_LIMITS[provider];
-  const entry = normalizeProviderEntry(stateMap[provider], nowMs);
-
-  if (entry.cooldownUntilIso) {
-    const cooldownMs = Date.parse(entry.cooldownUntilIso);
-    if (Number.isFinite(cooldownMs) && cooldownMs > nowMs) {
-      return { ok: false, entry, skipReason: 'cooldown_active' };
-    }
-    entry.cooldownUntilIso = null;
-  }
-
-  if (entry.requestsInWindow >= limit) {
-    entry.cooldownUntilIso = new Date(Date.parse(entry.windowStartIso) + HOUR_MS).toISOString();
-    await persistProviderStateEntry(provider, entry);
-    return { ok: false, entry, skipReason: 'hourly_limit_reached' };
-  }
-
-  const safeThrottle = Math.min(1000, Math.max(500, throttleMs));
-  const elapsed = nowMs - entry.lastRequestAtMs;
-  if (entry.lastRequestAtMs > 0 && elapsed >= 0 && elapsed < safeThrottle) {
-    await sleep(safeThrottle - elapsed);
-  }
-
-  entry.requestsInWindow += 1;
-  entry.lastRequestAtMs = Date.now();
-  stateMap[provider] = entry;
-  await persistProviderStateEntry(provider, entry);
-  return { ok: true, entry };
-}
-
-async function recordProviderOutcome(
-  provider: MediaProviderName,
-  stateMap: ProviderStateMap,
-  outcome: { status: number; rateLimited?: boolean; authError?: boolean; error?: string | null }
-): Promise<void> {
-  const nowMs = Date.now();
-  const entry = normalizeProviderEntry(stateMap[provider], nowMs);
-  entry.lastStatus = outcome.status;
-  entry.lastError = outcome.error || null;
-
-  if (outcome.rateLimited) {
-    entry.cooldownUntilIso = new Date(nowMs + RATE_LIMIT_COOLDOWN_MS).toISOString();
-    entry.requestsInWindow = PROVIDER_HOURLY_LIMITS[provider];
-  } else if (outcome.authError) {
-    entry.cooldownUntilIso = new Date(nowMs + AUTH_ERROR_COOLDOWN_MS).toISOString();
-  }
-
-  stateMap[provider] = entry;
-  await persistProviderStateEntry(provider, entry);
-}
-
 export async function loadRecentDbMediaSet(limit = 150): Promise<{
   urls: Set<string>;
   ids: Set<string>;
@@ -671,120 +384,89 @@ async function searchGiphyCandidates(
   layer: VisualIntentLayer,
   apiKey: string
 ): Promise<ProviderSearchOutcome> {
-  const params = new URLSearchParams({
-    api_key: apiKey,
-    q: query,
-    limit: '12',
-    offset: '0',
+  const res = await fetchGiphyGifs({
+    apiKey,
+    query,
+    endpoint: 'search',
+    limit: 12,
+    offset: 0,
     rating: 'g',
     lang: 'en',
+    timeoutMs: PROVIDER_FETCH_TIMEOUT_MS,
   });
 
-  try {
-    const res = await fetch(`https://api.giphy.com/v1/gifs/search?${params.toString()}`, {
-      signal: AbortSignal.timeout(PROVIDER_FETCH_TIMEOUT_MS),
-      headers: { Accept: 'application/json' },
-    });
-    if (res.status === 429) {
-      return { candidates: [], status: 429, rateLimited: true, authError: false, error: 'rate_limited' };
-    }
-    if (res.status === 401 || res.status === 403) {
-      return { candidates: [], status: res.status, rateLimited: false, authError: true, error: `http_${res.status}` };
-    }
-    if (!res.ok) {
-      return { candidates: [], status: res.status, rateLimited: false, authError: false, error: `http_${res.status}` };
-    }
-
-    type GiphyRow = {
-      id?: string;
-      title?: string;
-      slug?: string;
-      url?: string;
-      is_sticker?: number | boolean;
-      tags?: string[];
-      images?: {
-        fixed_height?: { url?: string; mp4?: string; width?: string | number; height?: string | number };
-        downsized_small?: { mp4?: string; width?: string | number; height?: string | number };
-        original?: { url?: string; mp4?: string; width?: string | number; height?: string | number };
-        fixed_height_still?: { url?: string };
-        original_still?: { url?: string };
-      };
-    };
-
-    const json = (await res.json()) as { data?: GiphyRow[] };
-    const rows = Array.isArray(json.data) ? json.data : [];
-    const candidates: MediaCandidate[] = [];
-
-    for (const row of rows) {
-      if (!row || row.is_sticker) continue;
-      const metaCombined = [
-        row.title || '',
-        row.slug || '',
-        row.url || '',
-        ...(Array.isArray(row.tags) ? row.tags : []),
-      ]
-        .filter(Boolean)
-        .join(' ');
-      if (BANNED_MEDIA_TITLE_PATTERN.test(metaCombined)) continue;
-
-      const fixedHeightW = Number(row.images?.fixed_height?.width || 0);
-      const fixedHeightH = Number(row.images?.fixed_height?.height || 0);
-      const downsizedW = Number(row.images?.downsized_small?.width || 0);
-      const downsizedH = Number(row.images?.downsized_small?.height || 0);
-      const originalW = Number(row.images?.original?.width || 0);
-      const originalH = Number(row.images?.original?.height || 0);
-
-      const maxWidth = Math.max(fixedHeightW, downsizedW, originalW);
-      if (maxWidth > 0 && maxWidth < 480) continue;
-
-      const mp4Candidate =
-        row.images?.fixed_height?.mp4 ||
-        row.images?.downsized_small?.mp4 ||
-        row.images?.original?.mp4 ||
-        '';
-      const mp4Url = String(mp4Candidate).trim();
-      if (!mp4Url.startsWith('https://') || /\/stickers?\//i.test(mp4Url)) continue;
-
-      const posterCandidate =
-        row.images?.fixed_height_still?.url || row.images?.original_still?.url || '';
-      const posterUrl = String(posterCandidate).trim().startsWith('https://')
-        ? String(posterCandidate).trim()
-        : undefined;
-
-      const chosenWidth = originalW || downsizedW || fixedHeightW || undefined;
-      const chosenHeight = originalH || downsizedH || fixedHeightH || undefined;
-      const relevanceScore = scoreQueryMatch(metaCombined, query);
-      const layerWeight = layer === 'cinematic' ? 3 : layer === 'action' ? 2 : 1;
-
-      candidates.push({
-        id: row.id ? `giphy:${row.id.toLowerCase()}` : extractMediaIdentifier(mp4Url) || `giphy:${candidates.length}`,
-        provider: 'giphy',
-        type: 'video',
-        url: mp4Url,
-        mp4Url,
-        ...(posterUrl ? { posterUrl } : {}),
-        ...(chosenWidth ? { width: chosenWidth } : {}),
-        ...(chosenHeight ? { height: chosenHeight } : {}),
-        ...(computeAspectRatioLabel(chosenWidth, chosenHeight)
-          ? { aspectRatio: computeAspectRatioLabel(chosenWidth, chosenHeight) }
-          : {}),
-        credit: 'GIPHY',
-        layer,
-        queryUsed: query,
-        score: 20 + relevanceScore * 4 + layerWeight,
-      });
-    }
-
-    return { candidates, status: 200, rateLimited: false, authError: false };
-  } catch (err) {
+  if (!res.ok) {
     return {
       candidates: [],
-      status: 0,
-      rateLimited: false,
-      authError: false,
-      error: redactSecrets(err instanceof Error ? err.message : String(err)),
+      status: res.status,
+      rateLimited: res.rateLimited,
+      authError: res.authError,
+      error: res.error,
     };
   }
+
+  const candidates: MediaCandidate[] = [];
+  for (const row of res.rows) {
+    if (!row || row.is_sticker) continue;
+    const metaCombined = [
+      row.title || '',
+      row.slug || '',
+      row.url || '',
+      ...(Array.isArray(row.tags) ? row.tags : []),
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (BANNED_MEDIA_TITLE_PATTERN.test(metaCombined)) continue;
+
+    const fixedHeightW = Number(row.images?.fixed_height?.width || 0);
+    const fixedHeightH = Number(row.images?.fixed_height?.height || 0);
+    const downsizedW = Number(row.images?.downsized_small?.width || 0);
+    const downsizedH = Number(row.images?.downsized_small?.height || 0);
+    const originalW = Number(row.images?.original?.width || 0);
+    const originalH = Number(row.images?.original?.height || 0);
+
+    const maxWidth = Math.max(fixedHeightW, downsizedW, originalW);
+    if (maxWidth > 0 && maxWidth < 480) continue;
+
+    const mp4Candidate =
+      row.images?.fixed_height?.mp4 ||
+      row.images?.downsized_small?.mp4 ||
+      row.images?.original?.mp4 ||
+      '';
+    const mp4Url = String(mp4Candidate).trim();
+    if (!mp4Url.startsWith('https://') || /\/stickers?\//i.test(mp4Url)) continue;
+
+    const posterCandidate =
+      row.images?.fixed_height_still?.url || row.images?.original_still?.url || '';
+    const posterUrl = String(posterCandidate).trim().startsWith('https://')
+      ? String(posterCandidate).trim()
+      : undefined;
+
+    const chosenWidth = originalW || downsizedW || fixedHeightW || undefined;
+    const chosenHeight = originalH || downsizedH || fixedHeightH || undefined;
+    const relevanceScore = scoreQueryMatch(metaCombined, query);
+    const layerWeight = layer === 'cinematic' ? 3 : layer === 'action' ? 2 : 1;
+
+    candidates.push({
+      id: row.id ? `giphy:${row.id.toLowerCase()}` : extractMediaIdentifier(mp4Url) || `giphy:${candidates.length}`,
+      provider: 'giphy',
+      type: 'video',
+      url: mp4Url,
+      mp4Url,
+      ...(posterUrl ? { posterUrl } : {}),
+      ...(chosenWidth ? { width: chosenWidth } : {}),
+      ...(chosenHeight ? { height: chosenHeight } : {}),
+      ...(computeAspectRatioLabel(chosenWidth, chosenHeight)
+        ? { aspectRatio: computeAspectRatioLabel(chosenWidth, chosenHeight) }
+        : {}),
+      credit: 'GIPHY',
+      layer,
+      queryUsed: query,
+      score: 20 + relevanceScore * 4 + layerWeight,
+    });
+  }
+
+  return { candidates, status: 200, rateLimited: false, authError: false };
 }
 
 async function searchPexelsCandidates(
@@ -792,120 +474,86 @@ async function searchPexelsCandidates(
   layer: VisualIntentLayer,
   apiKey: string
 ): Promise<ProviderSearchOutcome> {
-  const params = new URLSearchParams({
+  const res = await fetchPexelsVideos({
+    apiKey,
     query,
-    per_page: '10',
+    perPage: 10,
     orientation: 'portrait',
     size: 'medium',
+    timeoutMs: PROVIDER_FETCH_TIMEOUT_MS,
   });
 
-  try {
-    const res = await fetch(`https://api.pexels.com/videos/search?${params.toString()}`, {
-      headers: { Authorization: apiKey, Accept: 'application/json' },
-      signal: AbortSignal.timeout(PROVIDER_FETCH_TIMEOUT_MS),
-    });
-    if (res.status === 429) {
-      return { candidates: [], status: 429, rateLimited: true, authError: false, error: 'rate_limited' };
-    }
-    if (res.status === 401 || res.status === 403) {
-      return { candidates: [], status: res.status, rateLimited: false, authError: true, error: `http_${res.status}` };
-    }
-    if (!res.ok) {
-      return { candidates: [], status: res.status, rateLimited: false, authError: false, error: `http_${res.status}` };
-    }
-
-    type PexelsFile = {
-      file_type?: string;
-      quality?: string;
-      width?: number;
-      height?: number;
-      link?: string;
-    };
-    type PexelsVideo = {
-      id?: number;
-      url?: string;
-      duration?: number;
-      width?: number;
-      height?: number;
-      image?: string;
-      user?: { name?: string };
-      video_files?: PexelsFile[];
-      video_pictures?: Array<{ picture?: string }>;
-    };
-
-    const json = (await res.json()) as { videos?: PexelsVideo[] };
-    const videos = Array.isArray(json.videos) ? json.videos : [];
-    const candidates: MediaCandidate[] = [];
-
-    for (const video of videos) {
-      const files = Array.isArray(video.video_files) ? video.video_files : [];
-      const mp4Files = files.filter((f) => {
-        const link = String(f.link || '').trim();
-        return (
-          link.startsWith('https://') &&
-          (f.file_type === 'video/mp4' || /\.mp4(\?|$)/i.test(link))
-        );
-      });
-      if (mp4Files.length === 0) continue;
-
-      // Prefer low-footprint HD portrait MP4 (480px <= width <= 1080px)
-      const rankedFiles = [...mp4Files].sort((a, b) => {
-        const aW = Number(a.width || 0);
-        const aH = Number(a.height || 0);
-        const bW = Number(b.width || 0);
-        const bH = Number(b.height || 0);
-        const aPortrait = aH >= aW ? 1 : 0;
-        const bPortrait = bH >= bW ? 1 : 0;
-        if (aPortrait !== bPortrait) return bPortrait - aPortrait;
-        const aIdeal = aW >= 480 && aW <= 1080 ? 1 : 0;
-        const bIdeal = bW >= 480 && bW <= 1080 ? 1 : 0;
-        if (aIdeal !== bIdeal) return bIdeal - aIdeal;
-        return Math.abs(720 - aW) - Math.abs(720 - bW);
-      });
-
-      const chosen = rankedFiles[0];
-      const mp4Url = String(chosen.link || '').trim();
-      const width = Number(chosen.width || video.width || 0) || undefined;
-      const height = Number(chosen.height || video.height || 0) || undefined;
-      if (width && height && Math.max(width, height) < 480) continue;
-
-      const posterRaw = video.image || video.video_pictures?.[0]?.picture || '';
-      const posterUrl = String(posterRaw).trim().startsWith('https://')
-        ? String(posterRaw).trim()
-        : undefined;
-      const isPortrait = Boolean(width && height && height >= width);
-      const shortBonus = Number(video.duration || 99) <= 20 ? 3 : 0;
-      const relevanceScore = scoreQueryMatch(String(video.url || ''), query);
-
-      candidates.push({
-        id: video.id ? `pexels:${video.id}` : extractMediaIdentifier(mp4Url) || `pexels:${candidates.length}`,
-        provider: 'pexels',
-        type: 'video',
-        url: mp4Url,
-        mp4Url,
-        ...(posterUrl ? { posterUrl } : {}),
-        ...(width ? { width } : {}),
-        ...(height ? { height } : {}),
-        ...(computeAspectRatioLabel(width, height)
-          ? { aspectRatio: computeAspectRatioLabel(width, height) }
-          : {}),
-        credit: String(video.user?.name || '').trim() || 'Pexels',
-        layer,
-        queryUsed: query,
-        score: 18 + (isPortrait ? 6 : 0) + shortBonus + relevanceScore * 2,
-      });
-    }
-
-    return { candidates, status: 200, rateLimited: false, authError: false };
-  } catch (err) {
+  if (!res.ok) {
     return {
       candidates: [],
-      status: 0,
-      rateLimited: false,
-      authError: false,
-      error: redactSecrets(err instanceof Error ? err.message : String(err)),
+      status: res.status,
+      rateLimited: res.rateLimited,
+      authError: res.authError,
+      error: res.error,
     };
   }
+
+  const candidates: MediaCandidate[] = [];
+  for (const video of res.videos) {
+    const files = Array.isArray(video.video_files) ? video.video_files : [];
+    const mp4Files = files.filter((f) => {
+      const link = String(f.link || '').trim();
+      return (
+        link.startsWith('https://') &&
+        (f.file_type === 'video/mp4' || /\.mp4(\?|$)/i.test(link))
+      );
+    });
+    if (mp4Files.length === 0) continue;
+
+    // Prefer low-footprint HD portrait MP4 (480px <= width <= 1080px)
+    const rankedFiles = [...mp4Files].sort((a, b) => {
+      const aW = Number(a.width || 0);
+      const aH = Number(a.height || 0);
+      const bW = Number(b.width || 0);
+      const bH = Number(b.height || 0);
+      const aPortrait = aH >= aW ? 1 : 0;
+      const bPortrait = bH >= bW ? 1 : 0;
+      if (aPortrait !== bPortrait) return bPortrait - aPortrait;
+      const aIdeal = aW >= 480 && aW <= 1080 ? 1 : 0;
+      const bIdeal = bW >= 480 && bW <= 1080 ? 1 : 0;
+      if (aIdeal !== bIdeal) return bIdeal - aIdeal;
+      return Math.abs(720 - aW) - Math.abs(720 - bW);
+    });
+
+    const chosen = rankedFiles[0];
+    const mp4Url = String(chosen.link || '').trim();
+    const width = Number(chosen.width || video.width || 0) || undefined;
+    const height = Number(chosen.height || video.height || 0) || undefined;
+    if (width && height && Math.max(width, height) < 480) continue;
+
+    const posterRaw = video.image || video.video_pictures?.[0]?.picture || '';
+    const posterUrl = String(posterRaw).trim().startsWith('https://')
+      ? String(posterRaw).trim()
+      : undefined;
+    const isPortrait = Boolean(width && height && height >= width);
+    const shortBonus = Number(video.duration || 99) <= 20 ? 3 : 0;
+    const relevanceScore = scoreQueryMatch(String(video.url || ''), query);
+
+    candidates.push({
+      id: video.id ? `pexels:${video.id}` : extractMediaIdentifier(mp4Url) || `pexels:${candidates.length}`,
+      provider: 'pexels',
+      type: 'video',
+      url: mp4Url,
+      mp4Url,
+      ...(posterUrl ? { posterUrl } : {}),
+      ...(width ? { width } : {}),
+      ...(height ? { height } : {}),
+      ...(computeAspectRatioLabel(width, height)
+        ? { aspectRatio: computeAspectRatioLabel(width, height) }
+        : {}),
+      credit: String(video.user?.name || '').trim() || 'Pexels',
+      layer,
+      queryUsed: query,
+      score: 18 + (isPortrait ? 6 : 0) + shortBonus + relevanceScore * 2,
+    });
+  }
+
+  return { candidates, status: 200, rateLimited: false, authError: false };
 }
 
 async function searchPixabayCandidates(
@@ -913,114 +561,83 @@ async function searchPixabayCandidates(
   layer: VisualIntentLayer,
   apiKey: string
 ): Promise<ProviderSearchOutcome> {
-  const params = new URLSearchParams({
-    key: apiKey,
-    q: query,
-    per_page: '10',
-    safesearch: 'true',
+  const res = await fetchPixabayVideos({
+    apiKey,
+    query,
+    perPage: 10,
+    timeoutMs: PROVIDER_FETCH_TIMEOUT_MS,
   });
 
-  try {
-    const res = await fetch(`https://pixabay.com/api/videos/?${params.toString()}`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(PROVIDER_FETCH_TIMEOUT_MS),
-    });
-    if (res.status === 429) {
-      return { candidates: [], status: 429, rateLimited: true, authError: false, error: 'rate_limited' };
-    }
-    if (res.status === 401 || res.status === 403) {
-      return { candidates: [], status: res.status, rateLimited: false, authError: true, error: `http_${res.status}` };
-    }
-    if (!res.ok) {
-      return { candidates: [], status: res.status, rateLimited: false, authError: false, error: `http_${res.status}` };
-    }
-
-    type PixabayVariant = { url?: string; width?: number; height?: number; size?: number; thumbnail?: string };
-    type PixabayHit = {
-      id?: number;
-      tags?: string;
-      user?: string;
-      duration?: number;
-      videos?: {
-        large?: PixabayVariant;
-        medium?: PixabayVariant;
-        small?: PixabayVariant;
-        tiny?: PixabayVariant;
-      };
-    };
-
-    const json = (await res.json()) as { hits?: PixabayHit[] };
-    const hits = Array.isArray(json.hits) ? json.hits : [];
-    const candidates: MediaCandidate[] = [];
-
-    for (const hit of hits) {
-      const variants = [
-        hit.videos?.medium,
-        hit.videos?.small,
-        hit.videos?.large,
-      ].filter((v): v is PixabayVariant => Boolean(v?.url && v.url.startsWith('https://')));
-
-      if (variants.length === 0) continue;
-      // Prefer portrait or HD low-footprint MP4 (>= 480px on major dimension)
-      const suitable =
-        variants.find((v) => Math.max(Number(v.width || 0), Number(v.height || 0)) >= 480) ??
-        variants[0];
-      const mp4Url = String(suitable.url || '').trim();
-      if (!mp4Url.startsWith('https://')) continue;
-
-      const width = Number(suitable.width || 0) || undefined;
-      const height = Number(suitable.height || 0) || undefined;
-      if (width && height && Math.max(width, height) < 480) continue;
-
-      const thumbRaw = suitable.thumbnail || hit.videos?.small?.thumbnail || '';
-      let posterUrl: string | undefined;
-      if (thumbRaw.startsWith('https://')) {
-        try {
-          const parsedThumb = new URL(thumbRaw);
-          const thumbHost = parsedThumb.hostname.toLowerCase();
-          if (
-            parsedThumb.protocol === 'https:' &&
-            (thumbHost === 'pixabay.com' || thumbHost.endsWith('.pixabay.com'))
-          ) {
-            posterUrl = parsedThumb.toString();
-          }
-        } catch {
-          // ignore invalid thumbnail URL
-        }
-      }
-
-      const relevanceScore = scoreQueryMatch(String(hit.tags || ''), query);
-      const isPortrait = Boolean(width && height && height >= width);
-
-      candidates.push({
-        id: hit.id ? `pixabay:${hit.id}` : extractMediaIdentifier(mp4Url) || `pixabay:${candidates.length}`,
-        provider: 'pixabay',
-        type: 'video',
-        url: mp4Url,
-        mp4Url,
-        ...(posterUrl ? { posterUrl } : {}),
-        ...(width ? { width } : {}),
-        ...(height ? { height } : {}),
-        ...(computeAspectRatioLabel(width, height)
-          ? { aspectRatio: computeAspectRatioLabel(width, height) }
-          : {}),
-        credit: String(hit.user || '').trim() || 'Pixabay',
-        layer,
-        queryUsed: query,
-        score: 14 + (isPortrait ? 5 : 0) + relevanceScore * 3,
-      });
-    }
-
-    return { candidates, status: 200, rateLimited: false, authError: false };
-  } catch (err) {
+  if (!res.ok) {
     return {
       candidates: [],
-      status: 0,
-      rateLimited: false,
-      authError: false,
-      error: redactSecrets(err instanceof Error ? err.message : String(err)),
+      status: res.status,
+      rateLimited: res.rateLimited,
+      authError: res.authError,
+      error: res.error,
     };
   }
+
+  const candidates: MediaCandidate[] = [];
+  for (const hit of res.hits) {
+    const variants = [
+      hit.videos?.medium,
+      hit.videos?.small,
+      hit.videos?.large,
+    ].filter((v): v is NonNullable<typeof v> => Boolean(v?.url && v.url.startsWith('https://')));
+
+    if (variants.length === 0) continue;
+    // Prefer portrait or HD low-footprint MP4 (>= 480px on major dimension)
+    const suitable =
+      variants.find((v) => Math.max(Number(v.width || 0), Number(v.height || 0)) >= 480) ??
+      variants[0];
+    const mp4Url = String(suitable.url || '').trim();
+    if (!mp4Url.startsWith('https://')) continue;
+
+    const width = Number(suitable.width || 0) || undefined;
+    const height = Number(suitable.height || 0) || undefined;
+    if (width && height && Math.max(width, height) < 480) continue;
+
+    const thumbRaw = suitable.thumbnail || hit.videos?.small?.thumbnail || '';
+    let posterUrl: string | undefined;
+    if (thumbRaw.startsWith('https://')) {
+      try {
+        const parsedThumb = new URL(thumbRaw);
+        const thumbHost = parsedThumb.hostname.toLowerCase();
+        if (
+          parsedThumb.protocol === 'https:' &&
+          (thumbHost === 'pixabay.com' || thumbHost.endsWith('.pixabay.com'))
+        ) {
+          posterUrl = parsedThumb.toString();
+        }
+      } catch {
+        // ignore invalid thumbnail URL
+      }
+    }
+
+    const relevanceScore = scoreQueryMatch(String(hit.tags || ''), query);
+    const isPortrait = Boolean(width && height && height >= width);
+
+    candidates.push({
+      id: hit.id ? `pixabay:${hit.id}` : extractMediaIdentifier(mp4Url) || `pixabay:${candidates.length}`,
+      provider: 'pixabay',
+      type: 'video',
+      url: mp4Url,
+      mp4Url,
+      ...(posterUrl ? { posterUrl } : {}),
+      ...(width ? { width } : {}),
+      ...(height ? { height } : {}),
+      ...(computeAspectRatioLabel(width, height)
+        ? { aspectRatio: computeAspectRatioLabel(width, height) }
+        : {}),
+      credit: String(hit.user || '').trim() || 'Pixabay',
+      layer,
+      queryUsed: query,
+      score: 14 + (isPortrait ? 5 : 0) + relevanceScore * 3,
+    });
+  }
+
+  return { candidates, status: 200, rateLimited: false, authError: false };
 }
 
 async function resolveNasaVideoMp4(collectionHref?: string): Promise<string | null> {

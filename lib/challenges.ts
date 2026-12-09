@@ -4,10 +4,15 @@ import {
   fetchVocabularyWithSourceServer,
   getAllFactsServer,
 } from '@/lib/db';
+import {
+  normalizeDuelCategory,
+  sanitizeElapsedSec,
+  sanitizeSelectedOptionIndices,
+} from '@/lib/duelStore';
 import { getGamesRepository } from '@/lib/repositories/factory';
-import { normalizeDuelCategory } from '@/lib/duelStore';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import type {
+  ChallengeAttemptRecord,
   ChallengeLocalizedQuizSnapshot,
   ChallengeQuestionSnapshot,
   ChallengeRecord,
@@ -20,6 +25,7 @@ import type { QuizQuestionItem } from '@/utils/recommendation';
 import { PUBLIC_SITE_ORIGIN } from '@/utils/viralShare';
 
 export type {
+  ChallengeAttemptRecord,
   ChallengeLocalizedQuizSnapshot,
   ChallengeQuestionSnapshot,
   ChallengeRecord,
@@ -436,4 +442,99 @@ export async function resolveChallengeQuestions(challenge: ChallengeRecord): Pro
     questions: resolved.slice(0, targetCount),
     vocabularyPool: vocabulary,
   };
+}
+
+export async function getChallengeAttempts(
+  rawCode: string,
+  limit = 50
+): Promise<ChallengeAttemptRecord[]> {
+  const code = normalizeChallengeCode(rawCode);
+  if (!isValidChallengeCode(code)) return [];
+  const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+  return getGamesRepository().getChallengeAttempts(code, safeLimit);
+}
+
+export async function recordChallengeAttempt(input: {
+  code: string;
+  challengerNickname?: string;
+  actorKey?: string | null;
+  selectedOptionIndices: unknown;
+  elapsedSec?: unknown;
+  lang?: Language;
+}): Promise<
+  | { ok: true; attempt: ChallengeAttemptRecord; attempts: ChallengeAttemptRecord[] }
+  | { ok: false; status: 400 | 404; error: 'invalid_code' | 'not_found' | 'invalid_answers' }
+> {
+  const code = normalizeChallengeCode(input.code);
+  if (!isValidChallengeCode(code)) {
+    return { ok: false, status: 400, error: 'invalid_code' };
+  }
+
+  const challenge = await getChallengeByCode(code);
+  if (!challenge) {
+    return { ok: false, status: 404, error: 'not_found' };
+  }
+
+  const gradeLang: Language = input.lang === 'en' || input.lang === 'tr' ? input.lang : challenge.lang;
+  const expectedCorrectIndices: number[] = [];
+
+  if (challenge.questionsSnapshot && challenge.questionsSnapshot.length > 0) {
+    for (const snap of challenge.questionsSnapshot) {
+      const loc = snap[gradeLang] ?? snap.tr ?? snap.en;
+      expectedCorrectIndices.push(loc.quiz.correctIndex);
+    }
+  } else {
+    const { questions } = await resolveChallengeQuestions(challenge);
+    for (const q of questions) {
+      const loc = q.fact[gradeLang] ?? q.fact.tr ?? q.fact.en;
+      expectedCorrectIndices.push(loc.quiz.correctIndex);
+    }
+  }
+
+  const totalQuestions = Math.max(1, expectedCorrectIndices.length || challenge.totalQuestions);
+  const selectedIndices = sanitizeSelectedOptionIndices(input.selectedOptionIndices, totalQuestions);
+  if (!selectedIndices) {
+    return { ok: false, status: 400, error: 'invalid_answers' };
+  }
+
+  const gradedAnswers: boolean[] = [];
+  let correctCount = 0;
+  let streak = 0;
+  let comboScore = 0;
+
+  for (let i = 0; i < totalQuestions; i += 1) {
+    const chosen = selectedIndices[i] ?? null;
+    const expected = expectedCorrectIndices[i];
+    const isCorrect = chosen !== null && expected !== undefined && chosen === expected;
+    gradedAnswers.push(isCorrect);
+    if (isCorrect) {
+      correctCount += 1;
+      streak += 1;
+      comboScore += 100 + 25 * streak;
+    } else {
+      streak = 0;
+    }
+  }
+
+  const cleanElapsed = sanitizeElapsedSec(input.elapsedSec) ?? 30;
+  const speedBonus = correctCount > 0 ? Math.max(0, 60 - cleanElapsed) * 5 : 0;
+  const score = correctCount === 0 ? 0 : Math.min(10_000, comboScore + speedBonus);
+  const challengerNickname =
+    sanitizeDisplayText(input.challengerNickname || '', 28) ||
+    (gradeLang === 'en' ? 'Challenger' : 'Meydan Okuyan');
+  const createdAt = new Date().toISOString();
+
+  const { attempt, attempts } = await getGamesRepository().recordChallengeAttempt({
+    challengeCode: code,
+    challengerNickname,
+    actorKey: input.actorKey ?? null,
+    score,
+    correctCount,
+    totalQuestions,
+    elapsedSec: cleanElapsed,
+    selectedOptionIndices: selectedIndices,
+    answers: gradedAnswers,
+    createdAt,
+  });
+  return { ok: true, attempt, attempts };
 }

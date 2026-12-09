@@ -73,7 +73,7 @@ export async function verifyOtpChallengeStep(
     }
     return {
       ok: false,
-      status: 400,
+      status: 401,
       error:
         params.lang === 'en'
           ? 'Incorrect verification code. Please check and try again.'

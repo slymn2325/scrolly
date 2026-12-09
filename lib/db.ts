@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { getPool } from '@/lib/db/pool';
+import { getPool, resolveSslConfig } from '@/lib/db/pool';
 import { ensureSchema, initDb, seedInitialFactsIfEmpty } from '@/lib/db/schema';
 import {
   loadSeedFactsFromDisk,
@@ -34,6 +34,7 @@ export {
   loadSeedFactsFromDisk,
   mapDbRowToFactCard,
   mapDbVocabularyRow,
+  resolveSslConfig,
   seedInitialFactsIfEmpty,
 };
 

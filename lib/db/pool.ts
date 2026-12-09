@@ -4,7 +4,7 @@ declare global {
   var __scrollyPgPool: Pool | undefined;
 }
 
-function resolveSslConfig(connectionString: string) {
+export function resolveSslConfig(connectionString: string) {
   if (process.env.DATABASE_CA_CERT) {
     return { rejectUnauthorized: true, ca: process.env.DATABASE_CA_CERT };
   }

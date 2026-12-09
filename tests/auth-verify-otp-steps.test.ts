@@ -47,7 +47,7 @@ test('verifyOtpChallengeStep increments attempts on wrong code and locks out at 
       lang: 'en',
     });
     assert.equal(wrong.ok, false);
-    assert.equal(wrong.status, 400);
+    assert.equal(wrong.status, 401);
   }
 
   // After max attempts, the OTP is consumed so even the right code is rejected

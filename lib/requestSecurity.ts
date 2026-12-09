@@ -1,7 +1,10 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { shouldUseSecureCookie } from '@/lib/auth';
+import { getSessionUserFromRequest, shouldUseSecureCookie } from '@/lib/auth';
+import { getProfileByDeviceId, isValidDeviceId } from '@/lib/dbActions';
 import { verifySameOriginRequest } from '@/lib/originPolicy';
+import { getGamesRepository, getSocialRepository } from '@/lib/repositories/factory';
+import type { AuthUserDto } from '@/types/auth';
 
 export const DEVICE_COOKIE_NAME = 'scrolly_device';
 export const DUEL_ACTOR_COOKIE_NAME = 'scrolly_actor';
@@ -114,6 +117,143 @@ export function setSignedDeviceCookie(
     path: '/',
     maxAge: DEVICE_COOKIE_MAX_AGE,
   });
+}
+
+export type AuthorizedDeviceResolution =
+  | {
+      ok: true;
+      deviceId: string | null;
+      boundDevice: string | null;
+      sessionUser: AuthUserDto | null;
+      shouldSetCookie: boolean;
+    }
+  | {
+      ok: false;
+      response: NextResponse;
+    };
+
+function forbiddenDeviceResponse(): NextResponse {
+  return NextResponse.json(
+    { ok: false, error: 'forbidden' },
+    { status: 403, headers: NO_STORE_HEADERS }
+  );
+}
+
+async function hasPersistedDeviceState(
+  deviceId: string,
+  hasProfile: boolean
+): Promise<boolean> {
+  if (hasProfile) return true;
+  const [hasGamesState, hasSocialState] = await Promise.all([
+    getGamesRepository().hasDeviceState(deviceId),
+    getSocialRepository().hasDeviceState(deviceId),
+  ]);
+  return hasGamesState || hasSocialState;
+}
+
+export async function resolveAuthorizedDeviceId(
+  request: Request,
+  rawDeviceId?: string | null
+): Promise<AuthorizedDeviceResolution> {
+  const boundDevice = readSignedDeviceIdFromRequest(request);
+  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
+  const candidateDeviceId = isValidDeviceId(rawDeviceId)
+    ? rawDeviceId.trim().slice(0, 128)
+    : null;
+
+  if (boundDevice) {
+    try {
+      const boundProfile = await getProfileByDeviceId(boundDevice);
+      if (
+        boundProfile.profile?.userId &&
+        boundProfile.profile.userId !== sessionUser?.id
+      ) {
+        return { ok: false, response: forbiddenDeviceResponse() };
+      }
+    } catch {
+      return { ok: false, response: forbiddenDeviceResponse() };
+    }
+
+    return {
+      ok: true,
+      deviceId: boundDevice,
+      boundDevice,
+      sessionUser,
+      shouldSetCookie: false,
+    };
+  }
+
+  if (!candidateDeviceId) {
+    return {
+      ok: true,
+      deviceId: null,
+      boundDevice: null,
+      sessionUser,
+      shouldSetCookie: false,
+    };
+  }
+
+  let existingProfileUserId: string | null;
+  let hasProfile: boolean;
+  try {
+    const profileLookup = await getProfileByDeviceId(candidateDeviceId);
+    hasProfile = Boolean(profileLookup.profile);
+    existingProfileUserId = profileLookup.profile?.userId ?? null;
+  } catch {
+    return { ok: false, response: forbiddenDeviceResponse() };
+  }
+
+  if (existingProfileUserId) {
+    if (sessionUser && sessionUser.id === existingProfileUserId) {
+      return {
+        ok: true,
+        deviceId: candidateDeviceId,
+        boundDevice: null,
+        sessionUser,
+        shouldSetCookie: true,
+      };
+    }
+    return { ok: false, response: forbiddenDeviceResponse() };
+  }
+
+  if (sessionUser && sessionUser.linkedDeviceIds.includes(candidateDeviceId)) {
+    return {
+      ok: true,
+      deviceId: candidateDeviceId,
+      boundDevice: null,
+      sessionUser,
+      shouldSetCookie: true,
+    };
+  }
+
+  let hasExistingState: boolean;
+  try {
+    hasExistingState = await hasPersistedDeviceState(candidateDeviceId, hasProfile);
+  } catch {
+    return { ok: false, response: forbiddenDeviceResponse() };
+  }
+
+  if (hasExistingState) {
+    return { ok: false, response: forbiddenDeviceResponse() };
+  }
+
+  return {
+    ok: true,
+    deviceId: candidateDeviceId,
+    boundDevice: null,
+    sessionUser,
+    shouldSetCookie: true,
+  };
+}
+
+export function applyAuthorizedDeviceCookie(
+  response: NextResponse,
+  auth: Extract<AuthorizedDeviceResolution, { ok: true }>,
+  request: Request
+): void {
+  if (auth.shouldSetCookie && auth.deviceId && isValidDeviceId(auth.deviceId)) {
+    setSignedDeviceCookie(response, auth.deviceId, request);
+  }
 }
 
 export function readSignedDuelActorFromRequest(request: Request): string | null {

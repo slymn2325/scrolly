@@ -17,9 +17,14 @@ import type { VocabularyCard } from '@/types/vocabulary';
 
 interface MemoryBucketMap {
   counts: Map<number, number>;
-  mins: Map<number, number>;
-  maxs: Map<number, number>;
+  mins?: Map<number, number>;
+  maxs?: Map<number, number>;
+  min?: number;
+  max?: number;
+  bucketCount?: number;
 }
+
+const MAX_MEMORY_HISTOGRAM_SLUGS = 1000;
 
 declare global {
   var __scrollyMemoryGuessHistogram: Map<string, MemoryBucketMap> | undefined;
@@ -150,15 +155,16 @@ export function createContentMemoryRepository(options?: {
     ): Promise<{ buckets: FactGuessBucket[]; source: 'memory' }> {
       const cleanSlug = slug.trim().slice(0, 200);
       if (!cleanSlug) return { buckets: [], source: 'memory' };
-      const entry = getHistogramStore().get(cleanSlug);
+      const store = getHistogramStore();
+      const entry = store.get(cleanSlug);
       if (!entry) return { buckets: [], source: 'memory' };
       const buckets: FactGuessBucket[] = [];
       for (const [idx, count] of entry.counts.entries()) {
         buckets.push({
           factSlug: cleanSlug,
           bucketIndex: idx,
-          bucketMin: entry.mins.get(idx) ?? 0,
-          bucketMax: entry.maxs.get(idx) ?? 0,
+          bucketMin: entry.mins?.get(idx) ?? entry.min ?? 0,
+          bucketMax: entry.maxs?.get(idx) ?? entry.max ?? 0,
           count,
         });
       }
@@ -173,10 +179,22 @@ export function createContentMemoryRepository(options?: {
       if (!cleanSlug) return { buckets: [], source: 'memory' };
       const store = getHistogramStore();
       let entry = store.get(cleanSlug);
-      if (!entry) {
+      if (entry) {
+        // Refresh LRU recency
+        store.delete(cleanSlug);
+        store.set(cleanSlug, entry);
+      } else {
+        if (store.size >= MAX_MEMORY_HISTOGRAM_SLUGS) {
+          const oldestKey = store.keys().next().value;
+          if (oldestKey !== undefined) {
+            store.delete(oldestKey);
+          }
+        }
         entry = { counts: new Map(), mins: new Map(), maxs: new Map() };
         store.set(cleanSlug, entry);
       }
+      if (!entry.mins) entry.mins = new Map();
+      if (!entry.maxs) entry.maxs = new Map();
       const idx = Math.max(0, Math.min(200, Math.floor(input.bucketIndex)));
       entry.counts.set(idx, (entry.counts.get(idx) ?? 0) + 1);
       entry.mins.set(idx, input.bucketMin);
