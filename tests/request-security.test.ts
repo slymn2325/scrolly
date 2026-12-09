@@ -180,26 +180,44 @@ test('rateLimit helpers validate IPs, extract client IP, enforce rate limits, an
   assert.equal(isValidIpAddress('not-an-ip'), false);
   assert.equal(isValidIpAddress('999.0.0.1'), false);
 
-  const cfReq = new Request('https://scrolly.live/api/facts', {
-    headers: {
-      'cf-ray': '0123456789abcdef-IST',
-      'cf-connecting-ip': '198.51.100.7',
-      'x-forwarded-for': '192.0.2.1, 203.0.113.9',
-    },
-  });
-  assert.equal(extractClientIp(cfReq), '198.51.100.7');
+  const prevTrustCf = process.env.TRUST_CF_CONNECTING_IP;
+  const prevTrustRealIp = process.env.TRUST_X_REAL_IP;
+  delete process.env.TRUST_CF_CONNECTING_IP;
+  delete process.env.TRUST_X_REAL_IP;
 
-  const xffReq = new Request('https://scrolly.live/api/facts', {
-    headers: { 'x-forwarded-for': '192.0.2.1, 203.0.113.9' },
-  });
-  assert.equal(extractClientIp(xffReq), '203.0.113.9');
+  try {
+    const cfReq = new Request('https://scrolly.live/api/facts', {
+      headers: {
+        'cf-ray': '0123456789abcdef-IST',
+        'cf-connecting-ip': '198.51.100.7',
+        'x-forwarded-for': '192.0.2.1, 203.0.113.9',
+      },
+    });
+    assert.equal(extractClientIp(cfReq), '203.0.113.9');
+    process.env.TRUST_CF_CONNECTING_IP = 'true';
+    assert.equal(extractClientIp(cfReq), '198.51.100.7');
+    delete process.env.TRUST_CF_CONNECTING_IP;
 
-  const realIpReq = new Request('https://scrolly.live/api/facts', {
-    headers: { 'x-real-ip': '198.51.100.22' },
-  });
-  assert.equal(extractClientIp(realIpReq), '198.51.100.22');
+    const xffReq = new Request('https://scrolly.live/api/facts', {
+      headers: { 'x-forwarded-for': '192.0.2.1, 203.0.113.9' },
+    });
+    assert.equal(extractClientIp(xffReq), '203.0.113.9');
 
-  assert.equal(extractClientIp(new Request('https://scrolly.live/api/facts')), 'unknown');
+    const realIpReq = new Request('https://scrolly.live/api/facts', {
+      headers: { 'x-real-ip': '198.51.100.22' },
+    });
+    assert.equal(extractClientIp(realIpReq), 'unknown');
+    process.env.TRUST_X_REAL_IP = 'true';
+    assert.equal(extractClientIp(realIpReq), '198.51.100.22');
+    delete process.env.TRUST_X_REAL_IP;
+
+    assert.equal(extractClientIp(new Request('https://scrolly.live/api/facts')), 'unknown');
+  } finally {
+    if (prevTrustCf === undefined) delete process.env.TRUST_CF_CONNECTING_IP;
+    else process.env.TRUST_CF_CONNECTING_IP = prevTrustCf;
+    if (prevTrustRealIp === undefined) delete process.env.TRUST_X_REAL_IP;
+    else process.env.TRUST_X_REAL_IP = prevTrustRealIp;
+  }
 
   const key = `unit_rl_test_${Date.now()}`;
   assert.deepEqual(checkRateLimit(key, 2, 60_000), { allowed: true, retryAfterSec: 0 });
