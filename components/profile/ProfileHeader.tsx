@@ -2,7 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Pencil } from 'lucide-react';
+import { Pencil, Shield } from 'lucide-react';
 import IconButton from '@/components/cikartma/IconButton';
 import LeagueBadge from '@/components/cikartma/LeagueBadge';
 import { profileCopy } from '@/components/profile/copy';
@@ -10,6 +10,7 @@ import type { Language } from '@/i18n/translations';
 import { translations } from '@/i18n/translations';
 import { motionSpring, motionTiming } from '@/lib/motion';
 import { UI_ICON_PATHS } from '@/utils/icons8Assets';
+import { MAX_STREAK_FREEZES } from '@/utils/streakFreeze';
 import { getLeagueInfo, localizeDisplayNickname, type UserMemoryState } from '@/utils/userMemory';
 
 interface ProfileHeaderProps {
@@ -154,10 +155,19 @@ export default function ProfileHeader({ lang, memory, focusNonce, onUpdateNickna
             hasXp={memory.xp > 0}
           />
           <LeagueBadge tier={league.id} size={48} lang={lang} />
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <img src={UI_ICON_PATHS.streakFire} alt="" width={24} height={24} className="h-6 w-6 object-contain" />
             <span className="cik-headline cik-tabular text-cik-text">{memory.streakDays}</span>
             <span className="cik-footnote text-cik-text-2">{t.drawerStreak}</span>
+            <span
+              data-testid="profile-streak-freeze-pill"
+              className="inline-flex items-center gap-1 rounded-full border border-cik-ice-border bg-cik-ice px-2.5 py-0.5 text-xs font-semibold tabular-nums text-cik-ice-text"
+            >
+              <Shield className="h-3.5 w-3.5 shrink-0 fill-current text-cik-ice-icon" aria-hidden="true" />
+              <span>
+                {memory.streakFreezes}/{MAX_STREAK_FREEZES} {copy.streakFreezesLabel}
+              </span>
+            </span>
           </div>
         </div>
       </div>

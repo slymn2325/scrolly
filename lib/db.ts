@@ -649,6 +649,8 @@ export async function ensureSchema(): Promise<void> {
           daily_best_score INT DEFAULT 0,
           last_daily_quiz_date TEXT DEFAULT '',
           streak INT DEFAULT 0,
+          streak_freezes INT DEFAULT 0,
+          frozen_dates JSONB DEFAULT '[]'::jsonb,
           last_visit_date TEXT DEFAULT '',
           last_active_date DATE,
           seen_ids JSONB DEFAULT '[]'::jsonb,
@@ -670,6 +672,8 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_best_score INT DEFAULT 0;`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_daily_quiz_date TEXT DEFAULT '';`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS streak INT DEFAULT 0;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS streak_freezes INT DEFAULT 0;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS frozen_dates JSONB DEFAULT '[]'::jsonb;`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_visit_date TEXT DEFAULT '';`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_active_date DATE;`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS seen_ids JSONB DEFAULT '[]'::jsonb;`);
@@ -759,6 +763,8 @@ export async function ensureSchema(): Promise<void> {
           last_daily_quiz_date TEXT DEFAULT '',
           last_visit_date TEXT DEFAULT '',
           streak INT DEFAULT 0,
+          streak_freezes INT DEFAULT 0,
+          frozen_dates JSONB DEFAULT '[]'::jsonb,
           last_active_date DATE,
           seen_ids JSONB DEFAULT '[]'::jsonb,
           favorite_ids JSONB DEFAULT '[]'::jsonb,
@@ -790,6 +796,8 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS active_target_lang TEXT DEFAULT 'en';`);
       await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_digest_opt_in BOOLEAN DEFAULT FALSE;`);
       await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_digest_last_sent_at TIMESTAMPTZ;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS streak_freezes INT DEFAULT 0;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS frozen_dates JSONB DEFAULT '[]'::jsonb;`);
       await pool.query(`ALTER TABLE profiles ALTER COLUMN streak SET DEFAULT 0;`);
       await pool.query(`ALTER TABLE profiles ALTER COLUMN username SET DEFAULT '';`);
 

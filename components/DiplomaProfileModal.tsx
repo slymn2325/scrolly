@@ -636,9 +636,20 @@ export default function DiplomaProfileModal({
                     {uiLang === 'tr' ? 'Seri' : 'Streak'}
                   </span>
                 </div>
-                <p className="tabular-nums mt-2 font-display text-2xl font-bold text-cik-text">
-                  {memory.streakDays}
-                </p>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <p className="tabular-nums font-display text-2xl font-bold text-cik-text">
+                    {memory.streakDays}
+                  </p>
+                  {memory.streakDays > 0 &&
+                  (memory.streakFreezes > 0 || memory.frozenDates.length > 0) ? (
+                    <span
+                      data-testid="profile-streak-protected-badge"
+                      className="rounded-md bg-cik-ice px-1.5 py-0.5 text-[11px] font-semibold text-cik-ice-text"
+                    >
+                      {copy.streakProtected}
+                    </span>
+                  ) : null}
+                </div>
                 <p className="text-xs text-cik-text-2">{t.drawerStreak}</p>
               </div>
 

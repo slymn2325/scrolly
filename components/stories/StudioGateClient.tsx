@@ -24,9 +24,10 @@ export default function StudioGateClient({
   const [sidebarMem, setSidebarMem] = useState<{
     xp: number;
     streakDays: number;
+    streakFreezes: number;
     nickname: string | null;
     darkMode: boolean;
-  }>({ xp: 0, streakDays: 0, nickname: null, darkMode: false });
+  }>({ xp: 0, streakDays: 0, streakFreezes: 0, nickname: null, darkMode: false });
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -44,6 +45,7 @@ export default function StudioGateClient({
     setSidebarMem({
       xp: mem.xp,
       streakDays: mem.streakDays,
+      streakFreezes: mem.streakFreezes,
       nickname: mem.nickname || null,
       darkMode: document.documentElement.classList.contains('dark'),
     });
@@ -95,6 +97,7 @@ export default function StudioGateClient({
         showQuizDot={false}
         xp={sessionUser?.xp ?? sidebarMem.xp}
         streakDays={sidebarMem.streakDays}
+        streakFreezes={sessionUser?.streakFreezes ?? sidebarMem.streakFreezes}
         accountLabel={sessionUser?.nickname ?? sidebarMem.nickname}
         accountEmail={sessionUser?.email ?? null}
         onBindEmail={sessionUser ? undefined : () => setAuthModalOpen(true)}

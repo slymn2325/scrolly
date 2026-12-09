@@ -375,6 +375,8 @@ export interface RemoteProfileSnapshot {
   dailyBestScore: number;
   lastDailyQuizDate: string;
   streak: number;
+  streakFreezes?: number;
+  frozenDates?: string[];
   lastVisitDate: string;
   seenIds: string[];
   favoriteIds: string[];
@@ -414,6 +416,8 @@ export async function syncProfileToApi(payload: {
   dailyBestScore?: number;
   lastDailyQuizDate?: string;
   streak?: number;
+  streakFreezes?: number;
+  frozenDates?: string[];
   lastVisitDate?: string;
   seenIds?: string[];
   favoriteIds?: string[];

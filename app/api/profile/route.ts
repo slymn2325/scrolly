@@ -186,6 +186,14 @@ export async function POST(request: Request) {
     const rawWeeklyDigestOptIn =
       typeof body.weeklyDigestOptIn === 'boolean' ? body.weeklyDigestOptIn : undefined;
 
+    const rawStreakFreezes =
+      typeof body.streakFreezes === 'number' && Number.isFinite(body.streakFreezes)
+        ? body.streakFreezes
+        : undefined;
+    const rawFrozenDates = Array.isArray(body.frozenDates)
+      ? body.frozenDates.filter((item): item is string => typeof item === 'string')
+      : undefined;
+
     const result = await upsertProfileState({
       deviceId: rawDeviceId,
       userId: isReset ? null : sessionUser?.id,
@@ -193,6 +201,8 @@ export async function POST(request: Request) {
       handle: typeof body.handle === 'string' ? body.handle : undefined,
       xp: typeof body.xp === 'number' ? body.xp : undefined,
       weeklyXp: typeof body.weeklyXp === 'number' ? body.weeklyXp : undefined,
+      streakFreezes: rawStreakFreezes,
+      frozenDates: rawFrozenDates,
       lastVisitDate: typeof body.lastVisitDate === 'string' ? body.lastVisitDate : undefined,
       seenIds: Array.isArray(body.seenIds) ? (body.seenIds as string[]) : undefined,
       favoriteIds: Array.isArray(body.favoriteIds) ? (body.favoriteIds as string[]) : undefined,
@@ -219,6 +229,8 @@ export async function POST(request: Request) {
       const snapshot: LocalMemorySnapshot = {
         nickname: typeof body.username === 'string' ? body.username : undefined,
         // Ignore client xp/weeklyXp/dailyBestScore/lastDailyQuizDate/streak during profile sync.
+        streakFreezes: rawStreakFreezes,
+        frozenDates: rawFrozenDates,
         lastVisitDate: typeof body.lastVisitDate === 'string' ? body.lastVisitDate : undefined,
         seenIds: Array.isArray(body.seenIds) ? (body.seenIds as string[]) : undefined,
         favoriteIds: Array.isArray(body.favoriteIds) ? (body.favoriteIds as string[]) : undefined,

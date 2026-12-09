@@ -12,7 +12,7 @@ import {
   isValidDailyTripleFact,
   selectDailyTripleFactsFromPool,
 } from '@/lib/dailyTriple';
-import { isValidDeviceId } from '@/lib/dbActions';
+import { getProfileByDeviceId, isValidDeviceId } from '@/lib/dbActions';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
   enforceSameOrigin,
@@ -22,6 +22,7 @@ import {
 } from '@/lib/requestSecurity';
 import type { FactCard } from '@/types/fact';
 import { getFactPrimarySlug } from '@/utils/factsData';
+import { computeStreakFromDates } from '@/utils/streakFreeze';
 import { dailyPuzzleNumber, parseIsoDate } from '@/utils/viralShare';
 
 export const dynamic = 'force-dynamic';
@@ -64,13 +65,6 @@ function getMemoryTripleMap(): Map<string, Map<string, MemoryTripleEntry>> {
     globalThis.__scrollyMemoryDailyTriple = new Map();
   }
   return globalThis.__scrollyMemoryDailyTriple;
-}
-
-function shiftUtcDateIso(isoDate: string, deltaDays: number): string {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
-  dt.setUTCDate(dt.getUTCDate() + deltaDays);
-  return dt.toISOString().slice(0, 10);
 }
 
 async function selectUtcDailyTripleFacts(utcDate: string): Promise<FactCard[]> {
@@ -173,28 +167,6 @@ function decodeSummaryFactId(
   }
 }
 
-function computeStreakFromDates(datesDesc: string[], anchorDate: string): number {
-  const dateSet = new Set(datesDesc);
-  if (!dateSet.has(anchorDate)) {
-    const yesterday = shiftUtcDateIso(anchorDate, -1);
-    if (!dateSet.has(yesterday)) return 0;
-    let count = 0;
-    let cursor = yesterday;
-    while (dateSet.has(cursor)) {
-      count += 1;
-      cursor = shiftUtcDateIso(cursor, -1);
-    }
-    return count;
-  }
-  let count = 0;
-  let cursor = anchorDate;
-  while (dateSet.has(cursor)) {
-    count += 1;
-    cursor = shiftUtcDateIso(cursor, -1);
-  }
-  return count;
-}
-
 export async function GET(request: Request) {
   const ip = extractClientIp(request);
   const rl = checkRateLimit(`daily_triple_get:${ip}`, 90, 60_000);
@@ -238,7 +210,8 @@ export async function GET(request: Request) {
         for (const [dKey, dMap] of memAll.entries()) {
           if (dMap.has(deviceId)) playedDates.push(dKey);
         }
-        streak = computeStreakFromDates(playedDates, date);
+        const profileRes = await getProfileByDeviceId(deviceId).catch(() => ({ profile: null }));
+        streak = computeStreakFromDates(playedDates, date, profileRes.profile?.frozenDates);
       }
 
       return NextResponse.json(
@@ -288,7 +261,8 @@ export async function GET(request: Request) {
         [deviceId, `${TRIPLE_DATE_PREFIX}%`]
       );
       const playedDates = userRows.rows.map((r) => r.guess_date.slice(TRIPLE_DATE_PREFIX.length));
-      streak = computeStreakFromDates(playedDates, date);
+      const profileRes = await getProfileByDeviceId(deviceId).catch(() => ({ profile: null }));
+      streak = computeStreakFromDates(playedDates, date, profileRes.profile?.frozenDates);
 
       const todayRow = userRows.rows.find((r) => r.guess_date === dbDateKey);
       if (todayRow) {
@@ -443,7 +417,11 @@ export async function POST(request: Request) {
       for (const [dKey, dMap] of memAll.entries()) {
         if (dKey !== date && dMap.has(deviceId)) playedDates.push(dKey);
       }
-      const streak = Math.max(1, computeStreakFromDates(playedDates, date));
+      const profileRes = await getProfileByDeviceId(deviceId).catch(() => ({ profile: null }));
+      const streak = Math.max(
+        1,
+        computeStreakFromDates(playedDates, date, profileRes.profile?.frozenDates)
+      );
       const attempt: DailyTripleAttemptDto = existing ?? {
         date,
         puzzleNumber,
@@ -534,7 +512,11 @@ export async function POST(request: Request) {
     ]);
 
     const playedDates = userRows.rows.map((r) => r.guess_date.slice(TRIPLE_DATE_PREFIX.length));
-    const streak = Math.max(1, computeStreakFromDates(playedDates, date));
+    const profileRes = await getProfileByDeviceId(deviceId).catch(() => ({ profile: null }));
+    const streak = Math.max(
+      1,
+      computeStreakFromDates(playedDates, date, profileRes.profile?.frozenDates)
+    );
     const savedRow = userRows.rows.find((r) => r.guess_date === dbDateKey);
     const attempt: DailyTripleAttemptDto = savedRow
       ? decodeSummaryFactId(

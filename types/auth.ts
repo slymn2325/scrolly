@@ -7,6 +7,8 @@ export interface LocalMemorySnapshot {
   dailyBestScore?: number;
   lastDailyQuizDate?: string;
   streak?: number;
+  streakFreezes?: number;
+  frozenDates?: string[];
   lastVisitDate?: string;
   seenIds?: string[];
   favoriteIds?: string[];
@@ -26,6 +28,8 @@ export interface AuthUserDto {
   dailyBestScore: number;
   lastDailyQuizDate: string;
   streak: number;
+  streakFreezes: number;
+  frozenDates: string[];
   lastVisitDate: string;
   seenIds: string[];
   favoriteIds: string[];

@@ -39,7 +39,14 @@ import {
   getFactPrimarySlug,
 } from '@/utils/factsData';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
-import { loadUserMemory, recordCategoryGuessAccuracy, addUserXp } from '@/utils/userMemory';
+import {
+  USER_MEMORY_UPDATED_EVENT,
+  addUserXp,
+  applyActivityStreak,
+  loadUserMemory,
+  recordCategoryGuessAccuracy,
+  type UserMemoryUpdatedDetail,
+} from '@/utils/userMemory';
 import { buildOgImagePath, shareOrDownloadOgStoryImage } from '@/utils/viralShare';
 
 interface DailyTripleStepRecord {
@@ -402,13 +409,6 @@ function accuracyToEmoji(accuracyPct: number): '🟩' | '🟨' | '🟥' {
   return '🟥';
 }
 
-function shiftUtcIso(isoDate: string, delta: number): string {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
-  dt.setUTCDate(dt.getUTCDate() + delta);
-  return dt.toISOString().slice(0, 10);
-}
-
 function readLocalState(): StoredDailyTripleState {
   if (typeof window === 'undefined') {
     return { lastCompletedDate: '', streak: 0, history: {} };
@@ -503,19 +503,47 @@ export default function DailyTripleGame({
   const [sidebarMem, setSidebarMem] = useState<{
     xp: number;
     streakDays: number;
+    streakFreezes: number;
     nickname: string | null;
     darkMode: boolean;
-  }>({ xp: 0, streakDays: 0, nickname: null, darkMode: false });
+  }>({ xp: 0, streakDays: 0, streakFreezes: 0, nickname: null, darkMode: false });
 
   useEffect(() => {
-    if (embedded || typeof window === 'undefined') return;
-    const mem = loadUserMemory();
-    setSidebarMem({
-      xp: mem.xp,
-      streakDays: mem.streakDays,
-      nickname: mem.nickname || null,
-      darkMode: document.documentElement.classList.contains('dark'),
-    });
+    if (typeof window === 'undefined') return;
+    const syncFromMemory = () => {
+      const mem = loadUserMemory();
+      setStreak(mem.streakDays);
+      if (!embedded) {
+        setSidebarMem({
+          xp: mem.xp,
+          streakDays: mem.streakDays,
+          streakFreezes: mem.streakFreezes,
+          nickname: mem.nickname || null,
+          darkMode: document.documentElement.classList.contains('dark'),
+        });
+      }
+    };
+    syncFromMemory();
+
+    const handleMemoryUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<UserMemoryUpdatedDetail>).detail;
+      if (!detail) return;
+      setStreak(detail.streakDays);
+      if (!embedded) {
+        setSidebarMem((prev) => ({
+          ...prev,
+          xp: detail.xp,
+          streakDays: detail.streakDays,
+          streakFreezes:
+            typeof detail.streakFreezes === 'number' ? detail.streakFreezes : prev.streakFreezes,
+          nickname: detail.nickname || prev.nickname,
+        }));
+      }
+    };
+
+    window.addEventListener(USER_MEMORY_UPDATED_EVENT, handleMemoryUpdated as EventListener);
+    return () =>
+      window.removeEventListener(USER_MEMORY_UPDATED_EVENT, handleMemoryUpdated as EventListener);
   }, [embedded]);
 
   const activeFact = facts[stepIdx] ?? facts[0];
@@ -549,17 +577,15 @@ export default function DailyTripleGame({
   }, []);
 
   useEffect(() => {
+    const unifiedMem = loadUserMemory();
     const local = readLocalState();
     const todaySaved = local.history[initialDate];
     if (todaySaved && todaySaved.steps.length === facts.length) {
       setCompletedSteps(todaySaved.steps);
-      setStreak(Math.max(1, local.streak));
+      setStreak(Math.max(1, unifiedMem.streakDays));
       setFinished(true);
-    } else if (
-      local.lastCompletedDate === initialDate ||
-      local.lastCompletedDate === shiftUtcIso(initialDate, -1)
-    ) {
-      setStreak(local.streak);
+    } else {
+      setStreak(unifiedMem.streakDays);
     }
 
     let cancelled = false;
@@ -591,13 +617,13 @@ export default function DailyTripleGame({
           setAvgIntuition(json.avgIntuition);
         }
         if (typeof json.streak === 'number' && json.streak > 0) {
-          setStreak((prev) => Math.max(prev, json.streak!));
+          setStreak((prev) => (prev > 0 ? prev : json.streak!));
         }
         if (json.attempt && json.attempt.steps.length === facts.length) {
           setCompletedSteps(json.attempt.steps);
           setFinished(true);
           if (json.attempt.streak > 0) {
-            setStreak(json.attempt.streak);
+            setStreak((prev) => Math.max(prev, json.attempt!.streak));
           }
         }
       })
@@ -710,13 +736,21 @@ export default function DailyTripleGame({
     );
     const emojis = nextSteps.map((s) => s.emoji);
     const prevLocal = readLocalState();
-    const yesterday = shiftUtcIso(initialDate, -1);
-    const nextStreak =
-      prevLocal.lastCompletedDate === initialDate
-        ? Math.max(1, prevLocal.streak)
-        : prevLocal.lastCompletedDate === yesterday
-          ? Math.max(1, prevLocal.streak + 1)
-          : 1;
+
+    let nextStreak: number;
+    if (onCompleteBonusXp) {
+      const predicted = applyActivityStreak(loadUserMemory());
+      nextStreak = Math.max(1, predicted.streakDays);
+      onCompleteBonusXp(25);
+    } else {
+      try {
+        const mem = loadUserMemory();
+        const updatedMem = addUserXp(mem, 25, 'daily_triple_complete');
+        nextStreak = Math.max(1, updatedMem.streakDays);
+      } catch {
+        nextStreak = Math.max(1, loadUserMemory().streakDays);
+      }
+    }
 
     writeLocalState({
       lastCompletedDate: initialDate,
@@ -735,17 +769,6 @@ export default function DailyTripleGame({
     });
     setStreak(nextStreak);
     setFinished(true);
-
-    if (onCompleteBonusXp) {
-      onCompleteBonusXp(25);
-    } else {
-      try {
-        const mem = loadUserMemory();
-        addUserXp(mem, 25, 'daily_triple_complete');
-      } catch {
-        // Ignore memory write issues
-      }
-    }
 
     const deviceId = getOrCreateDeviceId();
     fetch('/api/daily-triple', {
@@ -1281,6 +1304,7 @@ export default function DailyTripleGame({
         showQuizDot={false}
         xp={sidebarMem.xp}
         streakDays={sidebarMem.streakDays}
+        streakFreezes={sidebarMem.streakFreezes}
         accountLabel={sidebarMem.nickname}
       />
 

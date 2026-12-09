@@ -28,6 +28,12 @@ import type {
   GuestMergeMode,
   LocalMemorySnapshot,
 } from '@/types/auth';
+import {
+  MAX_STREAK_FREEZES,
+  applyActivityStreakWithFreezes,
+  sanitizeFrozenDates,
+  sanitizeStreakFreezes,
+} from '@/utils/streakFreeze';
 import type { SavedVocabularyEntry } from '@/types/vocabulary';
 
 export const SESSION_COOKIE_NAME = 'scrolly_session';
@@ -369,6 +375,8 @@ const USER_COLUMNS = [
   'daily_best_score',
   'last_daily_quiz_date',
   'streak',
+  'streak_freezes',
+  'frozen_dates',
   'last_visit_date',
   'seen_ids',
   'favorite_ids',
@@ -396,6 +404,8 @@ interface DbUserRow {
   daily_best_score: number | null;
   last_daily_quiz_date: string | null;
   streak: number | null;
+  streak_freezes?: number | null;
+  frozen_dates?: unknown;
   last_visit_date: string | null;
   seen_ids: unknown;
   favorite_ids: unknown;
@@ -427,6 +437,8 @@ function mapDbUserRowToDto(row: DbUserRow): AuthUserDto {
     dailyBestScore: sanitizeNonNegInt(row.daily_best_score, 0),
     lastDailyQuizDate: sanitizeDateStr(row.last_daily_quiz_date),
     streak: sanitizeNonNegInt(row.streak, 0, 36500),
+    streakFreezes: sanitizeStreakFreezes(row.streak_freezes),
+    frozenDates: sanitizeFrozenDates(row.frozen_dates),
     lastVisitDate: sanitizeDateStr(row.last_visit_date),
     seenIds: sanitizeStringArray(row.seen_ids, 2500),
     favoriteIds: sanitizeStringArray(row.favorite_ids, 500),
@@ -459,6 +471,8 @@ function createZeroStartUserRecord(email: string, id = randomUUID()): AuthUserDt
     dailyBestScore: 0,
     lastDailyQuizDate: '',
     streak: 0,
+    streakFreezes: 0,
+    frozenDates: [],
     lastVisitDate: '',
     seenIds: [],
     favoriteIds: [],
@@ -591,6 +605,21 @@ function mergeUserProgress(
       ? base.weeklyXp + verifiedGuestWeeklyXp
       : Math.max(base.weeklyXp, verifiedGuestWeeklyXp);
   const mergedStreak = Math.max(0, base.streak, guestProfile?.streak ?? 0);
+  const mergedFrozenDates = sanitizeFrozenDates([
+    ...base.frozenDates,
+    ...(guestProfile?.frozenDates ?? []),
+    ...(Array.isArray(snap.frozenDates) ? snap.frozenDates : []),
+  ]);
+  const mergedStreakFreezes =
+    typeof snap.streakFreezes === 'number' && Number.isFinite(snap.streakFreezes) && !guestProfile
+      ? sanitizeStreakFreezes(snap.streakFreezes)
+      : Math.min(
+          MAX_STREAK_FREEZES,
+          Math.max(
+            sanitizeStreakFreezes(base.streakFreezes),
+            sanitizeStreakFreezes(guestProfile?.streakFreezes)
+          )
+        );
 
   return {
     ...base,
@@ -600,6 +629,8 @@ function mergeUserProgress(
     dailyBestScore: mergedDaily.dailyBestScore,
     lastDailyQuizDate: mergedDaily.lastDailyQuizDate,
     streak: mergedStreak,
+    streakFreezes: mergedStreakFreezes,
+    frozenDates: mergedFrozenDates,
     lastVisitDate: resolveLatestDateStr(
       base.lastVisitDate,
       guestProfile?.lastVisitDate,
@@ -761,6 +792,8 @@ async function saveMergedUserToDb(
             dailyBestScore: user.dailyBestScore,
             lastDailyQuizDate: user.lastDailyQuizDate,
             streak: user.streak,
+            streakFreezes: user.streakFreezes,
+            frozenDates: [...user.frozenDates],
             lastVisitDate: user.lastVisitDate,
             seenIds: [...user.seenIds],
             favoriteIds: [...user.favoriteIds],
@@ -804,6 +837,8 @@ async function saveMergedUserToDb(
          linked_device_ids = $16::jsonb,
          guest_merged_at = COALESCE(guest_merged_at, $17::timestamptz),
          canonical_email = COALESCE(canonical_email, $18),
+         streak_freezes = $19,
+         frozen_dates = $20::jsonb,
          updated_at = NOW()
      WHERE id = $1
      RETURNING ${USER_SELECT_COLUMNS}`,
@@ -826,6 +861,8 @@ async function saveMergedUserToDb(
       JSON.stringify(user.linkedDeviceIds),
       user.guestMergedAt || null,
       canonicalizeEmail(user.email),
+      sanitizeStreakFreezes(user.streakFreezes),
+      JSON.stringify(sanitizeFrozenDates(user.frozenDates)),
     ]
   );
 
@@ -2057,17 +2094,21 @@ export async function syncAuthenticatedUserFromEvents(params: {
   if (!hasDatabaseUrl()) {
     const activeMap = getMemoryUserActiveDateMap();
     const today = new Date().toISOString().slice(0, 10);
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     let nextStreak = user.streak;
+    let nextStreakFreezes = sanitizeStreakFreezes(user.streakFreezes);
+    let nextFrozenDates = sanitizeFrozenDates(user.frozenDates);
     if (xpDelta > 0) {
       const lastActive = activeMap.get(user.id) || user.lastVisitDate;
-      if (lastActive === today) {
-        nextStreak = Math.max(user.streak, 1);
-      } else if (lastActive === yesterday) {
-        nextStreak = user.streak + 1;
-      } else {
-        nextStreak = 1;
-      }
+      const streakRes = applyActivityStreakWithFreezes({
+        streakDays: user.streak,
+        lastActiveDate: lastActive,
+        today,
+        streakFreezes: nextStreakFreezes,
+        frozenDates: nextFrozenDates,
+      });
+      nextStreak = streakRes.streakDays;
+      nextStreakFreezes = streakRes.streakFreezes;
+      nextFrozenDates = streakRes.frozenDates;
       activeMap.set(user.id, today);
     }
 
@@ -2077,6 +2118,8 @@ export async function syncAuthenticatedUserFromEvents(params: {
       xp: user.xp + xpDelta,
       weeklyXp: user.weeklyXp + xpDelta,
       streak: nextStreak,
+      streakFreezes: nextStreakFreezes,
+      frozenDates: nextFrozenDates,
       lastVisitDate: xpDelta > 0 ? today : user.lastVisitDate,
       seenIds: nextSeenIds,
       favoriteIds: nextFavoriteIds,
@@ -2100,9 +2143,30 @@ export async function syncAuthenticatedUserFromEvents(params: {
              CASE
                WHEN last_active_date = CURRENT_DATE THEN GREATEST(COALESCE(streak, 0), 1)
                WHEN last_active_date = (CURRENT_DATE - INTERVAL '1 day')::date THEN COALESCE(streak, 0) + 1
+               WHEN last_active_date = (CURRENT_DATE - INTERVAL '2 days')::date
+                 AND COALESCE(streak_freezes, 0) > 0
+                 AND COALESCE(streak, 0) > 0
+                 THEN COALESCE(streak, 0) + 1
                ELSE 1
              END
            ELSE COALESCE(streak, 0)
+         END,
+         streak_freezes = CASE
+           WHEN $3 > 0
+             AND last_active_date = (CURRENT_DATE - INTERVAL '2 days')::date
+             AND COALESCE(streak_freezes, 0) > 0
+             AND COALESCE(streak, 0) > 0
+             THEN GREATEST(0, COALESCE(streak_freezes, 0) - 1)
+           ELSE COALESCE(streak_freezes, 0)
+         END,
+         frozen_dates = CASE
+           WHEN $3 > 0
+             AND last_active_date = (CURRENT_DATE - INTERVAL '2 days')::date
+             AND COALESCE(streak_freezes, 0) > 0
+             AND COALESCE(streak, 0) > 0
+             AND NOT (COALESCE(frozen_dates, '[]'::jsonb) @> to_jsonb(ARRAY[TO_CHAR((CURRENT_DATE - INTERVAL '1 day')::date, 'YYYY-MM-DD')]))
+             THEN COALESCE(frozen_dates, '[]'::jsonb) || to_jsonb(ARRAY[TO_CHAR((CURRENT_DATE - INTERVAL '1 day')::date, 'YYYY-MM-DD')])
+           ELSE COALESCE(frozen_dates, '[]'::jsonb)
          END,
          last_active_date = CASE WHEN $3 > 0 THEN CURRENT_DATE ELSE last_active_date END,
          last_visit_date = CASE WHEN $3 > 0 THEN TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD') ELSE last_visit_date END,

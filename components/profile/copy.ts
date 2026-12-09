@@ -54,6 +54,13 @@ const copy = {
     themeToDark: 'Koyu tema',
     soundOn: 'Sesi kapat',
     soundOff: 'Sesi aç',
+    streakFreezesLabel: 'Dondurma',
+    streakProtected: 'Korumalı',
+    streakSavedBanner: 'Seri Kurtarıldı! Seri Dondurma {date} tarihinde serini korudu.',
+    dismissNotice: 'Bildirimi kapat',
+    frozenDayTooltip: 'Seri Dondurma ile korundu',
+    nextFreezeXp: 'Sonraki otomatik Seri Dondurma için {xp} XP kaldı',
+    maxFreezesEquipped: 'Maksimum Seri Dondurma dolu (2/2)',
   },
   en: {
     appearance: 'Appearance',
@@ -108,6 +115,13 @@ const copy = {
     themeToDark: 'Dark theme',
     soundOn: 'Mute',
     soundOff: 'Sound on',
+    streakFreezesLabel: 'Freezes',
+    streakProtected: 'Protected',
+    streakSavedBanner: 'Streak Saved! A Streak Freeze protected your streak on {date}.',
+    dismissNotice: 'Dismiss notice',
+    frozenDayTooltip: 'Protected by Streak Freeze',
+    nextFreezeXp: '{xp} XP until your next automatic Streak Freeze',
+    maxFreezesEquipped: 'Max Streak Freezes equipped (2/2)',
   },
 } as const;
 

@@ -19,6 +19,7 @@ import type { SavedVocabularyEntry, VocabPartOfSpeech } from '@/types/vocabulary
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import { consumeXpBudget } from '@/lib/rateLimit';
+import { sanitizeFrozenDates, sanitizeStreakFreezes } from '@/utils/streakFreeze';
 
 export interface PersistedProfileDto {
   deviceId: string;
@@ -30,6 +31,8 @@ export interface PersistedProfileDto {
   dailyBestScore: number;
   lastDailyQuizDate: string;
   streak: number;
+  streakFreezes?: number;
+  frozenDates?: string[];
   lastVisitDate: string;
   seenIds: string[];
   favoriteIds: string[];
@@ -56,6 +59,8 @@ export interface ProfileUpsertInput {
   dailyBestScore?: number;
   lastDailyQuizDate?: string;
   streak?: number;
+  streakFreezes?: number;
+  frozenDates?: string[];
   lastVisitDate?: string;
   seenIds?: string[];
   favoriteIds?: string[];
@@ -580,6 +585,8 @@ export async function getProfileByDeviceId(
     daily_best_score: number | null;
     last_daily_quiz_date: string | null;
     streak: number | null;
+    streak_freezes: number | null;
+    frozen_dates: unknown;
     last_visit_date: string | null;
     seen_ids: unknown;
     favorite_ids: unknown;
@@ -596,7 +603,7 @@ export async function getProfileByDeviceId(
     updated_at: Date | string | null;
   }>(
     `SELECT device_id, user_id, username, handle, xp, weekly_xp, daily_best_score,
-            last_daily_quiz_date, streak, last_visit_date,
+            last_daily_quiz_date, streak, streak_freezes, frozen_dates, last_visit_date,
             seen_ids, favorite_ids, liked_ids, vocab_notebook,
             category_weights, category_accuracy, badges,
             ui_lang, native_lang, learning_langs, active_target_lang, weekly_digest_opt_in,
@@ -626,6 +633,8 @@ export async function getProfileByDeviceId(
       dailyBestScore: sanitizeNonNegInt(row.daily_best_score, 0),
       lastDailyQuizDate: sanitizeDateStr(row.last_daily_quiz_date),
       streak: sanitizeNonNegInt(row.streak, 0, 36500),
+      streakFreezes: sanitizeStreakFreezes(row.streak_freezes),
+      frozenDates: sanitizeFrozenDates(row.frozen_dates),
       lastVisitDate: sanitizeDateStr(row.last_visit_date),
       seenIds: sanitizeStringArray(row.seen_ids, 2500),
       favoriteIds: sanitizeStringArray(row.favorite_ids, 500),
@@ -671,6 +680,8 @@ export async function upsertProfileState(
       dailyBestScore: 0,
       lastDailyQuizDate: '',
       streak: 0,
+      streakFreezes: 0,
+      frozenDates: [],
       lastVisitDate: '',
       seenIds: [],
       favoriteIds: [],
@@ -697,14 +708,14 @@ export async function upsertProfileState(
     const res = await pool.query(
       `INSERT INTO profiles (
         device_id, user_id, username, handle, xp, weekly_xp, daily_best_score,
-        last_daily_quiz_date, streak, last_visit_date, last_active_date,
+        last_daily_quiz_date, streak, streak_freezes, frozen_dates, last_visit_date, last_active_date,
         seen_ids, favorite_ids, liked_ids, vocab_notebook,
         category_weights, category_accuracy, badges,
         ui_lang, native_lang, learning_langs, active_target_lang, weekly_digest_opt_in,
         updated_at
       ) VALUES (
         $1, NULL, $2, $3, 0, 0, 0,
-        '', 0, '', NULL,
+        '', 0, 0, '[]'::jsonb, '', NULL,
         '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb,
         '{}'::jsonb, '{}'::jsonb, '[]'::jsonb,
         NULL, NULL, '{"en"}'::text[], 'en', FALSE,
@@ -719,6 +730,8 @@ export async function upsertProfileState(
         daily_best_score = 0,
         last_daily_quiz_date = '',
         streak = 0,
+        streak_freezes = 0,
+        frozen_dates = '[]'::jsonb,
         last_visit_date = '',
         last_active_date = NULL,
         seen_ids = '[]'::jsonb,
@@ -773,6 +786,14 @@ export async function upsertProfileState(
   const finalDailyBest = prev?.dailyBestScore ?? 0;
   const streak =
     boundedXp > 0 ? Math.max(1, prev?.streak ?? 0) : (prev?.streak ?? 0);
+  const nextStreakFreezes =
+    typeof input.streakFreezes === 'number' && Number.isFinite(input.streakFreezes)
+      ? sanitizeStreakFreezes(input.streakFreezes)
+      : sanitizeStreakFreezes(prev?.streakFreezes);
+  const mergedFrozenDates = sanitizeFrozenDates([
+    ...(prev?.frozenDates ?? []),
+    ...(Array.isArray(input.frozenDates) ? input.frozenDates : []),
+  ]);
 
   const mergedSeen = sanitizeStringArray(
     [...(prev?.seenIds ?? []), ...(input.seenIds ?? [])],
@@ -846,6 +867,8 @@ export async function upsertProfileState(
     dailyBestScore: finalDailyBest,
     lastDailyQuizDate: nextDailyQuizDate,
     streak,
+    streakFreezes: nextStreakFreezes,
+    frozenDates: mergedFrozenDates,
     lastVisitDate,
     seenIds: mergedSeen,
     favoriteIds: finalFavorites,
@@ -876,6 +899,7 @@ export async function upsertProfileState(
       seen_ids, favorite_ids, liked_ids, vocab_notebook,
       category_weights, category_accuracy, badges,
       ui_lang, native_lang, learning_langs, active_target_lang, weekly_digest_opt_in,
+      streak_freezes, frozen_dates,
       updated_at
     ) VALUES (
       $1, $2, $3, $4, $5, $6, $7,
@@ -883,6 +907,7 @@ export async function upsertProfileState(
       $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb,
       $15::jsonb, $16::jsonb, $17::jsonb,
       $18, $19, $20::text[], $21, $22,
+      $23, $24::jsonb,
       NOW()
     )
     ON CONFLICT (device_id) DO UPDATE SET
@@ -922,6 +947,8 @@ export async function upsertProfileState(
       learning_langs = EXCLUDED.learning_langs,
       active_target_lang = COALESCE(EXCLUDED.active_target_lang, profiles.active_target_lang),
       weekly_digest_opt_in = EXCLUDED.weekly_digest_opt_in,
+      streak_freezes = EXCLUDED.streak_freezes,
+      frozen_dates = EXCLUDED.frozen_dates,
       updated_at = NOW()`,
     [
       cleanId,
@@ -946,6 +973,8 @@ export async function upsertProfileState(
       nextLearningLangs,
       nextActiveTargetLang,
       nextWeeklyDigestOptIn,
+      nextStreakFreezes,
+      JSON.stringify(mergedFrozenDates),
     ]
   );
 
@@ -1507,9 +1536,30 @@ export async function recordQuizSubmission(input: {
           CASE
             WHEN profiles.last_active_date = CURRENT_DATE THEN GREATEST(COALESCE(profiles.streak, 0), 1)
             WHEN profiles.last_active_date = (CURRENT_DATE - INTERVAL '1 day')::date THEN COALESCE(profiles.streak, 0) + 1
+            WHEN profiles.last_active_date = (CURRENT_DATE - INTERVAL '2 days')::date
+              AND COALESCE(profiles.streak_freezes, 0) > 0
+              AND COALESCE(profiles.streak, 0) > 0
+              THEN COALESCE(profiles.streak, 0) + 1
             ELSE 1
           END
         ELSE COALESCE(profiles.streak, 0)
+      END,
+      streak_freezes = CASE
+        WHEN $4 > 0
+          AND profiles.last_active_date = (CURRENT_DATE - INTERVAL '2 days')::date
+          AND COALESCE(profiles.streak_freezes, 0) > 0
+          AND COALESCE(profiles.streak, 0) > 0
+          THEN GREATEST(0, COALESCE(profiles.streak_freezes, 0) - 1)
+        ELSE COALESCE(profiles.streak_freezes, 0)
+      END,
+      frozen_dates = CASE
+        WHEN $4 > 0
+          AND profiles.last_active_date = (CURRENT_DATE - INTERVAL '2 days')::date
+          AND COALESCE(profiles.streak_freezes, 0) > 0
+          AND COALESCE(profiles.streak, 0) > 0
+          AND NOT (COALESCE(profiles.frozen_dates, '[]'::jsonb) @> to_jsonb(ARRAY[TO_CHAR((CURRENT_DATE - INTERVAL '1 day')::date, 'YYYY-MM-DD')]))
+          THEN COALESCE(profiles.frozen_dates, '[]'::jsonb) || to_jsonb(ARRAY[TO_CHAR((CURRENT_DATE - INTERVAL '1 day')::date, 'YYYY-MM-DD')])
+        ELSE COALESCE(profiles.frozen_dates, '[]'::jsonb)
       END,
       last_active_date = CASE WHEN $4 > 0 THEN CURRENT_DATE ELSE profiles.last_active_date END,
       updated_at = NOW()`,

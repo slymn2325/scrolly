@@ -1313,6 +1313,8 @@ export default function HomeClient({
             dailyBestScore: cur.dailyBestScore,
             lastDailyQuizDate: cur.lastDailyQuizDate,
             streak: cur.streakDays,
+            streakFreezes: cur.streakFreezes,
+            frozenDates: cur.frozenDates,
             lastVisitDate: cur.lastVisitDate,
             seenIds: cur.seenIds,
             favoriteIds: cur.favoriteIds,
@@ -1480,6 +1482,8 @@ export default function HomeClient({
         dailyBestScore: memory.dailyBestScore,
         lastDailyQuizDate: memory.lastDailyQuizDate,
         streak: memory.streakDays,
+        streakFreezes: memory.streakFreezes,
+        frozenDates: memory.frozenDates,
         lastVisitDate: memory.lastVisitDate,
         seenIds: memory.seenIds,
         favoriteIds: memory.favoriteIds,
@@ -1504,6 +1508,8 @@ export default function HomeClient({
     memory.dailyBestScore,
     memory.lastDailyQuizDate,
     memory.streakDays,
+    memory.streakFreezes,
+    memory.frozenDates,
     memory.lastVisitDate,
     memory.nickname,
     memory.seenIds,
@@ -3195,6 +3201,8 @@ export default function HomeClient({
                 dailyBestScore: cur.dailyBestScore,
                 lastDailyQuizDate: cur.lastDailyQuizDate,
                 streak: cur.streakDays,
+                streakFreezes: cur.streakFreezes,
+                frozenDates: cur.frozenDates,
                 lastVisitDate: cur.lastVisitDate,
                 seenIds: cur.seenIds,
                 favoriteIds: cur.favoriteIds,
@@ -3226,6 +3234,7 @@ export default function HomeClient({
         showQuizDot={showQuizDot}
         xp={memory.xp}
         streakDays={memory.streakDays}
+        streakFreezes={memory.streakFreezes}
         accountLabel={authUser?.nickname || memory.nickname || null}
         accountEmail={authUser?.email || null}
         onSelectTab={handleDockSelectTab}

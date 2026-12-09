@@ -37,6 +37,11 @@
   --cik-butter-text: #92400E;
   --cik-rose: #FEE2E2;
   --cik-rose-text: #991B1B;
+  --cik-ice: #E0F2FE;
+  --cik-ice-soft: #F0F9FF;
+  --cik-ice-border: #BAE6FD;
+  --cik-ice-text: #0369A1;
+  --cik-ice-icon: #0284C7;
   --cik-focus: #4F46E5;
   --cik-sticker-rim: #E2E8F0;
 
@@ -186,6 +191,11 @@ html.dark {
   --cik-butter-text: #FDE68A;
   --cik-rose: #450A0A;
   --cik-rose-text: #FECACA;
+  --cik-ice: #0C4A6E;
+  --cik-ice-soft: #082F49;
+  --cik-ice-border: #075985;
+  --cik-ice-text: #BAE6FD;
+  --cik-ice-icon: #38BDF8;
   --cik-focus: #818CF8;
   --cik-sticker-rim: #1F2937;
   --cik-e1: 0 1px 2px rgb(0 0 0 / 0.35);

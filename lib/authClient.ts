@@ -121,6 +121,8 @@ export function buildLocalSnapshot(overrideMemory?: UserMemoryState): LocalMemor
     dailyBestScore: mem.dailyBestScore,
     lastDailyQuizDate: mem.lastDailyQuizDate,
     streak: mem.streakDays,
+    streakFreezes: mem.streakFreezes,
+    frozenDates: mem.frozenDates,
     lastVisitDate: mem.lastVisitDate,
     seenIds: mem.seenIds,
     favoriteIds: savedFactIds,
@@ -174,6 +176,12 @@ export function hydrateLocalMemoryFromAuthUser(
       lastDailyQuizDate: user.lastDailyQuizDate,
       highestLeagueId: getLeagueInfo(user.xp, local.lang).id,
       streakDays: user.streak,
+      streakFreezes: user.streakFreezes ?? 0,
+      frozenDates: Array.isArray(user.frozenDates) ? [...user.frozenDates] : [],
+      lastFreezeUsedDate:
+        Array.isArray(user.frozenDates) && user.frozenDates.length > 0
+          ? user.frozenDates[user.frozenDates.length - 1]
+          : '',
       lastVisitDate: user.lastVisitDate || local.lastVisitDate,
       lastActiveDate: user.streak > 0 ? user.lastVisitDate || local.lastVisitDate : '',
       seenIds: [...(user.seenIds ?? [])],
@@ -201,6 +209,8 @@ export function hydrateLocalMemoryFromAuthUser(
     dailyBestScore: user.dailyBestScore,
     lastDailyQuizDate: user.lastDailyQuizDate,
     streak: user.streak,
+    streakFreezes: user.streakFreezes,
+    frozenDates: user.frozenDates,
     lastVisitDate: user.lastVisitDate,
     lastActiveDate: user.streak > 0 ? user.lastVisitDate : '',
     seenIds: user.seenIds,

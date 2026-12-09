@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Flame, Mail, Moon, PanelLeftClose, PanelLeftOpen, Sparkles, Sun, WifiOff } from 'lucide-react';
+import { Flame, Mail, Moon, PanelLeftClose, PanelLeftOpen, Shield, Sparkles, Sun, WifiOff } from 'lucide-react';
 import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import { type Language } from '@/i18n/translations';
 import {
@@ -29,6 +29,7 @@ export interface DesktopLeftNavProps {
   showQuizDot: boolean;
   xp: number;
   streakDays: number;
+  streakFreezes?: number;
   accountLabel?: string | null;
   accountEmail?: string | null;
   onSelectTab?: (tab: DockTabId) => void;
@@ -68,6 +69,7 @@ export default function DesktopLeftNav({
   showQuizDot,
   xp,
   streakDays,
+  streakFreezes = 0,
   accountLabel = null,
   accountEmail = null,
   onSelectTab,
@@ -322,13 +324,22 @@ export default function DesktopLeftNav({
           ) : null}
           <div
             data-testid="desktop-session-box"
-            title={`${streakDays} ${chrome.dayShort} · ${xp.toLocaleString(locale)} XP`}
+            title={`${streakDays} ${chrome.dayShort}${streakFreezes > 0 ? ` · ${streakFreezes} ${t.streakFreezesLabel}` : ''} · ${xp.toLocaleString(locale)} XP`}
             className="flex w-full flex-col items-center gap-1 rounded-xl border border-cik-line bg-cik-surface px-1 py-2 text-center shadow-sm"
           >
             <span className="inline-flex items-center gap-0.5 text-[10px] font-bold tabular-nums text-cik-butter-text">
               <Flame className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>{streakDays}</span>
             </span>
+            {streakFreezes > 0 ? (
+              <span
+                data-testid="desktop-streak-freeze-pill"
+                className="inline-flex items-center gap-0.5 rounded-full border border-cik-ice-border bg-cik-ice px-1 py-0.5 text-[10px] font-semibold tabular-nums text-cik-ice-text"
+              >
+                <Shield className="h-2.5 w-2.5 shrink-0 fill-current text-cik-ice-icon" aria-hidden="true" />
+                <span>{streakFreezes}</span>
+              </span>
+            ) : null}
             <span className="rounded bg-cik-cta/10 px-1 py-0.5 text-[10px] font-extrabold tabular-nums text-cik-cta">
               {xp}
             </span>
@@ -350,12 +361,24 @@ export default function DesktopLeftNav({
             className="rounded-2xl border border-cik-line bg-cik-surface p-3.5 shadow-sm"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold tabular-nums text-cik-butter-text">
-                <Flame className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>
-                  {streakDays} {chrome.dayShort}
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold tabular-nums text-cik-butter-text">
+                  <Flame className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {streakDays} {chrome.dayShort}
+                  </span>
                 </span>
-              </span>
+                {streakFreezes > 0 ? (
+                  <span
+                    data-testid="desktop-streak-freeze-pill"
+                    title={`${streakFreezes} ${t.streakFreezeTooltip}`}
+                    className="inline-flex items-center gap-0.5 rounded-full border border-cik-ice-border bg-cik-ice px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-cik-ice-text"
+                  >
+                    <Shield className="h-3 w-3 shrink-0 fill-current text-cik-ice-icon" aria-hidden="true" />
+                    <span>{streakFreezes}</span>
+                  </span>
+                ) : null}
+              </div>
               <span className="rounded-lg bg-cik-cta/10 px-2 py-0.5 text-xs font-bold tabular-nums text-cik-cta">
                 {xp.toLocaleString(locale)} XP
               </span>

@@ -3,6 +3,16 @@ import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/langua
 import { isAppearanceMode, resolveDocumentDark, type AppearanceMode } from '@/lib/theme';
 import { cryptoRandomUuid } from '@/utils/cryptoRandom';
 import { LEAGUE_SHIELD_MAP, type LeagueTierId } from '@/utils/icons8Assets';
+import {
+  FREEZE_XP_INTERVAL,
+  MAX_STREAK_FREEZES,
+  applyActivityStreakWithFreezes,
+  applyFreezeAwards,
+  isValidIsoDate,
+  resolveStreakOnLoad,
+  sanitizeFrozenDates,
+  sanitizeStreakFreezes,
+} from '@/utils/streakFreeze';
 
 export type { AppearanceMode };
 
@@ -65,6 +75,14 @@ export interface UserMemoryState {
   categoryWeights: CategoryWeightsMap;
   categoryAccuracy?: Record<CategoryId, CategoryAccuracyStat>;
   streakDays: number;
+  /** Number of equipped Streak Freeze shields (0 to 2). */
+  streakFreezes: number;
+  /** Local YYYY-MM-DD calendar dates protected by an automatic Streak Freeze. */
+  frozenDates: string[];
+  /** XP milestone at which the previous automatic Streak Freeze was awarded. */
+  lastFreezeEarnedAtXp: number;
+  /** Most recent local YYYY-MM-DD date protected by a consumed Streak Freeze. */
+  lastFreezeUsedDate: string;
   lastVisitDate: string;
   /** Local calendar day (YYYY-MM-DD) of the last real XP / discovery action. Empty for clean guests. */
   lastActiveDate?: string;
@@ -470,15 +488,6 @@ export function isLegacyUntaggedOrTag42Nickname(name: string | undefined | null)
   );
 }
 
-function getYesterdayDateString(): string {
-  const dt = new Date();
-  dt.setDate(dt.getDate() - 1);
-  const y = dt.getFullYear();
-  const m = String(dt.getMonth() + 1).padStart(2, '0');
-  const d = String(dt.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 function readCookie(name: string): string | null {
   if (typeof document === 'undefined') return null;
   const prefix = `${encodeURIComponent(name)}=`;
@@ -526,6 +535,10 @@ export function getDefaultUserState(lang: Language = 'tr'): UserMemoryState {
     categoryWeights: createEmptyWeights(),
     categoryAccuracy: createEmptyCategoryAccuracy(),
     streakDays: 0,
+    streakFreezes: 0,
+    frozenDates: [],
+    lastFreezeEarnedAtXp: 0,
+    lastFreezeUsedDate: '',
     lastVisitDate: '',
     lastActiveDate: '',
     badges: [],
@@ -614,7 +627,6 @@ export function loadUserMemory(): UserMemoryState {
   }
 
   const today = getTodayDateString();
-  const yesterday = getYesterdayDateString();
 
   const resolvedXpForStreak = typeof parsed?.xp === 'number' && parsed.xp > 0 ? parsed.xp : 0;
   const parsedSeenCount = Array.isArray(parsed?.seenIds) ? parsed.seenIds.length : 0;
@@ -630,15 +642,34 @@ export function loadUserMemory(): UserMemoryState {
     typeof parsed?.streakDays === 'number' && Number.isFinite(parsed.streakDays)
       ? Math.max(0, Math.floor(parsed.streakDays))
       : 0;
-  // Strict zero-start: streak only survives when the last real activity was today or yesterday.
-  const streakDays =
-    hasRealActivity && (lastActiveDate === today || lastActiveDate === yesterday)
-      ? storedStreak
-      : 0;
+  const storedFreezes = sanitizeStreakFreezes(parsed?.streakFreezes);
+  const storedFrozenDates = sanitizeFrozenDates(parsed?.frozenDates);
+  const storedLastFreezeUsedDate = isValidIsoDate(parsed?.lastFreezeUsedDate)
+    ? parsed.lastFreezeUsedDate
+    : '';
+  const streakResolution = resolveStreakOnLoad({
+    streakDays: storedStreak,
+    lastActiveDate,
+    today,
+    hasRealActivity,
+    streakFreezes: storedFreezes,
+    frozenDates: storedFrozenDates,
+    lastFreezeUsedDate: storedLastFreezeUsedDate,
+  });
+  const streakDays = streakResolution.streakDays;
+  const streakFreezes = streakResolution.streakFreezes;
+  const frozenDates = streakResolution.frozenDates;
+  const lastFreezeUsedDate = streakResolution.lastFreezeUsedDate;
 
   const resolvedLang: Language =
     parsed?.lang === 'tr' || parsed?.lang === 'en' ? parsed.lang : detectBrowserLanguage();
   const resolvedXp = typeof parsed?.xp === 'number' ? parsed.xp : 0;
+  const lastFreezeEarnedAtXp =
+    typeof parsed?.lastFreezeEarnedAtXp === 'number' &&
+    Number.isFinite(parsed.lastFreezeEarnedAtXp) &&
+    parsed.lastFreezeEarnedAtXp >= 0
+      ? Math.floor(parsed.lastFreezeEarnedAtXp)
+      : Math.floor(Math.max(0, resolvedXp) / FREEZE_XP_INTERVAL) * FREEZE_XP_INTERVAL;
   const computedLeague = getLeagueInfo(resolvedXp, resolvedLang).id;
   const savedHighest = parsed?.highestLeagueId;
   const highestLeagueId: LeagueTierId =
@@ -709,6 +740,10 @@ export function loadUserMemory(): UserMemoryState {
       parsed?.categoryAccuracy as Partial<Record<string, Partial<CategoryAccuracyStat>>> | undefined
     ),
     streakDays,
+    streakFreezes,
+    frozenDates,
+    lastFreezeEarnedAtXp,
+    lastFreezeUsedDate,
     lastVisitDate: today,
     lastActiveDate,
     badges: normalizeBadges(parsed?.badges),
@@ -751,6 +786,10 @@ export function saveUserMemory(state: UserMemoryState): void {
     seenIds: persistedState.seenIds.slice(-40),
     categoryWeights: persistedState.categoryWeights,
     streakDays: persistedState.streakDays,
+    streakFreezes: persistedState.streakFreezes,
+    frozenDates: persistedState.frozenDates.slice(-14),
+    lastFreezeEarnedAtXp: persistedState.lastFreezeEarnedAtXp,
+    lastFreezeUsedDate: persistedState.lastFreezeUsedDate,
     lastVisitDate: persistedState.lastVisitDate,
     badges: persistedState.badges,
     cookieAccepted: persistedState.cookieAccepted,
@@ -770,6 +809,7 @@ export function saveUserMemory(state: UserMemoryState): void {
           xp: persistedState.xp,
           weeklyXp: persistedState.weeklyXp,
           streakDays: persistedState.streakDays,
+          streakFreezes: persistedState.streakFreezes,
           nickname: persistedState.nickname,
         },
       })
@@ -786,6 +826,7 @@ export interface UserMemoryUpdatedDetail {
   xp: number;
   weeklyXp: number;
   streakDays: number;
+  streakFreezes: number;
   nickname: string;
 }
 
@@ -812,21 +853,62 @@ function emitXpGained(state: UserMemoryState, amount: number, source: string): v
 
 /**
  * Marks today as a real active day. A clean guest moves from `0` to `1` on the very first
- * XP / discovery action; consecutive days increment, broken streaks restart at `1`.
+ * XP / discovery action; consecutive days increment, 1-2 missed days are bridged automatically
+ * when Streak Freezes are available, and unprotected gaps restart at `1`.
  */
 export function applyActivityStreak(state: UserMemoryState): UserMemoryState {
   const today = getTodayDateString();
-  if (state.lastActiveDate === today && state.streakDays >= 1) {
+  const res = applyActivityStreakWithFreezes({
+    streakDays: state.streakDays,
+    lastActiveDate: state.lastActiveDate,
+    today,
+    streakFreezes: state.streakFreezes,
+    frozenDates: state.frozenDates,
+    lastFreezeUsedDate: state.lastFreezeUsedDate,
+  });
+  const awards = applyFreezeAwards({
+    prevStreak: state.streakDays,
+    nextStreak: res.streakDays,
+    nextXp: state.xp,
+    streakFreezes: res.streakFreezes,
+    lastFreezeEarnedAtXp: state.lastFreezeEarnedAtXp,
+  });
+  if (
+    res.streakDays === state.streakDays &&
+    res.lastActiveDate === state.lastActiveDate &&
+    awards.streakFreezes === state.streakFreezes &&
+    awards.lastFreezeEarnedAtXp === state.lastFreezeEarnedAtXp &&
+    res.frozenDates.length === state.frozenDates.length &&
+    res.lastFreezeUsedDate === state.lastFreezeUsedDate
+  ) {
     return state;
   }
-  const yesterday = getYesterdayDateString();
-  const nextStreak =
-    state.lastActiveDate === today
-      ? Math.max(1, state.streakDays)
-      : state.lastActiveDate === yesterday && state.streakDays >= 1
-        ? state.streakDays + 1
-        : 1;
-  return { ...state, streakDays: nextStreak, lastActiveDate: today };
+  return {
+    ...state,
+    streakDays: res.streakDays,
+    lastActiveDate: res.lastActiveDate,
+    streakFreezes: awards.streakFreezes,
+    frozenDates: res.frozenDates,
+    lastFreezeEarnedAtXp: awards.lastFreezeEarnedAtXp,
+    lastFreezeUsedDate: res.lastFreezeUsedDate,
+  };
+}
+
+function withXpFreezeAwards(state: UserMemoryState, nextXp: number): {
+  streakFreezes: number;
+  lastFreezeEarnedAtXp: number;
+} {
+  const awards = applyFreezeAwards({
+    prevStreak: state.streakDays,
+    nextStreak: state.streakDays,
+    nextXp,
+    streakFreezes: state.streakFreezes,
+    lastFreezeEarnedAtXp: state.lastFreezeEarnedAtXp,
+  });
+  return {
+    streakFreezes: awards.streakFreezes,
+    lastFreezeEarnedAtXp: awards.lastFreezeEarnedAtXp,
+  };
 }
 
 export function addUserXp(
@@ -836,11 +918,14 @@ export function addUserXp(
 ): UserMemoryState {
   const base = amount > 0 ? applyActivityStreak(state) : state;
   const nextXp = Math.max(0, base.xp + amount);
+  const freezeAwards = withXpFreezeAwards(base, nextXp);
   const currentTier = getLeagueInfo(nextXp, base.lang).id;
   const nextState: UserMemoryState = {
     ...base,
     xp: nextXp,
     weeklyXp: Math.max(0, base.weeklyXp + amount),
+    streakFreezes: freezeAwards.streakFreezes,
+    lastFreezeEarnedAtXp: freezeAwards.lastFreezeEarnedAtXp,
     highestLeagueId:
       LEAGUE_ORDER[currentTier] > LEAGUE_ORDER[base.highestLeagueId]
         ? currentTier
@@ -862,10 +947,14 @@ export function recordCategoryGuessAccuracy(
 
   // Any locked guess is a real engagement action, even when it earns 0 XP.
   const base = applyActivityStreak(state);
+  const nextXp = Math.max(0, base.xp + xpAmount);
+  const freezeAwards = withXpFreezeAwards(base, nextXp);
   const nextState: UserMemoryState = {
     ...base,
-    xp: Math.max(0, base.xp + xpAmount),
+    xp: nextXp,
     weeklyXp: Math.max(0, base.weeklyXp + xpAmount),
+    streakFreezes: freezeAwards.streakFreezes,
+    lastFreezeEarnedAtXp: freezeAwards.lastFreezeEarnedAtXp,
     categoryAccuracy: nextAccuracy,
   };
   saveUserMemory(nextState);
@@ -890,6 +979,7 @@ export function recordCardRead(
   const xpGain = isNew ? 15 : 5;
   const base = applyActivityStreak(state);
   const nextXp = base.xp + xpGain;
+  const freezeAwards = withXpFreezeAwards(base, nextXp);
   const currentTier = getLeagueInfo(nextXp, base.lang).id;
   const highestLeagueId =
     LEAGUE_ORDER[currentTier] > LEAGUE_ORDER[base.highestLeagueId]
@@ -900,6 +990,8 @@ export function recordCardRead(
     ...base,
     xp: nextXp,
     weeklyXp: base.weeklyXp + xpGain,
+    streakFreezes: freezeAwards.streakFreezes,
+    lastFreezeEarnedAtXp: freezeAwards.lastFreezeEarnedAtXp,
     highestLeagueId,
     seenIds,
     recentFiveIds,
@@ -968,10 +1060,14 @@ export function toggleFavoriteFact(
   const weightDelta = exists ? 0 : 2;
   const xpDelta = exists ? 0 : 10;
   const base = exists ? state : applyActivityStreak(state);
+  const nextXp = base.xp + xpDelta;
+  const freezeAwards = withXpFreezeAwards(base, nextXp);
   const nextState: UserMemoryState = {
     ...base,
-    xp: base.xp + xpDelta,
+    xp: nextXp,
     weeklyXp: base.weeklyXp + xpDelta,
+    streakFreezes: freezeAwards.streakFreezes,
+    lastFreezeEarnedAtXp: freezeAwards.lastFreezeEarnedAtXp,
     favoriteIds,
     categoryWeights: {
       ...base.categoryWeights,
@@ -1064,6 +1160,7 @@ export function completeMemoryQuiz(
   const base = applyActivityStreak(state);
   const nextXp = base.xp + earnedXp;
   const nextWeeklyXp = base.weeklyXp + earnedXp;
+  const freezeAwards = withXpFreezeAwards(base, nextXp);
   const currentTier = getLeagueInfo(nextXp, base.lang).id;
   const highestLeagueId =
     LEAGUE_ORDER[currentTier] > LEAGUE_ORDER[base.highestLeagueId]
@@ -1077,6 +1174,8 @@ export function completeMemoryQuiz(
     ...base,
     xp: nextXp,
     weeklyXp: nextWeeklyXp,
+    streakFreezes: freezeAwards.streakFreezes,
+    lastFreezeEarnedAtXp: freezeAwards.lastFreezeEarnedAtXp,
     highestLeagueId,
     dailyBestScore:
       quizMode === 'daily'
@@ -1109,6 +1208,10 @@ export function resetUserMemory(): UserMemoryState {
   fresh.dailyBestScore = 0;
   fresh.lastDailyQuizDate = '';
   fresh.streakDays = 0;
+  fresh.streakFreezes = 0;
+  fresh.frozenDates = [];
+  fresh.lastFreezeEarnedAtXp = 0;
+  fresh.lastFreezeUsedDate = '';
   fresh.lastActiveDate = '';
   fresh.badges = [];
   lastSyncedThemeDark = fresh.darkMode;
@@ -1132,6 +1235,8 @@ export interface RemoteProfileMergeInput {
   dailyBestScore?: number;
   lastDailyQuizDate?: string;
   streak?: number;
+  streakFreezes?: number;
+  frozenDates?: string[];
   lastVisitDate?: string;
   lastActiveDate?: string;
   seenIds?: string[];
@@ -1180,6 +1285,20 @@ export function mergeRemoteProfileIntoMemory(
       ? Math.max(0, Math.floor(remote.streak))
       : 0;
   const mergedStreak = Math.max(local.streakDays, remoteStreak);
+  const mergedFrozenDates = sanitizeFrozenDates([
+    ...local.frozenDates,
+    ...(Array.isArray(remote.frozenDates) ? remote.frozenDates : []),
+  ]);
+  const remoteFreezes =
+    typeof remote.streakFreezes === 'number' && Number.isFinite(remote.streakFreezes)
+      ? sanitizeStreakFreezes(remote.streakFreezes)
+      : null;
+  const mergedStreakFreezes =
+    remoteFreezes !== null
+      ? Math.min(MAX_STREAK_FREEZES, Math.max(local.streakFreezes, remoteFreezes))
+      : local.streakFreezes;
+  const latestFrozenDate =
+    mergedFrozenDates.length > 0 ? mergedFrozenDates[mergedFrozenDates.length - 1] : '';
 
   const remoteWeights = normalizeWeights(remote.categoryWeights);
   const mergedWeights = createEmptyWeights();
@@ -1238,6 +1357,9 @@ export function mergeRemoteProfileIntoMemory(
     categoryWeights: mergedWeights,
     categoryAccuracy: mergedAccuracy,
     streakDays: mergedStreak,
+    streakFreezes: mergedStreakFreezes,
+    frozenDates: mergedFrozenDates,
+    lastFreezeUsedDate: local.lastFreezeUsedDate || latestFrozenDate,
     lastVisitDate: local.lastVisitDate || remote.lastVisitDate || getTodayDateString(),
     lastActiveDate:
       mergedStreak > 0
