@@ -400,9 +400,22 @@ export function loadSeedFactsFromDisk(): FactCard[] {
   return merged;
 }
 
-async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
+export async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
   const initialFacts = loadSeedFactsFromDisk();
   const initialSlugs = initialFacts.map((fact) => getFactPrimarySlug(fact));
+  const mythSlugs = initialFacts
+    .filter((fact) => fact.cardType === 'myth_fact' || fact.cardType === 'myth_buster' || Boolean(fact.mythFact))
+    .map((fact) => getFactPrimarySlug(fact));
+  const timelineSlugs = initialFacts
+    .filter((fact) => fact.cardType === 'timeline' || (Array.isArray(fact.timelineEvents) && fact.timelineEvents.length >= 3))
+    .map((fact) => getFactPrimarySlug(fact));
+  const seriesSlugs = initialFacts
+    .filter((fact) => typeof fact.seriesSlug === 'string' && fact.seriesSlug.trim().length > 0)
+    .map((fact) => getFactPrimarySlug(fact));
+  const relatedLinkSlugs = initialFacts
+    .filter((fact) => Array.isArray(fact.relatedSlugs) && fact.relatedSlugs.length > 0)
+    .map((fact) => getFactPrimarySlug(fact));
+
   const checkRes = await pool.query<{
     total: number;
     stats_count: number;
@@ -415,10 +428,18 @@ async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
        COUNT(*) FILTER (WHERE slug = ANY($1::text[]))::INT AS seeded_static_count,
        COUNT(*) FILTER (
          WHERE slug = ANY($1::text[])
-           AND (visual_query IS NULL OR quiz_tr IS NULL OR quiz_en IS NULL)
+           AND (
+             visual_query IS NULL
+             OR quiz_tr IS NULL
+             OR quiz_en IS NULL
+             OR (slug = ANY($2::text[]) AND (myth_fact_payload IS NULL OR card_type IS DISTINCT FROM 'myth_fact'))
+             OR (slug = ANY($3::text[]) AND (timeline_payload IS NULL OR card_type IS DISTINCT FROM 'timeline'))
+             OR (slug = ANY($4::text[]) AND (series_slug IS NULL OR TRIM(series_slug) = ''))
+             OR (slug = ANY($5::text[]) AND (related_slugs IS NULL OR COALESCE(array_length(related_slugs, 1), 0) = 0))
+           )
        )::INT AS missing_static_fields
      FROM facts`,
-    [initialSlugs]
+    [initialSlugs, mythSlugs, timelineSlugs, seriesSlugs, relatedLinkSlugs]
   );
   const {
     total = 0,
@@ -479,8 +500,20 @@ async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
         quiz_tr = COALESCE(EXCLUDED.quiz_tr, facts.quiz_tr),
         quiz_en = COALESCE(EXCLUDED.quiz_en, facts.quiz_en),
         translations = COALESCE(NULLIF(facts.translations, '{}'::jsonb), EXCLUDED.translations),
-        card_type = COALESCE(NULLIF(TRIM(facts.card_type), ''), EXCLUDED.card_type),
-        verification_status = COALESCE(NULLIF(TRIM(facts.verification_status), ''), EXCLUDED.verification_status)`,
+        card_type = CASE
+          WHEN EXCLUDED.card_type IS NOT NULL AND TRIM(EXCLUDED.card_type) <> '' AND EXCLUDED.card_type <> 'fact'
+            THEN EXCLUDED.card_type
+          ELSE COALESCE(NULLIF(TRIM(facts.card_type), ''), EXCLUDED.card_type)
+        END,
+        verification_status = COALESCE(NULLIF(TRIM(facts.verification_status), ''), EXCLUDED.verification_status),
+        related_slugs = CASE
+          WHEN facts.related_slugs IS NULL OR COALESCE(array_length(facts.related_slugs, 1), 0) = 0
+            THEN EXCLUDED.related_slugs
+          ELSE facts.related_slugs
+        END,
+        series_slug = COALESCE(NULLIF(TRIM(facts.series_slug), ''), EXCLUDED.series_slug),
+        myth_fact_payload = COALESCE(facts.myth_fact_payload, EXCLUDED.myth_fact_payload),
+        timeline_payload = COALESCE(facts.timeline_payload, EXCLUDED.timeline_payload)`,
       [
         slug,
         fact.category,

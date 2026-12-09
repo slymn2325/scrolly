@@ -68,7 +68,13 @@
         "unit": "heads",
         "correctValue": 8
       }
-    }
+    },
+    "seriesSlug": "tech_ai-series-1",
+    "relatedSlugs": [
+      "from-glass-vacuum-tubes-to-solid-state-logic",
+      "three-milestones-that-put-the-internet-in-your-pocket",
+      "why-folding-a4-never-distorts-its-proportions"
+    ]
   },
   {
     "id": "tech_ai-02",
@@ -139,7 +145,13 @@
         "unit": "",
         "correctValue": 1947
       }
-    }
+    },
+    "seriesSlug": "tech_ai-series-1",
+    "relatedSlugs": [
+      "measuring-all-information-in-binary-bits",
+      "self-attention-architecture-behind-modern-ai",
+      "how-bauhaus-unified-craft-and-modern-industry"
+    ]
   },
   {
     "id": "tech_ai-03",
@@ -210,6 +222,633 @@
         "unit": "",
         "correctValue": 1948
       }
-    }
+    },
+    "seriesSlug": "tech_ai-series-1",
+    "relatedSlugs": [
+      "first-computer-algorithm-written-before-computers-existed",
+      "from-glass-vacuum-tubes-to-solid-state-logic",
+      "why-newton-put-seven-hues-on-the-color-wheel"
+    ]
+  },
+  {
+    "id": "tech_ai-04",
+    "category": "tech_ai",
+    "accentColor": "#06b6d4",
+    "iconName": "Zap",
+    "emoji": "🧮",
+    "readingTimeSec": 26,
+    "visualQuery": "analytical engine brass gears mechanical computer",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Britannica / Ada Lovelace",
+    "sourceUrl": "https://www.britannica.com/biography/Ada-Lovelace",
+    "tr": {
+      "title": "Bilgisayarlar Yapılmadan Önce Yazılan İlk Algoritma",
+      "slug": "bilgisayarlar-yapilmadan-once-yazilan-ilk-algoritma",
+      "factText": "Ada Lovelace, Charles Babbage’ın hiç tamamlanmayan Analitik Makinesi için Bernoulli sayılarını hesaplayan ilk bilgisayar algoritmasını yayımladı.",
+      "deepDiveDetail": "Lovelace, yalnızca sayısal hesaplama değil semboller ve müzik notaları üzerinde işlem yapabilen genel amaçlı makineleri öngördü. Notlarındaki G bölümü, döngü ve dallanma içeren ilk yayımlanmış program tablosu olarak kabul edilir.",
+      "sourceHint": "Britannica — Ada Lovelace",
+      "sourceName": "Britannica / Ada Lovelace",
+      "sourceUrl": "https://www.britannica.com/biography/Ada-Lovelace",
+      "tag": "Yazılım Tarihi",
+      "quiz": {
+        "question": "Ada Lovelace’ın Analitik Makine notlarını tarihsel olarak benzersiz kılan öngörüsü neydi?",
+        "options": [
+          "Makinelerin sayılar dışında sembol ve müzik gibi soyut verileri işleyebilmesi",
+          "Elektrik yerine yalnızca su basıncıyla çalışan bellek icat etmesi",
+          "İkili sistem yerine altmışlık sayı tabanını zorunlu kılması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Lovelace, genel amaçlı hesaplamanın yalnızca aritmetikle sınırlı olmadığını ilk gören isimlerdendi."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Ada Lovelace’ın Bernoulli sayıları algoritmasını içeren notları hangi yılda yayımlandı?",
+        "min": 1810,
+        "max": 1900,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1843
+      }
+    },
+    "en": {
+      "title": "The First Computer Algorithm Written Before Computers Existed",
+      "slug": "first-computer-algorithm-written-before-computers-existed",
+      "factText": "Ada Lovelace published an algorithm to compute Bernoulli numbers for Charles Babbage’s unbuilt Analytical Engine.",
+      "deepDiveDetail": "In her notes, Lovelace envisioned machines manipulating symbols, music, and logic beyond pure arithmetic. Her Note G table laid out loops and branching steps decades before electronic hardware existed.",
+      "sourceHint": "Britannica — Ada Lovelace",
+      "sourceName": "Britannica / Ada Lovelace",
+      "sourceUrl": "https://www.britannica.com/biography/Ada-Lovelace",
+      "tag": "Software History",
+      "quiz": {
+        "question": "What made Ada Lovelace’s vision of the Analytical Engine ahead of its time?",
+        "options": [
+          "Recognizing that machines could manipulate general symbols beyond numbers",
+          "Designing the first silicon integrated circuit",
+          "Inventing wireless packet switching"
+        ],
+        "correctIndex": 0,
+        "explanation": "Lovelace saw that a programmable engine could process any rule-governed symbols, including music and logic."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Ada Lovelace publish her Note G algorithm for the Analytical Engine?",
+        "min": 1810,
+        "max": 1900,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1843
+      }
+    },
+    "seriesSlug": "tech_ai-series-1",
+    "relatedSlugs": [
+      "decision-that-made-world-wide-web-free-for-everyone",
+      "measuring-all-information-in-binary-bits",
+      "renaissance-blue-pigment-more-expensive-than-gold"
+    ]
+  },
+  {
+    "id": "tech_ai-05",
+    "category": "tech_ai",
+    "accentColor": "#06b6d4",
+    "iconName": "Zap",
+    "emoji": "🌐",
+    "readingTimeSec": 25,
+    "visualQuery": "internet server cables glowing data packets",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "CERN / Birth of the Web",
+    "sourceUrl": "https://home.cern/science/computing/birth-web",
+    "tr": {
+      "title": "Dünya Çapında Ağı Ücretsiz Kılan Tarihi Karar",
+      "slug": "dunya-capinda-agi-ucretsiz-kilan-tarihi-karar",
+      "factText": "CERN, Tim Berners-Lee’nin geliştirdiği World Wide Web yazılımını kamu malı olarak açarak modern internetin önünü açtı.",
+      "deepDiveDetail": "Telif ücreti alınmadan paylaşılan HTTP, HTML ve URL standartları sayesinde üniversiteler, kurumlar ve bireyler aynı açık protokol üzerinde içerik yayımlayabildi.",
+      "sourceHint": "CERN — Birth of the Web",
+      "sourceName": "CERN / Birth of the Web",
+      "sourceUrl": "https://home.cern/science/computing/birth-web",
+      "tag": "İnternet",
+      "quiz": {
+        "question": "CERN’ün World Wide Web protokollerini açık bırakmasının en büyük etkisi ne oldu?",
+        "options": [
+          "Herkesin lisans ücreti ödemeden web sitesi ve tarayıcı geliştirebilmesi",
+          "Tüm bilgisayarların aynı işletim sistemini kullanma zorunluluğu",
+          "Veri iletiminin yalnızca uydu üzerinden yapılması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Açık ve telifsiz standartlar, web’in hızla küresel bir kamusal bilgi altyapısına dönüşmesini sağladı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "CERN, World Wide Web yazılımını hangi yılda kamu malı olarak dünyaya açtı?",
+        "min": 1980,
+        "max": 2005,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1993
+      }
+    },
+    "en": {
+      "title": "The Decision That Made the World Wide Web Free for Everyone",
+      "slug": "decision-that-made-world-wide-web-free-for-everyone",
+      "factText": "CERN released Tim Berners-Lee’s World Wide Web software into the public domain, allowing anyone to build browsers and websites royalty-free.",
+      "deepDiveDetail": "By keeping HTTP, HTML, and URLs open and unpatented, CERN prevented the early web from splintering into proprietary networks and enabled rapid global adoption.",
+      "sourceHint": "CERN — Birth of the Web",
+      "sourceName": "CERN / Birth of the Web",
+      "sourceUrl": "https://home.cern/science/computing/birth-web",
+      "tag": "Internet History",
+      "quiz": {
+        "question": "Why was CERN’s public-domain release pivotal for the growth of the Web?",
+        "options": [
+          "Anyone could implement open web standards without paying licensing royalties",
+          "It banned commercial websites from using hyperlinks",
+          "It required every server to run inside Switzerland"
+        ],
+        "correctIndex": 0,
+        "explanation": "Royalty-free standards let independent browsers and servers interoperate globally."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did CERN place the World Wide Web software in the public domain?",
+        "min": 1980,
+        "max": 2005,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1993
+      }
+    },
+    "seriesSlug": "tech_ai-series-1",
+    "relatedSlugs": [
+      "math-that-lets-strangers-whisper-privately-over-public-networks",
+      "first-computer-algorithm-written-before-computers-existed",
+      "circuit-style-diagram-that-reinvented-every-subway-map"
+    ]
+  },
+  {
+    "id": "tech_ai-06",
+    "category": "tech_ai",
+    "accentColor": "#06b6d4",
+    "iconName": "Zap",
+    "emoji": "🔐",
+    "readingTimeSec": 27,
+    "visualQuery": "cryptography padlock glowing matrix security",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "NIST / Asymmetric Cryptography",
+    "sourceUrl": "https://csrc.nist.gov/glossary/term/public_key_cryptography",
+    "tr": {
+      "title": "Gizli Anahtar Paylaşmadan Güvenli İletişim Kuran Matematik",
+      "slug": "gizli-anahtar-paylasmadan-guvenli-iletisim-kuran-matematik",
+      "factText": "Açık anahtarlı şifreleme, birbirini hiç tanımayan iki tarafın açık internet üzerinden gizli mesajlaşmasını mümkün kılar.",
+      "deepDiveDetail": "Diffie-Hellman ve RSA gibi yöntemler, tek yönlü zor matematiksel işlemlere dayanır. Bugün HTTPS bağlantılarının güvenliği bu temele yaslanır.",
+      "sourceHint": "NIST Glossary",
+      "sourceName": "NIST / Asymmetric Cryptography",
+      "sourceUrl": "https://csrc.nist.gov/glossary/term/public_key_cryptography",
+      "tag": "Kriptografi",
+      "quiz": {
+        "question": "Açık anahtarlı şifreleme geleneksel tek anahtarlı yöntemlerin hangi sorununu çözdü?",
+        "options": [
+          "Önceden gizli bir anahtarı güvenli biçimde elden teslim etme zorunluluğunu",
+          "İnternet kablolarının elektrik tüketimini sıfırlamayı",
+          "Şifreli verilerin boyutunu sıfıra indirmeyi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Açık anahtar herkese duyurulabilirken yalnızca özel anahtar sahibi mesajı çözebilir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Whitfield Diffie ve Martin Hellman açık anahtar değişimini hangi yılda yayımladı?",
+        "min": 1950,
+        "max": 2000,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1976
+      }
+    },
+    "en": {
+      "title": "The Math That Lets Strangers Whisper Privately Over Public Networks",
+      "slug": "math-that-lets-strangers-whisper-privately-over-public-networks",
+      "factText": "Public-key cryptography lets two people establish an encrypted channel over an open network without ever meeting to share a secret key.",
+      "deepDiveDetail": "Pioneered by Diffie-Hellman and RSA, asymmetric cryptography relies on trapdoor math problems that are effortless one way and computationally hard to invert.",
+      "sourceHint": "NIST — Public-Key Cryptography",
+      "sourceName": "NIST / Asymmetric Cryptography",
+      "sourceUrl": "https://csrc.nist.gov/glossary/term/public_key_cryptography",
+      "tag": "Cryptography",
+      "quiz": {
+        "question": "What fundamental bottleneck did public-key cryptography solve?",
+        "options": [
+          "Exchanging a shared secret securely over an untrusted channel",
+          "Eliminating all network latency between continents",
+          "Compressing video files without losing pixels"
+        ],
+        "correctIndex": 0,
+        "explanation": "Asymmetric keys allow anyone to encrypt with a public key while only the private key holder can decrypt."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Diffie and Hellman publish their landmark public-key paper?",
+        "min": 1950,
+        "max": 2000,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1976
+      }
+    },
+    "seriesSlug": "tech_ai-series-2",
+    "relatedSlugs": [
+      "do-large-language-models-store-a-copy-of-the-internet",
+      "decision-that-made-world-wide-web-free-for-everyone",
+      "neutral-typeface-that-quietly-took-over-city-signage"
+    ]
+  },
+  {
+    "id": "tech_ai-07",
+    "category": "tech_ai",
+    "accentColor": "#06b6d4",
+    "iconName": "Zap",
+    "emoji": "🧠",
+    "readingTimeSec": 24,
+    "visualQuery": "artificial intelligence brain glowing text tokens",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Stanford HAI / Foundation Models",
+    "sourceUrl": "https://hai.stanford.edu/news/what-are-foundation-models",
+    "mythFact": {
+      "claim": "Large language models store a verbatim copy of the internet inside their weights and search it like a database.",
+      "claim_en": "Large language models store a verbatim copy of the internet inside their weights and search it like a database.",
+      "claim_tr": "Büyük dil modelleri internetin birebir kopyasını ağırlıklarında saklar ve yanıt verirken bunu veritabanı gibi arar.",
+      "verdict": "myth",
+      "explanation": "LLMs compress statistical patterns across billions of tokens into neural weights and predict the next token step by step rather than querying a stored copy of web pages.",
+      "explanation_en": "LLMs compress statistical patterns across billions of tokens into neural weights and predict the next token step by step rather than querying a stored copy of web pages.",
+      "explanation_tr": "Büyük dil modelleri web sayfalarını birebir saklamaz; eğitim metinlerindeki istatistiksel örüntüleri ağırlıklara sıkıştırır ve yanıtı adım adım sonraki tokeni tahmin ederek üretir."
+    },
+    "tr": {
+      "title": "Dil Modelleri İnterneti İçinde Saklayan Veritabanları mı?",
+      "slug": "dil-modelleri-interneti-icinde-saklayan-veritabanlari-mi",
+      "factText": "Büyük dil modelleri internetin kopyasını barındırmaz; istatistiksel dil örüntülerinden sonraki tokeni olasılıksal olarak üretir.",
+      "deepDiveDetail": "Eğitim sırasında model, milyarlarca metin parçasındaki bağlamsal ilişkileri sayısal ağırlıklara sıkıştırır. Yanıt üretirken veritabanı sorgulamaz; bağlama göre en olası token dizisini adım adım hesaplar.",
+      "sourceHint": "Stanford HAI",
+      "sourceName": "Stanford HAI / Foundation Models",
+      "sourceUrl": "https://hai.stanford.edu/news/what-are-foundation-models",
+      "tag": "Yapay Zekâ Miti",
+      "quiz": {
+        "question": "Büyük dil modelleri yanıt oluştururken temel olarak hangi işlemi gerçekleştirir?",
+        "options": [
+          "Öğrenilen ağırlıklarla bir sonraki en olası tokeni tahmin eder",
+          "İnternetin sıkıştırılmış HTML arşivinde kelime arar",
+          "Önceden yazılmış sabit cevap şablonlarını kopyalar"
+        ],
+        "correctIndex": 0,
+        "explanation": "Dil modelleri veritabanı değil, bağlamdan sonraki token olasılıklarını hesaplayan sinir ağlarıdır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Orijinal GPT-3 modelinin en büyük sürümü yaklaşık kaç milyar parametreye sahipti?",
+        "min": 10,
+        "max": 500,
+        "step": 5,
+        "unit": "milyar",
+        "correctValue": 175
+      }
+    },
+    "en": {
+      "title": "Do Large Language Models Store a Copy of the Internet?",
+      "slug": "do-large-language-models-store-a-copy-of-the-internet",
+      "factText": "Large language models do not contain a database of web pages; they generate text by predicting the next token from learned weights.",
+      "deepDiveDetail": "During pretraining, neural weights encode statistical relationships across massive corpora. At inference time, the model samples tokens sequentially rather than retrieving stored documents.",
+      "sourceHint": "Stanford HAI",
+      "sourceName": "Stanford HAI / Foundation Models",
+      "sourceUrl": "https://hai.stanford.edu/news/what-are-foundation-models",
+      "tag": "AI Myth",
+      "quiz": {
+        "question": "How does a standalone large language model produce an answer?",
+        "options": [
+          "By predicting the next token probabilistically from learned weights",
+          "By looking up saved copies of web pages stored inside the model",
+          "By copying canned replies from a static spreadsheet"
+        ],
+        "correctIndex": 0,
+        "explanation": "LLMs compress statistical structure into parameters and generate outputs token by token."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Roughly how many billion parameters did the largest original GPT-3 model have?",
+        "min": 10,
+        "max": 500,
+        "step": 5,
+        "unit": "billion",
+        "correctValue": 175
+      }
+    },
+    "seriesSlug": "tech_ai-series-2",
+    "relatedSlugs": [
+      "was-the-term-computer-bug-invented-because-of-a-real-moth",
+      "math-that-lets-strangers-whisper-privately-over-public-networks",
+      "were-ancient-greek-marble-statues-really-pure-white"
+    ]
+  },
+  {
+    "id": "tech_ai-08",
+    "category": "tech_ai",
+    "accentColor": "#06b6d4",
+    "iconName": "Zap",
+    "emoji": "🐞",
+    "readingTimeSec": 23,
+    "visualQuery": "vintage computer relay moth logbook history",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Smithsonian / First Computer Bug",
+    "sourceUrl": "https://americanhistory.si.edu/collections/object/nmah_334663",
+    "mythFact": {
+      "claim": "The term \"bug\" for an engineering flaw was invented when a moth got trapped in the Harvard Mark II computer in 1947.",
+      "claim_en": "The term \"bug\" for an engineering flaw was invented when a moth got trapped in the Harvard Mark II computer in 1947.",
+      "claim_tr": "Mühendislik hataları için \"bug\" (böcek) terimi ilk kez 1947’de Harvard Mark II bilgisayarına bir güve sıkıştığında icat edildi.",
+      "verdict": "myth",
+      "explanation": "Engineers—including Thomas Edison in the 1870s—already used \"bug\" for technical glitches; the 1947 Mark II team taped the moth into their logbook as a joke about finding an \"actual\" bug.",
+      "explanation_en": "Engineers—including Thomas Edison in the 1870s—already used \"bug\" for technical glitches; the 1947 Mark II team taped the moth into their logbook as a joke about finding an \"actual\" bug.",
+      "explanation_tr": "Thomas Edison dâhil mühendisler 1870’lerden beri teknik arızalara \"bug\" diyordu; 1947’deki ekip ise kayıt defterine güveyi yapıştırıp \"gerçek bir böceğin bulunduğu ilk vaka\" şakasını yaptı."
+    },
+    "tr": {
+      "title": "Yazılımdaki \"Bug\" Sözcüğü Gerçekten Bir Güveden mi Doğdu?",
+      "slug": "yazilimdaki-bug-sozcugu-gercekten-bir-guveden-mi-dogdu",
+      "factText": "Harvard Mark II’de bulunan güve ünlü olsa da, mühendisler on yıllardır teknik arızalar için zaten \"bug\" terimini kullanıyordu.",
+      "deepDiveDetail": "Smithsonian arşivindeki kayıt defterinde yer alan \"First actual case of bug being found\" notu, mevcut mühendislik argosuna yapılan esprili bir göndermeydi.",
+      "sourceHint": "Smithsonian Museum",
+      "sourceName": "Smithsonian / First Computer Bug",
+      "sourceUrl": "https://americanhistory.si.edu/collections/object/nmah_334663",
+      "tag": "Teknoloji Miti",
+      "quiz": {
+        "question": "Harvard Mark II kayıt defterine güve yapıştırılırken yazılan not neden espriliydi?",
+        "options": [
+          "Mühendisler teknik arızalara zaten yıllardır \"bug\" diyordu",
+          "Bilgisayar özellikle böcek toplamak için üretilmişti",
+          "Güve makinenin işlem hızını artırmıştı"
+        ],
+        "correctIndex": 0,
+        "explanation": "\"Actual bug\" ifadesi, zaten yerleşmiş olan mühendislik terimine yapılan kelime oyunuydu."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Harvard Mark II rölesinde bulunan ünlü güve hangi yılda kayıt defterine yapıştırıldı?",
+        "min": 1920,
+        "max": 1980,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1947
+      }
+    },
+    "en": {
+      "title": "Was the Term \"Computer Bug\" Invented Because of a Real Moth?",
+      "slug": "was-the-term-computer-bug-invented-because-of-a-real-moth",
+      "factText": "Engineers had called mechanical glitches \"bugs\" for decades before the famous Harvard Mark II moth was taped into a logbook.",
+      "deepDiveDetail": "The Smithsonian logbook reads \"First actual case of bug being found\"—a pun on slang already used by Thomas Edison in the 1870s.",
+      "sourceHint": "Smithsonian Museum",
+      "sourceName": "Smithsonian / First Computer Bug",
+      "sourceUrl": "https://americanhistory.si.edu/collections/object/nmah_334663",
+      "tag": "Tech Myth",
+      "quiz": {
+        "question": "Why did the Harvard Mark II engineers write \"First actual case of bug being found\"?",
+        "options": [
+          "Because \"bug\" was already established engineering slang for glitches",
+          "Because the computer was designed to study insects",
+          "Because no mechanical fault had ever occurred before"
+        ],
+        "correctIndex": 0,
+        "explanation": "The logbook entry was a joke highlighting a literal insect causing an already-familiar \"bug\"."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year was the famous moth taped into the Harvard Mark II logbook?",
+        "min": 1920,
+        "max": 1980,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1947
+      }
+    },
+    "seriesSlug": "tech_ai-series-2",
+    "relatedSlugs": [
+      "order-three-landmark-breakthroughs-in-artificial-intelligence",
+      "do-large-language-models-store-a-copy-of-the-internet",
+      "did-van-gogh-really-sell-only-one-painting-in-his-lifetime"
+    ]
+  },
+  {
+    "id": "tech_ai-09",
+    "category": "tech_ai",
+    "accentColor": "#06b6d4",
+    "iconName": "Zap",
+    "emoji": "⏳",
+    "readingTimeSec": 26,
+    "visualQuery": "artificial intelligence chess go neural timeline",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Britannica / History of Artificial Intelligence",
+    "sourceUrl": "https://www.britannica.com/technology/artificial-intelligence/Reasoning",
+    "timelineEvents": [
+      {
+        "year": "1950",
+        "sortYear": 1950,
+        "title": "Alan Turing proposes the Imitation Game",
+        "title_en": "Alan Turing proposes the Imitation Game",
+        "title_tr": "Alan Turing Taklit Oyunu’nu (Turing Testi) önerdi",
+        "detail": "Published in Mind under \"Computing Machinery and Intelligence\".",
+        "detail_en": "Published in Mind under \"Computing Machinery and Intelligence\".",
+        "detail_tr": "\"Computing Machinery and Intelligence\" makalesiyle makine zekâsını tartıştı."
+      },
+      {
+        "year": "1997",
+        "sortYear": 1997,
+        "title": "Deep Blue defeats world chess champion Garry Kasparov",
+        "title_en": "Deep Blue defeats world chess champion Garry Kasparov",
+        "title_tr": "Deep Blue dünya satranç şampiyonu Garry Kasparov’u yendi",
+        "detail": "High-speed tree search conquered a classic human strategy benchmark.",
+        "detail_en": "High-speed tree search conquered a classic human strategy benchmark.",
+        "detail_tr": "Yüksek hızlı ağaç araması klasik bir strateji eşiğinde galip geldi."
+      },
+      {
+        "year": "2016",
+        "sortYear": 2016,
+        "title": "AlphaGo defeats Go grandmaster Lee Sedol",
+        "title_en": "AlphaGo defeats Go grandmaster Lee Sedol",
+        "title_tr": "AlphaGo Go ustası Lee Sedol’u mağlup etti",
+        "detail": "Deep reinforcement learning mastered intuition-heavy Go.",
+        "detail_en": "Deep reinforcement learning mastered intuition-heavy Go.",
+        "detail_tr": "Derin pekiştirmeli öğrenme yüksek sezgisel karmaşıklığa sahip Go’da başarı kazandı."
+      }
+    ],
+    "tr": {
+      "title": "Yapay Zekânın Üç Büyük Kırılma Anını Sırala",
+      "slug": "yapay-zekanin-uc-buyuk-kirilma-anini-sirala",
+      "factText": "Turing Testi’nden Deep Blue’ya ve AlphaGo’ya uzanan çizgi, kural tabanlı aramadan derin öğrenmeye geçişi özetler.",
+      "deepDiveDetail": "Erken dönem yapay zekâ sembolik kurallara ve derin arama ağaçlarına dayanıyordu; derin sinir ağları ve pekiştirmeli öğrenme ise Go gibi sezgisel oyunlarda yeni bir çağ başlattı.",
+      "sourceHint": "Britannica — AI",
+      "sourceName": "Britannica / History of Artificial Intelligence",
+      "sourceUrl": "https://www.britannica.com/technology/artificial-intelligence/Reasoning",
+      "tag": "YZ Zaman Çizelgesi",
+      "quiz": {
+        "question": "AlphaGo’yu Deep Blue’dan ayıran temel mimari sıçrama neydi?",
+        "options": [
+          "Derin sinir ağları ve pekiştirmeli öğrenme kullanması",
+          "İnternet olmadan çalışamayan basit kural listesi olması",
+          "Yalnızca tek hamle ileri bakabilmesi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Go’nun devasa hamle alanı nedeniyle AlphaGo, kaba kuvvet yerine sinir ağlarıyla değer ve politika öğrendi."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "AlphaGo, dünya şampiyonu Lee Sedol karşısındaki tarihi maçı hangi yılda kazandı?",
+        "min": 1995,
+        "max": 2025,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 2016
+      }
+    },
+    "en": {
+      "title": "Order Three Landmark Breakthroughs in Artificial Intelligence",
+      "slug": "order-three-landmark-breakthroughs-in-artificial-intelligence",
+      "factText": "From the Turing Test to Deep Blue and AlphaGo, AI shifted from hand-crafted search heuristics to deep reinforcement learning.",
+      "deepDiveDetail": "While Deep Blue relied on specialized hardware and alpha-beta search, AlphaGo combined Monte Carlo tree search with deep neural networks trained through self-play.",
+      "sourceHint": "Britannica — AI",
+      "sourceName": "Britannica / History of Artificial Intelligence",
+      "sourceUrl": "https://www.britannica.com/technology/artificial-intelligence/Reasoning",
+      "tag": "AI Timeline",
+      "quiz": {
+        "question": "What key capability separated AlphaGo from Deep Blue?",
+        "options": [
+          "Combining deep neural networks with reinforcement learning via self-play",
+          "Using vacuum tubes instead of silicon chips",
+          "Memorizing every legal board state in advance"
+        ],
+        "correctIndex": 0,
+        "explanation": "Go has too many board states for brute-force search alone, so learned neural evaluation was essential."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did AlphaGo defeat Go grandmaster Lee Sedol?",
+        "min": 1995,
+        "max": 2025,
+        "step": 1,
+        "unit": "",
+        "correctValue": 2016
+      }
+    },
+    "seriesSlug": "tech_ai-series-2",
+    "relatedSlugs": [
+      "three-milestones-that-put-the-internet-in-your-pocket",
+      "was-the-term-computer-bug-invented-because-of-a-real-moth",
+      "order-three-revolutions-that-redefined-visual-design"
+    ]
+  },
+  {
+    "id": "tech_ai-10",
+    "category": "tech_ai",
+    "accentColor": "#06b6d4",
+    "iconName": "Zap",
+    "emoji": "📡",
+    "readingTimeSec": 25,
+    "visualQuery": "internet history arpanet fiber smartphone",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Internet Society / Brief History of the Internet",
+    "sourceUrl": "https://www.internetsociety.org/internet/history-internet/brief-history-internet/",
+    "timelineEvents": [
+      {
+        "year": "1969",
+        "sortYear": 1969,
+        "title": "First ARPANET message sent between UCLA and SRI",
+        "title_en": "First ARPANET message sent between UCLA and SRI",
+        "title_tr": "UCLA ve SRI arasında ilk ARPANET mesajı gönderildi",
+        "detail": "The network crashed after transmitting the letters \"LO\".",
+        "detail_en": "The network crashed after transmitting the letters \"LO\".",
+        "detail_tr": "Sistem \"LOGIN\" yazılırken \"LO\" harflerinden sonra kilitlendi."
+      },
+      {
+        "year": "1983",
+        "sortYear": 1983,
+        "title": "ARPANET officially adopts TCP/IP protocol suite",
+        "title_en": "ARPANET officially adopts TCP/IP protocol suite",
+        "title_tr": "ARPANET resmen TCP/IP protokolüne geçti",
+        "detail": "Standardized packet routing let diverse networks interconnect.",
+        "detail_en": "Standardized packet routing let diverse networks interconnect.",
+        "detail_tr": "Standart paket yönlendirme farklı ağların birleşmesini sağladı."
+      },
+      {
+        "year": "2007",
+        "sortYear": 2007,
+        "title": "Modern capacitive touchscreen smartphone era begins",
+        "title_en": "Modern capacitive touchscreen smartphone era begins",
+        "title_tr": "Modern dokunmatik akıllı telefon çağı başladı",
+        "detail": "Mobile web access quickly surpassed desktop browsing worldwide.",
+        "detail_en": "Mobile web access quickly surpassed desktop browsing worldwide.",
+        "detail_tr": "Mobil internet kullanımı hızla masaüstü erişimi geride bıraktı."
+      }
+    ],
+    "tr": {
+      "title": "İnterneti Cebimize Taşıyan Üç Dönüm Noktası",
+      "slug": "interneti-cebimize-tasiyan-uc-donum-noktasi",
+      "factText": "İlk ARPANET paketinden TCP/IP standardına ve mobil web devrimine uzanan süreç küresel iletişimi kökten değiştirdi.",
+      "deepDiveDetail": "Paket anahtarlamalı ağ mimarisi, veriyi küçük parçalara bölerek esnek rotalardan iletmeyi sağladı; TCP/IP ise farklı ağların tek bir küresel internet olarak konuşmasına imkân verdi.",
+      "sourceHint": "Internet Society",
+      "sourceName": "Internet Society / Brief History of the Internet",
+      "sourceUrl": "https://www.internetsociety.org/internet/history-internet/brief-history-internet/",
+      "tag": "Ağ Zaman Çizelgesi",
+      "quiz": {
+        "question": "TCP/IP geçişi neden modern internetin doğum günü sayılır?",
+        "options": [
+          "Farklı bilgisayar ağlarının ortak bir iletişim diliyle bağlanmasını sağladığı için",
+          "Tüm web sitelerine tek bir renk şeması getirdiği için",
+          "Kablolu bağlantıları tamamen kaldırdığı için"
+        ],
+        "correctIndex": 0,
+        "explanation": "TCP/IP, bağımsız yerel ağların tek bir \"ağlar ağı\" oluşturmasına olanak tanıdı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "ARPANET resmen TCP/IP protokolüne hangi yılda geçiş yaptı?",
+        "min": 1965,
+        "max": 2000,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1983
+      }
+    },
+    "en": {
+      "title": "Three Milestones That Put the Internet in Your Pocket",
+      "slug": "three-milestones-that-put-the-internet-in-your-pocket",
+      "factText": "From the first ARPANET packet to TCP/IP standardization and mobile smartphones, networking evolved into a global daily utility.",
+      "deepDiveDetail": "Packet switching broke messages into resilient chunks, while TCP/IP unified incompatible regional networks into one interoperable Internet.",
+      "sourceHint": "Internet Society",
+      "sourceName": "Internet Society / Brief History of the Internet",
+      "sourceUrl": "https://www.internetsociety.org/internet/history-internet/brief-history-internet/",
+      "tag": "Internet Timeline",
+      "quiz": {
+        "question": "Why is the adoption of TCP/IP considered the birth of the modern Internet?",
+        "options": [
+          "It allowed separate computer networks to communicate using one shared protocol",
+          "It eliminated the need for undersea cables",
+          "It restricted networking to voice calls only"
+        ],
+        "correctIndex": 0,
+        "explanation": "TCP/IP provided the universal addressing and transport rules needed for a network of networks."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did ARPANET officially transition to TCP/IP?",
+        "min": 1965,
+        "max": 2000,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1983
+      }
+    },
+    "seriesSlug": "tech_ai-series-2",
+    "relatedSlugs": [
+      "self-attention-architecture-behind-modern-ai",
+      "order-three-landmark-breakthroughs-in-artificial-intelligence",
+      "order-three-landmarks-of-architectural-engineering"
+    ]
   }
 ]
