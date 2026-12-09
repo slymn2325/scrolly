@@ -39,6 +39,9 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
+      - name: Check legacy palette exemptions
+        run: npm run lint:palette-exemptions
+
       - name: Contrast and theme checks
         run: npm run test:contrast
 

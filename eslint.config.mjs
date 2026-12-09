@@ -1,7 +1,7 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
-const cikTokenPlugin = {
+export const cikTokenPlugin = {
   rules: {
     'no-raw-palette': {
       meta: {
@@ -40,42 +40,29 @@ const cikTokenPlugin = {
  * Legacy screens still carry the pre-Çıkartma palette. W1–W9 own those files.
  * The ban applies to every other file under components/, including components/cikartma.
  */
-const LEGACY_PALETTE_FILES = [
-  'components/InteractiveSketchArt.tsx',
-  'components/LazyAuthPrompt.tsx',
+export const LEGACY_PALETTE_FILES = [
+  // Active components (13 files) still carrying raw palette values
+  'components/BrandLogo.tsx',
+  'components/CategoryMotionArt.tsx',
+  'components/DiplomaProfileModal.tsx',
+  'components/DuelModal.tsx',
+  'components/HomeClient.tsx',
   'components/LeaderboardModal.tsx',
   'components/MemoryQuizCard.tsx',
-  'components/ContactInteractiveSection.tsx',
-  'components/CookieBanner.tsx',
-  'components/DailySprintLanding.tsx',
-  'components/DesktopFeedSideRail.tsx',
-  'components/DiplomaProfileModal.tsx',
-  'components/DuelInviteLanding.tsx',
-  'components/DuelModal.tsx',
+  'components/PoweredByGiphyBadge.tsx',
+  'components/PwaInstallGuideModal.tsx',
+  'components/QuizHubModal.tsx',
+  'components/ShareResultModal.tsx',
+  'components/TikTokFeed.tsx',
+  'components/TopicRadarChart.tsx',
+
+  // Unreferenced legacy files (6 files) still carrying raw palette values
   'components/FloatingBackground.tsx',
-  'components/FullBleedReelsCanvas.tsx',
-  'components/GiphyReactionPicker.tsx',
-  'components/GuessWidget.tsx',
-  'components/HomeClient.tsx',
+  'components/InteractiveSketchArt.tsx',
+  'components/sketch/BodyHistorySketches.tsx',
   'components/sketch/ScienceWeirdSketches.tsx',
   'components/sketch/SketchPrimitives.tsx',
   'components/sketch/SpaceNatureSketches.tsx',
-  'components/BrandLogo.tsx',
-  'components/CategoryMotionArt.tsx',
-  'components/QuizHubModal.tsx',
-  'components/ShareResultModal.tsx',
-  'components/StickyAdBanner.tsx',
-  'components/StoryShareModal.tsx',
-  'components/TikTokFactSlide.tsx',
-  'components/TikTokFeed.tsx',
-  'components/TopicRadarChart.tsx',
-  'components/sketch/BodyHistorySketches.tsx',
-  'components/NativeAdSlide.tsx',
-  'components/NotificationsBell.tsx',
-  'components/PoweredByGiphyBadge.tsx',
-  'components/ProfileHeaderTools.tsx',
-  'components/PwaInstallGuideModal.tsx',
-  'components/QuizCtaSlide.tsx',
 ];
 
 export default tseslint.config(
