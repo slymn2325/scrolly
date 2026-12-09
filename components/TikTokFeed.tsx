@@ -52,8 +52,10 @@ import type { VocabularyCard } from '@/types/vocabulary';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { markFactSeenInStorage } from '@/utils/seenFacts';
 import {
+  getDueLocalSrsItems,
   interleaveSrsCards,
   recordSrsReviewAndSync,
+  SRS_UPDATED_EVENT,
   syncDueSrsItemsFromApi,
   type WithSrsMeta,
 } from '@/utils/srsQueue';
@@ -378,11 +380,19 @@ const TikTokFeed = React.memo(
 
   useEffect(() => {
     let cancelled = false;
+    const refreshLocalDue = () => {
+      if (!cancelled) {
+        setDueSrsItems(getDueLocalSrsItems());
+      }
+    };
+    refreshLocalDue();
     void syncDueSrsItemsFromApi().then((items) => {
       if (!cancelled) setDueSrsItems(items);
     });
+    window.addEventListener(SRS_UPDATED_EVENT, refreshLocalDue);
     return () => {
       cancelled = true;
+      window.removeEventListener(SRS_UPDATED_EVENT, refreshLocalDue);
     };
   }, []);
 
