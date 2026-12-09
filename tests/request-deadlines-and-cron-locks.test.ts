@@ -83,6 +83,15 @@ function sleepWithSignal(ms: number, signal?: AbortSignal | null): Promise<void>
   });
 }
 
+function isGeminiApiUrl(input: unknown): boolean {
+  try {
+    const rawUrl = input instanceof Request ? input.url : String(input);
+    return new URL(rawUrl).hostname === 'generativelanguage.googleapis.com';
+  } catch {
+    return false;
+  }
+}
+
 test('RequestBudget tracks remaining time, clamps attempt signals, and bounds concurrency', async () => {
   const { createRequestBudget, mapWithConcurrency, raceWithTimeout } = await import(
     pathToFileURL(path.join(root, 'lib/requestBudget.ts')).href
@@ -164,8 +173,7 @@ test('lib/aiCardGenerator.ts aborts slow LLM within budget and verifies URLs in 
     let activeVerifies = 0;
     let maxActiveVerifies = 0;
     globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
-      const url = String(input);
-      if (url.includes('generativelanguage.googleapis.com')) {
+      if (isGeminiApiUrl(input)) {
         const distinctFixtures = [
           {
             slug: 'magnetar-crust-fracture',
@@ -295,8 +303,7 @@ test('lib/storyGenerator.ts enforces shared redirect budget and early determinis
 
     // 2. Slow LLM triggers early deterministic fallback within budget
     globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
-      const url = String(input);
-      if (url.includes('generativelanguage.googleapis.com')) {
+      if (isGeminiApiUrl(input)) {
         await sleepWithSignal(10_000, init?.signal);
         return new Response('{}', { status: 200 });
       }
