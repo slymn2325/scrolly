@@ -11,6 +11,7 @@ import {
   type EnabledLanguageCode,
 } from '@/lib/languages';
 import { isSearchOrAiBot } from '@/lib/locale';
+import { BoundedLruCache } from '@/lib/lruCache';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import { enforceSameOrigin, readJsonBodyWithLimit } from '@/lib/requestSecurity';
@@ -36,14 +37,30 @@ interface TranslateGeminiResult {
   model: string;
 }
 
+const TRANSLATION_CACHE_MAX_ENTRIES = 200;
+const TRANSLATION_CACHE_TTL_MS = 15 * 60 * 1000;
+
+interface CachedTranslationEntry {
+  payload: TranslatedFactPayload;
+  persisted: boolean;
+}
+
 declare global {
-  var __scrollyFactTranslationMemoryCache: Map<string, TranslatedFactPayload> | undefined;
+  var __scrollyFactTranslationMemoryCache:
+    | BoundedLruCache<string, CachedTranslationEntry>
+    | undefined;
   var __scrollyFactTranslateInFlight: Map<string, Promise<TranslateGeminiResult | null>> | undefined;
 }
 
-function getMemoryTranslationCache(): Map<string, TranslatedFactPayload> {
+function getMemoryTranslationCache(): BoundedLruCache<string, CachedTranslationEntry> {
   if (!globalThis.__scrollyFactTranslationMemoryCache) {
-    globalThis.__scrollyFactTranslationMemoryCache = new Map<string, TranslatedFactPayload>();
+    globalThis.__scrollyFactTranslationMemoryCache = new BoundedLruCache<
+      string,
+      CachedTranslationEntry
+    >({
+      maxEntries: TRANSLATION_CACHE_MAX_ENTRIES,
+      ttlMs: TRANSLATION_CACHE_TTL_MS,
+    });
   }
   return globalThis.__scrollyFactTranslationMemoryCache;
 }
@@ -546,26 +563,8 @@ export async function POST(request: Request) {
     );
 
     const cacheKey = `${canonicalSlug}::${targetLang}`;
-    for (const lookupSlug of candidateSlugs) {
-      const dbTranslations = await getFactTranslationsServer(lookupSlug);
-      const dbCandidate = dbTranslations?.[targetLang];
-      if (isValidCachedTranslation(dbCandidate)) {
-        const normalizedDb = ensureCompleteTranslationShape(dbCandidate, fact, canonicalSlug);
-        getMemoryTranslationCache().set(cacheKey, normalizedDb);
-        return NextResponse.json(
-          {
-            ok: true,
-            slug: canonicalSlug,
-            targetLang,
-            cached: true,
-            persisted: true,
-            translation: normalizedDb,
-          },
-          { status: 200, headers: NO_STORE_HEADERS }
-        );
-      }
-    }
 
+    // Inline translation already loaded with the fact row — return directly without duplicating in memory.
     const inlineCandidate = fact.translations?.[targetLang];
     if (isValidCachedTranslation(inlineCandidate)) {
       const normalizedInline = ensureCompleteTranslationShape(
@@ -573,7 +572,6 @@ export async function POST(request: Request) {
         fact,
         canonicalSlug
       );
-      getMemoryTranslationCache().set(cacheKey, normalizedInline);
       return NextResponse.json(
         {
           ok: true,
@@ -588,18 +586,38 @@ export async function POST(request: Request) {
     }
 
     const memCandidate = getMemoryTranslationCache().get(cacheKey);
-    if (isValidCachedTranslation(memCandidate)) {
+    if (memCandidate && isValidCachedTranslation(memCandidate.payload)) {
       return NextResponse.json(
         {
           ok: true,
           slug: canonicalSlug,
           targetLang,
           cached: true,
-          persisted: false,
-          translation: ensureCompleteTranslationShape(memCandidate, fact, canonicalSlug),
+          persisted: memCandidate.persisted,
+          translation: ensureCompleteTranslationShape(memCandidate.payload, fact, canonicalSlug),
         },
         { status: 200, headers: NO_STORE_HEADERS }
       );
+    }
+
+    for (const lookupSlug of candidateSlugs) {
+      const dbTranslations = await getFactTranslationsServer(lookupSlug);
+      const dbCandidate = dbTranslations?.[targetLang];
+      if (isValidCachedTranslation(dbCandidate)) {
+        const normalizedDb = ensureCompleteTranslationShape(dbCandidate, fact, canonicalSlug);
+        getMemoryTranslationCache().set(cacheKey, { payload: normalizedDb, persisted: true });
+        return NextResponse.json(
+          {
+            ok: true,
+            slug: canonicalSlug,
+            targetLang,
+            cached: true,
+            persisted: true,
+            translation: normalizedDb,
+          },
+          { status: 200, headers: NO_STORE_HEADERS }
+        );
+      }
     }
 
     const token = getGenerationToken();
@@ -640,7 +658,6 @@ export async function POST(request: Request) {
     }
 
     const translated = translatedResult.payload;
-    getMemoryTranslationCache().set(cacheKey, translated);
     let persisted = false;
     for (const targetSlug of candidateSlugs) {
       persisted = await upsertFactTranslationsServer(targetSlug, {
@@ -648,6 +665,7 @@ export async function POST(request: Request) {
       });
       if (persisted) break;
     }
+    getMemoryTranslationCache().set(cacheKey, { payload: translated, persisted });
 
     return NextResponse.json(
       {

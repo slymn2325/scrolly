@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -124,6 +125,8 @@ const HOURLY_VOCAB_MAX = 5;
 const MAX_DB_ROWS_DEFAULT = 8500;
 const DB_ROW_GUARD_THRESHOLD = 0.85;
 const MAX_RUN_DURATION_MS = 75_000;
+const CARD_FAILURE_COOLDOWN_MINUTES = 15;
+const DEDUP_FACTS_QUERY_LIMIT = 500;
 const SOURCE_VERIFY_TIMEOUT_MS = 5000;
 
 const CUSTOM_AI_MODELS_ENDPOINT = String(process.env.AI_MODELS_ENDPOINT || '').trim();
@@ -1337,12 +1340,16 @@ async function ensureSchemaAndSeed(pool) {
     CREATE TABLE IF NOT EXISTS scheduler_state (
       id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
       last_card_generation_at TIMESTAMPTZ,
+      last_card_attempt_at TIMESTAMPTZ,
+      last_card_failure_at TIMESTAMPTZ,
       gif_hour_window_start TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       gif_requests_in_window INTEGER NOT NULL DEFAULT 0,
       is_generating_cards BOOLEAN NOT NULL DEFAULT FALSE,
       is_matching_gifs BOOLEAN NOT NULL DEFAULT FALSE,
       card_lock_started_at TIMESTAMPTZ,
+      card_lock_owner TEXT,
       gif_lock_started_at TIMESTAMPTZ,
+      gif_lock_owner TEXT,
       provider_state JSONB DEFAULT '{}'::jsonb,
       db_row_guard_paused BOOLEAN NOT NULL DEFAULT FALSE,
       db_row_guard_notified_at TIMESTAMPTZ,
@@ -1354,7 +1361,11 @@ async function ensureSchemaAndSeed(pool) {
     ALTER TABLE scheduler_state
       ADD COLUMN IF NOT EXISTS provider_state JSONB DEFAULT '{}'::jsonb,
       ADD COLUMN IF NOT EXISTS db_row_guard_paused BOOLEAN NOT NULL DEFAULT FALSE,
-      ADD COLUMN IF NOT EXISTS db_row_guard_notified_at TIMESTAMPTZ;
+      ADD COLUMN IF NOT EXISTS db_row_guard_notified_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS card_lock_owner TEXT,
+      ADD COLUMN IF NOT EXISTS gif_lock_owner TEXT,
+      ADD COLUMN IF NOT EXISTS last_card_attempt_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS last_card_failure_at TIMESTAMPTZ;
   `);
 
   await pool.query(`
@@ -1581,12 +1592,26 @@ export async function selectLeastPopulatedLanguagePairs(pool, count) {
   }));
 }
 
-async function acquireCardGenerationLock(pool) {
+function createSchedulerLockOwnerToken(scope = 'cards') {
+  const dyno = String(process.env.DYNO || 'scheduler').trim();
+  return `${dyno}:${process.pid}:${scope}:${randomUUID()}`;
+}
+
+async function acquireCardGenerationLock(pool, ownerToken = createSchedulerLockOwnerToken('cards'), options = {}) {
+  const force = Boolean(options?.force);
+  const cooldownMinutes = clampInt(
+    options?.failureCooldownMinutes,
+    CARD_FAILURE_COOLDOWN_MINUTES,
+    1,
+    240
+  );
   try {
     const res = await pool.query(
       `UPDATE scheduler_state
        SET is_generating_cards = TRUE,
            card_lock_started_at = NOW(),
+           card_lock_owner = $1,
+           last_card_attempt_at = NOW(),
            updated_at = NOW()
        WHERE id = 1
          AND (
@@ -1594,27 +1619,96 @@ async function acquireCardGenerationLock(pool) {
            OR card_lock_started_at IS NULL
            OR card_lock_started_at <= NOW() - INTERVAL '15 minutes'
          )
-       RETURNING id`
+         AND (
+           $2::boolean = TRUE
+           OR last_card_generation_at IS NULL
+           OR last_card_generation_at <= NOW() - INTERVAL '50 minutes'
+         )
+         AND (
+           last_card_failure_at IS NULL
+           OR last_card_failure_at <= NOW() - ($3::int * INTERVAL '1 minute')
+         )
+       RETURNING id, card_lock_owner`,
+      [ownerToken, force, cooldownMinutes]
     );
     return (res.rowCount ?? 0) > 0;
-  } catch {
-    return true;
+  } catch (err) {
+    console.warn(
+      '[generateFacts] Failed acquiring card generation lock:',
+      err instanceof Error ? err.message : err
+    );
+    return false;
   }
 }
 
-async function releaseCardGenerationLock(pool, markRun = false) {
+async function releaseCardGenerationLock(pool, ownerToken, markRun = false) {
+  if (!ownerToken) return;
   try {
     await pool.query(
       `UPDATE scheduler_state
        SET is_generating_cards = FALSE,
            card_lock_started_at = NULL,
-           last_card_generation_at = CASE WHEN $1::boolean = TRUE THEN NOW() ELSE last_card_generation_at END,
+           card_lock_owner = NULL,
+           last_card_generation_at = CASE WHEN $2::boolean = TRUE THEN NOW() ELSE last_card_generation_at END,
+           last_card_failure_at = CASE WHEN $2::boolean = TRUE THEN NULL ELSE NOW() END,
            updated_at = NOW()
-       WHERE id = 1`,
-      [markRun]
+       WHERE id = 1
+         AND card_lock_owner = $1`,
+      [ownerToken, Boolean(markRun)]
     );
-  } catch {
-    // ignore release errors
+  } catch (err) {
+    console.warn(
+      '[generateFacts] Failed releasing card generation lock:',
+      err instanceof Error ? err.message : err
+    );
+  }
+}
+
+async function acquireGifMatchingLock(pool, ownerToken = createSchedulerLockOwnerToken('gif')) {
+  try {
+    const res = await pool.query(
+      `UPDATE scheduler_state
+       SET is_matching_gifs = TRUE,
+           gif_lock_started_at = NOW(),
+           gif_lock_owner = $1,
+           updated_at = NOW()
+       WHERE id = 1
+         AND (
+           is_matching_gifs = FALSE
+           OR gif_lock_started_at IS NULL
+           OR gif_lock_started_at <= NOW() - INTERVAL '10 minutes'
+         )
+       RETURNING id, gif_lock_owner`,
+      [ownerToken]
+    );
+    return (res.rowCount ?? 0) > 0;
+  } catch (err) {
+    console.warn(
+      '[generateFacts] Failed acquiring GIF matching lock:',
+      err instanceof Error ? err.message : err
+    );
+    return false;
+  }
+}
+
+async function releaseGifMatchingLock(pool, ownerToken) {
+  if (!ownerToken) return;
+  try {
+    await pool.query(
+      `UPDATE scheduler_state
+       SET is_matching_gifs = FALSE,
+           gif_lock_started_at = NULL,
+           gif_lock_owner = NULL,
+           updated_at = NOW()
+       WHERE id = 1
+         AND gif_lock_owner = $1`,
+      [ownerToken]
+    );
+  } catch (err) {
+    console.warn(
+      '[generateFacts] Failed releasing GIF matching lock:',
+      err instanceof Error ? err.message : err
+    );
   }
 }
 
@@ -2282,13 +2376,16 @@ async function runDryRun() {
   );
 }
 
-async function main() {
+async function main(options = {}) {
   const runStartedAt = Date.now();
   const dryRun = process.argv.includes('--dry-run');
+  const force = Boolean(options?.force || process.argv.includes('--force'));
+  const gifsOnly = Boolean(options?.gifsOnly || process.argv.includes('--gifs-only'));
+  const cardOwnerToken = String(options?.ownerToken || createSchedulerLockOwnerToken('cards')).trim();
   const geminiKeySet = Boolean(getGenerationToken());
 
   console.log(
-    `[generateFacts] start at ${new Date().toISOString()} dryRun=${dryRun} model=${DEFAULT_AI_MODEL_NAME}`
+    `[generateFacts] start at ${new Date().toISOString()} dryRun=${dryRun} gifsOnly=${gifsOnly} force=${force} owner=${cardOwnerToken} model=${DEFAULT_AI_MODEL_NAME}`
   );
 
   if (dryRun) {
@@ -2301,7 +2398,7 @@ async function main() {
     console.error('[generateFacts] Fatal: DATABASE_URL is required in production mode.');
     process.exit(1);
   }
-  if (!geminiKeySet) {
+  if (!gifsOnly && !geminiKeySet) {
     console.error('[generateFacts] Fatal: missing GEMINI_API_KEY/AI_API_KEY.');
     process.exit(1);
   }
@@ -2321,6 +2418,24 @@ async function main() {
   try {
     await ensureSchemaAndSeed(pool);
 
+    if (gifsOnly) {
+      const gifOwnerToken = `${cardOwnerToken}:gif`;
+      const gifLockHeld = await acquireGifMatchingLock(pool, gifOwnerToken);
+      if (!gifLockHeld) {
+        console.log('[generateFacts] Another run holds is_matching_gifs lock; exiting cleanly.');
+        return;
+      }
+      try {
+        const gifResult = await backfillMissingFactGifs(pool, { maxPerRun: 6 });
+        console.log(
+          `[generateFacts] GIF-only backfill complete in ${Date.now() - runStartedAt}ms: attempted=${gifResult.attempted}, updated=${gifResult.updated}`
+        );
+      } finally {
+        await releaseGifMatchingLock(pool, gifOwnerToken);
+      }
+      return;
+    }
+
     const rowGuard = await checkPostgresRowLimitGuard(pool);
     console.log(
       `[generateFacts] Postgres row guard: liveRows=${rowGuard.totalLiveRows}/${rowGuard.maxDbRows} (${(rowGuard.ratio * 100).toFixed(1)}%) paused=${rowGuard.paused}`
@@ -2332,21 +2447,47 @@ async function main() {
       return;
     }
 
-    lockHeld = await acquireCardGenerationLock(pool);
+    lockHeld = await acquireCardGenerationLock(pool, cardOwnerToken, { force });
     if (!lockHeld) {
-      console.log('[generateFacts] Another run holds is_generating_cards lock; exiting cleanly.');
+      console.log(
+        '[generateFacts] Card generation skipped (lock held, not due yet, or in failure cooldown); exiting cleanly.'
+      );
       return;
     }
 
-    const baseline = await loadLocalBaselineState();
-    const [existingFactsRes, existingVocabRes, topRes, targetCategories, targetPairs] = await Promise.all([
-      pool.query('SELECT slug, title_en, title_tr, summary_en, summary_tr FROM facts'),
-      pool.query(`SELECT word, LOWER(COALESCE(target_lang, 'en')) AS target_lang, LOWER(COALESCE(native_lang, 'tr')) AS native_lang FROM vocabulary_cards`),
+    const [baseline, topRes, targetCategories, targetPairs] = await Promise.all([
+      loadLocalBaselineState(),
       pool
         .query(`SELECT category, title_en, likes_count, avg_dwell_sec, detail_opens FROM fact_engagement_summary ORDER BY likes_count DESC LIMIT 5`)
         .catch(() => ({ rows: [] })),
       selectLeastPopulatedCategories(pool, limits.factsLimit),
       selectLeastPopulatedLanguagePairs(pool, limits.vocabLimit),
+    ]);
+
+    const nativeLangs = targetPairs.map((p) => String(p.nativeLang || 'tr').toLowerCase());
+    const targetLangs = targetPairs.map((p) => String(p.targetLang || 'en').toLowerCase());
+
+    const [existingFactsRes, existingVocabRes] = await Promise.all([
+      targetCategories.length > 0
+        ? pool.query(
+            `SELECT slug, title_en, title_tr, summary_en, summary_tr
+             FROM facts
+             WHERE category = ANY($1::text[])
+             ORDER BY created_at DESC, id DESC
+             LIMIT $2`,
+            [targetCategories, DEDUP_FACTS_QUERY_LIMIT]
+          )
+        : Promise.resolve({ rows: [] }),
+      targetPairs.length > 0
+        ? pool.query(
+            `SELECT word, LOWER(COALESCE(target_lang, 'en')) AS target_lang, LOWER(COALESCE(native_lang, 'tr')) AS native_lang
+             FROM vocabulary_cards
+             WHERE (LOWER(COALESCE(native_lang, 'tr')), LOWER(COALESCE(target_lang, 'en'))) IN (
+               SELECT * FROM unnest($1::text[], $2::text[])
+             )`,
+            [nativeLangs, targetLangs]
+          )
+        : Promise.resolve({ rows: [] }),
     ]);
 
     for (const r of existingFactsRes.rows) {
@@ -2547,18 +2688,43 @@ async function main() {
       await notifyIndexNow(buildIndexNowFactUrls(insertedFactSlugs)).catch(() => {});
     }
 
+    // Backfill missing media inside the same one-off dyno if enough time budget remains.
+    if (Date.now() - runStartedAt < MAX_RUN_DURATION_MS - 12_000) {
+      const gifOwnerToken = `${cardOwnerToken}:gif`;
+      const gifLockHeld = await acquireGifMatchingLock(pool, gifOwnerToken);
+      if (gifLockHeld) {
+        try {
+          const gifResult = await backfillMissingFactGifs(pool, { maxPerRun: 4 });
+          if (gifResult.attempted > 0) {
+            console.log(
+              `[generateFacts] Post-run GIF backfill: attempted=${gifResult.attempted}, updated=${gifResult.updated}`
+            );
+          }
+        } catch (err) {
+          console.warn(
+            '[generateFacts] Post-run GIF backfill skipped:',
+            err instanceof Error ? err.message : err
+          );
+        } finally {
+          await releaseGifMatchingLock(pool, gifOwnerToken);
+        }
+      }
+    }
+
     console.log(
       `[generateFacts] Hourly run complete in ${Date.now() - runStartedAt}ms: model=${modelPayload.model}, insertedFacts=${insertedFactSlugs.length}, insertedVocab=${insertedVocabCount}`
     );
   } finally {
     if (lockHeld) {
-      await releaseCardGenerationLock(pool, insertedAny);
+      await releaseCardGenerationLock(pool, cardOwnerToken, insertedAny);
     }
     await pool.end().catch(() => {});
   }
 }
 
 export {
+  acquireCardGenerationLock,
+  acquireGifMatchingLock,
   appendGeneratedFacts,
   backfillMissingFactGifs,
   buildBatchPlan,
@@ -2566,6 +2732,7 @@ export {
   buildVocabularyGifQuery,
   canConsumeGifQuota,
   consumeGifQuota,
+  createSchedulerLockOwnerToken,
   extractJsonCandidate,
   fetchGeneratedFactsFromModel,
   fetchGifCandidate,
@@ -2575,6 +2742,8 @@ export {
   main,
   pickGiphyCandidateUrl,
   pickTenorCandidateUrl,
+  releaseCardGenerationLock,
+  releaseGifMatchingLock,
   resetGifQuotaForTest,
   resolveServerGifForFact,
   resolveTargetCardsPerRun,

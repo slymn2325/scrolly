@@ -1076,12 +1076,16 @@ export async function ensureSchema(): Promise<void> {
         CREATE TABLE IF NOT EXISTS scheduler_state (
           id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
           last_card_generation_at TIMESTAMPTZ,
+          last_card_attempt_at TIMESTAMPTZ,
+          last_card_failure_at TIMESTAMPTZ,
           gif_hour_window_start TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           gif_requests_in_window INTEGER NOT NULL DEFAULT 0,
           is_generating_cards BOOLEAN NOT NULL DEFAULT FALSE,
           is_matching_gifs BOOLEAN NOT NULL DEFAULT FALSE,
           card_lock_started_at TIMESTAMPTZ,
+          card_lock_owner TEXT,
           gif_lock_started_at TIMESTAMPTZ,
+          gif_lock_owner TEXT,
           provider_state JSONB DEFAULT '{}'::jsonb,
           db_row_guard_paused BOOLEAN NOT NULL DEFAULT FALSE,
           db_row_guard_notified_at TIMESTAMPTZ,
@@ -1091,6 +1095,10 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS provider_state JSONB DEFAULT '{}'::jsonb;`);
       await pool.query(`ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS db_row_guard_paused BOOLEAN NOT NULL DEFAULT FALSE;`);
       await pool.query(`ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS db_row_guard_notified_at TIMESTAMPTZ;`);
+      await pool.query(`ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS card_lock_owner TEXT;`);
+      await pool.query(`ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS gif_lock_owner TEXT;`);
+      await pool.query(`ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS last_card_attempt_at TIMESTAMPTZ;`);
+      await pool.query(`ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS last_card_failure_at TIMESTAMPTZ;`);
 
       await pool.query(`
         INSERT INTO scheduler_state (
@@ -1259,6 +1267,12 @@ export async function ensureSchema(): Promise<void> {
             THEN NULL
             ELSE card_lock_started_at
           END,
+          card_lock_owner = CASE
+            WHEN is_generating_cards = TRUE
+              AND (card_lock_started_at IS NULL OR card_lock_started_at <= NOW() - INTERVAL '30 minutes')
+            THEN NULL
+            ELSE card_lock_owner
+          END,
           is_matching_gifs = CASE
             WHEN is_matching_gifs = TRUE
               AND (gif_lock_started_at IS NULL OR gif_lock_started_at <= NOW() - INTERVAL '10 minutes')
@@ -1270,6 +1284,12 @@ export async function ensureSchema(): Promise<void> {
               AND (gif_lock_started_at IS NULL OR gif_lock_started_at <= NOW() - INTERVAL '10 minutes')
             THEN NULL
             ELSE gif_lock_started_at
+          END,
+          gif_lock_owner = CASE
+            WHEN is_matching_gifs = TRUE
+              AND (gif_lock_started_at IS NULL OR gif_lock_started_at <= NOW() - INTERVAL '10 minutes')
+            THEN NULL
+            ELSE gif_lock_owner
           END,
           updated_at = NOW()
         WHERE id = 1

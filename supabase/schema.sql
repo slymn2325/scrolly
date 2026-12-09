@@ -356,12 +356,16 @@ create index if not exists idx_vocabulary_cards_missing_gif
 create table if not exists public.scheduler_state (
   id integer primary key default 1 check (id = 1),
   last_card_generation_at timestamptz,
+  last_card_attempt_at timestamptz,
+  last_card_failure_at timestamptz,
   gif_hour_window_start timestamptz not null default now(),
   gif_requests_in_window integer not null default 0,
   is_generating_cards boolean not null default false,
   is_matching_gifs boolean not null default false,
   card_lock_started_at timestamptz,
+  card_lock_owner text,
   gif_lock_started_at timestamptz,
+  gif_lock_owner text,
   provider_state jsonb default '{}'::jsonb,
   db_row_guard_paused boolean not null default false,
   db_row_guard_notified_at timestamptz,
@@ -371,6 +375,10 @@ create table if not exists public.scheduler_state (
 alter table public.scheduler_state add column if not exists provider_state jsonb default '{}'::jsonb;
 alter table public.scheduler_state add column if not exists db_row_guard_paused boolean not null default false;
 alter table public.scheduler_state add column if not exists db_row_guard_notified_at timestamptz;
+alter table public.scheduler_state add column if not exists card_lock_owner text;
+alter table public.scheduler_state add column if not exists gif_lock_owner text;
+alter table public.scheduler_state add column if not exists last_card_attempt_at timestamptz;
+alter table public.scheduler_state add column if not exists last_card_failure_at timestamptz;
 
 insert into public.scheduler_state (
   id,

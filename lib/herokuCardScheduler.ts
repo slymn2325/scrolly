@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
@@ -41,9 +42,8 @@ export const TARGET_CARDS_PER_HEROKU_RUN =
 export const MAX_DB_ROWS_DEFAULT = 8500;
 export const DB_ROW_GUARD_THRESHOLD = 0.85;
 const MAX_RUN_DURATION_MS = 75_000; // < 90s Heroku Scheduler target within 384MB dyno
-const SCHEDULER_INTERVAL_MS = 15 * 60 * 1000;
-const SCHEDULER_STARTUP_DELAY_MS = 8000;
-const SCHEDULER_TICK_THROTTLE_MS = 60 * 1000;
+const CARD_FAILURE_COOLDOWN_MINUTES = 15;
+const DEDUP_FACTS_QUERY_LIMIT = 500;
 
 const SKETCH_ID_PATTERN = /^(space|nature|human|history|science|weird|statistics)-(0[1-9]|10)$/;
 const VALID_SKETCH_SET = new Set(VALID_SKETCH_TYPES);
@@ -859,7 +859,15 @@ export async function selectLeastPopulatedLanguagePairs(count: number): Promise<
   }));
 }
 
-async function acquirePostgresCardGenerationLock(force: boolean): Promise<boolean> {
+function createCardLockOwnerToken(): string {
+  const dyno = (process.env.DYNO || 'web').trim();
+  return `${dyno}:${process.pid}:cards:${randomUUID()}`;
+}
+
+async function acquirePostgresCardGenerationLock(
+  ownerToken: string,
+  force: boolean
+): Promise<boolean> {
   if (!hasDatabaseUrl()) return false;
   await ensureSchema();
   const pool = getPool();
@@ -867,6 +875,8 @@ async function acquirePostgresCardGenerationLock(force: boolean): Promise<boolea
     `UPDATE scheduler_state
      SET is_generating_cards = TRUE,
          card_lock_started_at = NOW(),
+         card_lock_owner = $1,
+         last_card_attempt_at = NOW(),
          updated_at = NOW()
      WHERE id = 1
        AND (
@@ -875,17 +885,24 @@ async function acquirePostgresCardGenerationLock(force: boolean): Promise<boolea
          OR card_lock_started_at <= NOW() - INTERVAL '15 minutes'
        )
        AND (
-         $1::boolean = TRUE
+         $2::boolean = TRUE
          OR last_card_generation_at IS NULL
          OR last_card_generation_at <= NOW() - INTERVAL '50 minutes'
        )
+       AND (
+         last_card_failure_at IS NULL
+         OR last_card_failure_at <= NOW() - ($3::int * INTERVAL '1 minute')
+       )
      RETURNING id`,
-    [force]
+    [ownerToken, force, CARD_FAILURE_COOLDOWN_MINUTES]
   );
   return (res.rowCount ?? 0) > 0;
 }
 
-async function releasePostgresCardGenerationLock(markCompletedRun: boolean): Promise<void> {
+async function releasePostgresCardGenerationLock(
+  ownerToken: string,
+  markCompletedRun: boolean
+): Promise<void> {
   if (!hasDatabaseUrl()) return;
   try {
     const pool = getPool();
@@ -893,21 +910,35 @@ async function releasePostgresCardGenerationLock(markCompletedRun: boolean): Pro
       `UPDATE scheduler_state
        SET is_generating_cards = FALSE,
            card_lock_started_at = NULL,
+           card_lock_owner = NULL,
            last_card_generation_at = CASE
-             WHEN $1::boolean = TRUE THEN NOW()
+             WHEN $2::boolean = TRUE THEN NOW()
              ELSE last_card_generation_at
            END,
+           last_card_failure_at = CASE
+             WHEN $2::boolean = TRUE THEN NULL
+             ELSE NOW()
+           END,
            updated_at = NOW()
-       WHERE id = 1`,
-      [markCompletedRun]
+       WHERE id = 1
+         AND card_lock_owner = $1`,
+      [ownerToken, markCompletedRun]
     );
   } catch (err) {
     console.warn('[herokuCardScheduler] Failed releasing Postgres card generation lock:', err);
   }
 }
 
-async function loadDedupBaselinesFromDbAndSeed() {
+async function loadDedupBaselinesFromDbAndSeed(options: {
+  targetCategories: CategoryId[];
+  targetPairs: Array<{ nativeLang: EnabledLanguageCode; targetLang: EnabledLanguageCode }>;
+}) {
   const pool = getPool();
+  const targetCategorySet = new Set<string>(options.targetCategories);
+  const targetPairSet = new Set<string>(
+    options.targetPairs.map((p) => `${p.nativeLang.toLowerCase()}->${p.targetLang.toLowerCase()}`)
+  );
+
   const seedFacts = loadSeedFactsFromDisk();
   const existingSlugs = new Set<string>();
   const existingTitles: string[] = [];
@@ -915,6 +946,7 @@ async function loadDedupBaselinesFromDbAndSeed() {
   const existingVocabByPair = new Map<string, string[]>();
 
   for (const f of seedFacts) {
+    if (targetCategorySet.size > 0 && !targetCategorySet.has(f.category)) continue;
     for (const s of [f.slug, f.tr?.slug, f.en?.slug]) {
       if (s) existingSlugs.add(String(s));
     }
@@ -927,42 +959,64 @@ async function loadDedupBaselinesFromDbAndSeed() {
   for (const v of getVocabularyFacts()) {
     if (!v.word) continue;
     const pairKey = `${(v.nativeLang || 'tr').toLowerCase()}->${(v.targetLang || 'en').toLowerCase()}`;
+    if (targetPairSet.size > 0 && !targetPairSet.has(pairKey)) continue;
     const list = existingVocabByPair.get(pairKey) ?? [];
     list.push(v.word.trim().toLowerCase());
     existingVocabByPair.set(pairKey, list);
   }
 
-  try {
-    const vocabGenRaw = await fs.readFile(
-      path.join(process.cwd(), 'data', 'vocabularyGenerated.json'),
-      'utf8'
-    );
-    const parsed = JSON.parse(vocabGenRaw);
-    if (Array.isArray(parsed)) {
-      for (const item of parsed) {
-        if (!item?.word) continue;
-        const pairKey = `${String(item.nativeLang || 'tr').toLowerCase()}->${String(item.targetLang || 'en').toLowerCase()}`;
-        const list = existingVocabByPair.get(pairKey) ?? [];
-        list.push(String(item.word).trim().toLowerCase());
-        existingVocabByPair.set(pairKey, list);
+  if (targetPairSet.size > 0) {
+    try {
+      const vocabGenRaw = await fs.readFile(
+        path.join(process.cwd(), 'data', 'vocabularyGenerated.json'),
+        'utf8'
+      );
+      const parsed = JSON.parse(vocabGenRaw);
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (!item?.word) continue;
+          const pairKey = `${String(item.nativeLang || 'tr').toLowerCase()}->${String(item.targetLang || 'en').toLowerCase()}`;
+          if (!targetPairSet.has(pairKey)) continue;
+          const list = existingVocabByPair.get(pairKey) ?? [];
+          list.push(String(item.word).trim().toLowerCase());
+          existingVocabByPair.set(pairKey, list);
+        }
       }
+    } catch {
+      // optional file
     }
-  } catch {
-    // optional file
   }
 
+  const nativeLangs = options.targetPairs.map((p) => p.nativeLang.toLowerCase());
+  const targetLangs = options.targetPairs.map((p) => p.targetLang.toLowerCase());
+
   const [dbFacts, dbVocab, topEngaged] = await Promise.all([
-    pool.query<{
-      slug: string;
-      title_en: string | null;
-      title_tr: string | null;
-      summary_en: string | null;
-      summary_tr: string | null;
-    }>('SELECT slug, title_en, title_tr, summary_en, summary_tr FROM facts'),
-    pool.query<{ word: string; target_lang: string | null; native_lang: string | null }>(
-      `SELECT word, LOWER(COALESCE(target_lang, 'en')) AS target_lang, LOWER(COALESCE(native_lang, 'tr')) AS native_lang
-       FROM vocabulary_cards`
-    ),
+    options.targetCategories.length > 0
+      ? pool.query<{
+          slug: string;
+          title_en: string | null;
+          title_tr: string | null;
+          summary_en: string | null;
+          summary_tr: string | null;
+        }>(
+          `SELECT slug, title_en, title_tr, summary_en, summary_tr
+           FROM facts
+           WHERE category = ANY($1::text[])
+           ORDER BY created_at DESC, id DESC
+           LIMIT $2`,
+          [options.targetCategories, DEDUP_FACTS_QUERY_LIMIT]
+        )
+      : Promise.resolve({ rows: [] }),
+    options.targetPairs.length > 0
+      ? pool.query<{ word: string; target_lang: string | null; native_lang: string | null }>(
+          `SELECT word, LOWER(COALESCE(target_lang, 'en')) AS target_lang, LOWER(COALESCE(native_lang, 'tr')) AS native_lang
+           FROM vocabulary_cards
+           WHERE (LOWER(COALESCE(native_lang, 'tr')), LOWER(COALESCE(target_lang, 'en'))) IN (
+             SELECT * FROM unnest($1::text[], $2::text[])
+           )`,
+          [nativeLangs, targetLangs]
+        )
+      : Promise.resolve({ rows: [] }),
     pool
       .query<EngagementRow>(
         `SELECT category, title_en, likes_count, avg_dwell_sec, detail_opens
@@ -1044,7 +1098,11 @@ export async function runCardGenerationJob(options?: {
       };
     }
 
-    const acquired = await acquirePostgresCardGenerationLock(Boolean(options?.force));
+    const lockOwnerToken = createCardLockOwnerToken();
+    const acquired = await acquirePostgresCardGenerationLock(
+      lockOwnerToken,
+      Boolean(options?.force)
+    );
     if (!acquired) {
       return {
         started: false,
@@ -1069,11 +1127,14 @@ export async function runCardGenerationJob(options?: {
         vocabLimit: options?.vocabLimit,
       });
 
-      const [baseline, targetCategories, targetPairs] = await Promise.all([
-        loadDedupBaselinesFromDbAndSeed(),
+      const [targetCategories, targetPairs] = await Promise.all([
         selectLeastPopulatedCategories(limits.factsLimit),
         selectLeastPopulatedLanguagePairs(limits.vocabLimit),
       ]);
+      const baseline = await loadDedupBaselinesFromDbAndSeed({
+        targetCategories,
+        targetPairs,
+      });
 
       const engagementStrings = baseline.topEngaged.map(
         (r, idx) =>
@@ -1299,7 +1360,7 @@ export async function runCardGenerationJob(options?: {
         error: err instanceof Error ? err.message : String(err),
       };
     } finally {
-      await releasePostgresCardGenerationLock(insertedFacts + insertedVocab > 0);
+      await releasePostgresCardGenerationLock(lockOwnerToken, insertedFacts + insertedVocab > 0);
     }
   })().finally(() => {
     globalThis.__scrollyCardGenerationInFlight = undefined;
@@ -1374,15 +1435,18 @@ export async function runSchedulerTick(): Promise<{
       const [schedRes, missingGifRes, quotaStatus, rowGuard] = await Promise.all([
         pool.query<{
           cards_due: boolean;
+          failure_cooldown_active: boolean;
           card_lock_active: boolean;
           gif_lock_active: boolean;
         }>(
           `SELECT
              (last_card_generation_at IS NULL OR last_card_generation_at <= NOW() - INTERVAL '50 minutes') AS cards_due,
+             (last_card_failure_at IS NOT NULL AND last_card_failure_at > NOW() - ($1::int * INTERVAL '1 minute')) AS failure_cooldown_active,
              (is_generating_cards = TRUE AND (card_lock_started_at IS NULL OR card_lock_started_at > NOW() - INTERVAL '15 minutes')) AS card_lock_active,
              (is_matching_gifs = TRUE AND (gif_lock_started_at IS NULL OR gif_lock_started_at > NOW() - INTERVAL '10 minutes')) AS gif_lock_active
            FROM scheduler_state
-           WHERE id = 1`
+           WHERE id = 1`,
+          [CARD_FAILURE_COOLDOWN_MINUTES]
         ),
         pool.query<{ has_missing: boolean }>(
           `SELECT (
@@ -1396,7 +1460,13 @@ export async function runSchedulerTick(): Promise<{
       ]);
 
       const state = schedRes.rows[0];
-      if (!rowGuard.paused && state?.cards_due && !state.card_lock_active && getAiGenerationToken()) {
+      if (
+        !rowGuard.paused &&
+        state?.cards_due &&
+        !state.failure_cooldown_active &&
+        !state.card_lock_active &&
+        getAiGenerationToken()
+      ) {
         cardsTriggered = triggerCardGenerationJob({ force: false });
       }
 
@@ -1422,56 +1492,17 @@ export async function runSchedulerTick(): Promise<{
 }
 
 /**
- * Throttled (60s), zero-blocking entrypoint wired to `/api/facts` so user traffic
- * nudges overdue hourly card runs or pending GIF queue items without slowing responses.
+ * Deprecated no-op: HTTP feed requests no longer trigger background scheduler ticks.
+ * Scheduled card generation and GIF backfill run exclusively via Heroku Scheduler (`npm run generate-facts`).
  */
 export function triggerSchedulerTickNonBlocking(): boolean {
-  if (!hasDatabaseUrl()) return false;
-  if (!getAiGenerationToken() && !hasConfiguredGifProviderKeys()) return false;
-
-  const now = Date.now();
-  const lastAt = globalThis.__scrollySchedulerTickLastAt ?? 0;
-  if (now - lastAt < SCHEDULER_TICK_THROTTLE_MS) {
-    return false;
-  }
-  globalThis.__scrollySchedulerTickLastAt = now;
-
-  queueMicrotask(() => {
-    void runSchedulerTick().catch((err) => {
-      console.warn('[herokuCardScheduler] Throttled tick ignored error:', err);
-    });
-  });
-
-  return true;
+  return false;
 }
 
 /**
- * Starts the Heroku server singleton scheduler with `.unref()` timers so CLI tools
- * and production builds never hang waiting on intervals.
+ * Deprecated no-op: in-process web timers are disabled to keep the 384MB web dyno
+ * free of background heap growth. Use Heroku Scheduler (`npm run generate-facts`).
  */
 export function startHerokuCardScheduler(): void {
-  if (process.env.NEXT_PHASE === 'phase-production-build') {
-    return;
-  }
-  if (!hasDatabaseUrl()) {
-    return;
-  }
-  if (globalThis.__scrollyHerokuSchedulerStarted) {
-    return;
-  }
-  globalThis.__scrollyHerokuSchedulerStarted = true;
-
-  const startupTimer = setTimeout(() => {
-    void runSchedulerTick().catch((err) => {
-      console.warn('[herokuCardScheduler] Startup tick failed:', err);
-    });
-  }, SCHEDULER_STARTUP_DELAY_MS);
-  startupTimer.unref?.();
-
-  const periodicTimer = setInterval(() => {
-    void runSchedulerTick().catch((err) => {
-      console.warn('[herokuCardScheduler] Periodic tick failed:', err);
-    });
-  }, SCHEDULER_INTERVAL_MS);
-  periodicTimer.unref?.();
+  // Intentionally disabled in the web process.
 }

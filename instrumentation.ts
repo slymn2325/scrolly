@@ -9,6 +9,4 @@ export async function register() {
   void ensureSchema().catch((err) => {
     console.error('[instrumentation] ensureSchema failed:', err);
   });
-  const { startHerokuCardScheduler } = await import('@/lib/herokuCardScheduler');
-  startHerokuCardScheduler();
 }

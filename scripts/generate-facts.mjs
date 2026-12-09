@@ -21,15 +21,24 @@
  *   --dry-run   Offline schema, trigram dedup, row-guard & prompt verification
  *   --count=N   Explicit card cap override for this run
  */
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+function createSchedulerOwnerToken() {
+  const dyno = String(process.env.DYNO || 'scheduler').trim();
+  return `${dyno}:${process.pid}:${randomUUID()}`;
+}
+
 async function run() {
   const startedAt = new Date().toISOString();
   const dryRun = process.argv.includes('--dry-run');
+  const force = process.argv.includes('--force');
+  const gifsOnly = process.argv.includes('--gifs-only');
+  const ownerToken = createSchedulerOwnerToken();
   const cronTriggered = Boolean(
     process.env.DYNO || process.env.HEROKU_APP_NAME || process.env.SCHEDULER_JOB
   );
@@ -45,12 +54,12 @@ async function run() {
   const limits = resolveHourlyLimits();
   const resolvedTarget = resolveTargetCardsPerRun();
 
-  console.log(`[generate-facts] start at ${startedAt}`);
+  console.log(`[generate-facts] start at ${startedAt} owner=${ownerToken}`);
   console.log(
     `[generate-facts] Heroku Scheduler hourly micro-batch wired to generateFacts.mjs main(); cronTriggered=${cronTriggered}`
   );
   console.log(
-    `[generate-facts] mode=${dryRun ? 'dry-run' : 'production'} source=${limits.source} HOURLY_FACTS_LIMIT=${limits.factsLimit} HOURLY_VOCAB_LIMIT=${limits.vocabLimit} resolvedCap=${resolvedTarget} MAX_DB_ROWS=${process.env.MAX_DB_ROWS || 8500}`
+    `[generate-facts] mode=${dryRun ? 'dry-run' : gifsOnly ? 'gifs-only' : 'production'} force=${force} source=${limits.source} HOURLY_FACTS_LIMIT=${limits.factsLimit} HOURLY_VOCAB_LIMIT=${limits.vocabLimit} resolvedCap=${resolvedTarget} MAX_DB_ROWS=${process.env.MAX_DB_ROWS || 8500}`
   );
   console.log(
     `[generate-facts] env check: DATABASE_URL=${process.env.DATABASE_URL ? 'set' : 'MISSING'} GEMINI/AI key=${
@@ -58,13 +67,13 @@ async function run() {
     } GIPHY_API_KEY=${process.env.GIPHY_API_KEY ? 'set' : 'MISSING'} PEXELS_API_KEY=${process.env.PEXELS_API_KEY ? 'set' : 'MISSING'} PIXABAY_API_KEY=${process.env.PIXABAY_API_KEY ? 'set' : 'MISSING'} RESEND_API_KEY=${process.env.RESEND_API_KEY ? 'set' : 'MISSING'} CONTACT_RECEIVER_EMAIL=${process.env.CONTACT_RECEIVER_EMAIL || process.env.CONTACT_RECIPIENT_EMAIL ? 'set' : 'default'}`
   );
 
-  if (!dryRun && !geminiKeySet) {
+  if (!dryRun && !gifsOnly && !geminiKeySet) {
     console.error(
       '[generate-facts] Gemini cannot produce cards until GEMINI_API_KEY (or AI_API_KEY) is set on Heroku config vars.'
     );
   }
 
-  await main();
+  await main({ ownerToken, force, gifsOnly });
 
   console.log(`[generate-facts] finish ok at ${new Date().toISOString()}`);
 }
