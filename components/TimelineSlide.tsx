@@ -268,7 +268,7 @@ function buildInitialShuffledEvents(
   return { sorted, initial };
 }
 
-export default function TimelineSlide({
+const TimelineSlide = React.memo(function TimelineSlide({
   fact,
   lang = 'tr',
   isActive = true,
@@ -573,4 +573,6 @@ export default function TimelineSlide({
       </div>
     </div>
   );
-}
+});
+
+export default TimelineSlide;

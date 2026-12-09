@@ -20,14 +20,14 @@ import {
   type CefrLevelFilter,
   type LanguagePairSelection,
 } from '@/components/LanguagePickerBar';
-import MythFactSlide from '@/components/MythFactSlide';
+import MythFactSlide, { type MythFactAnswerResult } from '@/components/MythFactSlide';
 import NotificationsBell from '@/components/NotificationsBell';
 import QuizCtaSlide from '@/components/QuizCtaSlide';
 import TikTokFactSlide, {
   preloadFactCardMedia,
   preloadVocabCardMedia,
 } from '@/components/TikTokFactSlide';
-import TimelineSlide from '@/components/TimelineSlide';
+import TimelineSlide, { type TimelineCompleteResult } from '@/components/TimelineSlide';
 import VocabularySlide from '@/components/VocabularySlide';
 import type { UiStrings } from '@/i18n/lazyLoader';
 import {
@@ -116,6 +116,7 @@ function matchesVocabLevel(cefrLevel: string | undefined, filter: VocabLevelFilt
 
 const GESTURE_LOCK_MS = 450;
 const WHEEL_THRESHOLD_PX = 50;
+const EMPTY_SEEN_IDS: string[] = [];
 
 function normalizeWheelDelta(event: WheelEvent): number {
   if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return event.deltaY * WHEEL_THRESHOLD_PX;
@@ -158,10 +159,7 @@ interface TikTokFeedProps {
   activeSuperGroup?: CategorySuperGroupId;
   vocabLevelFilter?: VocabLevelFilter;
   favoriteIds: string[];
-  streakDays: number;
-  xp: number;
   cardsSinceLastQuiz: number;
-  totalCardsViewed?: number;
   cookieBannerVisible?: boolean;
   isExploreVisible?: boolean;
   isOverlayOpen?: boolean;
@@ -206,7 +204,8 @@ interface TikTokFeedProps {
   onSeriesCompleted?: (seriesKey: string, xpAwarded: number) => void;
 }
 
-const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTokFeed(
+const TikTokFeed = React.memo(
+  forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTokFeed(
   {
     deckFacts,
     allFacts,
@@ -226,7 +225,6 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     vocabLevelFilter: controlledVocabLevelFilter,
     favoriteIds,
     cardsSinceLastQuiz,
-    totalCardsViewed: _totalCardsViewed = 0,
     cookieBannerVisible = false,
     isExploreVisible = true,
     isOverlayOpen = false,
@@ -270,6 +268,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   ref
 ) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const favoriteIdSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const safeInitialIndex = Math.max(0, initialSlideIndex);
   const activeIndexRef = useRef<number>(safeInitialIndex);
@@ -1355,6 +1354,27 @@ const isBlockingOverlayDomOpen = (): boolean =>
     );
   }, [activeIndex, slides]);
 
+  const handleNextSlide = useCallback(() => {
+    scrollToSlide(activeIndexRef.current + 1);
+  }, [scrollToSlide]);
+
+  const handleSkipQuizCta = useCallback(() => {
+    onButtonPop();
+    scrollToSlide(activeIndexRef.current + 1);
+  }, [onButtonPop, scrollToSlide]);
+
+  const handleMythSrsAnswer = useCallback((result: MythFactAnswerResult) => {
+    void recordSrsReviewAndSync('fact', result.factId, result.correct ? 'good' : 'hard');
+  }, []);
+
+  const handleTimelineSrsComplete = useCallback((result: TimelineCompleteResult) => {
+    void recordSrsReviewAndSync(
+      'fact',
+      result.factId,
+      result.isPerfect ? 'easy' : result.correctCount >= 2 ? 'good' : 'hard'
+    );
+  }, []);
+
   return (
     <div
       data-theme={darkMode ? 'dark' : 'light'}
@@ -1766,24 +1786,16 @@ const isBlockingOverlayDomOpen = (): boolean =>
                       fact={slide.fact}
                       lang={effectiveUiLang}
                       isActive={effectiveSlideActive}
-                      isFavorite={favoriteIds.includes(slide.fact.id)}
+                      isFavorite={favoriteIdSet.has(slide.fact.id)}
                       cookieBannerVisible={cookieBannerVisible}
                       onEarnXp={onEarnXp}
-                      onNextSlide={() => scrollToSlide(slideIdx + 1)}
+                      onNextSlide={handleNextSlide}
                       onToggleFavorite={onToggleFavorite}
                       onOpenShare={onOpenStoryShare}
                       onButtonPop={onButtonPop}
                       onSuccessSound={onSuccessSound}
                       onWrongSound={onWrongSound}
-                      onAnswer={(result) => {
-                        if (slide.isSrsReview) {
-                          void recordSrsReviewAndSync(
-                            'fact',
-                            slide.fact.id,
-                            result.correct ? 'good' : 'hard'
-                          );
-                        }
-                      }}
+                      onAnswer={slide.isSrsReview ? handleMythSrsAnswer : undefined}
                     />
                   </div>
                 ) : slide.fact.cardType === 'timeline' ? (
@@ -1802,26 +1814,18 @@ const isBlockingOverlayDomOpen = (): boolean =>
                       isActive={effectiveSlideActive}
                       cookieBannerVisible={cookieBannerVisible}
                       onEarnXp={onEarnXp}
-                      onNextSlide={() => scrollToSlide(slideIdx + 1)}
+                      onNextSlide={handleNextSlide}
                       onButtonPop={onButtonPop}
                       onSuccessSound={onSuccessSound}
                       onWrongSound={onWrongSound}
-                      onComplete={(result) => {
-                        if (slide.isSrsReview) {
-                          void recordSrsReviewAndSync(
-                            'fact',
-                            slide.fact.id,
-                            result.isPerfect ? 'easy' : result.correctCount >= 2 ? 'good' : 'hard'
-                          );
-                        }
-                      }}
+                      onComplete={slide.isSrsReview ? handleTimelineSrsComplete : undefined}
                     />
                   </div>
                 ) : (
                   <TikTokFactSlide
                     fact={slide.fact}
                     allFacts={allFacts ?? deckFacts}
-                    seenIds={seenIds}
+                    seenIds={effectiveSlideActive ? seenIds : EMPTY_SEEN_IDS}
                     lang={lang}
                     uiLang={effectiveUiLang}
                     nativeLang={nativeLang}
@@ -1838,7 +1842,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
                     isSrsReview={Boolean(slide.isSrsReview)}
                     srsBadgeLabel={slide.srsBadgeLabel}
                     darkMode={darkMode}
-                    isFavorite={favoriteIds.includes(slide.fact.id)}
+                    isFavorite={favoriteIdSet.has(slide.fact.id)}
                     isFirstCard={slide.factIndex === 0}
                     isActive={effectiveSlideActive}
                     isGuessLocked={Boolean(lockedFactIds?.[slide.fact.id])}
@@ -1847,7 +1851,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
                     onOpenDetail={onOpenDetail}
                     onDoubleTapLike={onDoubleTapLike}
                     onDwellRead={onDwellRead}
-                    onNextSlide={() => scrollToSlide(slideIdx + 1)}
+                    onNextSlide={handleNextSlide}
                     onOpenDuel={onOpenDuelFromCard}
                     onOpenStoryShare={onOpenStoryShare}
                     onGuessReward={onGuessReward}
@@ -1885,7 +1889,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
                     cookieBannerVisible={cookieBannerVisible}
                     onButtonPop={onButtonPop}
                     onEarnXp={onEarnXp}
-                    onNextSlide={() => scrollToSlide(slideIdx + 1)}
+                    onNextSlide={handleNextSlide}
                     onOpenShare={onOpenShareVocab}
                     onSuccessSound={onSuccessSound}
                     onWrongSound={onWrongSound}
@@ -1897,10 +1901,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
                   recentReadCount={cardsSinceLastQuiz}
                   cookieBannerVisible={cookieBannerVisible}
                   onOpenQuizHub={onOpenQuizHub}
-                  onSkipNext={() => {
-                    onButtonPop();
-                    scrollToSlide(slideIdx + 1);
-                  }}
+                  onSkipNext={handleSkipQuizCta}
                 />
               ) : (
                 <div
@@ -1931,7 +1932,10 @@ const isBlockingOverlayDomOpen = (): boolean =>
       </div>
     </div>
   );
-});
+  })
+);
+
+TikTokFeed.displayName = 'TikTokFeed';
 
 export default TikTokFeed;
 
