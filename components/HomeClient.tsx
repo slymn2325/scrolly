@@ -695,6 +695,23 @@ export default function HomeClient({
   const [chromeBlocked, setChromeBlocked] = useState(false);
   const [suppressInitialFactSync, setSuppressInitialFactSync] = useState(false);
   const [activeQuiz, setActiveQuiz] = useState<ActiveQuizSession | null>(null);
+  const quizSessionRef = useRef<{ key: string; promise: Promise<string | null> } | null>(null);
+  const startServerQuizSession = useCallback(
+    (
+      quizKey: string,
+      mode: 'daily' | 'weekly' | 'memory' | 'duel',
+      cardIds: string[],
+      quizLang: Language
+    ) => {
+      const promise = import('@/utils/supabaseLeaderboard')
+        .then(({ createQuizSession }) =>
+          createQuizSession({ mode, cardIds, lang: quizLang })
+        )
+        .catch(() => null);
+      quizSessionRef.current = { key: quizKey, promise };
+    },
+    []
+  );
   const [quizLoading, setQuizLoading] = useState(false);
   const [incomingDuel, setIncomingDuel] = useState<DuelPayload | null>(null);
   const [incomingRoomCode, setIncomingRoomCode] = useState<string | null>(null);
@@ -1238,8 +1255,15 @@ export default function HomeClient({
         const { pickSeededFacts } = await import('@/utils/seededRandom');
         const quizDate = linkedQuizDate || getTodayDateString();
         const dailyFacts = pickSeededFacts(activePool, 5, `daily-${quizDate}`);
+        const dailyUrlKey = `daily-url-${quizDate}-${Date.now()}`;
+        startServerQuizSession(
+          dailyUrlKey,
+          'daily',
+          dailyFacts.map((fact) => fact.id),
+          lang
+        );
         setActiveQuiz({
-          key: `daily-url-${quizDate}-${Date.now()}`,
+          key: dailyUrlKey,
           mode: 'daily',
           questions: dailyFacts.map((fact) => ({ fact })),
           quizDate,
@@ -2418,8 +2442,15 @@ export default function HomeClient({
         if (choice === 'daily') {
           const quizDate = getTodayDateString();
           const dailyFacts = seeded.pickSeededFacts(pool, 5, `daily-${quizDate}`);
+          const quizKey = `daily-${quizDate}-${Date.now()}`;
+          startServerQuizSession(
+            quizKey,
+            'daily',
+            dailyFacts.map((fact) => fact.id),
+            lang
+          );
           setActiveQuiz({
-            key: `daily-${quizDate}-${Date.now()}`,
+            key: quizKey,
             mode: 'daily',
             questions: dailyFacts.map((fact) => ({ fact })),
             quizDate,
@@ -2428,8 +2459,15 @@ export default function HomeClient({
         }
         if (choice === 'weekly') {
           const weeklyFacts = seeded.pickSeededFacts(pool, 10, seeded.getWeeklySeedKey());
+          const quizKey = `weekly-${Date.now()}`;
+          startServerQuizSession(
+            quizKey,
+            'weekly',
+            weeklyFacts.map((fact) => fact.id),
+            lang
+          );
           setActiveQuiz({
-            key: `weekly-${Date.now()}`,
+            key: quizKey,
             mode: 'weekly',
             questions: weeklyFacts.map((fact) => ({ fact })),
           });
@@ -2443,8 +2481,15 @@ export default function HomeClient({
             5,
             `${seeded.getDailySeedKey()}-vocab-${Date.now()}`
           );
+          const quizKey = `vocabulary-${Date.now()}`;
+          startServerQuizSession(
+            quizKey,
+            'memory',
+            pickedVocab.map((card) => card.id),
+            lang
+          );
           setActiveQuiz({
-            key: `vocabulary-${Date.now()}`,
+            key: quizKey,
             mode: 'vocabulary',
             questions: pickedVocab.map((card) => ({
               fact: vocabCardToFactCard(card, vocabPool),
@@ -2454,8 +2499,15 @@ export default function HomeClient({
         }
         const { generateMemoryQuizFromRecent } = await import('@/utils/recommendation');
         const memQuestions = generateMemoryQuizFromRecent(recentIds, pool, seed);
+        const memKey = `memory-${Date.now()}`;
+        startServerQuizSession(
+          memKey,
+          'memory',
+          memQuestions.map((item) => item.fact.id),
+          lang
+        );
         setActiveQuiz({
-          key: `memory-${Date.now()}`,
+          key: memKey,
           mode: 'memory',
           questions: memQuestions,
         });
@@ -2519,8 +2571,15 @@ export default function HomeClient({
         }
         duelFacts = duelFacts.slice(0, questionCount);
 
+        const duelKey = `duel-${config.duelId || Date.now()}`;
+        startServerQuizSession(
+          duelKey,
+          'duel',
+          duelFacts.map((fact) => fact.id),
+          lang
+        );
         setActiveQuiz({
-          key: `duel-${config.duelId || Date.now()}`,
+          key: duelKey,
           mode: 'duel',
           questions: duelFacts.map((fact) => ({ fact })),
           duelConfig: config,
@@ -2538,7 +2597,13 @@ export default function HomeClient({
     elapsedSec: number,
     usedQuestionIds: string[],
     usedSnapshots?: ChallengeQuestionSnapshot[],
-    alreadyAwardedStepXp = 0
+    alreadyAwardedStepXp = 0,
+    submittedChoices?: Array<{
+      cardId: string;
+      selectedIndex: number | null;
+      selectedOption?: string | null;
+      lang: Language;
+    }>
   ) => {
     vibrateSuccess();
 
@@ -2587,18 +2652,28 @@ export default function HomeClient({
 
     setMemory(updated);
 
-    const scorePayload = {
-      playerId: updated.playerId,
-      nickname: updated.nickname,
-      quizMode: storageQuizMode,
-      score: totalBonusXp,
-      durationSec: elapsedSec,
-      correctCount: results.filter(Boolean).length,
-      questionCount: results.length,
-      answers: results,
-    };
-    void import('@/utils/supabaseLeaderboard').then(({ submitQuizScoreToLeaderboard }) => {
-      submitQuizScoreToLeaderboard(scorePayload);
+    const pendingSession =
+      finishedSession && quizSessionRef.current?.key === finishedSession.key
+        ? quizSessionRef.current.promise
+        : Promise.resolve(null);
+    const quizDateForSubmit = finishedSession?.quizDate;
+
+    void Promise.all([
+      pendingSession,
+      import('@/utils/supabaseLeaderboard'),
+    ]).then(([quizSessionToken, { submitQuizScoreToLeaderboard }]) => {
+      void submitQuizScoreToLeaderboard({
+        playerId: updated.playerId,
+        nickname: updated.nickname,
+        quizMode: storageQuizMode,
+        score: totalBonusXp,
+        durationSec: elapsedSec,
+        correctCount: results.filter(Boolean).length,
+        questionCount: results.length,
+        quizSessionToken,
+        submissions: submittedChoices,
+        clientDate: quizDateForSubmit,
+      });
     });
 
     const duelPlayerId = duelConfig?.myPlayerId || updated.playerId;
@@ -2607,7 +2682,8 @@ export default function HomeClient({
       void import('@/utils/duelLobby').then(({ completeScrollaRoom }) => {
         void completeScrollaRoom(duelRoomId, duelPlayerId, totalBonusXp, {
           elapsedSec,
-          answers: results,
+          submissions: submittedChoices,
+          lang,
         });
       });
     }

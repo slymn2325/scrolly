@@ -389,18 +389,31 @@ export function startScrollaRoom(
   return postScrollaAction(code, { action: 'start', playerId: hostId });
 }
 
+export interface DuelSubmittedChoice {
+  cardId: string;
+  selectedIndex: number | null;
+  selectedOption?: string | null;
+  lang?: 'tr' | 'en';
+}
+
 export function completeScrollaRoom(
   code: string,
   playerId: string,
   score: number,
-  options?: { elapsedSec?: number; answers?: boolean[] }
+  options?: {
+    elapsedSec?: number;
+    answers?: boolean[];
+    submissions?: DuelSubmittedChoice[];
+    lang?: 'tr' | 'en';
+  }
 ): Promise<ScrollaApiResult> {
   return postScrollaAction(code, {
     action: 'complete',
     playerId,
     score,
     ...(options?.elapsedSec !== undefined ? { elapsedSec: options.elapsedSec } : {}),
-    ...(options?.answers !== undefined ? { answers: options.answers } : {}),
+    ...(options?.submissions !== undefined ? { submissions: options.submissions } : {}),
+    ...(options?.lang !== undefined ? { lang: options.lang } : {}),
   });
 }
 

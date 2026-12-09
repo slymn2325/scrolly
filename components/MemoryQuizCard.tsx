@@ -41,6 +41,13 @@ import { speakVocabularyText } from '@/utils/vocabNotebook';
 
 export type ActiveQuizMode = 'memory' | 'daily' | 'weekly' | 'duel' | 'vocabulary';
 
+export interface QuizSubmittedChoice {
+  cardId: string;
+  selectedIndex: number | null;
+  selectedOption?: string | null;
+  lang: Language;
+}
+
 interface MemoryQuizCardProps {
   questions: QuizQuestionItem[];
   lang: Language;
@@ -58,7 +65,8 @@ interface MemoryQuizCardProps {
     elapsedSec: number,
     usedQuestionIds: string[],
     usedSnapshots?: ChallengeQuestionSnapshot[],
-    awardedStepXp?: number
+    awardedStepXp?: number,
+    submittedChoices?: QuizSubmittedChoice[]
   ) => void;
   onSkip: () => void;
 }
@@ -313,6 +321,7 @@ export default function MemoryQuizCard({
   const scrollBodyRef = useRef<HTMLDivElement | null>(null);
   const explanationRef = useRef<HTMLDivElement | null>(null);
   const awardedStepXpRef = useRef<number>(0);
+  const submittedChoicesRef = useRef<Map<number, QuizSubmittedChoice>>(new Map());
 
   const effectiveQuestions = useMemo<EffectiveQuizEntry[]>(() => {
     const staticVocab = getVocabularyFacts();
@@ -486,6 +495,12 @@ export default function MemoryQuizCard({
       if (hasAnswered || rewardWatching || !currentEntry) return;
       vibrateTap(8);
       setSelectedOption(optionIdx);
+      submittedChoicesRef.current.set(currentIndex, {
+        cardId: currentEntry.id,
+        selectedIndex: optionIdx,
+        selectedOption: prepared.options[optionIdx] ?? null,
+        lang,
+      });
       const correct = optionIdx === prepared.correctIndex;
       void trackEvent(
         currentEntry.id,
@@ -517,7 +532,10 @@ export default function MemoryQuizCard({
       hasAnswered,
       rewardWatching,
       currentEntry,
+      currentIndex,
       prepared.correctIndex,
+      prepared.options,
+      lang,
       comboStreak,
       onAnswerSound,
       onStepXp,
@@ -574,6 +592,16 @@ export default function MemoryQuizCard({
           quiz: q.en.quiz,
         },
       }));
+      const submittedChoices: QuizSubmittedChoice[] = effectiveQuestions.map((q, idx) => {
+        const recorded = submittedChoicesRef.current.get(idx);
+        if (recorded) return recorded;
+        return {
+          cardId: q.id,
+          selectedIndex: null,
+          selectedOption: null,
+          lang,
+        };
+      });
       onComplete(
         finalResults,
         categories,
@@ -581,10 +609,11 @@ export default function MemoryQuizCard({
         elapsedSec,
         usedIds,
         usedSnapshots,
-        awardedStepXpRef.current
+        awardedStepXpRef.current,
+        submittedChoices
       );
     },
-    [timeLeft, totalScore, totalBudgetUsed, effectiveQuestions, onComplete]
+    [timeLeft, totalScore, totalBudgetUsed, effectiveQuestions, lang, onComplete]
   );
 
   const handleContinue = useCallback(() => {

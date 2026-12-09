@@ -1,4 +1,5 @@
 import type { CategoryFilter } from '@/i18n/translations';
+import { isDateNearUtc as isDateNearUtcBound } from '@/lib/dateBounds';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
 import { getMemoryDuelMap } from '@/lib/duelServer';
 import {
@@ -333,11 +334,8 @@ export function sanitizeDateStr(raw: unknown): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : '';
 }
 
-function isDateNearUtc(dateStr: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
-  const parsed = Date.parse(`${dateStr}T00:00:00.000Z`);
-  if (!Number.isFinite(parsed)) return false;
-  return Math.abs(Date.now() - parsed) <= 42 * 60 * 60 * 1000;
+export function isDateNearUtc(dateStr: string): boolean {
+  return isDateNearUtcBound(dateStr);
 }
 
 function getDailyLookupDates(clientDate?: string): string[] {
@@ -1266,63 +1264,62 @@ export async function recordQuizSubmission(input: {
   username: string;
   handle?: string;
   mode: 'daily' | 'weekly' | 'memory' | 'duel';
-  score: number;
-  correctCount: number;
+  score?: number;
+  correctCount?: number;
   totalQuestions: number;
-  answers?: boolean[];
-  durationSec?: number;
+  verifiedAnswers?: boolean[];
+  serverDurationSec?: number;
   clientDate?: string;
-}): Promise<{ persisted: boolean; xpAwarded: number; safeScore: number }> {
-  if (!isValidDeviceId(input.deviceId)) {
-    return { persisted: false, xpAwarded: 0, safeScore: 0 };
-  }
-  const cleanId = input.deviceId.trim().slice(0, 128);
-
-  const username = sanitizeUsername(input.username);
-  const handle = sanitizeHandle(input.handle);
-  // Compute server-verified quiz cap from answer streak + timing when answers are sent, otherwise cap strictly.
-  const safeTotal = sanitizeNonNegInt(input.totalQuestions, 1, 15);
-  let safeCorrect: number;
-  let maxAllowedScore: number;
-  if (Array.isArray(input.answers)) {
-    const boundedAnswers = input.answers.slice(0, safeTotal).map(Boolean);
-    safeCorrect = boundedAnswers.filter(Boolean).length;
-    let streak = 0;
-    let comboScore = 0;
-    for (const ans of boundedAnswers) {
-      if (ans) {
-        streak += 1;
-        comboScore += 100 + 25 * streak;
-      } else {
-        streak = 0;
-      }
-    }
-    const budgetSec =
-      input.mode === 'weekly' ? 105 : input.mode === 'daily' || input.mode === 'duel' ? 75 : 60;
-    const effectiveDuration = sanitizeNonNegInt(input.durationSec ?? budgetSec, 2, 600);
-    const speedBonus = safeCorrect > 0 ? Math.max(0, budgetSec - effectiveDuration) * 5 : 0;
-    const duelBonus = input.mode === 'duel' && safeCorrect > 0 ? 150 : 0;
-    maxAllowedScore =
-      safeCorrect === 0 ? 0 : Math.min(3500, comboScore + speedBonus + duelBonus);
-  } else {
-    safeCorrect = Math.min(safeTotal, sanitizeNonNegInt(input.correctCount, 0, 15));
-    maxAllowedScore = safeCorrect === 0 ? 0 : safeCorrect * 125;
-  }
-
-  const safeScore = safeCorrect === 0 ? 0 : sanitizeNonNegInt(input.score, 0, maxAllowedScore);
-  let xpAward =
-    safeCorrect === 0
-      ? 0
-      : consumeXpBudget(cleanId, Math.min(safeScore, maxAllowedScore, safeCorrect * 250));
+}): Promise<{ persisted: boolean; xpAwarded: number; safeScore: number; quizDate: string }> {
   const cleanClientDate = sanitizeDateStr(input.clientDate);
   const quizDate =
     cleanClientDate && isDateNearUtc(cleanClientDate)
       ? cleanClientDate
       : new Date().toISOString().slice(0, 10);
 
+  if (!isValidDeviceId(input.deviceId)) {
+    return { persisted: false, xpAwarded: 0, safeScore: 0, quizDate };
+  }
+
+  // Require server-verified answer grading; never award XP from unverified client booleans.
+  if (!Array.isArray(input.verifiedAnswers) || input.verifiedAnswers.length === 0) {
+    return { persisted: false, xpAwarded: 0, safeScore: 0, quizDate };
+  }
+
+  const cleanId = input.deviceId.trim().slice(0, 128);
+  const username = sanitizeUsername(input.username);
+  const handle = sanitizeHandle(input.handle);
+  const safeTotal = sanitizeNonNegInt(input.totalQuestions, 1, 15);
+  const boundedAnswers = input.verifiedAnswers.slice(0, safeTotal).map(Boolean);
+  const safeCorrect = boundedAnswers.filter(Boolean).length;
+
+  let streak = 0;
+  let comboScore = 0;
+  for (const ans of boundedAnswers) {
+    if (ans) {
+      streak += 1;
+      comboScore += 100 + 25 * streak;
+    } else {
+      streak = 0;
+    }
+  }
+  const budgetSec =
+    input.mode === 'weekly' ? 105 : input.mode === 'daily' || input.mode === 'duel' ? 75 : 60;
+  const effectiveDuration = sanitizeNonNegInt(input.serverDurationSec ?? budgetSec, 2, 600);
+  const speedBonus = safeCorrect > 0 ? Math.max(0, budgetSec - effectiveDuration) * 5 : 0;
+  const duelBonus = input.mode === 'duel' && safeCorrect > 0 ? 150 : 0;
+  const maxAllowedScore =
+    safeCorrect === 0 ? 0 : Math.min(3500, comboScore + speedBonus + duelBonus);
+
+  const safeScore = maxAllowedScore;
+  let xpAward =
+    safeCorrect === 0
+      ? 0
+      : consumeXpBudget(cleanId, Math.min(safeScore, maxAllowedScore, safeCorrect * 250));
+
   const dedupeKey = `${cleanId}:${input.mode}:${safeScore}:${safeCorrect}`;
   if (isDuplicateRecentSubmission(dedupeKey)) {
-    return { persisted: hasDatabaseUrl(), xpAwarded: 0, safeScore };
+    return { persisted: hasDatabaseUrl(), xpAwarded: 0, safeScore, quizDate };
   }
 
   if (!hasDatabaseUrl()) {
@@ -1416,7 +1413,7 @@ export async function recordQuizSubmission(input: {
       weeklyDigestOptIn: prev?.weeklyDigestOptIn ?? false,
       updatedAt: nowIso,
     });
-    return { persisted: false, xpAwarded: xpAward, safeScore };
+    return { persisted: false, xpAwarded: xpAward, safeScore, quizDate };
   }
 
   await ensureSchema();
@@ -1445,7 +1442,7 @@ export async function recordQuizSubmission(input: {
          WHERE device_id = $1`,
         [cleanId, username, handle, safeScore, quizDate]
       );
-      return { persisted: true, xpAwarded: 0, safeScore };
+      return { persisted: true, xpAwarded: 0, safeScore, quizDate };
     }
   } else {
     const rateCheck = await pool.query<{
@@ -1526,7 +1523,7 @@ export async function recordQuizSubmission(input: {
     ]
   );
 
-  return { persisted: true, xpAwarded: xpAward, safeScore };
+  return { persisted: true, xpAwarded: xpAward, safeScore, quizDate };
 }
 
 // =========================================================================

@@ -1065,7 +1065,11 @@ export default function DuelModal({
     [activeRoom]
   );
 
-  const handleArenaAnswer = async (roundIndex: number, optionIndex: number, correct: boolean) => {
+  const handleArenaAnswer = async (
+    roundIndex: number,
+    optionIndex: number,
+    selectedOption: string
+  ) => {
     if (!activeRoom || busyAction === 'arena-answer') return;
     if (selectedArenaOption[roundIndex] !== undefined) return;
     onButtonPop();
@@ -1078,7 +1082,9 @@ export default function DuelModal({
       action: 'round_answer',
       playerId: myPlayerId,
       roundIndex,
-      correct,
+      optionIndex,
+      selectedOption,
+      lang,
       elapsedSec: elapsedInRound,
     });
     setBusyAction(null);
@@ -1776,7 +1782,7 @@ export default function DuelModal({
                                       type="button"
                                       disabled={revealed || busyAction === 'arena-answer'}
                                       onClick={() =>
-                                        void handleArenaAnswer(activeRound, optIdx, isCorrectOpt)
+                                        void handleArenaAnswer(activeRound, optIdx, opt)
                                       }
                                       className={`flex min-h-11 w-full items-center justify-between rounded-xl border px-3.5 py-2 text-left text-xs font-bold transition ${
                                         revealed

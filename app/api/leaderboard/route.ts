@@ -10,6 +10,11 @@ import {
   isValidDeviceId,
   recordQuizSubmission,
 } from '@/lib/dbActions';
+import {
+  gradeSubmissionBatch,
+  loadVerificationCatalog,
+  verifyAndConsumeQuizSessionToken,
+} from '@/lib/quizVerification';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
   computeOpaquePublicLeaderboardId,
@@ -152,29 +157,61 @@ export async function POST(request: Request) {
       );
     }
 
-    const score = Number(body.score || 0);
-    const correctCount = Number(body.correctCount || 0);
-    const totalQuestions = Number(body.totalQuestions || 1);
-    const answers = Array.isArray(body.answers)
-      ? body.answers.slice(0, 15).map(Boolean)
-      : undefined;
-    const durationSec = typeof body.durationSec === 'number' ? body.durationSec : undefined;
+    const verifiedSession = verifyAndConsumeQuizSessionToken(body.quizSessionToken, {
+      deviceId,
+      mode,
+    });
+    if (!verifiedSession.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: verifiedSession.error,
+          persisted: false,
+          xpAwarded: 0,
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const catalog = await loadVerificationCatalog();
+    const graded = gradeSubmissionBatch(
+      catalog,
+      verifiedSession.session.cardIds,
+      body.submissions,
+      {
+        shuffled: true,
+        defaultLang: verifiedSession.session.lang,
+      }
+    );
+    if (!graded.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: graded.error,
+          persisted: false,
+          xpAwarded: 0,
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const serverDurationSec = Math.max(
+      2,
+      Math.floor((Date.now() - verifiedSession.session.startedAtMs) / 1000)
+    );
 
     const result = await recordQuizSubmission({
       deviceId,
       username,
       handle,
       mode,
-      score,
-      correctCount,
-      totalQuestions,
-      answers,
-      durationSec,
+      totalQuestions: verifiedSession.session.cardIds.length,
+      verifiedAnswers: graded.answers,
+      serverDurationSec,
       clientDate,
     });
 
     if (sessionUser) {
-      const today = new Date().toISOString().slice(0, 10);
       if (mode === 'daily' && result.safeScore > 0) {
         await syncAuthenticatedUserFromProfile({
           userId: sessionUser.id,
@@ -182,7 +219,7 @@ export async function POST(request: Request) {
           snapshot: {
             nickname: username,
             dailyBestScore: result.safeScore,
-            lastDailyQuizDate: clientDate || today,
+            lastDailyQuizDate: result.quizDate,
           },
           trustedDailyBestScore: true,
         }).catch(() => {});

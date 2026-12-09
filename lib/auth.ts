@@ -7,6 +7,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import type { Language } from '@/i18n/translations';
+import { isDateNotInFutureUtc } from '@/lib/dateBounds';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
 import {
   getMemoryProfileMap,
@@ -327,7 +328,7 @@ function mergeCategoryAccuracy(
   return merged;
 }
 
-function resolveMergedDailyBest(
+export function resolveMergedDailyBest(
   candidates: Array<{ date: string; score: number }>
 ): { lastDailyQuizDate: string; dailyBestScore: number } {
   let bestDate = '';
@@ -336,7 +337,7 @@ function resolveMergedDailyBest(
   for (const item of candidates) {
     const cleanDate = sanitizeDateStr(item.date);
     const cleanScore = sanitizeNonNegInt(item.score, 0, 50_000);
-    if (!cleanDate) continue;
+    if (!cleanDate || !isDateNotInFutureUtc(cleanDate)) continue;
     if (!bestDate || cleanDate > bestDate) {
       bestDate = cleanDate;
       bestScore = cleanScore;

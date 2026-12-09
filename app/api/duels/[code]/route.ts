@@ -7,7 +7,6 @@ import {
   isShortRoomCode,
   normalizeRoomCode,
   normalizeRoomMode,
-  sanitizeAnswersArray,
   sanitizeArenaMaxPlayers,
   sanitizeElapsedSec,
   sanitizePlayerEmoji,
@@ -16,6 +15,13 @@ import {
   sanitizeRoundSeconds,
   toPublicScrollaRoom,
 } from '@/lib/duelStore';
+import {
+  evaluateCardAnswer,
+  gradeSubmissionBatch,
+  loadVerificationCatalog,
+  normalizeVerificationLang,
+  type VerificationCatalog,
+} from '@/lib/quizVerification';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
@@ -179,6 +185,10 @@ export async function POST(request: Request, context: RouteContext) {
       action === 'join' && !sessionActorKey && !cookieActorKey ? mintDuelActorId() : null;
     const effectiveActorKey =
       sessionActorKey || cookieActorKey || (mintedActor ? `a:${mintedActor}` : '');
+    const verificationCatalog: VerificationCatalog | null =
+      action === 'round_answer' || action === 'complete'
+        ? await loadVerificationCatalog()
+        : null;
 
     const result = await mutateScrollaRoomServer(code, (room, nowIso) => {
       const normalizedMode = normalizeRoomMode(room.mode);
@@ -318,21 +328,57 @@ export async function POST(request: Request, context: RouteContext) {
         if (room.kickedIds.includes(playerId)) {
           return { next: room, errorStatus: 403, errorCode: 'kicked_by_host' };
         }
-        if (room.status === 'lobby') {
+        const nowMs = Date.parse(nowIso) || Date.now();
+        const startsAtMs = room.startsAt ? Date.parse(room.startsAt) : NaN;
+        if (
+          room.status !== 'started' ||
+          (Number.isFinite(startsAtMs) && nowMs < startsAtMs)
+        ) {
           return { next: room, errorStatus: 409, errorCode: 'match_not_started' };
         }
-        const activeRound = Math.max(1, Number(room.currentRound) || 1);
-        const rawRound = Number(body.roundIndex ?? activeRound);
-        const roundIndex = Number.isFinite(rawRound)
-          ? Math.max(1, Math.min(room.questionCount, Math.floor(rawRound)))
-          : activeRound;
+
+        const activeRound = Math.floor(Number(room.currentRound) || 0);
+        if (activeRound < 1 || activeRound > room.questionCount) {
+          return { next: room, errorStatus: 409, errorCode: 'round_closed' };
+        }
+
+        if (body.roundIndex !== undefined && body.roundIndex !== null) {
+          const rawRound = Number(body.roundIndex);
+          if (!Number.isInteger(rawRound) || rawRound < 1 || rawRound > room.questionCount) {
+            return { next: room, errorStatus: 400, errorCode: 'invalid_round' };
+          }
+          if (rawRound !== activeRound) {
+            return { next: room, errorStatus: 409, errorCode: 'round_mismatch' };
+          }
+        }
+        const roundIndex = activeRound;
 
         if ((self.lastAnsweredRound ?? 0) >= roundIndex) {
           return { next: room };
         }
 
-        const isCorrect = Boolean(body.correct);
-        const nowMs = Date.parse(nowIso) || Date.now();
+        const activeCardId = room.cardIds[roundIndex - 1];
+        if (!activeCardId || !verificationCatalog) {
+          return { next: room, errorStatus: 409, errorCode: 'invalid_round' };
+        }
+
+        const evaluated = evaluateCardAnswer(
+          verificationCatalog,
+          activeCardId,
+          {
+            cardId: activeCardId,
+            optionIndex: body.optionIndex as number | null | undefined,
+            selectedIndex: body.selectedIndex as number | null | undefined,
+            selectedOption: typeof body.selectedOption === 'string' ? body.selectedOption : undefined,
+            lang: normalizeVerificationLang(body.lang),
+          },
+          { shuffled: false, defaultLang: normalizeVerificationLang(body.lang) }
+        );
+        if (!evaluated.valid) {
+          return { next: room, errorStatus: 400, errorCode: 'missing_answer' };
+        }
+
+        const isCorrect = evaluated.isCorrect;
         const remaining = getArenaRoundRemainingSec(room, nowMs);
         const speedBonus = isCorrect ? Math.max(0, remaining) * 4 : 0;
         const roundPoints = isCorrect ? 100 + speedBonus : 0;
@@ -350,7 +396,6 @@ export async function POST(request: Request, context: RouteContext) {
         if (roundIndex >= room.questionCount) {
           self.finishedAt = nowIso;
         }
-        room.status = 'started';
         return { next: room };
       }
 
@@ -383,56 +428,68 @@ export async function POST(request: Request, context: RouteContext) {
         if (room.kickedIds.includes(playerId)) {
           return { next: room, errorStatus: 403, errorCode: 'kicked_by_host' };
         }
-        if (room.status === 'lobby') {
+        const nowMs = Date.parse(nowIso) || Date.now();
+        const startsAtMs = room.startsAt ? Date.parse(room.startsAt) : NaN;
+        if (
+          room.status !== 'started' ||
+          (Number.isFinite(startsAtMs) && nowMs < startsAtMs)
+        ) {
           return { next: room, errorStatus: 409, errorCode: 'match_not_started' };
         }
         if (self.finishedAt !== null) {
           return { next: room, errorStatus: 409, errorCode: 'already_completed' };
         }
-        if (room.startsAt && Date.parse(nowIso) < Date.parse(room.startsAt) - 1000) {
-          return { next: room, errorStatus: 409, errorCode: 'match_not_started' };
-        }
 
         const boundedQuestionCount = Math.min(15, Math.max(1, room.questionCount));
-        const cleanAnswers = sanitizeAnswersArray(body.answers);
+        const expectedCardIds = room.cardIds.slice(0, boundedQuestionCount);
         const cleanElapsed = sanitizeElapsedSec(body.elapsedSec);
+        let verifiedAnswers: boolean[] | null = null;
 
-        if (!cleanAnswers || cleanAnswers.length === 0) {
-          self.score = 0;
-          self.answers = [];
-          if (cleanElapsed !== null) {
-            self.elapsedSec = cleanElapsed;
+        if (Array.isArray(body.submissions) && body.submissions.length > 0 && verificationCatalog) {
+          const graded = gradeSubmissionBatch(
+            verificationCatalog,
+            expectedCardIds,
+            body.submissions,
+            { shuffled: true, defaultLang: normalizeVerificationLang(body.lang) }
+          );
+          if (graded.ok) {
+            verifiedAnswers = graded.answers;
           }
-        } else {
-          const boundedAnswers = cleanAnswers.slice(0, boundedQuestionCount);
-          let correctCount = 0;
-          let streak = 0;
-          let comboScore = 0;
-          for (const ans of boundedAnswers) {
-            if (ans) {
-              correctCount += 1;
-              streak += 1;
-              comboScore += 100 + 25 * streak;
-            } else {
-              streak = 0;
-            }
-          }
-
-          const serverElapsedSec = room.startsAt
-            ? Math.max(2, Math.floor((Date.parse(nowIso) - Date.parse(room.startsAt)) / 1000))
-            : 60;
-          const effectiveElapsedSec =
-            cleanElapsed !== null
-              ? Math.max(Math.max(2, serverElapsedSec - 2), cleanElapsed)
-              : serverElapsedSec;
-          const speedBonus = correctCount > 0 ? Math.max(0, 60 - effectiveElapsedSec) * 5 : 0;
-
-          self.score = correctCount === 0 ? 0 : Math.min(5000, comboScore + speedBonus);
-          self.elapsedSec = effectiveElapsedSec;
-          self.answers = boundedAnswers;
+        } else if (Array.isArray(self.answers) && self.answers.length > 0) {
+          verifiedAnswers = self.answers.slice(0, boundedQuestionCount).map(Boolean);
         }
+
+        if (!verifiedAnswers) {
+          return { next: room, errorStatus: 400, errorCode: 'missing_answers' };
+        }
+
+        const boundedAnswers = verifiedAnswers.slice(0, boundedQuestionCount);
+        let correctCount = 0;
+        let streak = 0;
+        let comboScore = 0;
+        for (const ans of boundedAnswers) {
+          if (ans) {
+            correctCount += 1;
+            streak += 1;
+            comboScore += 100 + 25 * streak;
+          } else {
+            streak = 0;
+          }
+        }
+
+        const serverElapsedSec = Number.isFinite(startsAtMs)
+          ? Math.max(2, Math.floor((nowMs - startsAtMs) / 1000))
+          : 60;
+        const effectiveElapsedSec =
+          cleanElapsed !== null
+            ? Math.max(serverElapsedSec, cleanElapsed)
+            : serverElapsedSec;
+        const speedBonus = correctCount > 0 ? Math.max(0, 60 - effectiveElapsedSec) * 5 : 0;
+
+        self.score = correctCount === 0 ? 0 : Math.min(5000, comboScore + speedBonus);
+        self.elapsedSec = effectiveElapsedSec;
+        self.answers = boundedAnswers;
         self.finishedAt = nowIso;
-        room.status = 'started';
         return { next: room };
       }
 

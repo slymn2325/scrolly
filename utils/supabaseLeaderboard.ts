@@ -350,6 +350,41 @@ export async function fetchLeaderboardEntries(
   }
 }
 
+export interface LeaderboardSubmittedChoice {
+  cardId: string;
+  selectedIndex: number | null;
+  selectedOption?: string | null;
+  lang?: 'tr' | 'en';
+}
+
+export async function createQuizSession(params: {
+  mode: 'daily' | 'weekly' | 'memory' | 'duel';
+  cardIds: string[];
+  lang?: 'tr' | 'en';
+}): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  if (!Array.isArray(params.cardIds) || params.cardIds.length === 0) return null;
+  try {
+    const deviceId = getOrCreateDeviceId();
+    const res = await fetch('/api/quiz/session', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        deviceId,
+        mode: params.mode,
+        cardIds: params.cardIds,
+        lang: params.lang === 'en' ? 'en' : 'tr',
+      }),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { ok?: boolean; sessionToken?: string };
+    return json.ok && typeof json.sessionToken === 'string' ? json.sessionToken : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function submitQuizScoreToLeaderboard(params: {
   playerId?: string;
   nickname?: string;
@@ -362,6 +397,9 @@ export async function submitQuizScoreToLeaderboard(params: {
   questionCount?: number;
   totalQuestions?: number;
   answers?: boolean[];
+  quizSessionToken?: string | null;
+  submissions?: LeaderboardSubmittedChoice[];
+  clientDate?: string;
 }): Promise<void> {
   if (typeof window === 'undefined') return;
   try {
@@ -378,11 +416,9 @@ export async function submitQuizScoreToLeaderboard(params: {
         deviceId,
         username: safeUsername,
         mode: params.mode || params.quizMode || 'daily',
-        score: params.score,
-        correctCount: params.correctCount,
-        totalQuestions: params.totalQuestions || params.questionCount || 1,
-        ...(typeof params.durationSec === 'number' ? { durationSec: params.durationSec } : {}),
-        ...(Array.isArray(params.answers) ? { answers: params.answers } : {}),
+        ...(params.quizSessionToken ? { quizSessionToken: params.quizSessionToken } : {}),
+        ...(Array.isArray(params.submissions) ? { submissions: params.submissions } : {}),
+        ...(params.clientDate ? { clientDate: params.clientDate } : {}),
       }),
     });
   } catch {
