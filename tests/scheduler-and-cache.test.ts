@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { BoundedLruCache } from '../lib/lruCache.ts';
+import { registerTsAliasLoader } from '../scripts/ts-alias-loader.mjs';
+
+registerTsAliasLoader();
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -65,8 +68,8 @@ test('BoundedLruCache expires entries after ttlMs and prunes expired items', () 
   assert.equal(cache.size, 0);
 });
 
-test('generateFacts.mjs lock helpers enforce owner tokens and failure cooldown timestamps', async () => {
-  const mod = await import(pathToFileURL(path.join(root, 'scripts/generateFacts.mjs')).href);
+test('unified scheduler lock helpers enforce owner tokens and failure cooldown timestamps', async () => {
+  const scheduler = await import('../lib/herokuCardScheduler.ts');
 
   const queries: Array<{ sql: string; params: unknown[] }> = [];
   const mockPool = {
@@ -76,10 +79,14 @@ test('generateFacts.mjs lock helpers enforce owner tokens and failure cooldown t
     },
   };
 
-  const token = mod.createSchedulerLockOwnerToken('test');
+  const token = scheduler.createCardLockOwnerToken('test');
   assert.ok(typeof token === 'string' && token.includes(':test:'));
 
-  const acquired = await mod.acquireCardGenerationLock(mockPool, token, { force: false });
+  const acquired = await scheduler.acquirePostgresCardGenerationLock(
+    token,
+    false,
+    mockPool as never
+  );
   assert.equal(acquired, true);
   assert.equal(queries.length, 1);
   assert.match(queries[0].sql, /card_lock_owner\s*=\s*\$1/i);
@@ -89,19 +96,11 @@ test('generateFacts.mjs lock helpers enforce owner tokens and failure cooldown t
   assert.equal(queries[0].params[1], false);
 
   // Failed / zero-insert release must require matching card_lock_owner and record last_card_failure_at
-  await mod.releaseCardGenerationLock(mockPool, token, false);
+  await scheduler.releasePostgresCardGenerationLock(token, false, mockPool as never);
   assert.equal(queries.length, 2);
   assert.match(queries[1].sql, /WHERE\s+id\s*=\s*1\s+AND\s+card_lock_owner\s*=\s*\$1/i);
   assert.match(queries[1].sql, /last_card_failure_at/i);
   assert.deepEqual(queries[1].params, [token, false]);
-
-  // GIF lock acquire & release must enforce gif_lock_owner
-  const gifAcquired = await mod.acquireGifMatchingLock(mockPool, `${token}:gif`);
-  assert.equal(gifAcquired, true);
-  assert.match(queries[2].sql, /gif_lock_owner\s*=\s*\$1/i);
-
-  await mod.releaseGifMatchingLock(mockPool, `${token}:gif`);
-  assert.match(queries[3].sql, /WHERE\s+id\s*=\s*1\s+AND\s+gif_lock_owner\s*=\s*\$1/i);
 
   // DB error during lock acquisition must return false (never silently proceed without lock)
   const failingPool = {
@@ -109,7 +108,10 @@ test('generateFacts.mjs lock helpers enforce owner tokens and failure cooldown t
       throw new Error('db unavailable');
     },
   };
-  assert.equal(await mod.acquireCardGenerationLock(failingPool, token), false);
+  assert.equal(
+    await scheduler.acquirePostgresCardGenerationLock(token, false, failingPool as never),
+    false
+  );
 });
 
 test('web process does not start scheduler timers or traffic ticks, and dedup avoids full-table scans', () => {
@@ -141,15 +143,17 @@ test('web process does not start scheduler timers or traffic ticks, and dedup av
   assert.match(schedulerTsSrc, /unnest\(\$1::text\[\], \$2::text\[\]\)/);
   assert.match(schedulerTsSrc, /AND card_lock_owner = \$1/);
 
+  const gifMatcherSrc = fs.readFileSync(path.join(root, 'lib/serverGifMatcher.ts'), 'utf8');
+  assert.match(gifMatcherSrc, /gif_lock_owner = \$1/);
+  assert.match(gifMatcherSrc, /WHERE id = 1\s+AND gif_lock_owner = \$1/);
+
   const generateFactsSrc = fs.readFileSync(
     path.join(root, 'scripts/generateFacts.mjs'),
     'utf8'
   );
+  assert.match(generateFactsSrc, /from '\.\/generate-facts\.mjs'/);
   assert.doesNotMatch(
     generateFactsSrc,
     /SELECT slug, title_en, title_tr, summary_en, summary_tr FROM facts['"`]/
   );
-  assert.match(generateFactsSrc, /WHERE category = ANY\(\$1::text\[\]\)/);
-  assert.match(generateFactsSrc, /unnest\(\$1::text\[\], \$2::text\[\]\)/);
-  assert.match(generateFactsSrc, /AND card_lock_owner = \$1/);
 });

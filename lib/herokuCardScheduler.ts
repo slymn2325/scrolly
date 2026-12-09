@@ -4,6 +4,7 @@ import path from 'node:path';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import {
   ALL_CATEGORY_IDS,
+  buildFactFamilyPrompt,
   generateUnifiedCards,
   getAiGenerationToken,
   isBannedCliche,
@@ -14,6 +15,7 @@ import {
   verifySourceUrlLive,
 } from '@/lib/aiCardGenerator';
 import { ensureSchema, getPool, hasDatabaseUrl, loadSeedFactsFromDisk } from '@/lib/db';
+import { resolveFactGraphLinks } from '@/lib/factGraphLinker';
 import {
   hasConfiguredGifProviderKeys,
   isRenderableGifImageUrl,
@@ -22,6 +24,7 @@ import {
 import { ENABLED_LANG_CODES, type EnabledLanguageCode } from '@/lib/languages';
 import { getContactRecipientEmail, getEmailFromAddress, hasResendApiKey } from '@/lib/mailer';
 import { matchMedia3Layer, toMediaAlternativeArray } from '@/lib/mediaMatcher';
+import { captureServerException } from '@/lib/sentryServer';
 import {
   backfillMissingFactGifsServer,
   buildSpecificGifQuery,
@@ -755,6 +758,13 @@ export async function selectLeastPopulatedCategories(count: number): Promise<Cat
     } catch (err) {
       console.warn('[herokuCardScheduler] Category count query skipped:', err);
     }
+  } else {
+    const seedFacts = loadSeedFactsFromDisk();
+    for (const f of seedFacts) {
+      if (VALID_CATEGORY_SET.has(f.category)) {
+        counts.set(f.category as CategoryId, (counts.get(f.category as CategoryId) ?? 0) + 1);
+      }
+    }
   }
 
   const hourRotation = new Date().getUTCHours() % ALL_CATEGORY_IDS.length;
@@ -766,6 +776,99 @@ export async function selectLeastPopulatedCategories(count: number): Promise<Cat
 
   rotatedOrder.sort((a, b) => a.count - b.count || a.tieOrder - b.tieOrder);
   return rotatedOrder.slice(0, safeCount).map((entry) => entry.cat);
+}
+
+export type SchedulableFactFormat = 'fact' | 'myth_fact' | 'timeline';
+
+export const TARGET_MYTH_FACT_RATIO = 0.18;
+export const TARGET_TIMELINE_RATIO = 0.12;
+
+export interface CardFormatCounts {
+  total: number;
+  fact: number;
+  myth_fact: number;
+  timeline: number;
+}
+
+/**
+ * Quota-aware format selector that keeps interactive formats balanced
+ * (targeting >= 15% myth_fact and >= 10% timeline) even when
+ * HOURLY_FACTS_LIMIT_DEFAULT is 1.
+ */
+export function selectBalancedCardType(counts: CardFormatCounts): SchedulableFactFormat {
+  const total = Math.max(0, Number(counts.total || 0));
+  const mythCount = Math.max(0, Number(counts.myth_fact || 0));
+  const timelineCount = Math.max(0, Number(counts.timeline || 0));
+
+  if (total === 0) {
+    return 'fact';
+  }
+
+  const mythRatio = mythCount / total;
+  const timelineRatio = timelineCount / total;
+  const mythDeficit = TARGET_MYTH_FACT_RATIO - mythRatio;
+  const timelineDeficit = TARGET_TIMELINE_RATIO - timelineRatio;
+
+  if (mythDeficit > 0 || timelineDeficit > 0) {
+    return mythDeficit >= timelineDeficit ? 'myth_fact' : 'timeline';
+  }
+
+  return 'fact';
+}
+
+export async function selectUnderrepresentedCardTypes(
+  count: number
+): Promise<SchedulableFactFormat[]> {
+  const safeCount = Math.max(0, Math.floor(count));
+  if (safeCount === 0) return [];
+
+  const counts: CardFormatCounts = { total: 0, fact: 0, myth_fact: 0, timeline: 0 };
+
+  if (hasDatabaseUrl()) {
+    try {
+      const pool = getPool();
+      const res = await pool.query<{ card_type: string; count: number }>(
+        `SELECT LOWER(COALESCE(NULLIF(TRIM(card_type), ''), 'fact')) AS card_type, COUNT(*)::INT AS count
+         FROM facts
+         GROUP BY 1`
+      );
+      for (const row of res.rows) {
+        const n = Math.max(0, Number(row.count ?? 0));
+        counts.total += n;
+        if (row.card_type === 'myth_fact' || row.card_type === 'myth_buster') {
+          counts.myth_fact += n;
+        } else if (row.card_type === 'timeline') {
+          counts.timeline += n;
+        } else {
+          counts.fact += n;
+        }
+      }
+    } catch (err) {
+      console.warn('[herokuCardScheduler] Card format count query skipped:', err);
+    }
+  } else {
+    const seedFacts = loadSeedFactsFromDisk();
+    for (const f of seedFacts) {
+      counts.total += 1;
+      if (f.cardType === 'myth_fact' || f.cardType === 'myth_buster') {
+        counts.myth_fact += 1;
+      } else if (f.cardType === 'timeline') {
+        counts.timeline += 1;
+      } else {
+        counts.fact += 1;
+      }
+    }
+  }
+
+  const selected: SchedulableFactFormat[] = [];
+  for (let i = 0; i < safeCount; i += 1) {
+    const nextFormat = selectBalancedCardType(counts);
+    selected.push(nextFormat);
+    counts.total += 1;
+    counts[nextFormat] += 1;
+  }
+
+  return selected;
 }
 
 export function buildEnabledLanguagePairsCatalog(): Array<{
@@ -859,53 +962,62 @@ export async function selectLeastPopulatedLanguagePairs(count: number): Promise<
   }));
 }
 
-function createCardLockOwnerToken(): string {
+export function createCardLockOwnerToken(scope = 'cards'): string {
   const dyno = (process.env.DYNO || 'web').trim();
-  return `${dyno}:${process.pid}:cards:${randomUUID()}`;
+  return `${dyno}:${process.pid}:${scope}:${randomUUID()}`;
 }
 
-async function acquirePostgresCardGenerationLock(
+export async function acquirePostgresCardGenerationLock(
   ownerToken: string,
-  force: boolean
+  force: boolean,
+  poolOverride?: { query: typeof getPool extends () => infer P ? P extends { query: infer Q } ? Q : never : never }
 ): Promise<boolean> {
-  if (!hasDatabaseUrl()) return false;
-  await ensureSchema();
-  const pool = getPool();
-  const res = await pool.query<{ id: number }>(
-    `UPDATE scheduler_state
-     SET is_generating_cards = TRUE,
-         card_lock_started_at = NOW(),
-         card_lock_owner = $1,
-         last_card_attempt_at = NOW(),
-         updated_at = NOW()
-     WHERE id = 1
-       AND (
-         is_generating_cards = FALSE
-         OR card_lock_started_at IS NULL
-         OR card_lock_started_at <= NOW() - INTERVAL '15 minutes'
-       )
-       AND (
-         $2::boolean = TRUE
-         OR last_card_generation_at IS NULL
-         OR last_card_generation_at <= NOW() - INTERVAL '50 minutes'
-       )
-       AND (
-         last_card_failure_at IS NULL
-         OR last_card_failure_at <= NOW() - ($3::int * INTERVAL '1 minute')
-       )
-     RETURNING id`,
-    [ownerToken, force, CARD_FAILURE_COOLDOWN_MINUTES]
-  );
-  return (res.rowCount ?? 0) > 0;
+  if (!poolOverride && !hasDatabaseUrl()) return false;
+  try {
+    if (!poolOverride) {
+      await ensureSchema();
+    }
+    const pool = poolOverride ?? getPool();
+    const res = await pool.query<{ id: number }>(
+      `UPDATE scheduler_state
+       SET is_generating_cards = TRUE,
+           card_lock_started_at = NOW(),
+           card_lock_owner = $1,
+           last_card_attempt_at = NOW(),
+           updated_at = NOW()
+       WHERE id = 1
+         AND (
+           is_generating_cards = FALSE
+           OR card_lock_started_at IS NULL
+           OR card_lock_started_at <= NOW() - INTERVAL '15 minutes'
+         )
+         AND (
+           $2::boolean = TRUE
+           OR last_card_generation_at IS NULL
+           OR last_card_generation_at <= NOW() - INTERVAL '50 minutes'
+         )
+         AND (
+           last_card_failure_at IS NULL
+           OR last_card_failure_at <= NOW() - ($3::int * INTERVAL '1 minute')
+         )
+       RETURNING id`,
+      [ownerToken, force, CARD_FAILURE_COOLDOWN_MINUTES]
+    );
+    return (res.rowCount ?? 0) > 0;
+  } catch (err) {
+    console.warn('[herokuCardScheduler] Failed acquiring Postgres card generation lock:', err);
+    return false;
+  }
 }
 
-async function releasePostgresCardGenerationLock(
+export async function releasePostgresCardGenerationLock(
   ownerToken: string,
-  markCompletedRun: boolean
+  markCompletedRun: boolean,
+  poolOverride?: { query: typeof getPool extends () => infer P ? P extends { query: infer Q } ? Q : never : never }
 ): Promise<void> {
-  if (!hasDatabaseUrl()) return;
+  if (!poolOverride && !hasDatabaseUrl()) return;
   try {
-    const pool = getPool();
+    const pool = poolOverride ?? getPool();
     await pool.query(
       `UPDATE scheduler_state
        SET is_generating_cards = FALSE,
@@ -1059,6 +1171,7 @@ async function loadDedupBaselinesFromDbAndSeed(options: {
  */
 export async function runCardGenerationJob(options?: {
   force?: boolean;
+  ownerToken?: string;
   targetTotal?: number;
   factsLimit?: number;
   vocabLimit?: number;
@@ -1098,7 +1211,7 @@ export async function runCardGenerationJob(options?: {
       };
     }
 
-    const lockOwnerToken = createCardLockOwnerToken();
+    const lockOwnerToken = options?.ownerToken?.trim() || createCardLockOwnerToken();
     const acquired = await acquirePostgresCardGenerationLock(
       lockOwnerToken,
       Boolean(options?.force)
@@ -1127,8 +1240,9 @@ export async function runCardGenerationJob(options?: {
         vocabLimit: options?.vocabLimit,
       });
 
-      const [targetCategories, targetPairs] = await Promise.all([
+      const [targetCategories, targetCardTypes, targetPairs] = await Promise.all([
         selectLeastPopulatedCategories(limits.factsLimit),
+        selectUnderrepresentedCardTypes(limits.factsLimit),
         selectLeastPopulatedLanguagePairs(limits.vocabLimit),
       ]);
       const baseline = await loadDedupBaselinesFromDbAndSeed({
@@ -1144,7 +1258,7 @@ export async function runCardGenerationJob(options?: {
       for (let i = 0; i < targetCategories.length; i += 1) {
         if (Date.now() - runStartedAt >= MAX_RUN_DURATION_MS) break;
         const category = targetCategories[i];
-        const cardType = i === 1 && new Date().getUTCHours() % 3 === 0 ? 'myth_fact' : 'fact';
+        const cardType = targetCardTypes[i] ?? 'fact';
 
         const generated = await generateUnifiedCards({
           cardType,
@@ -1184,6 +1298,13 @@ export async function runCardGenerationJob(options?: {
         const primary = media.primary;
         const alternatives = toMediaAlternativeArray(media.alternatives);
 
+        const graphLinks = await resolveFactGraphLinks(pool, {
+          slug: clean.slug,
+          category: clean.category,
+          titleEn: clean.title_en,
+          summaryEn: clean.summary_en,
+        });
+
         const res = await pool.query<{ id: number }>(
           `INSERT INTO facts (
             slug, category, title_tr, title_en, summary_tr, summary_en,
@@ -1194,7 +1315,8 @@ export async function runCardGenerationJob(options?: {
             quiz_tr, quiz_en, source_name, source_url, likes_count,
             translations, card_type, verification_status,
             media_alternatives, visual_intent_queries,
-            myth_fact_payload, timeline_payload
+            myth_fact_payload, timeline_payload,
+            related_slugs, series_slug
           ) VALUES (
             $1, $2, $3, $4, $5, $6,
             $7, $8, $9, $10,
@@ -1204,7 +1326,8 @@ export async function runCardGenerationJob(options?: {
             $24::jsonb, $25::jsonb, $26, $27, 0,
             $28::jsonb, $29, $30,
             $31::jsonb, $32::jsonb,
-            $33::jsonb, $34::jsonb
+            $33::jsonb, $34::jsonb,
+            $35::text[], $36
           )
           ON CONFLICT (slug) DO NOTHING
           RETURNING id`,
@@ -1243,6 +1366,8 @@ export async function runCardGenerationJob(options?: {
             JSON.stringify(clean.visual_intent_queries),
             clean.myth_fact_payload ? JSON.stringify(clean.myth_fact_payload) : null,
             clean.timeline_payload ? JSON.stringify(clean.timeline_payload) : null,
+            graphLinks.relatedSlugs,
+            graphLinks.seriesSlug,
           ]
         );
         baseline.existingSlugs.add(clean.slug);
@@ -1352,6 +1477,12 @@ export async function runCardGenerationJob(options?: {
         ...(lastModelUsed ? { modelUsed: lastModelUsed } : {}),
       };
     } catch (err) {
+      console.error('[herokuCardScheduler] Card generation job failed:', err);
+      captureServerException(err, {
+        component: 'herokuCardScheduler',
+        operation: 'runCardGenerationJob',
+        extra: { insertedFacts, insertedVocab, batchesCompleted },
+      });
       return {
         started: true,
         insertedFacts,
@@ -1368,6 +1499,138 @@ export async function runCardGenerationJob(options?: {
 
   globalThis.__scrollyCardGenerationInFlight = job;
   return job;
+}
+
+export interface CardGenerationDryRunResult {
+  seedFactCount: number;
+  categoryCount: number;
+  limits: HourlyMicroBatchLimits;
+  selectedCategories: CategoryId[];
+  selectedCardTypes: SchedulableFactFormat[];
+  engagementContextCount: number;
+  promptIncludesEngagement: boolean;
+  promptPreview: string;
+  rowGuardThresholdRows: number;
+  maxDbRows: number;
+  trigramDedupWorking: boolean;
+  antiClicheWorking: boolean;
+}
+
+/**
+ * Offline/DB-aware dry-run that exercises the unified `lib/aiCardGenerator.ts`
+ * prompt builder, underrepresented category/format selectors, `topEngaged`
+ * engagement context injection, row-guard math, and dedup/cliché guards.
+ */
+export async function runCardGenerationDryRun(options?: {
+  targetTotal?: number;
+  factsLimit?: number;
+  vocabLimit?: number;
+}): Promise<CardGenerationDryRunResult> {
+  const seedFacts = loadSeedFactsFromDisk();
+  if (seedFacts.length === 0) {
+    throw new Error('Dry-run failed: no seed facts loaded from public/data/facts/*.json');
+  }
+
+  const limits = resolveHourlyMicroBatchLimits({
+    targetTotal: options?.targetTotal,
+    factsLimit: options?.factsLimit,
+    vocabLimit: options?.vocabLimit,
+  });
+
+  const [selectedCategories, selectedCardTypes] = await Promise.all([
+    selectLeastPopulatedCategories(Math.max(1, limits.factsLimit)),
+    selectUnderrepresentedCardTypes(Math.max(1, limits.factsLimit)),
+  ]);
+
+  let topEngaged: EngagementRow[] = [];
+  if (hasDatabaseUrl()) {
+    try {
+      const pool = getPool();
+      const res = await pool.query<EngagementRow>(
+        `SELECT category, title_en, likes_count, avg_dwell_sec, detail_opens
+         FROM fact_engagement_summary
+         ORDER BY likes_count DESC, avg_dwell_sec DESC, detail_opens DESC
+         LIMIT 5`
+      );
+      topEngaged = res.rows;
+    } catch {
+      topEngaged = [];
+    }
+  }
+
+  if (topEngaged.length === 0) {
+    topEngaged = seedFacts.slice(0, 3).map((fact, idx) => ({
+      category: fact.category,
+      title_en: fact.en.title,
+      likes_count: 120 - idx * 15,
+      avg_dwell_sec: 24 - idx * 2,
+      detail_opens: 45 - idx * 5,
+    }));
+  }
+
+  const engagementStrings = topEngaged.map(
+    (r, idx) =>
+      `${idx + 1}. [${r.category}] "${r.title_en}" (likes=${r.likes_count}, avg_dwell_sec=${r.avg_dwell_sec})`
+  );
+
+  const primaryCategory = selectedCategories[0] ?? 'science';
+  const primaryCardType = selectedCardTypes[0] ?? 'fact';
+  const existingTitles = seedFacts
+    .slice(0, 80)
+    .flatMap((f) => [f.en.title, f.tr.title])
+    .filter(Boolean);
+
+  const prompt = buildFactFamilyPrompt({
+    cardType: primaryCardType,
+    count: 1,
+    categories: [primaryCategory],
+    extraLangs: [],
+    existingTitles,
+    engagementContext: engagementStrings,
+  });
+
+  const promptIncludesEngagement =
+    prompt.userPrompt.includes('High-engagement examples for tone inspiration:') &&
+    engagementStrings.every((line) => prompt.userPrompt.includes(line));
+
+  if (!promptIncludesEngagement) {
+    throw new Error('Dry-run failed: unified prompt did not include topEngaged context');
+  }
+
+  const sampleFact = seedFacts[0];
+  const dupResult = isNearDuplicateFactText(
+    {
+      titleEn: sampleFact.en.title,
+      titleTr: sampleFact.tr.title,
+      summaryEn: sampleFact.en.factText,
+      summaryTr: sampleFact.tr.factText,
+    },
+    {
+      titles: [sampleFact.en.title, sampleFact.tr.title],
+      summaries: [sampleFact.en.factText, sampleFact.tr.factText],
+    }
+  );
+  const antiClicheWorking = isBannedCliche({
+    title_en: 'A teaspoon of neutron star weighs billions of tons',
+  });
+  const categoryCount = new Set(seedFacts.map((f) => f.category)).size;
+  const maxDbRows = Number(process.env.MAX_DB_ROWS) || MAX_DB_ROWS_DEFAULT;
+  const rowGuardThresholdRows = Math.floor(maxDbRows * DB_ROW_GUARD_THRESHOLD);
+
+  return {
+    seedFactCount: seedFacts.length,
+    categoryCount,
+    limits,
+    selectedCategories,
+    selectedCardTypes,
+    engagementContextCount: engagementStrings.length,
+    promptIncludesEngagement,
+    promptPreview: prompt.userPrompt.slice(0, 420),
+    rowGuardThresholdRows,
+    maxDbRows,
+    trigramDedupWorking: dupResult.duplicate,
+    antiClicheWorking,
+  };
 }
 
 export async function runGifQueueJob(options?: {
@@ -1390,6 +1653,10 @@ export function triggerCardGenerationJob(options?: { force?: boolean }): boolean
   queueMicrotask(() => {
     void runCardGenerationJob(options).catch((err) => {
       console.warn('[herokuCardScheduler] Card generation background job error:', err);
+      captureServerException(err, {
+        component: 'herokuCardScheduler',
+        operation: 'triggerCardGenerationJob',
+      });
     });
   });
   return true;
@@ -1405,6 +1672,10 @@ export function triggerGifQueueJob(options?: { force?: boolean; maxPerRun?: numb
   queueMicrotask(() => {
     void runGifQueueJob(options).catch((err) => {
       console.warn('[herokuCardScheduler] GIF queue background job error:', err);
+      captureServerException(err, {
+        component: 'herokuCardScheduler',
+        operation: 'triggerGifQueueJob',
+      });
     });
   });
   return true;
@@ -1480,6 +1751,10 @@ export async function runSchedulerTick(): Promise<{
       }
     } catch (err) {
       console.warn('[herokuCardScheduler] Scheduler tick failed cleanly:', err);
+      captureServerException(err, {
+        component: 'herokuCardScheduler',
+        operation: 'runSchedulerTick',
+      });
     }
 
     return { cardsTriggered, gifsTriggered };
