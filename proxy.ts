@@ -119,6 +119,25 @@ function setFirstTouchAttributionCookie(
   });
 }
 
+export function isTurkishDefaultCanonicalPath(pathname: string): boolean {
+  return (
+    pathname === '/studio' ||
+    pathname === '/contact' ||
+    pathname === '/about' ||
+    pathname === '/privacy' ||
+    pathname === '/terms' ||
+    pathname === '/hakkimizda' ||
+    pathname === '/gizlilik-politikasi' ||
+    pathname === '/kullanim-kosullari' ||
+    pathname === '/iletisim' ||
+    pathname.startsWith('/fact/') ||
+    pathname.startsWith('/category/') ||
+    pathname.startsWith('/kart/') ||
+    pathname.startsWith('/kategori/') ||
+    pathname.startsWith('/kelime/')
+  );
+}
+
 export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith('/api/')) {
     const isIframeCompletionPost =
@@ -164,17 +183,8 @@ export async function proxy(request: NextRequest) {
   const cookieLang =
     normalizeAppLocale(request.cookies.get(UI_LANG_COOKIE_NAME)?.value) ??
     normalizeAppLocale(request.cookies.get(LANG_COOKIE_NAME)?.value);
-  const isTurkishCanonicalPath =
-    pathname === '/' ||
-    pathname.startsWith('/fact/') ||
-    pathname.startsWith('/category/') ||
-    pathname.startsWith('/kart/') ||
-    pathname.startsWith('/kategori/') ||
-    pathname.startsWith('/kelime/') ||
-    pathname === '/hakkimizda' ||
-    pathname === '/gizlilik-politikasi' ||
-    pathname === '/kullanim-kosullari' ||
-    pathname === '/iletisim';
+  const isTurkishDefaultCanonical = isTurkishDefaultCanonicalPath(pathname);
+  const isTurkishCanonicalPath = pathname === '/' || isTurkishDefaultCanonical;
 
   const detectedLang: AppLocale = isBot
     ? explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : cookieLang ?? 'tr')
@@ -204,15 +214,9 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  const isCanonicalFactOrCategory =
-    pathname.startsWith('/fact/') ||
-    pathname.startsWith('/category/') ||
-    pathname.startsWith('/kart/') ||
-    pathname.startsWith('/kategori/') ||
-    pathname.startsWith('/kelime/');
   const scrollyLang: AppLocale = isBot
     ? explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : cookieLang ?? 'tr')
-    : isCanonicalFactOrCategory && explicitUrlLang === null
+    : isTurkishDefaultCanonical && explicitUrlLang === null
       ? 'tr'
       : detectedLang;
 
