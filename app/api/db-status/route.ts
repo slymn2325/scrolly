@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDatabaseStatusReport } from '@/lib/db';
 import { triggerCardGenerationJob, triggerGifQueueJob } from '@/lib/herokuCardScheduler';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
-import { verifyAdminBearerSecret } from '@/lib/requestSecurity';
+import { isSigningSecretConfigured, verifyAdminBearerSecret } from '@/lib/requestSecurity';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,23 +42,33 @@ export async function GET(request: Request) {
         : undefined;
 
     const report = await getDatabaseStatusReport();
+    const signingSecretConfigured = isSigningSecretConfigured();
+    const ok = report.ok && signingSecretConfigured;
+    const status = ok ? 'healthy' : 'degraded';
+
     if (!isAdmin) {
       return NextResponse.json(
         {
-          ok: report.ok,
-          status: report.ok ? 'healthy' : 'degraded',
+          ok,
+          status,
           checkedAt: new Date().toISOString(),
         },
         {
-          status: report.ok ? 200 : 503,
+          status: ok ? 200 : 503,
           headers: NO_STORE_HEADERS,
         }
       );
     }
 
-    const payload = triggered ? { ...report, triggered } : report;
+    const payload = {
+      ...report,
+      ok,
+      status,
+      signingSecretConfigured,
+      ...(triggered ? { triggered } : {}),
+    };
     return NextResponse.json(payload, {
-      status: report.ok ? 200 : 503,
+      status: ok ? 200 : 503,
       headers: NO_STORE_HEADERS,
     });
   } catch (err) {
