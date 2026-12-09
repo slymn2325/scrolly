@@ -164,13 +164,16 @@ export default function LeaderboardModal({
           streakDays
         );
         const live = Boolean(result.isLiveBackend ?? result.isLiveSupabase);
-        LEADERBOARD_SWR_CACHE.set(activeTab, {
-          entries: result.entries,
-          isLiveBackend: live,
-          updatedAt: Date.now(),
-        });
+        if (!result.degraded) {
+          LEADERBOARD_SWR_CACHE.set(activeTab, {
+            entries: result.entries,
+            isLiveBackend: live,
+            updatedAt: Date.now(),
+          });
+        }
         setEntries(result.entries);
         setIsLiveBackend(live);
+        setHasError(Boolean(result.degraded));
       } catch {
         setHasError(true);
       } finally {

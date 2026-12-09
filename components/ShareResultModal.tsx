@@ -10,12 +10,14 @@ import {
   ChevronLeft,
   Clock,
   Copy,
+  Dices,
   Film,
   Mail,
   MessageCircle,
   Pencil,
   Share2,
   Swords,
+  UserCheck,
   X,
 } from 'lucide-react';
 import AdSlot from '@/components/AdSlot';
@@ -44,6 +46,8 @@ import {
 } from '@/utils/duelLobby';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
 import { useEscapeClose } from '@/utils/useEscapeClose';
+import { generateSystemNickname } from '@/components/WelcomeExploreModal';
+import { isGenericDefaultNickname, localizeDisplayNickname } from '@/utils/userMemory';
 
 interface ShareResultModalProps {
   lang: Language;
@@ -59,6 +63,7 @@ interface ShareResultModalProps {
   questionSnapshots?: ChallengeQuestionSnapshot[];
   duelConfig?: DuelChallengeConfig | null;
   onUpdateNickname?: (nickname: string) => void;
+  onNicknameInteract?: () => void;
   onButtonPop: () => void;
   onClose: () => void;
 }
@@ -77,6 +82,7 @@ export default function ShareResultModal({
   questionSnapshots = [],
   duelConfig,
   onUpdateNickname,
+  onNicknameInteract,
   onButtonPop,
   onClose,
 }: ShareResultModalProps) {
@@ -98,8 +104,38 @@ export default function ShareResultModal({
   const [sendingReaction, setSendingReaction] = useState(false);
   const [localReactions, setLocalReactions] = useState<GiphyReactionItemDisplay[]>([]);
   const [authEmail, setAuthEmail] = useState<string | null>(null);
+  const [showInlineNickname] = useState<boolean>(
+    () => Boolean(onUpdateNickname) && isGenericDefaultNickname(challengerNickname)
+  );
+  const [suggestedNickname, setSuggestedNickname] = useState<string>(() =>
+    generateSystemNickname(lang)
+  );
+  const [nicknameInput, setNicknameInput] = useState<string>(() =>
+    localizeDisplayNickname(challengerNickname, lang)
+  );
+  const [nicknameSaved, setNicknameSaved] = useState(false);
   const pendingRoomRef = useRef<Promise<string | null> | null>(null);
   const t = translations[lang];
+
+  const handleRollInlineNickname = () => {
+    onButtonPop();
+    onNicknameInteract?.();
+    const rolled = generateSystemNickname(lang);
+    setSuggestedNickname(rolled);
+    setNicknameInput(rolled);
+    onUpdateNickname?.(rolled.slice(0, 24));
+    setNicknameSaved(true);
+  };
+
+  const handleSaveInlineNickname = (e: React.FormEvent) => {
+    e.preventDefault();
+    onButtonPop();
+    onNicknameInteract?.();
+    const finalName = (nicknameInput.trim() || suggestedNickname).slice(0, 24);
+    setNicknameInput(finalName);
+    onUpdateNickname?.(finalName);
+    setNicknameSaved(true);
+  };
 
   useEffect(() => {
     setNicknameDraft(challengerNickname);
@@ -601,6 +637,64 @@ export default function ShareResultModal({
             +{shownXp} XP
           </span>
         </div>
+
+        {showInlineNickname && (
+          <form
+            onSubmit={handleSaveInlineNickname}
+            data-testid="share-inline-nickname-form"
+            className="mt-4 rounded-cik-lg border border-cik-line bg-cik-surface p-3.5 shadow-e1"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="share-inline-nickname-input"
+                className="cik-footnote inline-flex items-center gap-1.5 font-semibold text-cik-text"
+              >
+                <UserCheck className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                <span>{lang === 'tr' ? 'Skoruna ad ver (isteğe bağlı)' : 'Name your score (optional)'}</span>
+              </label>
+              <button
+                type="button"
+                data-testid="share-roll-nickname-btn"
+                onClick={handleRollInlineNickname}
+                className="cik-caption-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface-2 px-2.5 font-semibold text-cik-text transition-colors hover:bg-cik-line/50 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
+              >
+                <Dices className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{lang === 'tr' ? 'Rastgele' : 'Roll'}</span>
+              </button>
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <input
+                id="share-inline-nickname-input"
+                data-testid="share-nickname-input"
+                type="text"
+                maxLength={24}
+                value={nicknameInput}
+                onFocus={() => onNicknameInteract?.()}
+                onChange={(e) => {
+                  onNicknameInteract?.();
+                  setNicknameInput(e.target.value);
+                  setNicknameSaved(false);
+                }}
+                placeholder={suggestedNickname}
+                className="cik-footnote h-10 min-w-0 flex-1 rounded-cik-sm border border-cik-line bg-cik-surface-2 px-3 text-cik-text placeholder:text-cik-text-3 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-cik-focus"
+              />
+              <Button
+                type="submit"
+                data-testid="share-save-nickname-btn"
+                className="h-10 shrink-0 px-3.5"
+              >
+                {nicknameSaved ? (
+                  <>
+                    <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+                    <span>{lang === 'tr' ? 'Kaydedildi' : 'Saved'}</span>
+                  </>
+                ) : (
+                  <span>{lang === 'tr' ? 'Kaydet' : 'Save'}</span>
+                )}
+              </Button>
+            </div>
+          </form>
+        )}
 
         {duelConfig && (
           <div className="mt-4 flex flex-col gap-3">

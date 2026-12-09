@@ -1036,7 +1036,7 @@ Return a JSON object: { "cards": [ ... ] } where each item has EXACTLY these key
   return { systemPrompt, userPrompt };
 }
 
-function buildFactFamilyPrompt(input: {
+export function buildFactFamilyPrompt(input: {
   cardType: 'fact' | 'myth_fact' | 'timeline';
   count: number;
   categories: CategoryId[];
