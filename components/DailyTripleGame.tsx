@@ -21,6 +21,7 @@ import {
 import AdSlot from '@/components/AdSlot';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
 import GuessBellCurve from '@/components/GuessBellCurve';
+import { useAnnounce } from '@/components/LiveAnnouncerProvider';
 import SpoilerRevealText from '@/components/SpoilerRevealText';
 import { getCategoryMeta, type CategoryId, type Language } from '@/i18n/translations';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
@@ -482,6 +483,7 @@ export default function DailyTripleGame({
   onStepReward,
   onCompleteBonusXp,
 }: DailyTripleGameProps) {
+  const announce = useAnnounce();
   const langCode = normalizeEnabledLanguage(uiLang ?? initialLang) ?? 'tr';
   const baseLang: Language = langCode === 'tr' ? 'tr' : 'en';
   const chrome = getUiChromeCopy(langCode);
@@ -673,6 +675,12 @@ export default function DailyTripleGame({
     setCurrentLocked(record);
 
     const xpGain = acc >= 82 ? 20 : acc >= 55 ? 15 : 10;
+    const actualFormatted = formatValueWithUnit(target, activeChallenge.unit, langCode);
+    const guessFormatted = formatValueWithUnit(sliderValue, activeChallenge.unit, langCode);
+    announce(
+      `${copy.accuracyLabel(acc)}. +${xpGain} XP. ${copy.actualLabel}: ${actualFormatted}. ${copy.yourGuessLabel}: ${guessFormatted}.`,
+      'polite'
+    );
     if (onStepReward) {
       onStepReward(xpGain, acc >= 55, activeFact.category, acc);
     } else {
@@ -789,6 +797,7 @@ export default function DailyTripleGame({
     try {
       await navigator.clipboard.writeText(shareText);
       setCopied(true);
+      announce(copy.copiedBtn, 'polite');
       setTimeout(() => setCopied(false), 2400);
     } catch {
       // Ignore clipboard failures
@@ -855,15 +864,16 @@ export default function DailyTripleGame({
         url: typeof window !== 'undefined' ? window.location.href : 'https://scrolly.live/daily',
       });
       if (res.ok && res.method !== 'aborted') {
-        setStoryMsg(
+        const nextStoryMsg =
           res.method === 'shared'
             ? langCode === 'tr'
               ? '9:16 Story kartı paylaşıldı!'
               : '9:16 Story shared!'
             : langCode === 'tr'
               ? '9:16 Story kartı indirildi!'
-              : '9:16 Story downloaded!'
-        );
+              : '9:16 Story downloaded!';
+        setStoryMsg(nextStoryMsg);
+        announce(nextStoryMsg, 'polite');
       }
     } finally {
       setStoryBusy(false);

@@ -17,6 +17,8 @@ export default function Toast({ message, dismissLabel, onDismiss }: ToastProps) 
   const canDismiss = Boolean(message && onDismiss && dismissLabel);
   return (
     <div
+      role="status"
+      aria-live="polite"
       className="pointer-events-none fixed inset-x-0 z-toast flex justify-center px-4"
       style={{ bottom: 'calc(env(safe-area-inset-bottom) + 64px)' }}
     >
@@ -24,8 +26,6 @@ export default function Toast({ message, dismissLabel, onDismiss }: ToastProps) 
         {message ? (
           <motion.div
             key={message}
-            role="status"
-            aria-live="polite"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

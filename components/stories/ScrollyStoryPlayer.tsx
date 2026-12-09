@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import GuessWidget from '@/components/GuessWidget';
+import { useAnnounce } from '@/components/LiveAnnouncerProvider';
 import type { GuessChallenge } from '@/types/fact';
 import {
   getStoryGradientCss,
@@ -288,13 +289,23 @@ export default function ScrollyStoryPlayer({
       ? answeredQuizCount >= quizCards.length
       : currentIndex >= cards.length - 1);
   const safeStorySource = safeExternalHref(sourceUrl || undefined);
+  const announce = useAnnounce();
 
   useEffect(() => {
     if (allCompleted && !hasReportedCompletionRef.current) {
       hasReportedCompletionRef.current = true;
+      const completionText =
+        quizCards.length > 0
+          ? language === 'tr'
+            ? `Tamamlandı: ${correctCount}/${quizCards.length} doğru`
+            : `Completed: ${correctCount}/${quizCards.length} correct`
+          : language === 'tr'
+            ? 'Hikâye tamamlandı'
+            : 'Story completed';
+      announce(completionText, 'polite');
       onCompleteStory?.(correctCount, Math.max(1, quizCards.length));
     }
-  }, [allCompleted, correctCount, quizCards.length, onCompleteStory]);
+  }, [allCompleted, announce, correctCount, language, quizCards.length, onCompleteStory]);
 
   const handleContainerScroll = () => {
     const el = scrollContainerRef.current;
@@ -740,6 +751,13 @@ export default function ScrollyStoryPlayer({
                                       e.preventDefault();
                                       if (!newsletterEmail.trim()) return;
                                       setNewsletterSubmitted(true);
+                                      announce(
+                                        ctaConfig.successMessage ||
+                                          (language === 'tr'
+                                            ? 'Bültene kaydın alındı!'
+                                            : 'Subscribed successfully!'),
+                                        'polite'
+                                      );
                                       emitStoryEvent('newsletter_signup', idx, {
                                         email: newsletterEmail.trim(),
                                       });

@@ -11,6 +11,7 @@ import {
   Mail,
   Send,
 } from 'lucide-react';
+import { useAnnounce } from '@/components/LiveAnnouncerProvider';
 import type { Language } from '@/i18n/translations';
 
 interface ContactInteractiveSectionProps {
@@ -37,6 +38,7 @@ const OFFICIAL_EMAIL = 'contact@scrolly.live';
 export default function ContactInteractiveSection({ lang }: ContactInteractiveSectionProps) {
   const isEn = lang === 'en';
   const subjects = SUBJECT_OPTIONS[lang];
+  const announce = useAnnounce();
 
   const [copied, setCopied] = useState(false);
   const [name, setName] = useState('');
@@ -81,6 +83,7 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
         document.body.removeChild(textarea);
       }
       setCopied(true);
+      announce(isEn ? 'Copied!' : 'Kopyalandı!', 'polite');
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
       setCopied(false);
@@ -97,25 +100,29 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
     const trimmedMessage = message.trim();
 
     if (trimmedName.length < 2) {
-      setErrorMsg(
-        isEn ? 'Please enter your full name.' : 'Lütfen adınızı ve soyadınızı girin.'
-      );
+      const nextError = isEn
+        ? 'Please enter your full name.'
+        : 'Lütfen adınızı ve soyadınızı girin.';
+      setErrorMsg(nextError);
+      announce(nextError, 'assertive');
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
-      setErrorMsg(
-        isEn ? 'Please enter a valid email address.' : 'Lütfen geçerli bir e-posta adresi girin.'
-      );
+      const nextError = isEn
+        ? 'Please enter a valid email address.'
+        : 'Lütfen geçerli bir e-posta adresi girin.';
+      setErrorMsg(nextError);
+      announce(nextError, 'assertive');
       return;
     }
 
     if (trimmedMessage.length < 5) {
-      setErrorMsg(
-        isEn
-          ? 'Please write a message of at least 5 characters.'
-          : 'Lütfen en az 5 karakterlik bir mesaj yazın.'
-      );
+      const nextError = isEn
+        ? 'Please write a message of at least 5 characters.'
+        : 'Lütfen en az 5 karakterlik bir mesaj yazın.';
+      setErrorMsg(nextError);
+      announce(nextError, 'assertive');
       return;
     }
 
@@ -139,12 +146,13 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
 
       const data = (await response.json()) as { ok?: boolean; error?: string };
       if (!response.ok || !data.ok) {
-        setErrorMsg(
+        const nextError =
           data.error ||
-            (isEn
-              ? 'Could not send message. You can write directly to contact@scrolly.live.'
-              : 'Mesaj gönderilemedi. Doğrudan contact@scrolly.live adresine yazabilirsiniz.')
-        );
+          (isEn
+            ? 'Could not send message. You can write directly to contact@scrolly.live.'
+            : 'Mesaj gönderilemedi. Doğrudan contact@scrolly.live adresine yazabilirsiniz.');
+        setErrorMsg(nextError);
+        announce(nextError, 'assertive');
         return;
       }
 
@@ -152,15 +160,21 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
         subject: activeSubject,
         mailtoHref: fallbackMailto,
       });
+      announce(
+        isEn
+          ? 'Your message has been received. We will get back to you shortly via contact@scrolly.live.'
+          : 'Mesajınız alındı, en kısa sürede contact@scrolly.live üzerinden dönüş yapılacaktır.',
+        'polite'
+      );
       setName('');
       setEmail('');
       setMessage('');
     } catch {
-      setErrorMsg(
-        isEn
-          ? 'Network error occurred. Please try again or email contact@scrolly.live directly.'
-          : 'Bağlantı hatası oluştu. Lütfen tekrar deneyin veya doğrudan contact@scrolly.live adresine e-posta gönderin.'
-      );
+      const nextError = isEn
+        ? 'Network error occurred. Please try again or email contact@scrolly.live directly.'
+        : 'Bağlantı hatası oluştu. Lütfen tekrar deneyin veya doğrudan contact@scrolly.live adresine e-posta gönderin.';
+      setErrorMsg(nextError);
+      announce(nextError, 'assertive');
     } finally {
       setIsSubmitting(false);
     }
@@ -269,7 +283,6 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
 
         {submittedInfo && (
           <div
-            role="status"
             data-testid="contact-success-banner"
             className="mb-4 rounded-2xl border border-cik-line bg-cik-mint p-4 text-xs text-cik-mint-text"
           >
@@ -299,7 +312,6 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
 
         {errorMsg && (
           <div
-            role="alert"
             data-testid="contact-error-banner"
             className="mb-4 flex items-center gap-2 rounded-xl border border-cik-line bg-cik-rose px-3.5 py-2.5 text-xs font-bold text-cik-rose-text"
           >

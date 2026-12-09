@@ -32,6 +32,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
+import { useAnnounce } from '@/components/LiveAnnouncerProvider';
 import { logoutSession } from '@/lib/authClient';
 import { writeLanguageCookie } from '@/lib/locale';
 import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
@@ -276,6 +277,19 @@ export default function StoryStudioClient({
   const [signingOut, setSigningOut] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const announce = useAnnounce();
+
+  useEffect(() => {
+    if (errorMsg) {
+      announce(errorMsg, 'assertive');
+    }
+  }, [errorMsg, announce]);
+
+  useEffect(() => {
+    if (statusMsg) {
+      announce(statusMsg, 'polite');
+    }
+  }, [statusMsg, announce]);
   const [publishedResult, setPublishedResult] = useState<{
     id: string;
     embedUrl: string;
@@ -850,6 +864,19 @@ export default function StoryStudioClient({
     const copied = await copyTextToClipboard(value);
     if (copied) {
       setCopiedKey(key);
+      const confirmation =
+        key === 'url'
+          ? isTr
+            ? 'URL kopyalandı'
+            : 'URL copied'
+          : key === 'iframe' || key.startsWith('story-')
+            ? isTr
+              ? 'Embed kodu kopyalandı'
+              : 'Embed code copied'
+            : isTr
+              ? 'Kopyalandı'
+              : 'Copied';
+      announce(confirmation, 'polite');
       window.setTimeout(() => setCopiedKey(null), 2200);
     }
   };
@@ -995,18 +1022,12 @@ export default function StoryStudioClient({
 
       <div className="mx-auto w-full min-w-0 max-w-[1440px] px-3 pt-4 sm:px-5">
         {errorMsg ? (
-          <div
-            role="alert"
-            className="mb-3 rounded-2xl border border-cik-rose-text/20 bg-cik-rose px-4 py-3 text-xs font-bold text-cik-rose-text"
-          >
+          <div className="mb-3 rounded-2xl border border-cik-rose-text/20 bg-cik-rose px-4 py-3 text-xs font-bold text-cik-rose-text">
             {errorMsg}
           </div>
         ) : null}
         {statusMsg ? (
-          <div
-            role="status"
-            className="mb-3 rounded-2xl border border-cik-mint-text/20 bg-cik-mint px-4 py-3 text-xs font-bold text-cik-mint-text"
-          >
+          <div className="mb-3 rounded-2xl border border-cik-mint-text/20 bg-cik-mint px-4 py-3 text-xs font-bold text-cik-mint-text">
             {statusMsg}
           </div>
         ) : null}

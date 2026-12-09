@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Sparkles, XCircle } from 'lucide-react';
 import GuessWidget from '@/components/GuessWidget';
+import { useAnnounce } from '@/components/LiveAnnouncerProvider';
 import type { FactQuizContent, GuessChallenge } from '@/types/fact';
 import { loadUserMemory, saveUserMemory, addUserXp } from '@/utils/userMemory';
 
@@ -19,6 +20,7 @@ export default function KartGuessInteractive({
 }: KartGuessInteractiveProps) {
   const [selectedQuizIdx, setSelectedQuizIdx] = useState<number | null>(null);
   const [xpNotice, setXpNotice] = useState<string | null>(null);
+  const announce = useAnnounce();
 
   const awardLocalXp = (amount: number, reason: string) => {
     if (amount <= 0) return;
@@ -44,18 +46,16 @@ export default function KartGuessInteractive({
         hideFlipCta
         onGuessAnswered={(xpAwarded) => {
           awardLocalXp(xpAwarded, 'kart_guess');
-          setXpNotice(`Tahmin kaydedildi! +${xpAwarded} XP kazandın.`);
+          const notice = `Tahmin kaydedildi! +${xpAwarded} XP kazandın.`;
+          setXpNotice(notice);
+          announce(notice, 'polite');
         }}
         onRequestFlip={() => {}}
         onButtonPop={() => {}}
       />
 
       {xpNotice ? (
-        <p
-          role="status"
-          aria-live="polite"
-          className="rounded-xl border border-cik-mint-text/20 bg-cik-mint px-3.5 py-2 text-xs font-extrabold text-cik-mint-text"
-        >
+        <p className="rounded-xl border border-cik-mint-text/20 bg-cik-mint px-3.5 py-2 text-xs font-extrabold text-cik-mint-text">
           {xpNotice}
         </p>
       ) : null}
@@ -95,9 +95,14 @@ export default function KartGuessInteractive({
                 data-testid={`kart-quiz-option-${idx}`}
                 onClick={() => {
                   setSelectedQuizIdx(idx);
-                  if (idx === quiz.correctIndex) {
+                  const correct = idx === quiz.correctIndex;
+                  if (correct) {
                     awardLocalXp(15, 'kart_quiz');
                   }
+                  announce(
+                    `${correct ? 'Doğru yanıt (+15 XP)! ' : 'Doğru cevap: '}${quiz.explanation || quiz.options[quiz.correctIndex]}`,
+                    'polite'
+                  );
                 }}
                 className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-left text-xs font-semibold transition sm:text-sm ${btnCls}`}
               >

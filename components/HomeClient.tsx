@@ -10,6 +10,7 @@ import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { vocabCardToFactCard } from '@/utils/duelLobby';
 import DeferredAdSense from '@/components/DeferredAdSense';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import { useAnnounce } from '@/components/LiveAnnouncerProvider';
 import { applyGoogleConsentChoice } from '@/utils/consent';
 import type { DuelChallengeConfig } from '@/components/DuelModal';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
@@ -684,6 +685,7 @@ export default function HomeClient({
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [savedVocabWords, setSavedVocabWords] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const announce = useAnnounce();
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const celebrationOpenRef = useRef(false);
   const pendingToastRef = useRef<string | null>(null);
@@ -1346,13 +1348,14 @@ export default function HomeClient({
       return;
     }
     setToastMessage(cleanText);
+    announce(cleanText, 'polite');
     if (toastTimeoutRef.current) {
       clearTimeout(toastTimeoutRef.current);
     }
     toastTimeoutRef.current = setTimeout(() => {
       setToastMessage(null);
     }, 2400);
-  }, []);
+  }, [announce]);
 
   useEffect(() => {
     return () => {
@@ -4043,8 +4046,6 @@ export default function HomeClient({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.96 }}
             transition={{ duration: 0.18 }}
-            role="status"
-            aria-live="polite"
             data-testid="feed-action-toast"
             className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom,16px)+92px)] lg:bottom-8 lg:top-auto left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full border border-cik-line bg-cik-bg-elevated/95 px-4 py-2 text-xs font-extrabold text-cik-text shadow-e3 backdrop-blur-md"
           >

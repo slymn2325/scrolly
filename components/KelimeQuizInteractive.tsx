@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { CheckCircle2, Sparkles, Volume2, XCircle } from 'lucide-react';
+import { useAnnounce } from '@/components/LiveAnnouncerProvider';
 
 interface KelimeQuizInteractiveProps {
   word: string;
@@ -19,10 +20,13 @@ export default function KelimeQuizInteractive({
   const [speakingRate, setSpeakingRate] = useState<number | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
+  const announce = useAnnounce();
 
   const speakText = (text: string, rate: number) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setAudioNotice('Tarayıcınızda ses sentezi desteklenmiyor.');
+      const msg = 'Tarayıcınızda ses sentezi desteklenmiyor.';
+      setAudioNotice(msg);
+      announce(msg, 'assertive');
       return;
     }
     try {
@@ -37,7 +41,9 @@ export default function KelimeQuizInteractive({
       window.speechSynthesis.speak(utterance);
     } catch {
       setSpeakingRate(null);
-      setAudioNotice('Telaffuz sesi oynatılamadı.');
+      const msg = 'Telaffuz sesi oynatılamadı.';
+      setAudioNotice(msg);
+      announce(msg, 'assertive');
     }
   };
 
@@ -127,7 +133,15 @@ export default function KelimeQuizInteractive({
                 type="button"
                 disabled={hasAnswered}
                 data-testid={`kelime-quiz-option-${idx}`}
-                onClick={() => setSelectedIdx(idx)}
+                onClick={() => {
+                  setSelectedIdx(idx);
+                  announce(
+                    idx === correctIndex
+                      ? 'Harika! Doğru yanıtı buldun.'
+                      : `Doğru anlam: ${options[correctIndex]}`,
+                    'polite'
+                  );
+                }}
                 className={`flex min-h-12 items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-left text-sm font-semibold transition ${stateClasses}`}
               >
                 <span>{opt}</span>

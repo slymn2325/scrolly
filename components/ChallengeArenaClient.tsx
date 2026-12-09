@@ -13,6 +13,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { Button, Toast } from '@/components/cikartma';
+import { useAnnounce } from '@/components/LiveAnnouncerProvider';
 import MemoryQuizCard from '@/components/MemoryQuizCard';
 import type { ChallengeQuestionSnapshot, ChallengeRecord } from '@/types/challenge';
 import { syncProfileToApi, trackEvent } from '@/lib/telemetry';
@@ -57,6 +58,7 @@ export default function ChallengeArenaClient({
   const [creatingRematch, setCreatingRematch] = useState(false);
   const [rematchCopied, setRematchCopied] = useState(false);
   const [rematchError, setRematchError] = useState<string | null>(null);
+  const announce = useAnnounce();
   const homeHref = isEn ? '/en' : '/';
   const displayQuestionCount = questions.length > 0 ? questions.length : challenge.totalQuestions;
 
@@ -169,11 +171,11 @@ export default function ChallengeArenaClient({
         error?: string;
       } | null;
       if (!res.ok || !data?.ok || !data.url) {
-        setRematchError(
-          isEn
-            ? `Could not create rematch link right now (${data?.error || res.status}).`
-            : `Rövanş linki şu anda oluşturulamadı (${data?.error || res.status}).`
-        );
+        const nextError = isEn
+          ? `Could not create rematch link right now (${data?.error || res.status}).`
+          : `Rövanş linki şu anda oluşturulamadı (${data?.error || res.status}).`;
+        setRematchError(nextError);
+        announce(nextError, 'assertive');
         return;
       }
       setRematchUrl(data.url);
@@ -183,11 +185,11 @@ export default function ChallengeArenaClient({
         setTimeout(() => setRematchCopied(false), 2400);
       }
     } catch {
-      setRematchError(
-        isEn
-          ? 'Connection error. Please try again.'
-          : 'Bağlantı hatası. Lütfen tekrar dene.'
-      );
+      const nextError = isEn
+        ? 'Connection error. Please try again.'
+        : 'Bağlantı hatası. Lütfen tekrar dene.';
+      setRematchError(nextError);
+      announce(nextError, 'assertive');
     } finally {
       setCreatingRematch(false);
     }

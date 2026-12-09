@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
+import { useAnnounce } from '@/components/LiveAnnouncerProvider';
 import {
   currencyForCountry,
   resolveCountryFromClient,
@@ -73,6 +74,7 @@ export default function StudioLandingView({
   const [waitlistBusy, setWaitlistBusy] = useState(false);
   const [waitlistError, setWaitlistError] = useState<string | null>(null);
   const [waitlistDone, setWaitlistDone] = useState(false);
+  const announce = useAnnounce();
 
   useEffect(() => {
     if (!waitlistOpen) return;
@@ -89,12 +91,18 @@ export default function StudioLandingView({
   const handleSubmitWaitlist = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!waitlistName.trim()) {
-      setWaitlistError(isTr ? 'Lütfen adını gir.' : 'Please enter your name.');
+      const nextError = isTr ? 'Lütfen adını gir.' : 'Please enter your name.';
+      setWaitlistError(nextError);
+      announce(nextError, 'assertive');
       return;
     }
     const email = waitlistEmail.trim().toLowerCase();
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      setWaitlistError(isTr ? 'Geçerli bir e-posta adresi girin.' : 'Enter a valid email address.');
+      const nextError = isTr
+        ? 'Geçerli bir e-posta adresi girin.'
+        : 'Enter a valid email address.';
+      setWaitlistError(nextError);
+      announce(nextError, 'assertive');
       return;
     }
 
@@ -116,16 +124,26 @@ export default function StudioLandingView({
         }),
       });
       if (!res.ok) {
-        setWaitlistError(
-          isTr ? 'Kayıt gönderilemedi, lütfen tekrar dene.' : 'Could not submit waitlist request.'
-        );
+        const nextError = isTr
+          ? 'Kayıt gönderilemedi, lütfen tekrar dene.'
+          : 'Could not submit waitlist request.';
+        setWaitlistError(nextError);
+        announce(nextError, 'assertive');
         return;
       }
       setWaitlistDone(true);
-    } catch {
-      setWaitlistError(
-        isTr ? 'Ağ hatası oluştu, lütfen tekrar dene.' : 'Network error while submitting request.'
+      announce(
+        isTr
+          ? 'Talebin alındı! Pro plan açıldığında seninle iletişime geçeceğiz.'
+          : "You're on the waitlist! We will reach out as soon as Pro launches.",
+        'polite'
       );
+    } catch {
+      const nextError = isTr
+        ? 'Ağ hatası oluştu, lütfen tekrar dene.'
+        : 'Network error while submitting request.';
+      setWaitlistError(nextError);
+      announce(nextError, 'assertive');
     } finally {
       setWaitlistBusy(false);
     }
@@ -665,10 +683,7 @@ export default function StudioLandingView({
             ) : (
               <form noValidate onSubmit={handleSubmitWaitlist} className="mt-4 space-y-3">
                 {waitlistError ? (
-                  <p
-                    role="alert"
-                    className="rounded-xl border border-cik-rose-text/25 bg-cik-rose px-3 py-2 text-xs font-bold text-cik-rose-text"
-                  >
+                  <p className="rounded-xl border border-cik-rose-text/25 bg-cik-rose px-3 py-2 text-xs font-bold text-cik-rose-text">
                     {waitlistError}
                   </p>
                 ) : null}

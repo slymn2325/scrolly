@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import DocScrollFrame from '@/components/DocScrollFrame';
+import { LiveAnnouncerProvider } from '@/components/LiveAnnouncerProvider';
 import RootHtmlShell from '@/components/RootHtmlShell';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
 import './globals.css';
@@ -152,7 +153,9 @@ export default async function RootLayout({
   const lang = await documentLang();
   return (
     <RootHtmlShell lang={lang} jsonLd={ROOT_SCHEMA_JSON_LD}>
-      <DocScrollFrame>{children}</DocScrollFrame>
+      <DocScrollFrame>
+        <LiveAnnouncerProvider>{children}</LiveAnnouncerProvider>
+      </DocScrollFrame>
     </RootHtmlShell>
   );
 }

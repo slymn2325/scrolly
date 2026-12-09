@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Button, EmptyState, Skeleton } from '@/components/cikartma';
+import { useAnnounce } from '@/components/LiveAnnouncerProvider';
 import type { Language } from '@/i18n/translations';
 import type {
   FriendLeagueMemberEntry,
@@ -96,6 +97,19 @@ export default function FriendLeaguePanel({
   } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const announce = useAnnounce();
+
+  useEffect(() => {
+    if (statusMessage) {
+      announce(statusMessage, 'polite');
+    }
+  }, [statusMessage, announce]);
+
+  useEffect(() => {
+    if (errorMessage) {
+      announce(errorMessage, 'assertive');
+    }
+  }, [errorMessage, announce]);
 
   const loadJoinedLeagues = useCallback(async () => {
     try {
@@ -501,6 +515,7 @@ export default function FriendLeaguePanel({
     const ok = await copyTextToClipboard(targetUrl);
     if (ok) {
       setCopiedInvite(true);
+      announce(isEn ? 'Invite link copied!' : 'Davet linki kopyalandı!', 'polite');
       setTimeout(() => setCopiedInvite(false), 2400);
     }
   };
@@ -615,7 +630,6 @@ export default function FriendLeaguePanel({
 
       {errorMessage && (
         <div
-          role="alert"
           data-testid="friend-league-error"
           className="cik-footnote rounded-cik-md bg-cik-rose px-3.5 py-2.5 text-cik-rose-text"
         >

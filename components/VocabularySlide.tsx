@@ -27,6 +27,7 @@ import LanguagePickerBar, {
   type LanguagePairSelection,
 } from '@/components/LanguagePickerBar';
 import IconButton from '@/components/cikartma/IconButton';
+import { useAnnounce } from '@/components/LiveAnnouncerProvider';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import {
   FEED_EXPERIENCE_COPY,
@@ -499,6 +500,7 @@ export default function VocabularySlide({
   onChangePair,
 }: VocabularySlideProps) {
   const reduced = useReducedMotion() === true;
+  const announce = useAnnounce();
   const rootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -914,6 +916,7 @@ export default function VocabularySlide({
       word: card.word,
     });
     if (isCorrect) {
+      announce(`${slideCopy.correctBanner}. ${shortMeaning}. ${slideCopy.correctNote}`, 'polite');
       setSolved(true);
       vibrateTap(30);
       onSuccessSound?.();
@@ -931,6 +934,7 @@ export default function VocabularySlide({
         wasCorrect: true,
       });
     } else {
+      announce(`${slideCopy.wrongBanner}. ${shortMeaning}`, 'polite');
       const nextWrong =
         pickedText && !wrongOptions.includes(pickedText)
           ? [...wrongOptions, pickedText]
