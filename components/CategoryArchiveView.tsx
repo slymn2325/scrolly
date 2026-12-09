@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,7 +27,6 @@ import { getAllFactsServer } from '@/lib/db';
 import {
   buildCategoryCanonicalUrlForLang,
   buildCategoryPathForLang,
-  buildFactPathForLang,
   buildThinGuardedCategoryHreflang,
   getBcp47ForLang,
   getOgLocaleForLang,
@@ -44,6 +44,7 @@ import {
   categoryIdToRouteSlug,
   categoryRouteSlugToId,
   getFactPrimarySlug,
+  getFactUrl,
   isRetiredDuplicateFact,
 } from '@/utils/factsData';
 import { CATEGORY_ILLUSTRATION_MAP, CATEGORY_SUB_ICON_MAP } from '@/utils/fluentAssets';
@@ -198,8 +199,8 @@ export default async function CategoryArchiveView({
           const factTranslated = hasFactTranslatedContent(fact, lang);
           const resolved = resolveFactLocalizedContent(fact, lang, primarySlug);
           const factUrl = factTranslated
-            ? `https://scrolly.live${buildFactPathForLang(primarySlug, lang)}`
-            : `https://scrolly.live${buildFactPathForLang(primarySlug, 'en')}`;
+            ? `https://scrolly.live${getFactUrl(fact, lang)}`
+            : `https://scrolly.live${getFactUrl(fact, 'en')}`;
           return {
             '@type': 'ListItem',
             position: idx + 1,
@@ -321,7 +322,7 @@ export default async function CategoryArchiveView({
           </nav>
         </header>
 
-        <main className="mx-auto max-w-[42.5rem] px-4 pt-6">
+        <MainLandmark className="mx-auto max-w-[42.5rem] scroll-mt-36 px-4 pt-6">
           {/* Semantic Breadcrumb */}
           <nav
             aria-label="Breadcrumb"
@@ -422,8 +423,8 @@ export default async function CategoryArchiveView({
                 const factTranslated = hasFactTranslatedContent(fact, lang);
                 const { content: factContent } = resolveFactLocalizedContent(fact, lang, primarySlug);
                 const factHref = factTranslated
-                  ? buildFactPathForLang(primarySlug, lang)
-                  : buildFactPathForLang(primarySlug, 'en');
+                  ? getFactUrl(fact, lang)
+                  : getFactUrl(fact, 'en');
                 const sourceName =
                   factContent.sourceName ||
                   fact.sourceName ||
@@ -560,7 +561,7 @@ export default async function CategoryArchiveView({
               </nav>
             )}
           </section>
-        </main>
+        </MainLandmark>
 
         <SiteTrustFooter lang={lang === 'tr' ? 'tr' : 'en'} />
       </div>

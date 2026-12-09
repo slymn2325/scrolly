@@ -4,6 +4,7 @@ import CategoryArchiveView, { buildCategoryMetadata } from '@/components/Categor
 import { parseCategoryPage, withCategoryPageMetadata } from '@/lib/categoryPages';
 import { isEnabledLanguage } from '@/lib/languages';
 import { categoryRouteSlugToId } from '@/utils/factsData';
+import { categoryIdToTurkishSlug, findTurkishCategoryHub } from '@/utils/turkishSeo';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +42,15 @@ export default async function MultilingualCategoryPage({
     notFound();
   }
   if (cleanLang === 'tr') {
-    permanentRedirect(`/category/${encodeURIComponent(category)}`);
+    const trCategoryId = categoryRouteSlugToId(category);
+    const matchedHub = findTurkishCategoryHub(category);
+    if (!trCategoryId && !matchedHub) {
+      notFound();
+    }
+    const turkishSlug = matchedHub
+      ? matchedHub.hub.slug
+      : categoryIdToTurkishSlug(trCategoryId!);
+    permanentRedirect(`/kategori/${encodeURIComponent(turkishSlug)}`);
   }
   if (cleanLang === 'en') {
     permanentRedirect(`/en/category/${encodeURIComponent(category)}`);

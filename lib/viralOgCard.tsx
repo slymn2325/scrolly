@@ -73,13 +73,21 @@ export function dailyOgImage(rawDate: string, lang: 'tr' | 'en') {
   );
 }
 
-export function duelOgImage(title: string, lang: 'tr' | 'en') {
-  return card(
-    lang === 'en' ? '1V1 DUEL' : '1V1 DÜELLO',
-    title,
+export interface DuelOgImageOptions {
+  kicker?: string;
+  subtitle?: string;
+}
+
+export function duelOgImage(title: string, lang: 'tr' | 'en', options?: DuelOgImageOptions) {
+  const defaultKicker = lang === 'en' ? '1V1 DUEL' : '1V1 DÜELLO';
+  const defaultSubtitle =
     lang === 'en'
       ? 'Same questions, one winner. Join the Scrolly duel.'
-      : 'Aynı sorular, tek kazanan. Scrolly düellosuna katıl.'
+      : 'Aynı sorular, tek kazanan. Scrolly düellosuna katıl.';
+  return card(
+    options?.kicker?.trim() || defaultKicker,
+    title,
+    options?.subtitle?.trim() || defaultSubtitle
   );
 }
 

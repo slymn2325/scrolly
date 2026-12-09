@@ -1,16 +1,17 @@
 'use client';
 
 import { useEffect } from 'react';
-import type { EnabledLanguageCode } from '@/lib/languages';
+import { getDirectionForLocale, type AppLocale } from '@/lib/locale';
 
 interface HtmlLangSyncProps {
-  lang: EnabledLanguageCode;
+  lang: AppLocale;
 }
 
 export default function HtmlLangSync({ lang }: HtmlLangSyncProps) {
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = lang;
+      document.documentElement.dir = getDirectionForLocale(lang);
     }
   }, [lang]);
 
