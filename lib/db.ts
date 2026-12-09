@@ -640,6 +640,11 @@ export async function ensureSchema(): Promise<void> {
       `);
 
       await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_fact_events_device_slug_type
+          ON fact_events (device_id, fact_slug, event_type);
+      `);
+
+      await pool.query(`
         CREATE TABLE IF NOT EXISTS users (
           id TEXT PRIMARY KEY,
           email TEXT UNIQUE NOT NULL,
