@@ -1687,7 +1687,44 @@ export default function HomeClient({
         };
         if (vocabFetchSeqRef.current !== reqSeq) return;
         if (json.ok && Array.isArray(json.cards)) {
-          const incoming = json.cards;
+          let incoming = json.cards;
+          let isGenerating = Boolean(json.generating);
+
+          if (
+            pollAttempt === 0 &&
+            incoming.length < 10 &&
+            pairNative !== pairTarget &&
+            authUserRef.current
+          ) {
+            try {
+              const genRes = await fetch('/api/vocab', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  nativeLang: pairNative,
+                  targetLang: pairTarget,
+                  cefr: pairCefr,
+                  limit: 60,
+                }),
+              });
+              if (genRes.ok) {
+                const genJson = (await genRes.json()) as {
+                  ok?: boolean;
+                  cards?: VocabularyCard[];
+                  generating?: boolean;
+                };
+                if (vocabFetchSeqRef.current !== reqSeq) return;
+                if (genJson.ok && Array.isArray(genJson.cards)) {
+                  incoming = genJson.cards;
+                  isGenerating = Boolean(genJson.generating);
+                }
+              }
+            } catch {
+              // Keep cached cards from GET gracefully
+            }
+          }
+
           setDbVocabulary((prev) => {
             const keepOtherPairs = prev.filter(
               (c) =>
@@ -1696,7 +1733,7 @@ export default function HomeClient({
             );
             return [...incoming, ...keepOtherPairs];
           });
-          if (json.generating && incoming.length === 0 && pollAttempt < 5) {
+          if (isGenerating && incoming.length === 0 && pollAttempt < 5) {
             retryScheduled = true;
             vocabRetryTimerRef.current = setTimeout(() => {
               vocabRetryTimerRef.current = null;
@@ -1935,6 +1972,10 @@ export default function HomeClient({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ slug, targetLang: requestLang }),
         });
+        if (res.status === 401) {
+          failedTranslateUntilRef.current.set(cacheKey, Date.now() + 5 * 60_000);
+          return;
+        }
         if (res.status === 429 || res.status === 503) {
           const retryAfterHeader = Number(res.headers.get('Retry-After') || '30');
           const backoffMs =

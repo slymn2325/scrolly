@@ -1411,6 +1411,13 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
       await pool.query(`
+        CREATE TABLE IF NOT EXISTS ai_daily_usage (
+          bucket_key TEXT PRIMARY KEY,
+          count INT NOT NULL DEFAULT 0,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
         CREATE TABLE IF NOT EXISTS story_events (
           id BIGSERIAL PRIMARY KEY,
           story_id TEXT NOT NULL,
