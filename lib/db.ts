@@ -3144,8 +3144,8 @@ export async function getDueSrsItemsServer(
     );
     return res.rows.map(mapDbSrsRow);
   } catch (err) {
-    console.warn('[lib/db] getDueSrsItemsServer failed:', err);
-    return [];
+    console.error('[lib/db] getDueSrsItemsServer failed:', err);
+    throw err;
   }
 }
 
@@ -3200,8 +3200,8 @@ export async function upsertSrsReviewServer(
     );
     return res.rows[0] ? mapDbSrsRow(res.rows[0]) : null;
   } catch (err) {
-    console.warn('[lib/db] upsertSrsReviewServer failed:', err);
-    return null;
+    console.error('[lib/db] upsertSrsReviewServer failed:', err);
+    throw err;
   }
 }
 
