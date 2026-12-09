@@ -14,7 +14,7 @@ import {
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import { CATEGORY_DESCRIPTIONS, getCategoryMeta } from '@/i18n/translations';
 import { CATEGORY_PAGE_SIZE } from '@/lib/categoryPages';
-import { getAllFactsServer } from '@/lib/db';
+import { getFactsByCategoryServer } from '@/lib/db';
 import {
   buildCategoryCanonicalUrlForLang,
   buildCategoryPathForLang,
@@ -54,9 +54,9 @@ export async function buildMultilingualCategoryMetadata(
     };
   }
 
-  const allFacts = await getAllFactsServer();
-  const categoryFacts = allFacts.filter(
-    (fact) => fact.category === categoryId && !isRetiredDuplicateFact(fact)
+  const fetchedCategoryFacts = await getFactsByCategoryServer(categoryId);
+  const categoryFacts = fetchedCategoryFacts.filter(
+    (fact) => !isRetiredDuplicateFact(fact)
   );
   const catMeta = getCategoryMeta(categoryId);
   const canonicalSlug = categoryIdToRouteSlug(categoryId);
@@ -113,9 +113,9 @@ export default async function MultilingualCategoryArchiveView({
     notFound();
   }
 
-  const allFacts = await getAllFactsServer();
-  const categoryFacts = allFacts.filter(
-    (fact) => fact.category === categoryId && !isRetiredDuplicateFact(fact)
+  const fetchedCategoryFacts = await getFactsByCategoryServer(categoryId);
+  const categoryFacts = fetchedCategoryFacts.filter(
+    (fact) => !isRetiredDuplicateFact(fact)
   );
   if (categoryFacts.length === 0) {
     notFound();

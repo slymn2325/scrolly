@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import SingleFactView from '@/components/SingleFactView';
 import { getSampleArticleBody } from '@/data/sampleArticleBodies';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
-import { getAllFactsServer, getFactBySlugServer } from '@/lib/db';
+import { getFactBySlugServer, getFactCountServer, getFactsByCategoryServer } from '@/lib/db';
 import {
   buildDirectAnswerSummary,
   buildFactCanonicalUrlForLang,
@@ -27,32 +27,16 @@ import {
 } from '@/utils/factsData';
 import { buildFactDetailArticle } from '@/utils/topicMotif';
 
-async function resolveFactFromServer(slug: string): Promise<{
-  fact: FactCard | null;
-  allFacts: FactCard[];
-}> {
-  const allFacts = await getAllFactsServer();
-  const matched =
-    allFacts.find(
-      (item) =>
-        item.slug === slug ||
-        getFactPrimarySlug(item) === slug ||
-        item.en.slug === slug ||
-        item.tr.slug === slug ||
-        item.id === slug
-    ) ?? (await getFactBySlugServer(slug));
-
-  return {
-    fact: matched ?? null,
-    allFacts,
-  };
+async function resolveFactFromServer(slug: string): Promise<FactCard | null> {
+  const matched = await getFactBySlugServer(slug);
+  return matched ?? null;
 }
 
 export async function buildFactMetadata(
   slug: string,
   lang: EnabledLanguageCode
 ): Promise<Metadata> {
-  const { fact } = await resolveFactFromServer(slug);
+  const fact = await resolveFactFromServer(slug);
   if (!fact || isRetiredDuplicateFact(fact)) {
     return {
       title: lang === 'tr' ? 'Kart Bulunamadı | Scrolly' : 'Fact Not Found | Scrolly',
@@ -138,13 +122,18 @@ export default async function FactDetailPageContent({
   slug,
   lang,
 }: FactDetailPageContentProps) {
-  const { fact, allFacts } = await resolveFactFromServer(slug);
+  const fact = await resolveFactFromServer(slug);
   const isBase = lang === 'tr' || lang === 'en';
   const hasRealTranslation = fact ? hasFactTranslatedContent(fact, lang) : false;
 
   if (!fact || isRetiredDuplicateFact(fact) || (isBase && !hasRealTranslation)) {
     notFound();
   }
+
+  const [categoryFacts, catalogCount] = await Promise.all([
+    getFactsByCategoryServer(fact.category),
+    getFactCountServer(),
+  ]);
 
   const primarySlug = getFactPrimarySlug(fact);
   const { content, isTranslated, effectiveLang } = resolveFactLocalizedContent(
@@ -160,7 +149,7 @@ export default async function FactDetailPageContent({
     content.sourceName || fact.sourceName || content.sourceHint || 'Scrolly Research Archive';
   const resolvedSourceUrl = content.sourceUrl || fact.sourceUrl;
 
-  const relatedFacts = getRelatedFactsFromPool(fact, allFacts, 8, true);
+  const relatedFacts = getRelatedFactsFromPool(fact, categoryFacts, 8, true);
 
   const canonicalUrl = buildFactCanonicalUrlForLang(primarySlug, effectiveLang);
   const categoryPath =
@@ -365,7 +354,7 @@ export default async function FactDetailPageContent({
         isUntranslatedFallback={!isTranslated}
         directAnswerSummary={directAnswerSummary}
         hasExplicitLang
-        catalogCount={allFacts.length}
+        catalogCount={catalogCount}
         articleBody={sampleArticleBody}
       />
     </>

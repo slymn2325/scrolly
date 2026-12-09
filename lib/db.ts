@@ -1860,15 +1860,126 @@ function parseStringArray(raw: unknown): string[] | undefined {
   return out.length > 0 ? out : undefined;
 }
 
-export function mapDbRowToFactCard(row: DbFactRow, preloadedSeedFacts?: FactCard[]): FactCard {
-  const staticFacts = preloadedSeedFacts ?? loadSeedFactsFromDisk();
-  const staticMatch = staticFacts.find(
-    (item) =>
-      item.en.slug === row.slug ||
-      item.tr.slug === row.slug ||
-      item.id === row.slug ||
-      item.id === row.sketch_type
+interface IndexedSeedFact {
+  fact: FactCard;
+  index: number;
+}
+
+export interface SeedFactIndex {
+  readonly __seedFactIndex: true;
+  readonly facts: FactCard[];
+  readonly byEnSlug: Map<string, IndexedSeedFact>;
+  readonly byTrSlug: Map<string, IndexedSeedFact>;
+  readonly byId: Map<string, IndexedSeedFact>;
+  readonly byPrimarySlug: Map<string, IndexedSeedFact>;
+  readonly byRowSlug: Map<string, IndexedSeedFact>;
+}
+
+function isSeedFactIndex(
+  value: FactCard[] | SeedFactIndex | undefined
+): value is SeedFactIndex {
+  return Boolean(
+    value && !Array.isArray(value) && (value as SeedFactIndex).__seedFactIndex === true
   );
+}
+
+export function createSeedFactIndex(facts: FactCard[]): SeedFactIndex {
+  const byEnSlug = new Map<string, IndexedSeedFact>();
+  const byTrSlug = new Map<string, IndexedSeedFact>();
+  const byId = new Map<string, IndexedSeedFact>();
+  const byPrimarySlug = new Map<string, IndexedSeedFact>();
+  const byRowSlug = new Map<string, IndexedSeedFact>();
+
+  for (let index = 0; index < facts.length; index += 1) {
+    const fact = facts[index];
+    const entry: IndexedSeedFact = { fact, index };
+
+    if (fact.en?.slug) {
+      if (!byEnSlug.has(fact.en.slug)) byEnSlug.set(fact.en.slug, entry);
+      if (!byRowSlug.has(fact.en.slug)) byRowSlug.set(fact.en.slug, entry);
+    }
+    if (fact.tr?.slug) {
+      if (!byTrSlug.has(fact.tr.slug)) byTrSlug.set(fact.tr.slug, entry);
+      if (!byRowSlug.has(fact.tr.slug)) byRowSlug.set(fact.tr.slug, entry);
+    }
+    if (fact.id) {
+      if (!byId.has(fact.id)) byId.set(fact.id, entry);
+      if (!byRowSlug.has(fact.id)) byRowSlug.set(fact.id, entry);
+    }
+    if (fact.slug && !byPrimarySlug.has(fact.slug)) {
+      byPrimarySlug.set(fact.slug, entry);
+    }
+    const primarySlug = getFactPrimarySlug(fact);
+    if (primarySlug && !byPrimarySlug.has(primarySlug)) {
+      byPrimarySlug.set(primarySlug, entry);
+    }
+  }
+
+  return {
+    __seedFactIndex: true,
+    facts,
+    byEnSlug,
+    byTrSlug,
+    byId,
+    byPrimarySlug,
+    byRowSlug,
+  };
+}
+
+export function findSeedFactForDbRow(
+  index: SeedFactIndex,
+  row: Pick<DbFactRow, 'slug' | 'sketch_type'>
+): FactCard | undefined {
+  const bySlug = index.byRowSlug.get(row.slug);
+  const bySketch =
+    typeof row.sketch_type === 'string' && row.sketch_type.length > 0
+      ? index.byId.get(row.sketch_type)
+      : undefined;
+  if (!bySlug) return bySketch?.fact;
+  if (!bySketch) return bySlug.fact;
+  return bySlug.index <= bySketch.index ? bySlug.fact : bySketch.fact;
+}
+
+function findSeedFactBySlug(index: SeedFactIndex, slug: string): FactCard | undefined {
+  const byPrimary = index.byPrimarySlug.get(slug);
+  const byRow = index.byRowSlug.get(slug);
+  if (!byPrimary) return byRow?.fact;
+  if (!byRow) return byPrimary.fact;
+  return byPrimary.index <= byRow.index ? byPrimary.fact : byRow.fact;
+}
+
+function normalizeStaticFactCard(fact: FactCard): FactCard {
+  return {
+    ...fact,
+    slug: getFactPrimarySlug(fact),
+    sketchType: fact.sketchType || fact.id,
+  };
+}
+
+function compareDbFactRowsDesc(a: DbFactRow, b: DbFactRow): number {
+  const timeA = parseTimestamp(a.created_at, new Date(0)).getTime();
+  const timeB = parseTimestamp(b.created_at, new Date(0)).getTime();
+  if (timeB !== timeA) return timeB - timeA;
+  return (Number(b.id) || 0) - (Number(a.id) || 0);
+}
+
+export function mapDbRowToFactCard(
+  row: DbFactRow,
+  preloadedSeedFacts?: FactCard[] | SeedFactIndex
+): FactCard {
+  let staticMatch: FactCard | undefined;
+  if (isSeedFactIndex(preloadedSeedFacts)) {
+    staticMatch = findSeedFactForDbRow(preloadedSeedFacts, row);
+  } else {
+    const staticFacts = preloadedSeedFacts ?? loadSeedFactsFromDisk();
+    staticMatch = staticFacts.find(
+      (item) =>
+        item.en.slug === row.slug ||
+        item.tr.slug === row.slug ||
+        item.id === row.slug ||
+        item.id === row.sketch_type
+    );
+  }
 
   const likesCount = Math.max(0, Number(row.likes_count ?? 0));
   const createdAt =
@@ -2139,6 +2250,7 @@ function buildStaticServerEntries(seedFacts = loadSeedFactsFromDisk()): ServerFa
 export const fetchFactsWithSourceServer = cache(
   async (): Promise<ServerFactsFetchResult> => {
     const seedFacts = loadSeedFactsFromDisk();
+    const seedIndex = createSeedFactIndex(seedFacts);
     const staticEntries = buildStaticServerEntries(seedFacts);
 
     if (!hasDatabaseUrl()) {
@@ -2162,7 +2274,7 @@ export const fetchFactsWithSourceServer = cache(
       const combined: ServerFactEntry[] = [];
 
       for (const row of result.rows) {
-        const card = mapDbRowToFactCard(row, seedFacts);
+        const card = mapDbRowToFactCard(row, seedIndex);
         if (isRetiredDuplicateFact(card)) continue;
         const updatedAt = parseTimestamp(row.created_at ?? card.createdAt);
         const keys = [
@@ -2782,11 +2894,88 @@ export const getAllFactsServer = cache(async (): Promise<FactCard[]> => {
   return entries.map((entry) => entry.fact);
 });
 
+export const getFactCountServer = cache(async (): Promise<number> => {
+  const seedCount = loadSeedFactsFromDisk().length;
+  if (!hasDatabaseUrl()) {
+    return seedCount;
+  }
+
+  try {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      await ensureSchema();
+    }
+    const pool = getPool();
+    const result = await pool.query<{ total: number }>(
+      'SELECT COUNT(*)::INT AS total FROM facts'
+    );
+    const total = Number(result.rows[0]?.total ?? 0);
+    return total > 0 ? Math.max(total, seedCount) : seedCount;
+  } catch (err) {
+    console.error('[lib/db] getFactCountServer fallback to seed count:', err);
+    return seedCount;
+  }
+});
+
 export const getFactsByCategoryServer = cache(
   async (category: CategoryId | 'all'): Promise<FactCard[]> => {
-    const allFacts = await getAllFactsServer();
-    if (category === 'all') return allFacts;
-    return allFacts.filter((item) => item.category === category);
+    if (category === 'all') return getAllFactsServer();
+
+    const seedFacts = loadSeedFactsFromDisk();
+    const seedIndex = createSeedFactIndex(seedFacts);
+    const staticCategoryFacts = buildStaticServerEntries(seedFacts)
+      .map((entry) => entry.fact)
+      .filter((fact) => fact.category === category && !isRetiredDuplicateFact(fact));
+
+    if (!hasDatabaseUrl()) {
+      return staticCategoryFacts;
+    }
+
+    try {
+      if (process.env.NEXT_PHASE !== 'phase-production-build') {
+        await ensureSchema();
+      }
+      const pool = getPool();
+      const result = await pool.query<DbFactRow>(
+        'SELECT * FROM facts WHERE category = $1 ORDER BY created_at DESC, id DESC',
+        [category]
+      );
+
+      if (result.rows.length === 0) {
+        return staticCategoryFacts;
+      }
+
+      const seenKeys = new Set<string>();
+      const combined: FactCard[] = [];
+
+      for (const row of result.rows) {
+        const card = mapDbRowToFactCard(row, seedIndex);
+        if (isRetiredDuplicateFact(card) || card.category !== category) continue;
+        const keys = [
+          row.slug,
+          getFactPrimarySlug(card),
+          card.id,
+          card.en.slug,
+          card.tr.slug,
+        ].filter(Boolean);
+        keys.forEach((k) => seenKeys.add(k));
+        combined.push(card);
+      }
+
+      for (const f of staticCategoryFacts) {
+        if (isRetiredDuplicateFact(f)) continue;
+        const keys = [getFactPrimarySlug(f), f.id, f.en.slug, f.tr.slug].filter(Boolean);
+        const alreadyPresent = keys.some((k) => seenKeys.has(k));
+        if (!alreadyPresent) {
+          keys.forEach((k) => seenKeys.add(k));
+          combined.push(f);
+        }
+      }
+
+      return combined;
+    } catch (err) {
+      console.error('[lib/db] getFactsByCategoryServer fallback to static facts:', err);
+      return staticCategoryFacts;
+    }
   }
 );
 
@@ -2795,19 +2984,90 @@ export const getFactBySlugServer = cache(
     const normalized = slug.trim();
     if (!normalized) return undefined;
 
-    const allFacts = await getAllFactsServer();
-    const direct = allFacts.find(
-      (item) =>
-        item.slug === normalized ||
-        getFactPrimarySlug(item) === normalized ||
-        item.en.slug === normalized ||
-        item.tr.slug === normalized ||
-        item.id === normalized
-    );
-    if (direct) return direct;
+    const seedFacts = loadSeedFactsFromDisk();
+    const seedIndex = createSeedFactIndex(seedFacts);
 
+    const directSeed = findSeedFactBySlug(seedIndex, normalized);
     const legacyId = LEGACY_SLUG_TO_FACT_ID[normalized];
-    return legacyId ? allFacts.find((item) => item.id === legacyId) : undefined;
+    const legacySeed = legacyId ? seedIndex.byId.get(legacyId)?.fact : undefined;
+
+    const resolveFromSeed = (): FactCard | undefined => {
+      if (directSeed && !isRetiredDuplicateFact(directSeed)) {
+        return normalizeStaticFactCard(directSeed);
+      }
+      if (legacySeed && !isRetiredDuplicateFact(legacySeed)) {
+        return normalizeStaticFactCard(legacySeed);
+      }
+      return undefined;
+    };
+
+    if (!hasDatabaseUrl()) {
+      return resolveFromSeed();
+    }
+
+    const candidateSlugSet = new Set<string>([normalized]);
+    const addSeedSlugs = (seed?: FactCard) => {
+      if (!seed) return;
+      for (const key of [
+        seed.slug,
+        getFactPrimarySlug(seed),
+        seed.en?.slug,
+        seed.tr?.slug,
+        seed.id,
+      ]) {
+        if (typeof key === 'string' && key.trim().length > 0) {
+          candidateSlugSet.add(key);
+        }
+      }
+    };
+    addSeedSlugs(directSeed);
+    if (legacyId) candidateSlugSet.add(legacyId);
+    addSeedSlugs(legacySeed);
+    const candidateSlugs = Array.from(candidateSlugSet);
+
+    try {
+      if (process.env.NEXT_PHASE !== 'phase-production-build') {
+        await ensureSchema();
+      }
+      const pool = getPool();
+      const result = await pool.query<DbFactRow>(
+        'SELECT * FROM facts WHERE slug = ANY($1::text[])',
+        [candidateSlugs]
+      );
+
+      if (result.rows.length > 0) {
+        const rows =
+          result.rows.length > 1
+            ? [...result.rows].sort(compareDbFactRowsDesc)
+            : result.rows;
+        const mappedCards: FactCard[] = [];
+        for (const row of rows) {
+          const card = mapDbRowToFactCard(row, seedIndex);
+          if (isRetiredDuplicateFact(card)) continue;
+          mappedCards.push(card);
+        }
+
+        const directMatch = mappedCards.find(
+          (item) =>
+            item.slug === normalized ||
+            getFactPrimarySlug(item) === normalized ||
+            item.en.slug === normalized ||
+            item.tr.slug === normalized ||
+            item.id === normalized
+        );
+        if (directMatch) return directMatch;
+
+        if (legacyId) {
+          const legacyMatch = mappedCards.find((item) => item.id === legacyId);
+          if (legacyMatch) return legacyMatch;
+        }
+      }
+
+      return resolveFromSeed();
+    } catch (err) {
+      console.error('[lib/db] getFactBySlugServer fallback to static facts:', err);
+      return resolveFromSeed();
+    }
   }
 );
 

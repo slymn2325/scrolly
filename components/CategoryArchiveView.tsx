@@ -22,7 +22,7 @@ import {
   type Language,
 } from '@/i18n/translations';
 import { CATEGORY_PAGE_SIZE, categoryPagePath, categoryPageUrl } from '@/lib/categoryPages';
-import { getAllFactsServer } from '@/lib/db';
+import { getFactsByCategoryServer } from '@/lib/db';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
 import { fitDocumentTitle } from '@/utils/factSeo';
@@ -121,9 +121,9 @@ export default async function CategoryArchiveView({
     notFound();
   }
 
-  const allFacts = await getAllFactsServer();
-  const categoryFacts = allFacts.filter(
-    (fact) => fact.category === categoryId && !isRetiredDuplicateFact(fact)
+  const fetchedCategoryFacts = await getFactsByCategoryServer(categoryId);
+  const categoryFacts = fetchedCategoryFacts.filter(
+    (fact) => !isRetiredDuplicateFact(fact)
   );
 
   if (categoryFacts.length === 0) {

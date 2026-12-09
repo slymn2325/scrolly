@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import {
   getAllFactsWithTimestampsServer,
@@ -61,6 +62,42 @@ export async function getIndexableTurkishFacts(): Promise<IndexableTurkishFactEn
   return out;
 }
 
+interface IndexableTurkishFactsIndex {
+  allEntries: IndexableTurkishFactEntry[];
+  byKartSlug: Map<string, IndexableTurkishFactEntry>;
+  byLegacyKey: Map<string, IndexableTurkishFactEntry>;
+}
+
+const getIndexableTurkishFactsIndex = cache(
+  async (): Promise<IndexableTurkishFactsIndex> => {
+    const allEntries = await getIndexableTurkishFacts();
+    const byKartSlug = new Map<string, IndexableTurkishFactEntry>();
+    const byLegacyKey = new Map<string, IndexableTurkishFactEntry>();
+
+    for (const entry of allEntries) {
+      if (entry.kartSlug && !byKartSlug.has(entry.kartSlug)) {
+        byKartSlug.set(entry.kartSlug, entry);
+      }
+
+      const { fact, primarySlug } = entry;
+      const legacyKeys = [
+        primarySlug,
+        fact.slug,
+        fact.tr.slug,
+        fact.en.slug,
+        fact.id,
+      ];
+      for (const key of legacyKeys) {
+        if (typeof key === 'string' && key.length > 0 && !byLegacyKey.has(key)) {
+          byLegacyKey.set(key, entry);
+        }
+      }
+    }
+
+    return { allEntries, byKartSlug, byLegacyKey };
+  }
+);
+
 export async function resolveFactByKartSlug(rawSlug: string): Promise<{
   entry: IndexableTurkishFactEntry;
   isCanonical: boolean;
@@ -76,28 +113,19 @@ export async function resolveFactByKartSlug(rawSlug: string): Promise<{
   if (!clean) return null;
   const ascii = slugifyTurkishAscii(clean);
 
-  const allEntries = await getIndexableTurkishFacts();
+  const { allEntries, byKartSlug, byLegacyKey } = await getIndexableTurkishFactsIndex();
 
-  const exact = allEntries.find((item) => item.kartSlug === clean);
+  const exact = byKartSlug.get(clean);
   if (exact) {
     return { entry: exact, isCanonical: true, allEntries };
   }
 
-  const normalizedMatch = ascii
-    ? allEntries.find((item) => item.kartSlug === ascii)
-    : undefined;
+  const normalizedMatch = ascii ? byKartSlug.get(ascii) : undefined;
   if (normalizedMatch) {
     return { entry: normalizedMatch, isCanonical: false, allEntries };
   }
 
-  const legacyMatch = allEntries.find(
-    ({ fact, primarySlug }) =>
-      primarySlug === clean ||
-      fact.slug === clean ||
-      fact.tr.slug === clean ||
-      fact.en.slug === clean ||
-      fact.id === clean
-  );
+  const legacyMatch = byLegacyKey.get(clean);
   if (legacyMatch) {
     return { entry: legacyMatch, isCanonical: false, allEntries };
   }
