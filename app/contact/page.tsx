@@ -147,7 +147,7 @@ export default async function ContactPage({ searchParams }: PageProps) {
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <MessageSquareWarning className="h-5 w-5 text-cik-cta" />
+          <MessageSquareWarning className="h-5 w-5 text-cik-cta-text" />
           <span>
             {isEn ? 'Privacy & Data Inquiries' : 'Gizlilik ve Yerel Veri Talepleri'}
           </span>
@@ -161,7 +161,7 @@ export default async function ContactPage({ searchParams }: PageProps) {
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <Globe2 className="h-5 w-5 text-cik-cta" />
+          <Globe2 className="h-5 w-5 text-cik-cta-text" />
           <span>
             {isEn ? 'Open Source & Technical Information' : 'Açık Kaynak ve Teknik Bilgiler'}
           </span>
@@ -174,13 +174,13 @@ export default async function ContactPage({ searchParams }: PageProps) {
         <div className="flex flex-wrap gap-3 pt-2">
           <Link
             href={buildLegalHref('/about', lang, returnToProfile)}
-            className="text-xs font-extrabold text-cik-cta underline underline-offset-4 hover:opacity-80"
+            className="text-xs font-extrabold text-cik-cta-text underline underline-offset-4 hover:opacity-80"
           >
             {isEn ? 'Editorial Standards →' : 'Editöryal Standartlar →'}
           </Link>
           <Link
             href={buildLegalHref('/privacy', lang, returnToProfile, false)}
-            className="text-xs font-extrabold text-cik-cta underline underline-offset-4 hover:opacity-80"
+            className="text-xs font-extrabold text-cik-cta-text underline underline-offset-4 hover:opacity-80"
           >
             {isEn ? 'Privacy & Cookie Policy →' : 'Gizlilik ve Çerez Politikası →'}
           </Link>

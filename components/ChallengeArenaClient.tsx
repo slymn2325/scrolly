@@ -260,7 +260,7 @@ export default function ChallengeArenaClient({
       >
         <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col gap-3">
           <div className="flex shrink-0 items-center justify-between gap-2 rounded-cik-lg border border-cik-line bg-cik-surface px-4 py-2.5 shadow-e1">
-            <span className="cik-footnote inline-flex items-center gap-2 text-cik-cta">
+            <span className="cik-footnote inline-flex items-center gap-2 text-cik-cta-text">
               <Swords size={16} strokeWidth={2} aria-hidden="true" />
               <span>
                 {isEn
@@ -320,7 +320,7 @@ export default function ChallengeArenaClient({
       >
         <div className="mx-auto flex w-full max-w-lg flex-col gap-4 pb-12">
           <div className={`rounded-cik-lg p-5 text-center shadow-e1 ${bannerClass}`}>
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-pill bg-cik-surface text-cik-cta shadow-e1">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-pill bg-cik-surface text-cik-cta-text shadow-e1">
               {beatCreator ? (
                 <Crown size={24} strokeWidth={2} aria-hidden="true" />
               ) : (
@@ -351,7 +351,7 @@ export default function ChallengeArenaClient({
             </div>
 
             <div className="rounded-cik-lg border-2 border-cik-cta bg-cik-pink p-4 text-center shadow-e1">
-              <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta">
+              <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta-text">
                 {myOutcome.name} · {isEn ? 'YOU' : 'SEN'}
               </p>
               <p className="cik-title-1 cik-tabular mt-2 text-cik-text">
@@ -444,17 +444,17 @@ export default function ChallengeArenaClient({
             <Compass size={16} strokeWidth={2} aria-hidden="true" />
             <span>Scrolly</span>
           </Link>
-          <span className="cik-caption-2 cik-tabular rounded-pill bg-cik-pink px-3 py-1.5 text-cik-cta">
+          <span className="cik-caption-2 cik-tabular rounded-pill bg-cik-pink px-3 py-1.5 text-cik-cta-text">
             #{challenge.code}
           </span>
         </div>
 
         <section className="rounded-cik-lg border border-cik-line bg-cik-surface p-6 text-center shadow-e3">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-pill bg-cik-pink text-cik-cta">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-pill bg-cik-pink text-cik-cta-text">
             <Swords size={28} strokeWidth={2} aria-hidden="true" />
           </div>
 
-          <p className="cik-caption-2 mt-4 uppercase tracking-widest text-cik-cta">
+          <p className="cik-caption-2 mt-4 uppercase tracking-widest text-cik-cta-text">
             {isEn ? 'Can You Beat This Score?' : 'Beni Geçebilir Misin?'}
           </p>
 

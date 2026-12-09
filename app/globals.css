@@ -24,11 +24,12 @@
   --cik-text: #0F172A;
   --cik-text-2: #475569;
   --cik-muted: #475569;
-  --cik-text-3: #64748B;
+  --cik-text-3: #5E6D82;
   --cik-line: #E2E8F0;
   --cik-pink: #EEF2FF;
   --cik-berry: #4F46E5;
   --cik-cta: #4F46E5;
+  --cik-cta-text: #4338CA;
   --cik-on-cta: #FFFFFF;
   --cik-on-berry: #FFFFFF;
   --cik-mint: #D1FAE5;
@@ -173,11 +174,12 @@ html.dark {
   --cik-text: #F8FAFC;
   --cik-text-2: #94A3B8;
   --cik-muted: #94A3B8;
-  --cik-text-3: #64748B;
+  --cik-text-3: #8B9BB4;
   --cik-line: #1F2937;
   --cik-pink: #1E1B4B;
   --cik-berry: #818CF8;
   --cik-cta: #5B5EF0;
+  --cik-cta-text: #818CF8;
   --cik-on-cta: #FFFFFF;
   --cik-on-berry: #090D16;
   --cik-mint: #064E3B;
@@ -693,6 +695,10 @@ html.dark .scrolly-glass-pill {
 
 .story-player-shell {
   --story-accent: #4F46E5;
+  --story-accent-fill: #4F46E5;
+  --story-accent-on-fill: #FFFFFF;
+  --story-accent-text-dark: #818CF8;
+  --story-accent-text-light: #4338CA;
   --story-overlay: 0.58;
 }
 
@@ -703,11 +709,12 @@ html.dark .scrolly-glass-pill {
   --cik-surface-2: #1E293B;
   --cik-text: #F8FAFC;
   --cik-text-2: #94A3B8;
-  --cik-text-3: #64748B;
+  --cik-text-3: #8B9BB4;
   --cik-line: rgb(255 255 255 / 0.12);
-  --cik-cta: var(--story-accent);
-  --cik-on-cta: #FFFFFF;
-  --cik-pink: color-mix(in srgb, var(--story-accent) 22%, transparent);
+  --cik-cta: var(--story-accent-fill);
+  --cik-cta-text: var(--story-accent-text-dark);
+  --cik-on-cta: var(--story-accent-on-fill);
+  --cik-pink: color-mix(in srgb, var(--story-accent-fill) 22%, transparent);
   --cik-mint: #064E3B;
   --cik-mint-text: #A7F3D0;
   --cik-rose: #450A0A;
@@ -725,11 +732,12 @@ html.dark .scrolly-glass-pill {
   --cik-surface-2: #F1F5F9;
   --cik-text: #0F172A;
   --cik-text-2: #475569;
-  --cik-text-3: #64748B;
+  --cik-text-3: #5E6D82;
   --cik-line: #E2E8F0;
-  --cik-cta: var(--story-accent);
-  --cik-on-cta: #FFFFFF;
-  --cik-pink: color-mix(in srgb, var(--story-accent) 12%, transparent);
+  --cik-cta: var(--story-accent-fill);
+  --cik-cta-text: var(--story-accent-text-light);
+  --cik-on-cta: var(--story-accent-on-fill);
+  --cik-pink: color-mix(in srgb, var(--story-accent-fill) 12%, transparent);
   --cik-mint: #D1FAE5;
   --cik-mint-text: #065F46;
   --cik-rose: #FEE2E2;
@@ -741,11 +749,11 @@ html.dark .scrolly-glass-pill {
 }
 
 .story-accent-bg {
-  background-color: var(--story-accent, var(--cik-cta));
+  background-color: var(--story-accent-fill, var(--cik-cta));
 }
 
 .story-accent-text {
-  color: var(--story-accent, var(--cik-cta));
+  color: var(--cik-cta-text, var(--story-accent-text-light));
 }
 
 .story-stage-scrim {
@@ -810,7 +818,7 @@ html.dark .scrolly-glass-pill {
 
 .notif-icon-indigo {
   background-color: var(--cik-pink);
-  color: var(--cik-cta);
+  color: var(--cik-cta-text);
 }
 
 html.dark .notif-icon-indigo {

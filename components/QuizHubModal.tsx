@@ -182,7 +182,7 @@ export default function QuizHubModal({
       {/* Daily Sprint Card */}
       <div className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-cik-cta">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-cik-cta-text">
             <Sparkles size={14} aria-hidden="true" />
             <span>{activeUiLang === 'tr' ? 'Günlük Sprint' : 'Daily Sprint'}</span>
           </span>
@@ -238,7 +238,7 @@ export default function QuizHubModal({
       <div className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-cik-text-2">
-            <BarChart3 size={14} className="text-cik-cta" aria-hidden="true" />
+            <BarChart3 size={14} className="text-cik-cta-text" aria-hidden="true" />
             <span>{activeUiLang === 'tr' ? 'Kategori İsabeti' : 'Category Accuracy'}</span>
           </span>
         </div>
@@ -289,7 +289,7 @@ export default function QuizHubModal({
             className="inline-flex min-h-10 w-full items-center justify-between rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 text-xs font-semibold text-cik-text transition-colors hover:border-indigo-300 dark:hover:border-indigo-500/40"
           >
             <span className="inline-flex items-center gap-2">
-              <Brain size={15} className="text-cik-cta" aria-hidden="true" />
+              <Brain size={15} className="text-cik-cta-text" aria-hidden="true" />
               <span>{t.memoryQuizTitle}</span>
             </span>
             <span className="tabular-nums text-cik-text-2">{clampedRecent}/5</span>
@@ -418,7 +418,7 @@ export default function QuizHubModal({
             </span>
           </span>
           <span className="tabular-nums inline-flex items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface px-3 py-1.5 text-xs font-bold text-cik-text shadow-sm">
-            <Sparkles size={14} className="text-cik-cta" aria-hidden="true" />
+            <Sparkles size={14} className="text-cik-cta-text" aria-hidden="true" />
             <span>{xp.toLocaleString()} XP</span>
           </span>
           {dailyBestScore > 0 ? (

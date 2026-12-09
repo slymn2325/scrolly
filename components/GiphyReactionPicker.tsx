@@ -144,11 +144,11 @@ export default function GiphyReactionPicker({
     >
       <div className="flex items-center justify-between gap-2">
         <p className="inline-flex items-center gap-1.5 text-xs font-black tracking-tight text-cik-text">
-          <Film className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
+          <Film className="h-3.5 w-3.5 shrink-0 text-cik-cta-text" aria-hidden="true" />
           <span>{heading}</span>
         </p>
         {sending && (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-cik-cta">
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-cik-cta-text">
             <Loader2 className="h-3 w-3 animate-spin" />
             <span>{lang === 'tr' ? 'Gönderiliyor' : 'Sending'}</span>
           </span>

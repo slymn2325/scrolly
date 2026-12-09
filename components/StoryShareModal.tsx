@@ -631,7 +631,7 @@ export default function StoryShareModal({
                   data-testid="story-share-loading-indicator"
                   className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 bg-cik-bg/70 px-2 text-center backdrop-blur-sm"
                 >
-                  <Loader2 className="h-5 w-5 animate-spin text-cik-cta" aria-hidden="true" />
+                  <Loader2 className="h-5 w-5 animate-spin text-cik-cta-text" aria-hidden="true" />
                   <span className="cik-caption-2 font-bold text-cik-text">{t.storyGenerating}</span>
                 </div>
               )}

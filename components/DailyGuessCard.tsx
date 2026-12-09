@@ -266,7 +266,7 @@ export default function DailyGuessCard({
       className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl bg-cik-cta/10 px-3 py-1 text-cik-cta">
+        <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl bg-cik-cta/10 px-3 py-1 text-cik-cta-text">
           <Target size={15} strokeWidth={2.2} aria-hidden="true" />
           <span className="tabular-nums">
             {isEn
@@ -347,7 +347,7 @@ export default function DailyGuessCard({
             className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-cik-text shadow-sm dark:border-indigo-500/30 dark:bg-indigo-500/10"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl bg-cik-surface px-2.5 py-1 text-cik-cta">
+              <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl bg-cik-surface px-2.5 py-1 text-cik-cta-text">
                 <RotateCw size={13} strokeWidth={2.2} aria-hidden="true" />
                 <span>{isEn ? "Why It's True" : 'Neden Böyle?'}</span>
               </span>

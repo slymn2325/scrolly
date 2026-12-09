@@ -201,7 +201,7 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text-2"
           >
-            <Link href="/" className="inline-flex items-center gap-1 text-cik-text hover:text-cik-cta hover:underline">
+            <Link href="/" className="inline-flex items-center gap-1 text-cik-text hover:text-cik-cta-text hover:underline">
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ana Sayfa</span>
             </Link>
@@ -224,7 +224,7 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <span className="inline-flex items-center gap-1 rounded-pill bg-cik-pink px-3 py-0.5 text-xs font-extrabold text-cik-cta">
+                <span className="inline-flex items-center gap-1 rounded-pill bg-cik-pink px-3 py-0.5 text-xs font-extrabold text-cik-cta-text">
                   <Sparkles className="h-3 w-3" aria-hidden="true" />
                   <span>{hub.name}</span>
                 </span>
@@ -269,7 +269,7 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
                   href={`/kategori/${encodeURIComponent(topic.slug)}`}
                   className={`inline-flex min-h-10 items-center gap-1.5 rounded-pill border px-3 py-1.5 text-xs font-bold transition ${
                     active
-                      ? 'border-cik-cta bg-cik-pink text-cik-cta'
+                      ? 'border-cik-cta bg-cik-pink text-cik-cta-text'
                       : 'border-cik-line bg-cik-surface text-cik-text hover:border-cik-cta/50'
                   }`}
                 >
@@ -321,7 +321,7 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
                             decoding="async"
                             className="h-6 w-6 object-contain"
                           />
-                          <span className="cik-caption-2 font-extrabold text-cik-cta">
+                          <span className="cik-caption-2 font-extrabold text-cik-cta-text">
                             {catMeta.label.tr}
                           </span>
                         </div>
@@ -332,7 +332,7 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
                           {fact.tr.factText}
                         </p>
                       </div>
-                      <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta">
+                      <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta-text">
                         <span>Kartı Aç &amp; Tahmin Et</span>
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </span>
@@ -355,7 +355,7 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
                 </h2>
                 <Link
                   href="/kategori/kelime-laboratuvari"
-                  className="text-xs font-extrabold text-cik-cta hover:underline"
+                  className="text-xs font-extrabold text-cik-cta-text hover:underline"
                 >
                   Tüm Word Lab Arşivi →
                 </Link>
@@ -370,7 +370,7 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
-                        <span className="rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta">
+                        <span className="rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta-text">
                           {card.cefrLevel || 'B2'}
                         </span>
                         <span className="text-cik-text-3">{card.partOfSpeech}</span>
@@ -382,7 +382,7 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
                         {card.meaningTr}
                       </p>
                     </div>
-                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta">
+                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta-text">
                       <span>Telaffuz &amp; 4 Şıklı Test</span>
                       <ArrowRight className="h-3 w-3" aria-hidden="true" />
                     </span>

@@ -608,7 +608,7 @@ export default function ShareResultModal({
                     </div>
                   )}
                 </div>
-                <div className="cik-headline text-cik-cta">VS</div>
+                <div className="cik-headline text-cik-cta-text">VS</div>
                 <div className="rounded-cik-md bg-cik-surface-2 p-3">
                   <p className="cik-caption-2 truncate text-cik-text-2">
                     {opponentPlayer?.name || duelConfig.challengerName}
@@ -781,7 +781,7 @@ export default function ShareResultModal({
                         setTimeout(() => setChallengeCopied(false), 2500);
                       }
                     }}
-                    className="cik-caption-1 inline-flex h-11 shrink-0 items-center gap-1 rounded-pill bg-cik-pink px-3 text-cik-cta"
+                    className="cik-caption-1 inline-flex h-11 shrink-0 items-center gap-1 rounded-pill bg-cik-pink px-3 text-cik-cta-text"
                   >
                     {challengeCopied ? (
                       <Check size={14} strokeWidth={2} aria-hidden="true" />

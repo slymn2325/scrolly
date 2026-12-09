@@ -110,7 +110,7 @@ export default function KullanimKosullariPage() {
       <div className="flex flex-wrap items-center gap-3 border-t border-cik-line pt-4">
         <Link
           href="/gizlilik-politikasi"
-          className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-cta hover:bg-cik-pink"
+          className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-cta-text hover:bg-cik-pink"
         >
           Gizlilik Politikası
         </Link>

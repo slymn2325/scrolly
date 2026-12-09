@@ -45,6 +45,7 @@ const config: Config = {
           pink: cikColor('--cik-pink'),
           berry: cikColor('--cik-berry'),
           cta: cikColor('--cik-cta'),
+          'cta-text': cikColor('--cik-cta-text'),
           'on-cta': cikColor('--cik-on-cta'),
           'on-berry': cikColor('--cik-on-berry'),
           mint: cikColor('--cik-mint'),

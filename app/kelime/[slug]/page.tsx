@@ -189,7 +189,7 @@ export default async function KelimeDetailPage({ params }: KelimePageProps) {
 
             <Link
               href="/kategori/kelime-laboratuvari"
-              className="inline-flex min-h-[40px] items-center rounded-pill bg-cik-pink px-3.5 py-1.5 text-xs font-extrabold text-cik-cta"
+              className="inline-flex min-h-[40px] items-center rounded-pill bg-cik-pink px-3.5 py-1.5 text-xs font-extrabold text-cik-cta-text"
             >
               Word Lab {cefr}
             </Link>
@@ -201,14 +201,14 @@ export default async function KelimeDetailPage({ params }: KelimePageProps) {
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text-2"
           >
-            <Link href="/" className="inline-flex items-center gap-1 text-cik-text hover:text-cik-cta hover:underline">
+            <Link href="/" className="inline-flex items-center gap-1 text-cik-text hover:text-cik-cta-text hover:underline">
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ana Sayfa</span>
             </Link>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             <Link
               href="/kategori/kelime-laboratuvari"
-              className="text-cik-text hover:text-cik-cta hover:underline"
+              className="text-cik-text hover:text-cik-cta-text hover:underline"
             >
               Kelime Laboratuvarı
             </Link>
@@ -223,7 +223,7 @@ export default async function KelimeDetailPage({ params }: KelimePageProps) {
                 <span className="rounded-pill bg-cik-cta px-3 py-1 text-xs font-black uppercase text-cik-on-cta">
                   CEFR {cefr}
                 </span>
-                <span className="rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta">
+                <span className="rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta-text">
                   {card.partOfSpeech}
                 </span>
                 {phonetic ? (
@@ -239,7 +239,7 @@ export default async function KelimeDetailPage({ params }: KelimePageProps) {
               <h1 className="cik-title-1 mt-4 text-cik-text">{card.word}</h1>
 
               <div className="mt-4 rounded-2xl border border-cik-line bg-cik-pink p-4">
-                <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-cta">
+                <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-cta-text">
                   Türkçe Anlamı
                 </p>
                 <p className="mt-1 font-display text-lg font-extrabold text-cik-text sm:text-xl">
@@ -254,7 +254,7 @@ export default async function KelimeDetailPage({ params }: KelimePageProps) {
 
               <div className="mt-4 space-y-2 rounded-2xl border border-cik-line bg-cik-surface-2 p-4">
                 <p className="cik-caption-2 flex items-center gap-1.5 font-black uppercase tracking-wider text-cik-text-2">
-                  <BookOpen className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
+                  <BookOpen className="h-3.5 w-3.5 text-cik-cta-text" aria-hidden="true" />
                   <span>Örnek Cümleler</span>
                 </p>
                 <p className="text-sm font-bold text-cik-text sm:text-base">
@@ -292,7 +292,7 @@ export default async function KelimeDetailPage({ params }: KelimePageProps) {
                   </h2>
                   <Link
                     href="/kategori/kelime-laboratuvari"
-                    className="text-xs font-extrabold text-cik-cta hover:underline"
+                    className="text-xs font-extrabold text-cik-cta-text hover:underline"
                   >
                     Tüm Kelimeler →
                   </Link>
@@ -307,7 +307,7 @@ export default async function KelimeDetailPage({ params }: KelimePageProps) {
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
-                          <span className="rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta">
+                          <span className="rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta-text">
                             {rel.card.cefrLevel || 'B2'}
                           </span>
                           <span className="font-mono text-cik-text-3">
@@ -321,7 +321,7 @@ export default async function KelimeDetailPage({ params }: KelimePageProps) {
                           {rel.card.meaningTr}
                         </p>
                       </div>
-                      <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta">
+                      <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta-text">
                         <span>Kelimeyi İncele</span>
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </span>

@@ -174,7 +174,7 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div
               lang={isEn ? 'en-US' : 'tr-TR'}
-              className="flex min-w-0 items-center gap-1.5 text-[11px] font-extrabold tracking-wide text-cik-cta"
+              className="flex min-w-0 items-center gap-1.5 text-[11px] font-extrabold tracking-wide text-cik-cta-text"
             >
               <Mail className="h-3.5 w-3.5 shrink-0" />
               <span className="min-w-0">
@@ -192,7 +192,7 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
             <a
               href={`mailto:${OFFICIAL_EMAIL}`}
               data-testid="contact-email-link"
-              className="text-sm font-extrabold text-cik-cta underline underline-offset-4 transition hover:opacity-80"
+              className="text-sm font-extrabold text-cik-cta-text underline underline-offset-4 transition hover:opacity-80"
             >
               {OFFICIAL_EMAIL}
             </a>
@@ -200,7 +200,7 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
               type="button"
               onClick={handleCopyEmail}
               data-testid="contact-copy-email-btn"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-cik-line bg-cik-pink px-2.5 py-1.5 text-xs font-extrabold text-cik-cta transition hover:brightness-95"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-cik-line bg-cik-pink px-2.5 py-1.5 text-xs font-extrabold text-cik-cta-text transition hover:brightness-95"
             >
               {copied ? (
                 <>
@@ -395,7 +395,7 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <a
               href={directMailtoHref}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-cik-cta underline underline-offset-4 hover:opacity-80"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-cik-cta-text underline underline-offset-4 hover:opacity-80"
             >
               <Mail className="h-3.5 w-3.5" />
               <span>

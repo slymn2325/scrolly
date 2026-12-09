@@ -62,7 +62,7 @@ export default function SpoilerRevealText({
                 <span
                   data-testid="spoiler-mask-badge"
                   aria-label={badgeLabel}
-                  className="inline-flex items-center justify-center whitespace-nowrap rounded-md border border-cik-cta/35 bg-cik-surface px-1.5 py-0.5 text-[0.76em] font-extrabold leading-none tracking-wide text-cik-cta shadow-sm"
+                  className="inline-flex items-center justify-center whitespace-nowrap rounded-md border border-cik-cta/35 bg-cik-surface px-1.5 py-0.5 text-[0.76em] font-extrabold leading-none tracking-wide text-cik-cta-text shadow-sm"
                 >
                   {SPOILER_MASK}
                 </span>

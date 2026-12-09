@@ -65,7 +65,7 @@ export default function LearnWordCardInteractive({
             <span className="rounded-pill bg-cik-cta px-3 py-1 text-xs font-black uppercase text-cik-on-cta">
               {card.cefrLevel || 'B2'}
             </span>
-            <span className="rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta">
+            <span className="rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta-text">
               {card.partOfSpeech}
             </span>
             {card.examTags?.slice(0, 2).map((tag) => (
@@ -132,7 +132,7 @@ export default function LearnWordCardInteractive({
         ) : null}
 
         <div className="mt-5 rounded-2xl border border-cik-line bg-cik-pink p-4" dir={nativeDir}>
-          <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-cta">
+          <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-cta-text">
             {isTr ? 'Anlam' : 'Meaning'}
           </p>
           <p className="mt-1 font-display text-lg font-bold text-cik-text sm:text-xl">
@@ -153,7 +153,7 @@ export default function LearnWordCardInteractive({
             <button
               type="button"
               onClick={() => speakText(card.exampleEn, 0.95)}
-              className="inline-flex min-h-9 items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-xs font-bold text-cik-cta hover:bg-cik-pink"
+              className="inline-flex min-h-9 items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-xs font-bold text-cik-cta-text hover:bg-cik-pink"
             >
               <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{isTr ? 'Cümleyi Dinle' : 'Play Sentence'}</span>
@@ -182,7 +182,7 @@ export default function LearnWordCardInteractive({
         dir={nativeDir}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta">
+          <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta-text">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isTr ? 'Anlık Kelime Testi' : 'Quick Recall Check'}</span>
           </span>

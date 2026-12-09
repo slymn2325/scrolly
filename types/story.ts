@@ -108,13 +108,71 @@ export interface StoryQuotaSummary {
   dailyGlobalRemaining: number;
 }
 
-export const STORY_ACCENT_PRESETS: ReadonlyArray<{ id: string; label: string; hex: string }> = [
-  { id: 'violet', label: 'Violet', hex: '#7C3AED' },
-  { id: 'rose', label: 'Berry Rose', hex: '#C44569' },
-  { id: 'emerald', label: 'Emerald', hex: '#059669' },
-  { id: 'sky', label: 'Sky Blue', hex: '#0284C7' },
-  { id: 'amber', label: 'Amber', hex: '#D97706' },
-  { id: 'indigo', label: 'Indigo', hex: '#6366F1' },
+export interface StoryAccentPreset {
+  id: string;
+  label: string;
+  hex: string;
+  fill: string;
+  onFill: string;
+  textDark: string;
+  textLight: string;
+}
+
+export const STORY_ACCENT_PRESETS: ReadonlyArray<StoryAccentPreset> = [
+  {
+    id: 'violet',
+    label: 'Violet',
+    hex: '#7C3AED',
+    fill: '#7C3AED',
+    onFill: '#FFFFFF',
+    textDark: '#C4B5FD',
+    textLight: '#6D28D9',
+  },
+  {
+    id: 'rose',
+    label: 'Berry Rose',
+    hex: '#C44569',
+    fill: '#C44569',
+    onFill: '#FFFFFF',
+    textDark: '#FDA4AF',
+    textLight: '#9F1239',
+  },
+  {
+    id: 'emerald',
+    label: 'Emerald',
+    hex: '#059669',
+    fill: '#047857',
+    onFill: '#FFFFFF',
+    textDark: '#34D399',
+    textLight: '#047857',
+  },
+  {
+    id: 'sky',
+    label: 'Sky Blue',
+    hex: '#0284C7',
+    fill: '#0369A1',
+    onFill: '#FFFFFF',
+    textDark: '#38BDF8',
+    textLight: '#0369A1',
+  },
+  {
+    id: 'amber',
+    label: 'Amber',
+    hex: '#D97706',
+    fill: '#B45309',
+    onFill: '#FFFFFF',
+    textDark: '#FBBF24',
+    textLight: '#92400E',
+  },
+  {
+    id: 'indigo',
+    label: 'Indigo',
+    hex: '#6366F1',
+    fill: '#4F46E5',
+    onFill: '#FFFFFF',
+    textDark: '#818CF8',
+    textLight: '#4338CA',
+  },
 ];
 
 export interface StoryGradientPreset {

@@ -106,7 +106,7 @@ export default function StudioGateClient({
         {checkingSession ? (
           <main className="flex min-h-[100dvh] items-center justify-center bg-cik-bg text-cik-text">
             <div className="flex items-center gap-2.5 rounded-xl border border-cik-line bg-cik-surface px-4 py-2.5 text-xs font-bold text-cik-text-2 shadow-sm">
-              <Loader2 className="h-4 w-4 animate-spin text-cik-cta" aria-hidden="true" />
+              <Loader2 className="h-4 w-4 animate-spin text-cik-cta-text" aria-hidden="true" />
               <span>{language === 'tr' ? 'Stüdyo hazırlanıyor...' : 'Loading Studio...'}</span>
             </div>
           </main>

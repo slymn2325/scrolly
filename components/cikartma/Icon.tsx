@@ -5,7 +5,7 @@ const TONE_CLASS: Record<IconTone, string> = {
   default: 'text-cik-text',
   muted: 'text-cik-text-2',
   inactive: 'text-cik-text-3',
-  active: 'text-cik-cta',
+  active: 'text-cik-cta-text',
   on: 'text-cik-on-cta',
 };
 

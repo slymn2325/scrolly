@@ -196,7 +196,7 @@ export default function ExploreTopHeader({
                     }}
                     className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-medium transition-colors ${
                       isActive
-                        ? 'bg-cik-cta/10 text-cik-cta'
+                        ? 'bg-cik-cta/10 text-cik-cta-text'
                         : 'text-cik-text hover:bg-cik-surface-2'
                     }`}
                   >
@@ -252,11 +252,11 @@ export default function ExploreTopHeader({
           }}
           className="relative z-10 inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface-2 px-3 text-xs font-bold text-cik-text transition-colors hover:border-cik-cta/50"
         >
-          <Globe className="pointer-events-none h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
+          <Globe className="pointer-events-none h-3.5 w-3.5 shrink-0 text-cik-cta-text" aria-hidden="true" />
           <span className="pointer-events-none rounded-md bg-cik-surface px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-cik-text ring-1 ring-cik-line">
             {activeUiLang.toUpperCase()}
           </span>
-          <span aria-hidden="true" className="pointer-events-none text-cik-cta">
+          <span aria-hidden="true" className="pointer-events-none text-cik-cta-text">
             →
           </span>
           <span className="pointer-events-none rounded-md bg-cik-surface px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-cik-text ring-1 ring-cik-line">

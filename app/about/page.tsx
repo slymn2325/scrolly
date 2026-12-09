@@ -230,7 +230,7 @@ export default async function AboutPage({ searchParams }: PageProps) {
         </div>
 
         <div className="rounded-2xl border border-cik-line bg-cik-pink p-4 text-cik-text">
-          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-cik-cta">
+          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-cik-cta-text">
             <Cpu className="h-4 w-4" />
             <span>{isEn ? 'Interactive Visual Learning' : 'Etkileşimli Görsel Anlatım'}</span>
           </div>
@@ -244,7 +244,7 @@ export default async function AboutPage({ searchParams }: PageProps) {
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 font-display text-lg font-bold text-cik-text">
-          <BookOpen className="h-5 w-5 text-cik-cta" />
+          <BookOpen className="h-5 w-5 text-cik-cta-text" />
           <span>
             {isEn ? '1. Fact Curation & Editorial Review Process' : '1. İçerik Üretimi ve Doğrulama Süreci'}
           </span>
@@ -272,7 +272,7 @@ export default async function AboutPage({ searchParams }: PageProps) {
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 font-display text-lg font-bold text-cik-text">
-          <Sparkles className="h-5 w-5 text-cik-cta" />
+          <Sparkles className="h-5 w-5 text-cik-cta-text" />
           <span>
             {isEn ? '3. Transparency, Corrections & Feedback' : '3. Şeffaflık ve Kaynak Düzeltme Politikası'}
           </span>
@@ -291,7 +291,7 @@ export default async function AboutPage({ searchParams }: PageProps) {
           </Link>
           <a
             href="mailto:contact@scrolly.live"
-            className="inline-flex items-center gap-1.5 rounded-full border border-cik-line bg-cik-pink px-4 py-2 text-xs font-extrabold text-cik-cta transition hover:brightness-95"
+            className="inline-flex items-center gap-1.5 rounded-full border border-cik-line bg-cik-pink px-4 py-2 text-xs font-extrabold text-cik-cta-text transition hover:brightness-95"
           >
             contact@scrolly.live
           </a>
@@ -299,7 +299,7 @@ export default async function AboutPage({ searchParams }: PageProps) {
       </section>
       <section className="space-y-3 border-t border-cik-line pt-5">
         <h2 className="flex items-center gap-2 font-display text-lg font-bold text-cik-text">
-          <HelpCircle className="h-5 w-5 text-cik-cta" />
+          <HelpCircle className="h-5 w-5 text-cik-cta-text" />
           <span>
             {isEn ? '4. Frequently Asked Questions (FAQ)' : '4. Sıkça Sorulan Sorular (FAQ)'}
           </span>

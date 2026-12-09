@@ -433,7 +433,7 @@ export default function DiplomaProfileModal({
               onButtonPop();
               onClose();
             }}
-            className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-4 text-xs font-bold text-cik-text transition-colors hover:border-indigo-300 hover:text-cik-cta dark:hover:border-indigo-500/40"
+            className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-4 text-xs font-bold text-cik-text transition-colors hover:border-indigo-300 hover:text-cik-cta-text dark:hover:border-indigo-500/40"
           >
             <span>
               {uiLang === 'tr'
@@ -754,11 +754,11 @@ export default function DiplomaProfileModal({
           >
             <p className="cik-callout">{toast.message}</p>
             {toast.undo ? (
-              <button type="button" onClick={toast.undo} className="cik-headline h-11 px-3 text-cik-cta">
+              <button type="button" onClick={toast.undo} className="cik-headline h-11 px-3 text-cik-cta-text">
                 {copy.undo}
               </button>
             ) : (
-              <button type="button" onClick={() => setToast(null)} className="cik-headline h-11 px-3 text-cik-cta">
+              <button type="button" onClick={() => setToast(null)} className="cik-headline h-11 px-3 text-cik-cta-text">
                 {t.sheetClose}
               </button>
             )}

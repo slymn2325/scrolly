@@ -485,7 +485,7 @@ export default function FactDetailPage({
             >
               <p
                 className={`flex items-center gap-1.5 cik-caption-2 font-black uppercase tracking-wider ${
-                  darkMode ? 'text-cik-cta' : 'text-cik-cta'
+                  darkMode ? 'text-cik-cta-text' : 'text-cik-cta-text'
                 }`}
               >
                 <img
@@ -516,7 +516,7 @@ export default function FactDetailPage({
             >
               <p
                 className={`flex items-center gap-1.5 cik-caption-2 font-black uppercase tracking-wider ${
-                  darkMode ? 'text-cik-cta' : 'text-cik-cta'
+                  darkMode ? 'text-cik-cta-text' : 'text-cik-cta-text'
                 }`}
               >
                 <img
@@ -543,7 +543,7 @@ export default function FactDetailPage({
                 data-testid="detail-cause-effect"
                 className="col-span-full rounded-2xl border border-cik-line bg-cik-pink px-3.5 py-2.5 sm:col-span-2"
               >
-                <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-cta">
+                <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-cta-text">
                   {sectionCopy.causeEffect}
                 </p>
                 <p className="mt-1 text-xs font-semibold leading-relaxed text-cik-text">
@@ -635,7 +635,7 @@ export default function FactDetailPage({
               <div className="flex items-center justify-between gap-2">
                 <span
                   className={`inline-flex items-center gap-1 cik-caption-2 font-black uppercase tracking-wider ${
-                    darkMode ? 'text-cik-cta' : 'text-cik-cta'
+                    darkMode ? 'text-cik-cta-text' : 'text-cik-cta-text'
                   }`}
                 >
                   <Sparkles className="h-3.5 w-3.5" />
@@ -735,7 +735,7 @@ export default function FactDetailPage({
             }`}
           >
             <div className={`flex items-start gap-2 font-bold ${darkMode ? 'text-cik-text' : 'text-cik-text'}`}>
-              <BookOpen className={`mt-0.5 h-4 w-4 shrink-0 ${darkMode ? 'text-cik-cta' : 'text-cik-cta'}`} />
+              <BookOpen className={`mt-0.5 h-4 w-4 shrink-0 ${darkMode ? 'text-cik-cta-text' : 'text-cik-cta-text'}`} />
               <div className="min-w-0 flex-1">
                 <span
                   lang={activeUiLang}
@@ -769,8 +769,8 @@ export default function FactDetailPage({
                   data-testid="fact-source-link"
                   className={`inline-flex min-h-11 items-center gap-1 rounded-pill px-3 py-1 cik-caption-2 font-extrabold ${
                     darkMode
-                      ? 'bg-cik-pink text-cik-cta'
-                      : 'bg-cik-pink text-cik-cta'
+                      ? 'bg-cik-pink text-cik-cta-text'
+                      : 'bg-cik-pink text-cik-cta-text'
                   }`}
                 >
                   <span>{t.verifySourceCta}</span>

@@ -78,7 +78,7 @@ export default function IosFloatingIslandDock({
               aria-label={label}
               aria-current={isActive ? 'page' : undefined}
               className={`relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-pill px-1 ${
-                isActive ? 'text-cik-cta' : 'text-cik-text-2'
+                isActive ? 'text-cik-cta-text' : 'text-cik-text-2'
               }`}
             >
               <motion.span

@@ -54,7 +54,7 @@ export default function ConsentStrip({ lang, accepted, onChoice }: ConsentStripP
             <Link
               href={lang === 'en' ? '/privacy?lang=en' : '/privacy'}
               data-testid="onboarding-consent-privacy-link"
-              className="cik-caption-1 text-cik-cta underline"
+              className="cik-caption-1 text-cik-cta-text underline"
             >
               {lang === 'tr' ? 'Gizlilik Politikası' : 'Privacy Policy'}
             </Link>

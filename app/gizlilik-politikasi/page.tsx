@@ -80,7 +80,7 @@ export default function GizlilikPolitikasiPage() {
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <Database className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+          <Database className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
           <span>1. Toplanan Veriler ve Yerel Depolama (localStorage)</span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
@@ -95,7 +95,7 @@ export default function GizlilikPolitikasiPage() {
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <Cookie className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+          <Cookie className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
           <span>2. Çerezler ve Analitik Ölçümleri</span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
@@ -108,7 +108,7 @@ export default function GizlilikPolitikasiPage() {
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <ShieldCheck className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+          <ShieldCheck className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
           <span>3. Google AdSense ve Üçüncü Taraf Reklam Çerezleri</span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
@@ -124,7 +124,7 @@ export default function GizlilikPolitikasiPage() {
             href="https://adssettings.google.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-bold text-cik-cta underline"
+            className="font-bold text-cik-cta-text underline"
           >
             Google Reklam Ayarları
           </a>{' '}
@@ -133,7 +133,7 @@ export default function GizlilikPolitikasiPage() {
             href="https://optout.aboutads.info/"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-bold text-cik-cta underline"
+            className="font-bold text-cik-cta-text underline"
           >
             aboutads.info
           </a>{' '}
@@ -143,18 +143,18 @@ export default function GizlilikPolitikasiPage() {
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <Mail className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+          <Mail className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
           <span>4. Haklarınız ve Başvuru Kanalları</span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
           Tarayıcınızda kayıtlı misafir verilerini Profil ekranındaki “Hafızayı Sıfırla” seçeneğiyle
           anında silebilirsiniz. Hesap verilerinizin silinmesi, güncellenmesi veya KVKK/GDPR
           kapsamındaki bilgi talepleriniz için{' '}
-          <a href="mailto:contact@scrolly.live" className="font-bold text-cik-cta underline">
+          <a href="mailto:contact@scrolly.live" className="font-bold text-cik-cta-text underline">
             contact@scrolly.live
           </a>{' '}
           adresinden ya da{' '}
-          <Link href="/iletisim" className="font-bold text-cik-cta underline">
+          <Link href="/iletisim" className="font-bold text-cik-cta-text underline">
             İletişim
           </Link>{' '}
           sayfamızdan bize yazabilirsiniz.

@@ -668,7 +668,7 @@ export function ClilWordDrawer({
             ) : (
               <div className="mb-3 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface-2 px-2.5 py-0.5 text-xs font-extrabold text-cik-text-2">
-                  <Sparkles className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
+                  <Sparkles className="h-3.5 w-3.5 text-cik-cta-text" aria-hidden="true" />
                   <span>
                     {nativeCode.toUpperCase()} → {targetCode} · {(card.cefrLevel || 'B2').toUpperCase()}
                   </span>
@@ -736,7 +736,7 @@ export function ClilWordDrawer({
                 onClick={() => handleSpeak('slow')}
                 className={`inline-flex min-h-10 items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-xs font-extrabold transition ${
                   playingRate === 'slow'
-                    ? 'animate-pulse border-cik-cta bg-cik-pink text-cik-cta ring-2 ring-cik-focus'
+                    ? 'animate-pulse border-cik-cta bg-cik-pink text-cik-cta-text ring-2 ring-cik-focus'
                     : 'border-cik-line bg-cik-surface-2 text-cik-text hover:bg-cik-pink'
                 }`}
               >
@@ -761,7 +761,7 @@ export function ClilWordDrawer({
                     {highlightTargetWordInSentence(
                       card.exampleEn,
                       card.word,
-                      'font-extrabold text-cik-cta underline decoration-cik-cta/60 underline-offset-2'
+                      'font-extrabold text-cik-cta-text underline decoration-cik-cta/60 underline-offset-2'
                     )}
                   </p>
                   {card.exampleTr ? (

@@ -207,7 +207,7 @@ export default function StudioLandingView({
               <span>{isTr ? 'Akışa Dön' : 'Back to Feed'}</span>
             </Link>
             <div className="flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cik-cta/10 text-cik-cta">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cik-cta/10 text-cik-cta-text">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
@@ -260,7 +260,7 @@ export default function StudioLandingView({
         {/* 1. Hero Section + Live Interactive Player */}
         <section className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.1fr)_420px]">
           <div className="space-y-6">
-            <span className="inline-flex items-center gap-2 rounded-pill border border-cik-line bg-cik-cta/10 px-3.5 py-1.5 text-xs font-extrabold text-cik-cta">
+            <span className="inline-flex items-center gap-2 rounded-pill border border-cik-line bg-cik-cta/10 px-3.5 py-1.5 text-xs font-extrabold text-cik-cta-text">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
                 {isTr
@@ -324,10 +324,10 @@ export default function StudioLandingView({
           <div className="scrolly-glass-surface rounded-[30px] p-3.5">
             <div className="mb-2.5 flex items-center justify-between px-1">
               <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-cik-text">
-                <BookOpenCheck className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
+                <BookOpenCheck className="h-3.5 w-3.5 text-cik-cta-text" aria-hidden="true" />
                 <span>{isTr ? 'Canlı İnteraktif Demo (Tıkla & Kaydır)' : 'Live Interactive Demo'}</span>
               </span>
-              <span className="rounded-pill bg-cik-cta/10 px-2.5 py-0.5 text-[11px] font-extrabold text-cik-cta">
+              <span className="rounded-pill bg-cik-cta/10 px-2.5 py-0.5 text-[11px] font-extrabold text-cik-cta-text">
                 {isTr ? '3 Kart · Görsel + Tahmin' : '3 Cards · Visual + Guess'}
               </span>
             </div>
@@ -351,7 +351,7 @@ export default function StudioLandingView({
         {/* 2. B2B Use Cases */}
         <section className="space-y-6">
           <div className="max-w-2xl space-y-2">
-            <p className="cik-caption-1 uppercase tracking-wider text-cik-cta">
+            <p className="cik-caption-1 uppercase tracking-wider text-cik-cta-text">
               {isTr ? 'Kullanım Senaryoları' : 'Built For Modern Publishers'}
             </p>
             <h2 className="cik-title-1 text-cik-text">
@@ -371,7 +371,7 @@ export default function StudioLandingView({
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cik-cta/10 text-cik-cta">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cik-cta/10 text-cik-cta-text">
                         <IconComp className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <span className="rounded-pill bg-cik-mint px-2.5 py-1 text-[11px] font-extrabold text-cik-mint-text">
@@ -391,7 +391,7 @@ export default function StudioLandingView({
         <section className="scrolly-glass-surface space-y-6 rounded-3xl p-6 sm:p-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-1.5">
-              <p className="cik-caption-1 uppercase tracking-wider text-cik-cta">
+              <p className="cik-caption-1 uppercase tracking-wider text-cik-cta-text">
                 {isTr ? 'Nasıl Çalışır?' : 'How It Works'}
               </p>
               <h2 className="cik-title-1 text-cik-text">
@@ -401,7 +401,7 @@ export default function StudioLandingView({
             <button
               type="button"
               onClick={onOpenAuthModal}
-              className="scrolly-tactile inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 text-xs font-extrabold text-cik-cta hover:bg-cik-cta/10"
+              className="scrolly-tactile inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 text-xs font-extrabold text-cik-cta-text hover:bg-cik-cta/10"
             >
               <span>{isTr ? 'Hemen Dene' : 'Try It Free'}</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -417,7 +417,7 @@ export default function StudioLandingView({
                   className="rounded-2xl border border-cik-line bg-cik-surface-2 p-5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-extrabold text-cik-cta">
+                    <span className="font-mono text-xs font-extrabold text-cik-cta-text">
                       {step.num}
                     </span>
                     <StepIcon className="h-4 w-4 text-cik-text-2" aria-hidden="true" />
@@ -433,7 +433,7 @@ export default function StudioLandingView({
         {/* 4. Transparent Pricing */}
         <section id="pricing" className="space-y-6">
           <div className="space-y-2 text-center">
-            <p className="cik-caption-1 uppercase tracking-wider text-cik-cta">
+            <p className="cik-caption-1 uppercase tracking-wider text-cik-cta-text">
               {isTr ? 'Şeffaf Fiyatlandırma' : 'Transparent Pricing'}
             </p>
             <h2 className="cik-title-1 text-cik-text">
@@ -482,7 +482,7 @@ export default function StudioLandingView({
             <div className="scrolly-glass-surface flex flex-col justify-between rounded-3xl border-2 border-cik-cta/50 p-6">
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-pill bg-cik-cta/10 px-3 py-1 text-xs font-extrabold text-cik-cta">
+                  <span className="rounded-pill bg-cik-cta/10 px-3 py-1 text-xs font-extrabold text-cik-cta-text">
                     {isTr ? 'Başlangıç' : 'Starter'}
                   </span>
                   <span className="rounded-pill bg-cik-mint px-2.5 py-1 text-[11px] font-extrabold text-cik-mint-text">
@@ -520,7 +520,7 @@ export default function StudioLandingView({
                     <span>{isTr ? 'Dahili GIF arama + 6 degrade + Hızlı Tahmin' : 'Built-in GIF search + 6 gradients + Quick Guess'}</span>
                   </li>
                   <li className="flex items-center gap-2 text-cik-text-2">
-                    <Sparkles className="h-4 w-4 shrink-0 text-cik-cta" aria-hidden="true" />
+                    <Sparkles className="h-4 w-4 shrink-0 text-cik-cta-text" aria-hidden="true" />
                     <span>{isTr ? 'Alt kısımda “Powered by Scrolly.live” rozeti' : 'Includes “Powered by Scrolly.live” badge'}</span>
                   </li>
                 </ul>
@@ -599,7 +599,7 @@ export default function StudioLandingView({
                   setWaitlistError(null);
                   setWaitlistOpen(true);
                 }}
-                className="scrolly-tactile mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-5 text-sm font-extrabold text-cik-text hover:bg-cik-cta/10 hover:text-cik-cta"
+                className="scrolly-tactile mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-5 text-sm font-extrabold text-cik-text hover:bg-cik-cta/10 hover:text-cik-cta-text"
               >
                 <span>{isTr ? 'Pro Bekleme Listesine Katıl' : 'Join Pro Waitlist'}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

@@ -228,13 +228,13 @@ export default async function MultilingualCategoryArchiveView({
               </span>
               <Link
                 href={buildCategoryHref(canonicalSlug, 'tr')}
-                className="inline-flex min-h-11 min-w-[44px] items-center justify-center rounded-pill px-2.5 py-1 text-xs font-extrabold uppercase text-cik-text hover:text-cik-cta"
+                className="inline-flex min-h-11 min-w-[44px] items-center justify-center rounded-pill px-2.5 py-1 text-xs font-extrabold uppercase text-cik-text hover:text-cik-cta-text"
               >
                 TR
               </Link>
               <Link
                 href={buildCategoryHref(canonicalSlug, 'en')}
-                className="inline-flex min-h-11 min-w-[44px] items-center justify-center rounded-pill px-2.5 py-1 text-xs font-extrabold uppercase text-cik-text hover:text-cik-cta"
+                className="inline-flex min-h-11 min-w-[44px] items-center justify-center rounded-pill px-2.5 py-1 text-xs font-extrabold uppercase text-cik-text hover:text-cik-cta-text"
               >
                 EN
               </Link>
@@ -255,7 +255,7 @@ export default async function MultilingualCategoryArchiveView({
                   href={buildCategoryPathForLang(slugItem, lang)}
                   className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-xs font-extrabold transition-colors ${
                     isActive
-                      ? 'border-cik-line bg-cik-pink text-cik-cta'
+                      ? 'border-cik-line bg-cik-pink text-cik-cta-text'
                       : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
                   }`}
                 >
@@ -279,7 +279,7 @@ export default async function MultilingualCategoryArchiveView({
           >
             <Link
               href={`/?lang=${lang}`}
-              className="inline-flex items-center gap-1 hover:text-cik-cta hover:underline"
+              className="inline-flex items-center gap-1 hover:text-cik-cta-text hover:underline"
             >
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Scrolly</span>
@@ -292,7 +292,7 @@ export default async function MultilingualCategoryArchiveView({
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="max-w-2xl">
                 <div className="inline-flex flex-wrap items-center gap-2 rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-text shadow-sm">
-                  <Sparkles className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
+                  <Sparkles className="h-3.5 w-3.5 text-cik-cta-text" aria-hidden="true" />
                   <span>{categoryFacts.length} · {lang.toUpperCase()}</span>
                 </div>
 
@@ -361,7 +361,7 @@ export default async function MultilingualCategoryArchiveView({
                   >
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-                        <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta">
+                        <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta-text">
                           <span>{content.tag || label}</span>
                         </span>
                         <span className="inline-flex items-center gap-1 cik-caption-2 text-cik-mint-text">
@@ -371,7 +371,7 @@ export default async function MultilingualCategoryArchiveView({
                       </div>
 
                       <h3 className="mt-3 font-display text-lg font-bold leading-snug text-cik-text">
-                        <Link href={factHref} className="hover:text-cik-cta hover:underline">
+                        <Link href={factHref} className="hover:text-cik-cta-text hover:underline">
                           {content.title}
                         </Link>
                       </h3>
@@ -391,7 +391,7 @@ export default async function MultilingualCategoryArchiveView({
                     <div className="mt-4 flex items-center justify-end border-t border-cik-line pt-3">
                       <Link
                         href={factHref}
-                        className="inline-flex min-h-[44px] items-center gap-1 px-2 text-xs font-extrabold text-cik-cta hover:underline"
+                        className="inline-flex min-h-[44px] items-center gap-1 px-2 text-xs font-extrabold text-cik-cta-text hover:underline"
                       >
                         <span>{uiStrings.readFullPage}</span>
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

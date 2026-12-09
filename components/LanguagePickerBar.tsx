@@ -455,13 +455,13 @@ export default function LanguagePickerBar({
           <span className="rounded-md bg-cik-surface px-1.5 py-0.5 font-extrabold uppercase ring-1 ring-cik-line">
             {selection.uiLang.toUpperCase()}
           </span>
-          <span aria-hidden="true" className="text-cik-cta">
+          <span aria-hidden="true" className="text-cik-cta-text">
             →
           </span>
           <span className="rounded-md bg-cik-surface px-1.5 py-0.5 font-extrabold uppercase ring-1 ring-cik-line">
             {selection.targetLang.toUpperCase()}
           </span>
-          <span className="rounded-md bg-cik-cta/10 px-1.5 py-0.5 text-[11px] font-bold text-cik-cta">
+          <span className="rounded-md bg-cik-cta/10 px-1.5 py-0.5 text-[11px] font-bold text-cik-cta-text">
             {selection.cefrLevel === 'ALL' ? copy.allLevels : selection.cefrLevel}
           </span>
           {selectedExamTag !== 'ALL' ? (
@@ -471,7 +471,7 @@ export default function LanguagePickerBar({
           ) : null}
         </div>
         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-cik-text-2">
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-cik-cta-text" aria-hidden="true" />
           <span>{copy.independentHint}</span>
         </span>
       </div>
@@ -479,7 +479,7 @@ export default function LanguagePickerBar({
       {/* 1. Site UI Language */}
       <div>
         <div className="mb-2 flex items-center gap-1.5">
-          <Globe className="h-4 w-4 shrink-0 text-cik-cta" aria-hidden="true" />
+          <Globe className="h-4 w-4 shrink-0 text-cik-cta-text" aria-hidden="true" />
           <span className="text-xs font-bold uppercase tracking-wider text-cik-text-2">
             {copy.uiLangLabel}
           </span>
@@ -668,7 +668,7 @@ export default function LanguagePickerBar({
               }}
               className={`min-h-9 rounded-xl border px-2.5 py-1 text-xs font-bold transition-colors ${
                 selectedExamTag === 'ALL'
-                  ? 'border-cik-cta bg-cik-cta/10 text-cik-cta'
+                  ? 'border-cik-cta bg-cik-cta/10 text-cik-cta-text'
                   : 'border-cik-line bg-cik-surface text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-text'
               }`}
             >
@@ -688,7 +688,7 @@ export default function LanguagePickerBar({
                   }}
                   className={`min-h-9 rounded-xl border px-2.5 py-1 text-xs font-bold transition-colors ${
                     active
-                      ? 'border-cik-cta bg-cik-cta/10 text-cik-cta'
+                      ? 'border-cik-cta bg-cik-cta/10 text-cik-cta-text'
                       : 'border-cik-line bg-cik-surface text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-text'
                   }`}
                 >

@@ -98,7 +98,7 @@ export default function NotificationsSheet({
         <button
           type="button"
           onClick={onMarkAll}
-          className="cik-footnote inline-flex h-11 items-center text-cik-cta"
+          className="cik-footnote inline-flex h-11 items-center text-cik-cta-text"
         >
           {chrome.markAllRead}
         </button>

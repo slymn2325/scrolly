@@ -673,7 +673,7 @@ export default function FriendLeaguePanel({
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                         isExpanded
                           ? 'bg-cik-cta text-cik-on-cta'
-                          : 'bg-cik-cta/10 text-cik-cta'
+                          : 'bg-cik-cta/10 text-cik-cta-text'
                       }`}
                     >
                       {isCreator ? (
@@ -702,7 +702,7 @@ export default function FriendLeaguePanel({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="cik-footnote cik-tabular rounded-xl bg-cik-cta/10 px-2.5 py-1 text-cik-cta">
+                    <span className="cik-footnote cik-tabular rounded-xl bg-cik-cta/10 px-2.5 py-1 text-cik-cta-text">
                       #{displayRank}
                     </span>
                     <span className="cik-footnote cik-tabular rounded-xl bg-cik-surface-2 px-3 py-1 text-cik-text">
@@ -713,7 +713,7 @@ export default function FriendLeaguePanel({
                       strokeWidth={2}
                       aria-hidden="true"
                       className={`shrink-0 text-cik-text-2 transition-transform duration-200 ${
-                        isExpanded ? 'rotate-180 text-cik-cta' : ''
+                        isExpanded ? 'rotate-180 text-cik-cta-text' : ''
                       }`}
                     />
                   </div>

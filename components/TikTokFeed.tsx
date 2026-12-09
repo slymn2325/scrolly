@@ -1496,7 +1496,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
                       }}
                       className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-medium transition-colors ${
                         isActive
-                          ? 'bg-cik-cta/10 font-semibold text-cik-cta'
+                          ? 'bg-cik-cta/10 font-semibold text-cik-cta-text'
                           : 'text-cik-text hover:bg-cik-surface-2'
                       }`}
                     >
@@ -1551,7 +1551,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
             data-testid="hud-create-studio-link"
             aria-label={chrome.creatorStudio}
             title={chrome.creatorStudio}
-            className="scrolly-tactile hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface/95 text-cik-cta shadow-e1 backdrop-blur-md hover:bg-cik-surface-2 md:inline-flex lg:hidden"
+            className="scrolly-tactile hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface/95 text-cik-cta-text shadow-e1 backdrop-blur-md hover:bg-cik-surface-2 md:inline-flex lg:hidden"
           >
             <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
           </Link>
@@ -1571,7 +1571,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
             {darkMode ? (
               <Sun className="h-4 w-4 text-cik-butter-text" aria-hidden="true" />
             ) : (
-              <Moon className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+              <Moon className="h-4 w-4 text-cik-cta-text" aria-hidden="true" />
             )}
           </button>
           <LanguageMenu
@@ -1650,7 +1650,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
             >
               {vocabLoading ? (
                 <div className="w-full max-w-xs space-y-4 rounded-cik-lg border border-cik-line bg-cik-surface/95 p-6 shadow-e2 backdrop-blur-md">
-                  <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-cik-line bg-cik-cta/10 text-cik-cta shadow-e1">
+                  <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-cik-line bg-cik-cta/10 text-cik-cta-text shadow-e1">
                     <RefreshCw className="h-5 w-5 animate-spin" aria-hidden="true" />
                   </div>
                   <div className="space-y-1">
@@ -1673,7 +1673,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-3">
-                  <div className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-cik-line bg-cik-surface text-cik-cta shadow-e1">
+                  <div className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-cik-line bg-cik-surface text-cik-cta-text shadow-e1">
                     <RefreshCw className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <p className="max-w-xs text-sm font-bold text-cik-text">
@@ -1703,7 +1703,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
                       }}
                       className="cik-footnote inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 font-bold text-cik-text shadow-e1 hover:bg-cik-surface-2"
                     >
-                      <Globe className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                      <Globe className="h-4 w-4 text-cik-cta-text" aria-hidden="true" />
                       <span>{effectiveUiLang === 'tr' ? 'Dil Ayarlarını Aç' : 'Language Settings'}</span>
                     </button>
                   </div>
@@ -1965,11 +1965,11 @@ function LanguageMenu({
       }}
       className="relative inline-flex h-9 shrink-0 items-center gap-0.5 rounded-xl border border-cik-line bg-cik-surface/95 px-1.5 text-[10px] font-extrabold tracking-wide text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2 sm:gap-1 sm:px-2.5 sm:text-[11px]"
     >
-      <Globe size={13} strokeWidth={2} aria-hidden="true" className="text-cik-cta sm:h-3.5 sm:w-3.5" />
+      <Globe size={13} strokeWidth={2} aria-hidden="true" className="text-cik-cta-text sm:h-3.5 sm:w-3.5" />
       <span>{uiLang.toUpperCase()}</span>
       {targetLang ? (
         <>
-          <span aria-hidden="true" className="text-cik-cta">
+          <span aria-hidden="true" className="text-cik-cta-text">
             →
           </span>
           <span>{targetLang.toUpperCase()}</span>

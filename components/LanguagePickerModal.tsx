@@ -145,7 +145,7 @@ export default function LanguagePickerModal({
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-4">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cik-cta/10 text-cik-cta">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cik-cta/10 text-cik-cta-text">
               <Globe className="h-4 w-4" aria-hidden="true" />
             </span>
             <h2 className="font-display truncate text-base font-extrabold text-cik-text sm:text-lg">
@@ -158,7 +158,7 @@ export default function LanguagePickerModal({
             data-testid="lang-modal-close-btn"
             aria-label={chrome.closeLabel}
             onClick={onClose}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface-2 text-cik-text transition-colors hover:border-cik-cta/50 hover:text-cik-cta"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface-2 text-cik-text transition-colors hover:border-cik-cta/50 hover:text-cik-cta-text"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -183,7 +183,7 @@ export default function LanguagePickerModal({
             }`}
           >
             <span className="truncate">{chrome.tabSiteLang}</span>
-            <span className="rounded-md bg-cik-cta/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-cik-cta">
+            <span className="rounded-md bg-cik-cta/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-cik-cta-text">
               {activeUiLang.toUpperCase()}
             </span>
           </button>
@@ -201,7 +201,7 @@ export default function LanguagePickerModal({
             }`}
           >
             <span className="truncate">{chrome.tabLearningLang}</span>
-            <span className="rounded-md bg-cik-cta/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-cik-cta">
+            <span className="rounded-md bg-cik-cta/10 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-cik-cta-text">
               {effectiveTarget.toUpperCase()}
             </span>
           </button>
@@ -359,14 +359,14 @@ export default function LanguagePickerModal({
             <span className="rounded-md bg-cik-surface-2 px-1.5 py-0.5 font-extrabold uppercase text-cik-text ring-1 ring-cik-line">
               {activeUiLang.toUpperCase()}
             </span>
-            <span aria-hidden="true" className="text-cik-cta">
+            <span aria-hidden="true" className="text-cik-cta-text">
               →
             </span>
             <span className="rounded-md bg-cik-surface-2 px-1.5 py-0.5 font-extrabold uppercase text-cik-text ring-1 ring-cik-line">
               {effectiveTarget.toUpperCase()}
             </span>
             <span className="text-cik-text-3">·</span>
-            <span className="text-cik-cta">
+            <span className="text-cik-cta-text">
               {cefrLevel === 'ALL' ? chrome.allLevels : cefrLevel}
             </span>
           </div>

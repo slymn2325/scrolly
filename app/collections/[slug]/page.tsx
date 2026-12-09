@@ -225,7 +225,7 @@ export default async function CollectionPage({
                   href={`/collections/${item.slug}${lang === 'en' ? '?lang=en' : ''}`}
                   className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-xs font-extrabold ${
                     active
-                      ? 'border-cik-line bg-cik-pink text-cik-cta'
+                      ? 'border-cik-line bg-cik-pink text-cik-cta-text'
                       : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
                   }`}
                 >
@@ -244,7 +244,7 @@ export default async function CollectionPage({
           >
             <Link
               href={lang === 'en' ? '/en' : '/'}
-              className="inline-flex items-center gap-1 hover:text-cik-cta hover:underline"
+              className="inline-flex items-center gap-1 hover:text-cik-cta-text hover:underline"
             >
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{lang === 'tr' ? 'Ana Sayfa' : 'Home'}</span>
@@ -254,7 +254,7 @@ export default async function CollectionPage({
           </nav>
 
           <section className="rounded-sticker border border-cik-line bg-cik-pink p-6 text-cik-text shadow-sticker">
-            <div className="inline-flex items-center gap-2 rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-sm">
+            <div className="inline-flex items-center gap-2 rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta-text shadow-sm">
               <Layers className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
                 {facts.length}{' '}
@@ -312,7 +312,7 @@ export default async function CollectionPage({
                   >
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-                        <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta">
+                        <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta-text">
                           <img
                             src={CATEGORY_SUB_ICON_MAP[fact.category]}
                             alt=""
@@ -328,7 +328,7 @@ export default async function CollectionPage({
                       </div>
 
                       <h3 className="mt-3 font-display text-lg font-bold leading-snug text-cik-text">
-                        <Link href={factHref} className="hover:text-cik-cta hover:underline">
+                        <Link href={factHref} className="hover:text-cik-cta-text hover:underline">
                           {content.title}
                         </Link>
                       </h3>
@@ -345,7 +345,7 @@ export default async function CollectionPage({
                       </span>
                       <Link
                         href={factHref}
-                        className="inline-flex min-h-[44px] items-center gap-1 px-2 text-xs font-extrabold text-cik-cta hover:underline"
+                        className="inline-flex min-h-[44px] items-center gap-1 px-2 text-xs font-extrabold text-cik-cta-text hover:underline"
                       >
                         <span>{lang === 'tr' ? 'Kartı İncele' : 'Read Fact'}</span>
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

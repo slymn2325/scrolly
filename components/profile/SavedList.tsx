@@ -286,7 +286,7 @@ export default function SavedList({
                       <img src={meta.iconPath} alt="" width={24} height={24} className="h-6 w-6 shrink-0 object-contain" />
                       <span className="cik-footnote line-clamp-2 min-w-0 flex-1">{fact[lang].title}</span>
                     </span>
-                    <span className="cik-caption-2 inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-pink px-2.5 py-1 text-cik-cta">
+                    <span className="cik-caption-2 inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-pink px-2.5 py-1 text-cik-cta-text">
                       <span>{lang === 'en' ? 'Open' : 'Aç'}</span>
                       <ExternalLink size={13} strokeWidth={2} aria-hidden="true" />
                     </span>
@@ -337,7 +337,7 @@ export default function SavedList({
                       <img src={meta.iconPath} alt="" width={24} height={24} className="h-6 w-6 shrink-0 object-contain" />
                       <span className="cik-footnote line-clamp-2 min-w-0 flex-1">{fact[lang].title}</span>
                     </span>
-                    <span className="cik-caption-2 inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-pink px-2.5 py-1 text-cik-cta">
+                    <span className="cik-caption-2 inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-pink px-2.5 py-1 text-cik-cta-text">
                       <span>{lang === 'en' ? 'Open' : 'Aç'}</span>
                       <ExternalLink size={13} strokeWidth={2} aria-hidden="true" />
                     </span>
@@ -493,7 +493,7 @@ export default function SavedList({
                     </p>
                     {practiceFlipped ? (
                       <div className="mt-4 w-full space-y-2 border-t border-cik-line pt-3 text-left">
-                        <p className="cik-headline text-cik-cta">
+                        <p className="cik-headline text-cik-cta-text">
                           {lang === 'en'
                             ? currentPracticeCard.definitionEn || currentPracticeCard.meaningTr
                             : currentPracticeCard.meaningTr}
@@ -512,7 +512,7 @@ export default function SavedList({
                         </p>
                       </div>
                     ) : (
-                      <p className="cik-caption-1 mt-4 inline-flex items-center gap-1.5 text-cik-cta">
+                      <p className="cik-caption-1 mt-4 inline-flex items-center gap-1.5 text-cik-cta-text">
                         <RotateCw size={14} strokeWidth={2} aria-hidden="true" />
                         <span>
                           {lang === 'en' ? 'Tap to reveal definition' : 'Anlamı görmek için dokun'}
@@ -676,7 +676,7 @@ export default function SavedList({
                             <Link
                               href={labHref}
                               onClick={onButtonPop}
-                              className="cik-caption-2 inline-flex min-h-8 items-center gap-1 rounded-xl bg-cik-cta/10 px-2.5 font-semibold text-cik-cta"
+                              className="cik-caption-2 inline-flex min-h-8 items-center gap-1 rounded-xl bg-cik-cta/10 px-2.5 font-semibold text-cik-cta-text"
                             >
                               <span>{lang === 'en' ? 'Word Lab' : "Kelime Lab'da Aç"}</span>
                               <ExternalLink size={12} strokeWidth={2} aria-hidden="true" />

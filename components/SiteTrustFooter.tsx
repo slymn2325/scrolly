@@ -54,7 +54,7 @@ export default function SiteTrustFooter({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-lg space-y-2">
             <div className="cik-headline inline-flex items-center gap-2 text-cik-text">
-              <ShieldCheck className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+              <ShieldCheck className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
               <span>Scrolly · scrolly.live</span>
             </div>
             <p className="cik-footnote text-cik-text-2">
@@ -66,11 +66,11 @@ export default function SiteTrustFooter({
 
           <nav aria-label={isEn ? 'Legal' : 'Yasal'} className="cik-footnote flex flex-wrap items-center gap-x-4 gap-y-2">
             {trustLinks.map((item) => (
-              <Link key={item.href} href={item.href} className="text-cik-cta">
+              <Link key={item.href} href={item.href} className="text-cik-cta-text">
                 {item.label}
               </Link>
             ))}
-            <a href="mailto:contact@scrolly.live" data-testid="footer-contact-email" className="text-cik-cta">
+            <a href="mailto:contact@scrolly.live" data-testid="footer-contact-email" className="text-cik-cta-text">
               contact@scrolly.live
             </a>
           </nav>
@@ -87,7 +87,7 @@ export default function SiteTrustFooter({
             <Link
               key={hub.href}
               href={hub.href}
-              className="cik-footnote inline-flex h-11 items-center rounded-pill border border-cik-cta/30 bg-cik-pink px-3 font-extrabold text-cik-cta"
+              className="cik-footnote inline-flex h-11 items-center rounded-pill border border-cik-cta/30 bg-cik-pink px-3 font-extrabold text-cik-cta-text"
             >
               {hub.label}
             </Link>
@@ -132,7 +132,7 @@ export default function SiteTrustFooter({
             </span>
             <span>
               {isEn ? 'Editorial' : 'Editöryal'}:{' '}
-              <a href="mailto:contact@scrolly.live" className="text-cik-cta">
+              <a href="mailto:contact@scrolly.live" className="text-cik-cta-text">
                 contact@scrolly.live
               </a>
             </span>

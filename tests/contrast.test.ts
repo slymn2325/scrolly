@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { resolveDocumentDark } from '../lib/theme.ts';
+import { resolveDocumentDark, resolveStoryAccentPreset } from '../lib/theme.ts';
+import { STORY_ACCENT_PRESETS } from '../types/story.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -60,13 +61,19 @@ const PAIRS: Array<{ fg: string; bg: string; min: number }> = [
   { fg: 'text-2', bg: 'bg-elevated', min: 4.5 },
   { fg: 'text-2', bg: 'surface-2', min: 4.5 },
   { fg: 'on-cta', bg: 'cta', min: 4.5 },
+  { fg: 'cta-text', bg: 'bg', min: 4.5 },
+  { fg: 'cta-text', bg: 'bg-elevated', min: 4.5 },
+  { fg: 'cta-text', bg: 'surface-2', min: 4.5 },
+  { fg: 'cta-text', bg: 'pink', min: 4.5 },
   { fg: 'mint-text', bg: 'mint', min: 4.5 },
   { fg: 'butter-text', bg: 'butter', min: 4.5 },
   { fg: 'rose-text', bg: 'rose', min: 4.5 },
   { fg: 'on-berry', bg: 'berry', min: 4.5 },
   { fg: 'focus', bg: 'bg', min: 3 },
   { fg: 'focus', bg: 'bg-elevated', min: 3 },
-  { fg: 'text-3', bg: 'bg', min: 3 },
+  { fg: 'text-3', bg: 'bg', min: 4.5 },
+  { fg: 'text-3', bg: 'bg-elevated', min: 4.5 },
+  { fg: 'text-3', bg: 'surface-2', min: 4.5 },
 ];
 
 const css = fs.readFileSync(path.join(root, 'app/globals.css'), 'utf8');
@@ -144,4 +151,80 @@ test('stored default theme is light', () => {
   const source = fs.readFileSync(path.join(root, 'utils/userMemory.ts'), 'utf8');
   assert.match(source, /darkMode: false/);
   assert.equal(source.includes('darkMode: true'), false);
+});
+
+const STORY_DARK_SURFACES = [
+  { name: 'bg', hex: '#090D16' },
+  { name: 'bg-elevated', hex: '#111827' },
+  { name: 'surface-2', hex: '#1E293B' },
+];
+
+const STORY_LIGHT_SURFACES = [
+  { name: 'bg', hex: '#F8FAFC' },
+  { name: 'bg-elevated', hex: '#FFFFFF' },
+  { name: 'surface-2', hex: '#F1F5F9' },
+];
+
+for (const preset of STORY_ACCENT_PRESETS) {
+  test(`story preset ${preset.id}: onFill (${preset.onFill}) on fill (${preset.fill}) >= 4.5:1`, () => {
+    const ratio = contrast(preset.onFill, preset.fill);
+    assert.ok(
+      ratio >= 4.5,
+      `${preset.id} onFill ${preset.onFill} on fill ${preset.fill} is ${ratio.toFixed(2)}:1, need 4.5:1`,
+    );
+  });
+
+  for (const surface of STORY_DARK_SURFACES) {
+    test(`story preset ${preset.id}: textDark (${preset.textDark}) on dark ${surface.name} (${surface.hex}) >= 4.5:1`, () => {
+      const ratio = contrast(preset.textDark, surface.hex);
+      assert.ok(
+        ratio >= 4.5,
+        `${preset.id} textDark ${preset.textDark} on ${surface.hex} is ${ratio.toFixed(2)}:1, need 4.5:1`,
+      );
+    });
+  }
+
+  for (const surface of STORY_LIGHT_SURFACES) {
+    test(`story preset ${preset.id}: textLight (${preset.textLight}) on light ${surface.name} (${surface.hex}) >= 4.5:1`, () => {
+      const ratio = contrast(preset.textLight, surface.hex);
+      assert.ok(
+        ratio >= 4.5,
+        `${preset.id} textLight ${preset.textLight} on ${surface.hex} is ${ratio.toFixed(2)}:1, need 4.5:1`,
+      );
+    });
+  }
+}
+
+test('story-player-shell dark and light text-3 tokens meet 4.5:1 on all story surfaces', () => {
+  const storyDark = readTokens(extractBlock(css, ".story-player-shell[data-story-mode='dark']"));
+  const storyLight = readTokens(extractBlock(css, ".story-player-shell[data-story-mode='light']"));
+  assert.ok(storyDark['text-3'], 'missing story dark --cik-text-3');
+  assert.ok(storyLight['text-3'], 'missing story light --cik-text-3');
+  for (const surface of STORY_DARK_SURFACES) {
+    const ratio = contrast(storyDark['text-3'], surface.hex);
+    assert.ok(
+      ratio >= 4.5,
+      `story dark text-3 ${storyDark['text-3']} on ${surface.hex} is ${ratio.toFixed(2)}:1, need 4.5:1`,
+    );
+  }
+  for (const surface of STORY_LIGHT_SURFACES) {
+    const ratio = contrast(storyLight['text-3'], surface.hex);
+    assert.ok(
+      ratio >= 4.5,
+      `story light text-3 ${storyLight['text-3']} on ${surface.hex} is ${ratio.toFixed(2)}:1, need 4.5:1`,
+    );
+  }
+});
+
+test('resolveStoryAccentPreset resolves saved hex, fill, id, and falls back to indigo', () => {
+  for (const preset of STORY_ACCENT_PRESETS) {
+    assert.equal(resolveStoryAccentPreset(preset.hex).id, preset.id);
+    assert.equal(resolveStoryAccentPreset(preset.hex.toLowerCase()).id, preset.id);
+    assert.equal(resolveStoryAccentPreset(preset.fill).id, preset.id);
+    assert.equal(resolveStoryAccentPreset(preset.id).id, preset.id);
+  }
+  assert.equal(resolveStoryAccentPreset('#4F46E5').id, 'indigo');
+  assert.equal(resolveStoryAccentPreset('#123456').id, 'indigo');
+  assert.equal(resolveStoryAccentPreset('').id, 'indigo');
+  assert.equal(resolveStoryAccentPreset(undefined).id, 'indigo');
 });

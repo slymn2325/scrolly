@@ -476,7 +476,7 @@ export default function MythFactSlide({
               </>
             )}
 
-            <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-cik-cta">
+            <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-cik-cta-text">
               <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{copy.badge}</span>
             </span>
@@ -520,7 +520,7 @@ export default function MythFactSlide({
               </span>
             </div>
 
-            <p className="cik-headline mt-3 text-cik-cta">
+            <p className="cik-headline mt-3 text-cik-cta-text">
               {payload.verdict === 'fact'
                 ? copy.verdictFact
                 : payload.verdict === 'nuanced'
@@ -537,7 +537,7 @@ export default function MythFactSlide({
                     href={sourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="cik-caption-1 inline-flex items-center gap-1 text-cik-cta underline"
+                    className="cik-caption-1 inline-flex items-center gap-1 text-cik-cta-text underline"
                   >
                     <span>{copy.openSource}</span>
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />

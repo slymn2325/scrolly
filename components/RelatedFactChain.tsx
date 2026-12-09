@@ -223,7 +223,7 @@ export default function RelatedFactChain({
           }}
           aria-expanded={expanded}
           data-testid="related-chain-toggle"
-          className="cik-caption-1 inline-flex min-h-7 items-center gap-1.5 rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta transition hover:brightness-95"
+          className="cik-caption-1 inline-flex min-h-7 items-center gap-1.5 rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta-text transition hover:brightness-95"
         >
           <span>{copy.relatedStrip(relatedCards.length)}</span>
           {expanded ? (
@@ -303,7 +303,7 @@ export default function RelatedFactChain({
                           {relTitle}
                         </span>
                       </span>
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-cik-cta-text" aria-hidden="true" />
                     </button>
                   );
                 }
@@ -322,7 +322,7 @@ export default function RelatedFactChain({
                         {relTitle}
                       </span>
                     </span>
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-cik-cta-text" aria-hidden="true" />
                   </Link>
                 );
               })}

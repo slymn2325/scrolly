@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import GuessWidget from '@/components/GuessWidget';
+import { resolveStoryAccentPreset } from '@/lib/theme';
 import type { GuessChallenge } from '@/types/fact';
 import {
   getStoryGradientCss,
@@ -352,6 +353,7 @@ export default function ScrollyStoryPlayer({
         : 'story-font-modern';
 
   const effectiveAccent = brandTheme?.accent || theme.accent;
+  const accentPreset = resolveStoryAccentPreset(effectiveAccent);
   const safeBrandLogoUrl =
     brandTheme?.logoUrl &&
     brandTheme.logoUrl.startsWith('/') &&
@@ -370,7 +372,11 @@ export default function ScrollyStoryPlayer({
       data-story-mode={theme.mode}
       style={
         {
-          '--story-accent': effectiveAccent,
+          '--story-accent': accentPreset.fill,
+          '--story-accent-fill': accentPreset.fill,
+          '--story-accent-on-fill': accentPreset.onFill,
+          '--story-accent-text-dark': accentPreset.textDark,
+          '--story-accent-text-light': accentPreset.textLight,
           '--story-overlay': String(overlayRatio),
         } as React.CSSProperties
       }
@@ -568,7 +574,7 @@ export default function ScrollyStoryPlayer({
                   className="relative z-content flex h-full min-h-0 flex-col justify-between overflow-hidden"
                 >
                   <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
-                    <span className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-bg/85 px-2.5 py-1 text-[11px] font-extrabold text-cik-cta backdrop-blur-md">
+                    <span className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-bg/85 px-2.5 py-1 text-[11px] font-extrabold text-cik-cta-text backdrop-blur-md">
                       <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>
                         {language === 'tr' ? `Kart ${idx + 1}` : `Card ${idx + 1}`}
@@ -640,7 +646,7 @@ export default function ScrollyStoryPlayer({
                             e.stopPropagation();
                             setExpandedCardId(null);
                           }}
-                          className="shrink-0 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-cta hover:bg-cik-cta/10"
+                          className="shrink-0 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-cta-text hover:bg-cik-cta/10"
                         >
                           {language === 'tr' ? 'Daralt ▾' : 'Collapse ▾'}
                         </button>
@@ -670,7 +676,7 @@ export default function ScrollyStoryPlayer({
                             e.stopPropagation();
                             setExpandedCardId(card.id);
                           }}
-                          className={`scrolly-tactile pointer-events-auto relative z-20 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-e1 hover:bg-cik-cta/10 ${
+                          className={`scrolly-tactile pointer-events-auto relative z-20 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta-text shadow-e1 hover:bg-cik-cta/10 ${
                             isCentered ? 'mx-auto' : ''
                           }`}
                         >
@@ -891,7 +897,7 @@ export default function ScrollyStoryPlayer({
             href="https://scrolly.live"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold tracking-tight text-cik-text-2 transition-colors hover:text-cik-cta"
+            className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold tracking-tight text-cik-text-2 transition-colors hover:text-cik-cta-text"
           >
             <span className="truncate">Powered by Scrolly.live</span>
             <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />

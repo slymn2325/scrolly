@@ -512,7 +512,7 @@ export default function LeaderboardModal({
                           {isFirst ? (
                             <Crown size={15} className="text-amber-500" aria-hidden="true" />
                           ) : (
-                            <Medal size={15} className="text-cik-cta" aria-hidden="true" />
+                            <Medal size={15} className="text-cik-cta-text" aria-hidden="true" />
                           )}
                           <span className="tabular-nums">#{pRow.rank}</span>
                         </div>
@@ -525,7 +525,7 @@ export default function LeaderboardModal({
                         >
                           {pRow.name}
                         </p>
-                        <p className="tabular-nums mt-1 text-xs font-extrabold text-cik-cta">
+                        <p className="tabular-nums mt-1 text-xs font-extrabold text-cik-cta-text">
                           {pRow.score.toLocaleString()} XP
                         </p>
                       </div>
@@ -606,7 +606,7 @@ export default function LeaderboardModal({
                                 </>
                               ) : row.rank === 2 || row.rank === 3 ? (
                                 <>
-                                  <Medal size={16} strokeWidth={2} className="mx-auto text-cik-cta" aria-hidden="true" />
+                                  <Medal size={16} strokeWidth={2} className="mx-auto text-cik-cta-text" aria-hidden="true" />
                                   <span className="sr-only">#{row.rank}</span>
                                 </>
                               ) : (
@@ -707,7 +707,7 @@ export default function LeaderboardModal({
           } flex min-h-[56px] cursor-pointer items-center justify-between gap-2.5 rounded-2xl border-2 border-cik-cta bg-cik-surface/95 px-4 py-2.5 text-cik-text shadow-lg backdrop-blur-md`}
         >
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <span className="tabular-nums w-8 shrink-0 text-center text-xs font-extrabold text-cik-cta">
+            <span className="tabular-nums w-8 shrink-0 text-center text-xs font-extrabold text-cik-cta-text">
               #{myRank}
             </span>
             <span className="shrink-0 text-base" aria-hidden="true">

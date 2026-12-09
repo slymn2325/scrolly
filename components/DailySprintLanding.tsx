@@ -39,7 +39,7 @@ export default function DailySprintLanding({ rawDate, lang }: DailySprintLanding
   return (
     <main className="flex h-full min-h-0 flex-col overflow-y-auto bg-cik-bg text-cik-text">
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 py-16">
-        <p className="text-xs font-black uppercase tracking-[0.16em] text-cik-cta">
+        <p className="text-xs font-black uppercase tracking-[0.16em] text-cik-cta-text">
           {isEn ? 'Daily sprint' : 'Günlük sprint'}
         </p>
         <h1 className="mt-2 font-display text-4xl font-black tracking-tight text-cik-text">{title}</h1>

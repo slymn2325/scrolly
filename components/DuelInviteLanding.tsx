@@ -56,7 +56,7 @@ export default function DuelInviteLanding({
   return (
     <main className="flex h-full min-h-0 flex-col overflow-y-auto bg-cik-bg text-cik-text">
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 py-16">
-        <p className="text-xs font-black uppercase tracking-[0.16em] text-cik-cta">
+        <p className="text-xs font-black uppercase tracking-[0.16em] text-cik-cta-text">
           {isArena
             ? isEn
               ? `Scrolla Arena · 3–${maxPlayers ?? 40} Players`

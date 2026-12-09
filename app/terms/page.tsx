@@ -205,13 +205,13 @@ export default async function TermsPage({ searchParams }: PageProps) {
       <div className="flex flex-wrap items-center gap-3 border-t border-cik-line pt-5">
         <Link
           href={buildLegalHref('/privacy', lang, returnToProfile, false)}
-          className="text-xs font-extrabold text-cik-cta underline underline-offset-4 hover:opacity-80"
+          className="text-xs font-extrabold text-cik-cta-text underline underline-offset-4 hover:opacity-80"
         >
           {isEn ? 'Read Privacy Policy →' : 'Gizlilik Politikasını İncele →'}
         </Link>
         <Link
           href={buildLegalHref('/contact', lang, returnToProfile)}
-          className="text-xs font-extrabold text-cik-cta underline underline-offset-4 hover:opacity-80"
+          className="text-xs font-extrabold text-cik-cta-text underline underline-offset-4 hover:opacity-80"
         >
           {isEn ? 'Contact Scrolly →' : 'İletişime Geç →'}
         </Link>

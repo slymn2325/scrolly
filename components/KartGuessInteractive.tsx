@@ -62,7 +62,7 @@ export default function KartGuessInteractive({
 
       <div className="rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-e1">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta">
+          <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta-text">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Hızlı Bilgi Kontrolü</span>
           </span>

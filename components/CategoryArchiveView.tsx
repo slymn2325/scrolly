@@ -285,7 +285,7 @@ export default async function CategoryArchiveView({
           >
             <Link
               href="/"
-              className="inline-flex items-center gap-1 hover:text-cik-cta hover:underline"
+              className="inline-flex items-center gap-1 hover:text-cik-cta-text hover:underline"
             >
               <Home className="h-3.5 w-3.5" />
               <span>{lang === 'tr' ? 'Ana Sayfa' : 'Home'}</span>
@@ -299,7 +299,7 @@ export default async function CategoryArchiveView({
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="max-w-2xl">
                 <div className="inline-flex flex-wrap items-center gap-2 rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-text shadow-sm">
-                  <Sparkles className="h-3.5 w-3.5 text-cik-cta" />
+                  <Sparkles className="h-3.5 w-3.5 text-cik-cta-text" />
                   <span>
                     {categoryFacts.length}{' '}
                     {lang === 'tr' ? 'Doğrulanmış Bilgi Kartı' : 'Verified Fact Cards'}
@@ -377,7 +377,7 @@ export default async function CategoryArchiveView({
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta`}
+                          className={`inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta-text`}
                         >
                           <img
                             src={CATEGORY_SUB_ICON_MAP[categoryId]}
@@ -396,7 +396,7 @@ export default async function CategoryArchiveView({
                       <h3 className="mt-3 font-display text-lg font-bold leading-snug text-cik-text">
                         <Link
                           href={factHref}
-                          className="hover:text-cik-cta hover:underline"
+                          className="hover:text-cik-cta-text hover:underline"
                         >
                           {factContent.title}
                         </Link>
@@ -412,7 +412,7 @@ export default async function CategoryArchiveView({
                           <span>{readSec}s</span>
                         </span>
                         {hasGifPreview && (
-                          <span className="inline-flex items-center gap-1 rounded-pill bg-cik-pink px-2 py-0.5 text-cik-cta">
+                          <span className="inline-flex items-center gap-1 rounded-pill bg-cik-pink px-2 py-0.5 text-cik-cta-text">
                             <Film className="h-3 w-3" />
                             <span>{lang === 'tr' ? 'GIF Sahne' : 'GIF Scene'}</span>
                           </span>
@@ -436,7 +436,7 @@ export default async function CategoryArchiveView({
 
                       <Link
                         href={factHref}
-                        className="inline-flex min-h-[44px] items-center gap-1 px-2 text-xs font-extrabold text-cik-cta hover:underline"
+                        className="inline-flex min-h-[44px] items-center gap-1 px-2 text-xs font-extrabold text-cik-cta-text hover:underline"
                       >
                         <span>{lang === 'tr' ? 'Kartı İncele' : 'Read Fact'}</span>
                         <ArrowRight className="h-3.5 w-3.5" />

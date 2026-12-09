@@ -79,7 +79,7 @@ export default function KelimeQuizInteractive({
           onClick={() => speakText(exampleEn, 0.95)}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface-2 px-4 py-2 text-xs font-bold text-cik-text hover:bg-cik-pink"
         >
-          <Volume2 className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+          <Volume2 className="h-4 w-4 text-cik-cta-text" aria-hidden="true" />
           <span>Cümleyi Dinle</span>
         </button>
       </div>
@@ -91,7 +91,7 @@ export default function KelimeQuizInteractive({
         className="rounded-sticker border border-cik-line bg-cik-surface p-5 shadow-e1 sm:p-6"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta">
+          <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta-text">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>4 Şıklı Mini Kelime Testi</span>
           </span>

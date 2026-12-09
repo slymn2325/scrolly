@@ -185,7 +185,7 @@ function StageLoadingSkeleton() {
           <Loader2
             size={18}
             strokeWidth={2}
-            className="animate-spin text-cik-cta"
+            className="animate-spin text-cik-cta-text"
             aria-hidden="true"
           />
         </div>

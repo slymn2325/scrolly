@@ -371,7 +371,7 @@ export default function LazyAuthPrompt({
             data-testid="lazy-auth-nudge"
             className="flex items-center gap-2 rounded-cik-lg bg-cik-surface px-3 py-2 text-cik-text shadow-e1"
           >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-cik-md bg-cik-pink text-cik-cta">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-cik-md bg-cik-pink text-cik-cta-text">
               <ShieldCheck size={20} strokeWidth={2} aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
@@ -454,7 +454,7 @@ export default function LazyAuthPrompt({
                     </button>
 
               <div className="flex items-center gap-3 pr-12">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-cik-md bg-cik-pink text-cik-cta">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-cik-md bg-cik-pink text-cik-cta-text">
                   {step === 'email' ? (
                     <Mail size={20} strokeWidth={2} aria-hidden="true" />
                   ) : step === 'code' ? (
@@ -520,7 +520,7 @@ export default function LazyAuthPrompt({
                       data-testid="auth-existing-account-summary"
                       className="rounded-cik-md border border-cik-line bg-cik-surface-2 p-3"
                     >
-                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta">
+                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta-text">
                         {lang === 'tr' ? 'Kayıtlı Hesabın' : 'Your Existing Account'}
                       </p>
                       <p className="cik-headline mt-1 truncate text-cik-text">
@@ -669,7 +669,7 @@ export default function LazyAuthPrompt({
                           setStep('email');
                           setErrorMsg(null);
                         }}
-                        className="cik-caption-2 inline-flex h-11 items-center gap-1 text-cik-cta"
+                        className="cik-caption-2 inline-flex h-11 items-center gap-1 text-cik-cta-text"
                       >
                         <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
                         <span>{lang === 'tr' ? 'E-postayı değiştir' : 'Change email'}</span>
@@ -715,7 +715,7 @@ export default function LazyAuthPrompt({
                       disabled={busy || cooldownSec > 0}
                       data-testid="lazy-auth-resend-btn"
                       onClick={() => void handleRequestOtp()}
-                      className="cik-footnote inline-flex h-11 items-center text-cik-cta disabled:opacity-40"
+                      className="cik-footnote inline-flex h-11 items-center text-cik-cta-text disabled:opacity-40"
                     >
                       {lang === 'tr' ? 'Yeni kod' : 'Resend'}
                     </button>

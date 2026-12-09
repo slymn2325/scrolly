@@ -306,7 +306,7 @@ export default function SettingsSheet({
                 <a
                   data-testid="diploma-contact-email"
                   href="mailto:contact@scrolly.live"
-                  className="shrink-0 text-xs font-semibold text-cik-cta"
+                  className="shrink-0 text-xs font-semibold text-cik-cta-text"
                 >
                   contact@scrolly.live
                 </a>

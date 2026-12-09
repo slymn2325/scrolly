@@ -111,7 +111,7 @@ export default function CookieBanner({
                 type="button"
                 onClick={onDecline}
                 data-testid="cookie-decline-btn"
-                className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill px-3 text-cik-cta"
+                className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill px-3 text-cik-cta-text"
               >
                 {declineLabel}
               </button>
@@ -120,7 +120,7 @@ export default function CookieBanner({
                 type="button"
                 onClick={() => setShowChoices(true)}
                 data-testid="cookie-settings-btn"
-                className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill px-3 text-cik-cta"
+                className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill px-3 text-cik-cta-text"
               >
                 {settingsLabel}
               </button>

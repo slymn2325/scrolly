@@ -607,7 +607,7 @@ export default function SingleFactView({
 
           <div className="flex items-center gap-2">
             {/* Gamified XP Counter */}
-            <span className="hidden items-center gap-1 rounded-pill border border-cik-line bg-cik-pink px-3 py-1 text-xs font-black text-cik-cta sm:inline-flex">
+            <span className="hidden items-center gap-1 rounded-pill border border-cik-line bg-cik-pink px-3 py-1 text-xs font-black text-cik-cta-text sm:inline-flex">
               <img src={UI_ICON_PATHS.xpSparkles} alt="" aria-hidden="true" className="h-3.5 w-3.5 object-contain" />
               <span>{userXp} XP</span>
             </span>
@@ -643,7 +643,7 @@ export default function SingleFactView({
               aria-label={soundEnabled ? t.soundOn : t.soundOff}
               className={`flex h-9 w-9 items-center justify-center rounded-pill border shadow-e1 ${
                 soundEnabled
-                  ? 'border-cik-line bg-cik-pink text-cik-cta'
+                  ? 'border-cik-line bg-cik-pink text-cik-cta-text'
                   : 'border-cik-line bg-cik-surface text-cik-text'
               }`}
             >
@@ -662,7 +662,7 @@ export default function SingleFactView({
         >
           <Link
             href="/"
-            className="inline-flex items-center gap-1 hover:text-cik-cta hover:underline"
+            className="inline-flex items-center gap-1 hover:text-cik-cta-text hover:underline"
           >
             <Home className="h-3.5 w-3.5" />
             <span>{lang === 'tr' ? 'Ana Sayfa' : 'Home'}</span>
@@ -670,7 +670,7 @@ export default function SingleFactView({
           <ChevronRight className="h-3.5 w-3.5 text-cik-text" />
           <Link
             href={categoryHref}
-            className="inline-flex items-center gap-1 hover:text-cik-cta hover:underline"
+            className="inline-flex items-center gap-1 hover:text-cik-cta-text hover:underline"
           >
             <span>{catMeta.emoji}</span>
             <span>{catLabel}</span>
@@ -703,7 +703,7 @@ export default function SingleFactView({
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href={categoryHref}
-                className={`inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3.5 py-1 text-xs font-extrabold text-cik-cta hover:opacity-90`}
+                className={`inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3.5 py-1 text-xs font-extrabold text-cik-cta-text hover:opacity-90`}
               >
                 <span>{catMeta.emoji}</span>
                 <span>{catLabel}</span>
@@ -768,7 +768,7 @@ export default function SingleFactView({
                         target="_blank"
                         rel="noopener noreferrer"
                         data-testid="bluf-primary-source-link"
-                        className="inline-flex items-center gap-1 font-extrabold text-cik-cta underline underline-offset-2"
+                        className="inline-flex items-center gap-1 font-extrabold text-cik-cta-text underline underline-offset-2"
                       >
                         <span>({resolvedSourceName || (lang === 'tr' ? 'Birincil Kaynak' : 'Primary Source')})</span>
                         <ExternalLink className="inline h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -802,7 +802,7 @@ export default function SingleFactView({
                 <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
                   {lang === 'tr' ? 'Doğrulanmış Değer' : 'Verified Number'}
                 </dt>
-                <dd className="mt-0.5 text-sm font-extrabold text-cik-cta">
+                <dd className="mt-0.5 text-sm font-extrabold text-cik-cta-text">
                   {guessQaAnswer.answer}
                   {guessQaAnswer.type === 'slider' ? (
                     <span className="block text-xs font-semibold text-cik-text-2">
@@ -825,7 +825,7 @@ export default function SingleFactView({
                       href={resolvedSourceUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-cik-cta underline underline-offset-2"
+                      className="text-cik-cta-text underline underline-offset-2"
                     >
                       {resolvedSourceName}
                     </a>
@@ -984,7 +984,7 @@ export default function SingleFactView({
                       </div>
                     ) : (
                       <div className="mt-2.5 space-y-2">
-                        <div className="flex items-center justify-between text-xs font-black text-cik-cta">
+                        <div className="flex items-center justify-between text-xs font-black text-cik-cta-text">
                           <span>{lang === 'tr' ? 'Tahminin:' : 'Your guess:'}</span>
                           <span>
                             {guessQaAnswer.unit
@@ -1049,7 +1049,7 @@ export default function SingleFactView({
             {/* Card 2: Key Mechanism / Insight. Hidden when that sentence is already in the body. */}
             {insightAlreadyVisible ? null : (
             <div className="rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm sm:col-span-1">
-              <span className="inline-flex items-center gap-1 cik-caption-2 font-black uppercase tracking-wider text-cik-cta">
+              <span className="inline-flex items-center gap-1 cik-caption-2 font-black uppercase tracking-wider text-cik-cta-text">
                 <Lightbulb className="h-3.5 w-3.5" />
                 <span>{lang === 'tr' ? 'Kilit Mekanizma' : 'Key Insight'}</span>
               </span>
@@ -1095,7 +1095,7 @@ export default function SingleFactView({
                   />
                   <span>{fact.readingTimeSec ?? 20}s</span>
                 </span>
-                <span className="rounded-pill bg-cik-pink px-2 py-0.5 text-cik-cta">
+                <span className="rounded-pill bg-cik-pink px-2 py-0.5 text-cik-cta-text">
                   {detailArticle.wordCount} {lang === 'tr' ? 'kelime' : 'words'}
                 </span>
               </div>
@@ -1109,7 +1109,7 @@ export default function SingleFactView({
           >
             <h2
               id="scientific-explanation-heading"
-              className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-cik-cta"
+              className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-cik-cta-text"
             >
               <Microscope className="h-4 w-4" />
               <span>{t.whyHowHeader}</span>
@@ -1144,7 +1144,7 @@ export default function SingleFactView({
                     </span>
                     <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-cik-text sm:text-base">
                       {card.kind === 'mechanism' ? (
-                        <Microscope className="h-4 w-4 text-cik-cta" />
+                        <Microscope className="h-4 w-4 text-cik-cta-text" />
                       ) : card.kind === 'context' ? (
                         <Sparkles className="h-4 w-4 text-cik-butter-text" />
                       ) : (
@@ -1193,7 +1193,7 @@ export default function SingleFactView({
                   </div>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-surface px-3.5 py-2 text-xs font-extrabold text-cik-cta shadow-sm ring-1 ring-cik-focus transition group-hover:bg-cik-pink group-hover:text-cik-text">
+              <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-surface px-3.5 py-2 text-xs font-extrabold text-cik-cta-text shadow-sm ring-1 ring-cik-focus transition group-hover:bg-cik-pink group-hover:text-cik-text">
                 <span>{t.verifySourceCta}</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </span>
@@ -1228,7 +1228,7 @@ export default function SingleFactView({
 
         {/* Gamified Primary CTAs: Scrolla Challenge + Open in Feed */}
         <div className="mt-6 rounded-sticker border border-cik-line bg-cik-pink p-5 text-center shadow-e1">
-          <p className="inline-flex items-center justify-center gap-1.5 text-xs font-black uppercase tracking-wider text-cik-cta">
+          <p className="inline-flex items-center justify-center gap-1.5 text-xs font-black uppercase tracking-wider text-cik-cta-text">
             <img
               src={UI_ICON_PATHS.lightning}
               alt=""
@@ -1279,9 +1279,9 @@ export default function SingleFactView({
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.94 }}
                 data-testid="seo-explore-cta"
-                className="inline-flex min-h-12 items-center gap-2 rounded-pill border-2 border-cik-line bg-cik-surface px-5 py-3 font-display text-sm font-bold text-cik-cta shadow-sm hover:bg-cik-pink sm:text-base"
+                className="inline-flex min-h-12 items-center gap-2 rounded-pill border-2 border-cik-line bg-cik-surface px-5 py-3 font-display text-sm font-bold text-cik-cta-text shadow-sm hover:bg-cik-pink sm:text-base"
               >
-                <Play className="h-4 w-4 fill-current text-cik-cta" />
+                <Play className="h-4 w-4 fill-current text-cik-cta-text" />
                 <span>
                   {lang === 'tr' ? 'Bu Kartı Akışta Aç →' : 'Open in Interactive Feed →'}
                 </span>
@@ -1291,7 +1291,7 @@ export default function SingleFactView({
             <Link
               href={categoryHref}
               onClick={() => playPop(soundEnabled)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 py-2.5 text-xs font-extrabold text-cik-cta hover:bg-cik-pink sm:text-sm"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 py-2.5 text-xs font-extrabold text-cik-cta-text hover:bg-cik-pink sm:text-sm"
             >
               <span>{catMeta.emoji}</span>
               <span>
@@ -1309,7 +1309,7 @@ export default function SingleFactView({
           className="mt-6 rounded-sticker border-2 border-cik-line bg-cik-surface p-6 shadow-e1 sm:p-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta">
+            <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-xs font-extrabold text-cik-cta-text">
               <Brain className="h-3.5 w-3.5" />
               {t.seoMiniQuizTitle}
             </span>
@@ -1358,7 +1358,7 @@ export default function SingleFactView({
                           ? 'bg-cik-mint text-cik-text'
                           : hasAnswered && selected
                             ? 'bg-cik-rose text-cik-text'
-                            : 'bg-cik-surface text-cik-cta shadow-sm'
+                            : 'bg-cik-surface text-cik-cta-text shadow-sm'
                       }`}
                     >
                       {optionLetters[idx] ?? idx + 1}
@@ -1411,7 +1411,7 @@ export default function SingleFactView({
                 <Link
                   href="/"
                   onClick={() => playPop(soundEnabled)}
-                  className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3.5 py-1.5 text-xs font-bold text-cik-cta hover:bg-cik-pink"
+                  className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3.5 py-1.5 text-xs font-bold text-cik-cta-text hover:bg-cik-pink"
                 >
                   <Compass className="h-3.5 w-3.5" />
                   <span>{lang === 'tr' ? 'Yeni Kartlar Keşfet' : 'Explore More'}</span>
@@ -1427,7 +1427,7 @@ export default function SingleFactView({
           className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-cik-surface px-4 py-3 shadow-sm backdrop-blur-sm"
         >
           <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-cik-text">
-            <Share2 className="h-3.5 w-3.5 text-cik-cta" />
+            <Share2 className="h-3.5 w-3.5 text-cik-cta-text" />
             <span>{lang === 'tr' ? 'Bu Bilgiyi Paylaş' : 'Share This Fact'}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1466,7 +1466,7 @@ export default function SingleFactView({
                 setCopiedLink(true);
                 window.setTimeout(() => setCopiedLink(false), 2000);
               }}
-              className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-pink px-3.5 py-2 text-xs font-bold text-cik-cta transition-colors hover:bg-cik-pink"
+              className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-pink px-3.5 py-2 text-xs font-bold text-cik-cta-text transition-colors hover:bg-cik-pink"
             >
               {copiedLink ? (
                 <>
@@ -1492,7 +1492,7 @@ export default function SingleFactView({
             id="fact-qa-heading"
             className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg"
           >
-            <HelpCircle className="h-5 w-5 text-cik-cta" />
+            <HelpCircle className="h-5 w-5 text-cik-cta-text" />
             <span>
               {lang === 'tr'
                 ? 'Hızlı Soru & Cevap Kartları'
@@ -1520,13 +1520,13 @@ export default function SingleFactView({
                 !guessQaAnswer ? 'sm:col-span-2' : ''
               }`}
             >
-              <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-cta">
+              <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-cta-text">
                 {lang === 'tr' ? 'Bilgi Kontrolü' : 'Fact Check'}
               </p>
               <p className="mt-1 text-xs font-extrabold text-cik-text">
                 {content.quiz.question}
               </p>
-              <p className="mt-2 inline-block rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-sm">
+              <p className="mt-2 inline-block rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta-text shadow-sm">
                 {correctQuizAnswer}
               </p>
             </div>
@@ -1539,9 +1539,9 @@ export default function SingleFactView({
             <motion.span
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.94 }}
-              className="inline-flex items-center gap-2.5 rounded-pill border border-cik-line bg-cik-surface px-7 py-3.5 font-display text-sm font-bold text-cik-cta shadow-sm hover:bg-cik-pink sm:text-base"
+              className="inline-flex items-center gap-2.5 rounded-pill border border-cik-line bg-cik-surface px-7 py-3.5 font-display text-sm font-bold text-cik-cta-text shadow-sm hover:bg-cik-pink sm:text-base"
             >
-              <Sparkles className="h-4 w-4 text-cik-cta" />
+              <Sparkles className="h-4 w-4 text-cik-cta-text" />
               <span>{discoveryCtaLabel(baseUiLang, catalogCount)}</span>
             </motion.span>
           </Link>
@@ -1556,7 +1556,7 @@ export default function SingleFactView({
               </h3>
               <Link
                 href={categoryHref}
-                className="text-xs font-extrabold text-cik-cta hover:underline"
+                className="text-xs font-extrabold text-cik-cta-text hover:underline"
               >
                 {lang === 'tr' ? 'Kategoriyi Gör →' : 'View Category →'}
               </Link>
@@ -1604,7 +1604,7 @@ export default function SingleFactView({
                             className="h-6 w-6 object-contain"
                           />
                         </div>
-                        <span className={`cik-caption-2 font-extrabold text-cik-cta`}>
+                        <span className={`cik-caption-2 font-extrabold text-cik-cta-text`}>
                           {relMeta.label[lang] ?? relMeta.label[baseUiLang]}
                         </span>
                       </div>
@@ -1615,7 +1615,7 @@ export default function SingleFactView({
                         {relFactText}
                       </p>
                     </div>
-                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-cik-cta">
+                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-cik-cta-text">
                       <span>{t.readFullPage}</span>
                       <ArrowRight className="h-3 w-3" />
                     </span>

@@ -333,7 +333,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
 
             <Link
               href={categoryHref}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-pill border border-cik-line bg-cik-pink px-3.5 py-1.5 text-xs font-extrabold text-cik-cta hover:opacity-90"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-pill border border-cik-line bg-cik-pink px-3.5 py-1.5 text-xs font-extrabold text-cik-cta-text hover:opacity-90"
             >
               <span>{catMeta.emoji}</span>
               <span>{catLabel}</span>
@@ -346,12 +346,12 @@ export default async function KartDetailPage({ params }: KartPageProps) {
             aria-label="Breadcrumb"
             className="mb-4 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text-2"
           >
-            <Link href="/" className="inline-flex items-center gap-1 text-cik-text hover:text-cik-cta hover:underline">
+            <Link href="/" className="inline-flex items-center gap-1 text-cik-text hover:text-cik-cta-text hover:underline">
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ana Sayfa</span>
             </Link>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            <Link href={categoryHref} className="text-cik-text hover:text-cik-cta hover:underline">
+            <Link href={categoryHref} className="text-cik-text hover:text-cik-cta-text hover:underline">
               {catLabel}
             </Link>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -407,7 +407,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
                 id="neden-nasil-heading"
                 className="flex items-center gap-2 font-display text-lg font-extrabold text-cik-text sm:text-xl"
               >
-                <Microscope className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+                <Microscope className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
                 <span>Neden ve Nasıl?</span>
               </h2>
 
@@ -429,7 +429,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
 
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cik-line bg-cik-surface-2 p-4">
                 <div className="flex items-center gap-2 text-xs font-bold text-cik-text-2">
-                  <BookOpen className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                  <BookOpen className="h-4 w-4 text-cik-cta-text" aria-hidden="true" />
                   <span>Doğrulanmış Birincil Kaynak:</span>
                   <strong className="text-cik-text">{resolvedSourceName}</strong>
                 </div>
@@ -439,7 +439,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
                     target="_blank"
                     rel="noopener noreferrer"
                     data-testid="kart-primary-source-link"
-                    className="inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta underline underline-offset-2"
+                    className="inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta-text underline underline-offset-2"
                   >
                     <span>Kaynağı İncele</span>
                     <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -463,7 +463,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
                 href="/?tab=duel"
                 className="inline-flex min-h-11 items-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-6 py-2.5 text-sm font-extrabold text-cik-text shadow-sm hover:border-cik-cta"
               >
-                <Swords className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                <Swords className="h-4 w-4 text-cik-cta-text" aria-hidden="true" />
                 <span>Scrolla 1v1 Düello Oyna</span>
               </Link>
             </div>
@@ -480,7 +480,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
                   </h2>
                   <Link
                     href={categoryHref}
-                    className="text-xs font-extrabold text-cik-cta hover:underline"
+                    className="text-xs font-extrabold text-cik-cta-text hover:underline"
                   >
                     {catLabel} Kategorisini Gör →
                   </Link>
@@ -512,7 +512,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
                               decoding="async"
                               className="h-6 w-6 object-contain"
                             />
-                            <span className="cik-caption-2 font-extrabold text-cik-cta">
+                            <span className="cik-caption-2 font-extrabold text-cik-cta-text">
                               {relMeta.label.tr}
                             </span>
                           </div>
@@ -523,7 +523,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
                             {rel.tr.factText}
                           </p>
                         </div>
-                        <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta">
+                        <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta-text">
                           <span>Tahmin Et &amp; İncele</span>
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                         </span>

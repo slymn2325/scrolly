@@ -153,7 +153,7 @@ export default function NotificationsBell({
               <button
                 type="button"
                 onClick={markAll}
-                className="text-[11px] font-bold text-cik-cta hover:underline focus:outline-none"
+                className="text-[11px] font-bold text-cik-cta-text hover:underline focus:outline-none"
               >
                 {chrome.markAllRead}
               </button>
@@ -201,7 +201,7 @@ export default function NotificationsBell({
                 setMenuOpen(false);
                 requestAnimationFrame(() => setSheetOpen(true));
               }}
-              className="mt-1.5 flex w-full items-center justify-between rounded-xl border-t border-cik-line px-2.5 py-2.5 text-xs font-extrabold text-cik-cta hover:bg-cik-surface-2 focus:outline-none"
+              className="mt-1.5 flex w-full items-center justify-between rounded-xl border-t border-cik-line px-2.5 py-2.5 text-xs font-extrabold text-cik-cta-text hover:bg-cik-surface-2 focus:outline-none"
             >
               <span>{`${chrome.seeAll} →`}</span>
               <ChevronRight size={14} strokeWidth={2.5} aria-hidden="true" />

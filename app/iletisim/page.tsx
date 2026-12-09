@@ -94,7 +94,7 @@ export default function IletisimPage() {
       <section className="rounded-2xl border border-cik-line bg-cik-surface-2 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
-            <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-cta">
+            <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-cta-text">
               Resmi İletişim E-postası
             </p>
             <p className="font-display text-base font-bold text-cik-text">
@@ -104,7 +104,7 @@ export default function IletisimPage() {
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-3 py-1.5 text-xs font-bold text-cik-text-2">
-            <Mail className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
+            <Mail className="h-3.5 w-3.5 text-cik-cta-text" aria-hidden="true" />
             <span>Ortalama yanıt: 24–48 saat</span>
           </span>
         </div>
@@ -114,18 +114,18 @@ export default function IletisimPage() {
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <MessageSquareWarning className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+          <MessageSquareWarning className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
           <span>Gizlilik, OTP Hesap ve Veri Talepleri</span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
           Misafir olarak saklanan yerel verilerinizi Profil ekranındaki “Hafızayı Sıfırla” düğmesiyle
           silebilirsiniz. E-posta OTP ile bağlanmış hesabınızın verilerine erişim veya silme talebi
           için{' '}
-          <a href="mailto:contact@scrolly.live" className="font-bold text-cik-cta underline">
+          <a href="mailto:contact@scrolly.live" className="font-bold text-cik-cta-text underline">
             contact@scrolly.live
           </a>{' '}
           üzerinden iletişime geçebilir, detaylar için{' '}
-          <Link href="/gizlilik-politikasi" className="font-bold text-cik-cta underline">
+          <Link href="/gizlilik-politikasi" className="font-bold text-cik-cta-text underline">
             Gizlilik Politikamızı
           </Link>{' '}
           inceleyebilirsiniz.
@@ -134,7 +134,7 @@ export default function IletisimPage() {
 
       <section className="space-y-2 border-t border-cik-line pt-4">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <ShieldCheck className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+          <ShieldCheck className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
           <span>Diğer Kurumsal Sayfalar</span>
         </h2>
         <div className="flex flex-wrap items-center gap-2">
@@ -142,7 +142,7 @@ export default function IletisimPage() {
             href="/hakkimizda"
             className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text hover:border-cik-cta"
           >
-            <Globe2 className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
+            <Globe2 className="h-3.5 w-3.5 text-cik-cta-text" aria-hidden="true" />
             <span>Hakkımızda</span>
           </Link>
           <Link

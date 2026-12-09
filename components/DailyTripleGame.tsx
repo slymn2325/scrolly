@@ -875,7 +875,7 @@ export default function DailyTripleGame({
       {/* Hero title */}
       <header className="rounded-2xl border border-cik-line bg-cik-surface p-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl bg-cik-cta/10 px-3 py-1 font-bold text-cik-cta">
+          <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl bg-cik-cta/10 px-3 py-1 font-bold text-cik-cta-text">
             <Target className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{copy.badge}</span>
           </span>
@@ -926,7 +926,7 @@ export default function DailyTripleGame({
                           ? 'border-cik-butter-text/30 bg-cik-butter text-cik-butter-text'
                           : 'border-cik-rose-text/30 bg-cik-rose text-cik-rose-text'
                       : isActive
-                        ? 'border-cik-cta bg-cik-cta/10 text-cik-cta'
+                        ? 'border-cik-cta bg-cik-cta/10 text-cik-cta-text'
                         : 'border-cik-line bg-cik-surface-2 text-cik-text-3'
                   }`}
                 >
@@ -992,7 +992,7 @@ export default function DailyTripleGame({
                   <div className="mt-4 flex flex-col gap-3">
                     <p
                       data-testid="daily-triple-live-value"
-                      className="cik-title-2 cik-tabular text-center text-cik-cta"
+                      className="cik-title-2 cik-tabular text-center text-cik-cta-text"
                     >
                       {liveFormatted}
                     </p>
@@ -1103,7 +1103,7 @@ export default function DailyTripleGame({
                   <p className="cik-caption-1 text-cik-text-2">{copy.intuitionLabel}</p>
                   <p
                     data-testid="daily-triple-final-score"
-                    className="cik-large-title cik-tabular mt-0.5 text-cik-cta"
+                    className="cik-large-title cik-tabular mt-0.5 text-cik-cta-text"
                   >
                     {langCode === 'tr' ? `%${finalScore}` : `${finalScore}%`}
                   </p>
@@ -1151,7 +1151,7 @@ export default function DailyTripleGame({
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <span className="cik-caption-1 cik-tabular rounded-xl bg-cik-cta/10 px-2.5 py-1 font-bold text-cik-cta">
+                        <span className="cik-caption-1 cik-tabular rounded-xl bg-cik-cta/10 px-2.5 py-1 font-bold text-cik-cta-text">
                           {langCode === 'tr' ? `%${step.accuracyPct}` : `${step.accuracyPct}%`}
                         </span>
                         <Link
@@ -1310,7 +1310,7 @@ export default function DailyTripleGame({
                   <span>{copy.streakLabel(streak)}</span>
                 </span>
               )}
-              <span className="cik-caption-1 cik-tabular rounded-xl bg-cik-cta/10 px-3 py-1 font-bold text-cik-cta">
+              <span className="cik-caption-1 cik-tabular rounded-xl bg-cik-cta/10 px-3 py-1 font-bold text-cik-cta-text">
                 #{puzzleNumber} · {initialDate}
               </span>
             </div>

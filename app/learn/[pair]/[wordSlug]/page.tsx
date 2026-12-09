@@ -221,7 +221,7 @@ export default async function LearnWordPage({ params }: LearnPageProps) {
               <span>Language Lab 2.0</span>
             </Link>
 
-            <span className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-pink px-3.5 py-1.5 text-xs font-black text-cik-cta">
+            <span className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-pink px-3.5 py-1.5 text-xs font-black text-cik-cta-text">
               <Languages className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
                 {nativeMeta?.nativeName || entry.nativeLang.toUpperCase()} →{' '}
@@ -236,14 +236,14 @@ export default async function LearnWordPage({ params }: LearnPageProps) {
             aria-label="Breadcrumb"
             className="mb-4 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text"
           >
-            <Link href="/" className="inline-flex items-center gap-1 hover:text-cik-cta hover:underline">
+            <Link href="/" className="inline-flex items-center gap-1 hover:text-cik-cta-text hover:underline">
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{entry.nativeLang === 'tr' ? 'Ana Sayfa' : 'Home'}</span>
             </Link>
             <ChevronRight className="h-3.5 w-3.5 text-cik-text" aria-hidden="true" />
             <Link
               href="/?category=vocabulary"
-              className="hover:text-cik-cta hover:underline"
+              className="hover:text-cik-cta-text hover:underline"
             >
               Language Lab
             </Link>
@@ -268,7 +268,7 @@ export default async function LearnWordPage({ params }: LearnPageProps) {
                 id="linguistic-details-heading"
                 className="flex items-center gap-2 font-display text-base font-bold text-cik-text"
               >
-                <BookOpen className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                <BookOpen className="h-4 w-4 text-cik-cta-text" aria-hidden="true" />
                 <span>
                   {entry.nativeLang === 'tr' ? 'Dilbilgisel Künye' : 'Linguistic Reference'}
                 </span>
@@ -341,7 +341,7 @@ export default async function LearnWordPage({ params }: LearnPageProps) {
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
-                        <span className="rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta">
+                        <span className="rounded-pill bg-cik-pink px-2.5 py-0.5 text-cik-cta-text">
                           {item.nativeLang.toUpperCase()} → {item.targetLang.toUpperCase()}
                         </span>
                         <span className="text-cik-text-2">{item.card.cefrLevel || 'B2'}</span>
@@ -353,7 +353,7 @@ export default async function LearnWordPage({ params }: LearnPageProps) {
                         {item.card.meaningTr}
                       </p>
                     </div>
-                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta">
+                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta-text">
                       <span>{entry.nativeLang === 'tr' ? 'Kartı Aç' : 'Open Card'}</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>

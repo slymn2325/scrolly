@@ -130,7 +130,7 @@ export default function DesktopLeftNav({
       isCollapsed ? 'justify-center px-0' : 'justify-start gap-3 px-3'
     } rounded-xl text-sm font-semibold transition-colors ${
       active
-        ? 'border border-cik-cta/30 bg-cik-cta/10 text-cik-cta'
+        ? 'border border-cik-cta/30 bg-cik-cta/10 text-cik-cta-text'
         : 'border border-transparent text-cik-text-2 hover:bg-cik-surface hover:text-cik-text'
     }`;
 
@@ -221,7 +221,7 @@ export default function DesktopLeftNav({
             {effectiveDark ? (
               <Sun className="h-4 w-4 text-cik-butter-text" aria-hidden="true" />
             ) : (
-              <Moon className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+              <Moon className="h-4 w-4 text-cik-cta-text" aria-hidden="true" />
             )}
           </button>
           <button
@@ -268,7 +268,7 @@ export default function DesktopLeftNav({
               {effectiveDark ? (
                 <Sun className="h-4 w-4 text-cik-butter-text" aria-hidden="true" />
               ) : (
-                <Moon className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                <Moon className="h-4 w-4 text-cik-cta-text" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -288,19 +288,19 @@ export default function DesktopLeftNav({
         >
           {isCollapsed ? (
             <Sparkles
-              className="h-5 w-5 shrink-0 text-cik-cta"
+              className="h-5 w-5 shrink-0 text-cik-cta-text"
               aria-hidden="true"
             />
           ) : (
             <>
               <span className="flex min-w-0 items-center gap-3">
                 <Sparkles
-                  className="h-5 w-5 shrink-0 text-cik-cta"
+                  className="h-5 w-5 shrink-0 text-cik-cta-text"
                   aria-hidden="true"
                 />
                 <span className="truncate">{chrome.creatorStudio}</span>
               </span>
-              <span className="shrink-0 rounded-md bg-cik-cta/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-cik-cta">
+              <span className="shrink-0 rounded-md bg-cik-cta px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-cik-on-cta">
                 {chrome.newBadge}
               </span>
             </>
@@ -329,7 +329,7 @@ export default function DesktopLeftNav({
               <Flame className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>{streakDays}</span>
             </span>
-            <span className="rounded bg-cik-cta/10 px-1 py-0.5 text-[10px] font-extrabold tabular-nums text-cik-cta">
+            <span className="rounded bg-cik-cta/10 px-1 py-0.5 text-[10px] font-extrabold tabular-nums text-cik-cta-text">
               {xp}
             </span>
           </div>
@@ -356,7 +356,7 @@ export default function DesktopLeftNav({
                   {streakDays} {chrome.dayShort}
                 </span>
               </span>
-              <span className="rounded-lg bg-cik-cta/10 px-2 py-0.5 text-xs font-bold tabular-nums text-cik-cta">
+              <span className="rounded-lg bg-cik-cta/10 px-2 py-0.5 text-xs font-bold tabular-nums text-cik-cta-text">
                 {xp.toLocaleString(locale)} XP
               </span>
             </div>
@@ -389,25 +389,25 @@ export default function DesktopLeftNav({
           >
             <Link
               href={activeUiLang === 'en' ? '/about?lang=en' : '/hakkimizda'}
-              className="hover:text-cik-cta hover:underline"
+              className="hover:text-cik-cta-text hover:underline"
             >
               {activeUiLang === 'en' ? 'About' : 'Hakkımızda'}
             </Link>
             <Link
               href={activeUiLang === 'en' ? '/privacy?lang=en' : '/gizlilik-politikasi'}
-              className="hover:text-cik-cta hover:underline"
+              className="hover:text-cik-cta-text hover:underline"
             >
               {activeUiLang === 'en' ? 'Privacy' : 'Gizlilik'}
             </Link>
             <Link
               href={activeUiLang === 'en' ? '/terms?lang=en' : '/kullanim-kosullari'}
-              className="hover:text-cik-cta hover:underline"
+              className="hover:text-cik-cta-text hover:underline"
             >
               {activeUiLang === 'en' ? 'Terms' : 'Koşullar'}
             </Link>
             <Link
               href={activeUiLang === 'en' ? '/contact?lang=en' : '/iletisim'}
-              className="hover:text-cik-cta hover:underline"
+              className="hover:text-cik-cta-text hover:underline"
             >
               {activeUiLang === 'en' ? 'Contact' : 'İletişim'}
             </Link>

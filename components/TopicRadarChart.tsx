@@ -409,7 +409,7 @@ export default function TopicRadarChart({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="cik-headline flex items-center gap-2 text-cik-text">
-            <Target className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+            <Target className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
             <span>{t.constellationTitle}</span>
           </h3>
           <p className="cik-footnote mt-1 text-cik-text-2">{t.constellationSubtitle}</p>
@@ -516,7 +516,7 @@ export default function TopicRadarChart({
             </div>
             <span
               data-testid="radar-avg-summary"
-              className="inline-flex items-center gap-1 rounded-lg border border-cik-line bg-cik-surface px-2 py-0.5 text-[11px] font-semibold tabular-nums text-cik-cta"
+              className="inline-flex items-center gap-1 rounded-lg border border-cik-line bg-cik-surface px-2 py-0.5 text-[11px] font-semibold tabular-nums text-cik-cta-text"
             >
               <span>{t.radarAvgCol}</span>
               <span>
@@ -562,13 +562,13 @@ export default function TopicRadarChart({
                     </span>
                   </span>
                   <span className="mt-1 flex items-center justify-center gap-1 text-[11px] font-semibold tabular-nums leading-none">
-                    <span className={isSelected ? 'text-indigo-700 dark:text-indigo-200' : 'text-cik-cta'}>
+                    <span className={isSelected ? 'text-indigo-700 dark:text-indigo-200' : 'text-cik-cta-text'}>
                       {stat.discoveryPct}%
                     </span>
                     <span aria-hidden="true" className="text-cik-text-3">
                       ·
                     </span>
-                    <span className={isSelected ? 'text-emerald-700 dark:text-emerald-200' : 'text-emerald-600 dark:text-emerald-400'}>
+                    <span className={isSelected ? 'text-emerald-700 dark:text-emerald-200' : 'text-emerald-700 dark:text-emerald-400'}>
                       {stat.accuracyDisplayPct}%
                     </span>
                   </span>
@@ -597,7 +597,7 @@ export default function TopicRadarChart({
                 <span className="font-bold">
                   {tooltipMeta.label[langCode] ?? tooltipMeta.label[safeLang]}
                 </span>
-                <span className="text-cik-cta cik-tabular">
+                <span className="text-cik-cta-text cik-tabular">
                   {t.constellationSeenLabel} {tooltipStats.discoveryPct}%
                 </span>
                 <span className="text-cik-text-2 cik-tabular">
@@ -871,7 +871,7 @@ export default function TopicRadarChart({
           </div>
           <div className="cik-caption-2 mt-1 flex flex-wrap items-center gap-3 text-cik-text-2">
             <span className="inline-flex items-center gap-1 text-cik-text">
-              <Compass className="h-3 w-3 shrink-0 text-cik-cta" aria-hidden="true" />
+              <Compass className="h-3 w-3 shrink-0 text-cik-cta-text" aria-hidden="true" />
               <span>{formattedDiscoverySummary}</span>
             </span>
             <span className="inline-flex items-center gap-1 text-cik-text-2">

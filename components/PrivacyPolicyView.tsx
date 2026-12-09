@@ -198,7 +198,7 @@ export default function PrivacyPolicyView({
                   <span className="cik-footnote">localStorage &amp; merak_user_summary</span>
                 </div>
                 <div className="flex items-start gap-3 rounded-cik-lg border border-cik-line bg-cik-surface-2 p-4">
-                  <Cookie className="mt-1 h-4 w-4 shrink-0 text-cik-cta" aria-hidden="true" />
+                  <Cookie className="mt-1 h-4 w-4 shrink-0 text-cik-cta-text" aria-hidden="true" />
                   <span className="cik-footnote">Google AdSense (ca-pub-1368005726792126)</span>
                 </div>
               </div>
@@ -229,7 +229,7 @@ export default function PrivacyPolicyView({
                     href="https://adssettings.google.com"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="cik-footnote text-cik-cta underline decoration-cik-line underline-offset-4"
+                    className="cik-footnote text-cik-cta-text underline decoration-cik-line underline-offset-4"
                   >
                     {copy.adSettingsLabel}
                   </a>
@@ -237,7 +237,7 @@ export default function PrivacyPolicyView({
                     href="https://www.aboutads.info/choices/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="cik-footnote text-cik-cta underline decoration-cik-line underline-offset-4"
+                    className="cik-footnote text-cik-cta-text underline decoration-cik-line underline-offset-4"
                   >
                     {copy.aboutAdsLabel}
                   </a>

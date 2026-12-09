@@ -409,7 +409,7 @@ export default function TimelineSlide({
       >
         <div className="rounded-sticker border border-cik-line bg-cik-bg-elevated/95 p-5 shadow-e3 backdrop-blur-xl">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-cik-cta">
+            <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-pill bg-cik-pink px-3 py-1 text-cik-cta-text">
               <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{copy.badge}</span>
             </span>

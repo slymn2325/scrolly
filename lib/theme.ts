@@ -1,4 +1,28 @@
+import { STORY_ACCENT_PRESETS, type StoryAccentPreset } from '../types/story.ts';
+
 export type AppearanceMode = 'light' | 'dark' | 'system';
+
+const DEFAULT_STORY_ACCENT_PRESET: StoryAccentPreset =
+  STORY_ACCENT_PRESETS.find((preset) => preset.id === 'indigo') ?? STORY_ACCENT_PRESETS[0];
+
+/**
+ * Resolves a saved story accent (hex, fill, or preset id) to its curated
+ * WCAG-verified role pair. Arbitrary non-preset hex values fall back to the
+ * verified indigo role pair.
+ */
+export function resolveStoryAccentPreset(accent?: string | null): StoryAccentPreset {
+  if (!accent) return DEFAULT_STORY_ACCENT_PRESET;
+  const normalized = accent.trim().toUpperCase();
+  if (!normalized) return DEFAULT_STORY_ACCENT_PRESET;
+  return (
+    STORY_ACCENT_PRESETS.find(
+      (preset) =>
+        preset.hex.toUpperCase() === normalized ||
+        preset.fill.toUpperCase() === normalized ||
+        preset.id.toUpperCase() === normalized,
+    ) ?? DEFAULT_STORY_ACCENT_PRESET
+  );
+}
 
 export interface DocumentThemeInput {
   darkMode: boolean;

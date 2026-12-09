@@ -139,13 +139,13 @@ export default function MediaAttributionBadge({
             href="https://www.pexels.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="cik-caption-2 min-w-0 text-cik-cta underline"
+            className="cik-caption-2 min-w-0 text-cik-cta-text underline"
           >
             {PEXELS_CREDIT_COPY[uiLang] ?? PEXELS_CREDIT_COPY.en}
           </a>
           {author ? <span className="cik-caption-2 min-w-0">{author}</span> : null}
           {mediaHref ? (
-            <a href={mediaHref} target="_blank" rel="noopener noreferrer" className="cik-caption-2 text-cik-cta underline">
+            <a href={mediaHref} target="_blank" rel="noopener noreferrer" className="cik-caption-2 text-cik-cta-text underline">
               {MEDIA_LINK_COPY[uiLang] ?? MEDIA_LINK_COPY.en}
             </a>
           ) : null}
@@ -154,12 +154,12 @@ export default function MediaAttributionBadge({
     case 'pixabay':
       return (
         <AttributionRow provider="pixabay" className={className}>
-          <ImageIcon className="h-4 w-4 shrink-0 text-cik-cta" aria-hidden="true" />
+          <ImageIcon className="h-4 w-4 shrink-0 text-cik-cta-text" aria-hidden="true" />
           <a
             href="https://pixabay.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="cik-caption-2 text-cik-cta underline"
+            className="cik-caption-2 text-cik-cta-text underline"
           >
             {PIXABAY_CREDIT_COPY[uiLang] ?? PIXABAY_CREDIT_COPY.en}
           </a>
@@ -168,12 +168,12 @@ export default function MediaAttributionBadge({
     case 'wikimedia':
       return (
         <AttributionRow provider="wikimedia" className={className}>
-          <BookOpen className="h-4 w-4 shrink-0 text-cik-cta" aria-hidden="true" />
+          <BookOpen className="h-4 w-4 shrink-0 text-cik-cta-text" aria-hidden="true" />
           <a
             href={mediaHref || 'https://commons.wikimedia.org'}
             target="_blank"
             rel="noopener noreferrer"
-            className="cik-caption-2 text-cik-cta underline"
+            className="cik-caption-2 text-cik-cta-text underline"
           >
             Wikimedia Commons
           </a>
@@ -184,12 +184,12 @@ export default function MediaAttributionBadge({
     case 'nasa':
       return (
         <AttributionRow provider="nasa" className={className}>
-          <Clapperboard className="h-4 w-4 shrink-0 text-cik-cta" aria-hidden="true" />
+          <Clapperboard className="h-4 w-4 shrink-0 text-cik-cta-text" aria-hidden="true" />
           <a
             href={mediaHref || 'https://www.nasa.gov'}
             target="_blank"
             rel="noopener noreferrer"
-            className="cik-caption-2 text-cik-cta underline"
+            className="cik-caption-2 text-cik-cta-text underline"
           >
             NASA
           </a>

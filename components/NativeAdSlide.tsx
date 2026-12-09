@@ -158,7 +158,7 @@ export default function NativeAdSlide({
           ) : (
             <span
               data-testid="pro-tip-badge"
-              className="inline-flex items-center gap-1.5 rounded-full border border-cik-line bg-cik-pink px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-cik-cta shadow-sm"
+              className="inline-flex items-center gap-1.5 rounded-full border border-cik-line bg-cik-pink px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-cik-cta-text shadow-sm"
             >
               <Compass className="h-3.5 w-3.5" />
               <span>{tip.badge}</span>
@@ -205,7 +205,7 @@ export default function NativeAdSlide({
                 <Compass className="h-6 w-6" />
               </div>
 
-              <p className="inline-flex items-center gap-1 text-xs font-black uppercase tracking-wider text-cik-cta">
+              <p className="inline-flex items-center gap-1 text-xs font-black uppercase tracking-wider text-cik-cta-text">
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>{tip.brand}</span>
               </p>
@@ -219,7 +219,7 @@ export default function NativeAdSlide({
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Link
                   href="/about"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-cik-line bg-cik-surface px-3.5 py-1.5 text-xs font-extrabold text-cik-cta hover:bg-cik-pink"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-cik-line bg-cik-surface px-3.5 py-1.5 text-xs font-extrabold text-cik-cta-text hover:bg-cik-pink"
                 >
                   <Info className="h-3.5 w-3.5" />
                   <span>{lang === 'tr' ? 'Yayın İlkeleri' : 'Editorial Standards'}</span>

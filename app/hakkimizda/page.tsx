@@ -127,21 +127,21 @@ export default function HakkimizdaPage() {
 
       <section className="space-y-2.5">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <ShieldCheck className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+          <ShieldCheck className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
           <span>Editöryal Doğrulama ve Kaynak İlkesi</span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
           Her bilgi kartı ve derinlemesine açıklama; NASA, ESA, Nature, Science, NIH/PubMed,
           Smithsonian, NOAA ve üniversite yayınları gibi birincil kurumsal arşivlere dayandırılır.
           İkinci el söylentiler veya kaynağı belirsiz popüler mitler yayın akışına alınmaz; düzeltme
-          bildirimleri <Link href="/iletisim" className="font-bold text-cik-cta underline">İletişim</Link> sayfamız
+          bildirimleri <Link href="/iletisim" className="font-bold text-cik-cta-text underline">İletişim</Link> sayfamız
           üzerinden editör incelemesine açılır.
         </p>
       </section>
 
       <section className="space-y-2.5">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <Compass className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+          <Compass className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
           <span>Temel Keşif Alanlarımız</span>
         </h2>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -186,13 +186,13 @@ export default function HakkimizdaPage() {
 
       <section className="space-y-2.5">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <Cpu className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+          <Cpu className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
           <span>Öğrenme Mimarisi ve Hikâye Stüdyosu</span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
           Okurlar dikey akışın yanı sıra 5 soruluk Quiz Merkezi’nde, Günün 3’lü Tahmini’nde ve canlı
           Scrolla 1v1 düello odalarında bilgilerini sınayabilir. İçerik üreticileri ise{' '}
-          <Link href="/studio" className="font-bold text-cik-cta underline">
+          <Link href="/studio" className="font-bold text-cik-cta-text underline">
             Scrolly Hikâye Stüdyosu
           </Link>{' '}
           aracıyla kendi eğitsel kart destelerini oluşturup web sitelerine gömebilir.
@@ -201,7 +201,7 @@ export default function HakkimizdaPage() {
 
       <section className="space-y-3">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <HelpCircle className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+          <HelpCircle className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
           <span>Sıkça Sorulan Sorular</span>
         </h2>
         <div className="space-y-2.5">
@@ -231,7 +231,7 @@ export default function HakkimizdaPage() {
           href="/gizlilik-politikasi"
           className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-bold text-cik-text"
         >
-          <BookOpen className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
+          <BookOpen className="h-3.5 w-3.5 text-cik-cta-text" aria-hidden="true" />
           <span>Gizlilik Politikası</span>
         </Link>
         <Link

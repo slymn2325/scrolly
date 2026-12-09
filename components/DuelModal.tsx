@@ -1275,7 +1275,7 @@ export default function DuelModal({
                     <div>
                       <div className="flex items-center justify-between text-xs font-extrabold text-cik-text-2">
                         <span>{lang === 'tr' ? 'Maksimum Oyuncu (3–40)' : 'Max Players (3–40)'}</span>
-                        <span className="font-mono text-cik-cta">{arenaMaxPlayers}</span>
+                        <span className="font-mono text-cik-cta-text">{arenaMaxPlayers}</span>
                       </div>
                       <div data-testid="arena-max-players" className="mt-2 grid grid-cols-4 gap-2">
                         {ARENA_MAX_PRESETS.map((cap) => (
@@ -1561,7 +1561,7 @@ export default function DuelModal({
                   </section>
 
                   <section className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
-                    <p className="text-xs font-bold uppercase tracking-wide text-cik-cta">
+                    <p className="text-xs font-bold uppercase tracking-wide text-cik-cta-text">
                       {lang === 'tr' ? 'Nasıl Çalışır?' : 'How It Works'}
                     </p>
                     <ol className="mt-3 space-y-2.5 text-xs leading-relaxed text-cik-text-2">
@@ -1604,7 +1604,7 @@ export default function DuelModal({
                     </p>
                     <div className="mt-3 grid grid-cols-3 gap-2.5">
                       <div className="rounded-xl border border-cik-line bg-cik-surface-2 p-3 text-center">
-                        <Trophy size={15} className="mx-auto text-cik-cta" aria-hidden="true" />
+                        <Trophy size={15} className="mx-auto text-cik-cta-text" aria-hidden="true" />
                         <p className="tabular-nums mt-1 text-sm font-extrabold text-cik-text">
                           {userXp.toLocaleString()}
                         </p>
@@ -1831,7 +1831,7 @@ export default function DuelModal({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
-                                <Crown className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                                <Crown className="h-4 w-4 text-cik-cta-text" aria-hidden="true" />
                                 <h3 className="text-sm font-black text-cik-text">
                                   {isFinished
                                     ? lang === 'tr'
@@ -1877,7 +1877,7 @@ export default function DuelModal({
                                       <span className="mt-1 max-w-full truncate text-xs font-black text-cik-text">
                                         {p.name}
                                       </span>
-                                      <span className="mt-0.5 font-mono text-xs font-extrabold text-cik-cta">
+                                      <span className="mt-0.5 font-mono text-xs font-extrabold text-cik-cta-text">
                                         {p.score ?? 0} XP
                                       </span>
                                     </div>
@@ -1900,7 +1900,7 @@ export default function DuelModal({
                                     <span className="w-5 font-mono text-cik-text-3">#{idx + 1}</span>
                                     <span className="truncate text-cik-text">{p.name}</span>
                                   </span>
-                                  <span className="font-mono font-black text-cik-cta">
+                                  <span className="font-mono font-black text-cik-cta-text">
                                     {p.score ?? 0} XP
                                   </span>
                                 </div>
@@ -1960,11 +1960,11 @@ export default function DuelModal({
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cik-surface-2 text-lg">
                             {player.id === BOT_PLAYER_ID || player.emoji === '🤖' ? (
-                              <Bot className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+                              <Bot className="h-5 w-5 text-cik-cta-text" aria-hidden="true" />
                             ) : player.emoji && player.emoji !== '⚡' ? (
                               player.emoji
                             ) : (
-                              <Zap className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                              <Zap className="h-4 w-4 text-cik-cta-text" aria-hidden="true" />
                             )}
                           </span>
                           <div className="min-w-0">
@@ -2245,10 +2245,10 @@ export default function DuelModal({
                       className="flex w-full items-center justify-between gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-xs font-bold text-cik-text transition hover:border-indigo-300 dark:hover:border-indigo-500/40"
                     >
                       <span className="inline-flex items-center gap-1.5">
-                        <Film className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
+                        <Film className="h-3.5 w-3.5 shrink-0 text-cik-cta-text" aria-hidden="true" />
                         <span>{lang === 'tr' ? 'GIF ile Tepki Gönder' : 'Send Reaction GIF'}</span>
                       </span>
-                      <span className="cik-caption-2 font-black text-cik-cta">
+                      <span className="cik-caption-2 font-black text-cik-cta-text">
                         {showReactionDrawer
                           ? lang === 'tr'
                             ? 'Gizle'

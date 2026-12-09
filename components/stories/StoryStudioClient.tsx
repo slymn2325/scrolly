@@ -876,7 +876,7 @@ export default function StoryStudioClient({
             </Link>
             <div>
               <h1 className="cik-title-3 flex items-center gap-2 text-cik-text">
-                <Sparkles className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                <Sparkles className="h-4 w-4 text-cik-cta-text" aria-hidden="true" />
                 <span>{isTr ? 'Scrolly Hikâye Stüdyosu' : 'Scrolly Creator Studio'}</span>
               </h1>
               <p className="cik-caption-2 text-cik-text-2">{user.email}</p>
@@ -888,7 +888,7 @@ export default function StoryStudioClient({
               data-testid="studio-quota-pill"
               className="scrolly-glass-pill inline-flex items-center gap-2 rounded-pill bg-cik-surface px-3 py-1.5 text-xs font-extrabold text-cik-text"
             >
-              <span className="text-cik-cta">
+              <span className="text-cik-cta-text">
                 {quota.aiMonthlyRemaining}/{quota.aiMonthlyLimit}{' '}
                 {isTr ? 'AI Hakkı' : 'AI Left'}
               </span>
@@ -1028,10 +1028,10 @@ export default function StoryStudioClient({
                 onClick={() => setAiPanelOpen((v) => !v)}
                 className="flex items-center gap-2 text-left text-xs font-extrabold text-cik-text"
               >
-                <Wand2 className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                <Wand2 className="h-4 w-4 text-cik-cta-text" aria-hidden="true" />
                 <span>{isTr ? 'AI İçerik Oluşturucu' : 'AI Deck Generator'}</span>
               </button>
-              <span className="rounded-pill bg-cik-cta/10 px-2 py-0.5 text-[11px] font-extrabold text-cik-cta">
+              <span className="rounded-pill bg-cik-cta/10 px-2 py-0.5 text-[11px] font-extrabold text-cik-cta-text">
                 {quota.aiMonthlyRemaining}/{quota.aiMonthlyLimit}
               </span>
             </div>
@@ -1072,7 +1072,7 @@ export default function StoryStudioClient({
                       type="button"
                       data-testid="studio-sample-btn"
                       onClick={handleFillSample}
-                      className="text-[11px] font-extrabold text-cik-cta underline"
+                      className="text-[11px] font-extrabold text-cik-cta-text underline"
                     >
                       {isTr ? 'Örnek' : 'Sample'}
                     </button>
@@ -1155,7 +1155,7 @@ export default function StoryStudioClient({
                 data-testid="studio-add-card-btn"
                 disabled={cards.length >= 12}
                 onClick={addBlankCard}
-                className="scrolly-tactile inline-flex min-h-9 items-center gap-1 rounded-pill border border-cik-line bg-cik-cta/10 px-3 text-xs font-extrabold text-cik-cta disabled:opacity-40"
+                className="scrolly-tactile inline-flex min-h-9 items-center gap-1 rounded-pill border border-cik-line bg-cik-cta/10 px-3 text-xs font-extrabold text-cik-cta-text disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isTr ? 'Boş Kart' : 'Blank Card'}</span>
@@ -1285,7 +1285,7 @@ export default function StoryStudioClient({
                 <button
                   type="button"
                   onClick={handleResetNewDraft}
-                  className="text-[11px] font-extrabold text-cik-cta underline"
+                  className="text-[11px] font-extrabold text-cik-cta-text underline"
                 >
                   {isTr ? '+ Yeni Taslak' : '+ New Draft'}
                 </button>
@@ -1323,14 +1323,14 @@ export default function StoryStudioClient({
             >
               <div className="flex items-center justify-between gap-2">
                 <h3 className="cik-headline flex items-center gap-1.5 text-cik-text">
-                  <Code2 className="h-4 w-4 text-cik-cta" aria-hidden="true" />
+                  <Code2 className="h-4 w-4 text-cik-cta-text" aria-hidden="true" />
                   <span>{isTr ? 'Hazır <iframe> Kodu' : 'Ready <iframe> Code'}</span>
                 </h3>
                 <a
                   href={publishedResult.embedUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta underline"
+                  className="inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta-text underline"
                 >
                   <span>{isTr ? 'Önizle' : 'Open'}</span>
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -1512,7 +1512,7 @@ export default function StoryStudioClient({
                               setGenerating(false);
                             }
                           }}
-                          className="shrink-0 rounded-xl bg-cik-cta/10 px-2.5 py-2 text-[11px] font-extrabold text-cik-cta disabled:opacity-50"
+                          className="shrink-0 rounded-xl bg-cik-cta/10 px-2.5 py-2 text-[11px] font-extrabold text-cik-cta-text disabled:opacity-50"
                         >
                           {isTr ? '5–7 Kart' : '5–7 Cards'}
                         </button>
@@ -1522,7 +1522,7 @@ export default function StoryStudioClient({
                 </div>
 
                 <div className="min-w-0 space-y-2.5 border-t border-cik-line pt-3">
-                  <p className="cik-caption-1 text-cik-cta">
+                  <p className="cik-caption-1 text-cik-cta-text">
                     {isTr
                       ? `Seçili Kart #${activePreviewIndex + 1}`
                       : `Selected Card #${activePreviewIndex + 1}`}
@@ -1565,7 +1565,7 @@ export default function StoryStudioClient({
                 <div className="min-w-0 space-y-2.5 rounded-2xl border border-cik-line bg-cik-surface-2 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-cik-text">
-                      <HelpCircle className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
+                      <HelpCircle className="h-3.5 w-3.5 text-cik-cta-text" aria-hidden="true" />
                       <span>{isTr ? 'Hızlı Tahmin' : 'Quick Guess'}</span>
                     </span>
                     <button
@@ -1644,7 +1644,7 @@ export default function StoryStudioClient({
                         <button
                           type="button"
                           onClick={() => addOptionToCardById(activeCard.id)}
-                          className="text-[11px] font-extrabold text-cik-cta underline"
+                          className="text-[11px] font-extrabold text-cik-cta-text underline"
                         >
                           {isTr ? '+ Şık Ekle' : '+ Add Option'}
                         </button>
@@ -1696,7 +1696,7 @@ export default function StoryStudioClient({
                       data-testid="studio-alt-media-btn"
                       disabled={matchingAlternatives}
                       onClick={() => void handleSelectAlternativeMedia()}
-                      className="scrolly-tactile inline-flex shrink-0 items-center gap-1 rounded-pill border border-cik-line bg-cik-pink px-2.5 py-1 text-[11px] font-extrabold text-cik-cta disabled:opacity-50"
+                      className="scrolly-tactile inline-flex shrink-0 items-center gap-1 rounded-pill border border-cik-line bg-cik-pink px-2.5 py-1 text-[11px] font-extrabold text-cik-cta-text disabled:opacity-50"
                     >
                       {matchingAlternatives ? (
                         <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -1829,7 +1829,7 @@ export default function StoryStudioClient({
                       onClick={() => setTheme((prev) => ({ ...prev, mode: 'dark' }))}
                       className={`inline-flex items-center gap-1.5 rounded-pill border px-3 py-1.5 text-xs font-bold transition ${
                         theme.mode === 'dark'
-                          ? 'border-cik-cta bg-cik-pink text-cik-cta'
+                          ? 'border-cik-cta bg-cik-pink text-cik-cta-text'
                           : 'border-cik-line bg-cik-surface text-cik-text-2'
                       }`}
                     >
@@ -1841,7 +1841,7 @@ export default function StoryStudioClient({
                       onClick={() => setTheme((prev) => ({ ...prev, mode: 'light' }))}
                       className={`inline-flex items-center gap-1.5 rounded-pill border px-3 py-1.5 text-xs font-bold transition ${
                         theme.mode === 'light'
-                          ? 'border-cik-cta bg-cik-pink text-cik-cta'
+                          ? 'border-cik-cta bg-cik-pink text-cik-cta-text'
                           : 'border-cik-line bg-cik-surface text-cik-text-2'
                       }`}
                     >
@@ -1854,7 +1854,7 @@ export default function StoryStudioClient({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-bold text-cik-text-2">
                     <span>{isTr ? 'Arka Plan Karartma (Overlay)' : 'Background Overlay'}</span>
-                    <span className="font-mono text-cik-cta">
+                    <span className="font-mono text-cik-cta-text">
                       %{theme.overlayOpacity ?? 58}
                     </span>
                   </div>
@@ -1893,7 +1893,7 @@ export default function StoryStudioClient({
                         }
                         className={`min-w-0 truncate rounded-xl border px-2 py-2 text-xs font-extrabold transition ${
                           (theme.surfaceStyle ?? 'glass') === opt.id
-                            ? 'border-cik-cta bg-cik-pink text-cik-cta'
+                            ? 'border-cik-cta bg-cik-pink text-cik-cta-text'
                             : 'border-cik-line bg-cik-surface text-cik-text-2'
                         }`}
                       >
@@ -1916,7 +1916,7 @@ export default function StoryStudioClient({
                         }
                         className={`inline-flex min-w-0 items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-bold ${
                           (theme.textAlign ?? 'left') === 'left'
-                            ? 'border-cik-cta bg-cik-pink text-cik-cta'
+                            ? 'border-cik-cta bg-cik-pink text-cik-cta-text'
                             : 'border-cik-line bg-cik-surface text-cik-text-2'
                         }`}
                       >
@@ -1930,7 +1930,7 @@ export default function StoryStudioClient({
                         }
                         className={`inline-flex min-w-0 items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-bold ${
                           theme.textAlign === 'center'
-                            ? 'border-cik-cta bg-cik-pink text-cik-cta'
+                            ? 'border-cik-cta bg-cik-pink text-cik-cta-text'
                             : 'border-cik-line bg-cik-surface text-cik-text-2'
                         }`}
                       >
@@ -1960,7 +1960,7 @@ export default function StoryStudioClient({
                           }
                           className={`min-w-0 truncate rounded-xl border px-1.5 py-2 text-[11px] font-bold ${
                             (theme.fontStyle ?? 'modern') === f.id
-                              ? 'border-cik-cta bg-cik-pink text-cik-cta'
+                              ? 'border-cik-cta bg-cik-pink text-cik-cta-text'
                               : 'border-cik-line bg-cik-surface text-cik-text-2'
                           }`}
                         >
@@ -2039,7 +2039,7 @@ export default function StoryStudioClient({
                           onClick={() => setCtaConfig((prev) => ({ ...prev, type: 'link' }))}
                           className={`rounded-xl border py-1.5 text-xs font-extrabold ${
                             (ctaConfig.type ?? 'link') === 'link'
-                              ? 'border-cik-cta bg-cik-pink text-cik-cta'
+                              ? 'border-cik-cta bg-cik-pink text-cik-cta-text'
                               : 'border-cik-line bg-cik-surface text-cik-text-2'
                           }`}
                         >
@@ -2052,7 +2052,7 @@ export default function StoryStudioClient({
                           }
                           className={`rounded-xl border py-1.5 text-xs font-extrabold ${
                             ctaConfig.type === 'newsletter'
-                              ? 'border-cik-cta bg-cik-pink text-cik-cta'
+                              ? 'border-cik-cta bg-cik-pink text-cik-cta-text'
                               : 'border-cik-line bg-cik-surface text-cik-text-2'
                           }`}
                         >
@@ -2279,7 +2279,7 @@ export default function StoryStudioClient({
                   <button
                     type="button"
                     onClick={handleResetNewDraft}
-                    className="text-xs font-extrabold text-cik-cta underline"
+                    className="text-xs font-extrabold text-cik-cta-text underline"
                   >
                     {isTr ? '+ Yeni Oluştur' : '+ Create New'}
                   </button>
@@ -2316,7 +2316,7 @@ export default function StoryStudioClient({
                               </p>
                               <p className="mt-0.5 flex items-center gap-2 text-[11px] font-semibold text-cik-text-2">
                                 <span className="inline-flex items-center gap-1">
-                                  <BarChart3 className="h-3 w-3 text-cik-cta" aria-hidden="true" />
+                                  <BarChart3 className="h-3 w-3 text-cik-cta-text" aria-hidden="true" />
                                   {story.viewsCount} {isTr ? 'görüntülenme' : 'views'}
                                 </span>
                                 <span>·</span>
@@ -2336,7 +2336,7 @@ export default function StoryStudioClient({
                                   {isTr ? 'Embed Kapalı' : 'No Embed'}
                                 </span>
                               ) : story.allowedEmbedDomains && story.allowedEmbedDomains.length > 0 ? (
-                                <span className="rounded-pill bg-cik-pink px-2 py-0.5 text-[10px] font-extrabold text-cik-cta">
+                                <span className="rounded-pill bg-cik-pink px-2 py-0.5 text-[10px] font-extrabold text-cik-cta-text">
                                   {story.allowedEmbedDomains.length} domain
                                 </span>
                               ) : null}
@@ -2356,7 +2356,7 @@ export default function StoryStudioClient({
                                   <p className="truncate text-[10px] font-bold text-cik-text-3">
                                     {isTr ? 'Tahmin Katılım' : 'Guess Rate'}
                                   </p>
-                                  <p className="font-mono text-xs font-black text-cik-cta">
+                                  <p className="font-mono text-xs font-black text-cik-cta-text">
                                     %{story.analytics.guessParticipationRate}
                                   </p>
                                 </div>
@@ -2430,7 +2430,7 @@ export default function StoryStudioClient({
                             <button
                               type="button"
                               onClick={() => handleCopy(`story-${story.id}`, iframeSnippet)}
-                              className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-cta"
+                              className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-cta-text"
                             >
                               {copiedKey === `story-${story.id}` ? (
                                 <Check className="h-3 w-3" aria-hidden="true" />

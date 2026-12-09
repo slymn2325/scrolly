@@ -241,7 +241,7 @@ export default function DesktopFeedSideRail({
             onClick={onDetail}
             disabled={!canDetail}
             aria-pressed={isDetailOpen}
-            className={isDetailOpen && canDetail ? 'bg-cik-cta/10 text-cik-cta' : 'disabled:opacity-40'}
+            className={isDetailOpen && canDetail ? 'bg-cik-cta/10 text-cik-cta-text' : 'disabled:opacity-40'}
           >
             <BookOpen size={24} strokeWidth={2} />
           </IconButton>
@@ -285,7 +285,7 @@ export default function DesktopFeedSideRail({
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="cik-footnote inline-flex items-center rounded-xl bg-cik-cta/10 px-3 py-1 font-bold text-cik-cta">
+            <span className="cik-footnote inline-flex items-center rounded-xl bg-cik-cta/10 px-3 py-1 font-bold text-cik-cta-text">
               {slideSummary.badge}
             </span>
             <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 rounded-xl bg-cik-butter px-2.5 py-1 text-cik-butter-text">
@@ -380,7 +380,7 @@ export default function DesktopFeedSideRail({
                   href={sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="cik-footnote mt-1 inline-flex min-h-11 items-center gap-2 text-cik-cta underline"
+                  className="cik-footnote mt-1 inline-flex min-h-11 items-center gap-2 text-cik-cta-text underline"
                 >
                   <span className="line-clamp-1">{sourceName}</span>
                   <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -396,7 +396,7 @@ export default function DesktopFeedSideRail({
                       : getTurkishFactHref(activeFact)
                   }
                   data-testid="desktop-rail-permanent-link"
-                  className="cik-footnote mt-2 inline-flex items-center gap-1 font-extrabold text-cik-cta hover:underline"
+                  className="cik-footnote mt-2 inline-flex items-center gap-1 font-extrabold text-cik-cta-text hover:underline"
                 >
                   <span>
                     {activeUiLang === 'en' ? 'Open permanent card →' : 'Kalıcı kart sayfasını aç →'}
@@ -427,7 +427,7 @@ export default function DesktopFeedSideRail({
               <Link
                 href={getTurkishWordHref(activeSlide.card)}
                 data-testid="desktop-rail-word-link"
-                className="cik-footnote mt-1 inline-flex items-center gap-1 font-extrabold text-cik-cta hover:underline"
+                className="cik-footnote mt-1 inline-flex items-center gap-1 font-extrabold text-cik-cta-text hover:underline"
               >
                 <span>
                   {activeSlide.card.word} —{' '}
