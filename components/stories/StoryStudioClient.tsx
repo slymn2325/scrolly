@@ -26,17 +26,17 @@ import {
   Plus,
   Rocket,
   Search,
-  Send,
   Sparkles,
   Sun,
   Trash2,
   Type,
   Wand2,
-  X,
 } from 'lucide-react';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
+import StudioProUpgradeModal from '@/components/stories/StudioProUpgradeModal';
 import { logoutSession } from '@/lib/authClient';
 import { writeLanguageCookie } from '@/lib/locale';
+import type { StudioWaitlistTriggerSource } from '@/lib/studioWaitlist';
 import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
 import {
   DEFAULT_STORY_THEME,
@@ -76,7 +76,25 @@ const INITIAL_QUOTA: StoryQuotaSummary = {
   activeStoriesLimit: 3,
   activeStoriesCount: 0,
   dailyGlobalRemaining: 50,
+  features: {
+    customCta: false,
+    whiteLabelBranding: false,
+    hideScrollyFooter: false,
+    allowedEmbedDomains: false,
+  },
 };
+
+function ProLockBadge({ testId }: { testId?: string }) {
+  return (
+    <span
+      data-testid={testId}
+      className="inline-flex items-center gap-1 rounded-pill bg-cik-butter px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-cik-butter-text"
+    >
+      <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+      <span>PRO</span>
+    </span>
+  );
+}
 
 const SAMPLE_STORY_URL = 'https://science.nasa.gov/venus/venus-facts/';
 const SAMPLE_TEXT_TR =
@@ -216,6 +234,7 @@ function makeEmptyCard(lang: StoryLanguage, idx: number): StoryCardItem {
 interface StoryStudioClientProps {
   user: AuthUserDto;
   initialLanguage?: StoryLanguage;
+  initialCountry?: string | null;
   onLanguageChange?: (nextLang: StoryLanguage) => void;
   onSignedOut?: () => void;
 }
@@ -223,6 +242,7 @@ interface StoryStudioClientProps {
 export default function StoryStudioClient({
   user,
   initialLanguage = 'tr',
+  initialCountry = null,
   onLanguageChange,
   onSignedOut,
 }: StoryStudioClientProps) {
@@ -266,10 +286,6 @@ export default function StoryStudioClient({
 
   const [quota, setQuota] = useState<StoryQuotaSummary>(INITIAL_QUOTA);
   const [myStories, setMyStories] = useState<StoryRecord[]>([]);
-  const [proBrandingCalloutOpen, setProBrandingCalloutOpen] = useState(false);
-  const [proWaitlistBusy, setProWaitlistBusy] = useState(false);
-  const [proWaitlistDone, setProWaitlistDone] = useState(false);
-  const [proWaitlistError, setProWaitlistError] = useState<string | null>(null);
   const isStarterPlan = quota.plan === 'starter';
   const effectiveBrandTheme: StoryBrandTheme = isStarterPlan
     ? { ...brandTheme, hideBranding: false }
@@ -293,8 +309,13 @@ export default function StoryStudioClient({
     iframeCode: string;
   } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [proModalTrigger, setProModalTrigger] = useState<StudioWaitlistTriggerSource | null>(null);
 
   const isTr = language === 'tr';
+  const isPro = quota.plan === 'pro';
+  const openProModal = useCallback((trigger: StudioWaitlistTriggerSource) => {
+    setProModalTrigger(trigger);
+  }, []);
   const activePreviewIndex = useMemo(() => {
     if (cards.length === 0) return 0;
     const idx = cards.findIndex((c) => c.id === selectedCardId);
@@ -389,6 +410,11 @@ export default function StoryStudioClient({
   };
 
   const handleGenerate = async () => {
+    if (!isPro && quota.aiMonthlyRemaining <= 0) {
+      openProModal('ai_limit');
+      return;
+    }
+
     const cleanInput = (inputType === 'url' ? urlInputContent : textInputContent).trim();
     if (!cleanInput) {
       setErrorMsg(
@@ -417,6 +443,7 @@ export default function StoryStudioClient({
       const data = (await res.json()) as {
         ok?: boolean;
         error?: string;
+        upgradeRequired?: boolean;
         messageTr?: string;
         messageEn?: string;
         mode?: 'llm' | 'structured_fallback';
@@ -434,6 +461,10 @@ export default function StoryStudioClient({
       }
 
       if (!res.ok || !data.ok || !data.draft) {
+        if (data.upgradeRequired || data.error === 'monthly_ai_quota_exceeded') {
+          openProModal('ai_limit');
+          return;
+        }
         const friendly = isTr ? data.messageTr : data.messageEn;
         setErrorMsg(
           friendly ||
@@ -513,6 +544,8 @@ export default function StoryStudioClient({
       const data = (await res.json()) as {
         ok?: boolean;
         error?: string;
+        feature?: StudioWaitlistTriggerSource;
+        upgradeRequired?: boolean;
         id?: string;
         embedUrl?: string;
         iframeCode?: string;
@@ -525,12 +558,11 @@ export default function StoryStudioClient({
 
       if (!res.ok || !data.ok || !data.id || !data.embedUrl || !data.iframeCode) {
         if (data.error === 'story_limit_reached') {
-          setErrorMsg(
-            isTr
-              ? 'Başlangıç planında maksimum 3 yayında hikâye sınırına ulaştın. Hikâyelerim sekmesinden birini silebilir veya mevcut hikâyeni güncelleyebilirsin.'
-              : 'Starter limit of 3 active stories reached. Delete an older story in My Stories or edit an existing one.'
-          );
-          setInspectorTab('stories');
+          openProModal('story_limit');
+          return;
+        }
+        if (data.error === 'pro_feature_required') {
+          openProModal(data.feature ?? 'brand_theme');
           return;
         }
         setErrorMsg(
@@ -897,9 +929,9 @@ export default function StoryStudioClient({
           <div className="flex flex-wrap items-center gap-2">
             <div
               data-testid="studio-quota-pill"
-              className="scrolly-glass-pill inline-flex items-center gap-2 rounded-pill bg-cik-surface px-3 py-1.5 text-xs font-extrabold text-cik-text"
+              className="scrolly-glass-pill inline-flex items-center gap-2 rounded-pill bg-cik-surface py-1 pl-3 pr-1.5 text-xs font-extrabold tabular-nums text-cik-text"
             >
-              <span className="text-cik-cta">
+              <span className={quota.aiMonthlyRemaining <= 0 ? 'text-cik-rose-text' : 'text-cik-cta'}>
                 {quota.aiMonthlyRemaining}/{quota.aiMonthlyLimit}{' '}
                 {isTr ? 'AI Hakkı' : 'AI Left'}
               </span>
@@ -908,6 +940,23 @@ export default function StoryStudioClient({
                 {quota.activeStoriesCount}/{quota.activeStoriesLimit}{' '}
                 {isTr ? 'Yayında' : 'Live'}
               </span>
+              {isPro ? (
+                <span
+                  data-testid="studio-pro-plan-badge"
+                  className="ml-0.5 rounded-pill bg-cik-butter px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-cik-butter-text"
+                >
+                  PRO
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="studio-quota-upgrade-btn"
+                  onClick={() => openProModal('quota_pill')}
+                  className="scrolly-tactile ml-0.5 rounded-pill bg-cik-cta px-2.5 py-1 text-[11px] font-extrabold text-cik-on-cta transition hover:opacity-95"
+                >
+                  {isTr ? 'Yükselt' : 'Upgrade'}
+                </button>
+              )}
             </div>
 
             <div className="scrolly-glass-pill inline-flex rounded-pill bg-cik-surface p-0.5">
@@ -1127,9 +1176,13 @@ export default function StoryStudioClient({
                 <button
                   type="button"
                   data-testid="studio-generate-btn"
-                  disabled={generating || quota.aiMonthlyRemaining <= 0}
+                  disabled={generating || (isPro && quota.aiMonthlyRemaining <= 0)}
                   onClick={handleGenerate}
-                  className="scrolly-tactile inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-pill bg-cik-text px-4 text-xs font-extrabold text-cik-bg-elevated disabled:opacity-45"
+                  className={`scrolly-tactile inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-pill px-4 text-xs font-extrabold disabled:opacity-45 ${
+                    !isPro && quota.aiMonthlyRemaining <= 0
+                      ? 'border border-cik-cta bg-cik-cta/10 text-cik-cta hover:bg-cik-cta/15'
+                      : 'bg-cik-text text-cik-bg-elevated'
+                  }`}
                 >
                   {generating ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -1138,9 +1191,13 @@ export default function StoryStudioClient({
                   )}
                   <span>
                     {quota.aiMonthlyRemaining <= 0
-                      ? isTr
-                        ? 'Aylık AI Hakkı Doldu (Manuel Devam Et)'
-                        : 'Monthly AI Limit Reached'
+                      ? isPro
+                        ? isTr
+                          ? 'Aylık AI Limiti Doldu'
+                          : 'Monthly AI Limit Reached'
+                        : isTr
+                          ? 'Sınırsız AI’ı Aç (Pro)'
+                          : 'Unlock Unlimited AI (Pro)'
                       : isTr
                         ? 'AI ile GIF’li Kart Üret (1 Hak)'
                         : 'Generate GIF Deck (1 Credit)'}
@@ -1470,9 +1527,13 @@ export default function StoryStudioClient({
                       {/^https?:\/\//i.test(sourceUrl.trim()) ? (
                         <button
                           type="button"
-                          disabled={generating || quota.aiMonthlyRemaining <= 0}
+                          disabled={generating || (isPro && quota.aiMonthlyRemaining <= 0)}
                           onClick={async () => {
                             setInputType('url');
+                            if (!isPro && quota.aiMonthlyRemaining <= 0) {
+                              openProModal('ai_limit');
+                              return;
+                            }
                             setUrlInputContent(sourceUrl.trim());
                             setGenerating(true);
                             setErrorMsg(null);
@@ -1492,6 +1553,7 @@ export default function StoryStudioClient({
                               const data = (await res.json()) as {
                                 ok?: boolean;
                                 error?: string;
+                                upgradeRequired?: boolean;
                                 mode?: 'llm' | 'structured_fallback';
                                 quota?: StoryQuotaSummary;
                                 draft?: {
@@ -1516,6 +1578,11 @@ export default function StoryStudioClient({
                                     ? `${data.draft.cards.length} kart URL’den üretildi.`
                                     : `Generated ${data.draft.cards.length} cards from URL.`
                                 );
+                              } else if (
+                                data.upgradeRequired ||
+                                data.error === 'monthly_ai_quota_exceeded'
+                              ) {
+                                openProModal('ai_limit');
                               } else {
                                 setErrorMsg(data.error || 'generation_failed');
                               }
@@ -2015,17 +2082,24 @@ export default function StoryStudioClient({
                 {/* Studio Pro: Final Slide CTA Config */}
                 <div className="space-y-3 border-t border-cik-line pt-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="cik-caption-1 text-cik-text-2">
-                      {isTr ? 'Son Slayt CTA (Studio Pro)' : 'Final Slide CTA (Studio Pro)'}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="cik-caption-1 text-cik-text-2">
+                        {isTr ? 'Son Slayt CTA' : 'Final Slide CTA'}
+                      </span>
+                      {!isPro ? <ProLockBadge testId="studio-pro-badge-cta" /> : null}
+                    </div>
                     <button
                       type="button"
                       role="switch"
                       aria-checked={Boolean(ctaConfig.enabled)}
                       data-testid="studio-pro-cta-toggle"
-                      onClick={() =>
-                        setCtaConfig((prev) => ({ ...prev, enabled: !prev.enabled }))
-                      }
+                      onClick={() => {
+                        if (!isPro && !ctaConfig.enabled) {
+                          openProModal('final_slide_cta');
+                          return;
+                        }
+                        setCtaConfig((prev) => ({ ...prev, enabled: !prev.enabled }));
+                      }}
                       className={`rounded-pill px-3 py-1 text-[11px] font-extrabold transition ${
                         ctaConfig.enabled
                           ? 'bg-cik-mint text-cik-mint-text'
@@ -2042,7 +2116,7 @@ export default function StoryStudioClient({
                     </button>
                   </div>
 
-                  {ctaConfig.enabled ? (
+                  {ctaConfig.enabled && isPro ? (
                     <div className="space-y-2 rounded-2xl border border-cik-line bg-cik-surface-2 p-3">
                       <div className="grid grid-cols-2 gap-1.5">
                         <button
@@ -2116,55 +2190,71 @@ export default function StoryStudioClient({
 
                 {/* Studio Pro: Special Brand Theme */}
                 <div className="space-y-2.5 border-t border-cik-line pt-3">
-                  <span className="cik-caption-1 block text-cik-text-2">
-                    {isTr ? 'Marka & Özel Markalı Oynatıcı' : 'Brand & White-Label Theme'}
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="cik-caption-1 text-cik-text-2">
+                      {isTr ? 'Marka & Özel Markalı Oynatıcı' : 'Brand & White-Label Theme'}
+                    </span>
+                    {!isPro ? <ProLockBadge testId="studio-pro-badge-brand" /> : null}
+                  </div>
                   <div className="grid gap-2 sm:grid-cols-2">
                     <input
                       type="text"
                       maxLength={60}
+                      readOnly={!isPro}
+                      data-testid="studio-brand-name-input"
                       value={brandTheme.brandName || ''}
-                      onChange={(e) =>
-                        setBrandTheme((prev) => ({ ...prev, brandName: e.target.value }))
-                      }
+                      onClick={() => {
+                        if (!isPro) openProModal('brand_theme');
+                      }}
+                      onChange={(e) => {
+                        if (!isPro) {
+                          openProModal('brand_theme');
+                          return;
+                        }
+                        setBrandTheme((prev) => ({ ...prev, brandName: e.target.value }));
+                      }}
                       placeholder={isTr ? 'Marka / Yayın Adı' : 'Brand / Publisher Name'}
-                      className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
+                      className={`w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text ${
+                        !isPro ? 'cursor-pointer opacity-75' : ''
+                      }`}
                     />
                     <input
                       type="url"
+                      readOnly={!isPro}
+                      data-testid="studio-brand-logo-input"
                       value={brandTheme.logoUrl || ''}
-                      onChange={(e) =>
-                        setBrandTheme((prev) => ({ ...prev, logoUrl: e.target.value }))
-                      }
+                      onClick={() => {
+                        if (!isPro) openProModal('brand_theme');
+                      }}
+                      onChange={(e) => {
+                        if (!isPro) {
+                          openProModal('brand_theme');
+                          return;
+                        }
+                        setBrandTheme((prev) => ({ ...prev, logoUrl: e.target.value }));
+                      }}
                       placeholder={isTr ? 'Logo URL (https://...)' : 'Logo URL (https://...)'}
-                      className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
+                      className={`w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text ${
+                        !isPro ? 'cursor-pointer opacity-75' : ''
+                      }`}
                     />
                   </div>
                   <div className="flex items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-surface-2 px-3 py-2">
-                    <div className="flex min-w-0 items-center gap-1.5">
+                    <div className="flex min-w-0 items-center gap-2">
                       <span className="truncate text-xs font-bold text-cik-text">
                         {isTr ? 'Scrolly.live alt bilgisini gizle' : 'Hide Scrolly.live footer'}
                       </span>
-                      {isStarterPlan ? (
-                        <span
-                          data-testid="studio-hide-branding-pro-badge"
-                          className="shrink-0 rounded-pill bg-cik-butter px-2 py-0.5 text-[10px] font-extrabold text-cik-butter-text"
-                        >
-                          Pro
-                        </span>
-                      ) : null}
+                      {!isPro ? <ProLockBadge testId="studio-pro-badge-hide-branding" /> : null}
                     </div>
                     <button
                       type="button"
                       role="switch"
-                      aria-checked={isStarterPlan ? false : Boolean(brandTheme.hideBranding)}
-                      aria-expanded={isStarterPlan ? proBrandingCalloutOpen : undefined}
-                      data-locked={isStarterPlan ? 'true' : 'false'}
+                      aria-checked={!isPro ? false : Boolean(brandTheme.hideBranding)}
+                      data-locked={!isPro ? 'true' : 'false'}
                       data-testid="studio-hide-branding-toggle"
                       onClick={() => {
-                        if (isStarterPlan) {
-                          setProBrandingCalloutOpen(true);
-                          setProWaitlistError(null);
+                        if (!isPro) {
+                          openProModal('hide_branding');
                           return;
                         }
                         setBrandTheme((prev) => ({
@@ -2173,14 +2263,14 @@ export default function StoryStudioClient({
                         }));
                       }}
                       className={`inline-flex shrink-0 items-center gap-1 rounded-pill px-3 py-1 text-[11px] font-extrabold transition ${
-                        isStarterPlan
+                        !isPro
                           ? 'border border-cik-line bg-cik-surface text-cik-text-2 hover:border-cik-cta/50 hover:text-cik-cta'
                           : brandTheme.hideBranding
                             ? 'bg-cik-mint text-cik-mint-text'
                             : 'border border-cik-line bg-cik-surface text-cik-text-2'
                       }`}
                     >
-                      {isStarterPlan ? (
+                      {!isPro ? (
                         <>
                           <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
                           <span>{isTr ? 'Pro ile Aç' : 'Pro Only'}</span>
@@ -2198,114 +2288,6 @@ export default function StoryStudioClient({
                       )}
                     </button>
                   </div>
-
-                  {isStarterPlan && proBrandingCalloutOpen ? (
-                    <div
-                      data-testid="studio-pro-branding-callout"
-                      role="region"
-                      aria-label={isTr ? 'Studio Pro Bekleme Listesi' : 'Studio Pro Waitlist'}
-                      className="space-y-2.5 rounded-2xl border border-cik-line bg-cik-bg-elevated p-3 text-cik-text shadow-e1"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="space-y-0.5">
-                          <p className="text-xs font-extrabold text-cik-text">
-                            {isTr
-                              ? 'Özel Markalı Oynatıcı · Studio Pro'
-                              : 'White-Label Player · Studio Pro'}
-                          </p>
-                          <p className="text-[11px] font-semibold leading-relaxed text-cik-text-2">
-                            {isTr
-                              ? 'Starter planında “Powered by Scrolly.live” rozeti görünür kalır. Rozeti kaldırmak için Pro bekleme listesine katıl.'
-                              : 'Starter embeds include the “Powered by Scrolly.live” badge. Join the Pro waitlist for white-label embeds.'}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          aria-label={isTr ? 'Kapat' : 'Close'}
-                          onClick={() => setProBrandingCalloutOpen(false)}
-                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-pill bg-cik-surface-2 text-cik-text-2 hover:text-cik-text"
-                        >
-                          <X className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-
-                      {proWaitlistDone ? (
-                        <p
-                          data-testid="studio-pro-waitlist-success"
-                          className="rounded-xl bg-cik-mint px-2.5 py-2 text-[11px] font-extrabold text-cik-mint-text"
-                        >
-                          {isTr
-                            ? 'Bekleme listesine eklendin! Studio Pro açıldığında haber vereceğiz.'
-                            : "You're on the Pro waitlist! We'll notify you as soon as white-label opens."}
-                        </p>
-                      ) : (
-                        <div className="space-y-2">
-                          {proWaitlistError ? (
-                            <p
-                              role="alert"
-                              className="rounded-xl bg-cik-rose px-2.5 py-1.5 text-[11px] font-bold text-cik-rose-text"
-                            >
-                              {proWaitlistError}
-                            </p>
-                          ) : null}
-                          <button
-                            type="button"
-                            disabled={proWaitlistBusy}
-                            data-testid="studio-pro-waitlist-submit"
-                            onClick={async () => {
-                              setProWaitlistBusy(true);
-                              setProWaitlistError(null);
-                              try {
-                                const res = await fetch('/api/contact', {
-                                  method: 'POST',
-                                  credentials: 'same-origin',
-                                  headers: { 'Content-Type': 'application/json' },
-                                  body: JSON.stringify({
-                                    name: user.nickname || 'Studio Creator',
-                                    email: user.email,
-                                    subject: isTr
-                                      ? 'Reklam & İş Birliği'
-                                      : 'Advertising & Partnership',
-                                    message: `[Scrolly Studio Pro Waitlist - Hide Branding Lock]\nUser ID: ${user.id}\nLanguage: ${language}`,
-                                    lang: language,
-                                  }),
-                                });
-                                if (!res.ok) {
-                                  setProWaitlistError(
-                                    isTr
-                                      ? 'Kayıt gönderilemedi, lütfen tekrar dene.'
-                                      : 'Could not submit waitlist request.'
-                                  );
-                                  return;
-                                }
-                                setProWaitlistDone(true);
-                              } catch {
-                                setProWaitlistError(
-                                  isTr
-                                    ? 'Ağ hatası oluştu, lütfen tekrar dene.'
-                                    : 'Network error while submitting request.'
-                                );
-                              } finally {
-                                setProWaitlistBusy(false);
-                              }
-                            }}
-                            className="scrolly-tactile inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-pill bg-cik-cta px-3.5 text-xs font-extrabold text-cik-on-cta shadow-e1 disabled:opacity-50"
-                          >
-                            {proWaitlistBusy ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                            ) : (
-                              <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                            )}
-                            <span>
-                              {isTr
-                                ? `Pro Bekleme Listesine Katıl (${user.email})`
-                                : `Join Pro Waitlist (${user.email})`}
-                            </span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
                 </div>
 
                 {/* Publish Visibility & Iframe Embed Access Control */}
@@ -2390,18 +2372,33 @@ export default function StoryStudioClient({
 
                   {allowEmbed ? (
                     <label className="block space-y-1">
-                      <span className="text-[11px] font-bold text-cik-text-2">
-                        {isTr
-                          ? 'İzinli Embed Domainleri (opsiyonel)'
-                          : 'Allowed Embed Domains (optional)'}
-                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-cik-text-2">
+                          {isTr
+                            ? 'İzinli Embed Domainleri (opsiyonel)'
+                            : 'Allowed Embed Domains (optional)'}
+                        </span>
+                        {!isPro ? <ProLockBadge testId="studio-pro-badge-domains" /> : null}
+                      </div>
                       <input
                         type="text"
+                        readOnly={!isPro}
                         data-testid="studio-allowed-domains-input"
                         value={allowedDomainsInput}
-                        onChange={(e) => setAllowedDomainsInput(e.target.value)}
+                        onClick={() => {
+                          if (!isPro) openProModal('allowed_embed_domains');
+                        }}
+                        onChange={(e) => {
+                          if (!isPro) {
+                            openProModal('allowed_embed_domains');
+                            return;
+                          }
+                          setAllowedDomainsInput(e.target.value);
+                        }}
                         placeholder="ornek.com, blog.ornek.com"
-                        className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3"
+                        className={`w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3 ${
+                          !isPro ? 'cursor-pointer opacity-75' : ''
+                        }`}
                       />
                       <span className="block text-[10px] font-semibold text-cik-text-3">
                         {isTr
@@ -2614,6 +2611,20 @@ export default function StoryStudioClient({
           </div>
         </aside>
       </div>
+
+      <StudioProUpgradeModal
+        open={proModalTrigger !== null}
+        triggerSource={proModalTrigger ?? 'quota_pill'}
+        language={language}
+        userEmail={user.email}
+        userName={user.nickname}
+        initialCountry={initialCountry}
+        onClose={() => setProModalTrigger(null)}
+        onOpenMyStories={() => {
+          setInspectorTab('stories');
+          setMobilePane('inspector');
+        }}
+      />
     </div>
   );
 }

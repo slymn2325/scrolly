@@ -271,6 +271,19 @@ export async function PUT(
     });
 
     if (!result.ok) {
+      if (result.error === 'pro_feature_required') {
+        const quota = await getStoryQuotaSummary(user.id);
+        return NextResponse.json(
+          {
+            ok: false,
+            error: result.error,
+            feature: result.feature,
+            upgradeRequired: true,
+            quota,
+          },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
+      }
       const status =
         result.error === 'not_found' ? 404 : result.error === 'forbidden' ? 403 : 400;
       return NextResponse.json(

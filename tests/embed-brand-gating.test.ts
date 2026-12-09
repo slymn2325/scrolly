@@ -135,7 +135,9 @@ test('brand_click event type is valid and recorded with placement and targetUrl 
   assert.equal(match.meta.targetUrl, targetUrl);
 });
 
-test('Starter plan forces hideBranding: false on createStory, updateStory, and legacy getStoryById reads', async () => {
+test('Starter plan gates hideBranding on writes, normalizes legacy reads, and Pro preserves hideBranding', async () => {
+  const auth = await import('../lib/auth.ts');
+
   assert.equal(canHideStoryBranding('starter'), false);
   assert.equal(canHideStoryBranding('pro'), true);
   assert.equal(enforceBrandThemeForPlan({ hideBranding: true }, 'starter').hideBranding, false);
@@ -150,27 +152,41 @@ test('Starter plan forces hideBranding: false on createStory, updateStory, and l
     sourceLabel: 'Source',
   };
 
-  const created = await createStory({
+  // Starter cannot create a story with hideBranding: true
+  const rejectedCreate = await createStory({
     ownerUserId: 'user-starter-gating',
     title: 'Starter Attempt Hide Branding',
     language: 'en',
-    brandTheme: { brandName: 'Acme', hideBranding: true },
+    brandTheme: { hideBranding: true },
+    cards: [sampleCard],
+  });
+  assert.equal(rejectedCreate.ok, false);
+  if (!rejectedCreate.ok) {
+    assert.equal(rejectedCreate.error, 'pro_feature_required');
+  }
+
+  // Starter can create a normal story with branding visible
+  const created = await createStory({
+    ownerUserId: 'user-starter-gating',
+    title: 'Starter Visible Branding Story',
+    language: 'en',
     cards: [sampleCard],
   });
   assert.equal(created.ok, true);
   if (!created.ok) return;
   assert.equal(created.story.brandTheme?.hideBranding, false);
-  assert.equal(created.story.brandTheme?.brandName, 'Acme');
 
-  const updated = await updateStory(created.story.id, 'user-starter-gating', {
+  // Starter cannot update an existing story to hideBranding: true
+  const rejectedUpdate = await updateStory(created.story.id, 'user-starter-gating', {
     title: 'Starter Update Hide Branding',
     language: 'en',
-    brandTheme: { brandName: 'Acme', hideBranding: true },
+    brandTheme: { hideBranding: true },
     cards: [sampleCard],
   });
-  assert.equal(updated.ok, true);
-  if (!updated.ok) return;
-  assert.equal(updated.story.brandTheme?.hideBranding, false);
+  assert.equal(rejectedUpdate.ok, false);
+  if (!rejectedUpdate.ok) {
+    assert.equal(rejectedUpdate.error, 'pro_feature_required');
+  }
 
   // Simulate a legacy Starter story already stored with hideBranding: true
   const rawStored = globalThis.__scrollyMemoryStories?.get(created.story.id);
@@ -180,4 +196,36 @@ test('Starter plan forces hideBranding: false on createStory, updateStory, and l
   const fetched = await getStoryById(created.story.id, { publicOnly: true });
   assert.ok(fetched, 'expected fetched story');
   assert.equal(fetched.brandTheme?.hideBranding, false);
+
+  // Pro owner preserves hideBranding: true on write and read
+  const otp = await auth.requestOtpChallenge({
+    email: 'pro-embed-gating@example.com',
+    clientIp: '127.0.0.1',
+    lang: 'en',
+  });
+  assert.equal(otp.ok, true);
+  if (!otp.ok || !otp.devOtpCode) return;
+  const verified = await auth.verifyOtpAndCreateSession({
+    email: 'pro-embed-gating@example.com',
+    code: otp.devOtpCode,
+    lang: 'en',
+  });
+  assert.equal(verified.ok, true);
+  if (!verified.ok || !verified.user) return;
+  auth.setMemoryUserPlan(verified.user.id, 'pro');
+
+  const proCreated = await createStory({
+    ownerUserId: verified.user.id,
+    title: 'Pro White-Label Story',
+    language: 'en',
+    brandTheme: { brandName: 'Acme Pro', hideBranding: true },
+    cards: [sampleCard],
+  });
+  assert.equal(proCreated.ok, true);
+  if (!proCreated.ok) return;
+  assert.equal(proCreated.story.brandTheme?.hideBranding, true);
+
+  const proFetched = await getStoryById(proCreated.story.id, { publicOnly: true });
+  assert.ok(proFetched, 'expected fetched Pro story');
+  assert.equal(proFetched.brandTheme?.hideBranding, true);
 });

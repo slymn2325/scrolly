@@ -100,6 +100,12 @@ export interface StoryDraft {
 
 export type StoryPlan = 'starter' | 'pro';
 
+export interface StoryPlanFeatures {
+  customCta: boolean;
+  whiteLabelBranding: boolean;
+  hideScrollyFooter: boolean;
+  allowedEmbedDomains: boolean;
+}
 export interface StoryQuotaSummary {
   plan: StoryPlan;
   aiMonthlyLimit: number;
@@ -108,6 +114,7 @@ export interface StoryQuotaSummary {
   activeStoriesLimit: number;
   activeStoriesCount: number;
   dailyGlobalRemaining: number;
+  features: StoryPlanFeatures;
 }
 
 export const STORY_ACCENT_PRESETS: ReadonlyArray<{ id: string; label: string; hex: string }> = [
