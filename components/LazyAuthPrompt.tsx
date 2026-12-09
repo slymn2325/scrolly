@@ -13,8 +13,15 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import type { Language } from '@/i18n/translations';
+import {
+  formatUiString,
+  getSyncUiStrings,
+  loadUiStrings,
+  type UiStrings,
+} from '@/i18n/lazyLoader';
+import type { AppLocale, Language } from '@/i18n/translations';
 import { mergeGuestToUser, requestEmailOtp, verifyEmailOtp } from '@/lib/authClient';
+import { normalizeEnabledLanguage } from '@/lib/languages';
 import type { AccountProgressSummary, AuthUserDto, GuestMergeMode } from '@/types/auth';
 import { useEscapeClose } from '@/utils/useEscapeClose';
 
@@ -60,6 +67,9 @@ export type AuthTriggerSource =
   | 'leaderboard'
   | 'duel'
   | 'profile'
+  | 'studio_publish'
+  | 'studio_ai'
+  | 'studio_gif'
   | 'manual';
 
 interface LazyAuthPromptProps {
@@ -69,6 +79,8 @@ interface LazyAuthPromptProps {
   nudgePlacement?: 'page-top' | 'hidden';
   trigger?: AuthTriggerSource | string;
   lang: Language;
+  uiLang?: AppLocale | string;
+  uiStrings?: UiStrings;
   darkMode?: boolean;
   currentXp: number;
   pendingMerge?: {
@@ -86,114 +98,71 @@ interface LazyAuthPromptProps {
   ) => void;
 }
 
-function getContextualReason(trigger: string | undefined, lang: Language): string {
-  if (trigger === 'quiz') {
-    return lang === 'tr'
-      ? 'Quiz skorun ve XP ilerlemen tüm cihazlarında saklansın.'
-      : 'Keep your quiz scores and XP synced across all your devices.';
-  }
-  if (trigger === 'save') {
-    return lang === 'tr'
-      ? 'Kaydettiğin kartları ve kelime defterini kaybetmemek için bağla.'
-      : 'Link an email so your saved facts and word notebook stay backed up.';
-  }
-  if (trigger === 'leaderboard' || trigger === 'duel') {
-    return lang === 'tr'
-      ? 'Lig sıralamanı ve 1v1 geçmişini e-posta ile güvenceye al.'
-      : 'Protect your league rank and 1v1 duel progress with your email.';
-  }
-  return lang === 'tr'
-    ? 'Misafir ilerlemeni (XP, seri, kayıtlar ve kelimeler) sıfır kayıpla hesabına aktar.'
-    : 'Sync your guest XP, streak, saved cards, and word notebook with one code.';
+function getContextualReason(trigger: string | undefined, t: UiStrings): string {
+  if (trigger === 'studio_publish') return t.authReasonStudioPublish;
+  if (trigger === 'studio_ai') return t.authReasonStudioAi;
+  if (trigger === 'studio_gif') return t.authReasonStudioGif;
+  if (trigger === 'quiz') return t.authReasonQuiz;
+  if (trigger === 'save') return t.authReasonSave;
+  if (trigger === 'leaderboard' || trigger === 'duel') return t.authReasonRank;
+  return t.authReasonDefault;
 }
 
-function getNudgeHeadline(trigger: string | undefined, lang: Language): string {
-  if (trigger === 'quiz') {
-    return lang === 'tr' ? 'Quiz XP puanını kaydet' : 'Save your quiz XP';
-  }
-  if (trigger === 'save') {
-    return lang === 'tr' ? 'Kayıtlarını bulutta sakla' : 'Back up your saves';
-  }
-  if (trigger === 'leaderboard' || trigger === 'duel') {
-    return lang === 'tr' ? 'Sıralama kimliğini koru' : 'Protect your rank';
-  }
-  return lang === 'tr' ? 'İlerlemeni hesabına bağla' : 'Link your progress';
+function getNudgeHeadline(trigger: string | undefined, t: UiStrings): string {
+  if (trigger === 'quiz') return t.authNudgeQuiz;
+  if (trigger === 'save') return t.authNudgeSave;
+  if (trigger === 'leaderboard' || trigger === 'duel') return t.authNudgeRank;
+  return t.authNudgeDefault;
 }
 
-function mapOtpError(code: string | undefined, lang: Language, cooldownSec?: number): string {
+function mapOtpError(code: string | undefined, t: UiStrings, cooldownSec?: number): string {
   switch (code) {
     case 'invalid_email':
-      return lang === 'tr'
-        ? 'Lütfen geçerli bir e-posta adresi gir.'
-        : 'Please enter a valid email address.';
+      return t.authErrInvalidEmail;
     case 'disposable_email':
-      return lang === 'tr'
-        ? 'Geçici/tek kullanımlık e-posta adresleri kabul edilmiyor.'
-        : 'Disposable or temporary email domains are not allowed.';
+      return t.authErrDisposableEmail;
     case 'cooldown':
     case 'rate_limited':
-      return lang === 'tr'
-        ? `Çok sık deneme yapıldı. ${cooldownSec ? `${cooldownSec} sn` : 'Biraz'} sonra tekrar dene.`
-        : `Please wait ${cooldownSec ? `${cooldownSec}s` : 'a moment'} before trying again.`;
+      return cooldownSec
+        ? formatUiString(t.authErrCooldownSec, { sec: cooldownSec })
+        : t.authErrCooldownMoment;
     case 'invalid_code':
     case 'code_mismatch':
-      return lang === 'tr'
-        ? 'Kod hatalı. Lütfen 6 haneli kodu kontrol et.'
-        : 'Incorrect code. Please check the 6-digit code and try again.';
+      return t.authErrInvalidCode;
     case 'code_expired':
-      return lang === 'tr'
-        ? 'Bu kodun süresi doldu. Yeni kod isteyebilirsin.'
-        : 'This code has expired. Request a fresh one.';
+      return t.authErrCodeExpired;
     case 'too_many_attempts':
-      return lang === 'tr'
-        ? 'Çok fazla hatalı deneme. Yeni bir doğrulama kodu iste.'
-        : 'Too many invalid attempts. Please request a new code.';
+      return t.authErrTooManyAttempts;
     case 'mail_unavailable':
     case 'delivery_failed':
-      return lang === 'tr'
-        ? 'E-posta servisi şu anda yanıt vermiyor. Lütfen biraz sonra tekrar dene.'
-        : 'Email delivery is temporarily unavailable. Please try again shortly.';
+      return t.authErrMailUnavailable;
     case 'network_error':
-      return lang === 'tr'
-        ? 'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.'
-        : 'Could not reach server. Check your connection and try again.';
+      return t.authErrNetwork;
     case 'verification_failed':
     case undefined:
-      return lang === 'tr'
-        ? 'İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene.'
-        : 'Could not complete request. Check your connection and try again.';
+      return t.authErrVerificationFailed;
     default:
       return code;
   }
 }
 
-function mapMergeError(code: string | undefined, lang: Language): string {
+function mapMergeError(code: string | undefined, t: UiStrings): string {
   switch (code) {
     case 'unauthenticated':
-      return lang === 'tr'
-        ? 'Doğrulama oturumun sona erdi. Misafir ilerlemen bu cihazda güvende; devam etmek için e-postanı tekrar doğrula.'
-        : 'Your verification session expired. Your guest progress is safe on this device — verify your email again to finish.';
+      return t.authMergeErrUnauthenticated;
     case 'user_not_found':
-      return lang === 'tr'
-        ? 'Birleştirmeyi tamamlamak için hesabın bulunamadı. Hiçbir şey kaybolmadı, güvenle tekrar deneyebilirsin.'
-        : 'We could not find your account to complete the merge. Nothing was lost and you can retry safely.';
+      return t.authMergeErrUserNotFound;
     case 'rate_limited':
-      return lang === 'tr'
-        ? 'Şu anda çok fazla deneme yapıldı. Hiçbir şey kaybolmadı — birkaç saniye bekleyip tekrar dene.'
-        : 'Too many merge attempts right now. Nothing was lost — please wait a moment and retry safely.';
+      return t.authMergeErrRateLimited;
     case 'network_error':
-      return lang === 'tr'
-        ? 'Sunucuya ulaşılamadı. Misafir ilerlemen bu cihazda güvende — bağlantını kontrol edip tekrar dene.'
-        : 'Could not reach the server. Nothing was lost — check your connection and retry safely.';
+      return t.authMergeErrNetwork;
     case 'merge_failed':
     case 'payload_too_large':
     case 'invalid_json':
     case 'forbidden_origin':
     case undefined:
     default:
-      return lang === 'tr'
-        ? 'Bir sunucu sorunu nedeniyle ilerlemeni birleştiremedik. Hiçbir şey kaybolmadı ve güvenle tekrar deneyebilirsin.'
-        : 'We could not finish combining your progress due to a server issue. Nothing was lost and you can retry safely.';
+      return t.authMergeErrFailed;
   }
 }
 
@@ -216,6 +185,8 @@ export default function LazyAuthPrompt({
   nudgePlacement = 'page-top',
   trigger = 'manual',
   lang,
+  uiLang,
+  uiStrings,
   darkMode: _darkMode = true,
   currentXp,
   pendingMerge = null,
@@ -225,6 +196,24 @@ export default function LazyAuthPrompt({
   onOpenModalFromNudge,
   onAuthenticated,
 }: LazyAuthPromptProps) {
+  const activeUiLang: AppLocale = normalizeEnabledLanguage(uiLang) ?? lang;
+  const [loadedStrings, setLoadedStrings] = useState<UiStrings | null>(null);
+  const t: UiStrings = uiStrings ?? loadedStrings ?? getSyncUiStrings(activeUiLang);
+
+  useEffect(() => {
+    if (uiStrings || activeUiLang === 'tr' || activeUiLang === 'en') {
+      setLoadedStrings(null);
+      return;
+    }
+    let active = true;
+    void loadUiStrings(activeUiLang).then((strings) => {
+      if (active) setLoadedStrings(strings);
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeUiLang, uiStrings]);
+
   const reduced = useReducedMotion() === true;
   const [mounted, setMounted] = useState(false);
   const [nudgeHost, setNudgeHost] = useState<HTMLElement | null>(null);
@@ -325,7 +314,7 @@ export default function LazyAuthPrompt({
     e?.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setErrorMsg(mapOtpError('invalid_email', lang));
+      setErrorMsg(mapOtpError('invalid_email', t));
       return;
     }
 
@@ -338,7 +327,7 @@ export default function LazyAuthPrompt({
       if (res.cooldownSec > 0) {
         setCooldownSec(res.cooldownSec);
       }
-      setErrorMsg(mapOtpError(res.error, lang, res.cooldownSec));
+      setErrorMsg(mapOtpError(res.error, t, res.cooldownSec));
       return;
     }
 
@@ -353,11 +342,7 @@ export default function LazyAuthPrompt({
     e?.preventDefault();
     const cleanCode = code.replace(/\D/g, '').slice(0, 6);
     if (cleanCode.length !== 6) {
-      setErrorMsg(
-        lang === 'tr'
-          ? '6 haneli sayısal kodu eksiksiz gir.'
-          : 'Enter the full 6-digit numeric code.'
-      );
+      setErrorMsg(t.authErrFullCode);
       return;
     }
 
@@ -381,7 +366,7 @@ export default function LazyAuthPrompt({
     }
 
     if (!res.ok || !res.authenticated || !res.user) {
-      setErrorMsg(mapOtpError(res.error, lang));
+      setErrorMsg(mapOtpError(res.error, t));
       return;
     }
 
@@ -406,7 +391,7 @@ export default function LazyAuthPrompt({
     if (!res.ok || !res.authenticated || !res.user) {
       setMergeFailed(true);
       setMergeErrorCode(res.error ?? 'merge_failed');
-      setErrorMsg(mapMergeError(res.error, lang));
+      setErrorMsg(mapMergeError(res.error, t));
       return;
     }
 
@@ -442,10 +427,10 @@ export default function LazyAuthPrompt({
             </span>
             <div className="min-w-0 flex-1">
               <p className="cik-footnote text-cik-text">
-                {getNudgeHeadline(trigger, lang)}
+                {getNudgeHeadline(trigger, t)}
                 {currentXp > 0 ? ` (${currentXp} XP)` : ''}
               </p>
-              <p className="cik-caption-2 mt-1 text-cik-text-2">{getContextualReason(trigger, lang)}</p>
+              <p className="cik-caption-2 mt-1 text-cik-text-2">{getContextualReason(trigger, t)}</p>
             </div>
             <button
               type="button"
@@ -453,13 +438,13 @@ export default function LazyAuthPrompt({
               onClick={onOpenModalFromNudge}
               className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill bg-cik-cta px-3 text-cik-on-cta"
             >
-              {lang === 'tr' ? 'Bağla' : 'Connect'}
+              {t.authConnectBtn}
             </button>
             <button
               type="button"
               data-testid="lazy-auth-nudge-dismiss"
               onClick={onDismissNudge}
-              aria-label={lang === 'tr' ? 'Şimdi değil' : 'Not now'}
+              aria-label={t.rewardedSkipBtn}
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-cik-text-2"
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
@@ -513,7 +498,7 @@ export default function LazyAuthPrompt({
                         e.stopPropagation();
                         onCloseModal();
                       }}
-                      aria-label={lang === 'tr' ? 'Kapat' : 'Close'}
+                      aria-label={t.sheetClose}
                       className="pointer-events-auto absolute right-4 top-4 z-30 inline-flex h-11 w-11 cursor-pointer touch-manipulation items-center justify-center rounded-pill bg-cik-surface-2 text-cik-text transition-colors hover:bg-cik-surface"
                     >
                       <X size={20} strokeWidth={2} aria-hidden="true" />
@@ -532,27 +517,17 @@ export default function LazyAuthPrompt({
                 <div className="min-w-0">
                   <h2 id="lazy-auth-title" className="cik-title-3 text-cik-text">
                     {step === 'email'
-                      ? lang === 'tr'
-                        ? 'E-posta ile hesabını bağla'
-                        : 'Link your account'
+                      ? t.authTitleEmail
                       : step === 'code'
-                        ? lang === 'tr'
-                          ? '6 haneli kod'
-                          : '6-digit code'
-                        : lang === 'tr'
-                          ? 'Hesabını bağlamayı tamamla'
-                          : 'Finish linking your account'}
+                        ? t.authTitleCode
+                        : t.authTitleMerge}
                   </h2>
                   <p className="cik-caption-2 mt-1 text-cik-text-2">
                     {step === 'email'
-                      ? getContextualReason(trigger, lang)
+                      ? getContextualReason(trigger, t)
                       : step === 'code'
-                        ? lang === 'tr'
-                          ? `${email} adresine gönderilen kodu gir.`
-                          : `Enter the code sent to ${email}.`
-                        : lang === 'tr'
-                          ? 'E-postan doğrulandı; işlemi tamamlayana kadar misafir ilerlemen güvenle korunuyor.'
-                          : 'Your email is verified, and your guest progress is paused safely until you finish.'}
+                        ? formatUiString(t.authSubtitleCode, { email })
+                        : t.authSubtitleMerge}
                   </p>
                 </div>
               </div>
@@ -560,11 +535,7 @@ export default function LazyAuthPrompt({
               {step !== 'merge-choice' && currentXp > 0 && (
                 <div className="cik-footnote mt-3 flex items-center gap-2 rounded-cik-md bg-cik-mint px-3 py-2 text-cik-mint-text">
                   <Sparkles size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
-                  <span>
-                    {lang === 'tr'
-                      ? 'Doğrulama sonrası mevcut hesabınla devam edebilir veya bu cihazdaki ilerlemeni birleştirebilirsin.'
-                      : "You can keep your existing account or merge this device's progress after verifying."}
-                  </span>
+                  <span>{t.authMergeHint}</span>
                 </div>
               )}
 
@@ -587,18 +558,17 @@ export default function LazyAuthPrompt({
                       className="rounded-cik-md border border-cik-line bg-cik-surface-2 p-3.5"
                     >
                       <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-text-3">
-                        {lang === 'tr' ? 'Kayıtlı Hesabın' : 'Your Existing Account'}
+                        {t.authExistingAccountLabel}
                       </p>
                       <p className="cik-headline mt-1.5 truncate text-cik-text">
                         {existingSummary.nickname}
                       </p>
                       <p className="cik-caption-1 cik-tabular mt-1 text-cik-text-2">
                         {existingSummary.xp.toLocaleString()} XP · {existingSummary.streak}{' '}
-                        {lang === 'tr' ? 'gün seri' : 'day streak'}
+                        {t.streakLabel}
                       </p>
                       <p className="cik-caption-2 cik-tabular mt-0.5 text-cik-text-3">
-                        {existingSummary.savedCount}{' '}
-                        {lang === 'tr' ? 'kaydedilen / beğenilen' : 'saved / liked'}
+                        {existingSummary.savedCount} {t.authSavedLikedLabel}
                       </p>
                     </div>
 
@@ -614,20 +584,17 @@ export default function LazyAuthPrompt({
                       className="rounded-cik-md border border-cik-cta/25 bg-cik-pink p-3.5"
                     >
                       <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta">
-                        {lang === 'tr'
-                          ? 'Bu Cihazdaki Misafir İlerlemen'
-                          : 'Guest Progress on This Device'}
+                        {t.authGuestDeviceLabel}
                       </p>
                       <p className="cik-headline mt-1.5 truncate text-cik-text">
                         {guestSummary.nickname}
                       </p>
                       <p className="cik-caption-1 cik-tabular mt-1 text-cik-text-2">
                         {guestSummary.xp.toLocaleString()} XP · {guestSummary.streak}{' '}
-                        {lang === 'tr' ? 'gün seri' : 'day streak'}
+                        {t.streakLabel}
                       </p>
                       <p className="cik-caption-2 cik-tabular mt-0.5 text-cik-text-3">
-                        {guestSummary.savedCount}{' '}
-                        {lang === 'tr' ? 'kaydedilen / beğenilen' : 'saved / liked'}
+                        {guestSummary.savedCount} {t.authSavedLikedLabel}
                       </p>
                     </div>
                   </div>
@@ -636,9 +603,11 @@ export default function LazyAuthPrompt({
                     data-testid="auth-combined-preview"
                     className="cik-footnote cik-tabular rounded-cik-md border border-cik-mint-text/20 bg-cik-mint px-3.5 py-2.5 text-center font-semibold text-cik-mint-text"
                   >
-                    {lang === 'tr'
-                      ? `Birleşik sonuç: ${(existingSummary.xp + guestSummary.xp).toLocaleString()} XP · ${Math.max(existingSummary.streak, guestSummary.streak)} gün seri · ${existingSummary.savedCount + guestSummary.savedCount} kaydedilen / beğenilen`
-                      : `Combined result: ${(existingSummary.xp + guestSummary.xp).toLocaleString()} XP · ${Math.max(existingSummary.streak, guestSummary.streak)} day streak · ${existingSummary.savedCount + guestSummary.savedCount} saved / liked`}
+                    {formatUiString(t.authCombinedPreview, {
+                      xp: (existingSummary.xp + guestSummary.xp).toLocaleString(),
+                      streak: Math.max(existingSummary.streak, guestSummary.streak),
+                      saved: existingSummary.savedCount + guestSummary.savedCount,
+                    })}
                   </div>
 
                   <div className="mt-1 flex flex-col gap-2.5">
@@ -660,7 +629,7 @@ export default function LazyAuthPrompt({
                       >
                         <Mail size={16} strokeWidth={2} aria-hidden="true" />
                         <span>
-                          {lang === 'tr' ? 'E-postayı tekrar doğrula' : 'Verify email again'}
+                          {t.authVerifyEmailAgainBtn}
                         </span>
                       </button>
                     ) : (
@@ -674,32 +643,22 @@ export default function LazyAuthPrompt({
                         <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
                         <span>
                           {busy
-                            ? lang === 'tr'
-                              ? 'Birleştiriliyor...'
-                              : 'Merging...'
+                            ? t.authMergingBtn
                             : mergeFailed
-                              ? lang === 'tr'
-                                ? `Birleştirmeyi şimdi tekrar dene (${
-                                    guestSummary.xp > 0
-                                      ? `+${guestSummary.xp.toLocaleString()} XP`
-                                      : `${guestSummary.savedCount} kayıt`
-                                  })`
-                                : `Retry merge now (${
-                                    guestSummary.xp > 0
-                                      ? `+${guestSummary.xp.toLocaleString()} XP`
-                                      : `${guestSummary.savedCount} saved`
-                                  })`
-                              : lang === 'tr'
-                                ? `İlerlemeyi şimdi birleştir (${
-                                    guestSummary.xp > 0
-                                      ? `+${guestSummary.xp.toLocaleString()} XP`
-                                      : `${guestSummary.savedCount} kayıt`
-                                  })`
-                                : `Merge progress now (${
-                                    guestSummary.xp > 0
-                                      ? `+${guestSummary.xp.toLocaleString()} XP`
-                                      : `${guestSummary.savedCount} saved`
-                                  })`}
+                              ? guestSummary.xp > 0
+                                ? formatUiString(t.authRetryMergeXpBtn, {
+                                    xp: guestSummary.xp.toLocaleString(),
+                                  })
+                                : formatUiString(t.authRetryMergeSavedBtn, {
+                                    count: guestSummary.savedCount,
+                                  })
+                              : guestSummary.xp > 0
+                                ? formatUiString(t.authMergeBothXpBtn, {
+                                    xp: guestSummary.xp.toLocaleString(),
+                                  })
+                                : formatUiString(t.authMergeBothSavedBtn, {
+                                    count: guestSummary.savedCount,
+                                  })}
                         </span>
                       </button>
                     )}
@@ -712,9 +671,9 @@ export default function LazyAuthPrompt({
                       className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-4 text-cik-text transition-colors hover:bg-cik-surface-2 disabled:opacity-60"
                     >
                       <span>
-                        {lang === 'tr'
-                          ? `Yalnızca mevcut hesabı koru (${existingSummary.xp.toLocaleString()} XP)`
-                          : `Keep existing account only (${existingSummary.xp.toLocaleString()} XP)`}
+                        {formatUiString(t.authKeepExistingBtn, {
+                          xp: existingSummary.xp.toLocaleString(),
+                        })}
                       </span>
                     </button>
 
@@ -725,9 +684,7 @@ export default function LazyAuthPrompt({
                       onClick={onCloseModal}
                       className="cik-caption-1 w-full py-1.5 text-center font-medium text-cik-text-2 transition-colors hover:text-cik-text disabled:opacity-60"
                     >
-                      {lang === 'tr'
-                        ? 'Daha sonra karar ver ve misafir olarak devam et'
-                        : 'Decide later and keep browsing as guest'}
+                      {t.authDecideLaterBtn}
                     </button>
                   </div>
                 </div>
@@ -735,7 +692,7 @@ export default function LazyAuthPrompt({
                 <form noValidate onSubmit={handleRequestOtp} className="mt-4 flex flex-col gap-3">
                   <div>
                     <label htmlFor="lazy-auth-email" className="cik-caption-2 mb-2 block text-cik-text-2">
-                      {lang === 'tr' ? 'E-posta Adresi' : 'Email Address'}
+                      {t.authEmailLabel}
                     </label>
                     <input
                       id="lazy-auth-email"
@@ -752,7 +709,7 @@ export default function LazyAuthPrompt({
                         setEmail(e.target.value);
                         if (errorMsg) setErrorMsg(null);
                       }}
-                      placeholder={lang === 'tr' ? 'ornek@eposta.com' : 'you@example.com'}
+                      placeholder={t.authEmailPlaceholder}
                       className={`pointer-events-auto relative z-10 w-full touch-manipulation rounded-cik-md px-4 py-3 text-[16px] font-semibold leading-6 ${inputClass}`}
                     />
                   </div>
@@ -764,13 +721,11 @@ export default function LazyAuthPrompt({
                     className="cik-headline flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
                   >
                     <Mail size={16} strokeWidth={2} aria-hidden="true" />
-                    <span>{busy ? (lang === 'tr' ? 'Gönderiliyor' : 'Sending') : lang === 'tr' ? 'Kodu gönder' : 'Send code'}</span>
+                    <span>{busy ? t.authSendingBtn : t.authSendCodeBtn}</span>
                   </button>
 
                   <p className="cik-caption-2 text-center text-cik-text-3">
-                    {lang === 'tr'
-                      ? 'Şifre yok. Tek kullanımlık doğrulama kodu.'
-                      : 'No password. A single-use verification code.'}
+                    {t.authNoPasswordNote}
                   </p>
                 </form>
               ) : (
@@ -783,17 +738,17 @@ export default function LazyAuthPrompt({
                       className="cik-footnote flex h-11 w-full items-center justify-between gap-2 rounded-cik-md bg-cik-butter px-3 text-cik-butter-text"
                     >
                       <span>
-                        {lang === 'tr' ? 'Geliştirici kodu:' : 'Dev code:'}{' '}
+                        {t.authDevCodeLabel}{' '}
                         <strong className="cik-tabular tracking-widest">{devOtpCode}</strong>
                       </span>
-                      <span className="underline">{lang === 'tr' ? 'Doldur' : 'Fill'}</span>
+                      <span className="underline">{t.authFillBtn}</span>
                     </button>
                   )}
 
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <label htmlFor="lazy-auth-code" className="cik-caption-2 text-cik-text-2">
-                        {lang === 'tr' ? '6 Haneli Kod' : '6-Digit Code'}
+                        {t.authCodeLabel}
                       </label>
                       <button
                         type="button"
@@ -804,7 +759,7 @@ export default function LazyAuthPrompt({
                         className="cik-caption-2 inline-flex h-11 items-center gap-1 text-cik-cta"
                       >
                         <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
-                        <span>{lang === 'tr' ? 'E-postayı değiştir' : 'Change email'}</span>
+                        <span>{t.authChangeEmailBtn}</span>
                       </button>
                     </div>
                     <input
@@ -829,18 +784,14 @@ export default function LazyAuthPrompt({
                     className="cik-headline flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
                   >
                     <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
-                    <span>{busy ? (lang === 'tr' ? 'Doğrulanıyor' : 'Checking') : lang === 'tr' ? 'Doğrula' : 'Verify'}</span>
+                    <span>{busy ? t.authCheckingBtn : t.authVerifyBtn}</span>
                   </button>
 
                   <div className="cik-footnote flex items-center justify-between text-cik-text-2">
                     <span>
                       {cooldownSec > 0
-                        ? lang === 'tr'
-                          ? `Tekrar gönder: ${cooldownSec} sn`
-                          : `Resend in ${cooldownSec}s`
-                        : lang === 'tr'
-                          ? 'Kod gelmedi mi?'
-                          : "Didn't receive a code?"}
+                        ? formatUiString(t.authResendIn, { sec: cooldownSec })
+                        : t.authDidNotReceiveCode}
                     </span>
                     <button
                       type="button"
@@ -849,7 +800,7 @@ export default function LazyAuthPrompt({
                       onClick={() => void handleRequestOtp()}
                       className="cik-footnote inline-flex h-11 items-center text-cik-cta disabled:opacity-40"
                     >
-                      {lang === 'tr' ? 'Yeni kod' : 'Resend'}
+                      {t.authResendBtn}
                     </button>
                   </div>
                 </form>

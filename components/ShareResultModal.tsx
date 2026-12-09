@@ -53,7 +53,7 @@ interface ShareResultModalProps {
   badgeCategory: CategoryId;
   earnedXp: number;
   elapsedSec?: number;
-  quizMode?: 'memory' | 'daily' | 'weekly' | 'duel' | 'vocabulary';
+  quizMode?: 'memory' | 'daily' | 'weekly' | 'duel' | 'vocabulary' | 'srs_review';
   quizDate?: string;
   challengerNickname?: string;
   playerId?: string;
@@ -321,7 +321,7 @@ export default function ShareResultModal({
     };
   }, [badgeCategory, challengerNickname, createdRoomCode, effectiveQuestionIds]);
 
-  // Subscribe to live 1v1 Scrolla room via SSE (with 2.5s ETag polling fallback) for opponent completion and reaction GIFs
+  // Subscribe to live 1v1 Scrolla room via SSE (with 2.5s ETag guarded polling fallback) for opponent completion and reaction GIFs
   useEffect(() => {
     if (!isRealServerDuel || !duelConfig?.duelId) return;
     const roomCode = duelConfig.duelId;
@@ -546,7 +546,11 @@ export default function ShareResultModal({
         ? t.quizResultWeekly
         : quizMode === 'vocabulary'
           ? t.quizResultWordLab
-          : t.quizResultMemory;
+          : quizMode === 'srs_review'
+            ? lang === 'tr'
+              ? 'Tekrar Oturumu Tamamlandı'
+              : 'Due Reviews Complete'
+            : t.quizResultMemory;
 
   return (
     <div

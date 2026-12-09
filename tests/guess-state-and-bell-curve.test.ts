@@ -153,12 +153,24 @@ export async function load(url, context, nextLoad) {
 
 register(`data:text/javascript,${encodeURIComponent(loaderSource)}`);
 
+type TestProps = Record<string, unknown> & {
+  children?: unknown;
+  'data-testid'?: string;
+  onClick?: (event: { stopPropagation: () => void }) => void;
+};
+type TestComponentFn = (props: TestProps) => unknown;
+
 interface TestElement {
   $$typeof: 'test-el';
-  type: string | symbol | ((props: Record<string, any>) => any);
-  props: Record<string, any>;
+  type: string | symbol | TestComponentFn;
+  props: TestProps;
   key?: unknown;
 }
+
+const testGlobal = globalThis as unknown as Omit<typeof globalThis, 'window'> & {
+  __TEST_REACT_RUNTIME__?: MiniReactRenderer;
+  window?: unknown;
+};
 
 interface EffectEntry {
   deps?: unknown[];
@@ -168,7 +180,7 @@ interface EffectEntry {
 
 interface ComponentInstance {
   key: string;
-  fn: (props: Record<string, any>) => any;
+  fn: TestComponentFn;
   states: unknown[];
   refs: Array<{ current: unknown }>;
   memos: Array<{ value: unknown; deps?: unknown[] }>;
@@ -194,14 +206,14 @@ class MiniReactRenderer {
   private effectIdx = 0;
   private idCounter = 0;
   private dirty = false;
-  private rootFn: (props: Record<string, any>) => any;
-  private rootProps: Record<string, any>;
-  public tree: any = null;
+  private rootFn: TestComponentFn;
+  private rootProps: TestProps;
+  public tree: unknown = null;
 
-  constructor(rootFn: (props: Record<string, any>) => any, initialProps: Record<string, any>) {
+  constructor(rootFn: TestComponentFn, initialProps: TestProps) {
     this.rootFn = rootFn;
     this.rootProps = initialProps;
-    (globalThis as any).__TEST_REACT_RUNTIME__ = this;
+    testGlobal.__TEST_REACT_RUNTIME__ = this;
   }
 
   useState<T>(init: T | (() => T)): [T, (next: T | ((prev: T) => T)) => void] {
@@ -258,14 +270,14 @@ class MiniReactRenderer {
     return this.activeInstance!.id;
   }
 
-  private renderNode(node: any, pathKey: string, mountedKeys: Set<string>): any {
+  private renderNode(node: unknown, pathKey: string, mountedKeys: Set<string>): unknown {
     if (node == null || typeof node === 'boolean' || typeof node === 'string' || typeof node === 'number') {
       return node;
     }
     if (Array.isArray(node)) {
       return node.map((child, idx) => this.renderNode(child, `${pathKey}[${idx}]`, mountedKeys));
     }
-    if (typeof node === 'object' && node.$$typeof === 'test-el') {
+    if (typeof node === 'object' && (node as { $$typeof?: unknown }).$$typeof === 'test-el') {
       const el = node as TestElement;
       if (typeof el.type === 'function') {
         const compKey = `${pathKey}:${el.type.name || 'anon'}:${String(el.key ?? '')}`;
@@ -331,7 +343,7 @@ class MiniReactRenderer {
     }
   }
 
-  render(nextProps?: Record<string, any>): void {
+  render(nextProps?: TestProps): void {
     if (nextProps) this.rootProps = nextProps;
     let passes = 0;
     do {
@@ -385,7 +397,7 @@ class MiniReactRenderer {
   }
 }
 
-function findByTestId(node: any, testId: string): TestElement | null {
+function findByTestId(node: unknown, testId: string): TestElement | null {
   if (node == null || typeof node !== 'object') return null;
   if (Array.isArray(node)) {
     for (const item of node) {
@@ -394,19 +406,20 @@ function findByTestId(node: any, testId: string): TestElement | null {
     }
     return null;
   }
-  if (node.props?.['data-testid'] === testId) return node as TestElement;
-  if (node.props?.children !== undefined) {
-    return findByTestId(node.props.children, testId);
+  const el = node as Partial<TestElement>;
+  if (el.props?.['data-testid'] === testId) return el as TestElement;
+  if (el.props?.children !== undefined) {
+    return findByTestId(el.props.children, testId);
   }
   return null;
 }
 
-function collectText(node: any): string {
+function collectText(node: unknown): string {
   if (node == null || typeof node === 'boolean') return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(collectText).join('');
-  if (typeof node === 'object' && node.props?.children !== undefined) {
-    return collectText(node.props.children);
+  if (typeof node === 'object' && (node as Partial<TestElement>).props?.children !== undefined) {
+    return collectText((node as Partial<TestElement>).props?.children);
   }
   return '';
 }
@@ -456,10 +469,10 @@ test('slider lock fires a single POST with no concurrent GET and keeps user pin 
 
   const fetchCalls: Array<{ url: string; method: string; signal?: AbortSignal }> = [];
   const deferredPost = createDeferred<Response>();
-  const originalWindow = (globalThis as any).window;
+  const originalWindow = testGlobal.window;
   const originalFetch = globalThis.fetch;
 
-  (globalThis as any).window = {};
+  testGlobal.window = {};
   globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = (init?.method ?? 'GET').toUpperCase();
@@ -478,7 +491,7 @@ test('slider lock fires a single POST with no concurrent GET and keeps user pin 
       userGuess?: number;
     } | null = null;
 
-    const renderer = new MiniReactRenderer(GuessWidget as any, {
+    const renderer = new MiniReactRenderer(GuessWidget as unknown as TestComponentFn, {
       factId: 'fact-saturn',
       challenge: SLIDER_CHALLENGE,
       lang: 'en',
@@ -504,7 +517,7 @@ test('slider lock fires a single POST with no concurrent GET and keeps user pin 
     assert.ok(submitBtn, 'expected guess-submit-btn before submitting');
 
     // Lock the guess while POST is still in flight
-    submitBtn.props.onClick({ stopPropagation: () => {} });
+    submitBtn.props.onClick?.({ stopPropagation: () => {} });
     renderer.render({
       factId: 'fact-saturn',
       challenge: SLIDER_CHALLENGE,
@@ -563,7 +576,7 @@ test('slider lock fires a single POST with no concurrent GET and keeps user pin 
 
     renderer.unmount();
   } finally {
-    (globalThis as any).window = originalWindow;
+    testGlobal.window = originalWindow;
     globalThis.fetch = originalFetch;
   }
 });
@@ -571,9 +584,9 @@ test('slider lock fires a single POST with no concurrent GET and keeps user pin 
 test('drawer collapse and reopen restores userGuess, guess-bell-user-pin, and guess-bell-percentile', async () => {
   const { default: GuessWidget } = await import('../components/GuessWidget.tsx');
 
-  const originalWindow = (globalThis as any).window;
+  const originalWindow = testGlobal.window;
   const originalFetch = globalThis.fetch;
-  (globalThis as any).window = {};
+  testGlobal.window = {};
   globalThis.fetch = (async () =>
     new Response(JSON.stringify(makeDistributionPayload('fact-drawer', 100)), {
       status: 200,
@@ -588,7 +601,7 @@ test('drawer collapse and reopen restores userGuess, guess-bell-user-pin, and gu
     } | null = null;
 
     // 1. Open drawer and submit guess
-    const firstMount = new MiniReactRenderer(GuessWidget as any, {
+    const firstMount = new MiniReactRenderer(GuessWidget as unknown as TestComponentFn, {
       factId: 'fact-drawer',
       challenge: SLIDER_CHALLENGE,
       lang: 'en',
@@ -611,7 +624,7 @@ test('drawer collapse and reopen restores userGuess, guess-bell-user-pin, and gu
     firstMount.render();
     const submitBtn = findByTestId(firstMount.tree, 'guess-submit-btn');
     assert.ok(submitBtn);
-    submitBtn.props.onClick({ stopPropagation: () => {} });
+    submitBtn.props.onClick?.({ stopPropagation: () => {} });
     await firstMount.flushAsync();
 
     const captured = savedGuessResult as {
@@ -626,7 +639,7 @@ test('drawer collapse and reopen restores userGuess, guess-bell-user-pin, and gu
     firstMount.unmount();
 
     // 3. Reopen drawer (remount GuessWidget with savedGuessResult)
-    const secondMount = new MiniReactRenderer(GuessWidget as any, {
+    const secondMount = new MiniReactRenderer(GuessWidget as unknown as TestComponentFn, {
       factId: 'fact-drawer',
       challenge: SLIDER_CHALLENGE,
       lang: 'en',
@@ -656,7 +669,7 @@ test('drawer collapse and reopen restores userGuess, guess-bell-user-pin, and gu
 
     secondMount.unmount();
   } finally {
-    (globalThis as any).window = originalWindow;
+    testGlobal.window = originalWindow;
     globalThis.fetch = originalFetch;
   }
 });
@@ -665,9 +678,9 @@ test('POST failure cleanly clears posting state and falls back to deterministic 
   const { default: GuessWidget } = await import('../components/GuessWidget.tsx');
 
   const fetchCalls: Array<{ method: string }> = [];
-  const originalWindow = (globalThis as any).window;
+  const originalWindow = testGlobal.window;
   const originalFetch = globalThis.fetch;
-  (globalThis as any).window = {};
+  testGlobal.window = {};
   globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => {
     const method = (init?.method ?? 'GET').toUpperCase();
     fetchCalls.push({ method });
@@ -675,7 +688,7 @@ test('POST failure cleanly clears posting state and falls back to deterministic 
   }) as typeof fetch;
 
   try {
-    const renderer = new MiniReactRenderer(GuessWidget as any, {
+    const renderer = new MiniReactRenderer(GuessWidget as unknown as TestComponentFn, {
       factId: 'fact-offline',
       challenge: SLIDER_CHALLENGE,
       lang: 'en',
@@ -689,7 +702,7 @@ test('POST failure cleanly clears posting state and falls back to deterministic 
     renderer.render();
     const submitBtn = findByTestId(renderer.tree, 'guess-submit-btn');
     assert.ok(submitBtn);
-    submitBtn.props.onClick({ stopPropagation: () => {} });
+    submitBtn.props.onClick?.({ stopPropagation: () => {} });
     renderer.render();
 
     assert.equal(fetchCalls[0]?.method, 'POST');
@@ -702,7 +715,7 @@ test('POST failure cleanly clears posting state and falls back to deterministic 
 
     renderer.unmount();
   } finally {
-    (globalThis as any).window = originalWindow;
+    testGlobal.window = originalWindow;
     globalThis.fetch = originalFetch;
   }
 });
@@ -712,16 +725,16 @@ test('switching factId aborts in-flight POST so stale distribution cannot update
 
   const signals: AbortSignal[] = [];
   const deferredPost = createDeferred<Response>();
-  const originalWindow = (globalThis as any).window;
+  const originalWindow = testGlobal.window;
   const originalFetch = globalThis.fetch;
-  (globalThis as any).window = {};
+  testGlobal.window = {};
   globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.signal) signals.push(init.signal);
     return deferredPost.promise;
   }) as typeof fetch;
 
   try {
-    const renderer = new MiniReactRenderer(GuessWidget as any, {
+    const renderer = new MiniReactRenderer(GuessWidget as unknown as TestComponentFn, {
       factId: 'fact-a',
       challenge: SLIDER_CHALLENGE,
       lang: 'en',
@@ -733,7 +746,7 @@ test('switching factId aborts in-flight POST so stale distribution cannot update
     });
 
     renderer.render();
-    findByTestId(renderer.tree, 'guess-submit-btn')?.props.onClick({ stopPropagation: () => {} });
+    findByTestId(renderer.tree, 'guess-submit-btn')?.props.onClick?.({ stopPropagation: () => {} });
     renderer.render();
 
     assert.equal(signals.length, 1);
@@ -762,7 +775,7 @@ test('switching factId aborts in-flight POST so stale distribution cannot update
     assert.ok(findByTestId(renderer.tree, 'guess-submit-btn'), 'fact-b remains unsubmitted');
     renderer.unmount();
   } finally {
-    (globalThis as any).window = originalWindow;
+    testGlobal.window = originalWindow;
     globalThis.fetch = originalFetch;
   }
 });

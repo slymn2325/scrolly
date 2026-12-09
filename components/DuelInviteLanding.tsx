@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import BrandLogo from '@/components/BrandLogo';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import type { CategoryFilter } from '@/i18n/categoryCatalog';
 import { resolveDuelCategoryLabel, type DuelInviteStatus } from '@/lib/duelInvite';
 import {
@@ -123,7 +124,7 @@ export default function DuelInviteLanding({
     : 'Scrolly · Kaynaklı kısa bilgiler ve canlı bilgi yarışı · scrolly.live';
 
   return (
-    <main className="flex h-full min-h-0 flex-col overflow-y-auto bg-cik-bg text-cik-text">
+    <MainLandmark className="flex h-full min-h-0 flex-col overflow-y-auto bg-cik-bg text-cik-text">
       <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center px-6 py-12">
         <header className="mb-8">
           <Link
@@ -187,6 +188,6 @@ export default function DuelInviteLanding({
           </p>
         </footer>
       </div>
-    </main>
+    </MainLandmark>
   );
 }

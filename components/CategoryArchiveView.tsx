@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import {
   ArrowLeft,
   ArrowRight,
@@ -282,7 +283,7 @@ export default async function CategoryArchiveView({
           </nav>
         </header>
 
-        <main className="mx-auto max-w-[42.5rem] px-4 pt-6">
+        <MainLandmark className="mx-auto max-w-[42.5rem] scroll-mt-36 px-4 pt-6">
           {/* Semantic Breadcrumb */}
           <nav
             aria-label="Breadcrumb"
@@ -496,7 +497,7 @@ export default async function CategoryArchiveView({
               </nav>
             )}
           </section>
-        </main>
+        </MainLandmark>
 
         <SiteTrustFooter lang={lang} />
       </div>

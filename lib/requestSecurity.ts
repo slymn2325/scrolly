@@ -16,6 +16,14 @@ const NO_STORE_HEADERS = {
 };
 
 let weakSecretWarned = false;
+let missingSecretWarned = false;
+
+export function isSigningSecretConfigured(): boolean {
+  if (process.env.NODE_ENV !== 'production') {
+    return true;
+  }
+  return Boolean(process.env.AUTH_SECRET?.trim() || process.env.SESSION_SECRET?.trim());
+}
 
 export function getSigningSecret(): string {
   const secret =
@@ -61,15 +69,22 @@ export function verifyScopedToken(
   const sig = raw.slice(dot + 1);
   if (!value || !sig) return null;
 
-  const expected = createHmac('sha256', getSigningSecret())
-    .update(`scrolly:${scope}:${value}`)
-    .digest('base64url');
   try {
+    const expected = createHmac('sha256', getSigningSecret())
+      .update(`scrolly:${scope}:${value}`)
+      .digest('base64url');
     const a = Buffer.from(sig, 'utf8');
     const b = Buffer.from(expected, 'utf8');
     if (a.length === 0 || a.length !== b.length) return null;
     return timingSafeEqual(a, b) ? value : null;
-  } catch {
+  } catch (err) {
+    if (!isSigningSecretConfigured() && !missingSecretWarned) {
+      missingSecretWarned = true;
+      console.error(
+        '[lib/requestSecurity] Cannot verify scoped token because signing secret is missing:',
+        err instanceof Error ? err.message : String(err)
+      );
+    }
     return null;
   }
 }
