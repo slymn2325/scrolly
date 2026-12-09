@@ -37,6 +37,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import AccessibleLoopVideo from '@/components/AccessibleLoopVideo';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import StudioProUpgradeModal from '@/components/stories/StudioProUpgradeModal';
 import { logoutSession } from '@/lib/authClient';
@@ -155,15 +156,19 @@ function StudioGifTile({
   };
 
   return (
-    <button
-      type="button"
-      onClick={onSelect}
+    <div
       className={`group relative h-24 w-full min-w-0 overflow-hidden rounded-xl border bg-cik-surface-2 text-left transition ${
         activeMedia
           ? 'border-cik-cta ring-2 ring-cik-cta'
           : 'border-cik-line hover:border-cik-cta/60'
       }`}
     >
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-label={item.title}
+        className="absolute inset-0 z-10 cursor-pointer rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cik-focus"
+      />
       {!loaded && !failed ? (
         <span
           aria-hidden="true"
@@ -173,19 +178,17 @@ function StudioGifTile({
       ) : null}
 
       {failed ? (
-        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-cik-surface-2 to-cik-surface text-cik-text-3">
+        <div className="pointer-events-none flex h-full w-full items-center justify-center bg-gradient-to-br from-cik-surface-2 to-cik-surface text-cik-text-3">
           <ImagePlus className="h-5 w-5" aria-hidden="true" />
         </div>
       ) : isVideoPreview ? (
-        <video
+        <AccessibleLoopVideo
           src={activeSrc}
-          muted
-          loop
-          autoPlay
-          playsInline
+          preload="metadata"
           onLoadedData={() => setLoaded(true)}
           onError={handleMediaError}
-          className={`h-full w-full object-cover transition-opacity duration-200 ${
+          buttonClassName="absolute right-1.5 top-1.5 z-20"
+          className={`pointer-events-none h-full w-full object-cover transition-opacity duration-200 ${
             loaded ? 'opacity-100' : 'opacity-0'
           }`}
         />
@@ -198,15 +201,15 @@ function StudioGifTile({
           referrerPolicy="no-referrer"
           onLoad={() => setLoaded(true)}
           onError={handleMediaError}
-          className={`h-full w-full object-cover transition-opacity duration-200 ${
+          className={`pointer-events-none h-full w-full object-cover transition-opacity duration-200 ${
             loaded ? 'opacity-100' : 'opacity-0'
           }`}
         />
       )}
-      <span className="absolute inset-x-0 bottom-0 truncate bg-cik-bg/85 px-2 py-1 text-[10px] font-bold text-cik-text backdrop-blur-sm">
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 z-10 truncate bg-cik-bg/85 px-2 py-1 text-[10px] font-bold text-cik-text backdrop-blur-sm">
         {item.title}
       </span>
-    </button>
+    </div>
   );
 }
 
