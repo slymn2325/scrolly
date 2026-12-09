@@ -7,3 +7,26 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Local SEO & Sitemap Audits
+
+Keep local verification aligned with `.github/workflows/ci.yml` and `.github/workflows/post-deploy-audit.yml`:
+
+- **Local CI smoke audit (matches PR CI):** Build the app, start a local production server on `127.0.0.1:3199`, and run `seo:audit` against it (`scripts/seoAudit.mjs` rewrites canonical `https://scrolly.live` URLs to `--base-url` automatically):
+  ```bash
+  npm run build
+  npx next start -H 127.0.0.1 -p 3199
+  # In another shell:
+  npm run seo:audit -- --base-url=http://127.0.0.1:3199
+  ```
+- **Live SEO & GEO audit:** Run against production (`https://scrolly.live` by default) or pass `--base-url=https://<origin>`:
+  ```bash
+  npm run seo:audit
+  ```
+- **Live sitemap URL check:** Probe every `<loc>` entry in a live sitemap (do **not** run against `127.0.0.1`, because `scripts/check-sitemap.mjs` requests canonical `<loc>` URLs directly):
+  ```bash
+  npm run sitemap:check
+  # Or target a staging sitemap:
+  npm run sitemap:check -- https://staging.example.com/sitemap.xml
+  ```
+

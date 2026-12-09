@@ -1,0 +1,113 @@
+name: Post-Deploy Live Audit
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Target HTTPS base URL to audit (defaults to https://scrolly.live)'
+        required: false
+        default: 'https://scrolly.live'
+        type: string
+      run_sitemap_check:
+        description: 'Run sitemap URL probing (npm run sitemap:check)'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  live-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Run live SEO & sitemap audits
+        shell: bash
+        env:
+          TARGET_BASE_URL: ${{ inputs.base_url || 'https://scrolly.live' }}
+          RUN_SITEMAP_CHECK: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.run_sitemap_check) || 'true' }}
+        run: |
+          set -euo pipefail
+          LOG_FILE="/tmp/live-post-deploy-audit.log"
+          SEO_LOG="/tmp/live-seo-audit.log"
+          SITEMAP_LOG="/tmp/live-sitemap-check.log"
+
+          if [[ ! "$TARGET_BASE_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/.*)?$ ]]; then
+            echo "::error::Invalid TARGET_BASE_URL. Must match ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/.*)?$"
+            exit 1
+          fi
+
+          if [[ "$TARGET_BASE_URL" =~ ^https://(localhost([:/]|$)|(127|10)\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.) ]]; then
+            echo "::error::Invalid TARGET_BASE_URL. Loopback and private network hosts are not allowed."
+            exit 1
+          fi
+
+          NORMALIZED_BASE_URL="${TARGET_BASE_URL%/}"
+          SITEMAP_URL="${NORMALIZED_BASE_URL}/sitemap.xml"
+
+          echo "=== Running SEO & GEO Audit against ${NORMALIZED_BASE_URL} ===" | tee "$LOG_FILE"
+          set +e
+          npm run seo:audit -- --base-url="$NORMALIZED_BASE_URL" 2>&1 | tee "$SEO_LOG" | tee -a "$LOG_FILE"
+          SEO_EXIT=${PIPESTATUS[0]}
+          set -e
+
+          SITEMAP_EXIT=0
+          if [ "$RUN_SITEMAP_CHECK" = "true" ]; then
+            echo "" | tee -a "$LOG_FILE"
+            echo "=== Running Sitemap Check against ${SITEMAP_URL} ===" | tee -a "$LOG_FILE"
+            set +e
+            npm run sitemap:check -- "$SITEMAP_URL" 2>&1 | tee "$SITEMAP_LOG" | tee -a "$LOG_FILE"
+            SITEMAP_EXIT=${PIPESTATUS[0]}
+            set -e
+          fi
+
+          SEO_SUMMARY="$(grep -E '^PASS: [0-9]+ \| WARN: [0-9]+ \| FAIL: [0-9]+$' "$SEO_LOG" | tail -n 1 || true)"
+          {
+            echo "## Post-Deploy Live Audit"
+            echo ""
+            echo "- **Target**: \`${NORMALIZED_BASE_URL}\`"
+            echo "- **SEO & GEO Audit**: \`${SEO_SUMMARY:-Summary unavailable (exit code ${SEO_EXIT})}\`"
+            if [ "$RUN_SITEMAP_CHECK" = "true" ]; then
+              SITEMAP_COUNT="$(grep -E '^URLs [0-9]+$' "$SITEMAP_LOG" | tail -n 1 || true)"
+              SITEMAP_SUMMARY="$(grep -E '^Summary ' "$SITEMAP_LOG" | tail -n 1 || true)"
+              echo "- **Sitemap Check**: \`${SITEMAP_COUNT:-URLs unknown} | ${SITEMAP_SUMMARY:-exit code ${SITEMAP_EXIT}}\` (exit code \`${SITEMAP_EXIT}\`)"
+            else
+              echo "- **Sitemap Check**: Skipped (\`run_sitemap_check=false\`)"
+            fi
+            if grep -q '^\[FAIL\]' "$SEO_LOG"; then
+              echo ""
+              echo "### SEO Audit Failures"
+              echo '```text'
+              grep '^\[FAIL\]' "$SEO_LOG" || true
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$SEO_EXIT" -ne 0 ] || [ "$SITEMAP_EXIT" -ne 0 ]; then
+            echo "::error::Post-deploy audit failed (seo:audit=${SEO_EXIT}, sitemap:check=${SITEMAP_EXIT})."
+            exit 1
+          fi
+
+      - name: Upload live audit log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-post-deploy-audit-log
+          path: /tmp/live-post-deploy-audit.log
+          if-no-files-found: ignore

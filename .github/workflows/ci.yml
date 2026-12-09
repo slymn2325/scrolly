@@ -8,9 +8,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -30,6 +35,8 @@ jobs:
           node --check scripts/generateFacts.mjs
           node --check scripts/scientificFactReservoir.mjs
           node --check scripts/seedVocabularyFacts.mjs
+          node --check scripts/seoAudit.mjs
+          node --check scripts/check-sitemap.mjs
           node scripts/generateFacts.mjs --dry-run
           node --input-type=module -e "import fs from 'node:fs'; for (const f of ['space.json','nature.json','human_body.json','history.json','science.json','records.json','statistics.json','facts.json']) { const d = JSON.parse(fs.readFileSync('public/data/facts/' + f, 'utf8')); if (!Array.isArray(d) || d.length === 0) throw new Error(f); } for (const g of ['data/factsGenerated.json','data/vocabularyGenerated.json']) { const d = JSON.parse(fs.readFileSync(g, 'utf8')); if (!Array.isArray(d)) throw new Error(g); }"
 
@@ -44,3 +51,73 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      - name: Local SEO & GEO smoke audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG_FILE="/tmp/ci-local-seo-audit.log"
+          SERVER_LOG="/tmp/next-start.log"
+          SERVER_PID=""
+
+          cleanup() {
+            if [ -n "$SERVER_PID" ]; then
+              kill -TERM -- -"$SERVER_PID" 2>/dev/null || kill "$SERVER_PID" 2>/dev/null || true
+              wait "$SERVER_PID" 2>/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+
+          setsid npx next start -H 127.0.0.1 -p 3199 > "$SERVER_LOG" 2>&1 &
+          SERVER_PID=$!
+
+          READY=0
+          for _ in $(seq 1 60); do
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              echo "::error::Local Next.js server exited prematurely."
+              cat "$SERVER_LOG"
+              exit 1
+            fi
+            STATUS="$(curl -sL -o /dev/null -w '%{http_code}' http://127.0.0.1:3199/ || true)"
+            if [ "$STATUS" = "200" ]; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "::error::Local Next.js server did not return HTTP 200 within 60 seconds."
+            cat "$SERVER_LOG"
+            exit 1
+          fi
+
+          set +e
+          npm run seo:audit -- --base-url=http://127.0.0.1:3199 2>&1 | tee "$LOG_FILE"
+          AUDIT_EXIT=${PIPESTATUS[0]}
+          set -e
+
+          SUMMARY_LINE="$(grep -E '^PASS: [0-9]+ \| WARN: [0-9]+ \| FAIL: [0-9]+$' "$LOG_FILE" | tail -n 1 || true)"
+          {
+            echo "## Local CI SEO & GEO Smoke Audit"
+            echo ""
+            echo "- **Target**: \`http://127.0.0.1:3199\`"
+            echo "- **Result**: \`${SUMMARY_LINE:-Summary unavailable (exit code ${AUDIT_EXIT})}\`"
+            if grep -q '^\[FAIL\]' "$LOG_FILE"; then
+              echo ""
+              echo "### Failures"
+              echo '```text'
+              grep '^\[FAIL\]' "$LOG_FILE" || true
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$AUDIT_EXIT"
+
+      - name: Upload local SEO audit log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-local-seo-audit-log
+          path: /tmp/ci-local-seo-audit.log
+          if-no-files-found: ignore
