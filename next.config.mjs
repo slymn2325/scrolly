@@ -434,13 +434,15 @@ const nextConfig = {
   },
 };
 
+const sentryOrg = process.env.SENTRY_ORG || 'me-tmm';
+const sentryProject = process.env.SENTRY_PROJECT || 'scrolly-live';
 const hasSentryUploadConfig = Boolean(
-  process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT
+  process.env.SENTRY_AUTH_TOKEN && sentryOrg && sentryProject
 );
 
 export default withSentryConfig(nextConfig, {
-  org: process.env.SENTRY_ORG,
-  project: process.env.SENTRY_PROJECT,
+  org: sentryOrg,
+  project: sentryProject,
   authToken: process.env.SENTRY_AUTH_TOKEN,
   silent: !process.env.CI,
   widenClientFileUpload: true,
@@ -455,7 +457,5 @@ export default withSentryConfig(nextConfig, {
   },
   bundleSizeOptimizations: {
     excludeDebugStatements: true,
-    excludeReplayIframe: true,
-    excludeReplayShadowDOM: true,
   },
 });

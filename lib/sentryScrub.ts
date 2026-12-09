@@ -183,3 +183,16 @@ export function scrubSentryEvent<T extends Event | ErrorEvent>(event: T): T {
 
   return next;
 }
+
+export function scrubSentryLog<T extends { message?: string; attributes?: Record<string, unknown> }>(
+  log: T
+): T {
+  const next = { ...log };
+  if (typeof next.message === 'string') {
+    next.message = scrubSensitiveString(next.message);
+  }
+  if (next.attributes && typeof next.attributes === 'object') {
+    next.attributes = scrubUnknown(next.attributes) as Record<string, unknown>;
+  }
+  return next;
+}
