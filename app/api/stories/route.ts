@@ -109,9 +109,17 @@ export async function POST(request: Request) {
 
     if (!result.ok) {
       const quota = await getStoryQuotaSummary(user.id);
-      const status = result.error === 'story_limit_reached' ? 403 : 400;
+      const isUpgradeGated =
+        result.error === 'story_limit_reached' || result.error === 'pro_feature_required';
+      const status = isUpgradeGated ? 403 : 400;
       return NextResponse.json(
-        { ok: false, error: result.error, quota },
+        {
+          ok: false,
+          error: result.error,
+          quota,
+          ...(isUpgradeGated ? { upgradeRequired: true } : {}),
+          ...(result.error === 'pro_feature_required' ? { feature: result.feature } : {}),
+        },
         { status, headers: NO_STORE_HEADERS }
       );
     }
