@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Home, RotateCcw } from 'lucide-react';
 import { getErrorRecoveryContent, type ErrorRecoveryContent } from '@/lib/locale';
+import { captureClientException } from '@/lib/sentryClient';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/fluentAssets';
 import './globals.css';
 
@@ -31,8 +32,16 @@ function resolveSafeContent(digest?: string): ErrorRecoveryContent {
 }
 
 export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
-  const content = resolveSafeContent(extractDigest(error));
+  const digest = extractDigest(error);
+  const content = resolveSafeContent(digest);
 
+  useEffect(() => {
+    console.error('[Scrolly GlobalError Boundary]:', error);
+    captureClientException(error, {
+      boundary: 'global_error',
+      digest,
+    });
+  }, [error, digest]);
   const handleRecover = () => {
     if (typeof retry === 'function') {
       retry();
