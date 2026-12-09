@@ -259,6 +259,15 @@ export const translations = {
     seoRelatedTitle: 'Benzer Merak Kartları',
     seoReadingTime: 'sn okuma',
     seoVerifiedSource: 'Bilimsel Kaynak',
+    factVerifiedNumberLabel: 'Doğrulanmış Değer',
+    factGuessToUnlock: 'Tahmin et, kilidi aç',
+    factJumpToGuess: 'Tahmine git (+20 XP) ↓',
+    factConversionBannerTitle: 'Etkileşimli Akış & Scrolla Düello',
+    factConversionBannerSubtitle:
+      'Tam ekran akışta daha fazla bilgi keşfet veya bir arkadaşını 5 soruluk canlı 1v1 quiz düellosuna davet et.',
+    factOpenInFeedCta: 'Bu Kartı Akışta Aç →',
+    factChallengeInScrollaCta: "Scrolla'da Meydan Oku",
+    factCreatingScrollaCta: 'Scrolla Odası Kuruluyor...',
     // iOS Floating Island Dock (5 tabs)
     dockLeaderboard: 'Sıralama',
     profileTabSummary: 'Özet',
@@ -631,6 +640,15 @@ export const translations = {
     seoRelatedTitle: 'More Facts You Might Like',
     seoReadingTime: 'sec read',
     seoVerifiedSource: 'Verified Source',
+    factVerifiedNumberLabel: 'Verified Number',
+    factGuessToUnlock: 'Guess to unlock',
+    factJumpToGuess: 'Jump to guess (+20 XP) ↓',
+    factConversionBannerTitle: 'Interactive Feed & Scrolla Duel',
+    factConversionBannerSubtitle:
+      'Explore more facts in the full-screen feed, or invite a friend to a 5-question live 1v1 quiz.',
+    factOpenInFeedCta: 'Open in Interactive Feed →',
+    factChallengeInScrollaCta: 'Challenge in Scrolla',
+    factCreatingScrollaCta: 'Opening Scrolla Room...',
     // iOS Floating Island Dock (5 tabs)
     dockLeaderboard: 'Leaderboard',
     profileTabSummary: 'Summary',

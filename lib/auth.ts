@@ -2622,8 +2622,13 @@ export async function syncAuthenticatedUserFromEvents(params: {
   addedFavorites?: string[];
   removedFavorites?: string[];
   addedSeenIds?: string[];
+  existingUser?: AuthUserDto | null;
+  skipProfileLinkUpdate?: boolean;
 }): Promise<void> {
-  const user = await getUserById(params.userId);
+  const user =
+    params.existingUser && params.existingUser.id === params.userId
+      ? params.existingUser
+      : await getUserById(params.userId);
   if (!user) return;
 
   const cleanDeviceId = isValidDeviceId(params.deviceId)
@@ -2730,7 +2735,7 @@ export async function syncAuthenticatedUserFromEvents(params: {
     ]
   );
 
-  if (cleanDeviceId && isValidDeviceId(cleanDeviceId)) {
+  if (!params.skipProfileLinkUpdate && cleanDeviceId && isValidDeviceId(cleanDeviceId)) {
     await pool.query(
       `UPDATE profiles SET user_id = $2 WHERE device_id = $1 AND (user_id IS NULL OR user_id = $2)`,
       [cleanDeviceId, user.id]
