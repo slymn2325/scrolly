@@ -5,7 +5,8 @@ import { Bell, ChevronRight } from 'lucide-react';
 import { DisclosurePopover } from '@/components/cikartma';
 import type { Language } from '@/i18n/translations';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
-import { getUiChromeCopy } from '@/lib/uiChromeCopy';
+import { formatNotificationsAriaLabel, getUiChromeCopy } from '@/lib/uiChromeCopy';
+import IconButton from '@/components/cikartma/IconButton';
 import NotificationsSheet, { NotificationBadgeIcon } from '@/components/NotificationsSheet';
 
 const READ_KEY = 'scrolly_notif_read_v1';
@@ -51,8 +52,7 @@ export default function NotificationsBell({
   const chrome = getUiChromeCopy(activeUiLang);
   const notes = buildHomeNotes(noteLang);
   const unread = allRead ? 0 : notes.length;
-  const label =
-    unread > 0 ? `${chrome.notifications} (${unread})` : chrome.notifications;
+  const label = formatNotificationsAriaLabel(activeUiLang, unread);
 
   useEffect(() => {
     try {
@@ -92,21 +92,17 @@ export default function NotificationsBell({
         panelTestId="notifications-dropdown"
         panelClassName="scrollbar-thin overscroll-contain pointer-events-auto absolute right-0 top-full z-[90] mt-2 max-h-[70dvh] w-80 max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-2.5 text-cik-text shadow-2xl"
         renderTrigger={({ ref: triggerRef, ...triggerProps }) => (
-          <button
+          <IconButton
             ref={triggerRef}
             {...triggerProps}
-            type="button"
+            unstyled
+            label={label}
+            badge={unread > 0 ? (unread > 9 ? '9+' : unread) : undefined}
             data-testid="home-bell-btn"
-            aria-label={label}
-            className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text shadow-sm transition-colors hover:bg-cik-surface-2 lg:h-9 lg:w-9"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text shadow-sm transition-colors hover:bg-cik-surface-2 lg:h-9 lg:w-9"
           >
             <Bell size={18} strokeWidth={2} aria-hidden="true" className="h-[18px] w-[18px] lg:h-5 lg:w-5" />
-            {unread > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-cik-cta px-1 text-[10px] font-semibold leading-none text-cik-on-cta">
-                {unread > 9 ? '9+' : unread}
-              </span>
-            )}
-          </button>
+          </IconButton>
         )}
       >
         <div className="flex items-center justify-between gap-2 border-b border-cik-line px-2 pb-2 pt-1">
