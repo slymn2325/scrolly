@@ -605,5 +605,18 @@
   "studioEdSlideDropoffLabel": "Per-Slide Drop-off",
   "studioEdEditBtn": "Edit",
   "studioEdCopyEmbedBtn": "Copy Embed",
-  "studioEdDeleteBtn": "Delete"
+  "studioEdDeleteBtn": "Delete",
+  "authMergeErrUnauthenticated": "Your verification session expired. Your guest progress is safe on this device — verify your email again to finish.",
+  "authMergeErrUserNotFound": "We could not find your account to complete the merge. Nothing was lost and you can retry safely.",
+  "authMergeErrRateLimited": "Too many merge attempts right now. Nothing was lost — please wait a moment and retry safely.",
+  "authMergeErrNetwork": "Could not reach the server. Nothing was lost — check your connection and retry safely.",
+  "authMergeErrFailed": "We could not finish combining your progress due to a server issue. Nothing was lost and you can retry safely.",
+  "authCombinedPreview": "Combined result: {xp} XP · {streak} day streak · {saved} saved / liked",
+  "authVerifyEmailAgainBtn": "Verify email again",
+  "authMergingBtn": "Merging...",
+  "authRetryMergeXpBtn": "Retry merge now (+{xp} XP)",
+  "authRetryMergeSavedBtn": "Retry merge now ({count} saved)",
+  "authDecideLaterBtn": "Decide later and keep browsing as guest",
+  "studioEdUpgradeBtn": "Upgrade",
+  "studioEdUnlockUnlimitedAiBtn": "Unlock Unlimited AI (Pro)"
 }

@@ -605,5 +605,18 @@
   "studioEdSlideDropoffLabel": "Abandon par diapositive",
   "studioEdEditBtn": "Modifier",
   "studioEdCopyEmbedBtn": "Copier l’embed",
-  "studioEdDeleteBtn": "Supprimer"
+  "studioEdDeleteBtn": "Supprimer",
+  "authMergeErrUnauthenticated": "Votre session de vérification a expiré. Votre progression invité est en sécurité sur cet appareil — vérifiez votre e-mail pour terminer.",
+  "authMergeErrUserNotFound": "Compte introuvable pour finaliser la fusion. Rien n’a été perdu, vous pouvez réessayer en toute sécurité.",
+  "authMergeErrRateLimited": "Trop de tentatives de fusion pour le moment. Rien n’a été perdu — patientez un instant et réessayez.",
+  "authMergeErrNetwork": "Impossible de joindre le serveur. Rien n’a été perdu — vérifiez votre connexion et réessayez.",
+  "authMergeErrFailed": "Impossible de fusionner votre progression suite à un problème serveur. Rien n’a été perdu, réessayez en toute sécurité.",
+  "authCombinedPreview": "Résultat combiné : {xp} XP · série de {streak} j · {saved} enregistrés / aimés",
+  "authVerifyEmailAgainBtn": "Vérifier l’e-mail à nouveau",
+  "authMergingBtn": "Fusion en cours...",
+  "authRetryMergeXpBtn": "Réessayer la fusion (+{xp} XP)",
+  "authRetryMergeSavedBtn": "Réessayer la fusion ({count} enregistrés)",
+  "authDecideLaterBtn": "Décider plus tard et continuer en invité",
+  "studioEdUpgradeBtn": "Passer Pro",
+  "studioEdUnlockUnlimitedAiBtn": "Débloquer l’IA illimitée (Pro)"
 }

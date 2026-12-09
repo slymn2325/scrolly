@@ -39,6 +39,7 @@ import {
   normalizeEnabledLanguage,
   type EnabledLanguageCode,
 } from '@/lib/languages';
+import { getLangDirProps } from '@/lib/locale';
 import { motionTiming } from '@/lib/motion';
 import { fetchCardMediaFromApi, trackEvent } from '@/lib/telemetry';
 import { SHORT_EXAM_BADGE } from '@/lib/uiChromeCopy';
@@ -534,6 +535,15 @@ export default function VocabularySlide({
     () => getLanguageMeta(cardTargetLang),
     [cardTargetLang]
   );
+  const targetLangProps = useMemo(
+    () => getLangDirProps(card.targetLang, cardTargetLang),
+    [card.targetLang, cardTargetLang]
+  );
+  const nativeLangProps = useMemo(
+    () => getLangDirProps(card.nativeLang, cardNativeLang),
+    [card.nativeLang, cardNativeLang]
+  );
+  const englishLangProps = useMemo(() => getLangDirProps('en'), []);
 
   const [saved, setSaved] = useState(false);
   const [liked, setLiked] = useState(false);
@@ -1082,6 +1092,7 @@ export default function VocabularySlide({
             {synonyms.map((syn) => (
               <span
                 key={syn}
+                {...targetLangProps}
                 className="rounded-pill border border-zinc-100/15 bg-black/45 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-200 backdrop-blur-md"
               >
                 ≈ {syn}
@@ -1091,7 +1102,7 @@ export default function VocabularySlide({
 
           <h2
             data-testid="vocab-word"
-            dir={targetMeta?.dir ?? 'ltr'}
+            {...targetLangProps}
             className="font-display text-3xl font-extrabold leading-tight tracking-tight text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] sm:text-5xl"
           >
             {card.word}
@@ -1163,7 +1174,7 @@ export default function VocabularySlide({
               <div className="flex items-start justify-between gap-2">
                 <p
                   data-testid="vocab-context-sentence"
-                  dir={targetMeta?.dir ?? 'ltr'}
+                  {...targetLangProps}
                   className="text-sm font-semibold leading-snug text-white sm:text-base"
                 >
                   {highlightTargetWordInSentence(card.exampleEn, card.word)}
@@ -1215,13 +1226,16 @@ export default function VocabularySlide({
                   data-testid="vocab-native-translation"
                   className="mt-2 space-y-0.5 border-t border-zinc-100/15 pt-2 text-xs"
                 >
-                  <p className="text-sm font-extrabold text-cik-butter">{shortMeaning}</p>
-                  {card.exampleTr ? <p className="text-zinc-200">{card.exampleTr}</p> : null}
+                  <p {...nativeLangProps} className="text-sm font-extrabold text-cik-butter">{shortMeaning}</p>
+                  {card.exampleTr ? <p {...nativeLangProps} className="text-zinc-200">{card.exampleTr}</p> : null}
                   {card.definitionEn && card.definitionEn !== shortMeaning ? (
-                    <p className="text-zinc-300">{card.definitionEn}</p>
+                    <p {...englishLangProps} className="text-zinc-300">{card.definitionEn}</p>
                   ) : null}
                   {nuanceText ? (
-                    <p className="pt-1 line-clamp-2 text-[11px] font-medium leading-snug text-zinc-300">
+                    <p
+                      {...nativeLangProps}
+                      className="pt-1 line-clamp-2 text-[11px] font-medium leading-snug text-zinc-300"
+                    >
                       {nuanceText}
                     </p>
                   ) : null}
@@ -1389,7 +1403,7 @@ export default function VocabularySlide({
                     <span className="rounded-pill bg-cik-butter px-2 py-0.5 text-[11px] font-extrabold text-cik-butter-text">
                       +15 XP
                     </span>
-                    <span className="text-xs font-extrabold text-cik-text-2">{card.word}</span>
+                    <span {...targetLangProps} className="text-xs font-extrabold text-cik-text-2">{card.word}</span>
                   </div>
                   <p className="mt-1 text-sm font-extrabold text-cik-text">{slideCopy.quizPrompt}</p>
                 </div>
@@ -1425,6 +1439,7 @@ export default function VocabularySlide({
                       onClick={() => handleQuizPick(idx)}
                       data-testid={`vocab-quiz-option-${idx}`}
                       data-option-text={opt}
+                      {...nativeLangProps}
                       className={`flex min-h-11 w-full items-center justify-center rounded-cik-md border px-3 py-2 text-center text-xs font-bold transition sm:text-sm ${style}`}
                     >
                       {opt}
@@ -1449,7 +1464,7 @@ export default function VocabularySlide({
                     >
                       {wasCorrect === false ? slideCopy.wrongBanner : slideCopy.correctBanner}
                     </p>
-                    <p className="mt-1 text-sm font-extrabold">{shortMeaning}</p>
+                    <p {...nativeLangProps} className="mt-1 text-sm font-extrabold">{shortMeaning}</p>
                     {wasCorrect !== false ? (
                       <p className="mt-0.5 text-xs font-semibold opacity-90">
                         {slideCopy.correctNote}

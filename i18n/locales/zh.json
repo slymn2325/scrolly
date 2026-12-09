@@ -605,5 +605,18 @@
   "studioEdSlideDropoffLabel": "单页留存/流失",
   "studioEdEditBtn": "编辑",
   "studioEdCopyEmbedBtn": "复制嵌入",
-  "studioEdDeleteBtn": "删除"
+  "studioEdDeleteBtn": "删除",
+  "authMergeErrUnauthenticated": "验证会话已过期。您的访客进度已安全保存在此设备上——请重新验证邮箱以完成操作。",
+  "authMergeErrUserNotFound": "找不到用于完成合并的账号。数据未丢失，您可以安全重试。",
+  "authMergeErrRateLimited": "当前合并尝试次数过多。数据未丢失——请稍候再安全重试。",
+  "authMergeErrNetwork": "无法连接到服务器。数据未丢失——请检查网络后安全重试。",
+  "authMergeErrFailed": "由于服务器问题，无法完成进度合并。数据未丢失，您可以安全重试。",
+  "authCombinedPreview": "合并结果：{xp} XP · 连续 {streak} 天 · {saved} 条收藏/点赞",
+  "authVerifyEmailAgainBtn": "重新验证邮箱",
+  "authMergingBtn": "正在合并...",
+  "authRetryMergeXpBtn": "立即重试合并 (+{xp} XP)",
+  "authRetryMergeSavedBtn": "立即重试合并 ({count} 条收藏)",
+  "authDecideLaterBtn": "稍后决定并继续以访客身份浏览",
+  "studioEdUpgradeBtn": "升级",
+  "studioEdUnlockUnlimitedAiBtn": "解锁无限 AI (Pro)"
 }

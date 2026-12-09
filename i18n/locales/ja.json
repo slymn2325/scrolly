@@ -605,5 +605,18 @@
   "studioEdSlideDropoffLabel": "スライド別離脱率",
   "studioEdEditBtn": "編集",
   "studioEdCopyEmbedBtn": "埋め込みコピー",
-  "studioEdDeleteBtn": "削除"
+  "studioEdDeleteBtn": "削除",
+  "authMergeErrUnauthenticated": "認証セッションの有効期限が切れました。ゲストの進捗はこの端末に安全に保存されています。メールを再認証して完了してください。",
+  "authMergeErrUserNotFound": "統合を完了するアカウントが見つかりませんでした。データは失われていません。もう一度お試しください。",
+  "authMergeErrRateLimited": "統合の試行回数が多すぎます。データは失われていません。少し待ってから再度お試しください。",
+  "authMergeErrNetwork": "サーバーに接続できませんでした。データは失われていません。通信環境を確認して再度お試しください。",
+  "authMergeErrFailed": "サーバーの問題により進捗を統合できませんでした。データは失われていません。安全に再試行できます。",
+  "authCombinedPreview": "統合後の結果: {xp} XP · {streak}日連続 · {saved}件の保存/いいね",
+  "authVerifyEmailAgainBtn": "メールを再認証する",
+  "authMergingBtn": "統合中...",
+  "authRetryMergeXpBtn": "今すぐ統合を再試行 (+{xp} XP)",
+  "authRetryMergeSavedBtn": "今すぐ統合を再試行 ({count}件保存)",
+  "authDecideLaterBtn": "後で決めてゲストのまま続ける",
+  "studioEdUpgradeBtn": "アップグレード",
+  "studioEdUnlockUnlimitedAiBtn": "無制限AIを解放 (Pro)"
 }

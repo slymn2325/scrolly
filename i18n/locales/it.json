@@ -605,5 +605,18 @@
   "studioEdSlideDropoffLabel": "Drop-off per slide",
   "studioEdEditBtn": "Modifica",
   "studioEdCopyEmbedBtn": "Copia embed",
-  "studioEdDeleteBtn": "Elimina"
+  "studioEdDeleteBtn": "Elimina",
+  "authMergeErrUnauthenticated": "La sessione di verifica è scaduta. I progressi ospite sono al sicuro su questo dispositivo: verifica di nuovo l’email per completare.",
+  "authMergeErrUserNotFound": "Impossibile trovare l’account per completare l’unione. Nulla è andato perso, puoi riprovare in sicurezza.",
+  "authMergeErrRateLimited": "Troppi tentativi di unione al momento. Nulla è andato perso: attendi un attimo e riprova.",
+  "authMergeErrNetwork": "Impossibile raggiungere il server. Nulla è andato perso: controlla la connessione e riprova.",
+  "authMergeErrFailed": "Impossibile unire i progressi per un problema del server. Nulla è andato perso, puoi riprovare in sicurezza.",
+  "authCombinedPreview": "Risultato combinato: {xp} XP · serie di {streak} giorni · {saved} salvati / apprezzati",
+  "authVerifyEmailAgainBtn": "Verifica di nuovo l’email",
+  "authMergingBtn": "Unione in corso...",
+  "authRetryMergeXpBtn": "Riprova unione ora (+{xp} XP)",
+  "authRetryMergeSavedBtn": "Riprova unione ora ({count} salvati)",
+  "authDecideLaterBtn": "Decidi più tardi e continua come ospite",
+  "studioEdUpgradeBtn": "Passa a Pro",
+  "studioEdUnlockUnlimitedAiBtn": "Sblocca IA illimitata (Pro)"
 }

@@ -605,5 +605,18 @@
   "studioEdSlideDropoffLabel": "Отток по слайдам",
   "studioEdEditBtn": "Редактировать",
   "studioEdCopyEmbedBtn": "Копировать код",
-  "studioEdDeleteBtn": "Удалить"
+  "studioEdDeleteBtn": "Удалить",
+  "authMergeErrUnauthenticated": "Сессия подтверждения истекла. Гостевой прогресс сохранён на этом устройстве — подтвердите e-mail ещё раз, чтобы завершить.",
+  "authMergeErrUserNotFound": "Не удалось найти аккаунт для объединения. Ничего не потеряно — вы можете безопасно повторить попытку.",
+  "authMergeErrRateLimited": "Слишком много попыток объединения. Ничего не потеряно — подождите немного и повторите попытку.",
+  "authMergeErrNetwork": "Не удалось связаться с сервером. Ничего не потеряно — проверьте соединение и повторите попытку.",
+  "authMergeErrFailed": "Не удалось объединить прогресс из-за ошибки сервера. Ничего не потеряно — вы можете безопасно повторить попытку.",
+  "authCombinedPreview": "Итог объединения: {xp} XP · серия {streak} дн. · {saved} сохр. / лайков",
+  "authVerifyEmailAgainBtn": "Подтвердить e-mail снова",
+  "authMergingBtn": "Объединение...",
+  "authRetryMergeXpBtn": "Повторить объединение (+{xp} XP)",
+  "authRetryMergeSavedBtn": "Повторить объединение ({count} сохр.)",
+  "authDecideLaterBtn": "Решить позже и продолжить как гость",
+  "studioEdUpgradeBtn": "Улучшить",
+  "studioEdUnlockUnlimitedAiBtn": "Безлимитный ИИ (Pro)"
 }

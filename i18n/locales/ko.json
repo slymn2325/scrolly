@@ -605,5 +605,18 @@
   "studioEdSlideDropoffLabel": "슬라이드별 이탈률",
   "studioEdEditBtn": "편집",
   "studioEdCopyEmbedBtn": "임베드 복사",
-  "studioEdDeleteBtn": "삭제"
+  "studioEdDeleteBtn": "삭제",
+  "authMergeErrUnauthenticated": "인증 세션이 만료되었습니다. 게스트 진행 상황은 이 기기에 안전하게 보관되어 있습니다. 이메일을 다시 인증해 완료하세요.",
+  "authMergeErrUserNotFound": "병합을 완료할 계정을 찾지 못했습니다. 데이터는 손실되지 않았으며 안전하게 다시 시도할 수 있습니다.",
+  "authMergeErrRateLimited": "병합 시도가 너무 많습니다. 데이터는 안전합니다 — 잠시 후 다시 시도하세요.",
+  "authMergeErrNetwork": "서버에 연결할 수 없습니다. 데이터는 안전합니다 — 연결을 확인하고 다시 시도하세요.",
+  "authMergeErrFailed": "서버 문제로 진행 상황을 병합하지 못했습니다. 데이터는 손실되지 않았으며 안전하게 다시 시도할 수 있습니다.",
+  "authCombinedPreview": "병합 결과: {xp} XP · {streak}일 연속 · 저장/좋아요 {saved}개",
+  "authVerifyEmailAgainBtn": "이메일 다시 인증하기",
+  "authMergingBtn": "병합 중...",
+  "authRetryMergeXpBtn": "지금 병합 다시 시도 (+{xp} XP)",
+  "authRetryMergeSavedBtn": "지금 병합 다시 시도 ({count}개 저장)",
+  "authDecideLaterBtn": "나중에 결정하고 게스트로 계속하기",
+  "studioEdUpgradeBtn": "업그레이드",
+  "studioEdUnlockUnlimitedAiBtn": "무제한 AI 잠금 해제 (Pro)"
 }

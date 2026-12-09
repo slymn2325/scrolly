@@ -605,5 +605,18 @@
   "studioEdSlideDropoffLabel": "Retenção por slide",
   "studioEdEditBtn": "Editar",
   "studioEdCopyEmbedBtn": "Copiar embed",
-  "studioEdDeleteBtn": "Excluir"
+  "studioEdDeleteBtn": "Excluir",
+  "authMergeErrUnauthenticated": "Sua sessão de verificação expirou. Seu progresso como visitante está seguro neste dispositivo — verifique seu e-mail novamente para concluir.",
+  "authMergeErrUserNotFound": "Não encontramos sua conta para concluir a mesclagem. Nada foi perdido e você pode tentar novamente com segurança.",
+  "authMergeErrRateLimited": "Muitas tentativas de mesclagem agora. Nada foi perdido — aguarde um momento e tente novamente.",
+  "authMergeErrNetwork": "Não foi possível conectar ao servidor. Nada foi perdido — verifique sua conexão e tente novamente.",
+  "authMergeErrFailed": "Não foi possível combinar seu progresso devido a um problema no servidor. Nada foi perdido e você pode tentar novamente.",
+  "authCombinedPreview": "Resultado combinado: {xp} XP · sequência de {streak} dias · {saved} salvos / curtidos",
+  "authVerifyEmailAgainBtn": "Verificar e-mail novamente",
+  "authMergingBtn": "Mesclando...",
+  "authRetryMergeXpBtn": "Tentar mesclar agora (+{xp} XP)",
+  "authRetryMergeSavedBtn": "Tentar mesclar agora ({count} salvos)",
+  "authDecideLaterBtn": "Decidir depois e continuar como visitante",
+  "studioEdUpgradeBtn": "Upgrade",
+  "studioEdUnlockUnlimitedAiBtn": "Desbloquear IA ilimitada (Pro)"
 }

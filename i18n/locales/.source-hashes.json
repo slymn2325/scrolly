@@ -605,5 +605,18 @@
   "studioEdSlideDropoffLabel": "fd8abbd112e08530",
   "studioEdEditBtn": "464c4ffd019e1e96",
   "studioEdCopyEmbedBtn": "b7708016571e8c01",
-  "studioEdDeleteBtn": "e2d0a54968ead24e"
+  "studioEdDeleteBtn": "e2d0a54968ead24e",
+  "authMergeErrUnauthenticated": "bb19800be3271ece",
+  "authMergeErrUserNotFound": "95015aa8d2d641f3",
+  "authMergeErrRateLimited": "0ee00223ef11c1d5",
+  "authMergeErrNetwork": "b624de9bc90b4142",
+  "authMergeErrFailed": "3fd0dfbd82c60307",
+  "authCombinedPreview": "d037b991ae2b9512",
+  "authVerifyEmailAgainBtn": "893c86bdeafeae1d",
+  "authMergingBtn": "93ab23fa81bc766c",
+  "authRetryMergeXpBtn": "4413b1a096a2ccfe",
+  "authRetryMergeSavedBtn": "0aaaf7a922bcfd93",
+  "authDecideLaterBtn": "9e03148f23adc9c4",
+  "studioEdUpgradeBtn": "7ec0261b8e8aa3e0",
+  "studioEdUnlockUnlimitedAiBtn": "0b8c30f03f6b4935"
 }

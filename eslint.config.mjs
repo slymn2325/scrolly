@@ -169,6 +169,8 @@ const LEGACY_BILINGUAL_FILES = [
   'components/LeaderboardModal.tsx',
   'components/LearnWordCardInteractive.tsx',
   'components/MemoryQuizCard.tsx',
+  'components/MiniOnboardingHint.tsx',
+  'components/MythFactSlide.tsx',
   'components/NativeAdSlide.tsx',
   'components/NotFoundView.tsx',
   'components/NotificationsSheet.tsx',
@@ -184,6 +186,7 @@ const LEGACY_BILINGUAL_FILES = [
   'components/StoryShareModal.tsx',
   'components/TikTokFactSlide.tsx',
   'components/TikTokFeed.tsx',
+  'components/TimelineSlide.tsx',
   'components/TopicRadarChart.tsx',
   'components/TrustPageShell.tsx',
   'components/VocabularySlide.tsx',
@@ -196,6 +199,7 @@ const LEGACY_BILINGUAL_FILES = [
   'components/sketch/ScienceWeirdSketches.tsx',
   'components/sketch/SpaceNatureSketches.tsx',
   'components/stories/ScrollyStoryPlayer.tsx',
+  'components/stories/StudioProUpgradeModal.tsx',
 ];
 
 /**

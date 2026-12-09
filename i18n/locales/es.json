@@ -605,5 +605,18 @@
   "studioEdSlideDropoffLabel": "Retención por diapositiva",
   "studioEdEditBtn": "Editar",
   "studioEdCopyEmbedBtn": "Copiar embed",
-  "studioEdDeleteBtn": "Eliminar"
+  "studioEdDeleteBtn": "Eliminar",
+  "authMergeErrUnauthenticated": "Tu sesión de verificación expiró. Tu progreso de invitado está a salvo en este dispositivo; verifica tu correo de nuevo para terminar.",
+  "authMergeErrUserNotFound": "No encontramos tu cuenta para completar la fusión. No se perdió nada y puedes reintentar con seguridad.",
+  "authMergeErrRateLimited": "Demasiados intentos de fusión ahora. No se perdió nada; espera un momento y vuelve a intentarlo.",
+  "authMergeErrNetwork": "No pudimos conectar con el servidor. No se perdió nada; revisa tu conexión e inténtalo de nuevo.",
+  "authMergeErrFailed": "No pudimos combinar tu progreso por un problema del servidor. No se perdió nada y puedes reintentar con seguridad.",
+  "authCombinedPreview": "Resultado combinado: {xp} XP · racha de {streak} días · {saved} guardados / me gusta",
+  "authVerifyEmailAgainBtn": "Verificar correo de nuevo",
+  "authMergingBtn": "Combinando...",
+  "authRetryMergeXpBtn": "Reintentar fusión ahora (+{xp} XP)",
+  "authRetryMergeSavedBtn": "Reintentar fusión ahora ({count} guardados)",
+  "authDecideLaterBtn": "Decidir después y seguir como invitado",
+  "studioEdUpgradeBtn": "Mejorar",
+  "studioEdUnlockUnlimitedAiBtn": "Desbloquear IA ilimitada (Pro)"
 }

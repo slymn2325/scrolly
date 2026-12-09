@@ -80,6 +80,11 @@ interface LazyAuthPromptProps {
   uiStrings?: UiStrings;
   darkMode?: boolean;
   currentXp: number;
+  pendingMerge?: {
+    existingAccountSummary: AccountProgressSummary;
+    guestSummary: AccountProgressSummary;
+  } | null;
+  onPendingMergeCleared?: () => void;
   onCloseModal: () => void;
   onDismissNudge: () => void;
   onOpenModalFromNudge: () => void;
@@ -135,6 +140,26 @@ function mapOtpError(code: string | undefined, t: UiStrings, cooldownSec?: numbe
   }
 }
 
+function mapMergeError(code: string | undefined, t: UiStrings): string {
+  switch (code) {
+    case 'unauthenticated':
+      return t.authMergeErrUnauthenticated;
+    case 'user_not_found':
+      return t.authMergeErrUserNotFound;
+    case 'rate_limited':
+      return t.authMergeErrRateLimited;
+    case 'network_error':
+      return t.authMergeErrNetwork;
+    case 'merge_failed':
+    case 'payload_too_large':
+    case 'invalid_json':
+    case 'forbidden_origin':
+    case undefined:
+    default:
+      return t.authMergeErrFailed;
+  }
+}
+
 function findNudgeHeader(): HTMLElement | null {
   const settings = document.querySelector('[data-testid="profile-settings-btn"]');
   const leaderboardTitle = document.querySelector('[data-testid="leaderboard-modal"] h2');
@@ -158,6 +183,8 @@ export default function LazyAuthPrompt({
   uiStrings,
   darkMode: _darkMode = true,
   currentXp,
+  pendingMerge = null,
+  onPendingMergeCleared,
   onCloseModal,
   onDismissNudge,
   onOpenModalFromNudge,
@@ -184,16 +211,23 @@ export default function LazyAuthPrompt({
   const reduced = useReducedMotion() === true;
   const [mounted, setMounted] = useState(false);
   const [nudgeHost, setNudgeHost] = useState<HTMLElement | null>(null);
-  const [step, setStep] = useState<'email' | 'code' | 'merge-choice'>('email');
+  const [step, setStep] = useState<'email' | 'code' | 'merge-choice'>(
+    pendingMerge ? 'merge-choice' : 'email'
+  );
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [devOtpCode, setDevOtpCode] = useState<string | null>(null);
   const [cooldownSec, setCooldownSec] = useState(0);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [pendingUser, setPendingUser] = useState<AuthUserDto | null>(null);
-  const [existingSummary, setExistingSummary] = useState<AccountProgressSummary | null>(null);
-  const [guestSummary, setGuestSummary] = useState<AccountProgressSummary | null>(null);
+  const [mergeFailed, setMergeFailed] = useState(false);
+  const [mergeErrorCode, setMergeErrorCode] = useState<string | null>(null);
+  const [existingSummary, setExistingSummary] = useState<AccountProgressSummary | null>(
+    pendingMerge?.existingAccountSummary ?? null
+  );
+  const [guestSummary, setGuestSummary] = useState<AccountProgressSummary | null>(
+    pendingMerge?.guestSummary ?? null
+  );
 
   useEscapeClose(open, onCloseModal);
 
@@ -241,12 +275,26 @@ export default function LazyAuthPrompt({
   }, [nudgeOpen, open, nudgePlacement]);
 
   useEffect(() => {
+    if (!pendingMerge) return;
+    setExistingSummary(pendingMerge.existingAccountSummary);
+    setGuestSummary(pendingMerge.guestSummary);
+    setStep('merge-choice');
+  }, [pendingMerge]);
+
+  useEffect(() => {
     if (!open) {
       setErrorMsg(null);
+      setMergeErrorCode(null);
       return;
     }
+    if (pendingMerge) {
+      setExistingSummary(pendingMerge.existingAccountSummary);
+      setGuestSummary(pendingMerge.guestSummary);
+      setStep('merge-choice');
+    }
     setErrorMsg(null);
-  }, [open]);
+    setMergeErrorCode(null);
+  }, [open, pendingMerge]);
 
   useEffect(() => {
     if (cooldownSec <= 0) return;
@@ -302,22 +350,26 @@ export default function LazyAuthPrompt({
     });
     setBusy(false);
 
-    if (!res.ok || !res.authenticated || !res.user) {
-      setErrorMsg(mapOtpError(res.error, t));
+    if (res.ok && res.needsMergeChoice && res.existingAccountSummary && res.guestSummary) {
+      setExistingSummary(res.existingAccountSummary);
+      setGuestSummary(res.guestSummary);
+      setMergeFailed(false);
+      setMergeErrorCode(null);
+      setStep('merge-choice');
       return;
     }
 
-    if (res.needsMergeChoice && res.existingAccountSummary && res.guestSummary) {
-      setPendingUser(res.user);
-      setExistingSummary(res.existingAccountSummary);
-      setGuestSummary(res.guestSummary);
-      setStep('merge-choice');
+    if (!res.ok || !res.authenticated || !res.user) {
+      setErrorMsg(mapOtpError(res.error, t));
       return;
     }
 
     setStep('email');
     setCode('');
     setDevOtpCode(null);
+    setMergeFailed(false);
+    setMergeErrorCode(null);
+    onPendingMergeCleared?.();
     onAuthenticated(res.user, res.replaceLocal ? 'keep_existing' : 'merge', {
       resetDeviceId: Boolean(res.resetDeviceId),
     });
@@ -326,22 +378,26 @@ export default function LazyAuthPrompt({
   const handleResolveMergeChoice = async (mode: GuestMergeMode) => {
     setBusy(true);
     setErrorMsg(null);
+    setMergeErrorCode(null);
     const res = await mergeGuestToUser({ mode });
     setBusy(false);
 
-    const finalUser = res.ok && res.user ? res.user : pendingUser;
-    if (!finalUser) {
-      setErrorMsg(mapOtpError(res.error, t));
+    if (!res.ok || !res.authenticated || !res.user) {
+      setMergeFailed(true);
+      setMergeErrorCode(res.error ?? 'merge_failed');
+      setErrorMsg(mapMergeError(res.error, t));
       return;
     }
 
+    setMergeFailed(false);
+    setMergeErrorCode(null);
     setStep('email');
     setCode('');
     setDevOtpCode(null);
-    setPendingUser(null);
     setExistingSummary(null);
     setGuestSummary(null);
-    onAuthenticated(finalUser, 'keep_existing');
+    onPendingMergeCleared?.();
+    onAuthenticated(res.user, 'keep_existing');
   };
 
   const surfaceClass = 'border border-cik-line bg-cik-surface text-cik-text';
@@ -490,15 +546,15 @@ export default function LazyAuthPrompt({
 
               {step === 'merge-choice' && existingSummary && guestSummary ? (
                 <div data-testid="lazy-auth-merge-choice" className="mt-4 flex flex-col gap-3">
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="relative grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div
                       data-testid="auth-existing-account-summary"
-                      className="rounded-cik-md border border-cik-line bg-cik-surface-2 p-3"
+                      className="rounded-cik-md border border-cik-line bg-cik-surface-2 p-3.5"
                     >
-                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta">
+                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-text-3">
                         {t.authExistingAccountLabel}
                       </p>
-                      <p className="cik-headline mt-1 truncate text-cik-text">
+                      <p className="cik-headline mt-1.5 truncate text-cik-text">
                         {existingSummary.nickname}
                       </p>
                       <p className="cik-caption-1 cik-tabular mt-1 text-cik-text-2">
@@ -511,13 +567,20 @@ export default function LazyAuthPrompt({
                     </div>
 
                     <div
-                      data-testid="auth-guest-device-summary"
-                      className="rounded-cik-md border border-cik-line bg-cik-pink p-3"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-1/2 top-1/2 z-10 hidden h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-cik-line bg-cik-surface text-xs font-bold text-cik-text-2 shadow-sm sm:flex"
                     >
-                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-text-2">
+                      +
+                    </div>
+
+                    <div
+                      data-testid="auth-guest-device-summary"
+                      className="rounded-cik-md border border-cik-cta/25 bg-cik-pink p-3.5"
+                    >
+                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta">
                         {t.authGuestDeviceLabel}
                       </p>
-                      <p className="cik-headline mt-1 truncate text-cik-text">
+                      <p className="cik-headline mt-1.5 truncate text-cik-text">
                         {guestSummary.nickname}
                       </p>
                       <p className="cik-caption-1 cik-tabular mt-1 text-cik-text-2">
@@ -530,15 +593,77 @@ export default function LazyAuthPrompt({
                     </div>
                   </div>
 
-                  <div className="mt-1 flex flex-col gap-2">
+                  <div
+                    data-testid="auth-combined-preview"
+                    className="cik-footnote cik-tabular rounded-cik-md border border-cik-mint-text/20 bg-cik-mint px-3.5 py-2.5 text-center font-semibold text-cik-mint-text"
+                  >
+                    {formatUiString(t.authCombinedPreview, {
+                      xp: (existingSummary.xp + guestSummary.xp).toLocaleString(),
+                      streak: Math.max(existingSummary.streak, guestSummary.streak),
+                      saved: existingSummary.savedCount + guestSummary.savedCount,
+                    })}
+                  </div>
+
+                  <div className="mt-1 flex flex-col gap-2.5">
+                    {mergeErrorCode === 'unauthenticated' ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        data-testid="auth-choice-reverify"
+                        onClick={() => {
+                          setStep('email');
+                          setErrorMsg(null);
+                          setMergeFailed(false);
+                          setMergeErrorCode(null);
+                          setExistingSummary(null);
+                          setGuestSummary(null);
+                          onPendingMergeCleared?.();
+                        }}
+                        className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
+                      >
+                        <Mail size={16} strokeWidth={2} aria-hidden="true" />
+                        <span>
+                          {t.authVerifyEmailAgainBtn}
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        data-testid="auth-choice-merge-both"
+                        onClick={() => void handleResolveMergeChoice('merge')}
+                        className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
+                      >
+                        <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
+                        <span>
+                          {busy
+                            ? t.authMergingBtn
+                            : mergeFailed
+                              ? guestSummary.xp > 0
+                                ? formatUiString(t.authRetryMergeXpBtn, {
+                                    xp: guestSummary.xp.toLocaleString(),
+                                  })
+                                : formatUiString(t.authRetryMergeSavedBtn, {
+                                    count: guestSummary.savedCount,
+                                  })
+                              : guestSummary.xp > 0
+                                ? formatUiString(t.authMergeBothXpBtn, {
+                                    xp: guestSummary.xp.toLocaleString(),
+                                  })
+                                : formatUiString(t.authMergeBothSavedBtn, {
+                                    count: guestSummary.savedCount,
+                                  })}
+                        </span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       disabled={busy}
                       data-testid="auth-choice-keep-existing"
                       onClick={() => void handleResolveMergeChoice('keep_existing')}
-                      className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
+                      className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-4 text-cik-text transition-colors hover:bg-cik-surface-2 disabled:opacity-60"
                     >
-                      <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                       <span>
                         {formatUiString(t.authKeepExistingBtn, {
                           xp: existingSummary.xp.toLocaleString(),
@@ -549,20 +674,11 @@ export default function LazyAuthPrompt({
                     <button
                       type="button"
                       disabled={busy}
-                      data-testid="auth-choice-merge-both"
-                      onClick={() => void handleResolveMergeChoice('merge')}
-                      className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface-2 px-4 text-cik-text disabled:opacity-60"
+                      data-testid="auth-choice-decide-later"
+                      onClick={onCloseModal}
+                      className="cik-caption-1 w-full py-1.5 text-center font-medium text-cik-text-2 transition-colors hover:text-cik-text disabled:opacity-60"
                     >
-                      <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
-                      <span>
-                        {guestSummary.xp > 0
-                          ? formatUiString(t.authMergeBothXpBtn, {
-                              xp: guestSummary.xp.toLocaleString(),
-                            })
-                          : formatUiString(t.authMergeBothSavedBtn, {
-                              count: guestSummary.savedCount,
-                            })}
-                      </span>
+                      {t.authDecideLaterBtn}
                     </button>
                   </div>
                 </div>

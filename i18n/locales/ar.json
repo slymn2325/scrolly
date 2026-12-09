@@ -605,5 +605,18 @@
   "studioEdSlideDropoffLabel": "معدل التفاعل لكل شريحة",
   "studioEdEditBtn": "تعديل",
   "studioEdCopyEmbedBtn": "نسخ التضمين",
-  "studioEdDeleteBtn": "حذف"
+  "studioEdDeleteBtn": "حذف",
+  "authMergeErrUnauthenticated": "انتهت صلاحية جلسة التحقق. تقدمك كضيف محفوظ بأمان على هذا الجهاز — تحقق من بريدك الإلكتروني مجددًا للمتابعة.",
+  "authMergeErrUserNotFound": "تعذر العثور على حسابك لإكمال الدمج. لم يُفقد أي شيء ويمكنك المحاولة مجددًا بأمان.",
+  "authMergeErrRateLimited": "محاولات دمج كثيرة جدًا الآن. لم يُفقد أي شيء — انتظر لحظة وحاول مجددًا بأمان.",
+  "authMergeErrNetwork": "تعذر الاتصال بالخادم. لم يُفقد أي شيء — تحقق من اتصالك وحاول مجددًا بأمان.",
+  "authMergeErrFailed": "تعذر إكمال دمج تقدمك بسبب مشكلة في الخادم. لم يُفقد أي شيء ويمكنك المحاولة مجددًا بأمان.",
+  "authCombinedPreview": "النتيجة المدمجة: {xp} XP · سلسلة {streak} يوم · {saved} محفوظ / مُعجب به",
+  "authVerifyEmailAgainBtn": "التحقق من البريد مجددًا",
+  "authMergingBtn": "جارٍ الدمج...",
+  "authRetryMergeXpBtn": "إعادة محاولة الدمج الآن (+{xp} XP)",
+  "authRetryMergeSavedBtn": "إعادة محاولة الدمج الآن ({count} محفوظ)",
+  "authDecideLaterBtn": "القرار لاحقًا والمتابعة كضيف",
+  "studioEdUpgradeBtn": "ترقية",
+  "studioEdUnlockUnlimitedAiBtn": "افتح الذكاء الاصطناعي غير المحدود (Pro)"
 }

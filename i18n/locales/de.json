@@ -605,5 +605,18 @@
   "studioEdSlideDropoffLabel": "Abbruch pro Slide",
   "studioEdEditBtn": "Bearbeiten",
   "studioEdCopyEmbedBtn": "Embed kopieren",
-  "studioEdDeleteBtn": "Löschen"
+  "studioEdDeleteBtn": "Löschen",
+  "authMergeErrUnauthenticated": "Deine Bestätigungssitzung ist abgelaufen. Dein Gastfortschritt ist auf diesem Gerät sicher — bestätige deine E-Mail erneut, um fortzufahren.",
+  "authMergeErrUserNotFound": "Dein Konto konnte für die Zusammenführung nicht gefunden werden. Nichts ging verloren, du kannst es sicher erneut versuchen.",
+  "authMergeErrRateLimited": "Gerade zu viele Versuche. Nichts ging verloren — warte kurz und versuche es sicher erneut.",
+  "authMergeErrNetwork": "Server nicht erreichbar. Nichts ging verloren — prüfe deine Verbindung und versuche es erneut.",
+  "authMergeErrFailed": "Dein Fortschritt konnte wegen eines Serverproblems nicht zusammengeführt werden. Nichts ging verloren, versuche es sicher erneut.",
+  "authCombinedPreview": "Kombiniertes Ergebnis: {xp} XP · {streak}-Tage-Serie · {saved} gespeichert / gelikt",
+  "authVerifyEmailAgainBtn": "E-Mail erneut bestätigen",
+  "authMergingBtn": "Wird zusammengeführt...",
+  "authRetryMergeXpBtn": "Jetzt erneut zusammenführen (+{xp} XP)",
+  "authRetryMergeSavedBtn": "Jetzt erneut zusammenführen ({count} gespeichert)",
+  "authDecideLaterBtn": "Später entscheiden und als Gast weiterlesen",
+  "studioEdUpgradeBtn": "Upgrade",
+  "studioEdUnlockUnlimitedAiBtn": "Unbegrenzte KI freischalten (Pro)"
 }

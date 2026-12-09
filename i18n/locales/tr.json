@@ -605,5 +605,18 @@
   "studioEdSlideDropoffLabel": "Slayt Bazlı İlgi / Drop-off",
   "studioEdEditBtn": "Düzenle",
   "studioEdCopyEmbedBtn": "Embed Kopyala",
-  "studioEdDeleteBtn": "Sil"
+  "studioEdDeleteBtn": "Sil",
+  "authMergeErrUnauthenticated": "Doğrulama oturumun sona erdi. Misafir ilerlemen bu cihazda güvende; devam etmek için e-postanı tekrar doğrula.",
+  "authMergeErrUserNotFound": "Birleştirmeyi tamamlamak için hesabın bulunamadı. Hiçbir şey kaybolmadı, güvenle tekrar deneyebilirsin.",
+  "authMergeErrRateLimited": "Şu anda çok fazla deneme yapıldı. Hiçbir şey kaybolmadı — birkaç saniye bekleyip tekrar dene.",
+  "authMergeErrNetwork": "Sunucuya ulaşılamadı. Misafir ilerlemen bu cihazda güvende — bağlantını kontrol edip tekrar dene.",
+  "authMergeErrFailed": "Bir sunucu sorunu nedeniyle ilerlemeni birleştiremedik. Hiçbir şey kaybolmadı ve güvenle tekrar deneyebilirsin.",
+  "authCombinedPreview": "Birleşik sonuç: {xp} XP · {streak} gün seri · {saved} kaydedilen / beğenilen",
+  "authVerifyEmailAgainBtn": "E-postayı tekrar doğrula",
+  "authMergingBtn": "Birleştiriliyor...",
+  "authRetryMergeXpBtn": "Birleştirmeyi şimdi tekrar dene (+{xp} XP)",
+  "authRetryMergeSavedBtn": "Birleştirmeyi şimdi tekrar dene ({count} kayıt)",
+  "authDecideLaterBtn": "Daha sonra karar ver ve misafir olarak devam et",
+  "studioEdUpgradeBtn": "Yükselt",
+  "studioEdUnlockUnlimitedAiBtn": "Sınırsız AI’ı Aç (Pro)"
 }
