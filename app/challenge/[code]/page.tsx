@@ -4,6 +4,7 @@ import ChallengeArenaClient from '@/components/ChallengeArenaClient';
 import {
   challengeOgTitle,
   challengePublicUrl,
+  getChallengeAttempts,
   getChallengeByCode,
   isValidChallengeCode,
   resolveChallengeQuestions,
@@ -58,13 +59,17 @@ export default async function ChallengePage({ params }: PageProps) {
   const challenge = await getChallengeByCode(code);
   if (!challenge) notFound();
 
-  const { questions, vocabularyPool } = await resolveChallengeQuestions(challenge);
+  const [{ questions, vocabularyPool }, initialAttempts] = await Promise.all([
+    resolveChallengeQuestions(challenge),
+    getChallengeAttempts(challenge.code, 50),
+  ]);
 
   return (
     <ChallengeArenaClient
       challenge={challenge}
       questions={questions}
       vocabularyPool={vocabularyPool}
+      initialAttempts={initialAttempts}
     />
   );
 }

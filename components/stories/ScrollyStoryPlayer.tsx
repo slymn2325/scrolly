@@ -11,6 +11,7 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
+import AccessibleLoopVideo from '@/components/AccessibleLoopVideo';
 import GuessWidget from '@/components/GuessWidget';
 import type { GuessChallenge } from '@/types/fact';
 import {
@@ -523,16 +524,15 @@ export default function ScrollyStoryPlayer({
                   ) : null}
                   {resolvedMediaUrl ? (
                     isVideo ? (
-                      <video
+                      <AccessibleLoopVideo
                         src={resolvedMediaUrl}
                         poster={posterUrl}
+                        active={idx === currentIndex}
                         preload={idx === 0 ? 'auto' : 'metadata'}
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
+                        lang={language}
                         onLoadedData={handleMediaLoad}
                         onError={handleMediaErr}
+                        buttonClassName="absolute right-3 top-3 z-20"
                         className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                       />
                     ) : (
@@ -568,7 +568,7 @@ export default function ScrollyStoryPlayer({
                   }}
                   className="relative z-content flex h-full min-h-0 flex-col justify-between overflow-hidden"
                 >
-                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
+                  <div className={`flex shrink-0 flex-wrap items-center justify-between gap-2 p-3 ${isVideo ? 'pr-16' : ''}`}>
                     <span className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-bg/85 px-2.5 py-1 text-[11px] font-extrabold text-cik-cta backdrop-blur-md">
                       <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>

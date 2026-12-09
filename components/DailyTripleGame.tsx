@@ -35,8 +35,8 @@ import { getOrCreateDeviceId, trackEvent } from '@/lib/telemetry';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import type { FactCard, LocalizedContent } from '@/types/fact';
 import {
-  buildFactHref,
   getFactPrimarySlug,
+  getFactUrl,
 } from '@/utils/factsData';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
 import { loadUserMemory, recordCategoryGuessAccuracy, addUserXp } from '@/utils/userMemory';
@@ -1200,7 +1200,7 @@ export default function DailyTripleGame({
                           {langCode === 'tr' ? `%${step.accuracyPct}` : `${step.accuracyPct}%`}
                         </span>
                         <Link
-                          href={buildFactHref(step.slug, baseLang)}
+                          href={getFactUrl(fact, baseLang)}
                           className="cik-caption-2 inline-flex min-h-9 items-center rounded-xl border border-cik-line bg-cik-surface px-2.5 text-cik-text hover:border-cik-cta"
                         >
                           {copy.readFact}
@@ -1320,8 +1320,9 @@ export default function DailyTripleGame({
     <div className="flex min-h-[100dvh] w-full bg-cik-bg text-cik-text">
       <DesktopLeftNav
         activeRoute="daily"
-        activeTab="explore"
+        activeTab="quiz"
         lang={baseLang}
+        uiLang={langCode}
         darkMode={sidebarMem.darkMode}
         showQuizDot={false}
         xp={sidebarMem.xp}
