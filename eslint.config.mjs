@@ -78,6 +78,14 @@ export default tseslint.config(
     },
   },
   {
+    files: ['components/RootHtmlShell.tsx'],
+    rules: {
+      // RootHtmlShell renders the App Router root <html>/<head> shell for app/layout.tsx;
+      // @next/next/no-head-element only auto-exempts paths containing "app/".
+      '@next/next/no-head-element': 'off',
+    },
+  },
+  {
     plugins: {
       'react-hooks': reactHooks,
     },
