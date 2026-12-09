@@ -46,15 +46,19 @@ export function resolveBaseFallbackLocale(value: unknown): SupportedLocale {
 
 /**
  * Client-safe locale-aware fact path builder.
- * Preserves `/fact/<slug>` for Turkish, `/en/fact/<slug>` for English,
- * and `/<lang>/fact/<slug>` for the other 10 enabled locales.
+ * Routes Turkish to `/kart/<slug>`, English to `/en/fact/<slug>`,
+ * and the other 10 enabled locales to `/<lang>/fact/<slug>`.
  */
 export function buildFactPathForLang(
   primarySlug: string,
-  lang: EnabledLanguageCode
+  lang: EnabledLanguageCode,
+  kartSlug?: string
 ): string {
+  if (lang === 'tr') {
+    const cleanKartSlug = encodeURIComponent(String(kartSlug || primarySlug || '').trim());
+    return `/kart/${cleanKartSlug}`;
+  }
   const cleanSlug = encodeURIComponent(String(primarySlug || '').trim());
-  if (lang === 'tr') return `/fact/${cleanSlug}`;
   if (lang === 'en') return `/en/fact/${cleanSlug}`;
   return `/${lang}/fact/${cleanSlug}`;
 }
@@ -425,4 +429,21 @@ export function writeLanguageCookie(lang: SupportedLocale | AppLocale): void {
 
 export function getDirectionForLocale(lang: string | null | undefined): 'ltr' | 'rtl' {
   return getLanguageMeta(lang)?.dir ?? 'ltr';
+}
+
+export interface LangDirProps {
+  lang?: string;
+  dir?: 'ltr' | 'rtl';
+}
+
+export function getLangDirProps(
+  code: string | null | undefined,
+  fallback?: string
+): LangDirProps {
+  const meta = getLanguageMeta(code) ?? (fallback ? getLanguageMeta(fallback) : undefined);
+  if (!meta) return {};
+  return {
+    lang: meta.code,
+    dir: meta.dir,
+  };
 }

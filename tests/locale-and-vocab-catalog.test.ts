@@ -234,9 +234,9 @@ test('TimelineSlide, MythFactSlide, GuessBellCurve, RelatedFactChain, and Studio
     assert.equal(resolveStudioGateLanguage({ docLang: code }), 'en');
   }
 
-  // Verify Turkish & English paths remain preserved
+  // Verify Turkish (/kart/) & English (/en/fact/) paths remain preserved
   const trRel = resolveRelatedFactPresentation(SAMPLE_FACT, 'tr', 'octopus-three-hearts');
-  assert.equal(trRel.href, '/fact/octopus-three-hearts');
+  assert.equal(trRel.href, '/kart/turkish-title-leak');
   assert.equal(trRel.title, SAMPLE_FACT.tr.title);
 
   const enRel = resolveRelatedFactPresentation(SAMPLE_FACT, 'en', 'octopus-three-hearts');

@@ -10,6 +10,7 @@ import {
 import type { FactCard, LocalizedContent, TimelineEventItem } from '@/types/fact';
 import type { StoryLanguage } from '@/types/story';
 import { safeExternalHref } from '@/utils/phoneticDisplay';
+import { getTurkishFactSlug } from '@/utils/turkishSeo';
 
 export interface ClientFactCopy {
   langCode: EnabledLanguageCode;
@@ -107,7 +108,7 @@ export function resolveRelatedFactPresentation(
   const baseLang = resolveBaseFallbackLocale(langCode);
   const translated = getTranslatedOverlay(fact, langCode);
   const title = translated?.title?.trim() || fact[baseLang].title;
-  const href = buildFactPathForLang(primarySlug, langCode);
+  const href = buildFactPathForLang(primarySlug, langCode, getTurkishFactSlug(fact));
   return { langCode, baseLang, title, href };
 }
 

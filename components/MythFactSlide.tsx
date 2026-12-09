@@ -231,7 +231,7 @@ const MYTH_COPY: Record<EnabledLanguageCode, MythCopy> = {
   },
 };
 
-function resolveMythPayload(fact: FactCard, code: EnabledLanguageCode): {
+export function resolveMythPayload(fact: FactCard, code: EnabledLanguageCode): {
   claim: string;
   verdict: 'myth' | 'fact' | 'nuanced';
   explanation: string;
@@ -249,13 +249,21 @@ function resolveMythPayload(fact: FactCard, code: EnabledLanguageCode): {
         ? 'nuanced'
         : 'myth';
 
+  const localizedClaim = code === 'tr' ? raw.claim_tr : raw.claim_en;
+  const fallbackClaim = code === 'tr' ? raw.claim_en : raw.claim_tr;
   const claim =
+    (typeof localizedClaim === 'string' && localizedClaim.trim()) ||
     (typeof raw.claim === 'string' && raw.claim.trim()) ||
+    (typeof fallbackClaim === 'string' && fallbackClaim.trim()) ||
     translated?.title ||
     localized.title;
 
+  const localizedExplanation = code === 'tr' ? raw.explanation_tr : raw.explanation_en;
+  const fallbackExplanation = code === 'tr' ? raw.explanation_en : raw.explanation_tr;
   const explanation =
+    (typeof localizedExplanation === 'string' && localizedExplanation.trim()) ||
     (typeof raw.explanation === 'string' && raw.explanation.trim()) ||
+    (typeof fallbackExplanation === 'string' && fallbackExplanation.trim()) ||
     translated?.deepDiveDetail ||
     localized.deepDiveDetail ||
     localized.factText;
