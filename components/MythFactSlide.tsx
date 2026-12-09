@@ -365,7 +365,7 @@ export default function MythFactSlide({
           submitChoice('fact');
         }
       }}
-      className="relative flex h-full min-h-full w-full shrink-0 flex-col justify-between overflow-hidden bg-cik-bg text-cik-text select-none focus:outline-none"
+      className="relative flex h-full min-h-full w-full shrink-0 flex-col justify-between overflow-hidden bg-cik-bg text-cik-text select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--cik-focus)] focus-visible:outline-offset-[-3px]"
     >
       {/* Background stage */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden bg-cik-pink">

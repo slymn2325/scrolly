@@ -9,3 +9,4 @@ export { default as LeagueBadge } from './LeagueBadge';
 export { default as IconButton } from './IconButton';
 export { default as Toast } from './Toast';
 export { default as EmptyState } from './EmptyState';
+export { default as DisclosurePopover } from './DisclosurePopover';

@@ -699,14 +699,15 @@ export default function LeaderboardModal({
 
         {/* Dedicated pinned user bar (sticky bottom in desktop page flow) */}
         {!isLoading && (!myEntry || !isUserRowVisible) && (
-        <div
+        <button
+          type="button"
           data-testid="leaderboard-pinned-user-footer"
           onClick={scrollToMyRank}
           className={`${
             isPage ? 'sticky bottom-4 z-20' : 'mt-2 shrink-0'
-          } flex min-h-[56px] cursor-pointer items-center justify-between gap-2.5 rounded-2xl border-2 border-cik-cta bg-cik-surface/95 px-4 py-2.5 text-cik-text shadow-lg backdrop-blur-md`}
+          } flex w-full min-h-[56px] cursor-pointer items-center justify-between gap-2.5 rounded-2xl border-2 border-cik-cta bg-cik-surface/95 px-4 py-2.5 text-left text-cik-text shadow-lg backdrop-blur-md transition-colors hover:bg-cik-surface-2`}
         >
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <span className="flex min-w-0 flex-1 items-center gap-2.5">
             <span className="tabular-nums w-8 shrink-0 text-center text-xs font-extrabold text-cik-cta">
               #{myRank}
             </span>
@@ -719,8 +720,8 @@ export default function LeaderboardModal({
             <span className="shrink-0 rounded-xl bg-cik-cta px-2 py-0.5 text-[11px] font-bold text-cik-on-cta">
               {t.youTag}
             </span>
-          </div>
-          <div className="tabular-nums flex shrink-0 items-center gap-2 text-xs">
+          </span>
+          <span className="tabular-nums flex shrink-0 items-center gap-2 text-xs">
             <span className="inline-flex items-center gap-1 font-bold text-cik-butter-text">
               <img
                 src={UI_ICON_PATHS.streakFire}
@@ -735,8 +736,8 @@ export default function LeaderboardModal({
             <span className="rounded-xl bg-cik-surface-2 px-2.5 py-1 font-extrabold text-cik-text">
               {activeTabScore.toLocaleString()} XP
             </span>
-          </div>
-        </div>
+          </span>
+        </button>
         )}
           </>
         )}

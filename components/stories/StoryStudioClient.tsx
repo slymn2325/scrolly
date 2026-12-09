@@ -1170,48 +1170,54 @@ export default function StoryStudioClient({
                     key={card.id}
                     data-testid={`studio-card-row-${idx}`}
                     data-selected={selected ? 'true' : 'false'}
-                    onClick={() => setSelectedCardId(card.id)}
-                    className={`group flex cursor-pointer items-center gap-2.5 rounded-2xl border p-2.5 transition ${
+                    className={`group flex items-center gap-2.5 rounded-2xl border p-2.5 transition ${
                       selected
                         ? 'border-cik-cta bg-cik-cta/10'
                         : 'border-cik-line bg-cik-surface-2 hover:bg-cik-surface'
                     }`}
                   >
-                    <div
-                      style={{ background: getStoryGradientCss(card.gradientId, idx) }}
-                      className="relative h-12 w-10 shrink-0 overflow-hidden rounded-xl border border-cik-line"
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setSelectedCardId(card.id)}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl text-left"
                     >
-                      {card.mediaUrl ? (
-                        <img
-                          src={card.mediaUrl}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      ) : null}
-                      <span className="absolute left-1 top-1 rounded bg-cik-bg/85 px-1 text-[9px] font-extrabold text-cik-text">
-                        {idx + 1}
+                      <span
+                        style={{ background: getStoryGradientCss(card.gradientId, idx) }}
+                        className="relative block h-12 w-10 shrink-0 overflow-hidden rounded-xl border border-cik-line"
+                      >
+                        {card.mediaUrl ? (
+                          <img
+                            src={card.mediaUrl}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
+                        ) : null}
+                        <span className="absolute left-1 top-1 rounded bg-cik-bg/85 px-1 text-[9px] font-extrabold text-cik-text">
+                          {idx + 1}
+                        </span>
                       </span>
-                    </div>
 
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-extrabold text-cik-text">
-                        {card.headline}
-                      </p>
-                      <p className="truncate text-[11px] font-semibold text-cik-text-2">
-                        {card.mediaUrl
-                          ? isTr
-                            ? 'GIF / Medya'
-                            : 'GIF / Media'
-                          : isTr
-                            ? 'Degrade'
-                            : 'Gradient'}
-                        {card.quizEnabled !== false
-                          ? isTr
-                            ? ' · Hızlı Tahmin'
-                            : ' · Quick Guess'
-                          : ''}
-                      </p>
-                    </div>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-extrabold text-cik-text">
+                          {card.headline}
+                        </span>
+                        <span className="block truncate text-[11px] font-semibold text-cik-text-2">
+                          {card.mediaUrl
+                            ? isTr
+                              ? 'GIF / Medya'
+                              : 'GIF / Media'
+                            : isTr
+                              ? 'Degrade'
+                              : 'Gradient'}
+                          {card.quizEnabled !== false
+                            ? isTr
+                              ? ' · Hızlı Tahmin'
+                              : ' · Quick Guess'
+                            : ''}
+                        </span>
+                      </span>
+                    </button>
 
                     <div className="flex shrink-0 items-center gap-1">
                       <button
@@ -2443,6 +2449,7 @@ export default function StoryStudioClient({
                               href={`/embed/${encodeURIComponent(story.id)}`}
                               target="_blank"
                               rel="noopener noreferrer"
+                              aria-label={isTr ? 'Embed önizlemesini aç' : 'Open embed preview'}
                               className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-text-2"
                             >
                               <ExternalLink className="h-3 w-3" aria-hidden="true" />

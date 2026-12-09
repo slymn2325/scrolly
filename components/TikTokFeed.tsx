@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import AdSlot, { ADS_ENABLED } from '@/components/AdSlot';
 import CategoryIcon from '@/components/CategoryIcon';
+import { DisclosurePopover } from '@/components/cikartma';
 import Skeleton from '@/components/cikartma/Skeleton';
+import { useFeedFocusSync } from '@/components/useFeedFocusSync';
 import {
   type CefrLevelFilter,
   type LanguagePairSelection,
@@ -330,8 +332,6 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   const [dueSrsItems, setDueSrsItems] = useState<SrsCardState[]>([]);
   const [isCategoryDrawerOpen, setIsCategoryDrawerOpen] = useState<boolean>(false);
   const [showCategorySkeleton, setShowCategorySkeleton] = useState(false);
-  const categoryMenuRef = useRef<HTMLDivElement>(null);
-  const categoryBtnRef = useRef<HTMLButtonElement>(null);
   const [chromeBlocked, setChromeBlocked] = useState<boolean>(false);
   const [hudTraveling, setHudTraveling] = useState(false);
   const overlayLocked = Boolean(isOverlayOpen || isCategoryDrawerOpen || chromeBlocked);
@@ -919,11 +919,17 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     }
   }, [activeIndex, slides, isExploreVisible]);
 
+  const { notifyKeyboardNavigation } = useFeedFocusSync({
+    containerRef: scrollRef,
+    activeIndex,
+    enabled: isExploreVisible && !overlayLocked,
+  });
+
 const isBlockingOverlayDomOpen = (): boolean =>
   typeof document !== 'undefined' &&
   Boolean(
     document.querySelector(
-      '[aria-modal="true"], [data-testid="desktop-category-drawer"], [data-testid="category-drawer"], [role="menu"]'
+      '[aria-modal="true"], [data-testid="desktop-category-drawer"], [data-testid="category-drawer"], [data-cik-popover="true"], [role="menu"]'
     )
   );
 
@@ -976,6 +982,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
       const backward = key === 'arrowup' || key === 'pageup' || key === 'k' || (key === ' ' && e.shiftKey);
       if (!forward && !backward) return;
       e.preventDefault();
+      notifyKeyboardNavigation();
       stepOneCard(forward ? 1 : -1);
     };
 
@@ -993,7 +1000,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('scrolly-feed-step', handleFeedStep);
     };
-  }, [stepOneCard]);
+  }, [notifyKeyboardNavigation, stepOneCard]);
 
   const getActiveExpandedSheet = useCallback((): HTMLElement | null => {
     const container = scrollRef.current;
@@ -1010,7 +1017,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
       const targetEl = e.target as HTMLElement | null;
       const insideOverlayContainer = Boolean(
         targetEl?.closest(
-          '[role="menu"], [data-testid="desktop-category-drawer"], [data-testid="category-drawer"], [aria-modal="true"]'
+          '[role="menu"], [data-cik-popover="true"], [data-testid="desktop-category-drawer"], [data-testid="category-drawer"], [aria-modal="true"]'
         )
       );
       if (insideOverlayContainer) {
@@ -1129,7 +1136,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
         return;
       }
       const targetEl = e.target as HTMLElement | null;
-      if (targetEl?.closest('[role="menu"], [data-testid="desktop-category-drawer"], [data-testid="category-drawer"]')) {
+      if (targetEl?.closest('[role="menu"], [data-cik-popover="true"], [data-testid="desktop-category-drawer"], [data-testid="category-drawer"]')) {
         touchDrawerRef.current = null;
         return;
       }
@@ -1207,27 +1214,6 @@ const isBlockingOverlayDomOpen = (): boolean =>
   useEffect(() => {
     if (chromeBlocked) setIsCategoryDrawerOpen(false);
   }, [chromeBlocked]);
-
-  useEffect(() => {
-    if (!isCategoryDrawerOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      setIsCategoryDrawerOpen(false);
-      categoryBtnRef.current?.focus();
-    };
-    const onPointer = (event: PointerEvent) => {
-      const root = categoryMenuRef.current;
-      if (root && event.target instanceof Node && root.contains(event.target)) return;
-      setIsCategoryDrawerOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
-  }, [isCategoryDrawerOpen]);
 
   useEffect(() => {
     if (!showCategorySkeleton) return;
@@ -1360,22 +1346,6 @@ const isBlockingOverlayDomOpen = (): boolean =>
       data-theme={darkMode ? 'dark' : 'light'}
       className="relative mx-auto h-full w-full overflow-hidden bg-cik-bg text-cik-text"
     >
-      {isCategoryDrawerOpen && !chromeBlocked ? (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 z-30 lg:hidden"
-          onClick={() => setIsCategoryDrawerOpen(false)}
-          onWheel={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-          onTouchMove={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-        />
-      ) : null}
-
       {/* Top HUD (mobile & tablet — desktop uses ExploreTopHeader outside the card). */}
       <header
         data-testid="feed-hud"
@@ -1391,50 +1361,48 @@ const isBlockingOverlayDomOpen = (): boolean =>
               : 'opacity-100'
         }`}
       >
-        <div
-          ref={categoryMenuRef}
+        <DisclosurePopover
+          open={isCategoryDrawerOpen && !chromeBlocked}
+          onOpenChange={(nextOpen) => setIsCategoryDrawerOpen(nextOpen)}
+          label={chrome.chooseTopic}
           className={`relative min-w-0 max-w-fit flex-1 ${
             chromeBlocked ? 'pointer-events-none' : 'pointer-events-auto'
           }`}
-        >
-          <motion.button
-            ref={categoryBtnRef}
-            type="button"
-            whileTap={chromeBlocked ? undefined : { scale: 0.96 }}
-            onClick={() => {
-              onButtonPop();
-              setIsCategoryDrawerOpen((prev) => !prev);
-            }}
-            aria-haspopup="menu"
-            aria-expanded={isCategoryDrawerOpen}
-            data-testid="choose-category-btn"
-            className={`scrolly-tactile inline-flex h-9 w-full min-w-0 max-w-[138px] items-center gap-1.5 overflow-hidden rounded-pill border border-cik-line bg-cik-surface/95 px-2.5 py-1.5 text-xs font-semibold leading-none text-cik-text shadow-e1 backdrop-blur-md sm:max-w-[200px] sm:px-3 ${
-              chromeBlocked ? 'pointer-events-none' : 'pointer-events-auto'
-            }`}
-          >
-            <CategoryIcon id={activeCategory} size={14} className="h-3.5 w-3.5 shrink-0" />
-            <span className="min-w-0 truncate">{categoryTriggerLabel}</span>
-            <ChevronDown
-              size={14}
-              strokeWidth={2.2}
-              aria-hidden="true"
-              className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none ${
-                isCategoryDrawerOpen ? 'rotate-180' : ''
+          showMobileBackdrop
+          backdropClassName="fixed inset-0 z-30 lg:hidden"
+          panelTestId="category-drawer"
+          panelPresentation="dropdown"
+          panelClassName="scrollbar-thin overscroll-contain pointer-events-auto absolute left-0 top-full z-50 mt-2 max-h-[68dvh] w-[min(21rem,calc(100vw-24px))] overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 shadow-e3 backdrop-blur-md"
+          renderTrigger={({ ref: triggerRef, onClick: togglePopover, ...triggerProps }) => (
+            <motion.button
+              ref={triggerRef}
+              {...triggerProps}
+              type="button"
+              whileTap={chromeBlocked ? undefined : { scale: 0.96 }}
+              onClick={() => {
+                onButtonPop();
+                togglePopover();
+              }}
+              data-testid="choose-category-btn"
+              className={`scrolly-tactile inline-flex h-9 w-full min-w-0 max-w-[138px] items-center gap-1.5 overflow-hidden rounded-pill border border-cik-line bg-cik-surface/95 px-2.5 py-1.5 text-xs font-semibold leading-none text-cik-text shadow-e1 backdrop-blur-md sm:max-w-[200px] sm:px-3 ${
+                chromeBlocked ? 'pointer-events-none' : 'pointer-events-auto'
               }`}
-            />
-          </motion.button>
-
-          {isCategoryDrawerOpen ? (
-            <div
-              role="menu"
-              aria-label={chrome.chooseTopic}
-              data-testid="category-drawer"
-              data-presentation="dropdown"
-              data-scroll-contain="true"
-              onWheel={(e) => e.stopPropagation()}
-              onTouchMove={(e) => e.stopPropagation()}
-              className="scrollbar-thin overscroll-contain pointer-events-auto absolute left-0 top-full z-50 mt-2 max-h-[68dvh] w-[min(21rem,calc(100vw-24px))] overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-2 shadow-e3 backdrop-blur-md outline-none ring-0 focus:outline-none focus:ring-0"
             >
+              <CategoryIcon id={activeCategory} size={14} className="h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 truncate">{categoryTriggerLabel}</span>
+              <ChevronDown
+                size={14}
+                strokeWidth={2.2}
+                aria-hidden="true"
+                className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none ${
+                  isCategoryDrawerOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </motion.button>
+          )}
+        >
+          {({ panelId, close }) => (
+            <>
               <div
                 role="tablist"
                 aria-label={chrome.categoryGroups}
@@ -1445,9 +1413,11 @@ const isBlockingOverlayDomOpen = (): boolean =>
                   return (
                     <button
                       key={`drawer-group-${group.id}`}
+                      id={`${panelId}-tab-${group.id}`}
                       type="button"
                       role="tab"
                       aria-selected={groupSelected}
+                      aria-controls={`${panelId}-tabpanel`}
                       data-testid={`drawer-super-group-${group.id}`}
                       onClick={(e) => {
                         e.preventDefault();
@@ -1467,15 +1437,19 @@ const isBlockingOverlayDomOpen = (): boolean =>
                   );
                 })}
               </div>
-              <div className="flex flex-col gap-0.5">
+              <div
+                id={`${panelId}-tabpanel`}
+                role="tabpanel"
+                aria-labelledby={`${panelId}-tab-${drawerSuperGroup}`}
+                className="flex flex-col gap-0.5"
+              >
                 {getCategoriesBySuperGroup(drawerSuperGroup).map((cat) => {
                   const isActive = activeCategory === cat.id;
                   return (
                     <button
                       key={cat.id}
                       type="button"
-                      role="menuitemradio"
-                      aria-checked={isActive}
+                      aria-pressed={isActive}
                       data-testid={`category-option-${cat.id}`}
                       onClick={(e) => {
                         e.preventDefault();
@@ -1490,7 +1464,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
                           if (owner) setActiveSuperGroup(owner.id);
                         }
                         onSelectCategory(cat.id);
-                        setIsCategoryDrawerOpen(false);
+                        close(true);
                         scrollToSlide(0);
                         setShowCategorySkeleton(true);
                       }}
@@ -1511,9 +1485,9 @@ const isBlockingOverlayDomOpen = (): boolean =>
                   );
                 })}
               </div>
-            </div>
-          ) : null}
-        </div>
+            </>
+          )}
+        </DisclosurePopover>
 
         <div
           className={`ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5 ${
@@ -1741,14 +1715,16 @@ const isBlockingOverlayDomOpen = (): boolean =>
             <div
               key={slideKey}
               data-slide-index={slideIdx}
+              tabIndex={-1}
               role="article"
               aria-roledescription={lang === 'tr' ? 'kart' : 'card'}
               aria-posinset={slideIdx + 1}
               aria-setsize={slides.length}
               style={{ height: '100%', minHeight: '100%' }}
-              className={`reels-slide relative h-full min-h-full w-full shrink-0 snap-start snap-always ${
+              className={`reels-slide relative h-full min-h-full w-full shrink-0 snap-start snap-always focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--cik-focus)] focus-visible:outline-offset-[-3px] ${
                 shouldHidePendingSync ? 'pointer-events-none opacity-0' : ''
               }`}
+              inert={!isWithinWindow ? true : undefined}
               aria-hidden={!isWithinWindow ? true : undefined}
             >
               {!isWithinWindow ? null : slide.type === 'fact' ? (

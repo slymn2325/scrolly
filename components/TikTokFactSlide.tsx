@@ -1025,15 +1025,10 @@ export default function TikTokFactSlide({
               <div className={`flex flex-col ${isSpoilerRevealed ? 'gap-1 pt-0' : 'gap-2.5 pt-0.5'}`}>
                 <div
                   data-testid="fact-details-drawer"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onButtonPop();
-                    setIsExpanded((prev) => !prev);
-                  }}
                   onDoubleClick={(e) => e.stopPropagation()}
                   onPointerDown={(e) => e.stopPropagation()}
                   onTouchStart={(e) => e.stopPropagation()}
-                  className="pointer-events-auto min-h-0 cursor-pointer"
+                  className="pointer-events-auto min-h-0"
                 >
                   <p
                     data-testid="fact-body"
@@ -1063,14 +1058,24 @@ export default function TikTokFactSlide({
                       }
                     />
                   </p>
-                  <span
+                  <button
+                    type="button"
                     data-testid="fact-collapse-hint"
+                    aria-expanded={isExpanded}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onButtonPop();
+                      setIsExpanded(false);
+                    }}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
                     className={`cik-caption-2 inline-flex items-center gap-1 font-bold text-cik-cta ${
                       isSpoilerRevealed ? 'mt-0.5' : 'mt-1.5'
                     }`}
                   >
                     {chrome.collapse}
-                  </span>
+                  </button>
                 </div>
 
                 {localized.guessChallenge && (
