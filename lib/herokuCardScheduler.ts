@@ -21,6 +21,7 @@ import {
 import { ENABLED_LANG_CODES, type EnabledLanguageCode } from '@/lib/languages';
 import { getContactRecipientEmail, getEmailFromAddress, hasResendApiKey } from '@/lib/mailer';
 import { matchMedia3Layer, toMediaAlternativeArray } from '@/lib/mediaMatcher';
+import { captureServerException } from '@/lib/sentryServer';
 import {
   backfillMissingFactGifsServer,
   buildSpecificGifQuery,
@@ -1291,6 +1292,12 @@ export async function runCardGenerationJob(options?: {
         ...(lastModelUsed ? { modelUsed: lastModelUsed } : {}),
       };
     } catch (err) {
+      console.error('[herokuCardScheduler] Card generation job failed:', err);
+      captureServerException(err, {
+        component: 'herokuCardScheduler',
+        operation: 'runCardGenerationJob',
+        extra: { insertedFacts, insertedVocab, batchesCompleted },
+      });
       return {
         started: true,
         insertedFacts,
@@ -1329,6 +1336,10 @@ export function triggerCardGenerationJob(options?: { force?: boolean }): boolean
   queueMicrotask(() => {
     void runCardGenerationJob(options).catch((err) => {
       console.warn('[herokuCardScheduler] Card generation background job error:', err);
+      captureServerException(err, {
+        component: 'herokuCardScheduler',
+        operation: 'triggerCardGenerationJob',
+      });
     });
   });
   return true;
@@ -1344,6 +1355,10 @@ export function triggerGifQueueJob(options?: { force?: boolean; maxPerRun?: numb
   queueMicrotask(() => {
     void runGifQueueJob(options).catch((err) => {
       console.warn('[herokuCardScheduler] GIF queue background job error:', err);
+      captureServerException(err, {
+        component: 'herokuCardScheduler',
+        operation: 'triggerGifQueueJob',
+      });
     });
   });
   return true;
@@ -1410,6 +1425,10 @@ export async function runSchedulerTick(): Promise<{
       }
     } catch (err) {
       console.warn('[herokuCardScheduler] Scheduler tick failed cleanly:', err);
+      captureServerException(err, {
+        component: 'herokuCardScheduler',
+        operation: 'runSchedulerTick',
+      });
     }
 
     return { cardsTriggered, gifsTriggered };
@@ -1439,6 +1458,10 @@ export function triggerSchedulerTickNonBlocking(): boolean {
   queueMicrotask(() => {
     void runSchedulerTick().catch((err) => {
       console.warn('[herokuCardScheduler] Throttled tick ignored error:', err);
+      captureServerException(err, {
+        component: 'herokuCardScheduler',
+        operation: 'triggerSchedulerTickNonBlocking',
+      });
     });
   });
 
@@ -1464,6 +1487,10 @@ export function startHerokuCardScheduler(): void {
   const startupTimer = setTimeout(() => {
     void runSchedulerTick().catch((err) => {
       console.warn('[herokuCardScheduler] Startup tick failed:', err);
+      captureServerException(err, {
+        component: 'herokuCardScheduler',
+        operation: 'startupTick',
+      });
     });
   }, SCHEDULER_STARTUP_DELAY_MS);
   startupTimer.unref?.();
@@ -1471,6 +1498,10 @@ export function startHerokuCardScheduler(): void {
   const periodicTimer = setInterval(() => {
     void runSchedulerTick().catch((err) => {
       console.warn('[herokuCardScheduler] Periodic tick failed:', err);
+      captureServerException(err, {
+        component: 'herokuCardScheduler',
+        operation: 'periodicTick',
+      });
     });
   }, SCHEDULER_INTERVAL_MS);
   periodicTimer.unref?.();
