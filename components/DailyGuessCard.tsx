@@ -26,7 +26,7 @@ import {
 } from '@/lib/dailyGuess';
 import { getOrCreateDeviceId, trackEvent } from '@/lib/telemetry';
 import type { FactCard } from '@/types/fact';
-import { buildFactHref, getFactPrimarySlug } from '@/utils/factsData';
+import { getFactPrimarySlug, getFactUrl } from '@/utils/factsData';
 
 interface DailyGuessCardProps {
   fact: FactCard;
@@ -378,7 +378,7 @@ export default function DailyGuessCard({
                 <span />
               )}
               <Link
-                href={buildFactHref(getFactPrimarySlug(fact), lang)}
+                href={getFactUrl(fact, lang)}
                 onClick={onButtonPop}
                 className="cik-caption-1 inline-flex min-h-9 items-center gap-1 rounded-pill bg-cik-cta px-3 text-cik-on-cta"
               >

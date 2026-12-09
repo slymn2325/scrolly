@@ -19,7 +19,7 @@ import EmptyState from '@/components/cikartma/EmptyState';
 import { profileCopy } from '@/components/profile/copy';
 import { FEED_EXPERIENCE_COPY, getCategoryMeta, type Language, translations } from '@/i18n/translations';
 import type { SavedVocabularyEntry, VocabPartOfSpeech } from '@/types/vocabulary';
-import { buildFactHref, getFactPrimarySlug, type FactCard } from '@/utils/factsData';
+import { getFactUrl, type FactCard } from '@/utils/factsData';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 import {
   enrichSavedVocabEntry,
@@ -276,7 +276,7 @@ export default function SavedList({
                   }
                 >
                   <Link
-                    href={buildFactHref(getFactPrimarySlug(fact), lang)}
+                    href={getFactUrl(fact, lang)}
                     onClick={onButtonPop}
                     data-testid={`diploma-open-saved-${fact.id}`}
                     className="flex items-center justify-between gap-2 text-cik-text"
@@ -327,7 +327,7 @@ export default function SavedList({
                   }
                 >
                   <Link
-                    href={buildFactHref(getFactPrimarySlug(fact), lang)}
+                    href={getFactUrl(fact, lang)}
                     onClick={onButtonPop}
                     data-testid={`diploma-open-liked-${fact.id}`}
                     className="flex items-center justify-between gap-2 text-cik-text"

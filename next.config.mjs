@@ -1,10 +1,82 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
 const duplicateSlugToKeeper = JSON.parse(
-  readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'lib/duplicateSlugs.json'), 'utf8')
+  readFileSync(join(__dirname, 'lib/duplicateSlugs.json'), 'utf8')
 );
+
+function slugifyTurkishAscii(input) {
+  return String(input || '')
+    .replace(/ç/g, 'c')
+    .replace(/Ç/g, 'c')
+    .replace(/ğ/g, 'g')
+    .replace(/Ğ/g, 'g')
+    .replace(/ı/g, 'i')
+    .replace(/İ/g, 'i')
+    .replace(/I/g, 'i')
+    .replace(/ö/g, 'o')
+    .replace(/Ö/g, 'o')
+    .replace(/ş/g, 's')
+    .replace(/Ş/g, 's')
+    .replace(/ü/g, 'u')
+    .replace(/Ü/g, 'u')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 90)
+    .replace(/-+$/g, '');
+}
+
+function getTurkishFactSlugFromJson(fact) {
+  const fromTitle = slugifyTurkishAscii(fact?.tr?.title || '');
+  if (fromTitle.length >= 4) return fromTitle;
+  const fromTrSlug = slugifyTurkishAscii(fact?.tr?.slug || '');
+  if (fromTrSlug.length >= 4) return fromTrSlug;
+  const fromSlug = slugifyTurkishAscii(fact?.slug || fact?.id || '');
+  return fromSlug || slugifyTurkishAscii(fact?.id || '') || 'kart';
+}
+
+function buildPrimaryToKartSlugMap() {
+  const map = new Map();
+  const jsonPaths = [];
+  const factsDir = join(__dirname, 'public/data/facts');
+  try {
+    for (const file of readdirSync(factsDir)) {
+      if (file.endsWith('.json')) {
+        jsonPaths.push(join(factsDir, file));
+      }
+    }
+  } catch {
+    // Ignore missing directory
+  }
+  jsonPaths.push(join(__dirname, 'data/factsGenerated.json'));
+
+  for (const filePath of jsonPaths) {
+    try {
+      const parsed = JSON.parse(readFileSync(filePath, 'utf8'));
+      if (!Array.isArray(parsed)) continue;
+      for (const fact of parsed) {
+        if (!fact || typeof fact !== 'object') continue;
+        const kartSlug = getTurkishFactSlugFromJson(fact);
+        for (const candidate of [fact.slug, fact.en?.slug, fact.tr?.slug, fact.id]) {
+          if (typeof candidate === 'string' && candidate.trim() && !map.has(candidate.trim())) {
+            map.set(candidate.trim(), kartSlug);
+          }
+        }
+      }
+    } catch {
+      // Ignore unreadable shard
+    }
+  }
+  return map;
+}
+
+const primaryToKartSlug = buildPrimaryToKartSlugMap();
 
 const LEGACY_SLUGS_BY_TARGET = [
   [
@@ -67,10 +139,11 @@ const legacyFactRedirects = [
 ].flatMap(([targetSlug, oldSlugs]) => {
   const sources = Array.isArray(oldSlugs) ? oldSlugs : [targetSlug];
   const destination = Array.isArray(oldSlugs) ? targetSlug : oldSlugs;
+  const kartDestination = primaryToKartSlug.get(destination) || destination;
   return sources.flatMap((oldSlug) => [
     {
       source: `/fact/${oldSlug}`,
-      destination: `/fact/${destination}`,
+      destination: `/kart/${kartDestination}`,
       statusCode: 301,
     },
     {
@@ -324,23 +397,8 @@ const nextConfig = {
         statusCode: 308,
       },
       {
-        source: '/tr/fact/:slug',
-        destination: '/fact/:slug',
-        statusCode: 301,
-      },
-      {
-        source: '/tr/category/:category',
-        destination: '/category/:category',
-        statusCode: 301,
-      },
-      {
-        source: '/bilgi/:slug',
-        destination: '/fact/:slug',
-        statusCode: 301,
-      },
-      {
         source: '/category/human_body',
-        destination: '/category/human-body',
+        destination: '/kategori/insan-vucudu',
         statusCode: 301,
       },
       {
@@ -350,7 +408,7 @@ const nextConfig = {
       },
       {
         source: '/category/weird_records',
-        destination: '/category/records',
+        destination: '/kategori/garip-rekorlar',
         statusCode: 301,
       },
       {
@@ -360,7 +418,7 @@ const nextConfig = {
       },
       {
         source: '/category/istatistik',
-        destination: '/category/statistics',
+        destination: '/kategori/istatistik',
         statusCode: 301,
       },
       {
