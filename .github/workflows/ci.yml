@@ -40,6 +40,9 @@ jobs:
       - name: Run test suite
         run: npm test
 
+      - name: Media waterfall tests
+        run: npm run test:media
+
       - name: Sentry scrubbing and API 503 contract checks
         run: npm run test:sentry-api
 

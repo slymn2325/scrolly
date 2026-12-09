@@ -104,6 +104,9 @@ export async function load(url, context, nextLoad) {
         export function hasDatabaseUrl() {
           return globalThis.__MEDIA_SWAP_TEST_STATE__.hasDb;
         }
+        export function resolveSslConfig() {
+          return false;
+        }
         export async function ensureSchema() {
           globalThis.__MEDIA_SWAP_TEST_STATE__.ensureSchemaCalls += 1;
         }

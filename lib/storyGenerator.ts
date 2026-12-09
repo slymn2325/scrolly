@@ -579,9 +579,61 @@ function synthesizeDeterministicDraft(params: {
   return { title: derivedTitle, cards };
 }
 
+const MEDIA_ENRICH_DEFAULT_CONCURRENCY = 7;
+const MEDIA_PER_CARD_TIMEOUT_MS = 4_500;
+const MEDIA_STAGE_BUDGET_MS = 10_000;
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  if (timeoutMs <= 0) {
+    return Promise.reject(new Error('media_timeout'));
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return new Promise<T>((resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('media_timeout'));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        if (timer !== undefined) clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        if (timer !== undefined) clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+async function runBoundedPool<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  const workerCount = Math.min(Math.max(1, concurrency), items.length);
+  let nextCursor = 0;
+
+  const runWorker = async () => {
+    while (nextCursor < items.length) {
+      const current = nextCursor;
+      nextCursor += 1;
+      results[current] = await worker(items[current], current);
+    }
+  };
+
+  if (workerCount > 0) {
+    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  }
+  return results;
+}
+
 export interface AttachAutoMediaDeps {
   resolveServerGifForQuery?: typeof resolveServerGifForQuery;
   searchStudioGifs?: typeof searchStudioGifs;
+  concurrency?: number;
+  perCardTimeoutMs?: number;
+  totalBudgetMs?: number;
 }
 
 export async function attachAutoMediaToCards(
@@ -592,6 +644,10 @@ export async function attachAutoMediaToCards(
 ): Promise<StoryCardItem[]> {
   const resolveDirectGif = deps?.resolveServerGifForQuery ?? resolveServerGifForQuery;
   const searchFallbackGifs = deps?.searchStudioGifs ?? searchStudioGifs;
+  const concurrency = Math.max(1, deps?.concurrency ?? MEDIA_ENRICH_DEFAULT_CONCURRENCY);
+  const perCardTimeoutMs = Math.max(0, deps?.perCardTimeoutMs ?? MEDIA_PER_CARD_TIMEOUT_MS);
+  const totalBudgetMs = Math.max(0, deps?.totalBudgetMs ?? MEDIA_STAGE_BUDGET_MS);
+  const stageDeadline = Date.now() + totalBudgetMs;
 
   const usedUrls = new Set<string>();
   for (const card of cards) {
@@ -618,18 +674,19 @@ export async function attachAutoMediaToCards(
     return { card, idx, gradientId, rawQuery };
   });
 
-  // Resolve primary server GIF queries concurrently across all cards.
-  const directResults = await Promise.all(
-    cardPlans.map(async (plan) => {
-      if (plan.card.mediaUrl) return null;
-      try {
-        return await resolveDirectGif(plan.rawQuery);
-      } catch {
-        // Ignore single-card GIF error and try studio visual fallback
-        return null;
-      }
-    })
-  );
+  // Phase 1: Resolve primary server GIF queries concurrently within bounded concurrency and timeout budgets.
+  const directResults = await runBoundedPool(cardPlans, concurrency, async (plan) => {
+    if (plan.card.mediaUrl) return null;
+    const remainingStageMs = stageDeadline - Date.now();
+    const cardBudgetMs = Math.min(perCardTimeoutMs, remainingStageMs);
+    if (cardBudgetMs <= 0) return null;
+    try {
+      return await withTimeout(resolveDirectGif(plan.rawQuery), cardBudgetMs);
+    } catch {
+      // Ignore single-card GIF error/timeout and try studio visual fallback if budget remains
+      return null;
+    }
+  });
 
   // Deterministic post-pass: claim unique direct matches and queue misses/collisions for studio fallback.
   const enriched: StoryCardItem[] = new Array(cards.length);
@@ -669,17 +726,19 @@ export async function attachAutoMediaToCards(
     fallbackIndices.push(idx);
   }
 
+  // Phase 2: Concurrently resolve studio fallbacks only for cards that missed or collided in Phase 1.
   if (fallbackIndices.length > 0) {
-    const fallbackResults = await Promise.all(
-      fallbackIndices.map(async (idx) => {
-        try {
-          return await searchFallbackGifs(cardPlans[idx].rawQuery, 6);
-        } catch {
-          // Card falls back cleanly to curated gradient background
-          return null;
-        }
-      })
-    );
+    const fallbackResults = await runBoundedPool(fallbackIndices, concurrency, async (idx) => {
+      const remainingStageMs = stageDeadline - Date.now();
+      const cardBudgetMs = Math.min(perCardTimeoutMs, remainingStageMs);
+      if (cardBudgetMs <= 0) return null;
+      try {
+        return await withTimeout(searchFallbackGifs(cardPlans[idx].rawQuery, 6), cardBudgetMs);
+      } catch {
+        // Card falls back cleanly to curated gradient background
+        return null;
+      }
+    });
 
     for (let pos = 0; pos < fallbackIndices.length; pos += 1) {
       const idx = fallbackIndices[pos];
@@ -688,7 +747,7 @@ export async function attachAutoMediaToCards(
       let mediaUrl = '';
       const mediaAlternatives: Array<{ url: string; posterUrl?: string; provider?: string; type?: string }> = [];
 
-      if (studioFallback) {
+      if (studioFallback && Array.isArray(studioFallback.gifs)) {
         for (const candidate of studioFallback.gifs) {
           if (!candidate?.url) continue;
           if (!mediaUrl && !usedUrls.has(candidate.url)) {

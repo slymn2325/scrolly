@@ -276,10 +276,61 @@ export async function persistProviderStateEntry(
   }
 }
 
+export async function persistProviderStateBatch(
+  entries: Partial<Record<MediaProviderName, ProviderStateEntry>>
+): Promise<void> {
+  const providers = Object.keys(entries) as MediaProviderName[];
+  if (providers.length === 0) return;
+
+  const mem = getMemoryProviderState();
+  for (const provider of providers) {
+    const entry = entries[provider];
+    if (entry) {
+      mem[provider] = entry;
+    }
+  }
+
+  if (!hasDatabaseUrl()) return;
+
+  try {
+    await ensureSchema();
+    const pool = getPool();
+    if (entries.giphy) {
+      await pool.query(
+        `UPDATE scheduler_state
+         SET provider_state = COALESCE(provider_state, '{}'::jsonb) || $1::jsonb,
+             gif_hour_window_start = $2::timestamptz,
+             gif_requests_in_window = $3::int,
+             updated_at = NOW()
+         WHERE id = 1`,
+        [
+          JSON.stringify(entries),
+          entries.giphy.windowStartIso,
+          Math.min(
+            GIF_HOURLY_QUOTA_LIMIT,
+            Math.max(0, Math.floor(entries.giphy.requestsInWindow))
+          ),
+        ]
+      );
+    } else {
+      await pool.query(
+        `UPDATE scheduler_state
+         SET provider_state = COALESCE(provider_state, '{}'::jsonb) || $1::jsonb,
+             updated_at = NOW()
+         WHERE id = 1`,
+        [JSON.stringify(entries)]
+      );
+    }
+  } catch (err) {
+    console.warn('[media/quota] Failed batch persisting provider_state:', err);
+  }
+}
+
 export async function reserveProviderSlot(
   provider: MediaProviderName,
   stateMap: ProviderStateMap,
-  throttleMs: number
+  throttleMs: number,
+  dirtyProviders?: Set<MediaProviderName>
 ): Promise<{ ok: boolean; entry: ProviderStateEntry; skipReason?: string }> {
   const nowMs = Date.now();
   const limit = PROVIDER_HOURLY_LIMITS[provider];
@@ -300,6 +351,7 @@ export async function reserveProviderSlot(
     entry.cooldownUntilIso = new Date(Date.parse(entry.windowStartIso) + HOUR_MS).toISOString();
     stateMap[provider] = entry;
     await persistProviderStateEntry(provider, entry);
+    dirtyProviders?.delete(provider);
     return { ok: false, entry, skipReason: 'hourly_limit_reached' };
   }
 
@@ -312,14 +364,20 @@ export async function reserveProviderSlot(
   entry.requestsInWindow += 1;
   entry.lastRequestAtMs = Date.now();
   stateMap[provider] = entry;
-  await persistProviderStateEntry(provider, entry);
+  getMemoryProviderState()[provider] = entry;
+  if (dirtyProviders) {
+    dirtyProviders.add(provider);
+  } else {
+    await persistProviderStateEntry(provider, entry);
+  }
   return { ok: true, entry };
 }
 
 export async function recordProviderOutcome(
   provider: MediaProviderName,
   stateMap: ProviderStateMap | null,
-  outcome: { status: number; rateLimited?: boolean; authError?: boolean; error?: string | null }
+  outcome: { status: number; rateLimited?: boolean; authError?: boolean; error?: string | null },
+  dirtyProviders?: Set<MediaProviderName>
 ): Promise<void> {
   const nowMs = Date.now();
   const mapEntry = stateMap?.[provider] ? normalizeProviderEntry(stateMap[provider], nowMs) : null;
@@ -328,13 +386,16 @@ export async function recordProviderOutcome(
   entry.lastStatus = outcome.status;
   entry.lastError = outcome.error || null;
 
+  let shouldFlushImmediately = false;
   if (outcome.rateLimited || outcome.status === 429) {
     entry.cooldownUntilIso = new Date(nowMs + RATE_LIMIT_COOLDOWN_MS).toISOString();
     entry.requestsInWindow = PROVIDER_HOURLY_LIMITS[provider];
     entry.consecutiveAuthErrors = (entry.consecutiveAuthErrors ?? 0) + 1;
+    shouldFlushImmediately = true;
   } else if (outcome.authError || outcome.status === 401 || outcome.status === 403) {
     entry.cooldownUntilIso = new Date(nowMs + AUTH_ERROR_COOLDOWN_MS).toISOString();
     entry.consecutiveAuthErrors = (entry.consecutiveAuthErrors ?? 0) + 1;
+    shouldFlushImmediately = true;
   } else if (outcome.status >= 200 && outcome.status < 300) {
     entry.consecutiveAuthErrors = 0;
   }
@@ -342,7 +403,14 @@ export async function recordProviderOutcome(
   if (stateMap) {
     stateMap[provider] = entry;
   }
-  await persistProviderStateEntry(provider, entry);
+  getMemoryProviderState()[provider] = entry;
+
+  if (shouldFlushImmediately || !dirtyProviders) {
+    await persistProviderStateEntry(provider, entry);
+    dirtyProviders?.delete(provider);
+  } else {
+    dirtyProviders.add(provider);
+  }
 }
 
 /**
