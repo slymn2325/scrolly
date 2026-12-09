@@ -2,11 +2,14 @@
   "name": "scrolly-live",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "NODE_OPTIONS='--max-old-space-size=384' next start -p $PORT",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "seo:audit": "node scripts/seoAudit.mjs",
     "test": "node --experimental-strip-types --import ./tests/helpers/register-loader.mjs --test \"tests/**/*.test.ts\"",
     "test:contrast": "node --experimental-strip-types --test tests/contrast.test.ts",
