@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { animate, motion, useReducedMotion } from 'framer-motion';
-import confetti from 'canvas-confetti';
+import { fireAccessibleConfetti } from '@/utils/confetti';
 import {
   ArrowRight,
   Award,
@@ -332,18 +332,14 @@ export default function ShareResultModal({
   };
 
   useEffect(() => {
-    try {
-      const style = getComputedStyle(document.documentElement);
-      const token = (name: string) => style.getPropertyValue(name).trim();
-      confetti({
-        particleCount: 24,
-        spread: 75,
-        origin: { y: 0.55 },
-        colors: [token('--accent-primary') || '#4F46E5', token('--accent-success') || '#059669', token('--accent-amber') || '#D97706', '#6366F1'].filter(Boolean),
-      });
-    } catch {
-      // Ignore confetti errors in headless environments
-    }
+    const style = getComputedStyle(document.documentElement);
+    const token = (name: string) => style.getPropertyValue(name).trim();
+    fireAccessibleConfetti({
+      particleCount: 24,
+      spread: 75,
+      origin: { y: 0.55 },
+      colors: [token('--accent-primary') || '#4F46E5', token('--accent-success') || '#059669', token('--accent-amber') || '#D97706', '#6366F1'].filter(Boolean),
+    });
   }, []);
 
   const handleCopy = async () => {

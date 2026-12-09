@@ -845,6 +845,7 @@ export default function TikTokFactSlide({
             lang={lang}
             isFirstCard={isFirstCard}
             isActive={isActive}
+            showMotionControl={!(resolvedGifUrl && !gifFailed)}
             onButtonPop={onButtonPop}
             topicText={topicText}
             tag={localized.tag}
