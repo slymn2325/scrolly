@@ -2084,33 +2084,36 @@ export default function HomeClient({
     Boolean(memory.lastDailyQuizDate) && memory.lastDailyQuizDate === getTodayDateString();
   const showQuizDot = memory.cardsSinceLastQuiz >= 5 || !dailyCompleted;
 
-  const syncHomeLanguageUrl = (nextUi: EnabledLanguageCode) => {
-    if (typeof window === 'undefined') return;
-    const path = window.location.pathname;
-    const onHomePath = path === '/' || path === '/en' || path === '/en/';
-    if (!onHomePath) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete('fact');
-    if (nextUi === 'en') {
-      url.pathname = '/en';
-      url.searchParams.delete('lang');
-    } else if (nextUi === 'tr') {
-      url.pathname = '/';
-      url.searchParams.delete('lang');
-    } else {
-      url.pathname = '/';
-      url.searchParams.set('lang', nextUi);
-    }
-    if (activeCategoryRef.current === 'vocabulary' && activeSlide?.type === 'vocabulary') {
-      url.searchParams.set('category', 'vocabulary');
-      url.searchParams.set('vocab', activeSlide.card.id);
-    }
-    const nextHref = `${url.pathname}${url.search}${url.hash}`;
-    const currentHref = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (nextHref !== currentHref) {
-      window.history.replaceState(window.history.state, '', nextHref);
-    }
-  };
+  const syncHomeLanguageUrl = useCallback(
+    (nextUi: EnabledLanguageCode) => {
+      if (typeof window === 'undefined') return;
+      const path = window.location.pathname;
+      const onHomePath = path === '/' || path === '/en' || path === '/en/';
+      if (!onHomePath) return;
+      const url = new URL(window.location.href);
+      url.searchParams.delete('fact');
+      if (nextUi === 'en') {
+        url.pathname = '/en';
+        url.searchParams.delete('lang');
+      } else if (nextUi === 'tr') {
+        url.pathname = '/';
+        url.searchParams.delete('lang');
+      } else {
+        url.pathname = '/';
+        url.searchParams.set('lang', nextUi);
+      }
+      if (activeCategoryRef.current === 'vocabulary' && activeSlide?.type === 'vocabulary') {
+        url.searchParams.set('category', 'vocabulary');
+        url.searchParams.set('vocab', activeSlide.card.id);
+      }
+      const nextHref = `${url.pathname}${url.search}${url.hash}`;
+      const currentHref = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (nextHref !== currentHref) {
+        window.history.replaceState(window.history.state, '', nextHref);
+      }
+    },
+    [activeSlide]
+  );
 
   const handleChangeLang = useCallback(
     (nextLang: Language) => {
@@ -2142,7 +2145,7 @@ export default function HomeClient({
       });
       syncHomeLanguageUrl(nextLang);
     },
-    [soundEnabled, targetLang]
+    [loadUiStringsForLang, soundEnabled, syncHomeLanguageUrl, targetLang]
   );
 
   const handleChangeUiLang = useCallback(
@@ -2181,7 +2184,7 @@ export default function HomeClient({
       });
       syncHomeLanguageUrl(nextUi);
     },
-    [handleChangeLang, soundEnabled, targetLang]
+    [handleChangeLang, loadUiStringsForLang, soundEnabled, syncHomeLanguageUrl, targetLang]
   );
 
   const handleChangeLanguagePair = useCallback(

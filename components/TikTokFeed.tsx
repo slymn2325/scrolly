@@ -569,7 +569,6 @@ const TikTokFeed = React.memo(
     activeCategory,
     activeSuperGroup,
     filteredVocabPool,
-    vocabPool,
     dueSrsItems,
     effectiveUiLang,
   ]);
