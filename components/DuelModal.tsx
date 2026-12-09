@@ -640,7 +640,6 @@ export default function DuelModal({
   useEffect(() => {
     if (!open || phase !== 'lobby' || !room?.code || botLocalRoom) return;
     const roomCode = room.code;
-
     return subscribeToScrollaRoom(roomCode, myPlayerId, {
       shouldSkipPoll: () => busyActionRef.current === 'ready' || busyActionRef.current === 'start',
       onKicked: () => {

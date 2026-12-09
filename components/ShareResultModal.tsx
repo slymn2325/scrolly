@@ -321,7 +321,7 @@ export default function ShareResultModal({
     };
   }, [badgeCategory, challengerNickname, createdRoomCode, effectiveQuestionIds]);
 
-  // Subscribe to live 1v1 Scrolla room via SSE (with 2.5s ETag polling fallback) for opponent completion and reaction GIFs
+  // Subscribe to live 1v1 Scrolla room via SSE (with 2.5s ETag guarded polling fallback) for opponent completion and reaction GIFs
   useEffect(() => {
     if (!isRealServerDuel || !duelConfig?.duelId) return;
     const roomCode = duelConfig.duelId;
