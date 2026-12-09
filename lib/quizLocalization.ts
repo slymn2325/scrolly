@@ -46,6 +46,10 @@ export interface EffectiveQuizEntry {
     exampleEn: string;
     exampleTr: string;
   };
+  srsItem?: {
+    itemType: 'fact' | 'vocab';
+    itemId: string;
+  };
 }
 
 export interface QuizCardCopy {
