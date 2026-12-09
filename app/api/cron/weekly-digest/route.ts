@@ -2,11 +2,8 @@ import { NextResponse } from 'next/server';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { getCategoryMeta } from '@/i18n/translations';
 import {
-  ensureSchema,
   getAllFactsServer,
-  getPool,
   getVocabularyCardsFilteredServer,
-  hasDatabaseUrl,
   loadSeedFactsFromDisk,
 } from '@/lib/db';
 import {
@@ -16,6 +13,7 @@ import {
   type EnabledLanguageCode,
 } from '@/lib/languages';
 import { getEmailFromAddress } from '@/lib/mailer';
+import { getContentRepository, getProgressRepository } from '@/lib/repositories/factory';
 import { timingSafeStringEqual } from '@/lib/requestSecurity';
 import type { FactCard } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
@@ -132,8 +130,9 @@ interface DigestFactItem {
 
 async function selectTop5MostMissedFacts(): Promise<DigestFactItem[]> {
   const fallbackPool = loadSeedFactsFromDisk();
+  const contentRepo = getContentRepository();
 
-  if (!hasDatabaseUrl()) {
+  if (!contentRepo.isPersistent()) {
     return fallbackPool.slice(0, 5).map((fact, idx) => ({
       fact,
       avgAccuracy: 38 + idx * 4,
@@ -141,42 +140,23 @@ async function selectTop5MostMissedFacts(): Promise<DigestFactItem[]> {
   }
 
   try {
-    await ensureSchema();
-    const pool = getPool();
     const allFacts = await getAllFactsServer();
     const bySlug = new Map<string, FactCard>();
     for (const f of allFacts) {
       bySlug.set(getFactPrimarySlug(f), f);
     }
 
-    const missedRes = await pool.query<{
-      slug: string;
-      avg_accuracy: string | number | null;
-      guess_attempts: number | null;
-    }>(
-      `SELECT slug, avg_accuracy, guess_attempts
-       FROM fact_engagement_summary
-       ORDER BY
-         CASE WHEN guess_attempts > 0 THEN 0 ELSE 1 END ASC,
-         avg_accuracy ASC,
-         guess_attempts DESC,
-         created_at DESC
-       LIMIT 10`
-    );
+    const missedRows = await contentRepo.selectTopMissedFacts(10);
 
     const picked: DigestFactItem[] = [];
     const seen = new Set<string>();
-    for (const row of missedRes.rows) {
+    for (const row of missedRows) {
       const fact = bySlug.get(row.slug);
       if (!fact || seen.has(fact.id)) continue;
       seen.add(fact.id);
-      const avg = Number(row.avg_accuracy);
       picked.push({
         fact,
-        avgAccuracy:
-          Number(row.guess_attempts) > 0 && Number.isFinite(avg)
-            ? Math.max(0, Math.min(100, Math.round(avg)))
-            : null,
+        avgAccuracy: row.avgAccuracy,
       });
       if (picked.length >= 5) break;
     }
@@ -418,10 +398,10 @@ async function sendViaResend(params: {
 }
 
 interface OptedInRecipient {
+  userId: string;
   email: string;
   uiLang: EnabledLanguageCode;
   targetLang: EnabledLanguageCode;
-  deviceIds: string[];
 }
 
 async function handleWeeklyDigest(request: Request) {
@@ -434,13 +414,11 @@ async function handleWeeklyDigest(request: Request) {
 
   const url = new URL(request.url);
   let bodyDryRun = false;
-  let bodyForce = false;
   if (request.method === 'POST') {
     try {
       const json = (await request.json()) as { dryRun?: unknown; force?: unknown } | null;
       if (json && typeof json === 'object') {
         bodyDryRun = Boolean(json.dryRun);
-        bodyForce = Boolean(json.force);
       }
     } catch {
       // Empty POST body is fine for scheduled triggers
@@ -448,10 +426,12 @@ async function handleWeeklyDigest(request: Request) {
   }
 
   const dryRun = bodyDryRun || url.searchParams.get('dryRun') === '1';
-  const force = bodyForce || url.searchParams.get('force') === '1';
 
   const topFacts = await selectTop5MostMissedFacts();
-  if (!hasDatabaseUrl()) {
+  const contentRepo = getContentRepository();
+  const progressRepo = getProgressRepository();
+
+  if (!contentRepo.isPersistent()) {
     const sampleEmail = buildWeeklyDigestEmail({
       lang: 'tr',
       facts: topFacts,
@@ -473,56 +453,21 @@ async function handleWeeklyDigest(request: Request) {
   }
 
   try {
-    await ensureSchema();
-    const pool = getPool();
-    const forceClause = force
-      ? ''
-      : `AND (p.weekly_digest_last_sent_at IS NULL OR p.weekly_digest_last_sent_at < NOW() - INTERVAL '6 days')`;
-
-    const res = await pool.query<{
-      device_id: string;
-      email: string;
-      ui_lang: string | null;
-      native_lang: string | null;
-      active_target_lang: string | null;
-    }>(
-      `SELECT p.device_id,
-              LOWER(TRIM(u.email)) AS email,
-              p.ui_lang,
-              p.native_lang,
-              p.active_target_lang
-       FROM profiles p
-       INNER JOIN users u ON u.id = p.user_id
-       WHERE p.weekly_digest_opt_in = TRUE
-         AND u.email IS NOT NULL
-         AND TRIM(u.email) <> ''
-         ${forceClause}
-       ORDER BY p.updated_at DESC
-       LIMIT 500`
-    );
+    const rawRecipients = await progressRepo.listWeeklyDigestRecipients(500);
 
     const byEmail = new Map<string, OptedInRecipient>();
-    for (const row of res.rows) {
+    for (const row of rawRecipients) {
       const email = String(row.email || '').trim().toLowerCase();
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
-      const uiLang =
-        normalizeEnabledLanguage(row.ui_lang) ??
-        normalizeEnabledLanguage(row.native_lang) ??
-        'tr';
-      const targetLang =
-        normalizeEnabledLanguage(row.active_target_lang) ?? getDefaultTargetLang(uiLang);
-
-      const existing = byEmail.get(email);
-      if (existing) {
-        existing.deviceIds.push(row.device_id);
-      } else {
-        byEmail.set(email, {
-          email,
-          uiLang,
-          targetLang,
-          deviceIds: [row.device_id],
-        });
-      }
+      if (byEmail.has(email)) continue;
+      const uiLang = normalizeEnabledLanguage(row.uiLang) ?? 'tr';
+      const targetLang = getDefaultTargetLang(uiLang);
+      byEmail.set(email, {
+        userId: row.userId,
+        email,
+        uiLang,
+        targetLang,
+      });
     }
 
     const recipients = Array.from(byEmail.values());
@@ -547,7 +492,6 @@ async function handleWeeklyDigest(request: Request) {
 
     let sentCount = 0;
     let failedCount = 0;
-    const sentDeviceIds: string[] = [];
 
     for (const recipient of recipients) {
       const pairKey = `${recipient.uiLang}->${recipient.targetLang}`;
@@ -571,19 +515,10 @@ async function handleWeeklyDigest(request: Request) {
 
       if (delivery.ok) {
         sentCount += 1;
-        sentDeviceIds.push(...recipient.deviceIds);
+        await progressRepo.markWeeklyDigestSent(recipient.userId);
       } else {
         failedCount += 1;
       }
-    }
-
-    if (sentDeviceIds.length > 0) {
-      await pool.query(
-        `UPDATE profiles
-         SET weekly_digest_last_sent_at = NOW()
-         WHERE device_id = ANY($1::text[])`,
-        [sentDeviceIds]
-      );
     }
 
     return NextResponse.json(

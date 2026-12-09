@@ -9,7 +9,6 @@ import {
   type GeneratedLanguagePayload,
   type UnifiedCardType,
 } from '@/lib/aiCardGenerator';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
 import { checkPostgresRowLimitGuard } from '@/lib/herokuCardScheduler';
 import { getDefaultTargetLang, normalizeEnabledLanguage } from '@/lib/languages';
 import {
@@ -18,6 +17,7 @@ import {
   type MediaMatchResult,
 } from '@/lib/mediaMatcher';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
+import { getContentRepository } from '@/lib/repositories/factory';
 import { readJsonBodyWithLimit } from '@/lib/requestSecurity';
 import type { CategoryId } from '@/types/fact';
 
@@ -52,57 +52,12 @@ async function loadDbDedupContext(
   existingSummaries: string[];
   existingWords: string[];
 }> {
-  if (!hasDatabaseUrl()) {
-    return { existingSlugs: [], existingTitles: [], existingSummaries: [], existingWords: [] };
-  }
-
   try {
-    await ensureSchema();
-    const pool = getPool();
-    if (cardType === 'language') {
-      const vocabRes = await pool.query<{ word: string }>(
-        `SELECT word
-         FROM vocabulary_cards
-         WHERE LOWER(COALESCE(target_lang, 'en')) = $1
-           AND LOWER(COALESCE(native_lang, 'tr')) = $2
-         ORDER BY created_at DESC
-         LIMIT 500`,
-        [targetLang.toLowerCase(), nativeLang.toLowerCase()]
-      );
-      return {
-        existingSlugs: [],
-        existingTitles: [],
-        existingSummaries: [],
-        existingWords: vocabRes.rows.map((r) => r.word).filter(Boolean),
-      };
-    }
-
-    const factsRes = await pool.query<{
-      slug: string;
-      title_en: string | null;
-      title_tr: string | null;
-      summary_en: string | null;
-      summary_tr: string | null;
-    }>(
-      `SELECT slug, title_en, title_tr, summary_en, summary_tr
-       FROM facts
-       ORDER BY created_at DESC, id DESC
-       LIMIT 600`
+    return await getContentRepository().getGenerationDedupContext(
+      cardType === 'language' ? 'language' : 'fact',
+      nativeLang,
+      targetLang
     );
-
-    const existingSlugs: string[] = [];
-    const existingTitles: string[] = [];
-    const existingSummaries: string[] = [];
-
-    for (const row of factsRes.rows) {
-      if (row.slug) existingSlugs.push(row.slug);
-      if (row.title_en) existingTitles.push(row.title_en);
-      if (row.title_tr) existingTitles.push(row.title_tr);
-      if (row.summary_en) existingSummaries.push(row.summary_en);
-      if (row.summary_tr) existingSummaries.push(row.summary_tr);
-    }
-
-    return { existingSlugs, existingTitles, existingSummaries, existingWords: [] };
   } catch (err) {
     console.warn('[POST /api/ai/generate-card] Dedup preload skipped:', err);
     return { existingSlugs: [], existingTitles: [], existingSummaries: [], existingWords: [] };
@@ -245,7 +200,8 @@ export async function POST(request: Request) {
     let saveSkippedReason: string | undefined;
 
     if (saveToDb) {
-      if (!hasDatabaseUrl()) {
+      const contentRepo = getContentRepository();
+      if (!contentRepo.isPersistent()) {
         saveSkippedReason = 'no_database';
       } else {
         const guard = await checkPostgresRowLimitGuard({ sendAlertOnPause: true });
@@ -253,8 +209,10 @@ export async function POST(request: Request) {
           dbRowGuardPaused = true;
           saveSkippedReason = 'db_row_guard_paused';
         } else {
-          await ensureSchema();
-          const pool = getPool();
+          const pool = {
+            query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) =>
+              contentRepo.queryRaw<T>(sql, params),
+          };
 
           for (const fact of enrichedFacts) {
             if (fact.verification_status !== 'verified') continue;

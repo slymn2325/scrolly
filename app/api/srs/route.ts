@@ -1,13 +1,7 @@
 import { NextResponse } from 'next/server';
-import {
-  ensureSchema,
-  getDueSrsItemsServer,
-  getPool,
-  hasDatabaseUrl,
-  upsertSrsReviewServer,
-} from '@/lib/db';
 import { isValidDeviceId } from '@/lib/dbActions';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
+import { getGamesRepository } from '@/lib/repositories/factory';
 import {
   enforceSameOrigin,
   readJsonBodyWithLimit,
@@ -17,7 +11,6 @@ import {
 import {
   computeSm2NextState,
   gradeToQuality,
-  isSrsItemDue,
   normalizeSrsItemType,
   type SrsCardState,
   type SrsReviewGrade,
@@ -28,17 +21,6 @@ export const dynamic = 'force-dynamic';
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, max-age=0',
 };
-
-declare global {
-  var __scrollyMemorySrsQueue: Map<string, Map<string, SrsCardState>> | undefined;
-}
-
-function getMemorySrsMap(): Map<string, Map<string, SrsCardState>> {
-  if (!globalThis.__scrollyMemorySrsQueue) {
-    globalThis.__scrollyMemorySrsQueue = new Map();
-  }
-  return globalThis.__scrollyMemorySrsQueue;
-}
 
 function isValidGrade(raw: unknown): raw is SrsReviewGrade {
   return raw === 'again' || raw === 'hard' || raw === 'good' || raw === 'easy';
@@ -77,31 +59,14 @@ export async function GET(request: Request) {
   const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(200, Math.floor(rawLimit)) : 40;
 
   try {
-    if (!hasDatabaseUrl()) {
-      const deviceMap = getMemorySrsMap().get(deviceId);
-      const now = new Date();
-      const items = deviceMap
-        ? Array.from(deviceMap.values())
-            .filter(
-              (item) =>
-                (!itemType || item.itemType === itemType) &&
-                (includeFuture || isSrsItemDue(item, now))
-            )
-            .sort((a, b) => Date.parse(a.nextReviewAt) - Date.parse(b.nextReviewAt))
-            .slice(0, limit)
-        : [];
-      return NextResponse.json(
-        { ok: true, source: 'memory', items },
-        { status: 200, headers: NO_STORE_HEADERS }
-      );
-    }
-
-    const items = await getDueSrsItemsServer(deviceId, {
+    const gamesRepo = getGamesRepository();
+    const { items: rawItems, source } = await gamesRepo.getDueSrsItems(deviceId, {
       ...(itemType ? { itemType } : {}),
       includeFuture,
       limit,
     });
-    const normalized: SrsCardState[] = items.map((row) => ({
+
+    const mapped: SrsCardState[] = rawItems.map((row) => ({
       itemType: normalizeSrsItemType(row.itemType),
       itemId: row.itemId,
       easeFactor: row.easeFactor,
@@ -113,7 +78,7 @@ export async function GET(request: Request) {
     }));
 
     return NextResponse.json(
-      { ok: true, source: 'postgres', items: normalized },
+      { ok: true, source, items: mapped },
       { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (err) {
@@ -145,55 +110,38 @@ export async function POST(request: Request) {
       { status: parsed.status, headers: NO_STORE_HEADERS }
     );
   }
-
   const body = parsed.data;
+
   const boundDevice = readSignedDeviceIdFromRequest(request);
   const rawDeviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
   const deviceId =
     boundDevice ?? (isValidDeviceId(rawDeviceId) ? rawDeviceId.slice(0, 128) : '');
 
-  const itemId = typeof body.itemId === 'string' ? body.itemId.trim().slice(0, 160) : '';
-  if (!deviceId || !itemId) {
+  if (!deviceId) {
     return NextResponse.json(
-      { ok: false, error: 'invalid_payload' },
+      { ok: false, error: 'invalid_device_id' },
       { status: 400, headers: NO_STORE_HEADERS }
     );
   }
 
   const itemType = normalizeSrsItemType(body.itemType);
+  const itemId = typeof body.itemId === 'string' ? body.itemId.trim().slice(0, 160) : '';
+  if (!itemId) {
+    return NextResponse.json(
+      { ok: false, error: 'missing_item_id' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const qualityInput = isValidGrade(body.grade)
     ? gradeToQuality(body.grade)
-    : typeof body.quality === 'number' && Number.isFinite(body.quality)
-      ? gradeToQuality(body.quality)
+    : Number.isFinite(Number(body.quality))
+      ? Math.max(0, Math.min(5, Math.round(Number(body.quality))))
       : 4;
 
   try {
-    if (!hasDatabaseUrl()) {
-      const memAll = getMemorySrsMap();
-      let deviceMap = memAll.get(deviceId);
-      if (!deviceMap) {
-        deviceMap = new Map();
-        memAll.set(deviceId, deviceMap);
-      }
-      const key = `${itemType}:${itemId}`;
-      const existing = deviceMap.get(key);
-      const nextItem = computeSm2NextState(
-        { ...existing, itemType, itemId },
-        qualityInput
-      );
-      deviceMap.set(key, nextItem);
-
-      const response = NextResponse.json(
-        { ok: true, source: 'memory', item: nextItem },
-        { status: 200, headers: NO_STORE_HEADERS }
-      );
-      if (!boundDevice && isValidDeviceId(deviceId)) {
-        setSignedDeviceCookie(response, deviceId, request);
-      }
-      return response;
-    }
-
-    const existingItems = await getDueSrsItemsServer(deviceId, {
+    const gamesRepo = getGamesRepository();
+    const { items: existingItems } = await gamesRepo.getDueSrsItems(deviceId, {
       itemType,
       includeFuture: true,
       limit: 200,
@@ -215,37 +163,13 @@ export async function POST(request: Request) {
       qualityInput
     );
 
-    const saved = await upsertSrsReviewServer({
+    const { item: saved, source } = await gamesRepo.upsertSrsReview({
       deviceId,
       itemType,
       itemId,
       quality: qualityInput,
+      sm2State,
     });
-
-    // Align Postgres schedule with the 1 -> 3 -> 7 -> 21 day SM-2 ladder
-    try {
-      await ensureSchema();
-      const pool = getPool();
-      await pool.query(
-        `UPDATE user_srs_queue
-         SET ease_factor = $4,
-             interval_days = $5,
-             repetitions = $6,
-             next_review_at = $7::timestamptz
-         WHERE device_id = $1 AND item_type = $2 AND item_id = $3`,
-        [
-          deviceId,
-          itemType,
-          itemId,
-          sm2State.easeFactor,
-          sm2State.intervalDays,
-          sm2State.repetitions,
-          sm2State.nextReviewAt,
-        ]
-      );
-    } catch {
-      // Keep upsertSrsReviewServer result if custom update skipped
-    }
 
     const resultItem: SrsCardState = saved
       ? {
@@ -255,7 +179,7 @@ export async function POST(request: Request) {
       : sm2State;
 
     const response = NextResponse.json(
-      { ok: true, source: 'postgres', item: resultItem },
+      { ok: true, source, item: resultItem },
       { status: 200, headers: NO_STORE_HEADERS }
     );
     if (!boundDevice && isValidDeviceId(deviceId)) {

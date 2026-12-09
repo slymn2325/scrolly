@@ -1,3 +1,4 @@
+import { getContentRepository } from '@/lib/repositories/factory';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
@@ -12,7 +13,7 @@ import {
   VALID_SKETCH_TYPES,
   verifySourceUrlLive,
 } from '@/lib/aiCardGenerator';
-import { ensureSchema, getPool, hasDatabaseUrl, loadSeedFactsFromDisk } from '@/lib/db';
+import { ensureSchema, getPool, loadSeedFactsFromDisk } from '@/lib/db';
 import {
   hasConfiguredGifProviderKeys,
   isRenderableGifImageUrl,
@@ -659,7 +660,7 @@ export async function checkPostgresRowLimitGuard(options?: {
   sendAlertOnPause?: boolean;
 }): Promise<PostgresRowGuardStatus> {
   const maxDbRows = clampInt(process.env.MAX_DB_ROWS, MAX_DB_ROWS_DEFAULT, 100, 10_000_000);
-  if (!hasDatabaseUrl()) {
+  if (!getContentRepository().isPersistent()) {
     return {
       paused: false,
       totalLiveRows: 0,
@@ -741,7 +742,7 @@ export async function selectLeastPopulatedCategories(count: number): Promise<Cat
     counts.set(cat, 0);
   }
 
-  if (hasDatabaseUrl()) {
+  if (getContentRepository().isPersistent()) {
     try {
       const pool = getPool();
       const res = await pool.query<{ category: string; count: number }>(
@@ -806,7 +807,7 @@ export async function selectLeastPopulatedLanguagePairs(count: number): Promise<
   const catalog = buildEnabledLanguagePairsCatalog();
   const counts = new Map<string, number>();
 
-  if (hasDatabaseUrl()) {
+  if (getContentRepository().isPersistent()) {
     try {
       const pool = getPool();
       const res = await pool.query<{
@@ -860,7 +861,7 @@ export async function selectLeastPopulatedLanguagePairs(count: number): Promise<
 }
 
 async function acquirePostgresCardGenerationLock(force: boolean): Promise<boolean> {
-  if (!hasDatabaseUrl()) return false;
+  if (!getContentRepository().isPersistent()) return false;
   await ensureSchema();
   const pool = getPool();
   const res = await pool.query<{ id: number }>(
@@ -886,7 +887,7 @@ async function acquirePostgresCardGenerationLock(force: boolean): Promise<boolea
 }
 
 async function releasePostgresCardGenerationLock(markCompletedRun: boolean): Promise<void> {
-  if (!hasDatabaseUrl()) return;
+  if (!getContentRepository().isPersistent()) return;
   try {
     const pool = getPool();
     await pool.query(
@@ -1009,7 +1010,7 @@ export async function runCardGenerationJob(options?: {
   factsLimit?: number;
   vocabLimit?: number;
 }): Promise<CardGenerationJobResult> {
-  if (!hasDatabaseUrl()) {
+  if (!getContentRepository().isPersistent()) {
     return {
       started: false,
       insertedFacts: 0,
@@ -1320,7 +1321,7 @@ export async function runGifQueueJob(options?: {
 }
 
 export function triggerCardGenerationJob(options?: { force?: boolean }): boolean {
-  if (!hasDatabaseUrl() || !getAiGenerationToken()) {
+  if (!getContentRepository().isPersistent() || !getAiGenerationToken()) {
     return false;
   }
   if (globalThis.__scrollyCardGenerationInFlight) {
@@ -1335,7 +1336,7 @@ export function triggerCardGenerationJob(options?: { force?: boolean }): boolean
 }
 
 export function triggerGifQueueJob(options?: { force?: boolean; maxPerRun?: number }): boolean {
-  if (!hasDatabaseUrl() || !hasConfiguredGifProviderKeys()) {
+  if (!getContentRepository().isPersistent() || !hasConfiguredGifProviderKeys()) {
     return false;
   }
   if (globalThis.__scrollyGifBackfillInFlight) {
@@ -1357,7 +1358,7 @@ export async function runSchedulerTick(): Promise<{
   cardsTriggered: boolean;
   gifsTriggered: boolean;
 }> {
-  if (!hasDatabaseUrl()) {
+  if (!getContentRepository().isPersistent()) {
     return { cardsTriggered: false, gifsTriggered: false };
   }
   if (globalThis.__scrollySchedulerTickInFlight) {
@@ -1426,7 +1427,7 @@ export async function runSchedulerTick(): Promise<{
  * nudges overdue hourly card runs or pending GIF queue items without slowing responses.
  */
 export function triggerSchedulerTickNonBlocking(): boolean {
-  if (!hasDatabaseUrl()) return false;
+  if (!getContentRepository().isPersistent()) return false;
   if (!getAiGenerationToken() && !hasConfiguredGifProviderKeys()) return false;
 
   const now = Date.now();
@@ -1453,7 +1454,7 @@ export function startHerokuCardScheduler(): void {
   if (process.env.NEXT_PHASE === 'phase-production-build') {
     return;
   }
-  if (!hasDatabaseUrl()) {
+  if (!getContentRepository().isPersistent()) {
     return;
   }
   if (globalThis.__scrollyHerokuSchedulerStarted) {

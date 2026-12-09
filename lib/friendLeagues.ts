@@ -1,8 +1,7 @@
 import { randomInt } from 'node:crypto';
 import type { Language } from '@/i18n/translations';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getSocialRepository } from '@/lib/repositories/factory';
 import {
-  getMemoryProfileMap,
   getProfileByDeviceId,
   isValidDeviceId,
   upsertProfileState,
@@ -63,23 +62,12 @@ interface MemoryLeagueMember {
   joinedAt: string;
 }
 
-declare global {
-  var __scrollyMemoryFriendLeagues: Map<string, FriendLeagueRecord> | undefined;
-  var __scrollyMemoryFriendLeagueMembers: Map<string, MemoryLeagueMember[]> | undefined;
-}
-
 function getMemoryLeaguesMap(): Map<string, FriendLeagueRecord> {
-  if (!globalThis.__scrollyMemoryFriendLeagues) {
-    globalThis.__scrollyMemoryFriendLeagues = new Map();
-  }
-  return globalThis.__scrollyMemoryFriendLeagues;
+  return getSocialRepository().getFriendLeagueMemoryMaps().leagues as Map<string, FriendLeagueRecord>;
 }
 
 function getMemoryLeagueMembersMap(): Map<string, MemoryLeagueMember[]> {
-  if (!globalThis.__scrollyMemoryFriendLeagueMembers) {
-    globalThis.__scrollyMemoryFriendLeagueMembers = new Map();
-  }
-  return globalThis.__scrollyMemoryFriendLeagueMembers;
+  return getSocialRepository().getFriendLeagueMemoryMaps().members as Map<string, MemoryLeagueMember[]>;
 }
 
 export function normalizeLeagueCode(raw: unknown): string {
@@ -196,7 +184,7 @@ export async function createFriendLeague(input: {
     username: input.username,
   });
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const leagues = getMemoryLeaguesMap();
     const membersMap = getMemoryLeagueMembersMap();
     let code = generateLeagueCode(6);
@@ -222,9 +210,7 @@ export async function createFriendLeague(input: {
     ]);
     return league;
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = generateLeagueCode(6);
@@ -288,7 +274,7 @@ export async function joinFriendLeague(input: {
     throw new FriendLeagueLimitError();
   }
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const league = getMemoryLeaguesMap().get(code);
     if (!league) return null;
     await ensureMemberProfileExists({
@@ -323,9 +309,7 @@ export async function joinFriendLeague(input: {
       }),
     };
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   const leagueRes = await pool.query<{
     code: string;
     name: string;
@@ -396,7 +380,7 @@ export async function leaveFriendLeague(input: {
   const cleanUser = input.userId?.trim() || null;
   const deviceSet = new Set<string>([cleanDevice, ...(input.linkedDeviceIds ?? [])]);
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const leagues = getMemoryLeaguesMap();
     const membersMap = getMemoryLeagueMembersMap();
     const list = membersMap.get(code) ?? [];
@@ -416,9 +400,7 @@ export async function leaveFriendLeague(input: {
     }
     return { ok: true, code, left, deletedEmptyLeague };
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   const deviceList = Array.from(deviceSet);
 
   const delRes = await pool.query(
@@ -479,7 +461,7 @@ export async function deleteFriendLeagueByCreator(input: {
   const cleanDevice = input.deviceId.trim().slice(0, 128);
   const cleanUser = input.userId?.trim() || null;
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const leagues = getMemoryLeaguesMap();
     const membersMap = getMemoryLeagueMembersMap();
     const league = leagues.get(code);
@@ -500,9 +482,7 @@ export async function deleteFriendLeagueByCreator(input: {
     leagues.delete(code);
     return { ok: true, code, deleted: true };
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   const leagueRes = await pool.query<{
     code: string;
     creator_device_id: string;
@@ -566,7 +546,7 @@ export async function getFriendLeagueBoard(input: {
   let league: FriendLeagueRecord;
   let rawMembers: RawMemberRow[];
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const foundLeague = getMemoryLeaguesMap().get(code) ?? null;
     if (!foundLeague) return null;
     league = {
@@ -580,24 +560,26 @@ export async function getFriendLeagueBoard(input: {
       }),
     };
     const members = getMemoryLeagueMembersMap().get(code) ?? [];
-    const profiles = getMemoryProfileMap();
-    rawMembers = members.map((m) => {
-      const prof = profiles.get(m.deviceId);
-      const userId = prof?.userId || m.userId || null;
-      const weeklyXp = prof ? (prof.weeklyXp > 0 ? prof.weeklyXp : prof.xp) : 0;
-      return {
-        deviceId: m.deviceId,
-        userId,
-        name: sanitizeDisplayText(prof?.username || 'Merak Kâşifi', 28) || 'Merak Kâşifi',
-        weeklyXp,
-        xp: prof?.xp ?? 0,
-        streak: prof?.streak ?? 0,
-        joinedAt: m.joinedAt,
-      };
-    });
+    rawMembers = await Promise.all(
+      members.map(async (m) => {
+        const { profile: prof } = await getProfileByDeviceId(m.deviceId).catch(() => ({
+          profile: null,
+        }));
+        const userId = prof?.userId || m.userId || null;
+        const weeklyXp = prof ? (prof.weeklyXp > 0 ? prof.weeklyXp : prof.xp) : 0;
+        return {
+          deviceId: m.deviceId,
+          userId,
+          name: sanitizeDisplayText(prof?.username || 'Merak Kâşifi', 28) || 'Merak Kâşifi',
+          weeklyXp,
+          xp: prof?.xp ?? 0,
+          streak: prof?.streak ?? 0,
+          joinedAt: m.joinedAt,
+        };
+      })
+    );
   } else {
-    await ensureSchema();
-    const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
     const leagueRes = await pool.query<{
       code: string;
       name: string;
@@ -643,18 +625,18 @@ export async function getFriendLeagueBoard(input: {
     }>(
       `SELECT
          m.device_id,
-         COALESCE(m.user_id, p.user_id) AS resolved_user_id,
-         COALESCE(NULLIF(TRIM(u.nickname), ''), NULLIF(TRIM(p.username), ''), 'Merak Kâşifi') AS username,
-         GREATEST(COALESCE(p.xp, 0), COALESCE(u.xp, 0))::INT AS xp,
-         GREATEST(
-           CASE WHEN COALESCE(p.weekly_xp, 0) > 0 THEN COALESCE(p.weekly_xp, 0) ELSE COALESCE(p.xp, 0) END,
-           CASE WHEN COALESCE(u.weekly_xp, 0) > 0 THEN COALESCE(u.weekly_xp, 0) ELSE COALESCE(u.xp, 0) END
-         )::INT AS weekly_xp,
-         GREATEST(COALESCE(p.streak, 0), COALESCE(u.streak, 0))::INT AS streak,
+         COALESCE(m.user_id, ud.user_id) AS resolved_user_id,
+         COALESCE(NULLIF(TRIM(up.display_name), ''), 'Merak Kâşifi') AS username,
+         COALESCE(up.xp, 0)::INT AS xp,
+         CASE WHEN COALESCE(up.weekly_xp, 0) > 0 THEN COALESCE(up.weekly_xp, 0) ELSE COALESCE(up.xp, 0) END::INT AS weekly_xp,
+         COALESCE(up.streak, 0)::INT AS streak,
          m.joined_at
        FROM friend_league_members m
-       LEFT JOIN profiles p ON p.device_id = m.device_id
-       LEFT JOIN users u ON u.id = COALESCE(m.user_id, p.user_id)
+       LEFT JOIN user_devices ud ON ud.device_id = m.device_id
+       LEFT JOIN user_progress up ON (
+         (COALESCE(m.user_id, ud.user_id) IS NOT NULL AND up.user_id = COALESCE(m.user_id, ud.user_id))
+         OR (COALESCE(m.user_id, ud.user_id) IS NULL AND up.device_id = m.device_id AND up.user_id IS NULL)
+       )
        WHERE m.league_code = $1`,
       [code]
     );
@@ -734,7 +716,7 @@ export async function listUserFriendLeagues(input: {
   );
   if (deviceSet.size === 0 && !userId) return [];
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const leagues = getMemoryLeaguesMap();
     const membersMap = getMemoryLeagueMembersMap();
     const result: FriendLeagueSummary[] = [];
@@ -770,9 +752,7 @@ export async function listUserFriendLeagues(input: {
     }
     return result.sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   const deviceArray = Array.from(deviceSet);
   const res = await pool.query<{
     code: string;
@@ -799,22 +779,22 @@ export async function listUserFriendLeagues(input: {
          COALESCE(m.user_id, p.user_id, 'd:' || m.device_id) AS identity_key,
          BOOL_OR(
            (CARDINALITY($1::text[]) > 0 AND m.device_id = ANY($1::text[]))
-           OR ($2::text IS NOT NULL AND COALESCE(m.user_id, p.user_id) = $2)
+           OR ($2::text IS NOT NULL AND COALESCE(m.user_id, ud.user_id) = $2)
          ) AS is_me,
          MAX(
-           GREATEST(
-             CASE WHEN COALESCE(p.weekly_xp, 0) > 0 THEN COALESCE(p.weekly_xp, 0) ELSE COALESCE(p.xp, 0) END,
-             CASE WHEN COALESCE(u.weekly_xp, 0) > 0 THEN COALESCE(u.weekly_xp, 0) ELSE COALESCE(u.xp, 0) END
-           )
+           CASE WHEN COALESCE(up.weekly_xp, 0) > 0 THEN COALESCE(up.weekly_xp, 0) ELSE COALESCE(up.xp, 0) END
          )::INT AS weekly_xp,
-         MAX(GREATEST(COALESCE(p.xp, 0), COALESCE(u.xp, 0)))::INT AS total_xp,
-         MAX(GREATEST(COALESCE(p.streak, 0), COALESCE(u.streak, 0)))::INT AS streak,
+         MAX(COALESCE(up.xp, 0))::INT AS total_xp,
+         MAX(COALESCE(up.streak, 0))::INT AS streak,
          MIN(m.joined_at) AS first_joined_at
        FROM friend_league_members m
        INNER JOIN my_codes mc ON mc.league_code = m.league_code
-       LEFT JOIN profiles p ON p.device_id = m.device_id
-       LEFT JOIN users u ON u.id = COALESCE(m.user_id, p.user_id)
-       GROUP BY m.league_code, COALESCE(m.user_id, p.user_id, 'd:' || m.device_id)
+       LEFT JOIN user_devices ud ON ud.device_id = m.device_id
+       LEFT JOIN user_progress up ON (
+         (COALESCE(m.user_id, ud.user_id) IS NOT NULL AND up.user_id = COALESCE(m.user_id, ud.user_id))
+         OR (COALESCE(m.user_id, ud.user_id) IS NULL AND up.device_id = m.device_id AND up.user_id IS NULL)
+       )
+       GROUP BY m.league_code, COALESCE(m.user_id, ud.user_id, 'd:' || m.device_id)
      ),
      ranked AS (
        SELECT

@@ -14,7 +14,13 @@ import { isSearchOrAiBot } from '@/lib/locale';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import { enforceSameOrigin, readJsonBodyWithLimit } from '@/lib/requestSecurity';
-import type { FactCard, LocalizedContent } from '@/types/fact';
+import {
+  getFactTranslateInFlightMap,
+  getFactTranslationMemoryCache,
+  type TranslatedFactPayload,
+  type TranslateGeminiResult,
+} from '@/lib/services/translationCache';
+import type { FactCard } from '@/types/fact';
 import { getFactPrimarySlug } from '@/utils/factsData';
 
 export const dynamic = 'force-dynamic';
@@ -25,38 +31,8 @@ const NO_STORE_HEADERS = {
 
 const LLM_TIMEOUT_MS = 20_000;
 
-type TranslatedFactPayload = Partial<LocalizedContent> & {
-  detail?: string;
-  question?: string;
-  unit?: string;
-};
-
-interface TranslateGeminiResult {
-  payload: TranslatedFactPayload;
-  model: string;
-}
-
-declare global {
-  var __scrollyFactTranslationMemoryCache: Map<string, TranslatedFactPayload> | undefined;
-  var __scrollyFactTranslateInFlight: Map<string, Promise<TranslateGeminiResult | null>> | undefined;
-}
-
-function getMemoryTranslationCache(): Map<string, TranslatedFactPayload> {
-  if (!globalThis.__scrollyFactTranslationMemoryCache) {
-    globalThis.__scrollyFactTranslationMemoryCache = new Map<string, TranslatedFactPayload>();
-  }
-  return globalThis.__scrollyFactTranslationMemoryCache;
-}
-
-function getInFlightTranslateMap(): Map<string, Promise<TranslateGeminiResult | null>> {
-  if (!globalThis.__scrollyFactTranslateInFlight) {
-    globalThis.__scrollyFactTranslateInFlight = new Map<
-      string,
-      Promise<TranslateGeminiResult | null>
-    >();
-  }
-  return globalThis.__scrollyFactTranslateInFlight;
-}
+const getMemoryTranslationCache = getFactTranslationMemoryCache;
+const getInFlightTranslateMap = getFactTranslateInFlightMap;
 
 function getGenerationToken(): string {
   return String(process.env.GEMINI_API_KEY || process.env.AI_API_KEY || '').trim();
@@ -643,9 +619,11 @@ export async function POST(request: Request) {
     getMemoryTranslationCache().set(cacheKey, translated);
     let persisted = false;
     for (const targetSlug of candidateSlugs) {
-      persisted = await upsertFactTranslationsServer(targetSlug, {
-        [targetLang]: translated,
-      });
+      persisted = await upsertFactTranslationsServer(
+        targetSlug,
+        targetLang,
+        translated as unknown as Record<string, unknown>
+      );
       if (persisted) break;
     }
 

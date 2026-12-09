@@ -5,12 +5,7 @@ import {
   getAiGenerationToken,
   type GeneratedLanguagePayload,
 } from '@/lib/aiCardGenerator';
-import {
-  ensureSchema,
-  getPool,
-  getVocabularyCardsFilteredServer,
-  hasDatabaseUrl,
-} from '@/lib/db';
+import { getVocabularyCardsFilteredServer } from '@/lib/db';
 import {
   getDefaultTargetLang,
   isEnabledLanguage,
@@ -19,6 +14,11 @@ import {
 import { isSearchOrAiBot, resolveApiAppLocale } from '@/lib/locale';
 import { matchMedia3Layer, toMediaAlternativeArray } from '@/lib/mediaMatcher';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
+import { getContentRepository } from '@/lib/repositories/factory';
+import {
+  getVocabPairCooldownMap,
+  getVocabPairInFlightMap,
+} from '@/lib/services/vocabGenerationCache';
 import type { VocabularyCard } from '@/types/vocabulary';
 
 export const dynamic = 'force-dynamic';
@@ -35,25 +35,6 @@ const FAST_FIRST_BATCH_SIZE = 2;
 const BACKGROUND_FILL_BATCH_SIZE = 3;
 const MICRO_BATCH_SIZE = 5;
 const RECENT_WORD_DEDUP_LIMIT = 150;
-
-declare global {
-  var __scrollyVocabPairGenInFlight: Map<string, Promise<VocabularyCard[]>> | undefined;
-  var __scrollyVocabPairGenCooldown: Map<string, number> | undefined;
-}
-
-function getPairInFlightMap(): Map<string, Promise<VocabularyCard[]>> {
-  if (!globalThis.__scrollyVocabPairGenInFlight) {
-    globalThis.__scrollyVocabPairGenInFlight = new Map<string, Promise<VocabularyCard[]>>();
-  }
-  return globalThis.__scrollyVocabPairGenInFlight;
-}
-
-function getPairCooldownMap(): Map<string, number> {
-  if (!globalThis.__scrollyVocabPairGenCooldown) {
-    globalThis.__scrollyVocabPairGenCooldown = new Map<string, number>();
-  }
-  return globalThis.__scrollyVocabPairGenCooldown;
-}
 
 function matchesCefr(cardCefr: string | undefined, cefrFilter: string): boolean {
   if (cefrFilter === 'ALL') return true;
@@ -99,23 +80,11 @@ async function loadRecentWordsForPair(
   targetLang: EnabledLanguageCode,
   nativeLang: EnabledLanguageCode
 ): Promise<string[]> {
-  if (!hasDatabaseUrl()) return [];
-  try {
-    await ensureSchema();
-    const pool = getPool();
-    const res = await pool.query<{ word: string }>(
-      `SELECT word
-       FROM public.vocabulary_cards
-       WHERE LOWER(COALESCE(target_lang, 'en')) = $1
-         AND LOWER(COALESCE(native_lang, 'tr')) = $2
-       ORDER BY created_at DESC
-       LIMIT $3`,
-      [targetLang, nativeLang, RECENT_WORD_DEDUP_LIMIT]
-    );
-    return res.rows.map((r) => String(r.word || '').trim()).filter(Boolean);
-  } catch {
-    return [];
-  }
+  return getContentRepository().getRecentWordsForPair(
+    targetLang,
+    nativeLang,
+    RECENT_WORD_DEDUP_LIMIT
+  );
 }
 
 async function enrichMediaAndPersistBatch(cards: VocabularyCard[]): Promise<VocabularyCard[]> {
@@ -192,12 +161,11 @@ async function enrichMediaAndPersistBatch(cards: VocabularyCard[]): Promise<Voca
     };
   });
 
-  if (hasDatabaseUrl() && enriched.length > 0) {
+  const contentRepo = getContentRepository();
+  if (contentRepo.isPersistent() && enriched.length > 0) {
     try {
-      await ensureSchema();
-      const pool = getPool();
       for (const card of enriched) {
-        await pool.query(
+        await contentRepo.queryRaw(
           `INSERT INTO public.vocabulary_cards (
              id, word, phonetic, part_of_speech, cefr_level, synonyms,
              meaning_tr, definition_en, example_en, example_tr,
@@ -373,9 +341,9 @@ export async function GET(request: Request) {
     let generating = false;
 
     if (!isBot && pairCardCount < 10 && nativeLang !== targetLang && aiToken) {
-      const cooldownMap = getPairCooldownMap();
+      const cooldownMap = getVocabPairCooldownMap();
       const lastGenAt = cooldownMap.get(pairKey) ?? 0;
-      const inFlightMap = getPairInFlightMap();
+      const inFlightMap = getVocabPairInFlightMap();
       const existingInFlight = inFlightMap.get(pairKey);
       const effectiveCooldownMs =
         mergedCards.length === 0 ? EMPTY_PAIR_COOLDOWN_MS : PAIR_COOLDOWN_MS;

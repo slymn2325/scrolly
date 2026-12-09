@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { resolveStudioOrSecretAuth } from '@/lib/aiCardGenerator';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getContentRepository } from '@/lib/repositories/factory';
 import {
   matchMedia3Layer,
   type MediaMatchInput,
@@ -226,8 +226,10 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
         ? 'vocab'
         : 'fact';
 
+  const contentRepo = getContentRepository();
+
   // Client-only preview swap when no persisted target ID is supplied or DB is unconfigured
-  if ((!slug && !cardId && !vocabId && !word && !storyId) || !hasDatabaseUrl()) {
+  if ((!slug && !cardId && !vocabId && !word && !storyId) || !contentRepo.isPersistent()) {
     if (!isSafeHttpsMediaUrl(selectedUrlRaw) || !isAllowedHostOrStoredAlternative(selectedUrlRaw, [])) {
       return NextResponse.json(
         { ok: false, error: 'invalid_selected_media' },
@@ -251,8 +253,10 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
     );
   }
 
-  await ensureSchema();
-  const pool = getPool();
+  const pool = {
+    query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) =>
+      contentRepo.queryRaw<T>(sql, params),
+  };
 
   if (targetType === 'story') {
     if (!storyId) {

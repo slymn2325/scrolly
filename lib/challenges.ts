@@ -1,12 +1,10 @@
 import { randomInt } from 'node:crypto';
 import type { Language } from '@/i18n/translations';
 import {
-  ensureSchema,
   fetchVocabularyWithSourceServer,
   getAllFactsServer,
-  getPool,
-  hasDatabaseUrl,
 } from '@/lib/db';
+import { getGamesRepository } from '@/lib/repositories/factory';
 import { normalizeDuelCategory } from '@/lib/duelStore';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import type {
@@ -49,16 +47,7 @@ const VALID_FACT_CATEGORIES: ReadonlySet<CategoryId> = new Set<CategoryId>([
   'everyday_physics',
 ]);
 
-declare global {
-  var __scrollyMemoryChallenges: Map<string, ChallengeRecord> | undefined;
-}
-
-function getMemoryChallengesMap(): Map<string, ChallengeRecord> {
-  if (!globalThis.__scrollyMemoryChallenges) {
-    globalThis.__scrollyMemoryChallenges = new Map<string, ChallengeRecord>();
-  }
-  return globalThis.__scrollyMemoryChallenges;
-}
+// Persistence delegated to GamesRepository via getGamesRepository()
 
 export function normalizeChallengeCode(raw: unknown): string {
   return typeof raw === 'string' ? raw.trim().toUpperCase() : '';
@@ -299,143 +288,60 @@ export async function createChallenge(input: {
   const category = normalizeDuelCategory(input.category);
   const createdAt = new Date().toISOString();
 
-  if (!hasDatabaseUrl()) {
-    const map = getMemoryChallengesMap();
-    let code = generateChallengeCode(7);
-    for (let attempt = 0; attempt < 6 && map.has(code); attempt += 1) {
-      code = generateChallengeCode(7);
-    }
-    const challenge: ChallengeRecord = {
-      code,
-      creatorNickname,
-      creatorScore,
-      creatorCorrect,
-      totalQuestions,
-      questionIds,
-      questionsSnapshot,
-      category,
-      lang,
-      createdAt,
-    };
-    map.set(code, challenge);
-    return { ok: true, challenge };
-  }
+  const gamesRepo = getGamesRepository();
+  const code = generateChallengeCode(7);
+  const { record: saved } = await gamesRepo.createChallenge({
+    code,
+    creatorNickname,
+    creatorScore,
+    creatorCorrect,
+    totalQuestions,
+    questionIds,
+    questionsSnapshot,
+    category,
+    lang,
+    createdAt,
+  });
 
-  await ensureSchema();
-  const pool = getPool();
-
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const code = generateChallengeCode(7);
-    const res = await pool.query<{
-      code: string;
-      creator_nickname: string;
-      creator_score: number;
-      creator_correct: number;
-      total_questions: number;
-      question_ids: unknown;
-      questions_snapshot: unknown;
-      category: string;
-      lang: string;
-      created_at: Date | string;
-    }>(
-      `INSERT INTO challenges (
-        code, creator_nickname, creator_score, creator_correct,
-        total_questions, question_ids, questions_snapshot, category, lang
-      ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9)
-      ON CONFLICT (code) DO NOTHING
-      RETURNING code, creator_nickname, creator_score, creator_correct,
-                total_questions, question_ids, questions_snapshot, category, lang, created_at`,
-      [
-        code,
-        creatorNickname,
-        creatorScore,
-        creatorCorrect,
-        totalQuestions,
-        JSON.stringify(questionIds),
-        JSON.stringify(questionsSnapshot),
-        category,
-        lang,
-      ]
-    );
-    const row = res.rows[0];
-    if (row) {
-      const savedIds = sanitizeQuestionIds(row.question_ids);
-      const savedSnapshots = sanitizeQuestionSnapshots(row.questions_snapshot);
-      return {
-        ok: true,
-        challenge: {
-          code: row.code,
-          creatorNickname: row.creator_nickname,
-          creatorScore: Number(row.creator_score) || 0,
-          creatorCorrect: Number(row.creator_correct) || 0,
-          totalQuestions: Number(row.total_questions) || savedIds.length,
-          questionIds: savedIds,
-          questionsSnapshot: savedSnapshots,
-          category: row.category || 'all',
-          lang: row.lang === 'en' ? 'en' : 'tr',
-          createdAt:
-            row.created_at instanceof Date
-              ? row.created_at.toISOString()
-              : String(row.created_at || createdAt),
-        },
-      };
-    }
-  }
-
-  throw new Error('Failed to generate unique challenge code.');
+  return {
+    ok: true,
+    challenge: {
+      code: saved.code,
+      creatorNickname: saved.creatorNickname,
+      creatorScore: saved.creatorScore,
+      creatorCorrect: saved.creatorCorrect,
+      totalQuestions: saved.totalQuestions,
+      questionIds: sanitizeQuestionIds(saved.questionIds),
+      questionsSnapshot: sanitizeQuestionSnapshots(saved.questionsSnapshot),
+      category: saved.category || 'all',
+      lang: saved.lang === 'en' ? 'en' : 'tr',
+      createdAt: saved.createdAt || createdAt,
+    },
+  };
 }
 
 export async function getChallengeByCode(rawCode: string): Promise<ChallengeRecord | null> {
   const code = normalizeChallengeCode(rawCode);
   if (!isValidChallengeCode(code)) return null;
 
-  if (!hasDatabaseUrl()) {
-    return getMemoryChallengesMap().get(code) ?? null;
-  }
+  const { record } = await getGamesRepository().getChallengeByCode(code);
+  if (!record) return null;
 
-  await ensureSchema();
-  const pool = getPool();
-  const res = await pool.query<{
-    code: string;
-    creator_nickname: string;
-    creator_score: number;
-    creator_correct: number;
-    total_questions: number;
-    question_ids: unknown;
-    questions_snapshot: unknown;
-    category: string;
-    lang: string;
-    created_at: Date | string;
-  }>(
-    `SELECT code, creator_nickname, creator_score, creator_correct,
-            total_questions, question_ids, questions_snapshot, category, lang, created_at
-     FROM challenges
-     WHERE code = $1
-     LIMIT 1`,
-    [code]
-  );
-
-  const row = res.rows[0];
-  if (!row) return null;
-
-  const ids = sanitizeQuestionIds(row.question_ids);
-  const snapshots = sanitizeQuestionSnapshots(row.questions_snapshot);
+  const ids = sanitizeQuestionIds(record.questionIds);
+  const snapshots = sanitizeQuestionSnapshots(record.questionsSnapshot);
   return {
-    code: row.code,
+    code: record.code,
     creatorNickname:
-      sanitizeDisplayText(row.creator_nickname, 28) ||
-      (row.lang === 'en' ? 'Explorer' : 'Kâşif'),
-    creatorScore: Math.max(0, Number(row.creator_score) || 0),
-    creatorCorrect: Math.max(0, Number(row.creator_correct) || 0),
-    totalQuestions: Math.max(1, Number(row.total_questions) || ids.length || snapshots.length || 5),
+      sanitizeDisplayText(record.creatorNickname, 28) ||
+      (record.lang === 'en' ? 'Explorer' : 'Kâşif'),
+    creatorScore: Math.max(0, Number(record.creatorScore) || 0),
+    creatorCorrect: Math.max(0, Number(record.creatorCorrect) || 0),
+    totalQuestions: Math.max(1, Number(record.totalQuestions) || ids.length || snapshots.length || 5),
     questionIds: ids.length > 0 ? ids : snapshots.map((s) => s.id),
     questionsSnapshot: snapshots,
-    category: row.category || 'all',
-    lang: row.lang === 'en' ? 'en' : 'tr',
-    createdAt:
-      row.created_at instanceof Date
-        ? row.created_at.toISOString()
-        : String(row.created_at || ''),
+    category: record.category || 'all',
+    lang: record.lang === 'en' ? 'en' : 'tr',
+    createdAt: record.createdAt || '',
   };
 }
 

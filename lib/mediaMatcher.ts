@@ -1,4 +1,5 @@
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getContentRepository } from '@/lib/repositories/factory';
+import { ensureSchema, getPool } from '@/lib/db';
 import type { CategoryId, MediaAlternative } from '@/types/fact';
 
 export type MediaProviderName = 'giphy' | 'pexels' | 'pixabay' | 'nasa';
@@ -462,7 +463,7 @@ async function loadProviderStateMap(): Promise<ProviderStateMap> {
     merged[p] = normalizeProviderEntry(mem[p], nowMs);
   }
 
-  if (!hasDatabaseUrl()) {
+  if (!getContentRepository().isPersistent()) {
     return merged;
   }
 
@@ -506,7 +507,7 @@ async function persistProviderStateEntry(
   entry: ProviderStateEntry
 ): Promise<void> {
   getMemoryProviderState()[provider] = entry;
-  if (!hasDatabaseUrl()) return;
+  if (!getContentRepository().isPersistent()) return;
   try {
     await ensureSchema();
     const pool = getPool();
@@ -585,7 +586,7 @@ export async function loadRecentDbMediaSet(limit = 150): Promise<{
 }> {
   const urls = new Set<string>();
   const ids = new Set<string>();
-  if (!hasDatabaseUrl()) {
+  if (!getContentRepository().isPersistent()) {
     return { urls, ids };
   }
 

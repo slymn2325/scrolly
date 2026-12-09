@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { fetchFactsWithSourceServer, fetchVocabularyWithSourceServer, hasDatabaseUrl } from '@/lib/db';
+import { fetchFactsWithSourceServer, fetchVocabularyWithSourceServer } from '@/lib/db';
 import { triggerSchedulerTickNonBlocking } from '@/lib/herokuCardScheduler';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import type { CategoryId } from '@/types/fact';
@@ -74,10 +74,8 @@ export async function GET(request: Request) {
       fetchFactsWithSourceServer(),
       fetchVocabularyWithSourceServer(),
     ]);
-    if (hasDatabaseUrl()) {
-      // Non-blocking throttled check for overdue 12h card runs & pending 90/hr GIF queue
-      triggerSchedulerTickNonBlocking();
-    }
+    // Non-blocking throttled check for overdue 12h card runs & pending 90/hr GIF queue
+    triggerSchedulerTickNonBlocking();
     const allFacts = entries.map((entry) => entry.fact);
 
     const ordered =

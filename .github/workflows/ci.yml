@@ -42,5 +42,8 @@ jobs:
       - name: Contrast and theme checks
         run: npm run test:contrast
 
+      - name: Repository contract & architecture tests
+        run: npm run test:repositories
+
       - name: Production build
         run: npm run build

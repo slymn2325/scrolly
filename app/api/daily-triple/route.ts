@@ -1,9 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
-  ensureSchema,
   getAllFactsServer,
-  getPool,
-  hasDatabaseUrl,
   incrementFactGuessBucketServer,
   loadSeedFactsFromDisk,
 } from '@/lib/db';
@@ -14,6 +11,8 @@ import {
 } from '@/lib/dailyTriple';
 import { isValidDeviceId } from '@/lib/dbActions';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
+import { getGamesRepository } from '@/lib/repositories/factory';
+import type { DailyTripleAttemptDto, DailyTripleStepRecord } from '@/lib/repositories/types';
 import {
   enforceSameOrigin,
   readJsonBodyWithLimit,
@@ -26,45 +25,11 @@ import { dailyPuzzleNumber, parseIsoDate } from '@/utils/viralShare';
 
 export const dynamic = 'force-dynamic';
 
+export type { DailyTripleAttemptDto, DailyTripleStepRecord };
+
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, max-age=0',
 };
-
-const TRIPLE_DATE_PREFIX = 'triple:';
-
-export interface DailyTripleStepRecord {
-  factId: string;
-  slug: string;
-  guess: number;
-  correctValue: number;
-  accuracyPct: number;
-  emoji: '🟩' | '🟨' | '🟥';
-}
-
-export interface DailyTripleAttemptDto {
-  date: string;
-  puzzleNumber: number;
-  intuitionScore: number;
-  emojis: Array<'🟩' | '🟨' | '🟥'>;
-  steps: DailyTripleStepRecord[];
-  streak: number;
-  completedAt: string;
-}
-
-interface MemoryTripleEntry {
-  attempt: DailyTripleAttemptDto;
-}
-
-declare global {
-  var __scrollyMemoryDailyTriple: Map<string, Map<string, MemoryTripleEntry>> | undefined;
-}
-
-function getMemoryTripleMap(): Map<string, Map<string, MemoryTripleEntry>> {
-  if (!globalThis.__scrollyMemoryDailyTriple) {
-    globalThis.__scrollyMemoryDailyTriple = new Map();
-  }
-  return globalThis.__scrollyMemoryDailyTriple;
-}
 
 function shiftUtcDateIso(isoDate: string, deltaDays: number): string {
   const [y, m, d] = isoDate.split('-').map(Number);
@@ -218,94 +183,21 @@ export async function GET(request: Request) {
 
   try {
     const facts = await selectUtcDailyTripleFacts(date);
-    const dbDateKey = `${TRIPLE_DATE_PREFIX}${date}`;
+    const gamesRepo = getGamesRepository();
+    const state = await gamesRepo.getDailyTriple(date, deviceId);
 
-    if (!hasDatabaseUrl()) {
-      const memAll = getMemoryTripleMap();
-      const dateMap = memAll.get(date);
-      const scores = dateMap
-        ? Array.from(dateMap.values()).map((v) => v.attempt.intuitionScore)
-        : [];
-      const avgIntuition =
-        scores.length > 0
-          ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
-          : null;
-      const existing = deviceId && dateMap ? dateMap.get(deviceId)?.attempt ?? null : null;
-
-      let streak = existing?.streak ?? 0;
-      if (deviceId && streak === 0) {
-        const playedDates: string[] = [];
-        for (const [dKey, dMap] of memAll.entries()) {
-          if (dMap.has(deviceId)) playedDates.push(dKey);
-        }
-        streak = computeStreakFromDates(playedDates, date);
-      }
-
-      return NextResponse.json(
-        {
-          ok: true,
+    const streak = deviceId ? computeStreakFromDates(state.completedDates, date) : 0;
+    const attempt: DailyTripleAttemptDto | null = state.rawEntry
+      ? state.rawEntry.attempt ??
+        decodeSummaryFactId(
+          state.rawEntry.factId,
           date,
-          puzzleNumber,
-          facts,
-          totalParticipants: scores.length,
-          avgIntuition,
-          streak,
-          attempt: existing,
-        },
-        { headers: NO_STORE_HEADERS }
-      );
-    }
-
-    await ensureSchema();
-    const pool = getPool();
-    const statsRes = await pool.query<{ total: number; avg_acc: string | null }>(
-      `SELECT COUNT(*)::INT AS total, ROUND(AVG(accuracy_pct))::TEXT AS avg_acc
-       FROM daily_guess_attempts
-       WHERE guess_date = $1`,
-      [dbDateKey]
-    );
-    const totalParticipants = Number(statsRes.rows[0]?.total ?? 0);
-    const avgIntuition =
-      statsRes.rows[0]?.avg_acc !== null && statsRes.rows[0]?.avg_acc !== undefined
-        ? Number(statsRes.rows[0].avg_acc)
-        : null;
-
-    let attempt: DailyTripleAttemptDto | null = null;
-    let streak = 0;
-
-    if (deviceId) {
-      const userRows = await pool.query<{
-        guess_date: string;
-        fact_id: string;
-        accuracy_pct: number;
-        created_at: Date | string;
-      }>(
-        `SELECT guess_date, fact_id, accuracy_pct, created_at
-         FROM daily_guess_attempts
-         WHERE device_id = $1 AND guess_date LIKE $2
-         ORDER BY guess_date DESC
-         LIMIT 90`,
-        [deviceId, `${TRIPLE_DATE_PREFIX}%`]
-      );
-      const playedDates = userRows.rows.map((r) => r.guess_date.slice(TRIPLE_DATE_PREFIX.length));
-      streak = computeStreakFromDates(playedDates, date);
-
-      const todayRow = userRows.rows.find((r) => r.guess_date === dbDateKey);
-      if (todayRow) {
-        const createdAt =
-          todayRow.created_at instanceof Date
-            ? todayRow.created_at.toISOString()
-            : String(todayRow.created_at || new Date().toISOString());
-        attempt = decodeSummaryFactId(
-          todayRow.fact_id,
-          date,
-          Math.max(0, Math.min(100, Number(todayRow.accuracy_pct) || 0)),
+          Math.max(0, Math.min(100, Number(state.rawEntry.accuracyPct) || 0)),
           facts,
           streak,
-          createdAt
-        );
-      }
-    }
+          state.rawEntry.createdAt
+        )
+      : null;
 
     return NextResponse.json(
       {
@@ -313,9 +205,9 @@ export async function GET(request: Request) {
         date,
         puzzleNumber,
         facts,
-        totalParticipants,
-        avgIntuition,
-        streak,
+        totalParticipants: state.totalParticipants,
+        avgIntuition: state.avgIntuition,
+        streak: attempt?.streak ?? streak,
         attempt,
       },
       { headers: NO_STORE_HEADERS }
@@ -428,65 +320,32 @@ export async function POST(request: Request) {
     const intuitionScore = Math.round(
       stepRecords.reduce((acc, s) => acc + s.accuracyPct, 0) / stepRecords.length
     );
-    const dbDateKey = `${TRIPLE_DATE_PREFIX}${date}`;
     const completedAt = new Date().toISOString();
-
-    if (!hasDatabaseUrl()) {
-      const memAll = getMemoryTripleMap();
-      let dateMap = memAll.get(date);
-      if (!dateMap) {
-        dateMap = new Map();
-        memAll.set(date, dateMap);
-      }
-      const existing = dateMap.get(deviceId)?.attempt;
-      const playedDates: string[] = [date];
-      for (const [dKey, dMap] of memAll.entries()) {
-        if (dKey !== date && dMap.has(deviceId)) playedDates.push(dKey);
-      }
-      const streak = Math.max(1, computeStreakFromDates(playedDates, date));
-      const attempt: DailyTripleAttemptDto = existing ?? {
-        date,
-        puzzleNumber,
-        intuitionScore,
-        emojis,
-        steps: stepRecords,
-        streak,
-        completedAt,
-      };
-      if (!existing) {
-        dateMap.set(deviceId, { attempt });
-      }
-      const scores = Array.from(dateMap.values()).map((v) => v.attempt.intuitionScore);
-      const avgIntuition = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
-
-      const response = NextResponse.json(
-        {
-          ok: true,
-          date,
-          puzzleNumber,
-          totalParticipants: scores.length,
-          avgIntuition,
-          streak: attempt.streak,
-          attempt,
-        },
-        { status: 200, headers: NO_STORE_HEADERS }
-      );
-      if (!boundDevice && isValidDeviceId(deviceId)) {
-        setSignedDeviceCookie(response, deviceId, request);
-      }
-      return response;
-    }
-
-    await ensureSchema();
-    const pool = getPool();
     const encodedFactId = encodeSummaryFactId(puzzleNumber, emojis, stepRecords);
 
-    await pool.query(
-      `INSERT INTO daily_guess_attempts (guess_date, fact_id, device_id, accuracy_pct)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (guess_date, device_id) DO NOTHING`,
-      [dbDateKey, encodedFactId, deviceId, intuitionScore]
+    const gamesRepo = getGamesRepository();
+    const priorState = await gamesRepo.getDailyTriple(date, deviceId);
+    const projectedStreak = Math.max(
+      1,
+      computeStreakFromDates([...priorState.completedDates, date], date)
     );
+    const candidateAttempt: DailyTripleAttemptDto = {
+      date,
+      puzzleNumber,
+      intuitionScore,
+      emojis,
+      steps: stepRecords,
+      streak: projectedStreak,
+      completedAt,
+    };
+
+    await gamesRepo.submitDailyTriple({
+      date,
+      deviceId,
+      summaryFactId: encodedFactId,
+      intuitionScore,
+      attempt: candidateAttempt,
+    });
 
     // Best-effort record each step into fact_guess_buckets for community bell curve
     for (let i = 0; i < facts.length; i += 1) {
@@ -511,63 +370,28 @@ export async function POST(request: Request) {
       }).catch(() => {});
     }
 
-    const [statsRes, userRows] = await Promise.all([
-      pool.query<{ total: number; avg_acc: string | null }>(
-        `SELECT COUNT(*)::INT AS total, ROUND(AVG(accuracy_pct))::TEXT AS avg_acc
-         FROM daily_guess_attempts
-         WHERE guess_date = $1`,
-        [dbDateKey]
-      ),
-      pool.query<{
-        guess_date: string;
-        fact_id: string;
-        accuracy_pct: number;
-        created_at: Date | string;
-      }>(
-        `SELECT guess_date, fact_id, accuracy_pct, created_at
-         FROM daily_guess_attempts
-         WHERE device_id = $1 AND guess_date LIKE $2
-         ORDER BY guess_date DESC
-         LIMIT 90`,
-        [deviceId, `${TRIPLE_DATE_PREFIX}%`]
-      ),
-    ]);
-
-    const playedDates = userRows.rows.map((r) => r.guess_date.slice(TRIPLE_DATE_PREFIX.length));
-    const streak = Math.max(1, computeStreakFromDates(playedDates, date));
-    const savedRow = userRows.rows.find((r) => r.guess_date === dbDateKey);
-    const attempt: DailyTripleAttemptDto = savedRow
-      ? decodeSummaryFactId(
-          savedRow.fact_id,
+    const updated = await gamesRepo.getDailyTriple(date, deviceId);
+    const streak = Math.max(1, computeStreakFromDates(updated.completedDates, date));
+    const attempt: DailyTripleAttemptDto = updated.rawEntry
+      ? updated.rawEntry.attempt ??
+        decodeSummaryFactId(
+          updated.rawEntry.factId,
           date,
-          Math.max(0, Math.min(100, Number(savedRow.accuracy_pct) || 0)),
+          Math.max(0, Math.min(100, Number(updated.rawEntry.accuracyPct) || 0)),
           facts,
           streak,
-          savedRow.created_at instanceof Date
-            ? savedRow.created_at.toISOString()
-            : String(savedRow.created_at || completedAt)
+          updated.rawEntry.createdAt
         )
-      : {
-          date,
-          puzzleNumber,
-          intuitionScore,
-          emojis,
-          steps: stepRecords,
-          streak,
-          completedAt,
-        };
+      : candidateAttempt;
 
     const response = NextResponse.json(
       {
         ok: true,
         date,
         puzzleNumber,
-        totalParticipants: Number(statsRes.rows[0]?.total ?? 1),
-        avgIntuition:
-          statsRes.rows[0]?.avg_acc !== null && statsRes.rows[0]?.avg_acc !== undefined
-            ? Number(statsRes.rows[0].avg_acc)
-            : intuitionScore,
-        streak,
+        totalParticipants: Math.max(1, updated.totalParticipants),
+        avgIntuition: updated.avgIntuition ?? intuitionScore,
+        streak: attempt.streak,
         attempt,
       },
       { status: 200, headers: NO_STORE_HEADERS }

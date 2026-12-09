@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSessionUserFromRequest, syncAuthenticatedUserFromProfile } from '@/lib/auth';
+import { getSessionUserFromRequest } from '@/lib/auth';
 import {
   getProfileByDeviceId,
   isValidDeviceId,
@@ -14,7 +14,7 @@ import {
   readSignedDeviceIdFromRequest,
   setSignedDeviceCookie,
 } from '@/lib/requestSecurity';
-import type { AuthUserDto, LocalMemorySnapshot } from '@/types/auth';
+import type { AuthUserDto } from '@/types/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -93,7 +93,7 @@ export async function GET(request: Request) {
     const response = NextResponse.json(
       {
         ok: true,
-        persisted: result.persisted,
+        persisted: result.source === 'postgres',
         profile: sanitizeProfileResponse(result.profile, sessionUser),
       },
       { headers: NO_STORE_HEADERS }
@@ -214,34 +214,6 @@ export async function POST(request: Request) {
       weeklyDigestOptIn: rawWeeklyDigestOptIn,
       reset: isReset,
     });
-
-    if (sessionUser && !isReset) {
-      const snapshot: LocalMemorySnapshot = {
-        nickname: typeof body.username === 'string' ? body.username : undefined,
-        // Ignore client xp/weeklyXp/dailyBestScore/lastDailyQuizDate/streak during profile sync.
-        lastVisitDate: typeof body.lastVisitDate === 'string' ? body.lastVisitDate : undefined,
-        seenIds: Array.isArray(body.seenIds) ? (body.seenIds as string[]) : undefined,
-        favoriteIds: Array.isArray(body.favoriteIds) ? (body.favoriteIds as string[]) : undefined,
-        likedIds,
-        vocabNotebook,
-        categoryWeights:
-          body.categoryWeights && typeof body.categoryWeights === 'object'
-            ? (body.categoryWeights as Record<string, number>)
-            : undefined,
-        categoryAccuracy:
-          body.categoryAccuracy && typeof body.categoryAccuracy === 'object'
-            ? (body.categoryAccuracy as Record<string, { attempts: number; totalPct: number }>)
-            : undefined,
-        badges: Array.isArray(body.badges) ? (body.badges as string[]) : undefined,
-      };
-      await syncAuthenticatedUserFromProfile({
-        userId: sessionUser.id,
-        deviceId: rawDeviceId,
-        snapshot,
-      }).catch((err) => {
-        console.warn('[API /api/profile POST] User session sync skipped:', err);
-      });
-    }
 
     const response = NextResponse.json(
       {

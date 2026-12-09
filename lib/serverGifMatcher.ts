@@ -1,4 +1,5 @@
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getContentRepository } from '@/lib/repositories/factory';
+import { ensureSchema, getPool } from '@/lib/db';
 import {
   getFactGifUrlDb,
   getVocabularyGifUrlDb,
@@ -200,7 +201,7 @@ export function consumeGifQuota(count = 1, now = Date.now()): boolean {
  * resetting stale windows older than 1 hour), or falls back to in-memory tracking offline.
  */
 export async function getHourlyGifQuotaStatusServer(): Promise<HourlyGifQuotaStatus> {
-  if (!hasDatabaseUrl()) {
+  if (!getContentRepository().isPersistent()) {
     return getHourlyGifQuotaStatus();
   }
   try {
@@ -260,7 +261,7 @@ export async function getHourlyGifQuotaStatusServer(): Promise<HourlyGifQuotaSta
  * Returns `false` cleanly once the 90/hr cap is reached.
  */
 export async function consumeHourlyGifQuotaServer(): Promise<boolean> {
-  if (!hasDatabaseUrl()) {
+  if (!getContentRepository().isPersistent()) {
     return consumeGifQuota(1);
   }
   try {
@@ -312,7 +313,7 @@ export async function markGifHourlyQuotaExhaustedServer(): Promise<void> {
     mem.push(now);
   }
 
-  if (!hasDatabaseUrl()) return;
+  if (!getContentRepository().isPersistent()) return;
   try {
     await ensureSchema();
     const pool = getPool();
@@ -605,7 +606,7 @@ export async function matchAndPersistFactGifServer(
     };
   }
 
-  if (slug && hasDatabaseUrl()) {
+  if (slug && getContentRepository().isPersistent()) {
     const dbCachedUrl = await getFactGifUrlDb(slug);
     if (dbCachedUrl) {
       return {
@@ -638,7 +639,7 @@ export async function matchAndPersistFactGifServer(
       gifUrl: directMedia.url,
       gifQuery,
       provider: directMedia.mediaSource === 'giphy' ? 'giphy' : 'none',
-      persisted: hasDatabaseUrl(),
+      persisted: getContentRepository().isPersistent(),
     };
   }
 
@@ -723,7 +724,7 @@ export async function matchAndPersistFactGifServer(
   }
 
   if (!searchResult.gifUrl) {
-    if (slug && hasDatabaseUrl() && !searchResult.quotaExhausted && !searchResult.rateLimited) {
+    if (slug && getContentRepository().isPersistent() && !searchResult.quotaExhausted && !searchResult.rateLimited) {
       await updateFactGifQueryOnlyDb(slug, effectiveQuery);
     }
     const upstreamError = Boolean(searchResult.upstreamError || searchResult.errorKind);
@@ -747,7 +748,7 @@ export async function matchAndPersistFactGifServer(
   }
 
   let persisted = false;
-  if (slug && hasDatabaseUrl()) {
+  if (slug && getContentRepository().isPersistent()) {
     await updateFactGifUrlDb(slug, searchResult.gifUrl, effectiveQuery);
     persisted = true;
   }
@@ -793,7 +794,7 @@ export async function matchAndPersistVocabularyGifServer(
     };
   }
 
-  if (lookupKey && hasDatabaseUrl()) {
+  if (lookupKey && getContentRepository().isPersistent()) {
     const dbCachedUrl = await getVocabularyGifUrlDb(lookupKey, cleanWord);
     if (dbCachedUrl) {
       return {
@@ -826,7 +827,7 @@ export async function matchAndPersistVocabularyGifServer(
       gifUrl: directMedia.url,
       gifQuery,
       provider: directMedia.mediaSource === 'giphy' ? 'giphy' : 'none',
-      persisted: hasDatabaseUrl(),
+      persisted: getContentRepository().isPersistent(),
     };
   }
 
@@ -873,7 +874,7 @@ export async function matchAndPersistVocabularyGifServer(
 
   const searchResult = await resolveServerGifForQuery(gifQuery, { expectedTerms });
   if (!searchResult.gifUrl) {
-    if (lookupKey && hasDatabaseUrl() && !searchResult.quotaExhausted && !searchResult.rateLimited) {
+    if (lookupKey && getContentRepository().isPersistent() && !searchResult.quotaExhausted && !searchResult.rateLimited) {
       await updateVocabularyGifQueryOnlyDb(lookupKey, gifQuery, cleanWord);
     }
     return {
@@ -889,7 +890,7 @@ export async function matchAndPersistVocabularyGifServer(
   }
 
   let persisted = false;
-  if (lookupKey && hasDatabaseUrl()) {
+  if (lookupKey && getContentRepository().isPersistent()) {
     await updateVocabularyGifUrlDb(lookupKey, searchResult.gifUrl, gifQuery, cleanWord);
     persisted = true;
   }
@@ -905,7 +906,7 @@ export async function matchAndPersistVocabularyGifServer(
 }
 
 async function acquirePostgresGifMatchingLock(): Promise<boolean> {
-  if (!hasDatabaseUrl()) return true;
+  if (!getContentRepository().isPersistent()) return true;
   try {
     await ensureSchema();
     const pool = getPool();
@@ -930,7 +931,7 @@ async function acquirePostgresGifMatchingLock(): Promise<boolean> {
 }
 
 async function releasePostgresGifMatchingLock(): Promise<void> {
-  if (!hasDatabaseUrl()) return;
+  if (!getContentRepository().isPersistent()) return;
   try {
     const pool = getPool();
     await pool.query(
@@ -946,7 +947,7 @@ async function releasePostgresGifMatchingLock(): Promise<void> {
 }
 
 async function queryMissingGifRowsFromPostgres(limit: number): Promise<GifMatchInput[]> {
-  if (!hasDatabaseUrl()) return [];
+  if (!getContentRepository().isPersistent()) return [];
   try {
     await ensureSchema();
     const pool = getPool();
@@ -986,7 +987,7 @@ async function queryMissingGifRowsFromPostgres(limit: number): Promise<GifMatchI
 }
 
 async function queryMissingVocabRowsFromPostgres(limit: number): Promise<VocabGifMatchInput[]> {
-  if (!hasDatabaseUrl() || limit <= 0) return [];
+  if (!getContentRepository().isPersistent() || limit <= 0) return [];
   try {
     await ensureSchema();
     const pool = getPool();
@@ -1048,7 +1049,7 @@ export async function backfillMissingFactGifsServer(
       };
     }
 
-    if (!options?.allowMemoryOnly && !hasDatabaseUrl()) {
+    if (!options?.allowMemoryOnly && !getContentRepository().isPersistent()) {
       return {
         attempted: 0,
         matched: 0,
@@ -1069,7 +1070,7 @@ export async function backfillMissingFactGifsServer(
       };
     }
 
-    const acquiredLock = options?.allowMemoryOnly && !hasDatabaseUrl()
+    const acquiredLock = options?.allowMemoryOnly && !getContentRepository().isPersistent()
       ? true
       : await acquirePostgresGifMatchingLock();
     if (!acquiredLock) {
@@ -1168,7 +1169,7 @@ export async function backfillMissingFactGifsServer(
         !rateLimited &&
         !hitQuotaCeiling &&
         !circuitOpen &&
-        hasDatabaseUrl()
+        getContentRepository().isPersistent()
       ) {
         const statusBeforeVocab = await getHourlyGifQuotaStatusServer();
         const remainingSlots = Math.min(
@@ -1228,7 +1229,7 @@ export async function backfillMissingFactGifsServer(
         ...(circuitOpen ? { skippedReason: 'circuit_open' } : {}),
       };
     } finally {
-      if (!(options?.allowMemoryOnly && !hasDatabaseUrl())) {
+      if (!(options?.allowMemoryOnly && !getContentRepository().isPersistent())) {
         await releasePostgresGifMatchingLock();
       }
     }
@@ -1246,7 +1247,7 @@ export async function backfillMissingFactGifsServer(
 export function scheduleMissingFactGifsBackfill(
   entries?: Array<GifMatchInput | FactCard | { fact: FactCard }>
 ): boolean {
-  if (!hasDatabaseUrl() || !hasConfiguredGifProviderKeys()) {
+  if (!getContentRepository().isPersistent() || !hasConfiguredGifProviderKeys()) {
     return false;
   }
   if (globalThis.__scrollyGifBackfillInFlight) {

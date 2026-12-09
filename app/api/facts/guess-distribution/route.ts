@@ -1,14 +1,7 @@
 import { NextResponse } from 'next/server';
-import {
-  ensureSchema,
-  getFactBySlugServer,
-  getFactGuessHistogramServer,
-  getPool,
-  hasDatabaseUrl,
-  incrementFactGuessBucketServer,
-  type FactGuessBucket,
-} from '@/lib/db';
+import { getFactBySlugServer, type FactGuessBucket } from '@/lib/db';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
+import { getContentRepository } from '@/lib/repositories/factory';
 import { enforceSameOrigin, readJsonBodyWithLimit } from '@/lib/requestSecurity';
 import type { FactCard } from '@/types/fact';
 import { getFactPrimarySlug } from '@/utils/factsData';
@@ -27,24 +20,6 @@ export interface DistributionBucketDto {
   bucketMin: number;
   bucketMax: number;
   count: number;
-}
-
-interface MemoryBucketMap {
-  counts: Map<number, number>;
-  min: number;
-  max: number;
-  bucketCount: number;
-}
-
-declare global {
-  var __scrollyMemoryGuessHistogram: Map<string, MemoryBucketMap> | undefined;
-}
-
-function getMemoryStore(): Map<string, MemoryBucketMap> {
-  if (!globalThis.__scrollyMemoryGuessHistogram) {
-    globalThis.__scrollyMemoryGuessHistogram = new Map<string, MemoryBucketMap>();
-  }
-  return globalThis.__scrollyMemoryGuessHistogram;
 }
 
 function normalizeFactLookupKey(rawSlug: string): string {
@@ -140,7 +115,6 @@ function buildSyntheticCounts(
   const rng = mulberry32(hashSeedString(`dist:${slug}`));
   const span = Math.max(1e-9, max - min);
   const mid = (min + max) / 2;
-  // Community estimates tend to sit partway between midpoint and true value with slight anchor bias
   const anchorRatio = 0.35 + rng() * 0.4;
   const mu = mid + (correctValue - mid) * anchorRatio;
   const sigma = Math.max(span * 0.16, span * (0.17 + rng() * 0.08));
@@ -208,59 +182,6 @@ function computePercentileBetterThan(
   return Math.max(1, Math.min(99, raw));
 }
 
-function parseJsonbHistogram(raw: unknown): Map<number, number> {
-  const map = new Map<number, number>();
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return map;
-  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    const idx = Number.parseInt(k, 10);
-    const count = Number(v);
-    if (Number.isInteger(idx) && idx >= 0 && Number.isFinite(count) && count > 0) {
-      map.set(idx, Math.floor(count));
-    }
-  }
-  return map;
-}
-
-async function readFactsHistogramColumn(slug: string): Promise<Map<number, number>> {
-  if (!hasDatabaseUrl()) return new Map();
-  try {
-    await ensureSchema();
-    const pool = getPool();
-    const res = await pool.query<{ guess_histogram: unknown }>(
-      `SELECT guess_histogram FROM facts WHERE slug = $1 OR sketch_type = $1 LIMIT 1`,
-      [slug]
-    );
-    return parseJsonbHistogram(res.rows[0]?.guess_histogram);
-  } catch {
-    return new Map();
-  }
-}
-
-async function syncFactsHistogramColumn(
-  slug: string,
-  buckets: FactGuessBucket[]
-): Promise<void> {
-  if (!hasDatabaseUrl() || buckets.length === 0) return;
-  const histogramObj: Record<string, number> = {};
-  for (const bucket of buckets) {
-    if (bucket.count > 0) {
-      histogramObj[String(bucket.bucketIndex)] = bucket.count;
-    }
-  }
-  try {
-    await ensureSchema();
-    const pool = getPool();
-    await pool.query(
-      `UPDATE facts
-       SET guess_histogram = $2::jsonb
-       WHERE slug = $1 OR sketch_type = $1`,
-      [slug, JSON.stringify(histogramObj)]
-    );
-  } catch (err) {
-    console.warn(`[guess-distribution] Failed to update facts.guess_histogram for ${slug}:`, err);
-  }
-}
-
 async function buildDistributionPayload(params: {
   canonicalSlug: string;
   min: number;
@@ -268,49 +189,49 @@ async function buildDistributionPayload(params: {
   correctValue: number;
   bucketCount: number;
   userGuess: number | null;
-  preloadedDbBuckets?: FactGuessBucket[];
+  preloadedBuckets?: FactGuessBucket[];
+  preloadedSource?: 'postgres' | 'memory';
 }) {
-  const { canonicalSlug, min, max, correctValue, bucketCount, userGuess, preloadedDbBuckets } =
-    params;
+  const {
+    canonicalSlug,
+    min,
+    max,
+    correctValue,
+    bucketCount,
+    userGuess,
+    preloadedBuckets,
+    preloadedSource,
+  } = params;
 
+  const contentRepo = getContentRepository();
   const realCounts = new Map<number, number>();
   let source: 'postgres' | 'memory' | 'synthetic' = 'synthetic';
 
-  if (preloadedDbBuckets && preloadedDbBuckets.length > 0) {
-    source = 'postgres';
-    for (const row of preloadedDbBuckets) {
+  if (preloadedBuckets && preloadedBuckets.length > 0) {
+    source = preloadedSource ?? contentRepo.mode;
+    for (const row of preloadedBuckets) {
       if (row.bucketIndex >= 0 && row.bucketIndex < bucketCount && row.count > 0) {
         realCounts.set(row.bucketIndex, row.count);
       }
     }
-  } else if (hasDatabaseUrl()) {
-    const dbBuckets = await getFactGuessHistogramServer(canonicalSlug);
-    if (dbBuckets.length > 0) {
-      source = 'postgres';
-      for (const row of dbBuckets) {
+  } else {
+    const histRes = await contentRepo.getFactGuessHistogram(canonicalSlug);
+    if (histRes.buckets.length > 0) {
+      source = histRes.source;
+      for (const row of histRes.buckets) {
         if (row.bucketIndex >= 0 && row.bucketIndex < bucketCount && row.count > 0) {
           realCounts.set(row.bucketIndex, row.count);
         }
       }
     } else {
-      const jsonbMap = await readFactsHistogramColumn(canonicalSlug);
+      const jsonbMap = await contentRepo.readFactsHistogramColumn(canonicalSlug);
       if (jsonbMap.size > 0) {
-        source = 'postgres';
+        source = contentRepo.mode;
         for (const [idx, count] of jsonbMap.entries()) {
           if (idx >= 0 && idx < bucketCount) {
             realCounts.set(idx, count);
           }
         }
-      }
-    }
-  }
-
-  const memEntry = getMemoryStore().get(canonicalSlug);
-  if (memEntry && memEntry.counts.size > 0 && realCounts.size === 0) {
-    source = 'memory';
-    for (const [idx, count] of memEntry.counts.entries()) {
-      if (idx >= 0 && idx < bucketCount && count > 0) {
-        realCounts.set(idx, count);
       }
     }
   }
@@ -326,7 +247,6 @@ async function buildDistributionPayload(params: {
       buckets[i].count = realCounts.get(i) ?? 0;
     }
   } else if (realGuesses > 0) {
-    // Preserve full community baseline volume while layering real guesses on top until volume >= 10
     for (let i = 0; i < bucketCount; i += 1) {
       buckets[i].count = syntheticBaseline[i] + (realCounts.get(i) ?? 0);
     }
@@ -499,25 +419,17 @@ export async function POST(request: Request) {
     const bucketMax =
       bucketIndex === bucketCount - 1 ? max : Number((min + (bucketIndex + 1) * step).toFixed(4));
 
-    const memStore = getMemoryStore();
-    let memEntry = memStore.get(canonicalSlug);
-    if (!memEntry) {
-      memEntry = { counts: new Map<number, number>(), min, max, bucketCount };
-      memStore.set(canonicalSlug, memEntry);
-    }
-    memEntry.counts.set(bucketIndex, (memEntry.counts.get(bucketIndex) ?? 0) + 1);
-
-    let updatedDbBuckets: FactGuessBucket[] = [];
-    if (hasDatabaseUrl()) {
-      updatedDbBuckets = await incrementFactGuessBucketServer({
+    const contentRepo = getContentRepository();
+    const { buckets: updatedBuckets, source: updatedSource } =
+      await contentRepo.incrementFactGuessBucket({
         factSlug: canonicalSlug,
         bucketIndex,
         bucketMin,
         bucketMax,
       });
-      if (updatedDbBuckets.length > 0) {
-        await syncFactsHistogramColumn(canonicalSlug, updatedDbBuckets);
-      }
+
+    if (updatedBuckets.length > 0) {
+      await contentRepo.syncFactsHistogramColumn(canonicalSlug, updatedBuckets);
     }
 
     const payload = await buildDistributionPayload({
@@ -527,7 +439,8 @@ export async function POST(request: Request) {
       correctValue,
       bucketCount,
       userGuess: clampedGuess,
-      preloadedDbBuckets: updatedDbBuckets,
+      preloadedBuckets: updatedBuckets,
+      preloadedSource: updatedSource,
     });
 
     return NextResponse.json(payload, { status: 200, headers: NO_STORE_HEADERS });

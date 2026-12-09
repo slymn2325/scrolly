@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { canonicalizeEmail } from '@/lib/auth';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getProgressRepository } from '@/lib/repositories/factory';
 import { getContactRecipientEmail, sendContactEmail } from '@/lib/mailer';
 import { sanitizeDisplayText, stripControlCharsKeepNewlines } from '@/lib/originPolicy';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
@@ -175,22 +175,13 @@ export async function POST(request: Request) {
   }
 
   const recipient = getContactRecipientEmail();
-  let persisted = false;
-
-  if (hasDatabaseUrl()) {
-    try {
-      await ensureSchema();
-      const pool = getPool();
-      await pool.query(
-        `INSERT INTO contact_messages (name, email, subject, message, lang)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [name, email, subject, message, lang]
-      );
-      persisted = true;
-    } catch (err) {
-      console.error('[POST /api/contact] Failed to persist contact message in Postgres:', err);
-    }
-  }
+  const persisted = await getProgressRepository().saveContactMessage({
+    name,
+    email,
+    subject,
+    message,
+    lang,
+  });
 
   try {
     const mailResult = await sendContactEmail({

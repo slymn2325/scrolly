@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { getSocialRepository } from '@/lib/repositories/factory';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import {
   DEFAULT_STORY_THEME,
@@ -76,31 +76,16 @@ export interface StoryMemoryEvent {
   createdAt: string;
 }
 
-declare global {
-  var __scrollyMemoryStories: Map<string, StoryRecord> | undefined;
-  var __scrollyMemoryStoryUsage: Map<string, number> | undefined;
-  var __scrollyMemoryStoryEvents: StoryMemoryEvent[] | undefined;
-}
-
 function getMemoryStoriesMap(): Map<string, StoryRecord> {
-  if (!globalThis.__scrollyMemoryStories) {
-    globalThis.__scrollyMemoryStories = new Map<string, StoryRecord>();
-  }
-  return globalThis.__scrollyMemoryStories;
+  return getSocialRepository().getStoryMemoryMaps().stories as Map<string, StoryRecord>;
 }
 
 function getMemoryStoryUsageMap(): Map<string, number> {
-  if (!globalThis.__scrollyMemoryStoryUsage) {
-    globalThis.__scrollyMemoryStoryUsage = new Map<string, number>();
-  }
-  return globalThis.__scrollyMemoryStoryUsage;
+  return getSocialRepository().getStoryMemoryMaps().usage;
 }
 
 function getMemoryStoryEventsList(): StoryMemoryEvent[] {
-  if (!globalThis.__scrollyMemoryStoryEvents) {
-    globalThis.__scrollyMemoryStoryEvents = [];
-  }
-  return globalThis.__scrollyMemoryStoryEvents;
+  return getSocialRepository().getStoryMemoryMaps().events as StoryMemoryEvent[];
 }
 
 export function getMaxDailyAiGenerations(): number {
@@ -445,7 +430,7 @@ export async function getStoryQuotaSummary(userId: string): Promise<StoryQuotaSu
   const globalBucket = currentGlobalDayBucketKey();
   const dailyMax = getMaxDailyAiGenerations();
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const usage = getMemoryStoryUsageMap();
     const stories = Array.from(getMemoryStoriesMap().values()).filter(
       (s) => s.ownerUserId === userId
@@ -462,9 +447,7 @@ export async function getStoryQuotaSummary(userId: string): Promise<StoryQuotaSu
       dailyGlobalRemaining: Math.max(0, dailyMax - dailyUsed),
     };
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   const [usageRes, countRes] = await Promise.all([
     pool.query<{ bucket_key: string; count: number }>(
       `SELECT bucket_key, count FROM story_usage WHERE bucket_key = ANY($1::text[])`,
@@ -515,15 +498,13 @@ export async function consumeAiGenerationCredit(userId: string): Promise<StoryQu
   const userBucket = currentMonthBucketKey(userId);
   const globalBucket = currentGlobalDayBucketKey();
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const usage = getMemoryStoryUsageMap();
     usage.set(userBucket, (usage.get(userBucket) ?? 0) + 1);
     usage.set(globalBucket, (usage.get(globalBucket) ?? 0) + 1);
     return getStoryQuotaSummary(userId);
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   await pool.query(
     `INSERT INTO story_usage (bucket_key, count, updated_at)
      VALUES ($1, 1, NOW()), ($2, 1, NOW())
@@ -540,7 +521,7 @@ export async function listStoriesByOwner(ownerUserId: string): Promise<StoryReco
   const cleanOwner = String(ownerUserId || '').trim();
   if (!cleanOwner) return [];
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const owned = Array.from(getMemoryStoriesMap().values())
       .filter((s) => s.ownerUserId === cleanOwner)
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
@@ -550,9 +531,7 @@ export async function listStoriesByOwner(ownerUserId: string): Promise<StoryReco
       analytics: analyticsMap[story.id],
     }));
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   const res = await pool.query<StoryDbRow>(
     `SELECT id, owner_user_id, title, source_url, language, theme, cta_config, brand_theme, cards,
             is_public, allow_embed, allowed_embed_domains,
@@ -613,7 +592,7 @@ export async function createStory(input: {
   const allowedEmbedDomains = sanitizeAllowedEmbedDomains(input.allowedEmbedDomains);
   const nowIso = new Date().toISOString();
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const map = getMemoryStoriesMap();
     let id = generateStoryId(8);
     for (let attempt = 0; attempt < 6 && map.has(id); attempt += 1) {
@@ -640,9 +619,7 @@ export async function createStory(input: {
     map.set(id, story);
     return { ok: true, story };
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const id = generateStoryId(8);
@@ -719,7 +696,7 @@ export async function updateStory(
   const hasAllowEmbedPatch = typeof patch.allowEmbed === 'boolean';
   const hasAllowedDomainsPatch = patch.allowedEmbedDomains !== undefined;
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const map = getMemoryStoriesMap();
     const existing = map.get(id);
     if (!existing) return { ok: false, error: 'not_found' };
@@ -745,9 +722,7 @@ export async function updateStory(
     map.set(id, updated);
     return { ok: true, story: updated };
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   const existingRes = await pool.query<{
     owner_user_id: string | null;
     cta_config: unknown;
@@ -827,7 +802,7 @@ export async function deleteStory(
   const id = String(rawId || '').trim();
   if (!isValidStoryId(id)) return { ok: false, error: 'not_found' };
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const map = getMemoryStoriesMap();
     const existing = map.get(id);
     if (!existing) return { ok: false, error: 'not_found' };
@@ -835,9 +810,7 @@ export async function deleteStory(
     map.delete(id);
     return { ok: true };
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   const existingRes = await pool.query<{ owner_user_id: string | null }>(
     `SELECT owner_user_id FROM stories WHERE id = $1 LIMIT 1`,
     [id]
@@ -860,7 +833,7 @@ export async function getStoryById(
   const id = String(rawId || '').trim();
   if (!isValidStoryId(id)) return null;
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const map = getMemoryStoriesMap();
     const existing = map.get(id);
     if (!existing) return null;
@@ -870,9 +843,7 @@ export async function getStoryById(
     }
     return { ...existing };
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   const publicClause = options?.publicOnly ? ' AND is_public = TRUE' : '';
   const queryText = options?.incrementViews
     ? `UPDATE stories
@@ -901,7 +872,7 @@ export async function getStoryEmbedPolicy(rawId: string): Promise<{
   const id = String(rawId || '').trim();
   if (!isValidStoryId(id)) return null;
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const existing = getMemoryStoriesMap().get(id);
     if (!existing) return null;
     return {
@@ -910,9 +881,7 @@ export async function getStoryEmbedPolicy(rawId: string): Promise<{
       allowedEmbedDomains: sanitizeAllowedEmbedDomains(existing.allowedEmbedDomains),
     };
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   const res = await pool.query<{
     is_public: boolean | null;
     allow_embed: boolean | null;
@@ -966,15 +935,13 @@ export async function incrementStoryCompletions(rawId: string): Promise<boolean>
   const id = String(rawId || '').trim();
   if (!isValidStoryId(id)) return false;
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const existing = getMemoryStoriesMap().get(id);
     if (!existing || existing.isPublic === false) return false;
     existing.completionsCount += 1;
     return true;
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   const res = await pool.query(
     `UPDATE stories
      SET completions_count = completions_count + 1
@@ -1021,7 +988,7 @@ export async function recordStoryEvent(input: {
       ? input.meta
       : {};
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const existing = getMemoryStoriesMap().get(id);
     if (!existing || existing.isPublic === false) return { ok: false };
     if (input.eventType === 'story_complete') {
@@ -1041,9 +1008,7 @@ export async function recordStoryEvent(input: {
     }
     return { ok: true };
   }
-
-  await ensureSchema();
-  const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
   const existsRes = await pool.query<{ id: string }>(
     `SELECT id FROM stories WHERE id = $1 AND is_public = TRUE LIMIT 1`,
     [id]
@@ -1111,7 +1076,7 @@ export async function getStoryAnalyticsMap(
 
   let rows: AggRow[];
 
-  if (!hasDatabaseUrl()) {
+  if (!getSocialRepository().isPersistent()) {
     const idSet = new Set(storyIds);
     const counts = new Map<string, number>();
     for (const ev of getMemoryStoryEventsList()) {
@@ -1125,8 +1090,7 @@ export async function getStoryAnalyticsMap(
     });
   } else {
     try {
-      await ensureSchema();
-      const pool = getPool();
+  const pool = { query: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => getSocialRepository().queryRaw<T>(sql, params) };
       const res = await pool.query<AggRow>(
         `SELECT story_id, event_type, COALESCE(slide_index, 0) AS slide_index, COUNT(*)::INT AS total
          FROM story_events

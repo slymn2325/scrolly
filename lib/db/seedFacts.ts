@@ -1,0 +1,1258 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Language } from '@/i18n/translations';
+import { formatValueWithUnit } from '@/lib/formatUnit';
+import type {
+  CategoryId,
+  FactCard,
+  FactCardType,
+  FactQuizContent,
+  FactVerificationStatus,
+  GuessChallenge,
+  MediaAlternative,
+  MythFactPayload,
+  TimelineEventItem,
+} from '@/types/fact';
+import type { VocabPartOfSpeech, VocabularyCard } from '@/types/vocabulary';
+import { enrichFactWithGuessChallenge, getFactPrimarySlug } from '@/utils/factsData';
+import { getAllFacts } from '@/utils/factsServerData';
+
+export interface DbFactRow {
+  id: number;
+  slug: string;
+  category: string;
+  title_tr: string | null;
+  title_en: string | null;
+  summary_tr: string | null;
+  summary_en: string | null;
+  detail_tr: string | null;
+  detail_en: string | null;
+  question_tr: string | null;
+  question_en: string | null;
+  unit_tr: string | null;
+  unit_en: string | null;
+  min_val: string | number | null;
+  max_val: string | number | null;
+  answer_val: string | number | null;
+  sketch_type: string | null;
+  visual_query?: string | null;
+  gif_url?: string | null;
+  gif_query?: string | null;
+  media_type?: string | null;
+  media_source?: string | null;
+  media_credit?: string | null;
+  poster_url?: string | null;
+  quiz_tr?: FactQuizContent | null;
+  quiz_en?: FactQuizContent | null;
+  source_name: string | null;
+  source_url: string | null;
+  likes_count: number | null;
+  created_at: Date | string | null;
+  translations?: unknown;
+  card_type?: string | null;
+  verification_status?: string | null;
+  related_slugs?: string[] | null;
+  media_alternatives?: unknown;
+  visual_intent_queries?: unknown;
+  guess_histogram?: unknown;
+  myth_fact_payload?: unknown;
+  timeline_payload?: unknown;
+  series_slug?: string | null;
+}
+
+const VALID_CATEGORIES = new Set<CategoryId>([
+  'space',
+  'nature',
+  'human_body',
+  'history',
+  'science',
+  'records',
+  'statistics',
+  'psychology',
+  'tech_ai',
+  'economics',
+  'art_design',
+  'philosophy',
+  'food_science',
+  'geography',
+  'mythology',
+  'etymology',
+  'everyday_physics',
+]);
+
+const CATEGORY_VISUAL_DEFAULTS: Record<
+  CategoryId,
+  { accentColor: string; iconName: string; emoji: string; tagTr: string; tagEn: string }
+> = {
+  space: {
+    accentColor: '#7C3AED',
+    iconName: 'Orbit',
+    emoji: '🪐',
+    tagTr: 'Kozmik Keşif',
+    tagEn: 'Cosmic Discovery',
+  },
+  nature: {
+    accentColor: '#059669',
+    iconName: 'Leaf',
+    emoji: '🌿',
+    tagTr: 'Doğa Harikası',
+    tagEn: 'Nature Wonder',
+  },
+  human_body: {
+    accentColor: '#E11D48',
+    iconName: 'HeartPulse',
+    emoji: '🫀',
+    tagTr: 'İnsan Biyolojisi',
+    tagEn: 'Human Biology',
+  },
+  history: {
+    accentColor: '#D97706',
+    iconName: 'Hourglass',
+    emoji: '🏛️',
+    tagTr: 'Tarih Arşivi',
+    tagEn: 'History Archive',
+  },
+  science: {
+    accentColor: '#0284C7',
+    iconName: 'Atom',
+    emoji: '⚛️',
+    tagTr: 'Bilimsel Bulgu',
+    tagEn: 'Scientific Finding',
+  },
+  records: {
+    accentColor: '#DB2777',
+    iconName: 'Trophy',
+    emoji: '🏆',
+    tagTr: 'İlginç Rekor',
+    tagEn: 'Odd Record',
+  },
+  statistics: {
+    accentColor: '#6366F1',
+    iconName: 'BarChart3',
+    emoji: '📊',
+    tagTr: 'İstatistik & Olasılık',
+    tagEn: 'Statistics & Odds',
+  },
+  psychology: {
+    accentColor: '#8B5CF6',
+    iconName: 'Brain',
+    emoji: '🧠',
+    tagTr: 'Psikoloji & Zihin',
+    tagEn: 'Psychology & Mind',
+  },
+  tech_ai: {
+    accentColor: '#0EA5E9',
+    iconName: 'Zap',
+    emoji: '🤖',
+    tagTr: 'Teknoloji & YZ',
+    tagEn: 'Tech & AI',
+  },
+  economics: {
+    accentColor: '#16A34A',
+    iconName: 'TrendingUp',
+    emoji: '📈',
+    tagTr: 'Ekonomi & Piyasalar',
+    tagEn: 'Economics & Markets',
+  },
+  art_design: {
+    accentColor: '#EC4899',
+    iconName: 'Sparkles',
+    emoji: '🎨',
+    tagTr: 'Sanat & Tasarım',
+    tagEn: 'Art & Design',
+  },
+  philosophy: {
+    accentColor: '#7C3AED',
+    iconName: 'Scale',
+    emoji: '💭',
+    tagTr: 'Felsefe & Mantık',
+    tagEn: 'Philosophy & Logic',
+  },
+  food_science: {
+    accentColor: '#EA580C',
+    iconName: 'Utensils',
+    emoji: '🧪',
+    tagTr: 'Gıda Bilimi',
+    tagEn: 'Food Science',
+  },
+  geography: {
+    accentColor: '#0D9488',
+    iconName: 'Globe',
+    emoji: '🌍',
+    tagTr: 'Coğrafya & Dünya',
+    tagEn: 'Geography & Earth',
+  },
+  mythology: {
+    accentColor: '#B45309',
+    iconName: 'Scroll',
+    emoji: '⚡',
+    tagTr: 'Mitoloji & Kültür',
+    tagEn: 'Mythology & Lore',
+  },
+  etymology: {
+    accentColor: '#4F46E5',
+    iconName: 'Compass',
+    emoji: '📜',
+    tagTr: 'Etimoloji & Dil',
+    tagEn: 'Etymology & Words',
+  },
+  everyday_physics: {
+    accentColor: '#2563EB',
+    iconName: 'FlaskConical',
+    emoji: '⚙️',
+    tagTr: 'Gündelik Fizik',
+    tagEn: 'Everyday Physics',
+  },
+};
+
+
+const FACT_SHARD_FILES = [
+  'space.json',
+  'nature.json',
+  'human_body.json',
+  'history.json',
+  'science.json',
+  'records.json',
+  'statistics.json',
+  'psychology.json',
+  'tech_ai.json',
+  'economics.json',
+  'art_design.json',
+  'philosophy.json',
+  'food_science.json',
+  'geography.json',
+  'mythology.json',
+  'etymology.json',
+  'everyday_physics.json',
+] as const;
+
+function readFactJsonArraySafe(filePath: string): FactCard[] {
+  try {
+    if (!fs.existsSync(filePath)) return [];
+    const raw = fs.readFileSync(filePath, 'utf8').trim();
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is FactCard =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as FactCard).id === 'string' &&
+        Boolean((item as FactCard).tr) &&
+        Boolean((item as FactCard).en)
+    );
+  } catch (err) {
+    console.warn('[lib/db] Failed to read seed facts from %s:', filePath, err);
+    return [];
+  }
+}
+
+export function loadSeedFactsFromDisk(): FactCard[] {
+  const cwd = process.cwd();
+  const shardCards: FactCard[] = [];
+
+  for (const shardFile of FACT_SHARD_FILES) {
+    const publicPath = path.join(cwd, 'public', 'data', 'facts', shardFile);
+    const items = readFactJsonArraySafe(publicPath);
+    if (items.length > 0) {
+      shardCards.push(...items);
+    }
+  }
+
+  const baseFacts = shardCards.length > 0 ? shardCards : getAllFacts();
+  const generatedPath = path.join(cwd, 'data', 'factsGenerated.json');
+  const generatedFacts = readFactJsonArraySafe(generatedPath);
+
+  const merged: FactCard[] = [];
+  const seenKeys = new Set<string>();
+
+  for (const rawCard of [...baseFacts, ...generatedFacts]) {
+    const enriched = enrichFactWithGuessChallenge(rawCard);
+    const primarySlug = getFactPrimarySlug(enriched);
+    const keys = [
+      enriched.id,
+      primarySlug,
+      enriched.slug,
+      enriched.tr?.slug,
+      enriched.en?.slug,
+    ].filter((k): k is string => typeof k === 'string' && k.trim().length > 0);
+
+    if (keys.some((k) => seenKeys.has(k))) continue;
+    keys.forEach((k) => seenKeys.add(k));
+
+    merged.push({
+      ...enriched,
+      slug: primarySlug,
+      sketchType: enriched.sketchType || enriched.id,
+    });
+  }
+
+  return merged;
+}
+
+
+function sanitizeSourceUrl(url?: string | null): string | undefined {
+  if (!url) return undefined;
+  const trimmed = url.trim();
+  // Absolute http(s) only — never promote IPA `/ˈ…/` or other relative paths into hrefs.
+  // Inline IPA check (avoid circular import with utils that may pull db types).
+  if (
+    trimmed.startsWith('/') &&
+    /[ˈˌːɑɒæəɜɪʊʌθðʃʒŋɡ]/.test(trimmed)
+  ) {
+    return undefined;
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  return undefined;
+}
+
+function computeSliderStep(minVal: number, maxVal: number, answerVal: number): number {
+  const span = Math.max(1, Math.abs(maxVal - minVal));
+  if (!Number.isInteger(answerVal) || span <= 10) {
+    return Number((span / 100).toFixed(2)) || 0.1;
+  }
+  if (span <= 250) return 1;
+  if (span <= 2500) return 5;
+  return Math.max(1, Math.round(span / 100));
+}
+
+function formatNumericValue(value: number, unit: string, lang: Language = 'en'): string {
+  return formatValueWithUnit(value, unit, lang);
+}
+
+function parseStoredQuiz(raw: unknown): FactQuizContent | null {
+  let candidate = raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith('{')) return null;
+    try {
+      candidate = JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
+  }
+  if (!candidate || typeof candidate !== 'object') return null;
+  const obj = candidate as Partial<FactQuizContent>;
+  if (
+    typeof obj.question === 'string' &&
+    obj.question.trim().length > 6 &&
+    Array.isArray(obj.options) &&
+    obj.options.length === 3 &&
+    obj.options.every((opt) => typeof opt === 'string' && opt.trim().length > 0) &&
+    (obj.correctIndex === 0 || obj.correctIndex === 1 || obj.correctIndex === 2)
+  ) {
+    return {
+      question: obj.question.trim(),
+      options: [obj.options[0].trim(), obj.options[1].trim(), obj.options[2].trim()],
+      correctIndex: obj.correctIndex,
+      explanation: typeof obj.explanation === 'string' ? obj.explanation.trim() : '',
+    };
+  }
+  return null;
+}
+
+const CONCEPT_DECOYS_TR: Record<CategoryId, [string, string, string, string]> = {
+  space: [
+    'Güneş rüzgârı ve radyasyon basıncı Ay yörüngesinin ötesinde tamamen sıfırlanır.',
+    'Karman çizgisinin hemen üzerinde yer çekimi kuvveti tamamen yok olur.',
+    'Ötegezegenler yıldızlar gibi çekirdek füzyonuyla kendi görünür ışıklarını üretir.',
+    'Derin uzaydaki cisimlerin yörüngesi her yüzyılda kendiliğinden tersine döner.',
+  ],
+  nature: [
+    'Bu olgu yalnızca kutup kışlarında sıfırın altındaki sularda görülen geçici bir durumdur.',
+    'Canlılar arasındaki bu özellik sadece tozlaşmayı çekmek için sonradan gelişmiştir.',
+    'Bu ekolojik süreç kıyıdan uzaklaştıkça bütün biyomlarda aynı sabit hızda işler.',
+    'Söz konusu adaptasyon yalnızca yapay akvaryum koşullarında ortaya çıkar.',
+  ],
+  human_body: [
+    'Bu biyolojik tepki beyin sapı sinyali olmadan yalnızca omurilik tarafından yönetilir.',
+    'İlgili doku yalnızca bebeklik döneminde yenilenir ve yetişkinlikte tamamen durur.',
+    'Bu işlev yalnızca kemik iliğindeki kırmızı kan hücrelerinin bölünmesiyle sağlanır.',
+    'REM uykusu sırasında vücuttaki bu mekanizma birkaç saatliğine tamamen kapanır.',
+  ],
+  history: [
+    'Bu uygulama yalnızca 19. yüzyıl Sanayi Devrimi sonrasında Avrupa saraylarında başlamıştır.',
+    'İlgili buluntuların tamamı 1990 sonrası uydu taramalarına kadar tamamen uydurma sanılıyordu.',
+    'Bu gelenek yazılı kayıtlar başlamadan önce küresel ölçekte yasaklanarak terk edilmiştir.',
+    'Tarihsel kayıtlara göre bu yöntem yalnızca buharlı matbaanın icadından sonra ortaya çıktı.',
+  ],
+  science: [
+    'Bu etki kapalı vakum odalarında enerjinin korunumu yasasını geçici olarak ihlal eder.',
+    'Söz konusu olay yalnızca mutlak sıfıra yakın süperiletken bobinlerde gözlemlenebilir.',
+    'Bu mekanizma atom yapısından ziyade yalnızca radyoaktif bozunma hızına bağlıdır.',
+    'Bu süreç bugüne dek hiçbir deneyde doğrudan ölçülmemiş, yalnızca kâğıt üzerinde kalmıştır.',
+  ],
+  records: [
+    'Bu rekor doğal fiziksel koşullardan değil, laboratuvar katalizörlerinden kaynaklanır.',
+    'Söz konusu rekor yalnızca üç saniyeden kısa sürdükten sonra tamamen dağılmıştır.',
+    'Bu değer yalnızca deniz seviyesindeki standart atmosfer basıncında elde edilebilir.',
+    'Ölçülen bu ekstrem durum on yıl içinde küresel ölçekte tamamen tersine dönmüştür.',
+  ],
+  statistics: [
+    'Bu oran nüfus ağırlıklandırması yapılmadan tek bir şehirdeki örneklemden çıkarılmıştır.',
+    'Veriler çok yıllık eğilimleri değil, yalnızca birkaç haftalık mevsimsel dalgalanmayı yansıtır.',
+    'Hesaplama tüm alt grupların her yıl birebir aynı doğrusal hızla büyüdüğünü varsayar.',
+    'Karşılaştırma 2020 öncesi tüm tarihsel baz ölçümleri bilerek veri setinden çıkarır.',
+  ],
+  psychology: [
+    'Bu bilişsel önyargı yalnızca uyku yoksunluğu altındaki katılımcılarda ortaya çıkar.',
+    'İlgili davranışsal etki bireylerin eğitim düzeyi arttıkça tamamen sıfırlanır.',
+    'Deneyler karar verme hızı arttıkça insanların istatistiksel hatalarının tamamen yok olduğunu gösterir.',
+    'Bu zihinsel mekanizma yalnızca ergenlik öncesinde aktiftir ve yetişkinlikte kaybolur.',
+  ],
+  tech_ai: [
+    'Bu algoritma eğitim verisi olmadan yalnızca donanım saat frekansını artırarak doğruluk kazanır.',
+    'Mimari tüm hesaplamaları ağ bağlantısı kesilmeden tek bitlik tam sayılarla yürütür.',
+    'Bu yöntem yalnızca klasik vakum tüplü bilgisayarlarda çalışacak biçimde tasarlanmıştır.',
+    'Söz konusu sistem verileri sıkıştırırken tüm istatistiksel olasılık dağılımlarını sıfırlar.',
+  ],
+  economics: [
+    'Bu piyasa etkisi yalnızca altın standardının yürürlükte olduğu dönemlerde geçerliydi.',
+    'Model tüketicilerin ve üreticilerin fiyat değişikliklerine her koşulda sıfır tepki verdiğini varsayar.',
+    'Teşvik yapısı enflasyon oranı ne olursa olsun reel getirinin sabit kaldığını kabul eder.',
+    'Bu iktisadi kural yalnızca merkez bankası faizlerinin negatif olduğu yıllarda işler.',
+  ],
+  art_design: [
+    'Bu görsel teknik yalnızca 20. yüzyılda dijital ekranların icadından sonra geliştirildi.',
+    'Söz konusu pigmentler doğal minerallerden değil, yalnızca sentetik plastiklerden elde edilirdi.',
+    'Oran sistemi perspektif kuralları olmadan yalnızca tek renkli eskizlerde uygulanmıştır.',
+    'Bu tasarım ilkesi göz hareketlerini yönlendirmek yerine tüm kontrastı bilerek yok eder.',
+  ],
+  philosophy: [
+    'Bu felsefi argüman gözlemlenebilir deneysel verilerin tamamını mantıksal olarak geçersiz sayar.',
+    'İlgili düşünce deneyi yalnızca matematiksel aksiyomların sonsuz tekrarından oluşur.',
+    'Bu etik ilke eylemlerin sonuçlarından ziyade yalnızca bireysel servete odaklanır.',
+    'Antik metinlerde bu kavram dil bilgisi kurallarını çürütmek için alaycı biçimde kullanılmıştır.',
+  ],
+  food_science: [
+    'Bu kimyasal tepkime yalnızca dondurucu sıcaklıklarda ve oksijensiz vakumda gerçekleşir.',
+    'Söz konusu aroma bileşiği ısı uygulanmadan yalnızca tuz kristallerinin erimesiyle oluşur.',
+    'Bu süreçte gıdadaki protein yapısı değişmez, yalnızca suyun yoğunluğu iki katına çıkar.',
+    'İlgili fermantasyon tepkimesi herhangi bir mikroorganizma veya enzim olmadan kendiliğinden başlar.',
+  ],
+  geography: [
+    'Bu coğrafi oluşum tektonik hareketlerden değil, yalnızca son yüzyıldaki barajlardan kaynaklanır.',
+    'İlgili akıntı veya sınır hattı mevsimsel rüzgârlara bağlı olarak her hafta yön değiştirir.',
+    'Bu yeryüzü şekli yalnızca ekvator çizgisinin sıfır rakımlı adalarında görülebilir.',
+    'Uydu ölçümleri bu bölgenin ortalama yüksekliğinin deniz seviyesinin tam iki katı altında olduğunu gösterir.',
+  ],
+  mythology: [
+    'Bu anlatı yalnızca 18. yüzyıl Avrupa romantik edebiyatında sonradan uydurulmuştur.',
+    'Söz konusu figür antik kaynaklarda hiç geçmez, yalnızca modern sinemada ortaya çıkmıştır.',
+    'Arkeolojik yazıtlar bu efsanenin yalnızca tek bir adadaki denizcilerce bilindiğini gösterir.',
+    'Bu mitolojik motif tarım takvimiyle değil, yalnızca pusula ticaretinin başlamasıyla doğmuştur.',
+  ],
+  etymology: [
+    'Bu sözcük 1950 sonrasında bir marka adından türetilerek sözlüklere girmiştir.',
+    'Köken araştırmaları bu kelimenin herhangi bir ses değişimine uğramadan birebir korunduğunu gösterir.',
+    'Bu terim yalnızca bilimsel kısaltmaların baş harflerinin birleştirilmesiyle oluşturulmuştur.',
+    'Yazılı belgeler bu kelimenin eski dönemlerde tam tersi bir anlam taşıdığını kesinlikle reddeder.',
+  ],
+  everyday_physics: [
+    'Bu gündelik fizik olgusu yalnızca yerçekimsiz uzay istasyonu ortamında gözlemlenebilir.',
+    'Söz konusu etki sıcaklık farkından değil, yalnızca ortam ışığının renginden kaynaklanır.',
+    'Bu mekanizma sürtünme kuvvetinin tamamen sıfıra düştüğü durumlarda ortaya çıkar.',
+    'Olay yalnızca ses hızının üzerindeki akış rejimlerinde ölçülebilen nadir bir sapmadır.',
+  ],
+};
+
+const CONCEPT_DECOYS_EN: Record<CategoryId, [string, string, string, string]> = {
+  space: [
+    'Solar radiation pressure drops completely to zero beyond Earth’s orbital path.',
+    'Gravity vanishes entirely once an object crosses the Karman boundary.',
+    'Rocky exoplanets emit their own visible starlight through internal nuclear fusion.',
+    'Deep-space orbits naturally reverse direction roughly once every century.',
+  ],
+  nature: [
+    'This phenomenon occurs exclusively in sub-zero polar waters during winter.',
+    'The trait evolved solely for seasonal coloration rather than ecosystem survival.',
+    'The same biological pace remains identical across every terrestrial biome.',
+    'This adaptation appears only inside controlled artificial enclosures.',
+  ],
+  human_body: [
+    'This response runs solely through conscious cortical planning without reflex pathways.',
+    'The tissue stops regenerating completely shortly after early infancy.',
+    'This function depends entirely on red blood cell division inside long bones.',
+    'The entire mechanism shuts down completely during deep REM sleep cycles.',
+  ],
+  history: [
+    'This practice originated exclusively in 19th-century European industrial courts.',
+    'Archaeologists dismissed every surviving trace as fiction until satellite scans in 1995.',
+    'The custom was formally abolished worldwide centuries before written alphabets existed.',
+    'Historical records confirm it emerged only after steam-powered printing arrived.',
+  ],
+  science: [
+    'This effect briefly violates conservation of energy inside sealed vacuum chambers.',
+    'The behavior emerges only inside superconducting coils cooled near absolute zero.',
+    'The underlying mechanism relies on nuclear decay rather than molecular bonding.',
+    'It remains purely mathematical and has never been observed in physical experiments.',
+  ],
+  records: [
+    'This extreme milestone was produced using synthetic lab catalysts rather than nature.',
+    'The recorded peak lasted under three seconds before collapsing back to baseline.',
+    'Such measurements are only physically possible at standard sea-level pressure.',
+    'Subsequent global shifts permanently erased this benchmark within a single decade.',
+  ],
+  statistics: [
+    'The figure reflects an unweighted sample taken from a single metropolitan district.',
+    'This trend captures short-term seasonal noise rather than multi-year measurements.',
+    'The model assumes every demographic subgroup shifts at an identical linear rate.',
+    'All baseline records prior to 2020 were excluded from the longitudinal series.',
+  ],
+  psychology: [
+    'This cognitive bias only emerges in participants experiencing severe sleep deprivation.',
+    'Controlled studies show formal statistical training completely eliminates the effect.',
+    'Decision speed reliably improves as people ignore baseline probability estimates.',
+    'The mechanism operates solely in childhood and disappears permanently in adulthood.',
+  ],
+  tech_ai: [
+    'The algorithm achieves higher accuracy solely by raising processor clock speeds without data.',
+    'The architecture computes all predictions using single-bit integers with zero weights.',
+    'This design was originally engineered exclusively for analog vacuum-tube computers.',
+    'Compression relies on discarding probability distributions before encoding.',
+  ],
+  economics: [
+    'This market dynamic applied only while currencies were strictly tied to gold reserves.',
+    'The model assumes consumers and firms show zero elasticity to price signals.',
+    'Real purchasing power stays constant regardless of monetary inflation rates.',
+    'This economic relationship holds exclusively during periods of negative interest rates.',
+  ],
+  art_design: [
+    'This visual technique was invented strictly after 20th-century backlit displays arrived.',
+    'Historical artisans synthesized these pigments solely from petroleum-based plastics.',
+    'The proportional system was used only in monochrome sketches without perspective.',
+    'The layout intentionally removes contrast rather than guiding viewer eye tracking.',
+  ],
+  philosophy: [
+    'The philosophical argument rejects all empirical observation as logically impossible.',
+    'This thought experiment consists merely of repeating identical mathematical axioms.',
+    'The ethical framework evaluates actions solely by material wealth accumulation.',
+    'Ancient commentators introduced the paradox only as satire on grammar rules.',
+  ],
+  food_science: [
+    'This culinary reaction occurs strictly below freezing inside oxygen-free vacuum chambers.',
+    'The flavor compound forms without heat simply from dissolving pure table salt.',
+    'Protein bonds remain untouched while liquid water doubles in density.',
+    'Fermentation proceeds spontaneously without any microbes or enzymatic activity.',
+  ],
+  geography: [
+    'This landform resulted solely from 20th-century dam construction rather than tectonics.',
+    'The current or boundary reverses direction every week with local wind shifts.',
+    'Such geographic features exist exclusively on zero-elevation equatorial atolls.',
+    'Satellite altimetry places the region well below mean sea level.',
+  ],
+  mythology: [
+    'This narrative was invented in 18th-century European romantic fiction.',
+    'The figure never appears in ancient sources and originated in modern cinema.',
+    'Surviving inscriptions restrict the myth strictly to a single isolated island.',
+    'The motif emerged only after magnetic compass trade routes opened.',
+  ],
+  etymology: [
+    'The word entered dictionaries after 1950 solely as a commercial trademark.',
+    'Linguistic records show the term preserved its exact pronunciation without sound shifts.',
+    'The expression formed strictly as an acronym from scientific laboratory labels.',
+    'Earliest manuscripts confirm the root never carried any concrete physical meaning.',
+  ],
+  everyday_physics: [
+    'This everyday effect is observable only aboard microgravity orbital stations.',
+    'The phenomenon depends solely on ambient light color rather than thermal gradients.',
+    'This mechanism only occurs when surface friction drops strictly to zero.',
+    'The behavior appears exclusively in rare supersonic wind-tunnel regimes.',
+  ],
+};
+
+function compactInsightSentence(text: string, maxLen = 112): string {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  const sentences = cleaned
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 22);
+  return sentences.find((s) => s.length <= maxLen) || sentences[0] || cleaned;
+}
+
+function deriveFallbackVisualQuery(row: DbFactRow): string | undefined {
+  if (row.visual_query && row.visual_query.trim().length >= 2) {
+    return row.visual_query.trim();
+  }
+  const stopWords = new Set([
+    'the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'over', 'most',
+    'more', 'than', 'every', 'about', 'what', 'when', 'where', 'which', 'only',
+    'tr', 'en', 'fact', 'record', 'average', 'daily', 'global', 'world',
+  ]);
+  const baseText = (row.title_en || row.slug || '').toLowerCase();
+  const words = baseText
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/[\s-]+/)
+    .filter((w) => w.length >= 3 && !stopWords.has(w) && !/^\d+$/.test(w));
+  const unique = Array.from(new Set(words)).slice(0, 3);
+  if (unique.length >= 2) {
+    return unique.join(' ');
+  }
+  const catFallback: Record<string, string> = {
+    space: 'deep space galaxy',
+    nature: 'wildlife ocean forest',
+    human_body: 'human brain heartbeat',
+    history: 'ancient monument artifacts',
+    science: 'physics laboratory atom',
+    records: 'extreme earth lightning',
+    statistics: 'global population city',
+    psychology: 'human brain mind',
+    tech_ai: 'neural network technology',
+    economics: 'stock chart economy',
+    art_design: 'abstract painting architecture',
+    philosophy: 'classical sculpture library',
+    food_science: 'cooking chemistry kitchen',
+    geography: 'earth mountains ocean',
+    mythology: 'ancient temple mythology',
+    etymology: 'ancient manuscript dictionary',
+    everyday_physics: 'water droplets physics',
+  };
+  return catFallback[row.category] || 'science discovery';
+}
+
+interface SynthesizedQuizInput {
+  category: CategoryId;
+  question: string;
+  minVal: number;
+  maxVal: number;
+  answerVal: number;
+  unit: string;
+  summary: string;
+  detail: string;
+  seedStr: string;
+  lang: Language;
+  title: string;
+  sourceName: string;
+}
+
+function buildSynthesizedQuiz(input: SynthesizedQuizInput): FactQuizContent {
+  const {
+    category,
+    question,
+    minVal,
+    maxVal,
+    answerVal,
+    unit,
+    summary,
+    detail,
+    seedStr,
+    lang,
+    title,
+    sourceName,
+  } = input;
+
+  let hash = 0;
+  for (let i = 0; i < seedStr.length; i += 1) {
+    hash = (hash * 31 + seedStr.charCodeAt(i)) >>> 0;
+  }
+  const correctIndex = (hash % 3) as 0 | 1 | 2;
+
+  const insightSource = detail.trim().length >= 28 ? detail : summary;
+  const compactRight = compactInsightSentence(insightSource, 112);
+
+  // Always prefer an engaging, topic-relevant conceptual quiz when descriptive text exists
+  if (compactRight.length >= 22 && title.trim().length >= 4) {
+    const decoyPool = lang === 'tr' ? CONCEPT_DECOYS_TR[category] : CONCEPT_DECOYS_EN[category];
+    const idxA = hash % decoyPool.length;
+    const idxB = (idxA + 1 + (hash % (decoyPool.length - 1))) % decoyPool.length;
+    const decoyA = decoyPool[idxA];
+    const decoyB = decoyPool[idxB];
+
+    const shortTitle = title.trim();
+    const promptVariant = hash % 3;
+    const qPrompt =
+      lang === 'tr'
+        ? promptVariant === 0
+          ? `"${shortTitle}" olgusunu en doğru açıklayan ifade hangisidir?`
+          : promptVariant === 1
+            ? `"${shortTitle}" hakkında bilimsel veya tarihsel bulgular neyi gösterir?`
+            : `Aşağıdakilerden hangisi "${shortTitle}" ile doğrudan açıklanan bir gerçektir?`
+        : promptVariant === 0
+          ? `Which statement best explains "${shortTitle}"?`
+          : promptVariant === 1
+            ? `What do verified findings reveal about "${shortTitle}"?`
+            : `Which fact directly characterizes "${shortTitle}"?`;
+
+    const options: [string, string, string] =
+      correctIndex === 0
+        ? [compactRight, decoyA, decoyB]
+        : correctIndex === 1
+          ? [decoyA, compactRight, decoyB]
+          : [decoyA, decoyB, compactRight];
+
+    const fullExplanation = detail.trim() || summary.trim() || compactRight;
+    return {
+      question: qPrompt,
+      options,
+      correctIndex,
+      explanation: `${fullExplanation}${sourceName ? ` (${sourceName})` : ''}`,
+    };
+  }
+
+  // Last-resort numeric fallback with non-trivial order-of-magnitude distractors (never +/-30% slider echo)
+  const formatDist = (n: number) =>
+    formatNumericValue(
+      Number.isInteger(answerVal) ? Math.round(n) : Number(n.toFixed(1)),
+      unit,
+      lang
+    );
+
+  const safeBase = Math.abs(answerVal) >= 1 ? answerVal : 10;
+  const span = Math.max(4, Math.abs(maxVal - minVal));
+  const cand1 =
+    answerVal > 0 && answerVal * 3.5 <= maxVal * 2
+      ? answerVal * 3.5
+      : answerVal - span * 0.45;
+  const cand2 =
+    answerVal > 4
+      ? Math.max(minVal, answerVal / 4)
+      : safeBase + span * 0.65;
+
+  const correctStr = formatNumericValue(answerVal, unit, lang);
+  let d1 = formatDist(cand1);
+  let d2 = formatDist(cand2);
+  if (d1 === correctStr) d1 = formatDist(answerVal + Math.max(2, span * 0.5));
+  if (d2 === correctStr || d2 === d1) d2 = formatDist(answerVal - Math.max(3, span * 0.6));
+
+  const options: [string, string, string] =
+    correctIndex === 0
+      ? [correctStr, d1, d2]
+      : correctIndex === 1
+        ? [d1, correctStr, d2]
+        : [d1, d2, correctStr];
+
+  return {
+    question,
+    options,
+    correctIndex,
+    explanation: detail || summary || `${correctStr}${sourceName ? ` (${sourceName})` : ''}`,
+  };
+}
+
+function sanitizeHttpsMediaUrl(url?: string | null): string | undefined {
+  if (!url) return undefined;
+  const clean = url.trim();
+  if (!clean.startsWith('https://') || /[\s"'<>]/.test(clean)) return undefined;
+  return clean;
+}
+
+function parseJsonValue(raw: unknown): unknown {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
+  }
+  return raw ?? null;
+}
+
+function parseOptionalRecord(raw: unknown): Record<string, unknown> | undefined {
+  const parsed = parseJsonValue(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+  const entries = Object.entries(parsed as Record<string, unknown>);
+  return entries.length > 0 ? (parsed as Record<string, unknown>) : undefined;
+}
+
+function parseStringRecord(raw: unknown): Record<string, string> | undefined {
+  const rec = parseOptionalRecord(raw);
+  if (!rec) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(rec)) {
+    if (typeof v === 'string' && v.trim()) {
+      out[k] = v.trim();
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function parseMediaAlternatives(raw: unknown): MediaAlternative[] | undefined {
+  const parsed = parseJsonValue(raw);
+  if (!Array.isArray(parsed)) return undefined;
+  const out: MediaAlternative[] = [];
+  for (const item of parsed) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Partial<MediaAlternative>;
+    const url = sanitizeHttpsMediaUrl(obj.url);
+    if (!url) continue;
+    const posterUrl = sanitizeHttpsMediaUrl(obj.posterUrl);
+    out.push({
+      url,
+      ...(obj.provider ? { provider: String(obj.provider) } : {}),
+      ...(obj.type ? { type: String(obj.type) } : {}),
+      ...(posterUrl ? { posterUrl } : {}),
+      ...(typeof obj.width === 'number' ? { width: obj.width } : {}),
+      ...(typeof obj.height === 'number' ? { height: obj.height } : {}),
+      ...(obj.aspectRatio ? { aspectRatio: String(obj.aspectRatio) } : {}),
+      ...(obj.credit ? { credit: String(obj.credit) } : {}),
+    });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function parseStringArray(raw: unknown): string[] | undefined {
+  const parsed = parseJsonValue(raw);
+  if (!Array.isArray(parsed)) return undefined;
+  const out = parsed
+    .map((item) => (typeof item === 'string' ? item.trim() : ''))
+    .filter(Boolean);
+  return out.length > 0 ? out : undefined;
+}
+
+export function mapDbRowToFactCard(row: DbFactRow, preloadedSeedFacts?: FactCard[]): FactCard {
+  const staticFacts = preloadedSeedFacts ?? loadSeedFactsFromDisk();
+  const staticMatch = staticFacts.find(
+    (item) =>
+      item.en.slug === row.slug ||
+      item.tr.slug === row.slug ||
+      item.id === row.slug ||
+      item.id === row.sketch_type
+  );
+
+  const likesCount = Math.max(0, Number(row.likes_count ?? 0));
+  const createdAt =
+    row.created_at instanceof Date
+      ? row.created_at.toISOString()
+      : row.created_at
+        ? String(row.created_at)
+        : undefined;
+  const safeSourceUrl = sanitizeSourceUrl(row.source_url);
+  const safeSourceName = row.source_name?.trim() || undefined;
+  const safeGifUrl = sanitizeHttpsMediaUrl(row.gif_url);
+  const safePosterUrl = sanitizeHttpsMediaUrl(row.poster_url);
+  const dbTranslations = parseOptionalRecord(row.translations) as
+    | FactCard['translations']
+    | undefined;
+  const dbRelatedSlugs = parseStringArray(row.related_slugs);
+  const dbMediaAlts = parseMediaAlternatives(row.media_alternatives);
+  const dbVisualIntentQueries = parseStringRecord(row.visual_intent_queries);
+  const dbGuessHistogram = parseOptionalRecord(row.guess_histogram) as
+    | Record<string, number>
+    | undefined;
+  const dbMythFact = parseOptionalRecord(row.myth_fact_payload) as
+    | MythFactPayload
+    | undefined;
+  const dbTimeline = parseJsonValue(row.timeline_payload);
+  const parsedTimeline = Array.isArray(dbTimeline)
+    ? (dbTimeline as TimelineEventItem[])
+    : undefined;
+  const cardType = row.card_type?.trim() as FactCardType | undefined;
+  const verificationStatus = row.verification_status?.trim() as
+    | FactVerificationStatus
+    | undefined;
+  const seriesSlug = row.series_slug?.trim() || undefined;
+
+  if (staticMatch) {
+    return {
+      ...staticMatch,
+      slug: row.slug,
+      sketchType: row.sketch_type || staticMatch.id,
+      visualQuery: row.visual_query?.trim() || staticMatch.visualQuery,
+      gifUrl: safeGifUrl || staticMatch.gifUrl,
+      gifQuery: row.gif_query?.trim() || staticMatch.gifQuery,
+      mediaType: row.media_type?.trim() || staticMatch.mediaType,
+      mediaSource: row.media_source?.trim() || staticMatch.mediaSource,
+      mediaCredit: row.media_credit?.trim() || staticMatch.mediaCredit,
+      posterUrl: safePosterUrl || staticMatch.posterUrl,
+      likesCount,
+      createdAt,
+      sourceName: safeSourceName || staticMatch.sourceName,
+      sourceUrl: safeSourceUrl || staticMatch.sourceUrl,
+      ...(dbTranslations || staticMatch.translations
+        ? { translations: { ...staticMatch.translations, ...dbTranslations } }
+        : {}),
+      ...(dbRelatedSlugs || staticMatch.relatedSlugs
+        ? { relatedSlugs: dbRelatedSlugs ?? staticMatch.relatedSlugs }
+        : {}),
+      ...(dbMediaAlts || staticMatch.mediaAlternatives
+        ? { mediaAlternatives: dbMediaAlts ?? staticMatch.mediaAlternatives }
+        : {}),
+      ...(dbVisualIntentQueries || staticMatch.visualIntentQueries
+        ? {
+            visualIntentQueries: {
+              ...staticMatch.visualIntentQueries,
+              ...dbVisualIntentQueries,
+            },
+          }
+        : {}),
+      ...(dbGuessHistogram || staticMatch.guessHistogram
+        ? { guessHistogram: dbGuessHistogram ?? staticMatch.guessHistogram }
+        : {}),
+      ...(cardType || staticMatch.cardType
+        ? { cardType: cardType || staticMatch.cardType }
+        : {}),
+      ...(verificationStatus || staticMatch.verificationStatus
+        ? { verificationStatus: verificationStatus || staticMatch.verificationStatus }
+        : {}),
+      ...(dbMythFact || staticMatch.mythFact
+        ? { mythFact: dbMythFact ?? staticMatch.mythFact }
+        : {}),
+      ...(parsedTimeline || staticMatch.timelineEvents
+        ? { timelineEvents: parsedTimeline ?? staticMatch.timelineEvents }
+        : {}),
+      ...(seriesSlug || staticMatch.seriesSlug
+        ? { seriesSlug: seriesSlug || staticMatch.seriesSlug }
+        : {}),
+      tr: {
+        ...staticMatch.tr,
+        quiz: parseStoredQuiz(row.quiz_tr) || staticMatch.tr.quiz,
+        sourceName: safeSourceName || staticMatch.tr.sourceName,
+        sourceUrl: safeSourceUrl || staticMatch.tr.sourceUrl,
+      },
+      en: {
+        ...staticMatch.en,
+        quiz: parseStoredQuiz(row.quiz_en) || staticMatch.en.quiz,
+        sourceName: safeSourceName || staticMatch.en.sourceName,
+        sourceUrl: safeSourceUrl || staticMatch.en.sourceUrl,
+      },
+    };
+  }
+
+  const category: CategoryId = VALID_CATEGORIES.has(row.category as CategoryId)
+    ? (row.category as CategoryId)
+    : 'science';
+  const visual = CATEGORY_VISUAL_DEFAULTS[category];
+
+  const minRaw = Number(row.min_val ?? 0);
+  const maxRaw = Number(row.max_val ?? 100);
+  const answerRaw = Number(row.answer_val ?? (minRaw + maxRaw) / 2);
+  const minVal = Math.min(minRaw, maxRaw);
+  const maxVal = Math.max(minRaw, maxRaw === minRaw ? minRaw + 10 : maxRaw);
+  const answerVal = Math.min(maxVal, Math.max(minVal, answerRaw));
+  const step = computeSliderStep(minVal, maxVal, answerVal);
+
+  const unitTr = (row.unit_tr ?? '').trim();
+  const unitEn = (row.unit_en ?? '').trim();
+  const titleTr = (row.title_tr || row.title_en || 'Bilimsel Keşif').trim();
+  const titleEn = (row.title_en || row.title_tr || 'Scientific Discovery').trim();
+  const summaryTr = (row.summary_tr || row.summary_en || '').trim();
+  const summaryEn = (row.summary_en || row.summary_tr || '').trim();
+  const detailTr = (row.detail_tr || summaryTr).trim();
+  const detailEn = (row.detail_en || summaryEn).trim();
+  const questionTr = (row.question_tr || titleTr).trim();
+  const questionEn = (row.question_en || titleEn).trim();
+  const resolvedSourceName = safeSourceName || 'Scrolly Research Archive';
+
+  const guessTr: GuessChallenge = {
+    type: 'slider',
+    prompt: questionTr,
+    min: minVal,
+    max: maxVal,
+    step,
+    unit: unitTr,
+    correctValue: answerVal,
+  };
+
+  const guessEn: GuessChallenge = {
+    type: 'slider',
+    prompt: questionEn,
+    min: minVal,
+    max: maxVal,
+    step,
+    unit: unitEn,
+    correctValue: answerVal,
+  };
+
+  return {
+    id: row.slug,
+    slug: row.slug,
+    category,
+    accentColor: visual.accentColor,
+    iconName: visual.iconName,
+    emoji: visual.emoji,
+    sketchType: row.sketch_type || undefined,
+    visualQuery: deriveFallbackVisualQuery(row),
+    gifUrl: safeGifUrl,
+    gifQuery: row.gif_query?.trim() || undefined,
+    mediaType: row.media_type?.trim() || undefined,
+    mediaSource: row.media_source?.trim() || undefined,
+    mediaCredit: row.media_credit?.trim() || undefined,
+    posterUrl: safePosterUrl,
+    likesCount,
+    createdAt,
+    readingTimeSec: 20,
+    sourceName: resolvedSourceName,
+    sourceUrl: safeSourceUrl,
+    ...(dbTranslations ? { translations: dbTranslations } : {}),
+    ...(dbRelatedSlugs ? { relatedSlugs: dbRelatedSlugs } : {}),
+    ...(dbMediaAlts ? { mediaAlternatives: dbMediaAlts } : {}),
+    ...(dbVisualIntentQueries ? { visualIntentQueries: dbVisualIntentQueries } : {}),
+    ...(dbGuessHistogram ? { guessHistogram: dbGuessHistogram } : {}),
+    ...(cardType ? { cardType } : {}),
+    ...(verificationStatus ? { verificationStatus } : {}),
+    ...(dbMythFact ? { mythFact: dbMythFact } : {}),
+    ...(parsedTimeline ? { timelineEvents: parsedTimeline } : {}),
+    ...(seriesSlug ? { seriesSlug } : {}),
+    tr: {
+      slug: row.slug,
+      title: titleTr,
+      factText: summaryTr,
+      deepDiveDetail: detailTr,
+      sourceHint: resolvedSourceName,
+      sourceName: resolvedSourceName,
+      sourceUrl: safeSourceUrl,
+      tag: visual.tagTr,
+      quiz:
+        parseStoredQuiz(row.quiz_tr) ||
+        buildSynthesizedQuiz({
+          category,
+          question: questionTr,
+          minVal,
+          maxVal,
+          answerVal,
+          unit: unitTr,
+          summary: summaryTr,
+          detail: detailTr,
+          seedStr: `${row.slug}-tr`,
+          lang: 'tr',
+          title: titleTr,
+          sourceName: resolvedSourceName,
+        }),
+      guessChallenge: guessTr,
+    },
+    en: {
+      slug: row.slug,
+      title: titleEn,
+      factText: summaryEn,
+      deepDiveDetail: detailEn,
+      sourceHint: resolvedSourceName,
+      sourceName: resolvedSourceName,
+      sourceUrl: safeSourceUrl,
+      tag: visual.tagEn,
+      quiz:
+        parseStoredQuiz(row.quiz_en) ||
+        buildSynthesizedQuiz({
+          category,
+          question: questionEn,
+          minVal,
+          maxVal,
+          answerVal,
+          unit: unitEn,
+          summary: summaryEn,
+          detail: detailEn,
+          seedStr: `${row.slug}-en`,
+          lang: 'en',
+          title: titleEn,
+          sourceName: resolvedSourceName,
+        }),
+      guessChallenge: guessEn,
+    },
+  };
+}
+
+export interface ServerFactEntry {
+  fact: FactCard;
+  updatedAt: Date;
+}
+
+export interface ServerFactsFetchResult {
+  source: 'postgres' | 'local';
+  entries: ServerFactEntry[];
+}
+
+export function parseTimestamp(value?: string | Date | null, fallback = new Date()): Date {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value;
+  }
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+  return fallback;
+}
+
+export function buildStaticServerEntries(seedFacts = loadSeedFactsFromDisk()): ServerFactEntry[] {
+  const defaultDate = new Date('2026-01-01T00:00:00.000Z');
+  return seedFacts.map((fact) => ({
+    fact: {
+      ...fact,
+      slug: getFactPrimarySlug(fact),
+      sketchType: fact.sketchType || fact.id,
+    },
+    updatedAt: parseTimestamp(fact.createdAt, defaultDate),
+  }));
+}
+
+
+export interface DbVocabularyRow {
+  id: string;
+  word: string;
+  phonetic: string | null;
+  part_of_speech: string | null;
+  cefr_level: string | null;
+  synonyms: unknown;
+  meaning_tr: string;
+  definition_en: string;
+  example_en: string;
+  example_tr: string;
+  quiz_options: unknown;
+  correct_index: number | null;
+  gif_url: string | null;
+  media_type?: string | null;
+  media_source?: string | null;
+  media_credit?: string | null;
+  poster_url?: string | null;
+  gif_query: string | null;
+  target_lang?: string | null;
+  native_lang?: string | null;
+  romanization?: string | null;
+  exam_tags?: string[] | null;
+  nuance_native?: string | null;
+  media_provider?: string | null;
+  media_mp4_url?: string | null;
+  media_poster_url?: string | null;
+  media_aspect_ratio?: string | null;
+  media_alternatives?: unknown;
+  visual_intent_queries?: unknown;
+  created_at: Date | string | null;
+}
+
+const VALID_PARTS_OF_SPEECH = new Set<VocabPartOfSpeech>(['isim', 'sıfat', 'fiil', 'zarf', 'edat']);
+
+const PART_OF_SPEECH_ALIASES: Record<string, VocabPartOfSpeech> = {
+  noun: 'isim',
+  adjective: 'sıfat',
+  adj: 'sıfat',
+  sifat: 'sıfat',
+  verb: 'fiil',
+  adverb: 'zarf',
+  adv: 'zarf',
+  preposition: 'edat',
+  prep: 'edat',
+};
+
+function normalizePartOfSpeech(raw: unknown): VocabPartOfSpeech {
+  const clean = String(raw || '').trim().toLowerCase();
+  if (VALID_PARTS_OF_SPEECH.has(clean as VocabPartOfSpeech)) {
+    return clean as VocabPartOfSpeech;
+  }
+  return PART_OF_SPEECH_ALIASES[clean] ?? 'isim';
+}
+
+function parseVocabQuizOptions(
+  raw: unknown
+): [string, string, string] | [string, string, string, string] | null {
+  let candidate = raw;
+  if (typeof raw === 'string') {
+    try {
+      candidate = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(candidate) || (candidate.length !== 3 && candidate.length !== 4)) return null;
+  const opts = candidate
+    .map((opt) => (typeof opt === 'string' ? opt.trim() : ''))
+    .filter(Boolean)
+    .slice(0, 4);
+  if (opts.length === 3) return [opts[0], opts[1], opts[2]];
+  if (opts.length === 4) return [opts[0], opts[1], opts[2], opts[3]];
+  return null;
+}
+
+function parseVocabSynonyms(raw: unknown): string[] {
+  let candidate = raw;
+  if (typeof raw === 'string') {
+    try {
+      candidate = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(candidate)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of candidate) {
+    if (typeof item !== 'string') continue;
+    const clean = item.trim().slice(0, 48);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+
+function normalizeCefrLevel(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const clean = raw.trim().toUpperCase();
+  if (/^(A1|A2|B1|B2|C1|C2|B1\/B2|B2\/C1|C1\/C2)$/.test(clean)) {
+    return clean;
+  }
+  return undefined;
+}
+
+
+export function mapDbVocabularyRow(row: DbVocabularyRow): VocabularyCard | null {
+  const word = String(row.word || '').trim();
+  const meaningTr = String(row.meaning_tr || '').trim();
+  const quizOptions = parseVocabQuizOptions(row.quiz_options);
+  if (!word || !meaningTr || !quizOptions) return null;
+  const rawIndex = Number(row.correct_index ?? 0);
+  const maxIdx = (quizOptions.length - 1) as 0 | 1 | 2 | 3;
+  const correctIndex: 0 | 1 | 2 | 3 =
+    rawIndex >= 0 && rawIndex <= maxIdx ? (rawIndex as 0 | 1 | 2 | 3) : 0;
+  const cefrLevel = normalizeCefrLevel(row.cefr_level) ?? 'B2';
+  const synonyms = parseVocabSynonyms(row.synonyms);
+  const gifUrl = sanitizeHttpsMediaUrl(row.gif_url);
+  const posterUrl = sanitizeHttpsMediaUrl(row.poster_url);
+  const gifQuery = typeof row.gif_query === 'string' && row.gif_query.trim() ? row.gif_query.trim() : undefined;
+  const mediaMp4Url = sanitizeHttpsMediaUrl(row.media_mp4_url);
+  const mediaPosterUrl = sanitizeHttpsMediaUrl(row.media_poster_url);
+  const examTags = parseStringArray(row.exam_tags);
+  const mediaAlternatives = parseMediaAlternatives(row.media_alternatives);
+  const visualIntentQueries = parseStringRecord(row.visual_intent_queries);
+
+  return {
+    id: String(row.id || `vocab-db-${word.toLowerCase()}`).trim(),
+    category: 'vocabulary',
+    word,
+    phonetic: String(row.phonetic || '').trim(),
+    partOfSpeech: normalizePartOfSpeech(row.part_of_speech),
+    cefrLevel,
+    ...(synonyms.length > 0 ? { synonyms } : { synonyms: [] }),
+    meaningTr,
+    definitionEn: String(row.definition_en || '').trim(),
+    exampleEn: String(row.example_en || '').trim(),
+    exampleTr: String(row.example_tr || '').trim(),
+    quizOptions,
+    correctIndex,
+    ...(gifUrl ? { gifUrl } : {}),
+    ...(gifQuery ? { gifQuery } : {}),
+    ...(row.media_type?.trim() ? { mediaType: row.media_type.trim() } : {}),
+    ...(row.media_source?.trim() ? { mediaSource: row.media_source.trim() } : {}),
+    ...(row.media_credit?.trim() ? { mediaCredit: row.media_credit.trim() } : {}),
+    ...(posterUrl ? { posterUrl } : {}),
+    ...(row.target_lang?.trim() ? { targetLang: row.target_lang.trim() } : {}),
+    ...(row.native_lang?.trim() ? { nativeLang: row.native_lang.trim() } : {}),
+    ...(row.romanization?.trim() ? { romanization: row.romanization.trim() } : {}),
+    ...(examTags ? { examTags } : {}),
+    ...(row.nuance_native?.trim() ? { nuanceNative: row.nuance_native.trim() } : {}),
+    ...(row.media_provider?.trim() ? { mediaProvider: row.media_provider.trim() } : {}),
+    ...(mediaMp4Url ? { mediaMp4Url } : {}),
+    ...(mediaPosterUrl ? { mediaPosterUrl } : {}),
+    ...(row.media_aspect_ratio?.trim() ? { mediaAspectRatio: row.media_aspect_ratio.trim() } : {}),
+    ...(mediaAlternatives ? { mediaAlternatives } : {}),
+    ...(visualIntentQueries ? { visualIntentQueries } : {}),
+  };
+}
+
+export interface ServerVocabularyFetchResult {
+  source: 'postgres' | 'local';
+  vocabulary: VocabularyCard[];
+}
+
+/**
+ * Reads fresh vocabulary cards on every call (no cross-request cache) so cards written by the
+ * scheduled generator appear without redeploying. Postgres rows win over static cards that share
+ * the same lowercase word or id.
+ */

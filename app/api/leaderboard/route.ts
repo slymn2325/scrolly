@@ -1,9 +1,5 @@
 import { NextResponse } from 'next/server';
-import {
-  getSessionUserFromRequest,
-  syncAuthenticatedUserFromEvents,
-  syncAuthenticatedUserFromProfile,
-} from '@/lib/auth';
+import { getSessionUserFromRequest } from '@/lib/auth';
 import {
   getLeaderboardRows,
   getProfileByDeviceId,
@@ -50,7 +46,8 @@ export async function GET(request: Request) {
   const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
 
   try {
-    const result = await getLeaderboardRows(tab, limit, clientDate);
+    const repoTab = tab === 'alltime' ? 'all' : tab;
+    const result = await getLeaderboardRows(repoTab, limit, clientDate);
     const entries = result.rows.map(({ userId: rowUserId, ...row }) => {
       const isCurrentUser = Boolean(
         (sessionUser &&
@@ -114,7 +111,6 @@ export async function POST(request: Request) {
   try {
     const deviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
     const username = typeof body.username === 'string' ? body.username.trim() : 'Kâşif';
-    const handle = typeof body.handle === 'string' ? body.handle.trim() : undefined;
     const clientDate = typeof body.clientDate === 'string' ? body.clientDate.trim() : undefined;
     const rawMode = String(body.mode || 'daily');
     const mode: 'daily' | 'weekly' | 'memory' | 'duel' =
@@ -155,56 +151,17 @@ export async function POST(request: Request) {
     const score = Number(body.score || 0);
     const correctCount = Number(body.correctCount || 0);
     const totalQuestions = Number(body.totalQuestions || 1);
-    const answers = Array.isArray(body.answers)
-      ? body.answers.slice(0, 15).map(Boolean)
-      : undefined;
-    const durationSec = typeof body.durationSec === 'number' ? body.durationSec : undefined;
 
     const result = await recordQuizSubmission({
       deviceId,
+      userId: sessionUser?.id ?? null,
       username,
-      handle,
       mode,
       score,
       correctCount,
       totalQuestions,
-      answers,
-      durationSec,
-      clientDate,
+      quizDate: clientDate,
     });
-
-    if (sessionUser) {
-      const today = new Date().toISOString().slice(0, 10);
-      if (mode === 'daily' && result.safeScore > 0) {
-        await syncAuthenticatedUserFromProfile({
-          userId: sessionUser.id,
-          deviceId,
-          snapshot: {
-            nickname: username,
-            dailyBestScore: result.safeScore,
-            lastDailyQuizDate: clientDate || today,
-          },
-          trustedDailyBestScore: true,
-        }).catch(() => {});
-      } else if (username) {
-        await syncAuthenticatedUserFromProfile({
-          userId: sessionUser.id,
-          deviceId,
-          snapshot: {
-            nickname: username,
-          },
-        }).catch(() => {});
-      }
-
-      if (result.xpAwarded > 0) {
-        await syncAuthenticatedUserFromEvents({
-          userId: sessionUser.id,
-          deviceId,
-          xpDelta: result.xpAwarded,
-          username,
-        }).catch(() => {});
-      }
-    }
 
     const response = NextResponse.json(
       {

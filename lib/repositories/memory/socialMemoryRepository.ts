@@ -1,0 +1,72 @@
+import type { SocialRepository } from '@/lib/repositories/types';
+
+declare global {
+  var __scrollyMemoryStories: Map<string, unknown> | undefined;
+  var __scrollyMemoryStoryUsage: Map<string, number> | undefined;
+  var __scrollyMemoryStoryEvents: unknown[] | undefined;
+  var __scrollyMemoryFriendLeagues: Map<string, unknown> | undefined;
+  var __scrollyMemoryFriendLeagueMembers: Map<string, unknown[]> | undefined;
+}
+
+export function createSocialMemoryRepository(options?: { isolated?: boolean }): SocialRepository {
+  const isolatedStories = new Map<string, unknown>();
+  const isolatedUsage = new Map<string, number>();
+  const isolatedEvents: unknown[] = [];
+  const isolatedLeagues = new Map<string, unknown>();
+  const isolatedMembers = new Map<string, unknown[]>();
+
+  return {
+    mode: 'memory',
+
+    isPersistent(): boolean {
+      return false;
+    },
+
+    getStoryMemoryMaps() {
+      if (options?.isolated) {
+        return {
+          stories: isolatedStories,
+          usage: isolatedUsage,
+          events: isolatedEvents,
+        };
+      }
+      if (!globalThis.__scrollyMemoryStories) {
+        globalThis.__scrollyMemoryStories = new Map<string, unknown>();
+      }
+      if (!globalThis.__scrollyMemoryStoryUsage) {
+        globalThis.__scrollyMemoryStoryUsage = new Map<string, number>();
+      }
+      if (!globalThis.__scrollyMemoryStoryEvents) {
+        globalThis.__scrollyMemoryStoryEvents = [];
+      }
+      return {
+        stories: globalThis.__scrollyMemoryStories,
+        usage: globalThis.__scrollyMemoryStoryUsage,
+        events: globalThis.__scrollyMemoryStoryEvents,
+      };
+    },
+
+    getFriendLeagueMemoryMaps() {
+      if (options?.isolated) {
+        return {
+          leagues: isolatedLeagues,
+          members: isolatedMembers,
+        };
+      }
+      if (!globalThis.__scrollyMemoryFriendLeagues) {
+        globalThis.__scrollyMemoryFriendLeagues = new Map<string, unknown>();
+      }
+      if (!globalThis.__scrollyMemoryFriendLeagueMembers) {
+        globalThis.__scrollyMemoryFriendLeagueMembers = new Map<string, unknown[]>();
+      }
+      return {
+        leagues: globalThis.__scrollyMemoryFriendLeagues,
+        members: globalThis.__scrollyMemoryFriendLeagueMembers,
+      };
+    },
+
+    async queryRaw<T = Record<string, unknown>>(): Promise<{ rows: T[]; rowCount: number | null }> {
+      return { rows: [], rowCount: 0 };
+    },
+  };
+}
