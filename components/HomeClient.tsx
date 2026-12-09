@@ -3163,6 +3163,7 @@ export default function HomeClient({
 
   return (
     <ErrorBoundary
+      lang={lang}
       fallbackTitle={
         lang === 'tr' ? 'Keşif akışı geçici olarak yenilendi' : 'Discovery feed temporarily reset'
       }

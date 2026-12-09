@@ -1,7 +1,9 @@
 'use client';
 
 import React from 'react';
-import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
+import { Home, RotateCcw } from 'lucide-react';
+import { getErrorRecoveryContent, type ErrorRecoveryContent } from '@/lib/locale';
+import { STATE_ILLUSTRATION_PATHS } from '@/utils/fluentAssets';
 import './globals.css';
 
 interface GlobalErrorProps {
@@ -10,7 +12,27 @@ interface GlobalErrorProps {
   retry?: () => void;
 }
 
+function extractDigest(error: unknown): string | undefined {
+  if (error && typeof error === 'object' && 'digest' in error) {
+    const raw = (error as { digest?: unknown }).digest;
+    if (typeof raw === 'string') {
+      return raw;
+    }
+  }
+  return undefined;
+}
+
+function resolveSafeContent(digest?: string): ErrorRecoveryContent {
+  try {
+    return getErrorRecoveryContent({ digest });
+  } catch {
+    return getErrorRecoveryContent({ lang: 'tr', digest });
+  }
+}
+
 export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
+  const content = resolveSafeContent(extractDigest(error));
+
   const handleRecover = () => {
     if (typeof retry === 'function') {
       retry();
@@ -25,66 +47,74 @@ export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
     }
   };
 
-  const hasMessage = error instanceof Error ? Boolean(error.message) : Boolean(error);
-
   return (
-    <html lang="tr">
+    <html lang={content.lang}>
       <head>
-        <title>Scrolly — Bağlantı Aksaklığı</title>
+        <title>{content.pageTitle}</title>
       </head>
       <body
-        style={{ backgroundColor: '#09090B', color: '#FFFFFF' }}
-        className="min-h-screen bg-[#09090B] text-white flex items-center justify-center p-6 font-sans"
+        style={{ backgroundColor: '#F8FAFC', color: '#0F172A' }}
+        className="flex min-h-screen w-full items-center justify-center bg-cik-bg px-4 py-12 font-sans text-cik-text antialiased sm:p-8"
       >
-        <div
+        <main
           style={{
-            maxWidth: '28rem',
+            maxWidth: '460px',
             width: '100%',
-            borderRadius: '1.5rem',
-            border: '1px solid rgba(255,255,255,0.15)',
-            backgroundColor: 'rgba(255,255,255,0.06)',
-            padding: '1.5rem',
+            borderRadius: '1rem',
+            border: '1px solid #E2E8F0',
+            backgroundColor: '#FFFFFF',
+            padding: '2.5rem 2rem 2rem',
             textAlign: 'center',
           }}
-          className="w-full max-w-md rounded-3xl border border-white/15 bg-white/5 p-6 text-center shadow-2xl backdrop-blur-xl"
+          className="flex w-full max-w-[460px] flex-col items-center rounded-sticker border border-cik-line bg-cik-surface px-7 pb-8 pt-10 text-center shadow-cozy sm:px-10 sm:pt-11"
         >
-          <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl border border-amber-400/25 bg-amber-500/15 p-2.5 shadow-inner">
+          <div className="mb-6 flex items-center justify-center" aria-hidden="true">
             <img
               src={STATE_ILLUSTRATION_PATHS.errorWarning}
-              alt="Bağlantı uyarısı"
-              width={64}
-              height={64}
+              alt=""
+              width={72}
+              height={72}
               decoding="async"
-              className="h-16 w-16 object-contain drop-shadow"
+              className="h-[72px] w-[72px] object-contain"
             />
           </div>
-          <h1 className="text-xl font-black tracking-tight">
-            Bir Bağlantı Aksaklığı Yaşandı
-          </h1>
-          <p className="mt-2 text-sm text-white/75 leading-relaxed">
-            {hasMessage
-              ? 'Veri akışında geçici bir kesinti oluştu. Keşif moduna güvenle dönebilirsin.'
-              : 'Geçici bir sistem hatası oluştu. Sayfayı yenileyerek kaldığın yerden devam edebilirsin.'}
-          </p>
-          <div className="mt-5 flex items-center justify-center gap-3">
+
+          <h1 className="cik-title-1 mb-2.5 text-cik-text">{content.heading}</h1>
+          <p className="cik-body mb-7 max-w-[320px] text-cik-text-2">{content.subtitle}</p>
+
+          <div className="mb-8 flex w-full flex-col items-center justify-center gap-3 sm:flex-row">
             <button
               type="button"
               onClick={handleRecover}
-              className="min-h-[44px] rounded-full bg-violet-600 px-5 py-2.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-violet-500"
+              style={{ backgroundColor: '#4F46E5', color: '#FFFFFF' }}
+              className="cik-headline inline-flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-6 text-sm font-semibold text-cik-on-cta shadow-e1 transition-colors hover:opacity-95 sm:w-auto"
             >
-              Tekrar Dene
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <span>{content.tryAgainLabel}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof window !== 'undefined') window.location.href = '/';
-              }}
-              className="min-h-[44px] rounded-full border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/15"
+            <a
+              href={content.homeHref}
+              style={{ borderColor: '#E2E8F0', color: '#0F172A' }}
+              className="cik-headline inline-flex h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-6 text-sm font-semibold text-cik-text transition-colors hover:bg-cik-surface-2 sm:w-auto"
             >
-              Ana Sayfa
-            </button>
+              <Home className="h-4 w-4 text-cik-text-2" aria-hidden="true" />
+              <span>{content.homeLabel}</span>
+            </a>
           </div>
-        </div>
+
+          <div className="flex w-full flex-col items-center gap-1.5 border-t border-cik-line pt-5">
+            {content.digestLabel ? (
+              <p className="font-mono text-xs text-cik-text-3">{content.digestLabel}</p>
+            ) : null}
+            <a
+              href={content.supportHref}
+              style={{ color: '#4F46E5' }}
+              className="text-xs font-semibold text-cik-cta transition-colors hover:underline"
+            >
+              {content.supportLabel}
+            </a>
+          </div>
+        </main>
       </body>
     </html>
   );

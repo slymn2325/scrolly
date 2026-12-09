@@ -373,7 +373,149 @@ export function resolveApiAppLocale(
 
 export function readLanguageCookie(): SupportedLocale | null {
   if (typeof document === 'undefined') return null;
-  return readLocaleFromCookieHeader(document.cookie);
+  try {
+    return readLocaleFromCookieHeader(document.cookie);
+  } catch {
+    return null;
+  }
+}
+
+function normalizeLanguageTagToSupportedLocale(value: unknown): SupportedLocale | null {
+  if (typeof value !== 'string') return null;
+  const clean = value.trim().toLowerCase();
+  if (!clean) return null;
+  if (clean === 'en' || clean.startsWith('en-')) return 'en';
+  if (clean === 'tr' || clean.startsWith('tr-')) return 'tr';
+  return null;
+}
+
+function isEnglishPathname(pathname: string | null | undefined): boolean {
+  if (typeof pathname !== 'string') return false;
+  const cleanPath = pathname.split(/[?#]/)[0]?.trim() ?? '';
+  return /^\/en(?:\/|$)/i.test(cleanPath);
+}
+
+export interface ClientErrorLocaleInput {
+  lang?: unknown;
+  pathname?: string | null;
+  cookie?: string | null;
+  documentLang?: string | null;
+  navigatorLanguage?: string | null;
+}
+
+export function resolveClientErrorLocale(
+  input?: ClientErrorLocaleInput
+): SupportedLocale {
+  const explicit = normalizeLocale(input?.lang);
+  if (explicit) return explicit;
+
+  let pathname: string | null | undefined =
+    input && 'pathname' in input ? input.pathname : undefined;
+  if (pathname === undefined && typeof window !== 'undefined') {
+    try {
+      pathname = window.location?.pathname ?? null;
+    } catch {
+      pathname = null;
+    }
+  }
+  if (isEnglishPathname(pathname)) {
+    return 'en';
+  }
+
+  let cookieLocale: SupportedLocale | null;
+  if (input && 'cookie' in input) {
+    cookieLocale = readLocaleFromCookieHeader(input.cookie);
+  } else {
+    try {
+      cookieLocale = readLanguageCookie();
+    } catch {
+      cookieLocale = null;
+    }
+  }
+  if (cookieLocale) return cookieLocale;
+
+  let docLang: string | null | undefined =
+    input && 'documentLang' in input ? input.documentLang : undefined;
+  if (docLang === undefined && typeof document !== 'undefined') {
+    try {
+      docLang = document.documentElement?.lang ?? null;
+    } catch {
+      docLang = null;
+    }
+  }
+  const normalizedDocLang = normalizeLanguageTagToSupportedLocale(docLang);
+  if (normalizedDocLang) return normalizedDocLang;
+
+  let navLang: string | null | undefined =
+    input && 'navigatorLanguage' in input ? input.navigatorLanguage : undefined;
+  if (
+    navLang === undefined &&
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined'
+  ) {
+    try {
+      navLang = navigator.language ?? null;
+    } catch {
+      navLang = null;
+    }
+  }
+  const normalizedNavLang = normalizeLanguageTagToSupportedLocale(navLang);
+  if (normalizedNavLang) return normalizedNavLang;
+
+  return 'tr';
+}
+
+export interface ErrorRecoveryContentInput extends ClientErrorLocaleInput {
+  fallbackTitle?: string | null;
+  digest?: string | null;
+}
+
+export interface ErrorRecoveryContent {
+  lang: SupportedLocale;
+  pageTitle: string;
+  heading: string;
+  subtitle: string;
+  tryAgainLabel: string;
+  homeLabel: string;
+  homeHref: '/' | '/en';
+  supportLabel: string;
+  supportHref: '/iletisim' | '/contact?lang=en';
+  digest: string | null;
+  digestLabel: string | null;
+}
+
+export function getErrorRecoveryContent(
+  input?: ErrorRecoveryContentInput
+): ErrorRecoveryContent {
+  const lang = resolveClientErrorLocale(input);
+  const isEn = lang === 'en';
+  const trimmedFallbackTitle =
+    typeof input?.fallbackTitle === 'string' ? input.fallbackTitle.trim() : '';
+  const trimmedDigest =
+    typeof input?.digest === 'string' ? input.digest.trim() : '';
+
+  return {
+    lang,
+    pageTitle: isEn ? 'Scrolly — Something went wrong' : 'Scrolly — Bir şeyler ters gitti',
+    heading:
+      trimmedFallbackTitle || (isEn ? 'Something went wrong' : 'Bir şeyler ters gitti'),
+    subtitle: isEn
+      ? 'Try again, or return home to keep exploring.'
+      : 'Tekrar dene veya keşfetmeye devam etmek için ana sayfaya dön.',
+    tryAgainLabel: isEn ? 'Try again' : 'Tekrar dene',
+    homeLabel: isEn ? 'Home' : 'Ana sayfa',
+    homeHref: isEn ? '/en' : '/',
+    supportLabel: isEn
+      ? 'Need help? Contact support'
+      : 'Yardıma mı ihtiyacın var? Destekle iletişime geç',
+    supportHref: isEn ? '/contact?lang=en' : '/iletisim',
+    digest: trimmedDigest || null,
+    digestLabel: trimmedDigest
+      ? isEn
+        ? `Error reference: ${trimmedDigest}`
+        : `Hata referansı: ${trimmedDigest}`
+      : null,
+  };
 }
 
 export function readUiLanguageCookie(): AppLocale | null {

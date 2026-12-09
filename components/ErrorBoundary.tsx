@@ -2,10 +2,12 @@
 
 import React, { Component, type ErrorInfo, type ReactNode } from 'react';
 import ErrorFallbackView from '@/components/ErrorFallbackView';
+import type { Language } from '@/i18n/translations';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
   fallbackTitle?: string;
+  lang?: Language;
   onReset?: () => void;
 }
 
@@ -44,6 +46,8 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
         <ErrorFallbackView
           error={errorObj}
           reset={this.handleReset}
+          lang={this.props.lang}
+          fallbackTitle={this.props.fallbackTitle}
         />
       );
     }
