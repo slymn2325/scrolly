@@ -387,6 +387,7 @@ export default function MythFactSlide({
           emoji={fact.emoji ?? catMeta.emoji}
           lang={langCode}
           isActive={isActive}
+          showMotionControl={!fact.gifUrl}
           topicText={payload.claim}
         />
         {fact.gifUrl && (
