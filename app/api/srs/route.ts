@@ -6,13 +6,12 @@ import {
   hasDatabaseUrl,
   upsertSrsReviewServer,
 } from '@/lib/db';
-import { isValidDeviceId } from '@/lib/dbActions';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
+  applyAuthorizedDeviceCookie,
   enforceSameOrigin,
   readJsonBodyWithLimit,
-  readSignedDeviceIdFromRequest,
-  setSignedDeviceCookie,
+  resolveAuthorizedDeviceId,
 } from '@/lib/requestSecurity';
 import {
   computeSm2NextState,
@@ -55,11 +54,9 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const rawQueryDevice = url.searchParams.get('deviceId');
-  const boundDevice = readSignedDeviceIdFromRequest(request);
-  const deviceId =
-    boundDevice ??
-    (isValidDeviceId(rawQueryDevice) ? rawQueryDevice.trim().slice(0, 128) : null);
+  const auth = await resolveAuthorizedDeviceId(request, url.searchParams.get('deviceId'));
+  if (!auth.ok) return auth.response;
+  const deviceId = auth.deviceId;
 
   if (!deviceId) {
     return NextResponse.json(
@@ -147,10 +144,10 @@ export async function POST(request: Request) {
   }
 
   const body = parsed.data;
-  const boundDevice = readSignedDeviceIdFromRequest(request);
   const rawDeviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
-  const deviceId =
-    boundDevice ?? (isValidDeviceId(rawDeviceId) ? rawDeviceId.slice(0, 128) : '');
+  const auth = await resolveAuthorizedDeviceId(request, rawDeviceId);
+  if (!auth.ok) return auth.response;
+  const deviceId = auth.deviceId ?? '';
 
   const itemId = typeof body.itemId === 'string' ? body.itemId.trim().slice(0, 160) : '';
   if (!deviceId || !itemId) {
@@ -187,9 +184,7 @@ export async function POST(request: Request) {
         { ok: true, source: 'memory', item: nextItem },
         { status: 200, headers: NO_STORE_HEADERS }
       );
-      if (!boundDevice && isValidDeviceId(deviceId)) {
-        setSignedDeviceCookie(response, deviceId, request);
-      }
+      applyAuthorizedDeviceCookie(response, auth, request);
       return response;
     }
 
@@ -258,9 +253,7 @@ export async function POST(request: Request) {
       { ok: true, source: 'postgres', item: resultItem },
       { status: 200, headers: NO_STORE_HEADERS }
     );
-    if (!boundDevice && isValidDeviceId(deviceId)) {
-      setSignedDeviceCookie(response, deviceId, request);
-    }
+    applyAuthorizedDeviceCookie(response, auth, request);
     return response;
   } catch (err) {
     console.warn('[POST /api/srs] Fallback to stateless SM-2:', err);

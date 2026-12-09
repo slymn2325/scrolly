@@ -1,6 +1,4 @@
 import { NextResponse } from 'next/server';
-import { getSessionUserFromRequest } from '@/lib/auth';
-import { isValidDeviceId } from '@/lib/dbActions';
 import {
   createFriendLeague,
   friendLeagueInviteUrl,
@@ -9,10 +7,10 @@ import {
 } from '@/lib/friendLeagues';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
+  applyAuthorizedDeviceCookie,
   enforceSameOrigin,
   readJsonBodyWithLimit,
-  readSignedDeviceIdFromRequest,
-  setSignedDeviceCookie,
+  resolveAuthorizedDeviceId,
 } from '@/lib/requestSecurity';
 
 export const dynamic = 'force-dynamic';
@@ -32,11 +30,10 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const boundDevice = readSignedDeviceIdFromRequest(request);
-  const rawDevice = url.searchParams.get('deviceId');
-  const deviceId =
-    boundDevice ?? (isValidDeviceId(rawDevice) ? rawDevice!.trim().slice(0, 128) : null);
-  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
+  const auth = await resolveAuthorizedDeviceId(request, url.searchParams.get('deviceId'));
+  if (!auth.ok) return auth.response;
+  const deviceId = auth.deviceId;
+  const sessionUser = auth.sessionUser;
 
   try {
     const leagues = await listUserFriendLeagues({
@@ -73,9 +70,10 @@ export async function POST(request: Request) {
   }
   const body = parsed.data;
 
-  const boundDevice = readSignedDeviceIdFromRequest(request);
   const rawDeviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
-  const deviceId = boundDevice ?? (isValidDeviceId(rawDeviceId) ? rawDeviceId.slice(0, 128) : '');
+  const auth = await resolveAuthorizedDeviceId(request, rawDeviceId);
+  if (!auth.ok) return auth.response;
+  const deviceId = auth.deviceId ?? '';
   if (!deviceId) {
     return NextResponse.json(
       { ok: false, error: 'invalid_device_id' },
@@ -83,7 +81,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
+  const sessionUser = auth.sessionUser;
 
   try {
     const league = await createFriendLeague({
@@ -110,9 +108,7 @@ export async function POST(request: Request) {
       },
       { status: 201, headers: NO_STORE_HEADERS }
     );
-    if (!boundDevice && isValidDeviceId(deviceId)) {
-      setSignedDeviceCookie(response, deviceId, request);
-    }
+    applyAuthorizedDeviceCookie(response, auth, request);
     return response;
   } catch (err) {
     if (err instanceof FriendLeagueLimitError) {

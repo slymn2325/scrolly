@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getDailyGuessDateIso } from '@/lib/dailyGuess';
 import { getDailyGuessStats, submitDailyGuessAttempt } from '@/lib/dailyGuessStore';
-import { isValidDeviceId } from '@/lib/dbActions';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
+  applyAuthorizedDeviceCookie,
   enforceSameOrigin,
   readJsonBodyWithLimit,
-  readSignedDeviceIdFromRequest,
-  setSignedDeviceCookie,
+  resolveAuthorizedDeviceId,
 } from '@/lib/requestSecurity';
 import { parseIsoDate } from '@/utils/viralShare';
 
@@ -29,11 +28,9 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const date = parseIsoDate(url.searchParams.get('date')) ?? getDailyGuessDateIso();
-  const rawQueryDevice = url.searchParams.get('deviceId');
-  const boundDevice = readSignedDeviceIdFromRequest(request);
-  const deviceId =
-    boundDevice ??
-    (isValidDeviceId(rawQueryDevice) ? rawQueryDevice!.trim().slice(0, 128) : null);
+  const auth = await resolveAuthorizedDeviceId(request, url.searchParams.get('deviceId'));
+  if (!auth.ok) return auth.response;
+  const deviceId = auth.deviceId;
 
   try {
     const stats = await getDailyGuessStats({ date, deviceId });
@@ -75,9 +72,10 @@ export async function POST(request: Request) {
   }
   const body = parsed.data;
 
-  const boundDevice = readSignedDeviceIdFromRequest(request);
   const rawDeviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
-  const deviceId = boundDevice ?? (isValidDeviceId(rawDeviceId) ? rawDeviceId.slice(0, 128) : '');
+  const auth = await resolveAuthorizedDeviceId(request, rawDeviceId);
+  if (!auth.ok) return auth.response;
+  const deviceId = auth.deviceId ?? '';
   const factId = typeof body.factId === 'string' ? body.factId.trim() : '';
   const rawAcc = Number(body.accuracyPct);
   const date = parseIsoDate(typeof body.date === 'string' ? body.date : undefined) ?? getDailyGuessDateIso();
@@ -100,9 +98,7 @@ export async function POST(request: Request) {
       { ok: true, ...outcome },
       { status: 200, headers: NO_STORE_HEADERS }
     );
-    if (!boundDevice && isValidDeviceId(deviceId)) {
-      setSignedDeviceCookie(response, deviceId, request);
-    }
+    applyAuthorizedDeviceCookie(response, auth, request);
     return response;
   } catch (err) {
     console.error('[POST /api/daily-guess] Failed:', err);
