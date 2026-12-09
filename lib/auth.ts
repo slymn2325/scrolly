@@ -735,7 +735,11 @@ async function claimUnownedGuestDevice(
 async function saveMergedUserToDb(
   user: AuthUserDto,
   linkedGuestId?: string | null,
-  options?: { overwriteGuestProfile?: boolean }
+  options?: {
+    overwriteGuestProfile?: boolean;
+    skipCurrentDeviceProfileUpdate?: boolean;
+    skipFactEventsBackfill?: boolean;
+  }
 ): Promise<AuthUserDto> {
   const validLinkedGuestId =
     linkedGuestId && isValidDeviceId(linkedGuestId) ? linkedGuestId.trim().slice(0, 128) : null;
@@ -836,10 +840,13 @@ async function saveMergedUserToDb(
       )
     )
   );
-  const otherDeviceIds =
-    options?.overwriteGuestProfile && validLinkedGuestId
-      ? allDeviceIds.filter((id) => id !== validLinkedGuestId)
-      : allDeviceIds;
+  const excludeCurrentDevice = Boolean(
+    validLinkedGuestId &&
+      (options?.overwriteGuestProfile || options?.skipCurrentDeviceProfileUpdate)
+  );
+  const otherDeviceIds = excludeCurrentDevice
+    ? allDeviceIds.filter((id) => id !== validLinkedGuestId)
+    : allDeviceIds;
 
   if (otherDeviceIds.length > 0) {
     await pool.query(
@@ -854,7 +861,14 @@ async function saveMergedUserToDb(
            streak = GREATEST(COALESCE(streak, 0), $6),
            updated_at = NOW()
        WHERE device_id = ANY($1::text[])
-         AND (user_id IS NULL OR user_id = $2)`,
+         AND (user_id IS NULL OR user_id = $2)
+         AND (
+           user_id IS NULL
+           OR (NULLIF(TRIM($3), '') IS NOT NULL AND username IS DISTINCT FROM $3)
+           OR COALESCE(xp, 0) < $4
+           OR COALESCE(weekly_xp, 0) < $5
+           OR COALESCE(streak, 0) < $6
+         )`,
       [otherDeviceIds, user.id, user.nickname, user.xp, user.weeklyXp, user.streak]
     );
   }
@@ -901,12 +915,12 @@ async function saveMergedUserToDb(
     );
   }
 
-  if (allDeviceIds.length > 0) {
+  if (allDeviceIds.length > 0 && !options?.skipFactEventsBackfill) {
     await pool.query(
       `UPDATE fact_events
        SET user_id = $2
        WHERE device_id = ANY($1::text[])
-         AND (user_id IS NULL OR user_id = $2)`,
+         AND user_id IS NULL`,
       [allDeviceIds, user.id]
     );
   }
@@ -1909,12 +1923,20 @@ export async function mergeGuestDataIntoUser(params: {
   return saveMergedUserToDb(merged, cleanGuestId);
 }
 
+const SESSION_LAST_SEEN_THROTTLE_MS = 15 * 60 * 1000;
+
+export interface GetSessionOptions {
+  touchLastSeen?: boolean;
+}
+
 export async function getSessionUserFromToken(
-  rawToken: string | null | undefined
+  rawToken: string | null | undefined,
+  options?: GetSessionOptions
 ): Promise<AuthUserDto | null> {
   if (!rawToken || rawToken.trim().length < 16) return null;
   const tokenHash = hashSessionToken(rawToken.trim());
   const nowMs = Date.now();
+  const touchLastSeen = options?.touchLastSeen !== false;
 
   if (!hasDatabaseUrl()) {
     const sessions = getMemorySessionsByHash();
@@ -1925,14 +1947,21 @@ export async function getSessionUserFromToken(
       return null;
     }
     if (!timingSafeHexMatch(session.tokenHash, tokenHash)) return null;
-    session.lastSeenAtMs = nowMs;
+    if (
+      touchLastSeen &&
+      (!session.lastSeenAtMs || nowMs - session.lastSeenAtMs >= SESSION_LAST_SEEN_THROTTLE_MS)
+    ) {
+      session.lastSeenAtMs = nowMs;
+    }
     return getMemoryUsersById().get(session.userId) ?? null;
   }
 
   await ensureSchema();
   const pool = getPool();
-  const res = await pool.query<DbUserRow & { session_id: string; token_hash: string }>(
-    `SELECT ${USER_SELECT_COLUMNS_U}, s.id AS session_id, s.token_hash
+  const res = await pool.query<
+    DbUserRow & { session_id: string; token_hash: string; last_seen_at: Date | string | null }
+  >(
+    `SELECT ${USER_SELECT_COLUMNS_U}, s.id AS session_id, s.token_hash, s.last_seen_at
      FROM user_sessions s
      INNER JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1
@@ -1944,16 +1973,37 @@ export async function getSessionUserFromToken(
   const row = res.rows[0];
   if (!row || !timingSafeHexMatch(row.token_hash, tokenHash)) return null;
 
-  await pool
-    .query(`UPDATE user_sessions SET last_seen_at = NOW() WHERE id = $1`, [row.session_id])
-    .catch(() => {});
+  if (touchLastSeen) {
+    const lastSeenMs =
+      row.last_seen_at instanceof Date
+        ? row.last_seen_at.getTime()
+        : row.last_seen_at
+          ? Date.parse(String(row.last_seen_at))
+          : NaN;
+    const shouldTouchLastSeen =
+      !Number.isFinite(lastSeenMs) || nowMs - lastSeenMs >= SESSION_LAST_SEEN_THROTTLE_MS;
+    if (shouldTouchLastSeen) {
+      await pool
+        .query(
+          `UPDATE user_sessions
+           SET last_seen_at = NOW()
+           WHERE id = $1
+             AND (last_seen_at IS NULL OR last_seen_at < NOW() - INTERVAL '15 minutes')`,
+          [row.session_id]
+        )
+        .catch(() => {});
+    }
+  }
 
   return mapDbUserRowToDto(row);
 }
 
-export async function getSessionUserFromRequest(request: Request): Promise<AuthUserDto | null> {
+export async function getSessionUserFromRequest(
+  request: Request,
+  options?: GetSessionOptions
+): Promise<AuthUserDto | null> {
   const token = readSessionCookieFromRequest(request);
-  return getSessionUserFromToken(token);
+  return getSessionUserFromToken(token, options);
 }
 
 export async function revokeSessionFromRequest(request: Request): Promise<void> {
@@ -1976,13 +2026,21 @@ export async function syncAuthenticatedUserFromProfile(params: {
   deviceId?: string;
   snapshot: LocalMemorySnapshot;
   trustedDailyBestScore?: boolean;
+  existingUser?: AuthUserDto | null;
+  skipCurrentDeviceProfileUpdate?: boolean;
 }): Promise<AuthUserDto | null> {
-  const user = await getUserById(params.userId);
+  const user =
+    params.existingUser && params.existingUser.id === params.userId
+      ? params.existingUser
+      : await getUserById(params.userId);
   if (!user) return null;
 
   const cleanDeviceId = isValidDeviceId(params.deviceId)
     ? params.deviceId.trim().slice(0, 128)
     : undefined;
+  const isCurrentDeviceAlreadyLinked = Boolean(
+    !cleanDeviceId || user.linkedDeviceIds.includes(cleanDeviceId)
+  );
   const merged = mergeUserProgress(
     user,
     null,
@@ -2001,7 +2059,10 @@ export async function syncAuthenticatedUserFromProfile(params: {
     merged.nickname = incomingNick;
   }
 
-  return saveMergedUserToDb(merged, cleanDeviceId);
+  return saveMergedUserToDb(merged, cleanDeviceId, {
+    skipCurrentDeviceProfileUpdate: Boolean(params.skipCurrentDeviceProfileUpdate),
+    skipFactEventsBackfill: isCurrentDeviceAlreadyLinked,
+  });
 }
 
 export async function syncAuthenticatedUserFromEvents(params: {

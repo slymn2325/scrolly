@@ -70,6 +70,7 @@ export interface ProfileUpsertInput {
   activeTargetLang?: string | null;
   weeklyDigestOptIn?: boolean;
   reset?: boolean;
+  existingProfile?: PersistedProfileDto | null;
 }
 
 export interface DbLeaderboardRow {
@@ -745,8 +746,10 @@ export async function upsertProfileState(
   }
 
   // Fetch existing first to bound anomalous jumps and never lose newer scores/XP
-  const currentRes = await getProfileByDeviceId(cleanId);
-  const prev = currentRes.profile;
+  const prev =
+    input.existingProfile !== undefined
+      ? input.existingProfile
+      : (await getProfileByDeviceId(cleanId)).profile;
 
   const username =
     typeof input.username === 'string' && input.username.trim().length > 0

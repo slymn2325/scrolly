@@ -185,6 +185,7 @@ export async function POST(request: Request) {
             lastDailyQuizDate: clientDate || today,
           },
           trustedDailyBestScore: true,
+          existingUser: sessionUser,
         }).catch(() => {});
       } else if (username) {
         await syncAuthenticatedUserFromProfile({
@@ -193,6 +194,7 @@ export async function POST(request: Request) {
           snapshot: {
             nickname: username,
           },
+          existingUser: sessionUser,
         }).catch(() => {});
       }
 
