@@ -1,3 +1,4 @@
+import { defineConfig } from 'eslint/config';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
@@ -78,7 +79,7 @@ const LEGACY_PALETTE_FILES = [
   'components/QuizCtaSlide.tsx',
 ];
 
-export default tseslint.config(
+export default defineConfig(
   {
     ignores: ['.next/**', 'node_modules/**', 'out/**', 'public/sw.js'],
   },
