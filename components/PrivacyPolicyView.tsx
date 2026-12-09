@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Cookie, Database, Home, ShieldCheck } from 'lucide-react';
 import HtmlLangSync from '@/components/HtmlLangSync';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import ProfileReturnControl from '@/components/ProfileReturnControl';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import { type Language } from '@/i18n/translations';
@@ -168,7 +169,7 @@ export default function PrivacyPolicyView({
           </div>
         </header>
 
-        <main className="mx-auto max-w-[42.5rem] px-4 pb-8 pt-6">
+        <MainLandmark className="mx-auto max-w-[42.5rem] px-4 pb-8 pt-6">
           <nav aria-label="Breadcrumb" className="cik-footnote mb-4 flex items-center gap-2 text-cik-text-2">
             <ProfileReturnControl
               returnToProfile={returnToProfile}
@@ -251,7 +252,7 @@ export default function PrivacyPolicyView({
               </div>
             </div>
           </article>
-        </main>
+        </MainLandmark>
 
         <SiteTrustFooter lang={lang} />
       </div>

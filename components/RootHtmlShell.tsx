@@ -4,6 +4,7 @@ import { fontVariableClassName } from '@/lib/fonts';
 import { ENABLED_LANG_CODES, ENABLED_LANGUAGES } from '@/lib/languages';
 import { getDirectionForLocale, type AppLocale } from '@/lib/locale';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
+import SkipToContentLink from '@/components/cikartma/SkipToContentLink';
 
 const RAW_GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || 'GTM-TQ6VVKM7';
 const GTM_ID = /^GTM-[A-Z0-9]{4,16}$/i.test(RAW_GTM_ID.trim())
@@ -109,6 +110,7 @@ export default function RootHtmlShell({ lang, dir, jsonLd, children }: RootHtmlS
         ) : null}
       </head>
       <body className="min-h-[100dvh] bg-cik-bg font-sans text-cik-text antialiased selection:bg-indigo-100 selection:text-indigo-950 dark:selection:bg-indigo-900/60 dark:selection:text-indigo-100">
+        <SkipToContentLink lang={lang} />
         {children}
         <Script id="google-tag-manager" strategy="afterInteractive">
           {`

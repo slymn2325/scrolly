@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import CookieBanner from '@/components/CookieBanner';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import Skeleton from '@/components/cikartma/Skeleton';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { vocabCardToFactCard } from '@/utils/duelLobby';
@@ -3423,14 +3424,7 @@ export default function HomeClient({
         }
       />
 
-      <a
-        href="#feed-stage"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-toast focus:rounded-xl focus:bg-cik-cta focus:px-4 focus:py-2 focus:text-cik-on-cta"
-      >
-        {lang === 'tr' ? 'İçeriğe geç' : 'Skip to content'}
-      </a>
-      <main
-        id="feed-stage"
+      <MainLandmark
         data-testid="reels-main-region"
         data-accent-ready={ambientAccent ? 'true' : 'false'}
         className={
@@ -4094,7 +4088,7 @@ export default function HomeClient({
             />
           </div>
         )}
-      </main>
+      </MainLandmark>
       </div>
 
       {showPwaGuideModal ? (
