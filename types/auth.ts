@@ -17,9 +17,12 @@ export interface LocalMemorySnapshot {
   badges?: string[];
 }
 
+export type AccountPlan = 'starter' | 'pro';
+
 export interface AuthUserDto {
   id: string;
   email: string;
+  plan?: AccountPlan;
   nickname: string;
   xp: number;
   weeklyXp: number;

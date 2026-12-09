@@ -114,6 +114,7 @@ export default function StudioGateClient({
           <StoryStudioClient
             user={sessionUser}
             initialLanguage={language}
+            initialCountry={initialCountry}
             onLanguageChange={handleLanguageChange}
             onSignedOut={() => setSessionUser(null)}
           />

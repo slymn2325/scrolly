@@ -23,6 +23,7 @@ import { isDisposableEmailDomain } from '@/lib/disposableDomains';
 import { sendOtpEmail } from '@/lib/mailer';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import type {
+  AccountPlan,
   AccountProgressSummary,
   AuthUserDto,
   GuestMergeMode,
@@ -79,6 +80,38 @@ function getMemoryUsersById(): Map<string, MemoryUserRecord> {
     globalThis.__scrollyMemoryUsersById = new Map<string, MemoryUserRecord>();
   }
   return globalThis.__scrollyMemoryUsersById;
+}
+
+export function normalizeAccountPlan(raw: unknown): AccountPlan {
+  return raw === 'pro' ? 'pro' : 'starter';
+}
+
+export async function getUserPlanById(userId: string): Promise<AccountPlan> {
+  const cleanId = String(userId || '').trim();
+  if (!cleanId) return 'starter';
+
+  if (!hasDatabaseUrl()) {
+    const user = getMemoryUsersById().get(cleanId);
+    return normalizeAccountPlan(user?.plan);
+  }
+
+  await ensureSchema();
+  const pool = getPool();
+  const res = await pool.query<{ plan: string | null }>(
+    `SELECT plan FROM users WHERE id = $1 LIMIT 1`,
+    [cleanId]
+  );
+  return normalizeAccountPlan(res.rows[0]?.plan);
+}
+
+export function setMemoryUserPlan(userId: string, plan: AccountPlan): void {
+  const cleanId = String(userId || '').trim();
+  if (!cleanId) return;
+  const map = getMemoryUsersById();
+  const existing = map.get(cleanId);
+  if (existing) {
+    map.set(cleanId, { ...existing, plan: normalizeAccountPlan(plan), updatedAt: new Date().toISOString() });
+  }
 }
 
 function getMemoryUserIdByEmail(): Map<string, string> {
@@ -363,6 +396,7 @@ const USER_COLUMNS = [
   'id',
   'email',
   'canonical_email',
+  'plan',
   'nickname',
   'xp',
   'weekly_xp',
@@ -390,6 +424,7 @@ interface DbUserRow {
   id: string;
   email: string;
   canonical_email?: string | null;
+  plan?: string | null;
   nickname: string | null;
   xp: number | null;
   weekly_xp: number | null;
@@ -421,6 +456,7 @@ function mapDbUserRowToDto(row: DbUserRow): AuthUserDto {
   return {
     id: row.id,
     email: normalizeEmail(row.email),
+    plan: normalizeAccountPlan(row.plan),
     nickname: typeof row.nickname === 'string' ? sanitizeDisplayText(row.nickname, 28) : '',
     xp: sanitizeNonNegInt(row.xp, 0),
     weeklyXp: sanitizeNonNegInt(row.weekly_xp, 0),
@@ -453,6 +489,7 @@ function createZeroStartUserRecord(email: string, id = randomUUID()): AuthUserDt
   return {
     id,
     email: normalizeEmail(email),
+    plan: 'starter',
     nickname: '',
     xp: 0,
     weeklyXp: 0,

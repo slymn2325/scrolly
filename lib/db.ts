@@ -643,6 +643,7 @@ export async function ensureSchema(): Promise<void> {
         CREATE TABLE IF NOT EXISTS users (
           id TEXT PRIMARY KEY,
           email TEXT UNIQUE NOT NULL,
+          plan TEXT NOT NULL DEFAULT 'starter',
           nickname TEXT DEFAULT '',
           xp INT DEFAULT 0,
           weekly_xp INT DEFAULT 0,
@@ -664,6 +665,7 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'starter';`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname TEXT DEFAULT '';`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS xp INT DEFAULT 0;`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS weekly_xp INT DEFAULT 0;`);
@@ -1241,6 +1243,29 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_story_events_story_created
           ON story_events (story_id, created_at DESC);
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS studio_pro_waitlist (
+          id BIGSERIAL PRIMARY KEY,
+          user_id TEXT,
+          email TEXT NOT NULL,
+          canonical_email TEXT NOT NULL,
+          name TEXT DEFAULT '',
+          trigger_source TEXT NOT NULL DEFAULT 'unknown',
+          currency TEXT NOT NULL DEFAULT 'USD',
+          country_code TEXT NOT NULL DEFAULT 'US',
+          language TEXT NOT NULL DEFAULT 'tr',
+          organization TEXT DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_studio_pro_waitlist_canonical_email
+          ON studio_pro_waitlist (canonical_email, created_at DESC);
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_studio_pro_waitlist_created_at
+          ON studio_pro_waitlist (created_at DESC);
       `);
 
       // Auto-recover crashed dyno locks left behind after unexpected restarts
