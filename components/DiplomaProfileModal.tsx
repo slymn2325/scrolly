@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import confetti from 'canvas-confetti';
+import { fireAccessibleConfetti } from '@/utils/confetti';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, RotateCcw, Target, X } from 'lucide-react';
 import { checkIsStandalone } from '@/components/PwaInstallPrompt';
@@ -269,11 +269,7 @@ export default function DiplomaProfileModal({
   const handleCelebrate = () => {
     onButtonPop();
     onCelebrateLeague();
-    try {
-      confetti({ particleCount: 24, spread: 65, origin: { y: 0.5 } });
-    } catch {
-      // Ignore confetti failures in headless runs.
-    }
+    fireAccessibleConfetti({ particleCount: 24, spread: 65, origin: { y: 0.5 } });
   };
 
   const triggerDiplomaDownload = (dataUrl: string) => {
