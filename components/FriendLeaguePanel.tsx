@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -14,7 +14,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { Button, EmptyState, Skeleton } from '@/components/cikartma';
+import { Button, EmptyState, FormField, FormLiveRegion, Skeleton } from '@/components/cikartma';
 import type { Language } from '@/i18n/translations';
 import type {
   FriendLeagueMemberEntry,
@@ -96,6 +96,10 @@ export default function FriendLeaguePanel({
   } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<'create' | 'join' | null>(null);
+
+  const leagueErrorId = useId();
+  const joinInputRef = useRef<HTMLInputElement>(null);
 
   const loadJoinedLeagues = useCallback(async () => {
     try {
@@ -219,6 +223,7 @@ export default function FriendLeaguePanel({
           entries?: FriendLeagueMemberEntry[];
         } | null;
         if (!res.ok || !data?.ok || !data.league) {
+          setErrorField('join');
           if (data?.error === 'max_leagues_reached') {
             setErrorMessage(
               isEn
@@ -230,8 +235,10 @@ export default function FriendLeaguePanel({
               isEn ? 'League not found or invalid code.' : 'Lig bulunamadı veya kod geçersiz.'
             );
           }
+          joinInputRef.current?.focus();
           return;
         }
+        setErrorField(null);
         setActiveLeague(data.league);
         setExpandedCode(data.league.code);
         setInviteUrl(
@@ -290,6 +297,7 @@ export default function FriendLeaguePanel({
     if (busyAction) return;
     setBusyAction(true);
     setErrorMessage(null);
+    setErrorField(null);
     setStatusMessage(null);
     setPendingConfirm(null);
     try {
@@ -313,6 +321,7 @@ export default function FriendLeaguePanel({
         inviteUrl?: string;
       } | null;
       if (!res.ok || !data?.ok || !data.league) {
+        setErrorField('create');
         if (data?.error === 'max_leagues_reached') {
           setErrorMessage(
             isEn
@@ -533,95 +542,126 @@ export default function FriendLeaguePanel({
         <form
           onSubmit={handleCreateLeague}
           data-testid="friend-league-create-form"
-          className="flex flex-wrap items-stretch gap-2 sm:flex-nowrap"
+          className="min-w-0"
         >
-          <input
-            type="text"
-            maxLength={40}
-            data-testid="friend-league-name-input"
-            value={leagueName}
-            onChange={(e) => setLeagueName(e.target.value)}
-            placeholder={isEn ? 'New league name (e.g. 11-A)' : 'Yeni lig adı (ör. Sınıf 11-A)'}
-            className="min-w-0 flex-1 basis-[11rem] rounded-cik-md border border-cik-line bg-cik-surface-2 px-3 py-2 text-[16px] font-semibold text-cik-text placeholder:text-cik-text-3"
-          />
-          <Button
-            type="submit"
-            disabled={busyAction}
-            data-testid="friend-league-create-btn"
-            className="w-full shrink-0 justify-center sm:w-auto"
+          <FormField
+            label={isEn ? 'New League Name' : 'Yeni Lig Adı'}
+            invalid={Boolean(errorField === 'create' && errorMessage)}
+            describedBy={errorField === 'create' && errorMessage ? leagueErrorId : undefined}
           >
-            <Plus size={16} strokeWidth={2} aria-hidden="true" />
-            <span>{isEn ? 'Create' : 'Lig Kur'}</span>
-          </Button>
+            {(fieldProps) => (
+              <div className="flex flex-wrap items-stretch gap-2 sm:flex-nowrap">
+                <input
+                  {...fieldProps}
+                  type="text"
+                  maxLength={40}
+                  data-testid="friend-league-name-input"
+                  value={leagueName}
+                  onChange={(e) => {
+                    setLeagueName(e.target.value);
+                    if (errorField === 'create') {
+                      setErrorField(null);
+                      setErrorMessage(null);
+                    }
+                  }}
+                  placeholder={isEn ? 'New league name (e.g. 11-A)' : 'Yeni lig adı (ör. Sınıf 11-A)'}
+                  className="min-w-0 flex-1 basis-[11rem] rounded-cik-md border border-cik-line bg-cik-surface-2 px-3 py-2 text-[16px] font-semibold text-cik-text placeholder:text-cik-text-3 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                />
+                <Button
+                  type="submit"
+                  disabled={busyAction}
+                  data-testid="friend-league-create-btn"
+                  className="w-full shrink-0 justify-center sm:w-auto"
+                >
+                  <Plus size={16} strokeWidth={2} aria-hidden="true" />
+                  <span>{isEn ? 'Create' : 'Lig Kur'}</span>
+                </Button>
+              </div>
+            )}
+          </FormField>
         </form>
 
-        <div className="flex flex-wrap items-stretch gap-2 sm:flex-nowrap">
-          <input
-            type="text"
-            maxLength={240}
-            data-testid="friend-league-join-input"
-            value={joinCodeInput}
-            onChange={(e) => {
-              const val = e.target.value;
-              if (/[/:?=.\s]/.test(val)) {
-                const extracted = extractInviteCode(val, 'league');
-                if (/^[A-Z0-9]{6,8}$/.test(extracted)) {
-                  setJoinCodeInput(extracted);
-                  return;
-                }
-                setJoinCodeInput(val.slice(0, 240));
-                return;
-              }
-              setJoinCodeInput(val.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8));
-            }}
-            onPaste={(e) => {
-              const pasted = e.clipboardData?.getData('text');
-              if (!pasted) return;
-              const extracted = extractInviteCode(pasted, 'league');
-              e.preventDefault();
-              setJoinCodeInput(extracted || pasted.trim().slice(0, 240));
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                void joinLeagueByCode(joinCodeInput, true);
-              }
-            }}
-            placeholder={
-              isEn ? 'Code or invite link (K7M2P9)' : 'Kod veya davet linki (K7M2P9)'
-            }
-            className="min-w-0 flex-1 basis-[11rem] rounded-cik-md border border-cik-line bg-cik-surface-2 px-3 py-2 text-[16px] font-semibold tracking-wider text-cik-text placeholder:tracking-normal placeholder:text-cik-text-3"
-          />
-          <Button
-            tone="ghost"
-            disabled={busyAction}
-            data-testid="friend-league-join-btn"
-            onClick={() => void joinLeagueByCode(joinCodeInput, true)}
-            className="w-full shrink-0 justify-center border border-cik-line sm:w-auto"
+        <div className="min-w-0">
+          <FormField
+            label={isEn ? 'League Code or Invite Link' : 'Lig Kodu veya Davet Linki'}
+            invalid={Boolean(errorField === 'join' && errorMessage)}
+            describedBy={errorField === 'join' && errorMessage ? leagueErrorId : undefined}
           >
-            {isEn ? 'Join' : 'Katıl'}
-          </Button>
+            {(fieldProps) => (
+              <div className="flex flex-wrap items-stretch gap-2 sm:flex-nowrap">
+                <input
+                  {...fieldProps}
+                  ref={joinInputRef}
+                  type="text"
+                  maxLength={240}
+                  data-testid="friend-league-join-input"
+                  value={joinCodeInput}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (errorField === 'join') {
+                      setErrorField(null);
+                      setErrorMessage(null);
+                    }
+                    if (/[/:?=.\s]/.test(val)) {
+                      const extracted = extractInviteCode(val, 'league');
+                      if (/^[A-Z0-9]{6,8}$/.test(extracted)) {
+                        setJoinCodeInput(extracted);
+                        return;
+                      }
+                      setJoinCodeInput(val.slice(0, 240));
+                      return;
+                    }
+                    setJoinCodeInput(val.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8));
+                  }}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData?.getData('text');
+                    if (!pasted) return;
+                    const extracted = extractInviteCode(pasted, 'league');
+                    e.preventDefault();
+                    setJoinCodeInput(extracted || pasted.trim().slice(0, 240));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void joinLeagueByCode(joinCodeInput, true);
+                    }
+                  }}
+                  placeholder={
+                    isEn ? 'Code or invite link (K7M2P9)' : 'Kod veya davet linki (K7M2P9)'
+                  }
+                  className="min-w-0 flex-1 basis-[11rem] rounded-cik-md border border-cik-line bg-cik-surface-2 px-3 py-2 text-[16px] font-semibold tracking-wider text-cik-text placeholder:tracking-normal placeholder:text-cik-text-3 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                />
+                <Button
+                  tone="ghost"
+                  disabled={busyAction}
+                  data-testid="friend-league-join-btn"
+                  onClick={() => void joinLeagueByCode(joinCodeInput, true)}
+                  className="w-full shrink-0 justify-center border border-cik-line sm:w-auto"
+                >
+                  {isEn ? 'Join' : 'Katıl'}
+                </Button>
+              </div>
+            )}
+          </FormField>
         </div>
       </div>
 
-      {statusMessage && (
-        <div
-          data-testid="friend-league-status"
-          className="cik-footnote rounded-cik-md bg-cik-mint px-3.5 py-2.5 text-cik-mint-text"
-        >
-          {statusMessage}
-        </div>
-      )}
+      <FormLiveRegion
+        politeness="polite"
+        tone="success"
+        message={statusMessage}
+        testId="friend-league-status"
+        className="cik-footnote rounded-cik-md"
+      />
 
-      {errorMessage && (
-        <div
-          role="alert"
-          data-testid="friend-league-error"
-          className="cik-footnote rounded-cik-md bg-cik-rose px-3.5 py-2.5 text-cik-rose-text"
-        >
-          {errorMessage}
-        </div>
-      )}
+      <FormLiveRegion
+        id={leagueErrorId}
+        politeness="assertive"
+        tone="error"
+        message={errorMessage}
+        testId="friend-league-error"
+        className="cik-footnote rounded-cik-md"
+      />
 
       {/* Joined Leagues Catalog + Accordion Cards */}
       {initialLoading && myLeagues.length === 0 ? (

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
@@ -13,6 +13,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { FormField, FormLiveRegion } from '@/components/cikartma';
 import type { Language } from '@/i18n/translations';
 import { mergeGuestToUser, requestEmailOtp, verifyEmailOtp } from '@/lib/authClient';
 import type { AccountProgressSummary, AuthUserDto, GuestMergeMode } from '@/types/auth';
@@ -202,6 +203,10 @@ export default function LazyAuthPrompt({
   const [existingSummary, setExistingSummary] = useState<AccountProgressSummary | null>(null);
   const [guestSummary, setGuestSummary] = useState<AccountProgressSummary | null>(null);
 
+  const authErrorId = useId();
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const codeInputRef = useRef<HTMLInputElement>(null);
+
   useEscapeClose(open, onCloseModal);
 
   useEffect(() => {
@@ -268,6 +273,7 @@ export default function LazyAuthPrompt({
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       setErrorMsg(mapOtpError('invalid_email', lang));
+      emailInputRef.current?.focus();
       return;
     }
 
@@ -281,6 +287,7 @@ export default function LazyAuthPrompt({
         setCooldownSec(res.cooldownSec);
       }
       setErrorMsg(mapOtpError(res.error, lang, res.cooldownSec));
+      emailInputRef.current?.focus();
       return;
     }
 
@@ -300,6 +307,7 @@ export default function LazyAuthPrompt({
           ? '6 haneli sayısal kodu eksiksiz gir.'
           : 'Enter the full 6-digit numeric code.'
       );
+      codeInputRef.current?.focus();
       return;
     }
 
@@ -315,6 +323,7 @@ export default function LazyAuthPrompt({
 
     if (!res.ok || !res.authenticated || !res.user) {
       setErrorMsg(mapOtpError(res.error, lang));
+      codeInputRef.current?.focus();
       return;
     }
 
@@ -502,16 +511,15 @@ export default function LazyAuthPrompt({
                 </div>
               )}
 
-              {errorMsg && (
-                <div
-                  role="alert"
-                  data-testid="lazy-auth-error"
-                  className="cik-footnote mt-3 flex items-start gap-2 rounded-cik-md border border-cik-rose-text/25 bg-cik-rose px-3 py-3 text-cik-rose-text"
-                >
-                  <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="mt-1 shrink-0" />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
+              <FormLiveRegion
+                id={authErrorId}
+                politeness="assertive"
+                tone="error"
+                message={errorMsg}
+                testId="lazy-auth-error"
+                className="cik-footnote mt-3 rounded-cik-md px-3 py-3"
+                icon={<AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="mt-0.5 shrink-0" />}
+              />
 
               {step === 'merge-choice' && existingSummary && guestSummary ? (
                 <div data-testid="lazy-auth-merge-choice" className="mt-4 flex flex-col gap-3">
@@ -601,29 +609,34 @@ export default function LazyAuthPrompt({
                 </div>
               ) : step === 'email' ? (
                 <form noValidate onSubmit={handleRequestOtp} className="mt-4 flex flex-col gap-3">
-                  <div>
-                    <label htmlFor="lazy-auth-email" className="cik-caption-2 mb-2 block text-cik-text-2">
-                      {lang === 'tr' ? 'E-posta Adresi' : 'Email Address'}
-                    </label>
-                    <input
-                      id="lazy-auth-email"
-                      data-testid="lazy-auth-email-input"
-                      type="email"
-                      inputMode="email"
-                      autoComplete="email"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      aria-invalid={Boolean(errorMsg)}
-                      value={email}
-                      onChange={(e) => {
-                        setEmail(e.target.value);
-                        if (errorMsg) setErrorMsg(null);
-                      }}
-                      placeholder={lang === 'tr' ? 'ornek@eposta.com' : 'you@example.com'}
-                      className={`pointer-events-auto relative z-10 w-full touch-manipulation rounded-cik-md px-4 py-3 text-[16px] font-semibold leading-6 ${inputClass}`}
-                    />
-                  </div>
+                  <FormField
+                    id="lazy-auth-email"
+                    label={lang === 'tr' ? 'E-posta Adresi' : 'Email Address'}
+                    labelClassName="cik-caption-2 text-cik-text-2"
+                    invalid={Boolean(errorMsg)}
+                    describedBy={errorMsg ? authErrorId : undefined}
+                  >
+                    {(fieldProps) => (
+                      <input
+                        {...fieldProps}
+                        ref={emailInputRef}
+                        data-testid="lazy-auth-email-input"
+                        type="email"
+                        inputMode="email"
+                        autoComplete="email"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (errorMsg) setErrorMsg(null);
+                        }}
+                        placeholder={lang === 'tr' ? 'ornek@eposta.com' : 'you@example.com'}
+                        className={`pointer-events-auto relative z-10 w-full touch-manipulation rounded-cik-md px-4 py-3 text-[16px] font-semibold leading-6 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus ${inputClass}`}
+                      />
+                    )}
+                  </FormField>
 
                   <button
                     type="submit"
@@ -658,11 +671,13 @@ export default function LazyAuthPrompt({
                     </button>
                   )}
 
-                  <div>
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <label htmlFor="lazy-auth-code" className="cik-caption-2 text-cik-text-2">
-                        {lang === 'tr' ? '6 Haneli Kod' : '6-Digit Code'}
-                      </label>
+                  <FormField
+                    id="lazy-auth-code"
+                    label={lang === 'tr' ? '6 Haneli Kod' : '6-Digit Code'}
+                    labelClassName="cik-caption-2 text-cik-text-2"
+                    invalid={Boolean(errorMsg)}
+                    describedBy={errorMsg ? authErrorId : undefined}
+                    labelTrailing={
                       <button
                         type="button"
                         onClick={() => {
@@ -674,21 +689,28 @@ export default function LazyAuthPrompt({
                         <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
                         <span>{lang === 'tr' ? 'E-postayı değiştir' : 'Change email'}</span>
                       </button>
-                    </div>
-                    <input
-                      id="lazy-auth-code"
-                      data-testid="lazy-auth-code-input"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                      value={code}
-                      onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="123456"
-                      className={`cik-tabular pointer-events-auto relative z-10 w-full touch-manipulation rounded-cik-md px-4 py-3 text-center text-[16px] font-bold tracking-widest ${inputClass}`}
-                    />
-                  </div>
+                    }
+                  >
+                    {(fieldProps) => (
+                      <input
+                        {...fieldProps}
+                        ref={codeInputRef}
+                        data-testid="lazy-auth-code-input"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        value={code}
+                        onChange={(e) => {
+                          setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                          if (errorMsg) setErrorMsg(null);
+                        }}
+                        placeholder="123456"
+                        className={`cik-tabular pointer-events-auto relative z-10 w-full touch-manipulation rounded-cik-md px-4 py-3 text-center text-[16px] font-bold tracking-widest focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus ${inputClass}`}
+                      />
+                    )}
+                  </FormField>
 
                   <button
                     type="submit"

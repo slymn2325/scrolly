@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -19,6 +19,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { FormField, FormLiveRegion } from '@/components/cikartma';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import {
   currencyForCountry,
@@ -72,7 +73,15 @@ export default function StudioLandingView({
   const [waitlistOrg, setWaitlistOrg] = useState('');
   const [waitlistBusy, setWaitlistBusy] = useState(false);
   const [waitlistError, setWaitlistError] = useState<string | null>(null);
+  const [waitlistFieldErrors, setWaitlistFieldErrors] = useState<{
+    name?: string;
+    email?: string;
+  }>({});
   const [waitlistDone, setWaitlistDone] = useState(false);
+
+  const waitlistErrorId = useId();
+  const waitlistNameRef = useRef<HTMLInputElement>(null);
+  const waitlistEmailRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!waitlistOpen) return;
@@ -88,16 +97,29 @@ export default function StudioLandingView({
 
   const handleSubmitWaitlist = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nextErrors: { name?: string; email?: string } = {};
     if (!waitlistName.trim()) {
-      setWaitlistError(isTr ? 'Lütfen adını gir.' : 'Please enter your name.');
-      return;
+      nextErrors.name = isTr ? 'Lütfen adını gir.' : 'Please enter your name.';
     }
     const email = waitlistEmail.trim().toLowerCase();
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      setWaitlistError(isTr ? 'Geçerli bir e-posta adresi girin.' : 'Enter a valid email address.');
+      nextErrors.email = isTr
+        ? 'Geçerli bir e-posta adresi girin.'
+        : 'Enter a valid email address.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setWaitlistFieldErrors(nextErrors);
+      setWaitlistError(nextErrors.name ?? nextErrors.email ?? null);
+      if (nextErrors.name) {
+        waitlistNameRef.current?.focus();
+      } else if (nextErrors.email) {
+        waitlistEmailRef.current?.focus();
+      }
       return;
     }
 
+    setWaitlistFieldErrors({});
     setWaitlistBusy(true);
     setWaitlistError(null);
     try {
@@ -647,6 +669,19 @@ export default function StudioLandingView({
                 : 'Get early access when white-label players and unlimited AI open.'}
             </p>
 
+            <FormLiveRegion
+              politeness="polite"
+              tone="success"
+              srOnly
+              message={
+                waitlistDone
+                  ? isTr
+                    ? 'Talebin alındı! Pro plan açıldığında seninle iletişime geçeceğiz.'
+                    : "You're on the waitlist! We will reach out as soon as Pro launches."
+                  : null
+              }
+            />
+
             {waitlistDone ? (
               <div className="mt-5 space-y-3 rounded-2xl bg-cik-mint p-4 text-cik-mint-text">
                 <p className="text-sm font-extrabold">
@@ -664,41 +699,88 @@ export default function StudioLandingView({
               </div>
             ) : (
               <form noValidate onSubmit={handleSubmitWaitlist} className="mt-4 space-y-3">
-                {waitlistError ? (
-                  <p
-                    role="alert"
-                    className="rounded-xl border border-cik-rose-text/25 bg-cik-rose px-3 py-2 text-xs font-bold text-cik-rose-text"
-                  >
-                    {waitlistError}
-                  </p>
-                ) : null}
-                <input
-                  type="text"
-                  value={waitlistName}
-                  onChange={(e) => {
-                    setWaitlistName(e.target.value);
-                    if (waitlistError) setWaitlistError(null);
-                  }}
-                  placeholder={isTr ? 'Adınız' : 'Your name'}
-                  className="w-full rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-sm font-semibold text-cik-text placeholder:text-cik-text-3"
+                <FormLiveRegion
+                  id={waitlistErrorId}
+                  politeness="assertive"
+                  tone="error"
+                  message={waitlistError}
                 />
-                <input
-                  type="email"
-                  value={waitlistEmail}
-                  onChange={(e) => {
-                    setWaitlistEmail(e.target.value);
-                    if (waitlistError) setWaitlistError(null);
-                  }}
-                  placeholder="name@company.com"
-                  className="w-full rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-sm font-semibold text-cik-text placeholder:text-cik-text-3"
-                />
-                <input
-                  type="text"
-                  value={waitlistOrg}
-                  onChange={(e) => setWaitlistOrg(e.target.value)}
-                  placeholder={isTr ? 'Yayın / Site / Şirket (opsiyonel)' : 'Publication / Website (optional)'}
-                  className="w-full rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-sm font-semibold text-cik-text placeholder:text-cik-text-3"
-                />
+                <FormField
+                  label={isTr ? 'Adınız' : 'Your Name'}
+                  error={waitlistFieldErrors.name}
+                  describedBy={waitlistError && waitlistFieldErrors.name ? waitlistErrorId : undefined}
+                >
+                  {(fieldProps) => (
+                    <input
+                      {...fieldProps}
+                      ref={waitlistNameRef}
+                      type="text"
+                      name="name"
+                      autoComplete="name"
+                      required
+                      value={waitlistName}
+                      onChange={(e) => {
+                        setWaitlistName(e.target.value);
+                        if (waitlistFieldErrors.name) {
+                          setWaitlistFieldErrors((prev) => ({ ...prev, name: undefined }));
+                        }
+                        if (waitlistError) setWaitlistError(null);
+                      }}
+                      placeholder={isTr ? 'Adınız' : 'Your name'}
+                      className="w-full rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-sm font-semibold text-cik-text placeholder:text-cik-text-3 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  label={isTr ? 'E-posta Adresiniz' : 'Email Address'}
+                  error={waitlistFieldErrors.email}
+                  describedBy={waitlistError && waitlistFieldErrors.email ? waitlistErrorId : undefined}
+                >
+                  {(fieldProps) => (
+                    <input
+                      {...fieldProps}
+                      ref={waitlistEmailRef}
+                      type="email"
+                      name="email"
+                      autoComplete="email"
+                      required
+                      value={waitlistEmail}
+                      onChange={(e) => {
+                        setWaitlistEmail(e.target.value);
+                        if (waitlistFieldErrors.email) {
+                          setWaitlistFieldErrors((prev) => ({ ...prev, email: undefined }));
+                        }
+                        if (waitlistError) setWaitlistError(null);
+                      }}
+                      placeholder="name@company.com"
+                      className="w-full rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-sm font-semibold text-cik-text placeholder:text-cik-text-3 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  label={
+                    isTr
+                      ? 'Yayın / Site / Şirket (opsiyonel)'
+                      : 'Publication / Website (optional)'
+                  }
+                >
+                  {(fieldProps) => (
+                    <input
+                      {...fieldProps}
+                      type="text"
+                      name="organization"
+                      autoComplete="organization"
+                      value={waitlistOrg}
+                      onChange={(e) => setWaitlistOrg(e.target.value)}
+                      placeholder={
+                        isTr
+                          ? 'Yayın / Site / Şirket (opsiyonel)'
+                          : 'Publication / Website (optional)'
+                      }
+                      className="w-full rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-sm font-semibold text-cik-text placeholder:text-cik-text-3 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                    />
+                  )}
+                </FormField>
                 <button
                   type="submit"
                   disabled={waitlistBusy}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookCheck,
@@ -11,6 +11,7 @@ import {
   Mail,
   Send,
 } from 'lucide-react';
+import { FormField, FormLiveRegion } from '@/components/cikartma';
 import type { Language } from '@/i18n/translations';
 
 interface ContactInteractiveSectionProps {
@@ -46,10 +47,20 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
   const [website, setWebsite] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    email?: string;
+    message?: string;
+  }>({});
   const [submittedInfo, setSubmittedInfo] = useState<{
     subject: string;
     mailtoHref: string;
   } | null>(null);
+
+  const errorBannerId = useId();
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const messageInputRef = useRef<HTMLTextAreaElement>(null);
 
   const activeSubject = subjects.includes(subject) ? subject : subjects[0];
 
@@ -90,32 +101,40 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMsg(null);
+    setFieldErrors({});
     setSubmittedInfo(null);
 
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
     const trimmedMessage = message.trim();
 
+    const nextErrors: { name?: string; email?: string; message?: string } = {};
     if (trimmedName.length < 2) {
-      setErrorMsg(
-        isEn ? 'Please enter your full name.' : 'Lütfen adınızı ve soyadınızı girin.'
-      );
-      return;
+      nextErrors.name = isEn
+        ? 'Please enter your full name.'
+        : 'Lütfen adınızı ve soyadınızı girin.';
     }
-
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
-      setErrorMsg(
-        isEn ? 'Please enter a valid email address.' : 'Lütfen geçerli bir e-posta adresi girin.'
-      );
-      return;
+      nextErrors.email = isEn
+        ? 'Please enter a valid email address.'
+        : 'Lütfen geçerli bir e-posta adresi girin.';
+    }
+    if (trimmedMessage.length < 5) {
+      nextErrors.message = isEn
+        ? 'Please write a message of at least 5 characters.'
+        : 'Lütfen en az 5 karakterlik bir mesaj yazın.';
     }
 
-    if (trimmedMessage.length < 5) {
-      setErrorMsg(
-        isEn
-          ? 'Please write a message of at least 5 characters.'
-          : 'Lütfen en az 5 karakterlik bir mesaj yazın.'
-      );
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setErrorMsg(nextErrors.name ?? nextErrors.email ?? nextErrors.message ?? null);
+      if (nextErrors.name) {
+        nameInputRef.current?.focus();
+      } else if (nextErrors.email) {
+        emailInputRef.current?.focus();
+      } else if (nextErrors.message) {
+        messageInputRef.current?.focus();
+      }
       return;
     }
 
@@ -267,130 +286,174 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
           </p>
         </div>
 
-        {submittedInfo && (
-          <div
-            role="status"
-            data-testid="contact-success-banner"
-            className="mb-4 rounded-2xl border border-cik-line bg-cik-mint p-4 text-xs text-cik-mint-text"
-          >
-            <div className="flex items-start gap-2.5">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-cik-mint-text" />
-              <div className="space-y-1.5">
-                <p className="font-extrabold leading-relaxed">
+        <FormLiveRegion
+          politeness="polite"
+          tone="success"
+          testId="contact-success-banner"
+          className="mb-4 rounded-2xl p-4"
+          icon={
+            submittedInfo ? (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
+            ) : undefined
+          }
+        >
+          {submittedInfo ? (
+            <div className="space-y-1.5">
+              <p className="font-extrabold leading-relaxed">
+                {isEn
+                  ? 'Your message has been received. We will get back to you shortly via contact@scrolly.live.'
+                  : 'Mesajınız alındı, en kısa sürede contact@scrolly.live üzerinden dönüş yapılacaktır.'}
+              </p>
+              <a
+                href={submittedInfo.mailtoHref}
+                className="inline-flex items-center gap-1 font-bold text-cik-mint-text underline underline-offset-4"
+              >
+                <span>
                   {isEn
-                    ? 'Your message has been received. We will get back to you shortly via contact@scrolly.live.'
-                    : 'Mesajınız alındı, en kısa sürede contact@scrolly.live üzerinden dönüş yapılacaktır.'}
-                </p>
-                <a
-                  href={submittedInfo.mailtoHref}
-                  className="inline-flex items-center gap-1 font-bold text-cik-mint-text underline underline-offset-4"
-                >
-                  <span>
-                    {isEn
-                      ? `Send an email copy directly to ${OFFICIAL_EMAIL}`
-                      : `İsterseniz e-posta uygulamanızla ${OFFICIAL_EMAIL} adresine kopya gönderin`}
-                  </span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
+                    ? `Send an email copy directly to ${OFFICIAL_EMAIL}`
+                    : `İsterseniz e-posta uygulamanızla ${OFFICIAL_EMAIL} adresine kopya gönderin`}
+                </span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
             </div>
-          </div>
-        )}
+          ) : null}
+        </FormLiveRegion>
 
-        {errorMsg && (
-          <div
-            role="alert"
-            data-testid="contact-error-banner"
-            className="mb-4 flex items-center gap-2 rounded-xl border border-cik-line bg-cik-rose px-3.5 py-2.5 text-xs font-bold text-cik-rose-text"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
+        <FormLiveRegion
+          id={errorBannerId}
+          politeness="assertive"
+          tone="error"
+          message={errorMsg}
+          testId="contact-error-banner"
+          className="mb-4"
+          icon={<AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
+        />
 
-        <form onSubmit={handleSubmit} data-testid="contact-form" className="space-y-4">
-          <input
-            type="text"
-            name="website"
-            value={website}
-            onChange={(e) => setWebsite(e.target.value)}
-            tabIndex={-1}
-            autoComplete="off"
-            aria-hidden="true"
-            className="sr-only"
-          />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-1.5">
-              <span className="text-xs font-extrabold text-cik-text">
-                {isEn ? 'Full Name' : 'Ad / Soyad'}
-              </span>
-              <input
-                type="text"
-                name="name"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                data-testid="contact-name-input"
-                placeholder={isEn ? 'e.g. Alex Taylor' : 'Örn. Deniz Yılmaz'}
-                className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3.5 py-2.5 text-sm text-cik-text transition-colors duration-150 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
-              />
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="text-xs font-extrabold text-cik-text">
-                {isEn ? 'Your Email Address' : 'E-posta Adresiniz'}
-              </span>
-              <input
-                type="email"
-                name="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                data-testid="contact-email-input"
-                placeholder="name@example.com"
-                className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3.5 py-2.5 text-sm text-cik-text transition-colors duration-150 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
-              />
-            </label>
-          </div>
-
-          <label className="block space-y-1.5">
-            <span className="text-xs font-extrabold text-cik-text">
-              {isEn ? 'Topic' : 'Konu'}
-            </span>
-            <select
-              name="subject"
-              value={activeSubject}
-              onChange={(e) => setSubject(e.target.value)}
-              data-testid="contact-subject-select"
-              className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3.5 py-2.5 text-sm font-semibold text-cik-text transition-colors duration-150 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
-            >
-              {subjects.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block space-y-1.5">
-            <span className="text-xs font-extrabold text-cik-text">
-              {isEn ? 'Message' : 'Mesajınız'}
-            </span>
-            <textarea
-              name="message"
-              required
-              rows={4}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              data-testid="contact-message-input"
-              placeholder={
-                isEn
-                  ? 'Write your question, source URL, or partnership details...'
-                  : 'Sorunuzu, bilimsel kaynak bağlantısını veya iş birliği detaylarını yazın...'
-              }
-              className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3.5 py-2.5 text-sm text-cik-text transition-colors duration-150 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+        <form noValidate onSubmit={handleSubmit} data-testid="contact-form" className="space-y-4">
+          <div aria-hidden="true" hidden inert>
+            <input
+              type="text"
+              name="website"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
             />
-          </label>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label={isEn ? 'Full Name' : 'Ad / Soyad'}
+              labelClassName="text-cik-text"
+              error={fieldErrors.name}
+              describedBy={errorMsg && fieldErrors.name ? errorBannerId : undefined}
+            >
+              {(fieldProps) => (
+                <input
+                  {...fieldProps}
+                  ref={nameInputRef}
+                  type="text"
+                  name="name"
+                  autoComplete="name"
+                  required
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (fieldErrors.name) {
+                      setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                    }
+                    if (errorMsg) setErrorMsg(null);
+                  }}
+                  data-testid="contact-name-input"
+                  placeholder={isEn ? 'e.g. Alex Taylor' : 'Örn. Deniz Yılmaz'}
+                  className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3.5 py-2.5 text-sm text-cik-text transition-colors duration-150 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                />
+              )}
+            </FormField>
+
+            <FormField
+              label={isEn ? 'Your Email Address' : 'E-posta Adresiniz'}
+              labelClassName="text-cik-text"
+              error={fieldErrors.email}
+              describedBy={errorMsg && fieldErrors.email ? errorBannerId : undefined}
+            >
+              {(fieldProps) => (
+                <input
+                  {...fieldProps}
+                  ref={emailInputRef}
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (fieldErrors.email) {
+                      setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                    }
+                    if (errorMsg) setErrorMsg(null);
+                  }}
+                  data-testid="contact-email-input"
+                  placeholder="name@example.com"
+                  className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3.5 py-2.5 text-sm text-cik-text transition-colors duration-150 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                />
+              )}
+            </FormField>
+          </div>
+
+          <FormField
+            label={isEn ? 'Topic' : 'Konu'}
+            labelClassName="text-cik-text"
+          >
+            {(fieldProps) => (
+              <select
+                {...fieldProps}
+                name="subject"
+                value={activeSubject}
+                onChange={(e) => setSubject(e.target.value)}
+                data-testid="contact-subject-select"
+                className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3.5 py-2.5 text-sm font-semibold text-cik-text transition-colors duration-150 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+              >
+                {subjects.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FormField>
+
+          <FormField
+            label={isEn ? 'Message' : 'Mesajınız'}
+            labelClassName="text-cik-text"
+            error={fieldErrors.message}
+            describedBy={errorMsg && fieldErrors.message ? errorBannerId : undefined}
+          >
+            {(fieldProps) => (
+              <textarea
+                {...fieldProps}
+                ref={messageInputRef}
+                name="message"
+                required
+                rows={4}
+                value={message}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  if (fieldErrors.message) {
+                    setFieldErrors((prev) => ({ ...prev, message: undefined }));
+                  }
+                  if (errorMsg) setErrorMsg(null);
+                }}
+                data-testid="contact-message-input"
+                placeholder={
+                  isEn
+                    ? 'Write your question, source URL, or partnership details...'
+                    : 'Sorunuzu, bilimsel kaynak bağlantısını veya iş birliği detaylarını yazın...'
+                }
+                className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3.5 py-2.5 text-sm text-cik-text transition-colors duration-150 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+              />
+            )}
+          </FormField>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <a

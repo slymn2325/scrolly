@@ -31,6 +31,7 @@ import {
   Type,
   Wand2,
 } from 'lucide-react';
+import { FormField, FormLiveRegion, RangeField } from '@/components/cikartma';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import { logoutSession } from '@/lib/authClient';
 import { writeLanguageCookie } from '@/lib/locale';
@@ -994,22 +995,18 @@ export default function StoryStudioClient({
       </header>
 
       <div className="mx-auto w-full min-w-0 max-w-[1440px] px-3 pt-4 sm:px-5">
-        {errorMsg ? (
-          <div
-            role="alert"
-            className="mb-3 rounded-2xl border border-cik-rose-text/20 bg-cik-rose px-4 py-3 text-xs font-bold text-cik-rose-text"
-          >
-            {errorMsg}
-          </div>
-        ) : null}
-        {statusMsg ? (
-          <div
-            role="status"
-            className="mb-3 rounded-2xl border border-cik-mint-text/20 bg-cik-mint px-4 py-3 text-xs font-bold text-cik-mint-text"
-          >
-            {statusMsg}
-          </div>
-        ) : null}
+        <FormLiveRegion
+          politeness="assertive"
+          tone="error"
+          message={errorMsg}
+          className="mb-3 rounded-2xl px-4 py-3"
+        />
+        <FormLiveRegion
+          politeness="polite"
+          tone="success"
+          message={statusMsg}
+          className="mb-3 rounded-2xl px-4 py-3"
+        />
       </div>
 
       {/* Canva-Style 3-Panel Studio Workspace */}
@@ -1076,41 +1073,64 @@ export default function StoryStudioClient({
                     >
                       {isTr ? 'Örnek' : 'Sample'}
                     </button>
-                    <select
-                      aria-label={isTr ? 'Kart sayısı' : 'Card count'}
-                      value={cardCount}
-                      onChange={(e) => setCardCount(Number(e.target.value))}
-                      className="rounded-lg border border-cik-line bg-cik-surface px-1.5 py-1 text-[11px] font-bold text-cik-text"
+                    <FormField
+                      label={isTr ? 'Kart sayısı' : 'Card count'}
+                      srOnlyLabel
                     >
-                      <option value={5}>5</option>
-                      <option value={6}>6</option>
-                      <option value={7}>7</option>
-                    </select>
+                      {(fieldProps) => (
+                        <select
+                          {...fieldProps}
+                          value={cardCount}
+                          onChange={(e) => setCardCount(Number(e.target.value))}
+                          className="rounded-lg border border-cik-line bg-cik-surface px-1.5 py-1 text-[11px] font-bold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                        >
+                          <option value={5}>5</option>
+                          <option value={6}>6</option>
+                          <option value={7}>7</option>
+                        </select>
+                      )}
+                    </FormField>
                   </div>
                 </div>
 
                 {inputType === 'url' ? (
-                  <input
-                    type="url"
-                    data-testid="studio-url-input"
-                    value={urlInputContent}
-                    onChange={(e) => setUrlInputContent(e.target.value)}
-                    placeholder="https://science.nasa.gov/..."
-                    className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3"
-                  />
+                  <FormField
+                    label={isTr ? 'Makale URL’si' : 'Article URL'}
+                    labelClassName="cik-caption-2 text-cik-text-2"
+                  >
+                    {(fieldProps) => (
+                      <input
+                        {...fieldProps}
+                        type="url"
+                        data-testid="studio-url-input"
+                        value={urlInputContent}
+                        onChange={(e) => setUrlInputContent(e.target.value)}
+                        placeholder="https://science.nasa.gov/..."
+                        className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                      />
+                    )}
+                  </FormField>
                 ) : (
-                  <textarea
-                    rows={3}
-                    data-testid="studio-text-input"
-                    value={textInputContent}
-                    onChange={(e) => setTextInputContent(e.target.value)}
-                    placeholder={
-                      isTr
-                        ? 'Makale veya bülten metnini buraya yapıştırın...'
-                        : 'Paste article or newsletter text...'
-                    }
-                    className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3"
-                  />
+                  <FormField
+                    label={isTr ? 'Makale veya Bülten Metni' : 'Article or Newsletter Text'}
+                    labelClassName="cik-caption-2 text-cik-text-2"
+                  >
+                    {(fieldProps) => (
+                      <textarea
+                        {...fieldProps}
+                        rows={3}
+                        data-testid="studio-text-input"
+                        value={textInputContent}
+                        onChange={(e) => setTextInputContent(e.target.value)}
+                        placeholder={
+                          isTr
+                            ? 'Makale veya bülten metnini buraya yapıştırın...'
+                            : 'Paste article or newsletter text...'
+                        }
+                        className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                      />
+                    )}
+                  </FormField>
                 )}
 
                 <button
@@ -1336,13 +1356,21 @@ export default function StoryStudioClient({
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
               </div>
-              <textarea
-                readOnly
-                rows={3}
-                value={publishedResult.iframeCode}
-                onFocus={(e) => e.currentTarget.select()}
-                className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated p-2.5 font-mono text-[11px] text-cik-text"
-              />
+              <FormField
+                label={isTr ? 'Hazır iframe embed kodu' : 'Ready iframe embed code'}
+                srOnlyLabel
+              >
+                {(fieldProps) => (
+                  <textarea
+                    {...fieldProps}
+                    readOnly
+                    rows={3}
+                    value={publishedResult.iframeCode}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated p-2.5 font-mono text-[11px] text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                  />
+                )}
+              </FormField>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -1431,94 +1459,100 @@ export default function StoryStudioClient({
             {inspectorTab === 'content' && activeCard ? (
               <div className="min-w-0 space-y-4">
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  <label className="min-w-0 space-y-1">
-                    <span className="cik-caption-1 block text-cik-text-2">
-                      {isTr ? 'Hikâye Başlığı' : 'Deck Title'}
-                    </span>
-                    <input
-                      type="text"
-                      data-testid="studio-title-input"
-                      value={title}
-                      maxLength={140}
-                      onChange={(e) => setTitle(e.target.value)}
-                      className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-bold text-cik-text"
-                    />
-                  </label>
-                  <label className="min-w-0 space-y-1">
-                    <span className="cik-caption-1 block text-cik-text-2">
-                      {isTr ? 'Kaynak Linki' : 'Source URL'}
-                    </span>
-                    <div className="flex min-w-0 gap-1.5">
+                  <FormField
+                    label={isTr ? 'Hikâye Başlığı' : 'Deck Title'}
+                    labelClassName="cik-caption-1 text-cik-text-2"
+                  >
+                    {(fieldProps) => (
                       <input
-                        type="url"
-                        value={sourceUrl}
-                        onChange={(e) => setSourceUrl(e.target.value)}
-                        placeholder="https://..."
-                        className="min-w-0 flex-1 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
+                        {...fieldProps}
+                        type="text"
+                        data-testid="studio-title-input"
+                        value={title}
+                        maxLength={140}
+                        onChange={(e) => setTitle(e.target.value)}
+                        className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-bold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
                       />
-                      {/^https?:\/\//i.test(sourceUrl.trim()) ? (
-                        <button
-                          type="button"
-                          disabled={generating || quota.aiMonthlyRemaining <= 0}
-                          onClick={async () => {
-                            setInputType('url');
-                            setUrlInputContent(sourceUrl.trim());
-                            setGenerating(true);
-                            setErrorMsg(null);
-                            try {
-                              const res = await fetch('/api/stories/generate', {
-                                method: 'POST',
-                                credentials: 'same-origin',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                  inputType: 'url',
-                                  sourceUrl: sourceUrl.trim(),
-                                  content: sourceUrl.trim(),
-                                  language,
-                                  cardCount,
-                                }),
-                              });
-                              const data = (await res.json()) as {
-                                ok?: boolean;
-                                error?: string;
-                                mode?: 'llm' | 'structured_fallback';
-                                quota?: StoryQuotaSummary;
-                                draft?: {
-                                  title: string;
-                                  sourceUrl: string | null;
-                                  cards: StoryCardItem[];
-                                  ctaConfig?: StoryCtaConfig;
+                    )}
+                  </FormField>
+                  <FormField
+                    label={isTr ? 'Kaynak Linki' : 'Source URL'}
+                    labelClassName="cik-caption-1 text-cik-text-2"
+                  >
+                    {(fieldProps) => (
+                      <div className="flex min-w-0 gap-1.5">
+                        <input
+                          {...fieldProps}
+                          type="url"
+                          value={sourceUrl}
+                          onChange={(e) => setSourceUrl(e.target.value)}
+                          placeholder="https://..."
+                          className="min-w-0 flex-1 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                        />
+                        {/^https?:\/\//i.test(sourceUrl.trim()) ? (
+                          <button
+                            type="button"
+                            disabled={generating || quota.aiMonthlyRemaining <= 0}
+                            onClick={async () => {
+                              setInputType('url');
+                              setUrlInputContent(sourceUrl.trim());
+                              setGenerating(true);
+                              setErrorMsg(null);
+                              try {
+                                const res = await fetch('/api/stories/generate', {
+                                  method: 'POST',
+                                  credentials: 'same-origin',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    inputType: 'url',
+                                    sourceUrl: sourceUrl.trim(),
+                                    content: sourceUrl.trim(),
+                                    language,
+                                    cardCount,
+                                  }),
+                                });
+                                const data = (await res.json()) as {
+                                  ok?: boolean;
+                                  error?: string;
+                                  mode?: 'llm' | 'structured_fallback';
+                                  quota?: StoryQuotaSummary;
+                                  draft?: {
+                                    title: string;
+                                    sourceUrl: string | null;
+                                    cards: StoryCardItem[];
+                                    ctaConfig?: StoryCtaConfig;
+                                  };
                                 };
-                              };
-                              if (data.quota) setQuota(data.quota);
-                              if (res.ok && data.ok && data.draft) {
-                                setEditingStoryId(null);
-                                setTitle(data.draft.title);
-                                setSourceUrl(data.draft.sourceUrl || sourceUrl.trim());
-                                setCards(data.draft.cards);
-                                if (data.draft.ctaConfig) {
-                                  setCtaConfig((prev) => ({ ...prev, ...data.draft!.ctaConfig }));
+                                if (data.quota) setQuota(data.quota);
+                                if (res.ok && data.ok && data.draft) {
+                                  setEditingStoryId(null);
+                                  setTitle(data.draft.title);
+                                  setSourceUrl(data.draft.sourceUrl || sourceUrl.trim());
+                                  setCards(data.draft.cards);
+                                  if (data.draft.ctaConfig) {
+                                    setCtaConfig((prev) => ({ ...prev, ...data.draft!.ctaConfig }));
+                                  }
+                                  setSelectedCardId(data.draft.cards[0]?.id ?? '');
+                                  setStatusMsg(
+                                    isTr
+                                      ? `${data.draft.cards.length} kart URL’den üretildi.`
+                                      : `Generated ${data.draft.cards.length} cards from URL.`
+                                  );
+                                } else {
+                                  setErrorMsg(data.error || 'generation_failed');
                                 }
-                                setSelectedCardId(data.draft.cards[0]?.id ?? '');
-                                setStatusMsg(
-                                  isTr
-                                    ? `${data.draft.cards.length} kart URL’den üretildi.`
-                                    : `Generated ${data.draft.cards.length} cards from URL.`
-                                );
-                              } else {
-                                setErrorMsg(data.error || 'generation_failed');
+                              } finally {
+                                setGenerating(false);
                               }
-                            } finally {
-                              setGenerating(false);
-                            }
-                          }}
-                          className="shrink-0 rounded-xl bg-cik-cta/10 px-2.5 py-2 text-[11px] font-extrabold text-cik-cta disabled:opacity-50"
-                        >
-                          {isTr ? '5–7 Kart' : '5–7 Cards'}
-                        </button>
-                      ) : null}
-                    </div>
-                  </label>
+                            }}
+                            className="shrink-0 rounded-xl bg-cik-cta/10 px-2.5 py-2 text-[11px] font-extrabold text-cik-cta disabled:opacity-50"
+                          >
+                            {isTr ? '5–7 Kart' : '5–7 Cards'}
+                          </button>
+                        ) : null}
+                      </div>
+                    )}
+                  </FormField>
                 </div>
 
                 <div className="min-w-0 space-y-2.5 border-t border-cik-line pt-3">
@@ -1527,38 +1561,62 @@ export default function StoryStudioClient({
                       ? `Seçili Kart #${activePreviewIndex + 1}`
                       : `Selected Card #${activePreviewIndex + 1}`}
                   </p>
-                  <input
-                    type="text"
-                    data-testid="studio-card-headline-input"
-                    value={activeCard.headline}
-                    maxLength={140}
-                    placeholder={isTr ? 'Kart başlığı' : 'Card headline'}
-                    onChange={(e) =>
-                      updateCardById(activeCard.id, { headline: e.target.value })
-                    }
-                    className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-sm font-bold text-cik-text"
-                  />
-                  <textarea
-                    rows={3}
-                    data-testid="studio-card-body-input"
-                    value={activeCard.body}
-                    maxLength={520}
-                    placeholder={isTr ? 'Kısa açıklama metni' : 'Takeaway body copy'}
-                    onChange={(e) =>
-                      updateCardById(activeCard.id, { body: e.target.value })
-                    }
-                    className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text-2"
-                  />
-                  <input
-                    type="text"
-                    value={activeCard.sourceLabel}
-                    maxLength={100}
-                    placeholder={isTr ? 'Kaynak etiketi' : 'Source badge label'}
-                    onChange={(e) =>
-                      updateCardById(activeCard.id, { sourceLabel: e.target.value })
-                    }
-                    className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text-2"
-                  />
+                  <FormField
+                    label={isTr ? 'Kart Başlığı' : 'Card Headline'}
+                    labelClassName="cik-caption-2 text-cik-text-2"
+                  >
+                    {(fieldProps) => (
+                      <input
+                        {...fieldProps}
+                        type="text"
+                        data-testid="studio-card-headline-input"
+                        value={activeCard.headline}
+                        maxLength={140}
+                        placeholder={isTr ? 'Kart başlığı' : 'Card headline'}
+                        onChange={(e) =>
+                          updateCardById(activeCard.id, { headline: e.target.value })
+                        }
+                        className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-sm font-bold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                      />
+                    )}
+                  </FormField>
+                  <FormField
+                    label={isTr ? 'Açıklama Metni' : 'Takeaway Body Copy'}
+                    labelClassName="cik-caption-2 text-cik-text-2"
+                  >
+                    {(fieldProps) => (
+                      <textarea
+                        {...fieldProps}
+                        rows={3}
+                        data-testid="studio-card-body-input"
+                        value={activeCard.body}
+                        maxLength={520}
+                        placeholder={isTr ? 'Kısa açıklama metni' : 'Takeaway body copy'}
+                        onChange={(e) =>
+                          updateCardById(activeCard.id, { body: e.target.value })
+                        }
+                        className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text-2 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                      />
+                    )}
+                  </FormField>
+                  <FormField
+                    label={isTr ? 'Kaynak Etiketi' : 'Source Badge Label'}
+                    labelClassName="cik-caption-2 text-cik-text-2"
+                  >
+                    {(fieldProps) => (
+                      <input
+                        {...fieldProps}
+                        type="text"
+                        value={activeCard.sourceLabel}
+                        maxLength={100}
+                        placeholder={isTr ? 'Kaynak etiketi' : 'Source badge label'}
+                        onChange={(e) =>
+                          updateCardById(activeCard.id, { sourceLabel: e.target.value })
+                        }
+                        className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text-2 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                      />
+                    )}
+                  </FormField>
                 </div>
 
                 {/* Quick Guess Toggle + Editor */}
@@ -1595,16 +1653,24 @@ export default function StoryStudioClient({
 
                   {activeCard.quizEnabled !== false ? (
                     <div className="min-w-0 space-y-2">
-                      <input
-                        type="text"
-                        value={activeCard.question}
-                        maxLength={220}
-                        placeholder={isTr ? 'Soru metni' : 'Question text'}
-                        onChange={(e) =>
-                          updateCardById(activeCard.id, { question: e.target.value })
-                        }
-                        className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-bold text-cik-text"
-                      />
+                      <FormField
+                        label={isTr ? 'Soru Metni' : 'Question Text'}
+                        labelClassName="cik-caption-2 text-cik-text-2"
+                      >
+                        {(fieldProps) => (
+                          <input
+                            {...fieldProps}
+                            type="text"
+                            value={activeCard.question}
+                            maxLength={220}
+                            placeholder={isTr ? 'Soru metni' : 'Question text'}
+                            onChange={(e) =>
+                              updateCardById(activeCard.id, { question: e.target.value })
+                            }
+                            className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-bold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                          />
+                        )}
+                      </FormField>
                       {activeCard.options.map((opt, optIdx) => (
                         <div key={`${activeCard.id}-opt-${optIdx}`} className="flex min-w-0 items-center gap-1.5">
                           <input
@@ -1617,15 +1683,24 @@ export default function StoryStudioClient({
                             }
                             className="h-4 w-4 shrink-0 accent-cik-cta"
                           />
-                          <input
-                            type="text"
-                            value={opt}
-                            maxLength={120}
-                            onChange={(e) =>
-                              updateOptionById(activeCard.id, optIdx, e.target.value)
-                            }
-                            className="min-w-0 flex-1 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-1.5 text-xs font-semibold text-cik-text"
-                          />
+                          <FormField
+                            label={`${isTr ? 'Şık' : 'Option'} ${optIdx + 1}`}
+                            srOnlyLabel
+                            className="flex-1"
+                          >
+                            {(fieldProps) => (
+                              <input
+                                {...fieldProps}
+                                type="text"
+                                value={opt}
+                                maxLength={120}
+                                onChange={(e) =>
+                                  updateOptionById(activeCard.id, optIdx, e.target.value)
+                                }
+                                className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-1.5 text-xs font-semibold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                              />
+                            )}
+                          </FormField>
                           {activeCard.options.length > 2 ? (
                             <button
                               type="button"
@@ -1659,25 +1734,41 @@ export default function StoryStudioClient({
                     {isTr ? 'Kart Altı CTA Butonu (Opsiyonel)' : 'Card CTA Button (Optional)'}
                   </p>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <input
-                      type="text"
-                      maxLength={60}
-                      value={activeCard.ctaLabel || ''}
-                      onChange={(e) =>
-                        updateCardById(activeCard.id, { ctaLabel: e.target.value })
-                      }
-                      placeholder={isTr ? 'Örn: Makaleyi Oku' : 'e.g. Read Full Guide'}
-                      className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-xs font-semibold text-cik-text"
-                    />
-                    <input
-                      type="url"
-                      value={activeCard.ctaUrl || ''}
-                      onChange={(e) =>
-                        updateCardById(activeCard.id, { ctaUrl: e.target.value })
-                      }
-                      placeholder="https://..."
-                      className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-xs font-semibold text-cik-text"
-                    />
+                    <FormField
+                      label={isTr ? 'Buton Metni' : 'Button Label'}
+                      labelClassName="cik-caption-2 text-cik-text-2"
+                    >
+                      {(fieldProps) => (
+                        <input
+                          {...fieldProps}
+                          type="text"
+                          maxLength={60}
+                          value={activeCard.ctaLabel || ''}
+                          onChange={(e) =>
+                            updateCardById(activeCard.id, { ctaLabel: e.target.value })
+                          }
+                          placeholder={isTr ? 'Örn: Makaleyi Oku' : 'e.g. Read Full Guide'}
+                          className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-xs font-semibold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                        />
+                      )}
+                    </FormField>
+                    <FormField
+                      label={isTr ? 'Buton Bağlantısı (URL)' : 'Button URL'}
+                      labelClassName="cik-caption-2 text-cik-text-2"
+                    >
+                      {(fieldProps) => (
+                        <input
+                          {...fieldProps}
+                          type="url"
+                          value={activeCard.ctaUrl || ''}
+                          onChange={(e) =>
+                            updateCardById(activeCard.id, { ctaUrl: e.target.value })
+                          }
+                          placeholder="https://..."
+                          className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-xs font-semibold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                        />
+                      )}
+                    </FormField>
                   </div>
                 </div>
               </div>
@@ -1715,14 +1806,23 @@ export default function StoryStudioClient({
                     }}
                     className="flex min-w-0 gap-2"
                   >
-                    <input
-                      type="text"
-                      data-testid="studio-gif-search-input"
-                      value={gifQuery}
-                      onChange={(e) => setGifQuery(e.target.value)}
-                      placeholder={isTr ? 'Örn: space nebula, brain, ocean...' : 'e.g. space, ocean, science'}
-                      className="min-w-0 flex-1 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
-                    />
+                    <FormField
+                      label={isTr ? 'GIF veya Video Ara' : 'Search GIF or Video'}
+                      srOnlyLabel
+                      className="flex-1"
+                    >
+                      {(fieldProps) => (
+                        <input
+                          {...fieldProps}
+                          type="text"
+                          data-testid="studio-gif-search-input"
+                          value={gifQuery}
+                          onChange={(e) => setGifQuery(e.target.value)}
+                          placeholder={isTr ? 'Örn: space nebula, brain, ocean...' : 'e.g. space, ocean, science'}
+                          className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                        />
+                      )}
+                    </FormField>
                     <button
                       type="submit"
                       disabled={gifLoading}
@@ -1758,30 +1858,35 @@ export default function StoryStudioClient({
                   </div>
                 </div>
 
-                <div className="min-w-0 space-y-2 border-t border-cik-line pt-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="cik-caption-1 text-cik-text-2">
-                      {isTr ? 'Özel Görsel / GIF URL' : 'Custom Media URL (https)'}
-                    </span>
-                    {activeCard.mediaUrl ? (
-                      <button
-                        type="button"
-                        onClick={() => updateCardById(activeCard.id, { mediaUrl: '' })}
-                        className="shrink-0 text-[11px] font-extrabold text-cik-rose-text underline"
-                      >
-                        {isTr ? 'Görseli Kaldır' : 'Remove Media'}
-                      </button>
-                    ) : null}
-                  </div>
-                  <input
-                    type="url"
-                    value={activeCard.mediaUrl}
-                    onChange={(e) =>
-                      updateCardById(activeCard.id, { mediaUrl: e.target.value })
+                <div className="min-w-0 border-t border-cik-line pt-3">
+                  <FormField
+                    label={isTr ? 'Özel Görsel / GIF URL' : 'Custom Media URL (https)'}
+                    labelClassName="cik-caption-1 text-cik-text-2"
+                    labelTrailing={
+                      activeCard.mediaUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => updateCardById(activeCard.id, { mediaUrl: '' })}
+                          className="shrink-0 text-[11px] font-extrabold text-cik-rose-text underline"
+                        >
+                          {isTr ? 'Görseli Kaldır' : 'Remove Media'}
+                        </button>
+                      ) : undefined
                     }
-                    placeholder="https://media.giphy.com/..."
-                    className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
-                  />
+                  >
+                    {(fieldProps) => (
+                      <input
+                        {...fieldProps}
+                        type="url"
+                        value={activeCard.mediaUrl}
+                        onChange={(e) =>
+                          updateCardById(activeCard.id, { mediaUrl: e.target.value })
+                        }
+                        placeholder="https://media.giphy.com/..."
+                        className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                      />
+                    )}
+                  </FormField>
                 </div>
 
                 <div className="min-w-0 space-y-2 border-t border-cik-line pt-3">
@@ -1851,27 +1956,20 @@ export default function StoryStudioClient({
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs font-bold text-cik-text-2">
-                    <span>{isTr ? 'Arka Plan Karartma (Overlay)' : 'Background Overlay'}</span>
-                    <span className="font-mono text-cik-cta">
-                      %{theme.overlayOpacity ?? 58}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={20}
-                    max={85}
-                    value={theme.overlayOpacity ?? 58}
-                    onChange={(e) =>
-                      setTheme((prev) => ({
-                        ...prev,
-                        overlayOpacity: Number(e.target.value),
-                      }))
-                    }
-                    className="w-full accent-cik-cta"
-                  />
-                </div>
+                <RangeField
+                  label={isTr ? 'Arka Plan Karartma (Overlay)' : 'Background Overlay'}
+                  min={20}
+                  max={85}
+                  value={theme.overlayOpacity ?? 58}
+                  onChange={(val) =>
+                    setTheme((prev) => ({
+                      ...prev,
+                      overlayOpacity: val,
+                    }))
+                  }
+                  formatValue={(val) => `%${val}`}
+                  formatValueText={(val) => (isTr ? `Yüzde ${val}` : `${val} percent`)}
+                />
 
                 <div className="space-y-1.5">
                   <span className="cik-caption-1 block text-cik-text-2">
@@ -2059,45 +2157,69 @@ export default function StoryStudioClient({
                           {isTr ? 'Bülten Kaydı' : 'Newsletter'}
                         </button>
                       </div>
-                      <input
-                        type="text"
-                        maxLength={80}
-                        value={ctaConfig.label || ''}
-                        onChange={(e) =>
-                          setCtaConfig((prev) => ({ ...prev, label: e.target.value }))
-                        }
-                        placeholder={
-                          ctaConfig.type === 'newsletter'
-                            ? isTr
-                              ? 'Abone Ol'
-                              : 'Subscribe'
-                            : isTr
-                              ? 'Kaynağı İncele'
-                              : 'Read Full Article'
-                        }
-                        className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
-                      />
+                      <FormField
+                        label={isTr ? 'CTA Buton Metni' : 'CTA Button Label'}
+                        labelClassName="cik-caption-2 text-cik-text-2"
+                      >
+                        {(fieldProps) => (
+                          <input
+                            {...fieldProps}
+                            type="text"
+                            maxLength={80}
+                            value={ctaConfig.label || ''}
+                            onChange={(e) =>
+                              setCtaConfig((prev) => ({ ...prev, label: e.target.value }))
+                            }
+                            placeholder={
+                              ctaConfig.type === 'newsletter'
+                                ? isTr
+                                  ? 'Abone Ol'
+                                  : 'Subscribe'
+                                : isTr
+                                  ? 'Kaynağı İncele'
+                                  : 'Read Full Article'
+                            }
+                            className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                          />
+                        )}
+                      </FormField>
                       {ctaConfig.type === 'newsletter' ? (
-                        <input
-                          type="text"
-                          maxLength={80}
-                          value={ctaConfig.placeholder || ''}
-                          onChange={(e) =>
-                            setCtaConfig((prev) => ({ ...prev, placeholder: e.target.value }))
-                          }
-                          placeholder={isTr ? 'E-posta ipucu' : 'Email placeholder'}
-                          className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
-                        />
+                        <FormField
+                          label={isTr ? 'E-posta Alanı İpucu' : 'Email Input Placeholder'}
+                          labelClassName="cik-caption-2 text-cik-text-2"
+                        >
+                          {(fieldProps) => (
+                            <input
+                              {...fieldProps}
+                              type="text"
+                              maxLength={80}
+                              value={ctaConfig.placeholder || ''}
+                              onChange={(e) =>
+                                setCtaConfig((prev) => ({ ...prev, placeholder: e.target.value }))
+                              }
+                              placeholder={isTr ? 'E-posta ipucu' : 'Email placeholder'}
+                              className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                            />
+                          )}
+                        </FormField>
                       ) : (
-                        <input
-                          type="url"
-                          value={ctaConfig.url || ''}
-                          onChange={(e) =>
-                            setCtaConfig((prev) => ({ ...prev, url: e.target.value }))
-                          }
-                          placeholder="https://..."
-                          className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
-                        />
+                        <FormField
+                          label={isTr ? 'Hedef Bağlantı (URL)' : 'Destination URL'}
+                          labelClassName="cik-caption-2 text-cik-text-2"
+                        >
+                          {(fieldProps) => (
+                            <input
+                              {...fieldProps}
+                              type="url"
+                              value={ctaConfig.url || ''}
+                              onChange={(e) =>
+                                setCtaConfig((prev) => ({ ...prev, url: e.target.value }))
+                              }
+                              placeholder="https://..."
+                              className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                            />
+                          )}
+                        </FormField>
                       )}
                     </div>
                   ) : null}
@@ -2109,25 +2231,41 @@ export default function StoryStudioClient({
                     {isTr ? 'Marka & Özel Markalı Oynatıcı' : 'Brand & White-Label Theme'}
                   </span>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <input
-                      type="text"
-                      maxLength={60}
-                      value={brandTheme.brandName || ''}
-                      onChange={(e) =>
-                        setBrandTheme((prev) => ({ ...prev, brandName: e.target.value }))
-                      }
-                      placeholder={isTr ? 'Marka / Yayın Adı' : 'Brand / Publisher Name'}
-                      className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
-                    />
-                    <input
-                      type="url"
-                      value={brandTheme.logoUrl || ''}
-                      onChange={(e) =>
-                        setBrandTheme((prev) => ({ ...prev, logoUrl: e.target.value }))
-                      }
-                      placeholder={isTr ? 'Logo URL (https://...)' : 'Logo URL (https://...)'}
-                      className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
-                    />
+                    <FormField
+                      label={isTr ? 'Marka / Yayın Adı' : 'Brand / Publisher Name'}
+                      labelClassName="cik-caption-2 text-cik-text-2"
+                    >
+                      {(fieldProps) => (
+                        <input
+                          {...fieldProps}
+                          type="text"
+                          maxLength={60}
+                          value={brandTheme.brandName || ''}
+                          onChange={(e) =>
+                            setBrandTheme((prev) => ({ ...prev, brandName: e.target.value }))
+                          }
+                          placeholder={isTr ? 'Marka / Yayın Adı' : 'Brand / Publisher Name'}
+                          className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                        />
+                      )}
+                    </FormField>
+                    <FormField
+                      label={isTr ? 'Logo URL' : 'Logo URL'}
+                      labelClassName="cik-caption-2 text-cik-text-2"
+                    >
+                      {(fieldProps) => (
+                        <input
+                          {...fieldProps}
+                          type="url"
+                          value={brandTheme.logoUrl || ''}
+                          onChange={(e) =>
+                            setBrandTheme((prev) => ({ ...prev, logoUrl: e.target.value }))
+                          }
+                          placeholder={isTr ? 'Logo URL (https://...)' : 'Logo URL (https://...)'}
+                          className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                        />
+                      )}
+                    </FormField>
                   </div>
                   <div className="flex items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-surface-2 px-3 py-2">
                     <span className="text-xs font-bold text-cik-text">
@@ -2242,26 +2380,32 @@ export default function StoryStudioClient({
                   </div>
 
                   {allowEmbed ? (
-                    <label className="block space-y-1">
-                      <span className="text-[11px] font-bold text-cik-text-2">
-                        {isTr
+                    <FormField
+                      label={
+                        isTr
                           ? 'İzinli Embed Domainleri (opsiyonel)'
-                          : 'Allowed Embed Domains (optional)'}
-                      </span>
-                      <input
-                        type="text"
-                        data-testid="studio-allowed-domains-input"
-                        value={allowedDomainsInput}
-                        onChange={(e) => setAllowedDomainsInput(e.target.value)}
-                        placeholder="ornek.com, blog.ornek.com"
-                        className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3"
-                      />
-                      <span className="block text-[10px] font-semibold text-cik-text-3">
-                        {isTr
+                          : 'Allowed Embed Domains (optional)'
+                      }
+                      labelClassName="text-[11px] font-bold text-cik-text-2"
+                      hint={
+                        isTr
                           ? 'Boş bırakılırsa tüm domainlere (*), doldurulursa yalnızca self ve yazılı domainlere izin verilir.'
-                          : 'Leave empty for any site (*), or comma-separate domains to restrict frame-ancestors.'}
-                      </span>
-                    </label>
+                          : 'Leave empty for any site (*), or comma-separate domains to restrict frame-ancestors.'
+                      }
+                      hintClassName="text-[10px]"
+                    >
+                      {(fieldProps) => (
+                        <input
+                          {...fieldProps}
+                          type="text"
+                          data-testid="studio-allowed-domains-input"
+                          value={allowedDomainsInput}
+                          onChange={(e) => setAllowedDomainsInput(e.target.value)}
+                          placeholder="ornek.com, blog.ornek.com"
+                          className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-focus"
+                        />
+                      )}
+                    </FormField>
                   ) : null}
                 </div>
               </div>

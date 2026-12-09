@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import AdSlot from '@/components/AdSlot';
-import { Toast } from '@/components/cikartma';
+import { FormField, FormLiveRegion, RangeField, Toast } from '@/components/cikartma';
 import {
   Bot,
   Check,
@@ -291,6 +291,9 @@ export default function DuelModal({
   const [codeCopied, setCodeCopied] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [joinCodeInvalid, setJoinCodeInvalid] = useState(false);
+  const duelErrorId = useId();
+  const joinCodeInputRef = useRef<HTMLInputElement>(null);
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
   const [roundRemainingSec, setRoundRemainingSec] = useState<number>(20);
   const [selectedArenaOption, setSelectedArenaOption] = useState<Record<number, number>>({});
@@ -416,14 +419,17 @@ export default function DuelModal({
       const extracted = extractInviteCode(rawCode, 'duel');
       const code = normalizeRoomCode(extracted || rawCode);
       if (!isShortRoomCode(code)) {
+        setJoinCodeInvalid(true);
         setErrorMsg(
           lang === 'tr'
             ? 'Geçerli 6 haneli bir oda kodu veya davet linki gir (ör. K8M2P9).'
             : 'Enter a valid 6-character room code or invite URL (e.g. K8M2P9).'
         );
+        joinCodeInputRef.current?.focus();
         return;
       }
 
+      setJoinCodeInvalid(false);
       setJoinCodeInput(code);
       mutationSeqRef.current += 1;
       lastServerUpdatedMsRef.current = 0;
@@ -436,6 +442,7 @@ export default function DuelModal({
       setBusyAction(null);
 
       if (!res.ok || !res.room) {
+        setJoinCodeInvalid(true);
         if (res.error === 'kicked_by_host') {
           setErrorMsg(
             lang === 'tr'
@@ -457,6 +464,7 @@ export default function DuelModal({
               : 'Room not found or expired.'
           );
         }
+        joinCodeInputRef.current?.focus();
         return;
       }
 
@@ -1210,15 +1218,15 @@ export default function DuelModal({
               </div>
             </div>
 
-            {errorMsg && (
-              <div
-                data-testid="duel-error-banner"
-                className="flex items-center gap-2 rounded-2xl border border-cik-line bg-cik-rose px-4 py-2.5 text-xs font-bold text-cik-rose-text"
-              >
-                <ShieldAlert className="h-4 w-4 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
+            <FormLiveRegion
+              id={duelErrorId}
+              politeness="assertive"
+              tone="error"
+              message={errorMsg}
+              testId="duel-error-banner"
+              className="rounded-2xl px-4 py-2.5"
+              icon={<ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
+            />
 
             {phase === 'setup' && (
               <div className={`grid grid-cols-1 items-start gap-6 ${isPage ? 'lg:grid-cols-12' : ''}`}>
@@ -1272,40 +1280,39 @@ export default function DuelModal({
 
                 {roomMode === 'arena' && (
                   <div className="space-y-3 rounded-2xl border border-cik-line bg-cik-surface-2 p-3.5">
-                    <div>
-                      <div className="flex items-center justify-between text-xs font-extrabold text-cik-text-2">
-                        <span>{lang === 'tr' ? 'Maksimum Oyuncu (3–40)' : 'Max Players (3–40)'}</span>
-                        <span className="font-mono text-cik-cta">{arenaMaxPlayers}</span>
-                      </div>
-                      <div data-testid="arena-max-players" className="mt-2 grid grid-cols-4 gap-2">
-                        {ARENA_MAX_PRESETS.map((cap) => (
-                          <button
-                            key={cap}
-                            type="button"
-                            onClick={() => {
-                              onButtonPop();
-                              setArenaMaxPlayers(cap);
-                            }}
-                            className={`h-9 rounded-xl border text-xs font-bold transition ${
-                              arenaMaxPlayers === cap
-                                ? 'border-cik-cta bg-cik-cta text-cik-on-cta'
-                                : 'border-cik-line bg-cik-bg-elevated text-cik-text'
-                            }`}
-                          >
-                            {cap}
-                          </button>
-                        ))}
-                      </div>
-                      <input
-                        type="range"
-                        min={3}
-                        max={40}
-                        value={arenaMaxPlayers}
-                        aria-label={lang === 'tr' ? 'Maksimum oyuncu sayısı' : 'Maximum players'}
-                        onChange={(e) => setArenaMaxPlayers(Number(e.target.value))}
-                        className="mt-2 w-full accent-cik-cta"
-                      />
-                    </div>
+                    <RangeField
+                      label={lang === 'tr' ? 'Maksimum Oyuncu (3–40)' : 'Max Players (3–40)'}
+                      min={3}
+                      max={40}
+                      value={arenaMaxPlayers}
+                      onChange={setArenaMaxPlayers}
+                      formatValue={(val) => String(val)}
+                      formatValueText={(val) =>
+                        lang === 'tr' ? `${val} oyuncu` : `${val} players`
+                      }
+                      beforeInput={
+                        <div data-testid="arena-max-players" className="grid grid-cols-4 gap-2">
+                          {ARENA_MAX_PRESETS.map((cap) => (
+                            <button
+                              key={cap}
+                              type="button"
+                              onClick={() => {
+                                onButtonPop();
+                                setArenaMaxPlayers(cap);
+                              }}
+                              className={`h-9 rounded-xl border text-xs font-bold transition ${
+                                arenaMaxPlayers === cap
+                                  ? 'border-cik-cta bg-cik-cta text-cik-on-cta'
+                                  : 'border-cik-line bg-cik-bg-elevated text-cik-text'
+                              }`}
+                            >
+                              {cap}
+                            </button>
+                          ))}
+                        </div>
+                      }
+                      inputClassName="mt-1"
+                    />
 
                     <div>
                       <p className="text-xs font-extrabold text-cik-text-2">
@@ -1335,22 +1342,20 @@ export default function DuelModal({
                 )}
 
                 {/* Nickname */}
-                <div>
-                  <label
-                    htmlFor="duel-nickname-input"
-                    className="block text-xs font-extrabold text-cik-text-2"
-                  >
-                    {t.duelNameLabel}
-                  </label>
-                  <input
-                    id="duel-nickname-input"
-                    type="text"
-                    value={nickname}
-                    onChange={(e) => setNickname(e.target.value)}
-                    maxLength={24}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3.5 text-sm font-bold text-cik-text focus:border-violet-500 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
-                  />
-                </div>
+                <FormField id="duel-nickname-input" label={t.duelNameLabel}>
+                  {(fieldProps) => (
+                    <input
+                      {...fieldProps}
+                      type="text"
+                      name="nickname"
+                      autoComplete="nickname"
+                      value={nickname}
+                      onChange={(e) => setNickname(e.target.value)}
+                      maxLength={24}
+                      className="h-11 w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3.5 text-sm font-bold text-cik-text focus:border-violet-500 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
+                    />
+                  )}
+                </FormField>
 
                 {/* Category + Count + Create */}
                 <div>
@@ -1498,66 +1503,83 @@ export default function DuelModal({
                         ? 'Arkadaşının paylaştığı 6 haneli oda kodunu veya davet linkini yapıştırarak anında masaya otur.'
                         : 'Paste the 6-character room code or invite link shared by your opponent to join right away.'}
                     </p>
-                    <div className="flex flex-wrap items-stretch gap-2 sm:flex-nowrap">
-                      <input
-                        type="text"
-                        value={joinCodeInput}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (/[/:?=.\s]/.test(val)) {
-                            const extracted = extractInviteCode(val, 'duel');
-                            if (isShortRoomCode(extracted)) {
-                              setJoinCodeInput(extracted);
-                              return;
+                    <FormField
+                      label={
+                        lang === 'tr'
+                          ? '6 Haneli Oda Kodu veya Davet Linki'
+                          : '6-Digit Room Code or Invite Link'
+                      }
+                      invalid={joinCodeInvalid}
+                      describedBy={joinCodeInvalid && errorMsg ? duelErrorId : undefined}
+                    >
+                      {(fieldProps) => (
+                        <div className="flex flex-wrap items-stretch gap-2 sm:flex-nowrap">
+                          <input
+                            {...fieldProps}
+                            ref={joinCodeInputRef}
+                            type="text"
+                            value={joinCodeInput}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (joinCodeInvalid) {
+                                setJoinCodeInvalid(false);
+                                setErrorMsg(null);
+                              }
+                              if (/[/:?=.\s]/.test(val)) {
+                                const extracted = extractInviteCode(val, 'duel');
+                                if (isShortRoomCode(extracted)) {
+                                  setJoinCodeInput(extracted);
+                                  return;
+                                }
+                                setJoinCodeInput(val.slice(0, 300));
+                                return;
+                              }
+                              setJoinCodeInput(val.slice(0, 300));
+                            }}
+                            onPaste={(e) => {
+                              const pasted = e.clipboardData?.getData('text');
+                              if (!pasted) return;
+                              const extracted = extractInviteCode(pasted, 'duel');
+                              e.preventDefault();
+                              setJoinCodeInput(
+                                isShortRoomCode(extracted) ? extracted : pasted.trim().slice(0, 300)
+                              );
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                if (busyAction !== 'join' && joinCodeInput.trim().length > 0) {
+                                  void joinRoomByCode(joinCodeInput);
+                                }
+                              }
+                            }}
+                            placeholder={
+                              lang === 'tr' ? '6 haneli kod veya link' : '6-digit code or link'
                             }
-                            setJoinCodeInput(val.slice(0, 300));
-                            return;
-                          }
-                          setJoinCodeInput(val.slice(0, 300));
-                        }}
-                        onPaste={(e) => {
-                          const pasted = e.clipboardData?.getData('text');
-                          if (!pasted) return;
-                          const extracted = extractInviteCode(pasted, 'duel');
-                          e.preventDefault();
-                          setJoinCodeInput(
-                            isShortRoomCode(extracted) ? extracted : pasted.trim().slice(0, 300)
-                          );
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            if (busyAction !== 'join' && joinCodeInput.trim().length > 0) {
+                            maxLength={300}
+                            data-testid="duel-join-code-input"
+                            className="h-11 min-w-0 flex-1 basis-[12rem] rounded-xl border border-cik-line bg-cik-bg-elevated px-4 font-mono text-sm font-semibold text-cik-text focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
+                          />
+                          <button
+                            type="button"
+                            disabled={busyAction === 'join' || !joinCodeInput.trim()}
+                            data-testid="duel-join-code-btn"
+                            onClick={() => {
+                              if (busyAction === 'join') return;
                               void joinRoomByCode(joinCodeInput);
-                            }
-                          }
-                        }}
-                        placeholder={
-                          lang === 'tr' ? '6 haneli kod veya link' : '6-digit code or link'
-                        }
-                        maxLength={300}
-                        data-testid="duel-join-code-input"
-                        aria-label={t.duelJoinTitle}
-                        className="h-11 min-w-0 flex-1 basis-[12rem] rounded-xl border border-cik-line bg-cik-bg-elevated px-4 font-mono text-sm font-semibold text-cik-text focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
-                      />
-                      <button
-                        type="button"
-                        disabled={busyAction === 'join' || !joinCodeInput.trim()}
-                        data-testid="duel-join-code-btn"
-                        onClick={() => {
-                          if (busyAction === 'join') return;
-                          void joinRoomByCode(joinCodeInput);
-                        }}
-                        className={`flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 sm:w-auto ${
-                          isShortRoomCode(extractInviteCode(joinCodeInput, 'duel') || joinCodeInput)
-                            ? 'bg-cik-cta text-cik-on-cta shadow-sm'
-                            : 'border border-cik-line bg-cik-bg-elevated text-cik-text shadow-sm'
-                        }`}
-                      >
-                        <LogIn size={18} strokeWidth={2} aria-hidden="true" />
-                        <span>{lang === 'tr' ? 'Katıl' : 'Join'}</span>
-                      </button>
-                    </div>
+                            }}
+                            className={`flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 sm:w-auto ${
+                              isShortRoomCode(extractInviteCode(joinCodeInput, 'duel') || joinCodeInput)
+                                ? 'bg-cik-cta text-cik-on-cta shadow-sm'
+                                : 'border border-cik-line bg-cik-bg-elevated text-cik-text shadow-sm'
+                            }`}
+                          >
+                            <LogIn size={18} strokeWidth={2} aria-hidden="true" />
+                            <span>{lang === 'tr' ? 'Katıl' : 'Join'}</span>
+                          </button>
+                        </div>
+                      )}
+                    </FormField>
                   </section>
 
                   <section className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
