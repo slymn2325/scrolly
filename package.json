@@ -2,15 +2,23 @@
   "name": "scrolly-live",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "NODE_OPTIONS='--max-old-space-size=384' next start -p $PORT",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
+    "i18n:check": "node scripts/sync-i18n.mjs --dry-run",
+    "i18n:sync": "node scripts/sync-i18n.mjs",
     "seo:audit": "node scripts/seoAudit.mjs",
+    "test": "node --experimental-strip-types --import ./tests/helpers/register-loader.mjs --test \"tests/**/*.test.ts\"",
     "test:contrast": "node --experimental-strip-types --test tests/contrast.test.ts",
+    "test:media": "node --experimental-strip-types --test tests/media-waterfall.test.ts",
     "test:sentry-api": "node --experimental-strip-types --test tests/sentry-and-api-503.test.ts",
     "generate-facts": "node scripts/generate-facts.mjs",
+    "translate:facts": "node scripts/translate-facts.mjs",
     "seed:vocab": "node scripts/seed-polyglot-vocab.mjs"
   },
   "dependencies": {

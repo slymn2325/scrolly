@@ -1,3 +1,4 @@
+import { startGuardedPolling } from '@/utils/guardedPolling';
 import { LEAGUE_SHIELD_MAP, type LeagueTierId } from '@/utils/icons8Assets';
 import { getOrCreateDeviceId } from '@/lib/telemetry';
 import {
@@ -22,6 +23,7 @@ export interface LeaderboardEntry {
 export interface LeaderboardFetchResult {
   entries: LeaderboardEntry[];
   isLiveBackend: boolean;
+  aborted?: boolean;
   degraded?: boolean;
 }
 
@@ -236,8 +238,17 @@ export async function fetchLeaderboardEntries(
   userXp: number,
   weeklyXp: number,
   dailyBestScore: number,
-  streakDays: number
+  streakDays: number,
+  signal?: AbortSignal
 ): Promise<LeaderboardFetchResult> {
+  if (signal?.aborted) {
+    return {
+      entries: [],
+      isLiveBackend: false,
+      aborted: true,
+    };
+  }
+
   const myDeviceId = typeof window !== 'undefined' ? getOrCreateDeviceId() : 'local-device';
   const myScore =
     tab === 'daily'
@@ -267,7 +278,7 @@ export async function fetchLeaderboardEntries(
   try {
     const res = await fetch(
       `/api/leaderboard?tab=${encodeURIComponent(tab)}&deviceId=${encodeURIComponent(myDeviceId)}`,
-      { cache: 'no-store', credentials: 'same-origin' }
+      { cache: 'no-store', credentials: 'same-origin', signal }
     );
 
     if (!res.ok) {
@@ -332,7 +343,14 @@ export async function fetchLeaderboardEntries(
       ),
       isLiveBackend: isPostgresLive,
     };
-  } catch {
+  } catch (err) {
+    if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {
+      return {
+        entries: [],
+        isLiveBackend: false,
+        aborted: true,
+      };
+    }
     return {
       entries: assignRanksAndZones(
         deduplicateLeaderboardRows([myFallbackRow], myDeviceId)
@@ -414,12 +432,15 @@ export async function submitQuizScoreToLeaderboard(params: {
   }
 }
 
-export function pollLeaderboardUpdates(onUpdate: () => void): () => void {
+export function pollLeaderboardUpdates(
+  onUpdate: (signal: AbortSignal) => Promise<boolean | void> | boolean | void
+): () => void {
   if (typeof window === 'undefined') {
     return () => {};
   }
-  const timer = window.setInterval(onUpdate, 12_000);
-  return () => {
-    window.clearInterval(timer);
-  };
+  return startGuardedPolling({
+    intervalMs: 12_000,
+    immediate: false,
+    run: (signal) => onUpdate(signal),
+  });
 }
