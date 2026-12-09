@@ -15,11 +15,15 @@ import {
   Trash2,
   Volume2,
 } from 'lucide-react';
+import Button from '@/components/cikartma/Button';
 import EmptyState from '@/components/cikartma/EmptyState';
+import IconButton from '@/components/cikartma/IconButton';
 import { profileCopy } from '@/components/profile/copy';
-import { FEED_EXPERIENCE_COPY, getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import { getSyncUiStrings } from '@/i18n/lazyLoader';
+import { getCategoryMeta, type Language } from '@/i18n/translations';
+import { formatVocabPlaybackSrContext } from '@/lib/uiChromeCopy';
 import type { SavedVocabularyEntry, VocabPartOfSpeech } from '@/types/vocabulary';
-import { buildFactHref, getFactPrimarySlug, type FactCard } from '@/utils/factsData';
+import { getFactUrl, type FactCard } from '@/utils/factsData';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 import {
   enrichSavedVocabEntry,
@@ -150,9 +154,9 @@ export default function SavedList({
   onToast,
   onBackToFeed,
 }: SavedListProps) {
-  const t = translations[lang];
+  const t = getSyncUiStrings(lang);
   const copy = profileCopy(lang);
-  const feed = FEED_EXPERIENCE_COPY[lang];
+  const feed = t;
   const [filter, setFilter] = useState<SavedFilter>(vocabFocus > 0 ? 'vocab' : 'saved');
   const [vocabFilter, setVocabFilter] = useState<VocabMasteryFilter>('all');
   const [practiceOpen, setPracticeOpen] = useState(false);
@@ -276,7 +280,7 @@ export default function SavedList({
                   }
                 >
                   <Link
-                    href={buildFactHref(getFactPrimarySlug(fact), lang)}
+                    href={getFactUrl(fact, lang)}
                     onClick={onButtonPop}
                     data-testid={`diploma-open-saved-${fact.id}`}
                     className="flex items-center justify-between gap-2 text-cik-text"
@@ -327,7 +331,7 @@ export default function SavedList({
                   }
                 >
                   <Link
-                    href={buildFactHref(getFactPrimarySlug(fact), lang)}
+                    href={getFactUrl(fact, lang)}
                     onClick={onButtonPop}
                     data-testid={`diploma-open-liked-${fact.id}`}
                     className="flex items-center justify-between gap-2 text-cik-text"
@@ -452,9 +456,10 @@ export default function SavedList({
                         : ''}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        aria-label={`${feed.listenEn}: ${currentPracticeCard.word}`}
+                      <Button
+                        tone="unstyled"
+                        animated={false}
+                        srContext={formatVocabPlaybackSrContext(lang, '1x', currentPracticeCard.word)}
                         onClick={() => {
                           onButtonPop();
                           speakVocabularyText(currentPracticeCard.word, 'en-US', 1);
@@ -463,10 +468,11 @@ export default function SavedList({
                       >
                         <Volume2 size={14} strokeWidth={2} aria-hidden="true" />
                         <span>1x</span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`${lang === 'en' ? 'Slow' : 'Yavaş'}: ${currentPracticeCard.word}`}
+                      </Button>
+                      <Button
+                        tone="unstyled"
+                        animated={false}
+                        srContext={formatVocabPlaybackSrContext(lang, '0.7x', currentPracticeCard.word)}
                         onClick={() => {
                           onButtonPop();
                           speakVocabularyText(currentPracticeCard.word, 'en-US', 0.72);
@@ -474,7 +480,7 @@ export default function SavedList({
                         className="cik-caption-2 inline-flex min-h-9 items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 text-cik-text"
                       >
                         <span>0.7x</span>
-                      </button>
+                      </Button>
                     </div>
                   </div>
 
@@ -684,9 +690,10 @@ export default function SavedList({
                           </div>
                         </div>
                         <div className="flex shrink-0 flex-col gap-1.5">
-                          <button
-                            type="button"
-                            aria-label={`${feed.listenEn}: ${entry.word}`}
+                          <IconButton
+                            unstyled
+                            animated={false}
+                            label={formatVocabPlaybackSrContext(lang, '1x', entry.word)}
                             onClick={() => {
                               onButtonPop();
                               speakVocabularyText(entry.word, 'en-US', 0.9);
@@ -694,10 +701,11 @@ export default function SavedList({
                             className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-pill bg-cik-cta text-cik-on-cta"
                           >
                             <Volume2 size={18} strokeWidth={2} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`${lang === 'en' ? 'Slow' : 'Yavaş'}: ${entry.word}`}
+                          </IconButton>
+                          <Button
+                            tone="unstyled"
+                            animated={false}
+                            srContext={formatVocabPlaybackSrContext(lang, '0.7x', entry.word)}
                             onClick={() => {
                               onButtonPop();
                               speakVocabularyText(entry.word, 'en-US', 0.68);
@@ -705,7 +713,7 @@ export default function SavedList({
                             className="cik-caption-2 inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-pill border border-cik-line bg-cik-surface-2 text-cik-text"
                           >
                             0.7x
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     </SwipeRow>

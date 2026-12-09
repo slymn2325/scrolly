@@ -1,5 +1,6 @@
 import type { Language } from '@/i18n/translations';
 import duplicateSlugToKeeper from '@/lib/duplicateSlugs.json';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { CategoryId, FactCard, FactQuizContent, GuessChallenge, LocalizedContent } from '@/types/fact';
 
 const RETIRED_DUPLICATE_SLUGS = new Set(Object.keys(duplicateSlugToKeeper));
@@ -243,12 +244,14 @@ export function factHasLocale(fact: FactCard, lang: 'tr' | 'en'): boolean {
   );
 }
 
+import { getTurkishCategoryHref, getTurkishFactHref } from '@/utils/turkishSeo';
+
 export function factHreflangLanguages(
   fact: FactCard,
   primarySlug: string
 ): Record<string, string> | undefined {
   if (!factHasLocale(fact, 'tr') || !factHasLocale(fact, 'en')) return undefined;
-  const trUrl = `https://scrolly.live${buildFactHref(primarySlug, 'tr')}`;
+  const trUrl = `https://scrolly.live${getTurkishFactHref(fact)}`;
   const enUrl = `https://scrolly.live${buildFactHref(primarySlug, 'en')}`;
   return {
     tr: trUrl,
@@ -257,20 +260,33 @@ export function factHreflangLanguages(
   };
 }
 
-export function buildFactHref(slug: string, lang?: string): string {
-  const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
+export function buildFactHref(slug: string, lang?: string, kartSlug?: string): string {
+  const safeLang: EnabledLanguageCode = normalizeEnabledLanguage(lang) ?? 'tr';
+  if (safeLang === 'tr') {
+    const cleanKartSlug = encodeURIComponent(String(kartSlug || slug || '').trim());
+    return `/kart/${cleanKartSlug}`;
+  }
   const cleanSlug = encodeURIComponent(String(slug || '').trim());
-  return safeLang === 'en' ? `/en/fact/${cleanSlug}` : `/fact/${cleanSlug}`;
+  if (safeLang === 'en') return `/en/fact/${cleanSlug}`;
+  return `/${safeLang}/fact/${cleanSlug}`;
 }
 
 export function buildCategoryHref(slug: string, lang?: string): string {
-  const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
+  const safeLang: EnabledLanguageCode = normalizeEnabledLanguage(lang) ?? 'tr';
+  if (safeLang === 'tr') {
+    return getTurkishCategoryHref(slug);
+  }
   const cleanSlug = encodeURIComponent(String(slug || '').trim());
-  return safeLang === 'en' ? `/en/category/${cleanSlug}` : `/category/${cleanSlug}`;
+  if (safeLang === 'en') return `/en/category/${cleanSlug}`;
+  return `/${safeLang}/category/${cleanSlug}`;
 }
 
-export function getFactUrl(fact: FactCard, lang?: Language): string {
-  return buildFactHref(getFactPrimarySlug(fact), lang);
+export function getFactUrl(fact: FactCard, lang?: Language | EnabledLanguageCode): string {
+  const safeLang: EnabledLanguageCode = normalizeEnabledLanguage(lang) ?? 'tr';
+  if (safeLang === 'tr') {
+    return getTurkishFactHref(fact);
+  }
+  return buildFactHref(getFactPrimarySlug(fact), safeLang);
 }
 
 export function getRelatedFactsFromPool(

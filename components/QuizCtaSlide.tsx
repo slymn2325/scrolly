@@ -13,7 +13,7 @@ interface QuizCtaSlideProps {
   onSkipNext: () => void;
 }
 
-export default function QuizCtaSlide({
+const QuizCtaSlide = React.memo(function QuizCtaSlide({
   lang,
   recentReadCount,
   cookieBannerVisible = false,
@@ -70,4 +70,6 @@ export default function QuizCtaSlide({
       </div>
     </div>
   );
-}
+});
+
+export default QuizCtaSlide;

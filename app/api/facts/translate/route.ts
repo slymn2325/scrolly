@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
-import { getGeminiModelCandidates, isGeminiModelNotFound } from '@/lib/aiCardGenerator';
+import { consumeAiDailyBudget } from '@/lib/aiBudget';
+import {
+  getGeminiModelCandidates,
+  isGeminiModelNotFound,
+  verifyAuthSecretHeader,
+} from '@/lib/aiCardGenerator';
+import { getSessionUserFromRequest } from '@/lib/auth';
 import {
   getFactBySlugServer,
   getFactTranslationsServer,
@@ -476,8 +482,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const originErr = enforceSameOrigin(request);
-  if (originErr) return originErr;
+  const hasSecretAuth = verifyAuthSecretHeader(request);
+  if (!hasSecretAuth) {
+    const originErr = enforceSameOrigin(request);
+    if (originErr) return originErr;
+  }
 
   const ip = extractClientIp(request);
   const rl = checkRateLimit(`facts_translate:${ip}`, 30, 60_000);
@@ -602,6 +611,22 @@ export async function POST(request: Request) {
       );
     }
 
+    const sessionUser = hasSecretAuth
+      ? null
+      : await getSessionUserFromRequest(request).catch(() => null);
+    if (!hasSecretAuth && !sessionUser) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'auth_required',
+          slug: canonicalSlug,
+          targetLang,
+          fallback: fact.en,
+        },
+        { status: 401, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const token = getGenerationToken();
     if (!token) {
       return NextResponse.json(
@@ -619,6 +644,23 @@ export async function POST(request: Request) {
     const inFlightMap = getInFlightTranslateMap();
     let pending = inFlightMap.get(cacheKey);
     if (!pending) {
+      const budget = await consumeAiDailyBudget({ userId: sessionUser?.id ?? null });
+      if (!budget.allowed) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: 'ai_budget_exhausted',
+            reason: budget.reason,
+            slug: canonicalSlug,
+            targetLang,
+            fallback: fact.en,
+          },
+          {
+            status: 429,
+            headers: { ...NO_STORE_HEADERS, 'Retry-After': String(budget.retryAfterSec) },
+          }
+        );
+      }
       pending = translateFactViaGemini(fact, targetLang, canonicalSlug, token).finally(() => {
         inFlightMap.delete(cacheKey);
       });

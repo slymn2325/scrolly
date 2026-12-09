@@ -85,6 +85,8 @@ export default function LeaderboardModal({
   const [isUserRowVisible, setIsUserRowVisible] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
   const userRowRef = useRef<HTMLDivElement | null>(null);
+  const inFlightRef = useRef(false);
+  const activeControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -143,8 +145,16 @@ export default function LeaderboardModal({
   }, [open, initialLeagueCode]);
 
   const loadLeaderboard = useCallback(
-    async (background = false) => {
-      if (activeTab === 'friends') return;
+    async (background = false, externalSignal?: AbortSignal) => {
+      if (activeTab === 'friends' || externalSignal?.aborted || inFlightRef.current) return;
+
+      const controller = new AbortController();
+      const onExternalAbort = () => controller.abort();
+      externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
+
+      activeControllerRef.current = controller;
+      inFlightRef.current = true;
+
       if (background) {
         setIsRefreshing(true);
       } else {
@@ -159,41 +169,64 @@ export default function LeaderboardModal({
           userXp,
           weeklyXp,
           dailyBestScore,
-          streakDays
+          streakDays,
+          controller.signal
         );
+        if (controller.signal.aborted || result.aborted) return;
         const live = Boolean(result.isLiveBackend ?? result.isLiveSupabase);
-        LEADERBOARD_SWR_CACHE.set(activeTab, {
-          entries: result.entries,
-          isLiveBackend: live,
-          updatedAt: Date.now(),
-        });
+        if (!result.degraded) {
+          LEADERBOARD_SWR_CACHE.set(activeTab, {
+            entries: result.entries,
+            isLiveBackend: live,
+            updatedAt: Date.now(),
+          });
+        }
         setEntries(result.entries);
         setIsLiveBackend(live);
+        setHasError(Boolean(result.degraded));
       } catch {
+        if (controller.signal.aborted) return;
         setHasError(true);
       } finally {
-        setIsLoading(false);
-        setIsRefreshing(false);
+        externalSignal?.removeEventListener('abort', onExternalAbort);
+        if (activeControllerRef.current === controller) {
+          activeControllerRef.current = null;
+          inFlightRef.current = false;
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
     },
     [activeTab, nickname, userXp, weeklyXp, dailyBestScore, streakDays]
   );
 
   useEffect(() => {
-    if (!open || !activeVisible || activeTab === 'friends') return;
+    if (!open || !activeVisible || activeTab === 'friends') {
+      activeControllerRef.current?.abort();
+      activeControllerRef.current = null;
+      inFlightRef.current = false;
+      return;
+    }
+    const effectController = new AbortController();
     const cached = LEADERBOARD_SWR_CACHE.get(activeTab);
     if (cached && cached.entries.length > 0) {
       setEntries(cached.entries);
       setIsLiveBackend(cached.isLiveBackend);
       setIsLoading(false);
-      void loadLeaderboard(true);
+      void loadLeaderboard(true, effectController.signal);
     } else {
-      void loadLeaderboard(false);
+      void loadLeaderboard(false, effectController.signal);
     }
-    const unsub = subscribeLeaderboardRealtime(() => {
-      void loadLeaderboard(true);
-    });
-    return () => unsub();
+    const unsub = subscribeLeaderboardRealtime((signal) =>
+      loadLeaderboard(true, signal)
+    );
+    return () => {
+      effectController.abort();
+      activeControllerRef.current?.abort();
+      activeControllerRef.current = null;
+      inFlightRef.current = false;
+      unsub();
+    };
   }, [open, activeVisible, activeTab, loadLeaderboard]);
 
   useEscapeClose(open && activeVisible && !isPage, onClose);
