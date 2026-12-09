@@ -22,6 +22,18 @@ export interface ChallengeQuestionSnapshot {
   en: ChallengeLocalizedQuizSnapshot;
 }
 
+export interface ChallengeAttemptRecord {
+  id: number;
+  challengeCode: string;
+  challengerNickname: string;
+  score: number;
+  correctCount: number;
+  totalQuestions: number;
+  elapsedSec: number;
+  answers: boolean[];
+  createdAt: string;
+}
+
 export interface ChallengeRecord {
   code: string;
   creatorNickname: string;

@@ -15,3 +15,5 @@ export { default as RangeField } from './RangeField';
 export type { RangeFieldProps } from './RangeField';
 export { default as FormLiveRegion } from './FormLiveRegion';
 export type { FormLiveRegionProps } from './FormLiveRegion';
+export { default as SkipToContentLink } from './SkipToContentLink';
+export { default as MainLandmark } from './MainLandmark';

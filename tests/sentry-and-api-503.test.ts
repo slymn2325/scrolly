@@ -8,6 +8,7 @@ import {
   resolveSentrySampleRate,
   scrubSentryBreadcrumb,
   scrubSentryEvent,
+  scrubSentryLog,
   scrubSensitiveString,
 } from '../lib/sentryScrub.ts';
 import { SENTRY_ALERT_RULES } from '../scripts/configure-sentry-alerts.mjs';
@@ -95,7 +96,15 @@ test('scrubSentryEvent strips cookies, auth headers, PII user fields, OTP payloa
     ],
   };
 
-  const cleaned = scrubSentryEvent(dirtyEvent as never) as Record<string, any>;
+  const cleaned = scrubSentryEvent(dirtyEvent as never) as {
+    user: { id: string; email?: string; ip_address?: string };
+    request: {
+      cookies?: unknown;
+      headers: Record<string, string>;
+      data: { tab?: string };
+    };
+    breadcrumbs: Array<{ data: { status_code?: number } }>;
+  };
   const serialized = JSON.stringify(cleaned);
 
   assert.ok(!serialized.includes('user@scrolly.live'));
@@ -154,18 +163,46 @@ test('Core and secondary API routes use explicit HTTP 503 apiServiceUnavailableR
   }
 });
 
-test('Sentry runtime configs enforce 384MB memory guardrails and instrumentation hooks', () => {
+test('scrubSentryLog redacts emails, tokens, and OTP fields in logs', () => {
+  const scrubbedLog = scrubSentryLog({
+    message: 'Verification email failed for user@scrolly.live otp=918273',
+    attributes: {
+      email: 'user@scrolly.live',
+      authorization: 'Bearer abcdef123456',
+      route: '/api/auth/request-otp',
+    },
+  });
+  assert.ok(!scrubbedLog.message?.includes('user@scrolly.live'));
+  assert.ok(!scrubbedLog.message?.includes('918273'));
+  assert.equal(scrubbedLog.attributes?.email, '[REDACTED]');
+  assert.equal(scrubbedLog.attributes?.authorization, '[REDACTED]');
+  assert.equal(scrubbedLog.attributes?.route, '/api/auth/request-otp');
+});
+
+test('Sentry runtime configs enforce 384MB server guardrails, logs, session replay, and instrumentation hooks', () => {
   const serverCfg = fs.readFileSync(path.join(root, 'sentry.server.config.ts'), 'utf8');
   assert.ok(!serverCfg.includes('nodeProfilingIntegration'));
   assert.ok(serverCfg.includes('scrubSentryEvent'));
+  assert.ok(serverCfg.includes('scrubSentryLog'));
   assert.ok(serverCfg.includes('serveTunnelIntegration'));
+  assert.ok(serverCfg.includes('consoleLoggingIntegration'));
+  assert.ok(serverCfg.includes('nodeRuntimeMetricsIntegration'));
 
   const clientCfg = fs.readFileSync(path.join(root, 'instrumentation-client.ts'), 'utf8');
-  assert.ok(clientCfg.includes('replaysSessionSampleRate: 0'));
-  assert.ok(clientCfg.includes('replaysOnErrorSampleRate: 0'));
+  assert.ok(clientCfg.includes('replayIntegration'));
+  assert.ok(clientCfg.includes('replaysSessionSampleRate'));
+  assert.ok(clientCfg.includes('replaysOnErrorSampleRate'));
+  assert.ok(clientCfg.includes('consoleLoggingIntegration'));
+  assert.ok(clientCfg.includes('feedbackIntegration'));
   assert.ok(clientCfg.includes('scrubSentryEvent'));
+  assert.ok(clientCfg.includes('scrubSentryLog'));
   assert.ok(clientCfg.includes('tunnel: true'));
   assert.ok(clientCfg.includes('onRouterTransitionStart'));
+
+  const edgeCfg = fs.readFileSync(path.join(root, 'sentry.edge.config.ts'), 'utf8');
+  assert.ok(edgeCfg.includes('scrubSentryEvent'));
+  assert.ok(edgeCfg.includes('scrubSentryLog'));
+  assert.ok(edgeCfg.includes('consoleLoggingIntegration'));
 
   const instrumentation = fs.readFileSync(path.join(root, 'instrumentation.ts'), 'utf8');
   assert.ok(instrumentation.includes('export const onRequestError = Sentry.captureRequestError'));
