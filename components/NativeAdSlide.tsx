@@ -243,7 +243,7 @@ export default function NativeAdSlide({
             whileTap={{ scale: 0.94 }}
             onClick={onSkip}
             data-testid="native-ad-skip-btn"
-            className="flex flex-1 min-h-[48px] items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-xs font-extrabold text-white shadow-lg dark:bg-violet-600 whitespace-normal break-words leading-snug"
+            className="flex flex-1 min-h-[48px] items-center justify-center gap-2 rounded-full bg-cik-cta px-5 py-2.5 text-xs font-extrabold text-cik-on-cta shadow-lg transition-colors hover:bg-cik-cta-pressed whitespace-normal break-words leading-snug"
           >
             <span>{t.nextCard}</span>
             <ArrowDown className="h-4 w-4 shrink-0" />

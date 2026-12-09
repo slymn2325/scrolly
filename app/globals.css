@@ -5,17 +5,6 @@
 /* cik-theme-light */
 :root {
   color-scheme: light;
-  --bg-canvas: #F8FAFC;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #F1F5F9;
-  --border-subtle: #E2E8F0;
-  --text-primary: #0F172A;
-  --text-secondary: #475569;
-  --accent-primary: #4F46E5;
-  --accent-primary-hover: #4338CA;
-  --accent-success: #059669;
-  --accent-amber: #D97706;
-  --accent-danger: #DC2626;
 
   --cik-bg: #F8FAFC;
   --cik-bg-elevated: #FFFFFF;
@@ -29,6 +18,7 @@
   --cik-pink: #EEF2FF;
   --cik-berry: #4F46E5;
   --cik-cta: #4F46E5;
+  --cik-cta-pressed: #4338CA;
   --cik-on-cta: #FFFFFF;
   --cik-on-berry: #FFFFFF;
   --cik-mint: #D1FAE5;
@@ -39,6 +29,8 @@
   --cik-rose-text: #991B1B;
   --cik-focus: #4F46E5;
   --cik-sticker-rim: #E2E8F0;
+  --cik-scrim-surface: #000000;
+  --cik-scrim-line: #F4F4F5;
 
   --font-display: var(--font-display-face), var(--font-arabic-face), "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", Tahoma, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-text: var(--font-text-face), var(--font-arabic-face), "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", Tahoma, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
@@ -154,17 +146,6 @@ textarea {
 /* cik-theme-dark */
 html.dark {
   color-scheme: dark;
-  --bg-canvas: #090D16;
-  --bg-surface: #111827;
-  --bg-subtle: #0E1525;
-  --border-subtle: #1F2937;
-  --text-primary: #F8FAFC;
-  --text-secondary: #94A3B8;
-  --accent-primary: #6366F1;
-  --accent-primary-hover: #4F46E5;
-  --accent-success: #10B981;
-  --accent-amber: #F59E0B;
-  --accent-danger: #EF4444;
 
   --cik-bg: #090D16;
   --cik-bg-elevated: #111827;
@@ -178,6 +159,7 @@ html.dark {
   --cik-pink: #1E1B4B;
   --cik-berry: #818CF8;
   --cik-cta: #5B5EF0;
+  --cik-cta-pressed: #4F46E5;
   --cik-on-cta: #FFFFFF;
   --cik-on-berry: #090D16;
   --cik-mint: #064E3B;
@@ -188,6 +170,8 @@ html.dark {
   --cik-rose-text: #FECACA;
   --cik-focus: #818CF8;
   --cik-sticker-rim: #1F2937;
+  --cik-scrim-surface: #000000;
+  --cik-scrim-line: #F4F4F5;
   --cik-e1: 0 1px 2px rgb(0 0 0 / 0.35);
   --cik-e2: 0 2px 6px rgb(0 0 0 / 0.45);
   --cik-e-press: 0 1px 2px rgb(0 0 0 / 0.4);

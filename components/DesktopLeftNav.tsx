@@ -142,7 +142,7 @@ export default function DesktopLeftNav({
         <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
           <Icon name={item.icon} size={20} tone={active ? 'active' : 'muted'} />
           {item.id === 'quiz' && showQuizDot ? (
-            <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-cik-cta ring-2 ring-[var(--bg-subtle)]" />
+            <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-cik-cta ring-2 ring-cik-bg" />
           ) : null}
         </span>
         {!isCollapsed ? <span className="truncate">{label}</span> : null}
@@ -196,7 +196,7 @@ export default function DesktopLeftNav({
       data-theme={effectiveDark ? 'dark' : 'light'}
       lang={locale}
       dir={uiDir}
-      className={`no-scrollbar relative z-content hidden h-screen shrink-0 flex-col overflow-y-auto border-r border-cik-line bg-[var(--bg-subtle)] text-cik-text transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen lg:self-start ${
+      className={`no-scrollbar relative z-content hidden h-screen shrink-0 flex-col overflow-y-auto border-r border-cik-line bg-cik-bg text-cik-text transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen lg:self-start ${
         isCollapsed ? 'w-[68px] px-2 py-4' : 'w-64 px-3.5 py-5'
       }`}
     >
@@ -374,7 +374,7 @@ export default function DesktopLeftNav({
                 type="button"
                 data-testid="desktop-bind-email-btn"
                 onClick={onBindEmail}
-                className="mt-2.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-cik-cta px-3 text-xs font-semibold text-cik-on-cta transition-colors hover:bg-accent-hover"
+                className="mt-2.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-cik-cta px-3 text-xs font-semibold text-cik-on-cta transition-colors hover:bg-cik-cta-pressed"
               >
                 <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className="leading-none">{chrome.saveProgress}</span>

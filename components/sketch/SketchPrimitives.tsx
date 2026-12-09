@@ -115,8 +115,8 @@ export function HotspotPin({
         cx={ncx}
         cy={ncy}
         r="3.5"
-        fill={active ? '#F59E0B' : accentColor}
-        stroke="#FFFFFF"
+        fill={active ? 'var(--cik-butter-text)' : accentColor}
+        stroke="var(--cik-on-cta)"
         strokeWidth="1.2"
       />
       <text

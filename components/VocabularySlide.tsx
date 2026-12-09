@@ -1042,7 +1042,7 @@ export default function VocabularySlide({
                   })
                 );
               }}
-              className="inline-flex min-h-8 items-center gap-1 rounded-pill border border-zinc-100/25 bg-black/55 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-white backdrop-blur-md transition hover:bg-black/75"
+              className="inline-flex min-h-8 items-center gap-1 rounded-pill border border-cik-scrim-line/25 bg-cik-scrim-surface/55 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-white backdrop-blur-md transition hover:bg-cik-scrim-surface/75"
             >
               <span>{cardNativeLang.toUpperCase()}</span>
               <span aria-hidden="true" className="text-cik-berry">
@@ -1053,7 +1053,7 @@ export default function VocabularySlide({
 
             <span
               data-testid="vocab-badge"
-              className="inline-flex min-h-8 items-center rounded-pill border border-zinc-100/20 bg-black/55 px-2.5 py-1 text-[11px] font-extrabold text-white backdrop-blur-md"
+              className="inline-flex min-h-8 items-center rounded-pill border border-cik-scrim-line/20 bg-cik-scrim-surface/55 px-2.5 py-1 text-[11px] font-extrabold text-white backdrop-blur-md"
             >
               {cefrLabel}
             </span>
@@ -1077,13 +1077,13 @@ export default function VocabularySlide({
         {/* Center Hero Typography & Voice Controls */}
         <div className="my-auto flex min-h-0 flex-col items-center py-2 text-center">
           <div className="mb-1 flex flex-wrap items-center justify-center gap-1.5">
-            <span className="rounded-pill border border-zinc-100/20 bg-black/50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-zinc-200 backdrop-blur-md">
+            <span className="rounded-pill border border-cik-scrim-line/20 bg-cik-scrim-surface/50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-zinc-200 backdrop-blur-md">
               {posLabel}
             </span>
             {synonyms.map((syn) => (
               <span
                 key={syn}
-                className="rounded-pill border border-zinc-100/15 bg-black/45 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-200 backdrop-blur-md"
+                className="rounded-pill border border-cik-scrim-line/15 bg-cik-scrim-surface/45 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-200 backdrop-blur-md"
               >
                 ≈ {syn}
               </span>
@@ -1146,8 +1146,8 @@ export default function VocabularySlide({
               }}
               className={`inline-flex min-h-10 items-center gap-1.5 rounded-pill border px-4 py-1.5 text-xs font-extrabold backdrop-blur-md transition ${
                 playingTarget === 'slow'
-                  ? 'animate-pulse border-cik-berry bg-black/75 text-white ring-2 ring-cik-focus'
-                  : 'border-zinc-100/25 bg-black/55 text-white hover:bg-black/75'
+                  ? 'animate-pulse border-cik-berry bg-cik-scrim-surface/75 text-white ring-2 ring-cik-focus'
+                  : 'border-cik-scrim-line/25 bg-cik-scrim-surface/55 text-white hover:bg-cik-scrim-surface/75'
               }`}
             >
               <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1160,7 +1160,7 @@ export default function VocabularySlide({
         <div className="flex items-end gap-2.5">
           <div className="min-w-0 flex-1 space-y-2">
             {/* Cinema Subtitle Block */}
-            <div className="rounded-cik-lg border border-zinc-100/15 bg-black/65 p-3.5 backdrop-blur-md">
+            <div className="rounded-cik-lg border border-cik-scrim-line/15 bg-cik-scrim-surface/65 p-3.5 backdrop-blur-md">
               <div className="flex items-start justify-between gap-2">
                 <p
                   data-testid="vocab-context-sentence"
@@ -1181,7 +1181,7 @@ export default function VocabularySlide({
                   className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition ${
                     playingTarget === 'example'
                       ? 'animate-pulse border-cik-berry bg-cik-cta text-cik-on-cta'
-                      : 'border-zinc-100/20 bg-black/50 text-white hover:bg-black/80'
+                      : 'border-cik-scrim-line/20 bg-cik-scrim-surface/50 text-white hover:bg-cik-scrim-surface/80'
                   }`}
                 >
                   <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1199,7 +1199,7 @@ export default function VocabularySlide({
                   onButtonPop();
                   setShowTranslation((prev) => !prev);
                 }}
-                className="mt-2 flex w-full items-center justify-between gap-2 rounded-cik-sm border border-zinc-100/15 bg-black/45 px-2.5 py-1.5 text-left text-xs font-bold text-zinc-200 transition hover:bg-black/70"
+                className="mt-2 flex w-full items-center justify-between gap-2 rounded-cik-sm border border-cik-scrim-line/15 bg-cik-scrim-surface/45 px-2.5 py-1.5 text-left text-xs font-bold text-zinc-200 transition hover:bg-cik-scrim-surface/70"
               >
                 <span className="truncate">
                   {showTranslation ? slideCopy.hideTranslation : slideCopy.revealTranslation}
@@ -1214,7 +1214,7 @@ export default function VocabularySlide({
               {showTranslation ? (
                 <div
                   data-testid="vocab-native-translation"
-                  className="mt-2 space-y-0.5 border-t border-zinc-100/15 pt-2 text-xs"
+                  className="mt-2 space-y-0.5 border-t border-cik-scrim-line/15 pt-2 text-xs"
                 >
                   <p className="text-sm font-extrabold text-cik-butter">{shortMeaning}</p>
                   {card.exampleTr ? <p className="text-zinc-200">{card.exampleTr}</p> : null}
@@ -1278,7 +1278,7 @@ export default function VocabularySlide({
                 className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-pill border px-3.5 py-2 text-xs font-extrabold backdrop-blur-md transition ${
                   mastered
                     ? 'border-cik-mint bg-cik-mint text-cik-mint-text'
-                    : 'border-zinc-100/25 bg-black/60 text-white hover:bg-black/80'
+                    : 'border-cik-scrim-line/25 bg-cik-scrim-surface/60 text-white hover:bg-cik-scrim-surface/80'
                 }`}
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1312,7 +1312,7 @@ export default function VocabularySlide({
               className={
                 liked
                   ? 'bg-cik-cta text-cik-on-cta'
-                  : 'border border-zinc-100/20 bg-black/60 text-white backdrop-blur-md'
+                  : 'border border-cik-scrim-line/20 bg-cik-scrim-surface/60 text-white backdrop-blur-md'
               }
             >
               <Heart className={`h-5 w-5 ${liked ? 'fill-current' : ''}`} aria-hidden="true" />
@@ -1327,7 +1327,7 @@ export default function VocabularySlide({
               className={
                 saved
                   ? 'bg-cik-butter text-cik-butter-text'
-                  : 'border border-zinc-100/20 bg-black/60 text-white backdrop-blur-md'
+                  : 'border border-cik-scrim-line/20 bg-cik-scrim-surface/60 text-white backdrop-blur-md'
               }
             >
               <Bookmark className="h-5 w-5" aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
@@ -1339,7 +1339,7 @@ export default function VocabularySlide({
                 event.stopPropagation();
                 void handleShare();
               }}
-              className="border border-zinc-100/20 bg-black/60 text-white backdrop-blur-md"
+              className="border border-cik-scrim-line/20 bg-cik-scrim-surface/60 text-white backdrop-blur-md"
             >
               <Share className="h-5 w-5" aria-hidden="true" />
             </IconButton>
@@ -1350,7 +1350,7 @@ export default function VocabularySlide({
                 event.stopPropagation();
                 handleNotebook();
               }}
-              className="border border-zinc-100/20 bg-black/60 text-white backdrop-blur-md"
+              className="border border-cik-scrim-line/20 bg-cik-scrim-surface/60 text-white backdrop-blur-md"
             >
               <BookMarked className="h-5 w-5" aria-hidden="true" />
             </IconButton>

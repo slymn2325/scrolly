@@ -82,7 +82,7 @@ export default function PwaInstallGuideModal({
               <span>{lang === 'tr' ? 'Profile Dön' : 'Back to Profile'}</span>
             </button>
 
-            <div className="cik-caption-1 inline-flex h-8 items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+            <div className="cik-caption-1 inline-flex h-8 items-center gap-2 rounded-xl border border-cik-cta/30 bg-cik-pink px-3 text-cik-berry">
               <Smartphone size={16} strokeWidth={2} aria-hidden="true" />
               <span>{lang === 'tr' ? 'Tam Ekran PWA' : 'App Mode'}</span>
             </div>
@@ -90,7 +90,7 @@ export default function PwaInstallGuideModal({
 
           <div className="no-scrollbar mx-auto w-full max-w-2xl flex-1 overflow-y-auto px-4 py-6">
             <div className="flex items-center gap-4 rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-cik-pink text-cik-berry">
                 <Smartphone size={24} strokeWidth={2} aria-hidden="true" />
               </div>
               <div className="min-w-0">
@@ -107,7 +107,7 @@ export default function PwaInstallGuideModal({
                   key={num}
                   className="flex min-h-[52px] items-center gap-3 rounded-2xl border border-cik-line bg-cik-surface px-4 py-3 shadow-sm"
                 >
-                  <span className="cik-caption-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200 tabular-nums">
+                  <span className="cik-caption-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cik-pink font-bold text-cik-berry tabular-nums">
                     {num}
                   </span>
                   <StepIcon size={20} strokeWidth={2} aria-hidden="true" className="shrink-0 text-cik-cta" />

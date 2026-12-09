@@ -715,7 +715,7 @@ export default function MemoryQuizCard({
       {isDuelMode && (
         <div
           data-testid="duel-active-banner"
-          className="cik-footnote mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-cik-text dark:border-indigo-500/30 dark:bg-indigo-500/15"
+          className="cik-footnote mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cik-cta/30 bg-cik-pink px-4 py-2 text-cik-text"
         >
           <span className="inline-flex items-center gap-2">
             <Swords size={16} strokeWidth={2} aria-hidden="true" />
@@ -759,7 +759,7 @@ export default function MemoryQuizCard({
               segmentIndex < solvedCount
                 ? 'bg-cik-cta'
                 : segmentIndex === currentIndex && !hasAnswered
-                  ? 'bg-indigo-400'
+                  ? 'bg-cik-focus'
                   : 'bg-cik-surface-2'
             }`}
           />
@@ -767,7 +767,7 @@ export default function MemoryQuizCard({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="cik-footnote inline-flex items-center gap-2 rounded-xl bg-indigo-50 px-3 py-1 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+        <span className="cik-footnote inline-flex items-center gap-2 rounded-xl bg-cik-pink px-3 py-1 text-cik-berry">
           {isDuelMode ? (
             <Swords size={16} strokeWidth={2} aria-hidden="true" />
           ) : (

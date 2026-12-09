@@ -698,8 +698,8 @@ export default function TopicRadarChart({
                           ? { duration: 0.1 }
                           : { type: 'spring', stiffness: 200, damping: 22 }
                       }
-                      fill="color-mix(in srgb, var(--accent-success, #059669) 24%, transparent)"
-                      stroke="var(--accent-success, #059669)"
+                      fill="color-mix(in srgb, var(--cik-mint-text, #059669) 24%, transparent)"
+                      stroke="var(--cik-mint-text, #059669)"
                       strokeWidth={2}
                       strokeLinejoin="round"
                     />
@@ -734,7 +734,7 @@ export default function TopicRadarChart({
                               : { type: 'spring', stiffness: 220, damping: 22 }
                           }
                           r={isSelected ? 4.8 : 4}
-                          fill="var(--accent-success, #059669)"
+                          fill="var(--cik-mint-text, #059669)"
                           stroke="var(--cik-sticker-rim)"
                           strokeWidth={1.2}
                           className="cursor-pointer"

@@ -366,7 +366,7 @@ export default function DiplomaProfileModal({
 
   const shell = isPage
     ? 'relative z-20 w-full flex-1 bg-cik-bg text-cik-text outline-none ring-0 focus:outline-none focus:ring-0'
-    : 'fixed inset-0 z-modal flex h-full w-full items-end justify-center bg-slate-950/50 p-4 backdrop-blur-sm outline-none ring-0 focus:outline-none focus:ring-0 sm:items-center';
+    : 'cik-scrim fixed inset-0 z-modal flex h-full w-full items-end justify-center p-4 backdrop-blur-sm outline-none ring-0 focus:outline-none focus:ring-0 sm:items-center';
 
   const tabsAndPanels = (
     <>
@@ -399,7 +399,7 @@ export default function DiplomaProfileModal({
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cik-pink text-cik-berry">
                 <RotateCcw size={18} aria-hidden="true" />
               </span>
               <div>
@@ -418,7 +418,7 @@ export default function DiplomaProfileModal({
               </div>
             </div>
             <div className="tabular-nums flex items-center gap-2 text-xs font-bold">
-              <span className="rounded-xl bg-amber-50 px-2.5 py-1 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+              <span className="rounded-xl bg-cik-butter px-2.5 py-1 text-cik-butter-text">
                 {srsStats.dueCount} {uiLang === 'tr' ? 'Bekleyen' : 'Due'}
               </span>
               <span className="rounded-xl bg-cik-surface-2 px-2.5 py-1 text-cik-text-2">
@@ -645,7 +645,7 @@ export default function DiplomaProfileModal({
               <div className="rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
                   <img src={UI_ICON_PATHS.trophy} alt="" width={22} height={22} className="h-5 w-5 object-contain" />
-                  <span className="tabular-nums inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                  <span className="tabular-nums inline-flex items-center gap-1 rounded-lg bg-cik-mint px-2 py-0.5 text-[11px] font-bold text-cik-mint-text">
                     <Target size={11} aria-hidden="true" />
                     {intuitionAttempts > 0 ? `%${intuitionScore}` : '--'}
                   </span>

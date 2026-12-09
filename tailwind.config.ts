@@ -23,15 +23,6 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        canvas: cikColor('--bg-canvas'),
-        subtle: cikColor('--bg-subtle'),
-        accent: {
-          DEFAULT: cikColor('--accent-primary'),
-          hover: cikColor('--accent-primary-hover'),
-        },
-        success: cikColor('--accent-success'),
-        'amber-brand': cikColor('--accent-amber'),
-        danger: cikColor('--accent-danger'),
         cik: {
           bg: cikColor('--cik-bg'),
           'bg-elevated': cikColor('--cik-bg-elevated'),
@@ -45,6 +36,7 @@ const config: Config = {
           pink: cikColor('--cik-pink'),
           berry: cikColor('--cik-berry'),
           cta: cikColor('--cik-cta'),
+          'cta-pressed': cikColor('--cik-cta-pressed'),
           'on-cta': cikColor('--cik-on-cta'),
           'on-berry': cikColor('--cik-on-berry'),
           mint: cikColor('--cik-mint'),
@@ -55,26 +47,8 @@ const config: Config = {
           'rose-text': cikColor('--cik-rose-text'),
           focus: cikColor('--cik-focus'),
           'sticker-rim': cikColor('--cik-sticker-rim'),
-        },
-        cream: '#F8FAFC',
-        midnight: '#090D16',
-        ink: '#0F172A',
-        mute: '#475569',
-        brand: '#4F46E5',
-        'violet-soft': '#EEF2FF',
-        peach: '#D97706',
-        gold: '#D97706',
-        mint: '#059669',
-        night: '#090D16',
-        'night-2': '#111827',
-        surface: '#FFFFFF',
-        pastel: {
-          lavender: '#EEF2FF',
-          mint: '#D1FAE5',
-          coral: '#FEE2E2',
-          sun: '#FEF3C7',
-          sky: '#E0F2FE',
-          rose: '#EEF2FF',
+          'scrim-surface': cikColor('--cik-scrim-surface'),
+          'scrim-line': cikColor('--cik-scrim-line'),
         },
       },
       boxShadow: {

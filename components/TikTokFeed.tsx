@@ -1345,11 +1345,11 @@ const isBlockingOverlayDomOpen = (): boolean =>
     const slide = slides[activeIndex] ?? null;
     onActiveFactChangeRef.current?.(slide?.type === 'fact' ? slide.fact : null);
     onActiveSlideChangeRef.current?.(slide);
-    let accent = '#818CF8';
+    let accent = 'var(--cik-focus)';
     if (slide?.type === 'fact') accent = slide.fact.accentColor || accent;
-    else if (slide?.type === 'vocabulary') accent = '#818CF8';
-    else if (slide?.type === 'quizCta') accent = '#F59E0B';
-    else if (slide?.type === 'ad') accent = '#0EA5E9';
+    else if (slide?.type === 'vocabulary') accent = 'var(--cik-focus)';
+    else if (slide?.type === 'quizCta') accent = 'var(--cik-butter-text)';
+    else if (slide?.type === 'ad') accent = 'var(--cik-cta)';
     window.dispatchEvent(
       new CustomEvent('scrolly-ambient-accent', { detail: { accent } })
     );

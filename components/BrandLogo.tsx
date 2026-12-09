@@ -28,16 +28,16 @@ export default function BrandLogo({
       aria-label={title}
       className={`shrink-0 ${className}`.trim()}
     >
-      <rect width="512" height="512" rx="120" fill="#4F46E5" />
-      <rect x="32" y="32" width="448" height="448" rx="96" fill="#4338CA" stroke="#818CF8" strokeOpacity="0.35" strokeWidth="10" />
-      <path d="M376 32h48c28 0 52 24 52 52v48L376 32Z" fill="#A5B4FC" fillOpacity="0.35" />
-      <path d="M376 32l100 100h-64c-20 0-36-16-36-36V32Z" fill="#E0E7FF" />
+      <rect width="512" height="512" rx="120" fill="var(--cik-cta)" />
+      <rect x="32" y="32" width="448" height="448" rx="96" fill="var(--cik-cta-pressed)" stroke="var(--cik-focus)" strokeOpacity="0.35" strokeWidth="10" />
+      <path d="M376 32h48c28 0 52 24 52 52v48L376 32Z" fill="var(--cik-pink)" fillOpacity="0.45" />
+      <path d="M376 32l100 100h-64c-20 0-36-16-36-36V32Z" fill="var(--cik-pink)" />
       <path
         d="M328 186c-6-44-46-70-102-70-62 0-104 32-110 86h54c4-26 24-42 56-42 28 0 46 12 48 34 2 24-18 34-68 46-62 14-100 40-96 92 4 56 52 90 122 90 70 0 116-36 124-94h-56c-6 30-28 50-68 50-34 0-56-16-58-42-2-26 22-38 74-50 58-14 94-42 90-100Z"
-        fill="#FFFFFF"
+        fill="var(--cik-on-cta)"
       />
-      <circle cx="148" cy="140" r="14" fill="#A5B4FC" />
-      <circle cx="176" cy="118" r="8" fill="#34D399" />
+      <circle cx="148" cy="140" r="14" fill="var(--cik-pink)" fillOpacity="0.75" />
+      <circle cx="176" cy="118" r="8" fill="var(--cik-mint)" />
     </svg>
   );
 }

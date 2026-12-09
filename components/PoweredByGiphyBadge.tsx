@@ -42,12 +42,12 @@ export default function PoweredByGiphyBadge({
         aria-hidden="true"
         className={micro ? 'h-2.5 w-2 shrink-0' : compact ? 'h-3.5 w-3 shrink-0' : 'h-4 w-3.5 shrink-0'}
       >
-        <rect x="0" y="0" width="4" height="35" fill="#00FF99" />
-        <rect x="0" y="31" width="28" height="4" fill="#9933FF" />
-        <rect x="24" y="14" width="4" height="21" fill="#FF6666" />
-        <rect x="0" y="0" width="16" height="4" fill="#FFF35C" />
-        <polygon points="16,0 28,12 24,12 16,4" fill="#00CCFF" />
-        <rect x="16" y="10" width="12" height="4" fill="#00CCFF" />
+        <rect x="0" y="0" width="4" height="35" fill="rgb(0 255 153)" />
+        <rect x="0" y="31" width="28" height="4" fill="rgb(153 51 255)" />
+        <rect x="24" y="14" width="4" height="21" fill="rgb(255 102 102)" />
+        <rect x="0" y="0" width="16" height="4" fill="rgb(255 243 92)" />
+        <polygon points="16,0 28,12 24,12 16,4" fill="rgb(0 204 255)" />
+        <rect x="16" y="10" width="12" height="4" fill="rgb(0 204 255)" />
       </svg>
 
       <span className="inline-flex items-baseline gap-1 leading-none tracking-wider text-white">

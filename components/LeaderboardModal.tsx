@@ -277,7 +277,7 @@ export default function LeaderboardModal({
 
   const shell = isPage
     ? 'relative z-20 w-full flex-1 bg-cik-bg text-cik-text outline-none ring-0 focus:outline-none focus:ring-0'
-    : 'fixed inset-0 z-modal flex h-full w-full items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm outline-none ring-0 focus:outline-none focus:ring-0';
+    : 'cik-scrim fixed inset-0 z-modal flex h-full w-full items-center justify-center p-4 backdrop-blur-sm outline-none ring-0 focus:outline-none focus:ring-0';
   const panel = isPage
     ? 'relative mx-auto w-full max-w-5xl space-y-6 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-28 outline-none ring-0 focus:outline-none focus:ring-0 sm:px-6 lg:px-10 lg:py-8 lg:pb-28'
     : 'scrollbar-thin relative flex max-h-[86dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-cik-line bg-cik-bg-elevated p-5 pb-6 text-cik-text shadow-2xl outline-none ring-0 focus:outline-none focus:ring-0';
@@ -398,7 +398,7 @@ export default function LeaderboardModal({
                 <button
                   type="button"
                   onClick={scrollToMyRank}
-                  className="tabular-nums rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 transition-colors hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
+                  className="tabular-nums rounded-xl border border-cik-cta/30 bg-cik-pink px-3 py-1.5 text-xs font-bold text-cik-berry transition-colors hover:bg-cik-cta/15 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
                 >
                   #{myRank} · {activeTabScore.toLocaleString()} XP
                 </button>
@@ -499,9 +499,9 @@ export default function LeaderboardModal({
                   {podiumOrder.map((pRow) => {
                     const isFirst = pRow.rank === 1;
                     const rankTone = isFirst
-                      ? 'border-amber-300 bg-amber-50/70 dark:border-amber-500/40 dark:bg-amber-500/10 sm:py-5'
+                      ? 'border-cik-butter-text/30 bg-cik-butter/70 sm:py-5'
                       : pRow.rank === 2
-                        ? 'border-indigo-200 bg-indigo-50/50 dark:border-indigo-500/30 dark:bg-indigo-500/10'
+                        ? 'border-cik-cta/30 bg-cik-pink/60'
                         : 'border-cik-line bg-cik-surface';
                     return (
                       <div

@@ -25,7 +25,7 @@ export default function Button({
   const reduced = useReducedMotion() === true;
   const look =
     tone === 'primary'
-      ? 'bg-cik-cta text-cik-on-cta shadow-sm hover:bg-accent-hover'
+      ? 'bg-cik-cta text-cik-on-cta shadow-sm hover:bg-cik-cta-pressed'
       : 'bg-transparent text-cik-text shadow-none hover:bg-cik-surface-2';
   return (
     <motion.button

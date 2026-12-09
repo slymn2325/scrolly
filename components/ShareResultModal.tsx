@@ -339,7 +339,12 @@ export default function ShareResultModal({
         particleCount: 24,
         spread: 75,
         origin: { y: 0.55 },
-        colors: [token('--accent-primary') || '#4F46E5', token('--accent-success') || '#059669', token('--accent-amber') || '#D97706', '#6366F1'].filter(Boolean),
+        colors: [
+          token('--cik-cta'),
+          token('--cik-mint-text'),
+          token('--cik-butter-text'),
+          token('--cik-berry'),
+        ].filter(Boolean),
       });
     } catch {
       // Ignore confetti errors in headless environments

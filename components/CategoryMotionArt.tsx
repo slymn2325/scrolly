@@ -48,7 +48,7 @@ function CategoryBackdropSvg({ category, accentColor }: { category: CategoryId; 
           <ellipse cx="200" cy="190" rx="112" ry="38" transform="rotate(24 200 190)" strokeOpacity="0.35" strokeWidth="1.2" strokeDasharray="5 5" />
           <circle cx="200" cy="190" r="26" fill={accentColor} fillOpacity="0.18" strokeOpacity="0.55" strokeWidth="1.4" />
           <circle cx="96" cy="118" r="3.5" fill={accentColor} fillOpacity="0.7" stroke="none" />
-          <circle cx="308" cy="138" r="4" fill="#ffffff" fillOpacity="0.65" stroke="none" />
+          <circle cx="308" cy="138" r="4" fill="var(--cik-on-cta)" fillOpacity="0.65" stroke="none" />
           <circle cx="286" cy="242" r="2.5" fill={accentColor} fillOpacity="0.65" stroke="none" />
         </g>
       )}

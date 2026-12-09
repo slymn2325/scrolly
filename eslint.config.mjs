@@ -8,17 +8,17 @@ const cikTokenPlugin = {
         type: 'problem',
         docs: {
           description:
-            'Ban bg-white, text-slate-*, dark:text-*, and raw hex outside token definitions.',
+            'Ban raw palette utilities (bg-white, bg-slate-*, bg-indigo-*, text-slate-*, text-indigo-*, border-indigo-*, border-zinc-*, dark:bg-*, dark:text-*) and raw hex outside token definitions.',
         },
         schema: [],
         messages: {
           banned:
-            'Use semantic cik tokens. bg-white, text-slate-*, dark:text-*, and raw hex are not allowed in components.',
+            'Use semantic cik tokens. Raw palette utilities (bg-white, bg-slate-*, bg-indigo-*, text-slate-*, text-indigo-*, border-indigo-*, border-zinc-*, dark:bg-*, dark:text-*) and raw hex are not allowed in components.',
         },
       },
       create(context) {
         const banned =
-          /(?:^|[\s"'`])(?:bg-white\b|text-slate-|dark:text-)|#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3,4})\b/;
+          /(?:^|[\s"'`])(?:bg-white\b|bg-slate-|bg-indigo-|text-slate-|text-indigo-|border-indigo-|border-zinc-|dark:bg-|dark:text-)|#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3,4})(?![0-9A-Za-z_-])/;
         const check = (raw, node) => {
           if (typeof raw !== 'string' || raw.length === 0) return;
           if (banned.test(raw)) context.report({ node, messageId: 'banned' });
@@ -37,45 +37,14 @@ const cikTokenPlugin = {
 };
 
 /**
- * Legacy screens still carry the pre-Çıkartma palette. W1–W9 own those files.
- * The ban applies to every other file under components/, including components/cikartma.
+ * Scoped illustration allowlist for bespoke SVG sketch art and radar chart geometry.
+ * All UI components under components/ must use semantic cik.* tokens.
  */
 const LEGACY_PALETTE_FILES = [
-  'components/InteractiveSketchArt.tsx',
-  'components/LazyAuthPrompt.tsx',
-  'components/LeaderboardModal.tsx',
-  'components/MemoryQuizCard.tsx',
-  'components/ContactInteractiveSection.tsx',
-  'components/CookieBanner.tsx',
-  'components/DailySprintLanding.tsx',
-  'components/DesktopFeedSideRail.tsx',
-  'components/DiplomaProfileModal.tsx',
-  'components/DuelInviteLanding.tsx',
-  'components/DuelModal.tsx',
-  'components/FloatingBackground.tsx',
-  'components/FullBleedReelsCanvas.tsx',
-  'components/GiphyReactionPicker.tsx',
-  'components/GuessWidget.tsx',
-  'components/HomeClient.tsx',
   'components/sketch/ScienceWeirdSketches.tsx',
-  'components/sketch/SketchPrimitives.tsx',
   'components/sketch/SpaceNatureSketches.tsx',
-  'components/BrandLogo.tsx',
-  'components/CategoryMotionArt.tsx',
-  'components/QuizHubModal.tsx',
-  'components/ShareResultModal.tsx',
-  'components/StickyAdBanner.tsx',
-  'components/StoryShareModal.tsx',
-  'components/TikTokFactSlide.tsx',
-  'components/TikTokFeed.tsx',
-  'components/TopicRadarChart.tsx',
   'components/sketch/BodyHistorySketches.tsx',
-  'components/NativeAdSlide.tsx',
-  'components/NotificationsBell.tsx',
-  'components/PoweredByGiphyBadge.tsx',
-  'components/ProfileHeaderTools.tsx',
-  'components/PwaInstallGuideModal.tsx',
-  'components/QuizCtaSlide.tsx',
+  'components/TopicRadarChart.tsx',
 ];
 
 export default tseslint.config(

@@ -297,10 +297,10 @@ export default function InteractiveSketchArt({
       onDoubleClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
-      className="pointer-events-auto relative mx-auto flex h-full w-full max-w-[348px] lg:max-w-[460px] cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 shadow-[0_8px_24px_rgba(15,23,42,0.08)] transition-colors hover:bg-white dark:border-violet-300/20 dark:bg-slate-900/95 dark:hover:bg-slate-800/95 select-none"
+      className="pointer-events-auto relative mx-auto flex h-full w-full max-w-[348px] lg:max-w-[460px] cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-cik-line bg-cik-surface/95 shadow-e2 transition-colors hover:bg-cik-surface select-none"
     >
       {/* Top-Left Notebook Sketch Index Badge */}
-      <div className="pointer-events-none absolute left-2.5 top-2 z-10 flex items-center gap-1 rounded-md border border-ink/10 bg-white/75 px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-wider text-ink/70 dark:border-white/15 dark:bg-black/45 dark:text-violet-200/85">
+      <div className="pointer-events-none absolute left-2.5 top-2 z-10 flex items-center gap-1 rounded-md border border-cik-line bg-cik-surface-2/85 px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-wider text-cik-text-2">
         <span>FIG. {resolvedId.toUpperCase()}</span>
       </div>
 
@@ -311,10 +311,10 @@ export default function InteractiveSketchArt({
         onDoubleClick={(e) => e.stopPropagation()}
         data-testid="sketch-interact-btn"
         aria-pressed={active}
-        className={`absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${
+        className={`absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cik-focus ${
           active
-            ? 'border-amber-400 bg-amber-400/90 text-ink shadow-sm'
-            : 'border-ink/15 bg-white/80 text-ink/80 hover:bg-white dark:border-white/20 dark:bg-white/15 dark:text-violet-100'
+            ? 'border-cik-butter-text/30 bg-cik-butter text-cik-butter-text shadow-sm'
+            : 'border-cik-line bg-cik-surface/85 text-cik-text-2 hover:bg-cik-surface-2 hover:text-cik-text'
         }`}
       >
         {active ? <Sparkles className="h-2.5 w-2.5" /> : <Hand className="h-2.5 w-2.5" />}
@@ -325,7 +325,7 @@ export default function InteractiveSketchArt({
       {showOnboardingHint && (
         <div
           data-testid="diagram-onboarding-hint"
-          className="pointer-events-none absolute bottom-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-violet-300 bg-violet-950/95 px-3 py-1 text-[10.5px] font-black text-white shadow-lg dark:border-amber-300/50 dark:bg-violet-600/95"
+          className="pointer-events-none absolute bottom-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-cik-cta/40 bg-cik-cta px-3 py-1 text-[10.5px] font-black text-cik-on-cta shadow-lg"
         >
           <span className="relative flex h-2.5 w-2.5">
             <span
@@ -345,7 +345,7 @@ export default function InteractiveSketchArt({
       <svg
         viewBox="0 0 320 170"
         preserveAspectRatio="xMidYMid meet"
-        className="h-full w-full text-ink dark:text-violet-100"
+        className="h-full w-full text-cik-text"
       >
         <defs>
           <pattern

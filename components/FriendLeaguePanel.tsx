@@ -819,7 +819,7 @@ export default function FriendLeaguePanel({
                             key={row.id}
                             className={`flex min-h-[50px] items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2 ${
                               row.isUser
-                                ? 'border-cik-cta bg-indigo-50/70 text-cik-text dark:bg-indigo-500/15'
+                                ? 'border-cik-cta bg-cik-pink/70 text-cik-text'
                                 : 'border-cik-line bg-cik-surface-2 text-cik-text'
                             }`}
                           >

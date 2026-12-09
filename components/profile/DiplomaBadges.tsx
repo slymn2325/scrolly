@@ -91,7 +91,7 @@ export default function DiplomaBadges({
                   key={id}
                   className={`flex flex-col gap-2 rounded-2xl border p-4 shadow-sm ${
                     unlocked
-                      ? 'border-indigo-200 bg-indigo-50/70 text-cik-text dark:border-indigo-500/30 dark:bg-indigo-500/15'
+                      ? 'border-cik-cta/30 bg-cik-pink/70 text-cik-text'
                       : 'border-cik-line bg-cik-surface-2 text-cik-text-2'
                   }`}
                 >

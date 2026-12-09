@@ -1143,7 +1143,7 @@ export default function DuelModal({
   const reduced = useReducedMotion() === true;
   const shellClass = isPage
     ? 'relative z-20 w-full flex-1 bg-cik-bg text-cik-text'
-    : 'fixed inset-0 z-modal flex h-full w-full items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm';
+    : 'cik-scrim fixed inset-0 z-modal flex h-full w-full items-center justify-center p-4 backdrop-blur-sm';
 
   const panelClass = isPage
     ? 'relative mx-auto w-full max-w-5xl space-y-6 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-24 sm:px-6 lg:px-10 lg:py-8 lg:pb-12'
@@ -1182,7 +1182,7 @@ export default function DuelModal({
             {/* Editorial Scrolla Header */}
             <div className="flex items-center justify-between gap-3 border-b border-cik-line pb-5">
               <div className="flex min-w-0 items-center gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 p-1.5 shadow-sm ring-1 ring-indigo-200 dark:bg-indigo-500/15 dark:ring-indigo-500/30">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cik-pink p-1.5 shadow-sm ring-1 ring-cik-cta/25">
                   <img
                     src={STATE_ILLUSTRATION_PATHS.duelArena}
                     alt=""
@@ -1566,7 +1566,7 @@ export default function DuelModal({
                     </p>
                     <ol className="mt-3 space-y-2.5 text-xs leading-relaxed text-cik-text-2">
                       <li className="flex items-start gap-2.5">
-                        <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                        <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-cik-pink font-bold text-cik-berry">
                           1
                         </span>
                         <span>
@@ -1576,7 +1576,7 @@ export default function DuelModal({
                         </span>
                       </li>
                       <li className="flex items-start gap-2.5">
-                        <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                        <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-cik-pink font-bold text-cik-berry">
                           2
                         </span>
                         <span>
@@ -1586,7 +1586,7 @@ export default function DuelModal({
                         </span>
                       </li>
                       <li className="flex items-start gap-2.5">
-                        <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                        <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-cik-pink font-bold text-cik-berry">
                           3
                         </span>
                         <span>
@@ -1731,7 +1731,7 @@ export default function DuelModal({
                           {!isFinished && currentFact ? (
                             <div className="space-y-3 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-e1">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="rounded-xl bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                                <span className="rounded-xl bg-cik-pink px-3 py-1 text-xs font-bold text-cik-berry">
                                   {lang === 'tr'
                                     ? `Tur ${activeRound} / ${activeRoom.questionCount}`
                                     : `Round ${activeRound} / ${activeRoom.questionCount}`}
@@ -1869,7 +1869,7 @@ export default function DuelModal({
                                       key={p.id}
                                       className={`flex flex-col items-center justify-center rounded-2xl border p-2.5 text-center ${
                                         rankIdx === 0
-                                          ? 'border-cik-cta bg-indigo-50 shadow-sm dark:bg-indigo-500/15'
+                                          ? 'border-cik-cta bg-cik-pink shadow-sm'
                                           : 'border-cik-line bg-cik-bg-elevated'
                                       }`}
                                     >
@@ -1892,7 +1892,7 @@ export default function DuelModal({
                                   key={p.id}
                                   className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-bold ${
                                     p.id === myPlayerId
-                                      ? 'border-cik-cta bg-indigo-50/70 text-cik-text dark:bg-indigo-500/15'
+                                      ? 'border-cik-cta bg-cik-pink/70 text-cik-text'
                                       : 'border-cik-line bg-cik-surface-2 text-cik-text-2'
                                   }`}
                                 >
@@ -1953,7 +1953,7 @@ export default function DuelModal({
                         data-testid={`duel-player-${player.id}`}
                         className={`flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 ${
                           isMe
-                            ? 'border-cik-cta bg-indigo-50/70 dark:bg-indigo-500/15'
+                            ? 'border-cik-cta bg-cik-pink/70'
                             : 'border-cik-line bg-cik-surface'
                         }`}
                       >
@@ -2146,7 +2146,7 @@ export default function DuelModal({
                 ) : (
                   <div
                     data-testid="duel-guest-wait-banner"
-                    className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-center text-xs font-bold text-cik-text dark:border-indigo-500/30 dark:bg-indigo-500/15"
+                    className="rounded-xl border border-cik-cta/30 bg-cik-pink/70 px-4 py-3 text-center text-xs font-bold text-cik-text"
                   >
                     {activeRoom.status === 'countdown' ? (
                       <span className="inline-flex items-center justify-center gap-1.5 tabular-nums">

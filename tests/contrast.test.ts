@@ -60,6 +60,7 @@ const PAIRS: Array<{ fg: string; bg: string; min: number }> = [
   { fg: 'text-2', bg: 'bg-elevated', min: 4.5 },
   { fg: 'text-2', bg: 'surface-2', min: 4.5 },
   { fg: 'on-cta', bg: 'cta', min: 4.5 },
+  { fg: 'on-cta', bg: 'cta-pressed', min: 4.5 },
   { fg: 'mint-text', bg: 'mint', min: 4.5 },
   { fg: 'butter-text', bg: 'butter', min: 4.5 },
   { fg: 'rose-text', bg: 'rose', min: 4.5 },

@@ -146,7 +146,7 @@ export default function QuizHubModal({
           ? `${dailyBestScore} XP`
           : t.dailySprintDoneBadge
         : undefined,
-      tone: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300',
+      tone: 'bg-cik-pink text-cik-berry',
     },
     {
       id: 'weekly',
@@ -155,7 +155,7 @@ export default function QuizHubModal({
       body: t.weeklyMarathonDesc,
       icon: <Trophy size={22} strokeWidth={2} aria-hidden="true" />,
       meta: '2x XP',
-      tone: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+      tone: 'bg-cik-butter text-cik-butter-text',
     },
     {
       id: 'memory',
@@ -164,7 +164,7 @@ export default function QuizHubModal({
       body: t.memoryQuizDesc,
       icon: <Brain size={22} strokeWidth={2} aria-hidden="true" />,
       meta: `${clampedRecent}/5`,
-      tone: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+      tone: 'bg-cik-mint text-cik-mint-text',
     },
     {
       id: 'vocabulary',
@@ -173,7 +173,7 @@ export default function QuizHubModal({
       body: t.wordLabDesc,
       icon: <BookOpen size={22} strokeWidth={2} aria-hidden="true" />,
       meta: 'B1–C2',
-      tone: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
+      tone: 'bg-cik-surface-2 text-cik-text',
     },
   ];
 
@@ -458,7 +458,7 @@ export default function QuizHubModal({
       className={
         isPage
           ? 'relative z-20 w-full flex-1 bg-cik-bg text-cik-text'
-          : 'fixed inset-0 z-modal flex h-full w-full items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm'
+          : 'cik-scrim fixed inset-0 z-modal flex h-full w-full items-center justify-center p-4 backdrop-blur-sm'
       }
     >
       <motion.div

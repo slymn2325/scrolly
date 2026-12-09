@@ -722,7 +722,7 @@ export default function HomeClient({
   } | null>(null);
   const [showWelcome, setShowWelcome] = useState(false);
   const [, setValuePropDismissed] = useState(true);
-  const [ambientAccent, setAmbientAccent] = useState('#818CF8');
+  const [ambientAccent, setAmbientAccent] = useState('var(--cik-focus)');
   const [authUser, setAuthUser] = useState<AuthUserDto | null>(null);
   const authUserRef = useRef<AuthUserDto | null>(null);
   authUserRef.current = authUser;

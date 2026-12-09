@@ -344,7 +344,7 @@ export default function DailyGuessCard({
             animate={{ opacity: 1, rotateX: 0, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
             transition={{ duration: 0.22 }}
-            className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-cik-text shadow-sm dark:border-indigo-500/30 dark:bg-indigo-500/10"
+            className="mt-3 rounded-xl border border-cik-cta/30 bg-cik-pink/70 p-4 text-cik-text shadow-sm"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl bg-cik-surface px-2.5 py-1 text-cik-cta">
