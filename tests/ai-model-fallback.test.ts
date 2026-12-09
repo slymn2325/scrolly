@@ -21,6 +21,7 @@ vi.mock('pg', () => ({
 vi.mock('@/lib/db', () => ({
   getFactBySlugServer: getFactBySlugServerMock,
   getFactTranslationsServer: getFactTranslationsServerMock,
+  hasDatabaseUrl: () => false,
   upsertFactTranslationsServer: upsertFactTranslationsServerMock,
 }));
 
@@ -35,6 +36,7 @@ import {
 import type { FactCard } from '@/types/fact';
 
 const ORIGINAL_ENV = {
+  AUTH_SECRET: process.env.AUTH_SECRET,
   GEMINI_MODEL: process.env.GEMINI_MODEL,
   AI_MODEL_NAME: process.env.AI_MODEL_NAME,
   GEMINI_API_KEY: process.env.GEMINI_API_KEY,
@@ -90,6 +92,7 @@ function restoreEnv() {
 
 beforeEach(() => {
   restoreEnv();
+  delete process.env.AUTH_SECRET;
   delete process.env.GEMINI_MODEL;
   delete process.env.AI_MODEL_NAME;
   delete process.env.GEMINI_API_KEY;
@@ -148,6 +151,7 @@ describe('Gemini model selection and fallback chain', () => {
 
 describe('POST /api/facts/translate fallback API contract', () => {
   test('falls back to next Gemini candidate when primary model returns 404', async () => {
+    process.env.AUTH_SECRET = 'test-offline-translate-auth-secret';
     process.env.GEMINI_API_KEY = 'test-offline-gemini-key';
     getFactBySlugServerMock.mockResolvedValue(SAMPLE_FACT);
     getFactTranslationsServerMock.mockResolvedValue(null);
@@ -198,6 +202,7 @@ describe('POST /api/facts/translate fallback API contract', () => {
       new Request('http://localhost:3000/api/facts/translate', {
         method: 'POST',
         headers: {
+          authorization: 'Bearer test-offline-translate-auth-secret',
           'content-type': 'application/json',
           host: 'localhost:3000',
           origin: 'http://localhost:3000',

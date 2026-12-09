@@ -106,7 +106,7 @@ flowchart LR
 
 ## Hızlı Başlangıç
 
-**Gereksinim:** Node.js 22+
+**Gereksinim:** Node.js 22.x
 
 ```bash
 npm ci

@@ -178,7 +178,7 @@ interface FactDetailPageProps {
  * Full-page scientific insight, verified source, and quick comprehension check screen.
  * Replaces the old modal/portal detail sheet so everything operates as a full integrated page.
  */
-export default function FactDetailPage({
+const FactDetailPage = React.memo(function FactDetailPage({
   fact,
   isOpen = true,
   lang,
@@ -457,7 +457,7 @@ export default function FactDetailPage({
                   failed={gifFailed}
                   onFailed={() => setGifFailed(true)}
                 />
-                <div className="absolute inset-0 z-content bg-cik-bg/20" />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-content bg-cik-bg/20" />
               </div>
             ) : (
               <div className="mt-3">
@@ -832,4 +832,6 @@ export default function FactDetailPage({
       </div>
     </motion.div>
   );
-}
+});
+
+export default FactDetailPage;

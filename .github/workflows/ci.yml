@@ -19,44 +19,14 @@ jobs:
       - name: Setup Node.js 22
         uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version-file: 'package.json'
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
       - name: Validate scripts & fact JSON shards
-        run: |
-          shopt -s nullglob
-          scripts=(scripts/*.mjs scripts/*.cjs)
-          if [ ${#scripts[@]} -eq 0 ]; then
-            echo "No scripts found in scripts/" >&2
-            exit 1
-          fi
-          for script in "${scripts[@]}"; do
-            echo "Checking $script"
-            node --check "$script"
-          done
-          node scripts/generateFacts.mjs --dry-run
-          node --input-type=module -e "
-            import fs from 'node:fs';
-            import path from 'node:path';
-            const shardDir = 'public/data/facts';
-            const shards = fs.readdirSync(shardDir).filter((f) => f.endsWith('.json')).sort();
-            if (shards.length === 0) throw new Error('No JSON shards found in ' + shardDir);
-            for (const f of shards) {
-              const fullPath = path.join(shardDir, f);
-              const d = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
-              if (!Array.isArray(d) || d.length === 0) {
-                throw new Error('Invalid or empty fact shard: ' + fullPath);
-              }
-            }
-            console.log('Validated ' + shards.length + ' fact shards in ' + shardDir);
-            for (const g of ['data/factsGenerated.json', 'data/vocabularyGenerated.json']) {
-              const d = JSON.parse(fs.readFileSync(g, 'utf8'));
-              if (!Array.isArray(d)) throw new Error('Expected JSON array in ' + g);
-            }
-          "
+        run: node scripts/validate-ci.mjs
 
       - name: TypeScript type check
         run: npx tsc --noEmit
@@ -64,8 +34,17 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-      - name: Run unit & API tests
+      - name: Validate i18n dictionaries
+        run: npm run i18n:check
+
+      - name: Run test suite
         run: npm test
+
+      - name: ESLint guardrail checks
+        run: npm run test:eslint
+
+      - name: Media waterfall tests
+        run: npm run test:media
 
       - name: Sentry scrubbing and API 503 contract checks
         run: npm run test:sentry-api

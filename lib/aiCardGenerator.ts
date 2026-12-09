@@ -1,4 +1,3 @@
-import dns from 'node:dns/promises';
 import { NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import {
@@ -13,10 +12,10 @@ import {
   sanitizeVisualIntentQuery,
   type VisualIntentQueries,
 } from '@/lib/mediaMatcher';
-import { isBlockedMediaHost } from '@/lib/mediaProxyPolicy';
 import { extractPlainTextFromHtml } from '@/lib/htmlText';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import { enforceSameOrigin, timingSafeStringEqual } from '@/lib/requestSecurity';
+import { fetchPublicText, resolvePublicHttpTarget } from '@/lib/safePublicFetch';
 import type { AuthUserDto } from '@/types/auth';
 import type {
   CategoryId,
@@ -600,78 +599,12 @@ async function assertPublicHttpTarget(
   rawUrl: string,
   options?: { requireHttps?: boolean }
 ): Promise<URL> {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    throw new Error('invalid_source_url');
-  }
-  if (options?.requireHttps) {
-    if (parsed.protocol !== 'https:') {
-      throw new Error('unsupported_protocol');
-    }
-  } else if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error('unsupported_protocol');
-  }
-  if (parsed.username !== '' || parsed.password !== '') {
-    throw new Error('credentials_not_allowed');
-  }
-  const allowedPorts = options?.requireHttps ? ['', '443'] : ['', '80', '443'];
-  if (!allowedPorts.includes(parsed.port)) {
-    throw new Error('port_not_allowed');
-  }
-  if (isBlockedMediaHost(parsed.hostname)) {
-    throw new Error('blocked_private_host');
-  }
-
-  const lookupResults = await dns.lookup(parsed.hostname, { all: true }).catch(() => null);
-  if (!lookupResults || lookupResults.length === 0) {
-    throw new Error('dns_resolution_failed');
-  }
-  for (const record of lookupResults) {
-    if (isBlockedMediaHost(record.address)) {
-      throw new Error('blocked_private_ip');
-    }
-  }
-  return parsed;
+  const resolved = await resolvePublicHttpTarget(rawUrl, {
+    invalidUrlErrorCode: 'invalid_source_url',
+    requireHttps: options?.requireHttps,
+  });
+  return resolved.url;
 }
-
-async function readBoundedBytesText(response: Response, maxBytes: number): Promise<string> {
-  if (!response.body) {
-    return (await response.text()).slice(0, maxBytes);
-  }
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value || value.byteLength === 0) continue;
-    const remaining = maxBytes - total;
-    if (remaining <= 0) {
-      await reader.cancel().catch(() => {});
-      break;
-    }
-    if (value.byteLength > remaining) {
-      chunks.push(value.subarray(0, remaining));
-      total += remaining;
-      await reader.cancel().catch(() => {});
-      break;
-    }
-    chunks.push(value);
-    total += value.byteLength;
-  }
-
-  const combined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder('utf-8', { fatal: false }).decode(combined);
-}
-
 function truncateUtf8ToBytes(text: string, maxBytes: number): string {
   const buf = Buffer.from(text, 'utf8');
   if (buf.byteLength <= maxBytes) return text;
@@ -684,70 +617,39 @@ export async function fetchAndSanitizeSourceUrl(rawUrl: string): Promise<{
   pageTitle: string;
   text: string;
 }> {
-  let currentUrl = await assertPublicHttpTarget(rawUrl);
-  const deadline = Date.now() + SOURCE_FETCH_TIMEOUT_MS;
+  const fetched = await fetchPublicText(rawUrl, {
+    maxBytes: SOURCE_HTML_MAX_DOWNLOAD_BYTES,
+    maxRedirects: 3,
+    timeoutMs: SOURCE_FETCH_TIMEOUT_MS,
+    userAgent: 'ScrollyCardGenerator/1.0 (+https://scrolly.live)',
+    invalidUrlErrorCode: 'invalid_source_url',
+    httpStatusErrorPrefix: 'source_http_',
+    fetchFailedErrorCode: 'source_fetch_failed',
+  });
 
-  for (let hop = 0; hop <= 3; hop += 1) {
-    const remainingMs = Math.max(800, deadline - Date.now());
-    const res = await fetch(currentUrl.toString(), {
-      method: 'GET',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(Math.min(SOURCE_FETCH_TIMEOUT_MS, remainingMs)),
-      headers: {
-        Accept: 'text/html, text/plain;q=0.9, application/xhtml+xml;q=0.8',
-        'User-Agent': 'ScrollyCardGenerator/1.0 (+https://scrolly.live)',
-      },
-    });
-
-    if (res.status >= 300 && res.status < 400) {
-      const location = res.headers.get('location');
-      if (!location || hop === 3) throw new Error('too_many_redirects');
-      const nextUrl = new URL(location, currentUrl);
-      currentUrl = await assertPublicHttpTarget(nextUrl.toString());
-      continue;
-    }
-
-    if (!res.ok) {
-      throw new Error(`source_http_${res.status}`);
-    }
-
-    const contentType = (res.headers.get('content-type') || '').toLowerCase();
-    if (
-      contentType &&
-      !contentType.includes('text/html') &&
-      !contentType.includes('text/plain') &&
-      !contentType.includes('application/xhtml+xml')
-    ) {
-      throw new Error('unsupported_content_type');
-    }
-
-    const rawBody = await readBoundedBytesText(res, SOURCE_HTML_MAX_DOWNLOAD_BYTES);
-    let pageTitle = '';
-    let stripped = rawBody;
-    if (!contentType.includes('text/plain')) {
-      const extracted = extractPlainTextFromHtml(rawBody);
-      pageTitle = sanitizeDisplayText(decodeHtmlEntities(extracted.rawTitle), 140);
-      stripped = extracted.plainText;
-    }
-
-    const cleanText = truncateUtf8ToBytes(
-      decodeHtmlEntities(stripped).replace(/\s+/g, ' ').trim(),
-      SOURCE_FETCH_MAX_TEXT_BYTES
-    );
-
-    if (cleanText.length < 60) {
-      throw new Error('insufficient_source_text');
-    }
-
-    return {
-      finalUrl: currentUrl.toString(),
-      hostLabel: currentUrl.hostname.replace(/^www\./i, ''),
-      pageTitle,
-      text: cleanText,
-    };
+  let pageTitle = '';
+  let stripped = fetched.body;
+  if (!fetched.contentType.includes('text/plain')) {
+    const extracted = extractPlainTextFromHtml(fetched.body);
+    pageTitle = sanitizeDisplayText(decodeHtmlEntities(extracted.rawTitle), 140);
+    stripped = extracted.plainText;
   }
 
-  throw new Error('source_fetch_failed');
+  const cleanText = truncateUtf8ToBytes(
+    decodeHtmlEntities(stripped).replace(/\s+/g, ' ').trim(),
+    SOURCE_FETCH_MAX_TEXT_BYTES
+  );
+
+  if (cleanText.length < 60) {
+    throw new Error('insufficient_source_text');
+  }
+
+  return {
+    finalUrl: fetched.finalUrl,
+    hostLabel: fetched.hostLabel,
+    pageTitle,
+    text: cleanText,
+  };
 }
 
 function extractJsonCandidate(rawText: string): Record<string, unknown> | null {
