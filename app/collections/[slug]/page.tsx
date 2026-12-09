@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import HtmlLangSync from '@/components/HtmlLangSync';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import {
@@ -24,7 +25,7 @@ import { getAllFactsServer } from '@/lib/db';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
 import { fitDocumentTitle } from '@/utils/factSeo';
-import { buildFactHref, getFactPrimarySlug } from '@/utils/factsData';
+import { getFactPrimarySlug, getFactUrl } from '@/utils/factsData';
 import { CATEGORY_SUB_ICON_MAP } from '@/utils/fluentAssets';
 
 export const revalidate = 3600;
@@ -147,7 +148,7 @@ export default async function CollectionPage({
         itemListElement: facts.map((fact, idx) => ({
           '@type': 'ListItem',
           position: idx + 1,
-          url: `https://scrolly.live${buildFactHref(getFactPrimarySlug(fact), lang)}`,
+          url: `https://scrolly.live${getFactUrl(fact, lang)}`,
           name: fact[lang].title,
         })),
       },
@@ -237,7 +238,7 @@ export default async function CollectionPage({
           </nav>
         </header>
 
-        <main className="mx-auto max-w-[42.5rem] px-4 pt-6">
+        <MainLandmark className="mx-auto max-w-[42.5rem] scroll-mt-36 px-4 pt-6">
           <nav
             aria-label="Breadcrumb"
             className="mb-4 flex items-center gap-1.5 text-xs font-semibold text-cik-text"
@@ -298,8 +299,7 @@ export default async function CollectionPage({
 
             <div className="grid gap-4 sm:grid-cols-2">
               {facts.map((fact) => {
-                const primarySlug = getFactPrimarySlug(fact);
-                const factHref = buildFactHref(primarySlug, lang);
+                const factHref = getFactUrl(fact, lang);
                 const catMeta = getCategoryMeta(fact.category);
                 const content = fact[lang];
                 const sourceName =
@@ -356,7 +356,7 @@ export default async function CollectionPage({
               })}
             </div>
           </section>
-        </main>
+        </MainLandmark>
 
         <SiteTrustFooter lang={lang} />
       </div>

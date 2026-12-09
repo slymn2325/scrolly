@@ -68,7 +68,13 @@
         "unit": "sheets",
         "correctValue": 16
       }
-    }
+    },
+    "seriesSlug": "art_design-series-1",
+    "relatedSlugs": [
+      "how-bauhaus-unified-craft-and-modern-industry",
+      "order-three-landmarks-of-architectural-engineering",
+      "the-summit-that-rebuilt-global-money"
+    ]
   },
   {
     "id": "art_design-02",
@@ -139,7 +145,13 @@
         "unit": "",
         "correctValue": 1919
       }
-    }
+    },
+    "seriesSlug": "art_design-series-1",
+    "relatedSlugs": [
+      "why-newton-put-seven-hues-on-the-color-wheel",
+      "why-folding-a4-never-distorts-its-proportions",
+      "game-theory-inside-a-slim-phd-thesis"
+    ]
   },
   {
     "id": "art_design-03",
@@ -210,6 +222,633 @@
         "unit": "colors",
         "correctValue": 7
       }
-    }
+    },
+    "seriesSlug": "art_design-series-1",
+    "relatedSlugs": [
+      "renaissance-blue-pigment-more-expensive-than-gold",
+      "how-bauhaus-unified-craft-and-modern-industry",
+      "the-80-20-rule-born-from-land-records"
+    ]
+  },
+  {
+    "id": "art_design-04",
+    "category": "art_design",
+    "accentColor": "#ec4899",
+    "iconName": "Sparkles",
+    "emoji": "🎨",
+    "readingTimeSec": 25,
+    "visualQuery": "lapis lazuli ultramarine blue pigment painting",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "The Met / Ultramarine Pigment",
+    "sourceUrl": "https://www.metmuseum.org/toah/hd/pigment/hd_pigment.htm",
+    "tr": {
+      "title": "Rönesans’ta Altından Daha Pahalı Olan Mavi Pigment",
+      "slug": "ronesansta-altindan-daha-pahali-olan-mavi-pigment",
+      "factText": "Gerçek ultramarin mavisi, yalnızca Afganistan’daki lapis lazuli taşından öğütülerek elde edildiği için Rönesans’ta ağırlığınca altından pahalıydı.",
+      "deepDiveDetail": "Bu olağanüstü maliyet nedeniyle sipariş veren hamiler, sözleşmelerde ressamın hangi figürlerde gerçek ultramarin kullanacağını gramına kadar belirtirdi.",
+      "sourceHint": "Metropolitan Museum of Art",
+      "sourceName": "The Met / Ultramarine Pigment",
+      "sourceUrl": "https://www.metmuseum.org/toah/hd/pigment/hd_pigment.htm",
+      "tag": "Sanat Tarihi",
+      "quiz": {
+        "question": "Rönesans tablolarında gerçek ultramarin mavisinin bu kadar sınırlı kullanılmasının sebebi neydi?",
+        "options": [
+          "Yalnızca uzak Afganistan madenlerinden gelen lapis lazuliden zahmetle elde edilmesi",
+          "Mavi rengin tuvalde birkaç günde solması",
+          "Kilisenin mavi boyayı tamamen yasaklaması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Lapis lazulinin nadirliği ve saflaştırma işçiliği, ultramarini altından bile değerli kılıyordu."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Jean-Baptiste Guimet sentetik ultramarin pigmentini hangi yılda kimyasal olarak üretti?",
+        "min": 1750,
+        "max": 1900,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1826
+      }
+    },
+    "en": {
+      "title": "The Renaissance Blue Pigment More Expensive Than Gold",
+      "slug": "renaissance-blue-pigment-more-expensive-than-gold",
+      "factText": "True ultramarine was ground from Afghan lapis lazuli, making it pricier by weight than gold in Renaissance Europe.",
+      "deepDiveDetail": "Patrons wrote ultramarine allowances into painting contracts, reserving the vivid blue for key figures until synthetic ultramarine arrived in the 1820s.",
+      "sourceHint": "Metropolitan Museum of Art",
+      "sourceName": "The Met / Ultramarine Pigment",
+      "sourceUrl": "https://www.metmuseum.org/toah/hd/pigment/hd_pigment.htm",
+      "tag": "Art History",
+      "quiz": {
+        "question": "Why was genuine ultramarine blue rationed in Renaissance painting contracts?",
+        "options": [
+          "It had to be imported and painstakingly purified from rare Afghan lapis lazuli",
+          "It faded to gray within a week",
+          "It could only be applied to stone walls"
+        ],
+        "correctIndex": 0,
+        "explanation": "Long-distance sourcing and labor-intensive extraction made ultramarine costlier than gold."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Jean-Baptiste Guimet invent affordable synthetic ultramarine?",
+        "min": 1750,
+        "max": 1900,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1826
+      }
+    },
+    "seriesSlug": "art_design-series-1",
+    "relatedSlugs": [
+      "circuit-style-diagram-that-reinvented-every-subway-map",
+      "why-newton-put-seven-hues-on-the-color-wheel",
+      "mental-shortcut-that-predicts-when-compounding-doubles-your-money"
+    ]
+  },
+  {
+    "id": "art_design-05",
+    "category": "art_design",
+    "accentColor": "#ec4899",
+    "iconName": "Sparkles",
+    "emoji": "🚇",
+    "readingTimeSec": 26,
+    "visualQuery": "london underground tube map graphic design",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "London Transport Museum / Harry Beck Map",
+    "sourceUrl": "https://www.ltmuseum.co.uk/collections/stories/design/harry-beck-and-tube-map",
+    "tr": {
+      "title": "Coğrafyayı Bükerek Dünyadaki Tüm Metro Haritalarını Değiştiren Çizim",
+      "slug": "cografyayi-bukerek-dunyadaki-tum-metro-haritalarini-degistiren-cizim",
+      "factText": "Elektrik teknik ressamı Harry Beck, Londra Metrosu’nu gerçek mesafeler yerine devre şeması mantığıyla çizerek bilgi tasarımında devrim yarattı.",
+      "deepDiveDetail": "Yalnızca yatay, dikey ve 45 derecelik açılar kullanan diyagram, yer altındaki yolcuların gerçek mesafeden çok durak sırasına ve aktarmalara odaklandığını fark etti.",
+      "sourceHint": "London Transport Museum",
+      "sourceName": "London Transport Museum / Harry Beck Map",
+      "sourceUrl": "https://www.ltmuseum.co.uk/collections/stories/design/harry-beck-and-tube-map",
+      "tag": "Bilgi Tasarımı",
+      "quiz": {
+        "question": "Harry Beck’in metro haritasını önceki coğrafi haritalardan çok daha okunaklı kılan temel fikir neydi?",
+        "options": [
+          "Gerçek mesafeler yerine durak sırası ve aktarma bağlantılarına odaklanan şematik düzen",
+          "Her sokağı birebir ölçekle haritaya eklemesi",
+          "Tüm hatları tek bir gri renkle çizmesi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Yer altındaki yolcu için topoloji ve aktarma noktaları gerçek coğrafi mesafeden daha işlevseldir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Harry Beck’in ikonik Londra Metrosu diyagramı yolculara ilk kez hangi yılda dağıtıldı?",
+        "min": 1900,
+        "max": 1970,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1933
+      }
+    },
+    "en": {
+      "title": "The Circuit-Style Diagram That Reinvented Every Subway Map",
+      "slug": "circuit-style-diagram-that-reinvented-every-subway-map",
+      "factText": "Electrical draftsman Harry Beck threw away geographic scale to redraw the London Underground like a clean circuit diagram.",
+      "deepDiveDetail": "Using only horizontal, vertical, and 45-degree lines, Beck realized underground riders care about stop order and interchanges far more than surface distances.",
+      "sourceHint": "London Transport Museum",
+      "sourceName": "London Transport Museum / Harry Beck Map",
+      "sourceUrl": "https://www.ltmuseum.co.uk/collections/stories/design/harry-beck-and-tube-map",
+      "tag": "Information Design",
+      "quiz": {
+        "question": "What design insight made Harry Beck’s London Tube map instantly easier to read?",
+        "options": [
+          "Prioritizing station sequence and connections over true geographic distance",
+          "Drawing every street above ground to exact scale",
+          "Removing color coding from transit lines"
+        ],
+        "correctIndex": 0,
+        "explanation": "Topological clarity matches how riders actually navigate underground transfers."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year was Harry Beck’s iconic Tube map first published for London commuters?",
+        "min": 1900,
+        "max": 1970,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1933
+      }
+    },
+    "seriesSlug": "art_design-series-1",
+    "relatedSlugs": [
+      "neutral-typeface-that-quietly-took-over-city-signage",
+      "renaissance-blue-pigment-more-expensive-than-gold",
+      "how-used-cars-explained-why-markets-can-collapse-without-trust"
+    ]
+  },
+  {
+    "id": "art_design-06",
+    "category": "art_design",
+    "accentColor": "#ec4899",
+    "iconName": "Sparkles",
+    "emoji": "🔤",
+    "readingTimeSec": 24,
+    "visualQuery": "swiss typography helvetica poster clean lettering",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "MoMA / Helvetica Typeface",
+    "sourceUrl": "https://www.moma.org/collection/works/139326",
+    "tr": {
+      "title": "Tarafsızlığıyla Modern Şehir Tabelalarını Ele Geçiren Yazı Tipi",
+      "slug": "tarafsizligiyla-modern-sehir-tabelalarini-ele-geciren-yazi-tipi",
+      "factText": "İsviçre’de Max Miedinger ve Eduard Hoffmann tarafından tasarlanan Helvetica, yüksek x-yüksekliği ve net hatlarıyla modern kurumsal kimliğin simgesi oldu.",
+      "deepDiveDetail": "İlk adı Neue Haas Grotesk olan yazı tipi, İsviçre’nin Latince adı Helvetia’dan esinlenerek yeniden adlandırıldı ve dünya genelinde yönlendirme sistemlerine yayıldı.",
+      "sourceHint": "MoMA — Helvetica",
+      "sourceName": "MoMA / Helvetica Typeface",
+      "sourceUrl": "https://www.moma.org/collection/works/139326",
+      "tag": "Tipografi",
+      "quiz": {
+        "question": "Helvetica’nın yönlendirme tabelalarında yaygın tercih edilmesinin temel nedeni nedir?",
+        "options": [
+          "Uzaktan okunabilirliği artıran yüksek x-yüksekliği ve nötr geometrik dengesi",
+          "Her harfin el yazısı gibi farklı eğimde olması",
+          "Yalnızca büyük harflerden oluşması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Temiz, süssüz ve dengeli harf oranları farklı boyutlarda yüksek okunurluk sunar."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Helvetica (ilk adıyla Neue Haas Grotesk) İsviçre’de hangi yılda tasarlandı?",
+        "min": 1920,
+        "max": 1990,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1957
+      }
+    },
+    "en": {
+      "title": "The Neutral Typeface That Quietly Took Over City Signage",
+      "slug": "neutral-typeface-that-quietly-took-over-city-signage",
+      "factText": "Designed in Switzerland by Max Miedinger and Eduard Hoffmann, Helvetica’s tall x-height and crisp counters made it a global design standard.",
+      "deepDiveDetail": "Originally named Neue Haas Grotesk and renamed after Helvetia (Latin for Switzerland), the typeface became ubiquitous from subway signs to airline liveries.",
+      "sourceHint": "MoMA — Helvetica",
+      "sourceName": "MoMA / Helvetica Typeface",
+      "sourceUrl": "https://www.moma.org/collection/works/139326",
+      "tag": "Typography",
+      "quiz": {
+        "question": "What typographic quality made Helvetica ideal for public transit and signage?",
+        "options": [
+          "Its tall x-height, tight clarity, and neutral legibility at a glance",
+          "Ornate decorative serifs on every letter",
+          "Irregular handwritten stroke widths"
+        ],
+        "correctIndex": 0,
+        "explanation": "Clean sans-serif proportions keep words legible even from a distance or in motion."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year was Helvetica originally created in Switzerland?",
+        "min": 1920,
+        "max": 1990,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1957
+      }
+    },
+    "seriesSlug": "art_design-series-2",
+    "relatedSlugs": [
+      "were-ancient-greek-marble-statues-really-pure-white",
+      "circuit-style-diagram-that-reinvented-every-subway-map",
+      "why-making-technology-more-efficient-can-increase-total-usage"
+    ]
+  },
+  {
+    "id": "art_design-07",
+    "category": "art_design",
+    "accentColor": "#ec4899",
+    "iconName": "Sparkles",
+    "emoji": "🏛️",
+    "readingTimeSec": 23,
+    "visualQuery": "ancient greek marble statue painted color",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "The Met / Chroma: Ancient Sculpture in Color",
+    "sourceUrl": "https://www.metmuseum.org/exhibitions/chroma",
+    "mythFact": {
+      "claim": "Classical Greek and Roman marble statues were intentionally left pure, unpainted white to celebrate minimalist purity.",
+      "claim_en": "Classical Greek and Roman marble statues were intentionally left pure, unpainted white to celebrate minimalist purity.",
+      "claim_tr": "Antik Yunan ve Roma mermer heykelleri, minimalist bir estetik uğruna bilerek tamamen beyaz ve boyasız bırakılmıştı.",
+      "verdict": "myth",
+      "explanation": "Microscopic pigment analysis and ultraviolet imaging prove ancient statues and temples were vividly painted in reds, blues, ochres, and gold leaf; centuries of weathering stripped the paint away.",
+      "explanation_en": "Microscopic pigment analysis and ultraviolet imaging prove ancient statues and temples were vividly painted in reds, blues, ochres, and gold leaf; centuries of weathering stripped the paint away.",
+      "explanation_tr": "Mikroskobik pigment analizi ve UV görüntüleme, antik heykel ve tapınakların kırmızı, mavi, aşı boyası ve altın varakla canlı biçimde boyandığını; boyaların yüzyıllar içinde aşındığını kanıtlar."
+    },
+    "tr": {
+      "title": "Antik Yunan Heykelleri Gerçekten Bembeyaz mıydı?",
+      "slug": "antik-yunan-heykelleri-gercekten-bembeyaz-miydi",
+      "factText": "Bugün müzelerde bembeyaz gördüğümüz antik mermer heykeller, kendi dönemlerinde parlak pigmentlerle baştan aşağı boyalıydı.",
+      "deepDiveDetail": "Modern spektroskopi, bu yüzeylerde Mısır mavisi ve zinober kırmızısı kalıntılarını ortaya çıkarıyor; boyalar yüzyıllar içinde toprağın altında aşındı.",
+      "sourceHint": "The Met — Chroma",
+      "sourceName": "The Met / Chroma: Ancient Sculpture in Color",
+      "sourceUrl": "https://www.metmuseum.org/exhibitions/chroma",
+      "tag": "Sanat Miti",
+      "quiz": {
+        "question": "Bilim insanları antik mermer heykellerin renkli olduğunu nasıl kanıtladı?",
+        "options": [
+          "UV ışık ve mikroskobik spektroskopi ile yüzeyde kalan pigment izlerini tespit ederek",
+          "Heykellerin içine saklanmış boya kutuları bularak",
+          "Mermerin güneş ışığında kendiliğinden renklendiğini gözlemleyerek"
+        ],
+        "correctIndex": 0,
+        "explanation": "Gözle görülmeyen mineral pigment izleri UV ve X-ışını analizleriyle haritalanabilmektedir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Atina’daki Parthenon Tapınağı yaklaşık MÖ kaç yılında tamamlandı?",
+        "min": 300,
+        "max": 600,
+        "step": 2,
+        "unit": "MÖ",
+        "correctValue": 438
+      }
+    },
+    "en": {
+      "title": "Were Ancient Greek Marble Statues Really Pure White?",
+      "slug": "were-ancient-greek-marble-statues-really-pure-white",
+      "factText": "Classical statues were vividly painted with mineral pigments and gold—centuries of burial and weathering left them bare white.",
+      "deepDiveDetail": "Modern spectroscopy detects Egyptian blue, cinnabar red, and ochre traces clinging to microscopic pores in ancient sculptures.",
+      "sourceHint": "The Met — Chroma",
+      "sourceName": "The Met / Chroma: Ancient Sculpture in Color",
+      "sourceUrl": "https://www.metmuseum.org/exhibitions/chroma",
+      "tag": "Art Myth",
+      "quiz": {
+        "question": "How did conservators confirm that classical marble sculptures were originally colorful?",
+        "options": [
+          "By detecting microscopic mineral pigment traces with UV and spectroscopy",
+          "By finding sealed paint jars inside the pedestals",
+          "Because marble naturally turns red in museums"
+        ],
+        "correctIndex": 0,
+        "explanation": "Trace pigments invisible to the naked eye still cling to tiny pores in the carved stone."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Around which year BCE was the Parthenon in Athens completed?",
+        "min": 300,
+        "max": 600,
+        "step": 2,
+        "unit": "BCE",
+        "correctValue": 438
+      }
+    },
+    "seriesSlug": "art_design-series-2",
+    "relatedSlugs": [
+      "did-van-gogh-really-sell-only-one-painting-in-his-lifetime",
+      "neutral-typeface-that-quietly-took-over-city-signage",
+      "did-tulip-mania-really-bankrupt-the-dutch-economy"
+    ]
+  },
+  {
+    "id": "art_design-08",
+    "category": "art_design",
+    "accentColor": "#ec4899",
+    "iconName": "Sparkles",
+    "emoji": "🌻",
+    "readingTimeSec": 23,
+    "visualQuery": "van gogh starry night impasto painting brushwork",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Van Gogh Museum / Myths About Vincent",
+    "sourceUrl": "https://www.vangoghmuseum.nl/en/art-and-stories/stories/all-stories/5-things-you-might-not-know-about-vincent-van-gogh",
+    "mythFact": {
+      "claim": "Vincent van Gogh only ever sold a single painting during his entire lifetime.",
+      "claim_en": "Vincent van Gogh only ever sold a single painting during his entire lifetime.",
+      "claim_tr": "Vincent van Gogh tüm yaşamı boyunca yalnızca tek bir tablo satabildi.",
+      "verdict": "myth",
+      "explanation": "While \"The Red Vineyard\" is his most famous lifetime sale, Van Gogh Museum records document additional sales and trades of drawings and paintings during his life.",
+      "explanation_en": "While \"The Red Vineyard\" is his most famous lifetime sale, Van Gogh Museum records document additional sales and trades of drawings and paintings during his life.",
+      "explanation_tr": "\"Kırmızı Üzüm Bağı\" en bilinen satışı olsa da Van Gogh Müzesi kayıtları, sanatçının yaşamı boyunca başka çizim ve tablolar da sattığını belgeler."
+    },
+    "tr": {
+      "title": "Van Gogh Yaşamı Boyunca Gerçekten Sadece Bir Tablo mu Sattı?",
+      "slug": "van-gogh-yasami-boyunca-gercekten-sadece-bir-tablo-mu-satti",
+      "factText": "Ünlü efsanenin aksine Van Gogh Müzesi belgeleri, sanatçının yaşamında birden fazla eser sattığını gösteriyor.",
+      "deepDiveDetail": "1890’da Brüksel’de satılan \"Kırmızı Üzüm Bağı\" dışında Paris ve Londra’da kayda geçmiş başka küçük satışları da vardı.",
+      "sourceHint": "Van Gogh Museum",
+      "sourceName": "Van Gogh Museum / Myths About Vincent",
+      "sourceUrl": "https://www.vangoghmuseum.nl/en/art-and-stories/stories/all-stories/5-things-you-might-not-know-about-vincent-van-gogh",
+      "tag": "Sanat Miti",
+      "quiz": {
+        "question": "Van Gogh’un yaşamı boyunca yalnızca tek tablo sattığı efsanesi neden eksiktir?",
+        "options": [
+          "Müze arşivleri başka çizim ve tablo satışlarını da belgelediği için",
+          "Yaşarken Avrupa’nın en zengin ressamı olduğu için",
+          "Hiçbir tablosunu sergilemediği için"
+        ],
+        "correctIndex": 0,
+        "explanation": "Kırmızı Üzüm Bağı tek bilinen resmi sergi satışı olsa da başka satışlar da kayıtlarda yer alır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Vincent van Gogh ikonik \"Yıldızlı Gece\" tablosunu hangi yılda tamamladı?",
+        "min": 1860,
+        "max": 1910,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1889
+      }
+    },
+    "en": {
+      "title": "Did Van Gogh Really Sell Only One Painting in His Lifetime?",
+      "slug": "did-van-gogh-really-sell-only-one-painting-in-his-lifetime",
+      "factText": "Despite the famous legend, Van Gogh Museum archives confirm he sold more than one artwork while alive.",
+      "deepDiveDetail": "Although \"The Red Vineyard\" remains his most celebrated lifetime sale, records show additional sales of drawings and paintings through dealers.",
+      "sourceHint": "Van Gogh Museum",
+      "sourceName": "Van Gogh Museum / Myths About Vincent",
+      "sourceUrl": "https://www.vangoghmuseum.nl/en/art-and-stories/stories/all-stories/5-things-you-might-not-know-about-vincent-van-gogh",
+      "tag": "Art Myth",
+      "quiz": {
+        "question": "Why is the \"Van Gogh sold only one painting\" story inaccurate?",
+        "options": [
+          "Archival records document additional painting and drawing sales during his life",
+          "He was the richest painter in Paris",
+          "He never sold any paintings at all"
+        ],
+        "correctIndex": 0,
+        "explanation": "His sales were modest, not literally limited to a single canvas."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Vincent van Gogh paint \"The Starry Night\"?",
+        "min": 1860,
+        "max": 1910,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1889
+      }
+    },
+    "seriesSlug": "art_design-series-2",
+    "relatedSlugs": [
+      "order-three-revolutions-that-redefined-visual-design",
+      "were-ancient-greek-marble-statues-really-pure-white",
+      "did-ancient-societies-really-run-on-pure-barter-before-coins"
+    ]
+  },
+  {
+    "id": "art_design-09",
+    "category": "art_design",
+    "accentColor": "#ec4899",
+    "iconName": "Sparkles",
+    "emoji": "⏳",
+    "readingTimeSec": 25,
+    "visualQuery": "renaissance perspective bauhaus digital design timeline",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Britannica / Linear Perspective & Modern Design",
+    "sourceUrl": "https://www.britannica.com/art/perspective-art",
+    "timelineEvents": [
+      {
+        "year": "1415",
+        "sortYear": 1415,
+        "title": "Filippo Brunelleschi demonstrates mathematical linear perspective",
+        "title_en": "Filippo Brunelleschi demonstrates mathematical linear perspective",
+        "title_tr": "Filippo Brunelleschi matematiksel doğrusal perspektifi kanıtladı",
+        "detail": "Transformed flat panels into convincing three-dimensional space.",
+        "detail_en": "Transformed flat panels into convincing three-dimensional space.",
+        "detail_tr": "Düz yüzeylerde derinlik yanılsaması yaratan kaçış noktası kurallarını ortaya koydu."
+      },
+      {
+        "year": "1839",
+        "sortYear": 1839,
+        "title": "Daguerreotype introduces practical public photography",
+        "title_en": "Daguerreotype introduces practical public photography",
+        "title_tr": "Dagerreyotip ile pratik fotoğrafçılık dünyaya duyuruldu",
+        "detail": "Freed painters from literal documentation and fueled Impressionism.",
+        "detail_en": "Freed painters from literal documentation and fueled Impressionism.",
+        "detail_tr": "Ressamları birebir belgeleme zorunluluğundan kurtararak modern akımları tetikledi."
+      },
+      {
+        "year": "1984",
+        "sortYear": 1984,
+        "title": "Graphical user interfaces launch desktop publishing era",
+        "title_en": "Graphical user interfaces launch desktop publishing era",
+        "title_tr": "Grafik arayüzlü bilgisayarlar masaüstü yayıncılığı başlattı",
+        "detail": "Put digital typography and layout tools directly on designers’ desks.",
+        "detail_en": "Put digital typography and layout tools directly on designers’ desks.",
+        "detail_tr": "Dijital tipografi ve sayfa tasarımını doğrudan tasarımcıların masasına taşıdı."
+      }
+    ],
+    "tr": {
+      "title": "Görsel Tasarımı Yeniden Tanımlayan Üç Devrimi Sırala",
+      "slug": "gorsel-tasarimi-yeniden-tanimlayan-uc-devrimi-sirala",
+      "factText": "Doğrusal perspektiften fotoğrafın icadına ve masaüstü yayıncılığa kadar araçlar her seferinde estetiği dönüştürdü.",
+      "deepDiveDetail": "Fotoğrafın doğuşu gerçekçiliği mekanikleştirince ressamlar ışık ve soyutlamaya yöneldi; grafik arayüzler ise tipografiyi demokratikleştirdi.",
+      "sourceHint": "Britannica",
+      "sourceName": "Britannica / Linear Perspective & Modern Design",
+      "sourceUrl": "https://www.britannica.com/art/perspective-art",
+      "tag": "Tasarım Zaman Çizelgesi",
+      "quiz": {
+        "question": "Fotoğrafçılığın yaygınlaşması resim sanatını nasıl etkiledi?",
+        "options": [
+          "Birebir kopyalama zorunluluğunu azaltarak Empresyonizm gibi yenilikçi akımları hızlandırdı",
+          "Yağlı boya kullanımını tamamen bitirdi",
+          "Perspektif kurallarını yasakladı"
+        ],
+        "correctIndex": 0,
+        "explanation": "Kamera gerçekliği kaydederken ressamlar duygu, ışık ve soyut biçimleri keşfetmeye yöneldi."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Louis Daguerre’in fotoğraf süreci Fransa’da resmen hangi yılda duyuruldu?",
+        "min": 1790,
+        "max": 1890,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1839
+      }
+    },
+    "en": {
+      "title": "Order Three Revolutions That Redefined Visual Design",
+      "slug": "order-three-revolutions-that-redefined-visual-design",
+      "factText": "From mathematical perspective to photography and desktop publishing, new visual tools repeatedly reshaped art and design.",
+      "deepDiveDetail": "Each breakthrough shifted what creators focused on—turning flatness into depth, freeing painting toward abstraction, and democratizing typography.",
+      "sourceHint": "Britannica",
+      "sourceName": "Britannica / Linear Perspective & Modern Design",
+      "sourceUrl": "https://www.britannica.com/art/perspective-art",
+      "tag": "Design Timeline",
+      "quiz": {
+        "question": "How did the rise of photography influence painting?",
+        "options": [
+          "It freed artists from strict photorealism and catalyzed movements like Impressionism",
+          "It ended the use of oil paint in Europe",
+          "It banned geometric perspective"
+        ],
+        "correctIndex": 0,
+        "explanation": "Once cameras captured literal likenesses, painters explored light, color, and abstraction."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year was the daguerreotype photographic process publicly announced?",
+        "min": 1790,
+        "max": 1890,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1839
+      }
+    },
+    "seriesSlug": "art_design-series-2",
+    "relatedSlugs": [
+      "order-three-landmarks-of-architectural-engineering",
+      "did-van-gogh-really-sell-only-one-painting-in-his-lifetime",
+      "order-three-turning-points-in-global-finance"
+    ]
+  },
+  {
+    "id": "art_design-10",
+    "category": "art_design",
+    "accentColor": "#ec4899",
+    "iconName": "Sparkles",
+    "emoji": "🏗️",
+    "readingTimeSec": 25,
+    "visualQuery": "architecture gothic modernist glass skyscraper",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Britannica / History of Architecture",
+    "sourceUrl": "https://www.britannica.com/topic/architecture",
+    "timelineEvents": [
+      {
+        "year": "1144",
+        "sortYear": 1144,
+        "title": "Basilica of Saint-Denis pioneers Gothic ribbed vaults and stained glass",
+        "title_en": "Basilica of Saint-Denis pioneers Gothic ribbed vaults and stained glass",
+        "title_tr": "Saint-Denis Bazilikası Gotik kaburgalı tonoz ve vitray çağını başlattı",
+        "detail": "Directed structural weight outward to open tall luminous walls.",
+        "detail_en": "Directed structural weight outward to open tall luminous walls.",
+        "detail_tr": "Yükü dış payandalara aktararak yüksek ve ışıklı duvarlar sağladı."
+      },
+      {
+        "year": "1851",
+        "sortYear": 1851,
+        "title": "London’s Crystal Palace showcases prefabricated iron and glass",
+        "title_en": "London’s Crystal Palace showcases prefabricated iron and glass",
+        "title_tr": "Londra’daki Kristal Saray prefabrik demir ve cam mimarisini sergiledi",
+        "detail": "Modular industrial parts allowed rapid assembly on an unprecedented scale.",
+        "detail_en": "Modular industrial parts allowed rapid assembly on an unprecedented scale.",
+        "detail_tr": "Modüler endüstriyel parçalarla benzeri görülmemiş hızda dev bir yapı kuruldu."
+      },
+      {
+        "year": "1973",
+        "sortYear": 1973,
+        "title": "Sydney Opera House opens with precast concrete sail shells",
+        "title_en": "Sydney Opera House opens with precast concrete sail shells",
+        "title_tr": "Sidney Opera Binası küresel geometriye dayalı kabuk çatısıyla açıldı",
+        "detail": "All roof shells were derived from sections of a single sphere.",
+        "detail_en": "All roof shells were derived from sections of a single sphere.",
+        "detail_tr": "Tüm çatı kabukları tek bir kürenin geometrik kesitlerinden üretildi."
+      }
+    ],
+    "tr": {
+      "title": "Mimaride Malzeme ve Işık Devriminin Üç Simgesi",
+      "slug": "mimaride-malzeme-ve-isik-devriminin-uc-simgesi",
+      "factText": "Gotik tonozlardan prefabrik cam saraylara ve küresel beton kabuklara kadar mimari, yapısal mühendislikle birlikte evrildi.",
+      "deepDiveDetail": "Jørn Utzon’un Sidney Opera Binası’ndaki tüm yelken kabuklarını tek bir kürenin parçalarından türetmesi, karmaşık heykelsi formların prefabrik üretilebilmesini sağladı.",
+      "sourceHint": "Britannica",
+      "sourceName": "Britannica / History of Architecture",
+      "sourceUrl": "https://www.britannica.com/topic/architecture",
+      "tag": "Mimari Zaman Çizelgesi",
+      "quiz": {
+        "question": "Sidney Opera Binası’nın ikonik yelken kabukları üretim kolaylığı için hangi geometrik fikre dayandırıldı?",
+        "options": [
+          "Tüm kabukların aynı tek kürenin kesitlerinden türetilmesine",
+          "Her kabuğun elde yontulmuş taştan yapılmasına",
+          "Çatının şişme plastikten üretilmesine"
+        ],
+        "correctIndex": 0,
+        "explanation": "Tek bir küre yarıçapı sayesinde tekrar kullanılabilir kalıplarla prefabrik beton parçalar üretilebildi."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Londra’daki dev demir-cam yapı Kristal Saray hangi yıldaki Büyük Sergi için inşa edildi?",
+        "min": 1800,
+        "max": 1910,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1851
+      }
+    },
+    "en": {
+      "title": "Order Three Landmarks of Architectural Engineering",
+      "slug": "order-three-landmarks-of-architectural-engineering",
+      "factText": "From Gothic ribbed vaults to prefabricated iron-and-glass halls and spherical concrete shells, structure reshaped space.",
+      "deepDiveDetail": "By slicing every Sydney Opera House roof sail from the same imaginary sphere, Jørn Utzon turned a sculptural vision into repeatable precast concrete.",
+      "sourceHint": "Britannica",
+      "sourceName": "Britannica / History of Architecture",
+      "sourceUrl": "https://www.britannica.com/topic/architecture",
+      "tag": "Architecture Timeline",
+      "quiz": {
+        "question": "What geometric breakthrough allowed the Sydney Opera House shells to be precast?",
+        "options": [
+          "Deriving every roof shell from sections of a single sphere",
+          "Carving each sail from solid granite blocks",
+          "Building the roof out of timber trusses"
+        ],
+        "correctIndex": 0,
+        "explanation": "Sharing a uniform spherical curvature enabled standardized precast ribs and tiles."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did London’s prefabricated Crystal Palace open for the Great Exhibition?",
+        "min": 1800,
+        "max": 1910,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1851
+      }
+    },
+    "seriesSlug": "art_design-series-2",
+    "relatedSlugs": [
+      "why-folding-a4-never-distorts-its-proportions",
+      "order-three-revolutions-that-redefined-visual-design",
+      "order-three-forces-that-built-modern-global-trade"
+    ]
   }
 ]
