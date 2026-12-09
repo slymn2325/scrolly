@@ -36,8 +36,8 @@ import { getOrCreateDeviceId, trackEvent } from '@/lib/telemetry';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import type { FactCard, LocalizedContent } from '@/types/fact';
 import {
-  buildFactHref,
   getFactPrimarySlug,
+  getFactUrl,
 } from '@/utils/factsData';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
 import { loadUserMemory, recordCategoryGuessAccuracy, addUserXp } from '@/utils/userMemory';
@@ -536,6 +536,8 @@ export default function DailyTripleGame({
   );
 
   const [sliderValue, setSliderValue] = useState<number>(initialMid);
+  const [syncFailed, setSyncFailed] = useState(false);
+  const [retryingSync, setRetryingSync] = useState(false);
 
   useEffect(() => {
     setSliderValue(initialMid);
@@ -748,31 +750,46 @@ export default function DailyTripleGame({
       }
     }
 
-    const deviceId = getOrCreateDeviceId();
-    fetch('/api/daily-triple', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        date: initialDate,
-        deviceId,
-        steps: nextSteps.map((s) => ({ factId: s.factId, guess: s.guess })),
-      }),
-    })
-      .then(async (res) => {
-        if (!res.ok) return;
-        const json = (await res.json()) as {
-          totalParticipants?: number;
-          avgIntuition?: number | null;
-          streak?: number;
-        };
-        if (typeof json.totalParticipants === 'number') setTotalParticipants(json.totalParticipants);
-        if (typeof json.avgIntuition === 'number') setAvgIntuition(json.avgIntuition);
-        if (typeof json.streak === 'number' && json.streak > 0) setStreak(json.streak);
-      })
-      .catch(() => {
-        // Offline safe
+    void syncTripleToServer(nextSteps);
+  };
+
+  const syncTripleToServer = async (stepsToSync: DailyTripleStepRecord[]) => {
+    setRetryingSync(true);
+    try {
+      const deviceId = getOrCreateDeviceId();
+      const res = await fetch('/api/daily-triple', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date: initialDate,
+          deviceId,
+          steps: stepsToSync.map((s) => ({ factId: s.factId, guess: s.guess })),
+        }),
       });
+      if (!res.ok) {
+        setSyncFailed(true);
+        return;
+      }
+      const json = (await res.json()) as {
+        ok?: boolean;
+        totalParticipants?: number;
+        avgIntuition?: number | null;
+        streak?: number;
+      };
+      if (!json?.ok) {
+        setSyncFailed(true);
+        return;
+      }
+      setSyncFailed(false);
+      if (typeof json.totalParticipants === 'number') setTotalParticipants(json.totalParticipants);
+      if (typeof json.avgIntuition === 'number') setAvgIntuition(json.avgIntuition);
+      if (typeof json.streak === 'number' && json.streak > 0) setStreak(json.streak);
+    } catch {
+      setSyncFailed(true);
+    } finally {
+      setRetryingSync(false);
+    }
   };
 
   const finalScore =
@@ -1127,6 +1144,34 @@ export default function DailyTripleGame({
               </div>
 
               {/* 3-card breakdown */}
+              {syncFailed && (
+                <div
+                  role="alert"
+                  data-testid="daily-triple-save-warning"
+                  className="cik-caption-1 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-cik-rose px-3.5 py-2.5 text-cik-rose-text"
+                >
+                  <span>
+                    {langCode === 'tr'
+                      ? 'Skorun bu cihaza kaydedildi ancak sunucuya gönderilemedi.'
+                      : 'Saved on this device, but could not sync to the server.'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={retryingSync}
+                    data-testid="daily-triple-retry-btn"
+                    onClick={() => void syncTripleToServer(completedSteps)}
+                    className="cik-caption-2 inline-flex min-h-8 items-center rounded-pill border border-cik-line bg-cik-surface px-3 text-cik-text disabled:opacity-60"
+                  >
+                    {retryingSync
+                      ? langCode === 'tr'
+                        ? 'Deneniyor...'
+                        : 'Retrying...'
+                      : langCode === 'tr'
+                        ? 'Tekrar dene'
+                        : 'Retry'}
+                  </button>
+                </div>
+              )}
               <div className="flex flex-col gap-2.5">
                 {completedSteps.map((step, idx) => {
                   const fact = facts[idx];
@@ -1156,7 +1201,7 @@ export default function DailyTripleGame({
                           {langCode === 'tr' ? `%${step.accuracyPct}` : `${step.accuracyPct}%`}
                         </span>
                         <Link
-                          href={buildFactHref(step.slug, baseLang)}
+                          href={getFactUrl(fact, baseLang)}
                           className="cik-caption-2 inline-flex min-h-9 items-center rounded-xl border border-cik-line bg-cik-surface px-2.5 text-cik-text hover:border-cik-cta"
                         >
                           {copy.readFact}
@@ -1276,8 +1321,9 @@ export default function DailyTripleGame({
     <div className="flex min-h-[100dvh] w-full bg-cik-bg text-cik-text">
       <DesktopLeftNav
         activeRoute="daily"
-        activeTab="explore"
+        activeTab="quiz"
         lang={baseLang}
+        uiLang={langCode}
         darkMode={sidebarMem.darkMode}
         showQuizDot={false}
         xp={sidebarMem.xp}

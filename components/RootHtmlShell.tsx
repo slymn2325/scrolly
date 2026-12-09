@@ -1,7 +1,8 @@
 import React from 'react';
 import Script from 'next/script';
-import type { Language } from '@/i18n/translations';
 import { fontVariableClassName } from '@/lib/fonts';
+import { ENABLED_LANG_CODES, ENABLED_LANGUAGES } from '@/lib/languages';
+import { getDirectionForLocale, type AppLocale } from '@/lib/locale';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
 import SkipToContentLink from '@/components/cikartma/SkipToContentLink';
 
@@ -14,6 +15,11 @@ const RAW_CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID || 'zh55547w0a';
 const CLARITY_ID = /^[a-z0-9]{6,20}$/i.test(RAW_CLARITY_ID.trim())
   ? RAW_CLARITY_ID.trim()
   : 'zh55547w0a';
+
+const ENABLED_LANG_MAP_LITERAL = `{${ENABLED_LANG_CODES.map((code) => `'${code}':1`).join(',')}}`;
+const RTL_LANG_MAP_LITERAL = `{${ENABLED_LANGUAGES.filter((l) => l.dir === 'rtl')
+  .map((l) => `'${l.code}':1`)
+  .join(',')}}`;
 
 const CONSENT_MODE_BOOTSTRAP_SCRIPT = `
 window.dataLayer = window.dataLayer || [];
@@ -28,12 +34,20 @@ gtag('consent', 'default', {
 });
 try {
   var searchStr = window.location.search || '';
-  var hasLangEn = /(?:^|[?&])lang=en(?:&|$)/.test(searchStr);
-  var hasLangTr = /(?:^|[?&])lang=tr(?:&|$)/.test(searchStr);
-  if (hasLangEn || window.location.pathname === '/en' || window.location.pathname.indexOf('/en/') === 0) {
-    document.documentElement.lang = 'en';
-  } else if (hasLangTr) {
-    document.documentElement.lang = 'tr';
+  var pathStr = window.location.pathname || '';
+  var enabledLangs = ${ENABLED_LANG_MAP_LITERAL};
+  var rtlLangs = ${RTL_LANG_MAP_LITERAL};
+  var pathMatch = /^\\/([a-zA-Z]{2})(?:\\/|$)/.exec(pathStr);
+  var queryMatch = /(?:^|[?&])lang=([a-zA-Z]{2})(?:-[a-zA-Z0-9]+)?(?:&|$)/.exec(searchStr);
+  var candidateLang = '';
+  if (pathMatch && enabledLangs[pathMatch[1].toLowerCase()]) {
+    candidateLang = pathMatch[1].toLowerCase();
+  } else if (queryMatch && enabledLangs[queryMatch[1].toLowerCase()]) {
+    candidateLang = queryMatch[1].toLowerCase();
+  }
+  if (candidateLang) {
+    document.documentElement.lang = candidateLang;
+    document.documentElement.dir = rtlLangs[candidateLang] ? 'rtl' : 'ltr';
   }
   var root = document.documentElement;
   function scrollyApplyTheme() {
@@ -70,14 +84,16 @@ try {
 `.trim();
 
 interface RootHtmlShellProps {
-  lang: Language;
+  lang: AppLocale;
+  dir?: 'ltr' | 'rtl';
   jsonLd?: Record<string, unknown>;
   children: React.ReactNode;
 }
 
-export default function RootHtmlShell({ lang, jsonLd, children }: RootHtmlShellProps) {
+export default function RootHtmlShell({ lang, dir, jsonLd, children }: RootHtmlShellProps) {
+  const resolvedDir = dir ?? getDirectionForLocale(lang);
   return (
-    <html lang={lang} className={fontVariableClassName} suppressHydrationWarning>
+    <html lang={lang} dir={resolvedDir} className={fontVariableClassName} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

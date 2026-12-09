@@ -54,11 +54,11 @@ import { writeLanguageCookie } from '@/lib/locale';
 import { createScrollaRoom, getOrCreateScrollaPlayerId } from '@/utils/duelLobby';
 import {
   buildCategoryHref,
-  buildFactHref,
   categoryIdToRouteSlug,
   type FactCard,
   type LocalizedContent,
   getFactPrimarySlug,
+  getFactUrl,
 } from '@/utils/factsData';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
 import {
@@ -449,7 +449,7 @@ export default function SingleFactView({
     setSelectedOption(null);
     const state = loadUserMemory();
     saveUserMemory({ ...state, lang: safeLang });
-    router.push(buildFactHref(primarySlug, safeLang));
+    router.push(getFactUrl(fact, safeLang));
   };
 
   const handleToggleSound = () => {
@@ -586,7 +586,7 @@ export default function SingleFactView({
   const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
   const pageDir = getLanguageMeta(lang)?.dir ?? 'ltr';
   const categoryHref = buildCategoryHref(categorySlug, safeLang);
-  const canonicalPath = buildFactHref(primarySlug, safeLang);
+  const canonicalPath = getFactUrl(fact, safeLang);
   const feedOpenHref = `/?fact=${encodeURIComponent(primarySlug)}`;
   const optionLetters = ['A', 'B', 'C'] as const;
 
@@ -1581,7 +1581,7 @@ export default function SingleFactView({
                   : '/fact/';
                 const relHref = relTranslated
                   ? `${safeTranslatedPrefix}${encodeURIComponent(relSlug)}`
-                  : buildFactHref(relSlug, safeLang);
+                  : getFactUrl(rel, safeLang);
                 const relTitle = relTranslated?.title || rel[baseUiLang].title;
                 const relFactText = relTranslated?.factText || rel[baseUiLang].factText;
                 const relSubIcon = CATEGORY_SUB_ICON_MAP[rel.category];

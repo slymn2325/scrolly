@@ -48,7 +48,14 @@
     },
     "sourceName": "NIST Thermodynamics Standards",
     "sourceUrl": "https://www.nist.gov/si-redefinition/kelvin-introduction",
-    "visualQuery": "boiling ice water"
+    "visualQuery": "boiling ice water",
+    "cardType": "fact",
+    "seriesSlug": "science-series-1",
+    "relatedSlugs": [
+      "superfluid-helium-4-climbs-container-walls-zero-viscosity",
+      "old-glass-windows-are-not-flowing-downward",
+      "a-day-on-venus-is-longer-than-a-year"
+    ]
   },
   {
     "id": "science-02",
@@ -117,7 +124,14 @@
     },
     "sourceName": "APS Physics / Physical Review",
     "sourceUrl": "https://en.wikipedia.org/wiki/Superfluidity",
-    "visualQuery": "liquid nitrogen laboratory"
+    "visualQuery": "liquid nitrogen laboratory",
+    "cardType": "fact",
+    "seriesSlug": "science-series-1",
+    "relatedSlugs": [
+      "time-runs-slightly-faster-on-a-skyscraper",
+      "water-can-boil-and-freeze-at-the-same-time",
+      "magnetar-magnetic-field-stretches-atoms-into-needles"
+    ]
   },
   {
     "id": "science-03",
@@ -168,7 +182,60 @@
     },
     "sourceName": "NIST Atomic Clocks & Relativity",
     "sourceUrl": "https://www.nist.gov/news-events/news/2010/09/nist-pair-aluminum-atomic-clocks-reveal-einsteins-relativity-personal-scale",
-    "visualQuery": "skyscraper city skyline"
+    "visualQuery": "skyscraper city skyline",
+    "cardType": "timeline",
+    "timelineEvents": [
+      {
+        "id": "r1",
+        "year": "1915",
+        "sortYear": 1915,
+        "title": "Einstein publishes General Relativity",
+        "title_en": "Einstein publishes General Relativity",
+        "title_tr": "Einstein Genel Görelilik kuramını yayımladı",
+        "detail": "Predicted that clocks tick slightly slower deeper inside a gravitational well.",
+        "detail_en": "Predicted that clocks tick slightly slower deeper inside a gravitational well.",
+        "detail_tr": "Kütleçekim kuyusunun derinliklerinde saatlerin daha yavaş işleyeceğini öngördü."
+      },
+      {
+        "id": "r2",
+        "year": "1959",
+        "sortYear": 1959,
+        "title": "Pound-Rebka tower experiment measures gravitational redshift",
+        "title_en": "Pound-Rebka tower experiment measures gravitational redshift",
+        "title_tr": "Pound-Rebka kule deneyi kütleçekimsel kızıla kaymayı ölçtü",
+        "detail": "Harvard physicists confirmed gamma-ray frequency shifts across a 22.5-meter tower.",
+        "detail_en": "Harvard physicists confirmed gamma-ray frequency shifts across a 22.5-meter tower.",
+        "detail_tr": "Harvard fizikçileri 22,5 metrelik bir kulede gama ışını frekans kaymasını doğruladı."
+      },
+      {
+        "id": "r3",
+        "year": "1971",
+        "sortYear": 1971,
+        "title": "Hafele-Keating flies atomic clocks around Earth",
+        "title_en": "Hafele-Keating flies atomic clocks around Earth",
+        "title_tr": "Hafele-Keating atom saatlerini uçakla dünyanın çevresinde gezdirdi",
+        "detail": "Commercial airliners carrying cesium clocks matched Einstein’s nanosecond predictions.",
+        "detail_en": "Commercial airliners carrying cesium clocks matched Einstein’s nanosecond predictions.",
+        "detail_tr": "Yolcu uçaklarında taşınan sezyum saatleri Einstein’ın nanosaniye öngörüleriyle örtüştü."
+      },
+      {
+        "id": "r4",
+        "year": "2010",
+        "sortYear": 2010,
+        "title": "NIST optical clocks detect time dilation over 33 centimeters",
+        "title_en": "NIST optical clocks detect time dilation over 33 centimeters",
+        "title_tr": "NIST optik saatleri 33 cm yükseklik farkında zaman kaymasını ölçtü",
+        "detail": "Raising one aluminum-ion clock by a single step measurably sped up its tick rate.",
+        "detail_en": "Raising one aluminum-ion clock by a single step measurably sped up its tick rate.",
+        "detail_tr": "Alüminyum-iyon saatini yalnızca bir basamak yükseltmek bile zamanın hızlanmasını ölçülebilir kıldı."
+      }
+    ],
+    "seriesSlug": "science-series-1",
+    "relatedSlugs": [
+      "sonoluminescence-sound-waves-turn-water-bubble-into-star-hot-light",
+      "superfluid-helium-4-climbs-container-walls-zero-viscosity",
+      "raindrops-on-saturns-moon-titan-fall-6-times-slower"
+    ]
   },
   {
     "id": "science-04",
@@ -237,7 +304,14 @@
     },
     "sourceName": "Reviews of Modern Physics",
     "sourceUrl": "https://journals.aps.org/rmp/abstract/10.1103/RevModPhys.74.425",
-    "visualQuery": "glowing water bubble"
+    "visualQuery": "glowing water bubble",
+    "cardType": "fact",
+    "seriesSlug": "science-series-1",
+    "relatedSlugs": [
+      "a-fluffy-cumulus-cloud-weighs-500-tons",
+      "time-runs-slightly-faster-on-a-skyscraper",
+      "footprints-on-the-moon-last-millions-of-years"
+    ]
   },
   {
     "id": "science-05",
@@ -288,7 +362,14 @@
     },
     "sourceName": "USGS Water Science School",
     "sourceUrl": "https://www.usgs.gov/water-science-school/science/how-much-does-a-cloud-weigh",
-    "visualQuery": "fluffy cumulus clouds"
+    "visualQuery": "fluffy cumulus clouds",
+    "cardType": "fact",
+    "seriesSlug": "science-series-1",
+    "relatedSlugs": [
+      "sound-travels-four-times-faster-in-water",
+      "sonoluminescence-sound-waves-turn-water-bubble-into-star-hot-light",
+      "sun-holds-99-percent-of-solar-system-mass"
+    ]
   },
   {
     "id": "science-06",
@@ -339,7 +420,14 @@
     },
     "sourceName": "NOAA Ocean Acoustics",
     "sourceUrl": "https://oceanservice.noaa.gov/facts/sound.html",
-    "visualQuery": "underwater ocean ripples"
+    "visualQuery": "underwater ocean ripples",
+    "cardType": "fact",
+    "seriesSlug": "science-series-2",
+    "relatedSlugs": [
+      "rainbows-are-actually-full-circles",
+      "a-fluffy-cumulus-cloud-weighs-500-tons",
+      "cold-welding-in-outer-space"
+    ]
   },
   {
     "id": "science-07",
@@ -390,7 +478,23 @@
     },
     "sourceName": "Met Office UK / Atmospheric Optics",
     "sourceUrl": "https://weather.metoffice.gov.uk/learn-about/weather/optical-effects/rainbows",
-    "visualQuery": "rainbow storm sky"
+    "visualQuery": "rainbow storm sky",
+    "cardType": "myth_fact",
+    "mythFact": {
+      "claim": "Every rainbow is optically a complete circle rather than a half-arch.",
+      "claim_en": "Every rainbow is optically a complete circle rather than a half-arch.",
+      "claim_tr": "Her gökkuşağı optik olarak yarım yay değil, aslında tam bir dairedir.",
+      "verdict": "fact",
+      "explanation": "From the ground, the horizon blocks the lower half of the 42-degree light cone; from an airplane or high mountain peak, you can see the full 360-degree rainbow ring.",
+      "explanation_en": "From the ground, the horizon blocks the lower half of the 42-degree light cone; from an airplane or high mountain peak, you can see the full 360-degree rainbow ring.",
+      "explanation_tr": "Yerden bakıldığında ufuk çizgisi 42 derecelik ışık konisinin alt yarısını keser; uçaktan veya yüksek bir zirveden tam 360 derecelik gökkuşağı halkası görülebilir."
+    },
+    "seriesSlug": "science-series-2",
+    "relatedSlugs": [
+      "more-trees-on-earth-than-stars-in-milky-way",
+      "sound-travels-four-times-faster-in-water",
+      "center-of-milky-way-contains-raspberry-flavor-molecule"
+    ]
   },
   {
     "id": "science-08",
@@ -441,7 +545,14 @@
     },
     "sourceName": "Nature / Yale Forestry Study",
     "sourceUrl": "https://www.nature.com/articles/nature14967",
-    "visualQuery": "aerial green forest"
+    "visualQuery": "aerial green forest",
+    "cardType": "fact",
+    "seriesSlug": "science-series-2",
+    "relatedSlugs": [
+      "sunlight-takes-8-minutes-to-earth-but-millennia-to-leave-sun",
+      "rainbows-are-actually-full-circles",
+      "saturn-is-less-dense-than-water"
+    ]
   },
   {
     "id": "science-09",
@@ -492,7 +603,14 @@
     },
     "sourceName": "NASA Sun Science",
     "sourceUrl": "https://science.nasa.gov/sun/",
-    "visualQuery": "sunlight rays clouds"
+    "visualQuery": "sunlight rays clouds",
+    "cardType": "fact",
+    "seriesSlug": "science-series-2",
+    "relatedSlugs": [
+      "old-glass-windows-are-not-flowing-downward",
+      "more-trees-on-earth-than-stars-in-milky-way",
+      "sunsets-on-mars-appear-blue"
+    ]
   },
   {
     "id": "science-10",
@@ -543,6 +661,22 @@
     },
     "sourceName": "Corning Museum of Glass",
     "sourceUrl": "https://math.ucr.edu/home/baez/physics/General/Glass/glass.html",
-    "visualQuery": "stained glass window"
+    "visualQuery": "stained glass window",
+    "cardType": "myth_fact",
+    "mythFact": {
+      "claim": "Medieval cathedral windows are thicker at the bottom because glass is a slow-flowing liquid at room temperature.",
+      "claim_en": "Medieval cathedral windows are thicker at the bottom because glass is a slow-flowing liquid at room temperature.",
+      "claim_tr": "Orta Çağ katedral camlarının alt kısmı daha kalındır çünkü cam oda sıcaklığında yüzyıllar içinde aşağı doğru akan bir sıvıdır.",
+      "verdict": "myth",
+      "explanation": "Glass at room temperature would take longer than the age of the universe to visibly sag; medieval crown-glass panes were uneven when made, and glaziers simply set the heavier edge at the bottom for stability.",
+      "explanation_en": "Glass at room temperature would take longer than the age of the universe to visibly sag; medieval crown-glass panes were uneven when made, and glaziers simply set the heavier edge at the bottom for stability.",
+      "explanation_tr": "Oda sıcaklığındaki camın gözle görülür biçimde akması evrenin yaşından uzun sürer; Orta Çağ’da elde üretilen camlar zaten eşit kalınlıkta değildi ve ustalar denge için kalın kenarı alta yerleştiriyordu."
+    },
+    "seriesSlug": "science-series-2",
+    "relatedSlugs": [
+      "water-can-boil-and-freeze-at-the-same-time",
+      "sunlight-takes-8-minutes-to-earth-but-millennia-to-leave-sun",
+      "voyager-1-signals-from-over-24-billion-km-away"
+    ]
   }
 ]

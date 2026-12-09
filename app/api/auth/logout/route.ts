@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
+  PENDING_MERGE_COOKIE_NAME,
   revokeSessionFromRequest,
   SESSION_COOKIE_NAME,
   shouldUseSecureCookie,
@@ -44,6 +45,13 @@ export async function POST(request: Request) {
     headers: NO_STORE_HEADERS,
   });
   response.cookies.set(SESSION_COOKIE_NAME, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: shouldUseSecureCookie(request),
+    path: '/',
+    maxAge: 0,
+  });
+  response.cookies.set(PENDING_MERGE_COOKIE_NAME, '', {
     httpOnly: true,
     sameSite: 'lax',
     secure: shouldUseSecureCookie(request),
