@@ -197,6 +197,8 @@ interface EngagementRow {
 
 declare global {
   var __scrollyHerokuSchedulerStarted: boolean | undefined;
+  var __scrollySchedulerStartupTimer: ReturnType<typeof setTimeout> | undefined;
+  var __scrollySchedulerPeriodicTimer: ReturnType<typeof setInterval> | undefined;
   var __scrollySchedulerTickLastAt: number | undefined;
   var __scrollyCardGenerationInFlight: Promise<CardGenerationJobResult> | undefined;
   var __scrollySchedulerTickInFlight:
@@ -1462,11 +1464,13 @@ export function startHerokuCardScheduler(): void {
   globalThis.__scrollyHerokuSchedulerStarted = true;
 
   const startupTimer = setTimeout(() => {
+    globalThis.__scrollySchedulerStartupTimer = undefined;
     void runSchedulerTick().catch((err) => {
       console.warn('[herokuCardScheduler] Startup tick failed:', err);
     });
   }, SCHEDULER_STARTUP_DELAY_MS);
   startupTimer.unref?.();
+  globalThis.__scrollySchedulerStartupTimer = startupTimer;
 
   const periodicTimer = setInterval(() => {
     void runSchedulerTick().catch((err) => {
@@ -1474,4 +1478,20 @@ export function startHerokuCardScheduler(): void {
     });
   }, SCHEDULER_INTERVAL_MS);
   periodicTimer.unref?.();
+  globalThis.__scrollySchedulerPeriodicTimer = periodicTimer;
+}
+
+/**
+ * Stops startup and periodic scheduler timers during graceful dyno shutdown.
+ */
+export function stopHerokuCardScheduler(): void {
+  if (globalThis.__scrollySchedulerStartupTimer) {
+    clearTimeout(globalThis.__scrollySchedulerStartupTimer);
+    globalThis.__scrollySchedulerStartupTimer = undefined;
+  }
+  if (globalThis.__scrollySchedulerPeriodicTimer) {
+    clearInterval(globalThis.__scrollySchedulerPeriodicTimer);
+    globalThis.__scrollySchedulerPeriodicTimer = undefined;
+  }
+  globalThis.__scrollyHerokuSchedulerStarted = false;
 }

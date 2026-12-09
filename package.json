@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "NODE_OPTIONS='--max-old-space-size=384' next start -p $PORT",
+    "db:migrate": "NODE_OPTIONS='--max-old-space-size=384' node --experimental-strip-types scripts/migrate.mjs",
     "lint": "eslint .",
     "seo:audit": "node scripts/seoAudit.mjs",
     "test:contrast": "node --experimental-strip-types --test tests/contrast.test.ts",
