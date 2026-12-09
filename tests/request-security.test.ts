@@ -13,6 +13,8 @@ import {
   DEVICE_COOKIE_NAME,
   DUEL_ACTOR_COOKIE_NAME,
   enforceSameOrigin,
+  getSigningSecret,
+  isSigningSecretConfigured,
   mintDuelActorId,
   readCookieValue,
   readJsonBodyWithLimit,
@@ -25,6 +27,33 @@ import {
   verifyAdminBearerSecret,
   verifyScopedToken,
 } from '@/lib/requestSecurity';
+
+function withEnv<T>(
+  overrides: Record<string, string | undefined>,
+  fn: () => T | Promise<T>
+): Promise<T> {
+  const env = process.env as Record<string, string | undefined>;
+  const previous: Record<string, string | undefined> = {};
+  for (const key of Object.keys(overrides)) {
+    previous[key] = env[key];
+    if (overrides[key] === undefined) {
+      delete env[key];
+    } else {
+      env[key] = overrides[key];
+    }
+  }
+  return Promise.resolve()
+    .then(fn)
+    .finally(() => {
+      for (const key of Object.keys(overrides)) {
+        if (previous[key] === undefined) {
+          delete env[key];
+        } else {
+          env[key] = previous[key];
+        }
+      }
+    });
+}
 
 test('signScopedToken and verifyScopedToken round-trip and reject tampered or cross-scope tokens', () => {
   const deviceToken = signScopedToken('device', 'dev-abc-12345');
@@ -212,4 +241,168 @@ test('rateLimit helpers validate IPs, extract client IP, enforce rate limits, an
   assert.equal(consumeXpBudget(xpDevice, 400), 400);
   assert.equal(consumeXpBudget(xpDevice, 400), 200);
   assert.equal(consumeXpBudget(xpDevice, 50), 0);
+});
+
+test('production without signing secrets fails closed on verification while signing and getSigningSecret still throw', async () => {
+  const errorCalls: unknown[][] = [];
+  const originalConsoleError = console.error;
+  console.error = (...args: unknown[]) => {
+    errorCalls.push(args);
+  };
+
+  try {
+    await withEnv(
+      {
+        NODE_ENV: 'production',
+        AUTH_SECRET: undefined,
+        SESSION_SECRET: undefined,
+      },
+      () => {
+        assert.equal(isSigningSecretConfigured(), false);
+
+        assert.throws(() => getSigningSecret(), /AUTH_SECRET/);
+        assert.throws(() => signScopedToken('device', 'device-1234'), /AUTH_SECRET/);
+        assert.throws(() => computeOpaquePublicLeaderboardId('device-1234'), /AUTH_SECRET/);
+
+        assert.equal(verifyScopedToken('device', 'device-1234.fakesignature'), null);
+        assert.equal(verifyScopedToken('actor', 'actor-12345678.fakesignature'), null);
+
+        const deviceRequest = new Request('https://scrolly.live/api/leaderboard', {
+          headers: {
+            cookie: `${DEVICE_COOKIE_NAME}=device-1234.fakesignature`,
+          },
+        });
+        assert.equal(readSignedDeviceIdFromRequest(deviceRequest), null);
+
+        const actorRequest = new Request('https://scrolly.live/api/duels/ABC123', {
+          headers: {
+            cookie: `${DUEL_ACTOR_COOKIE_NAME}=actor-12345678.fakesignature`,
+          },
+        });
+        assert.equal(readSignedDuelActorFromRequest(actorRequest), null);
+
+        assert.equal(
+          errorCalls.length,
+          1,
+          'missing signing secret warning should be logged once and deduplicated'
+        );
+      }
+    );
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
+
+test('isSigningSecretConfigured and token signing/verification work with configured production secret and outside production', async () => {
+  await withEnv(
+    {
+      NODE_ENV: 'development',
+      AUTH_SECRET: undefined,
+      SESSION_SECRET: undefined,
+    },
+    () => {
+      assert.equal(isSigningSecretConfigured(), true);
+      const token = signScopedToken('device', 'dev-device-001');
+      assert.equal(verifyScopedToken('device', token), 'dev-device-001');
+    }
+  );
+
+  await withEnv(
+    {
+      NODE_ENV: 'production',
+      AUTH_SECRET: 'a-very-strong-production-secret-at-least-32-chars',
+      SESSION_SECRET: undefined,
+    },
+    () => {
+      assert.equal(isSigningSecretConfigured(), true);
+      const token = signScopedToken('device', 'prod-device-001');
+      assert.equal(verifyScopedToken('device', token), 'prod-device-001');
+
+      const req = new Request('https://scrolly.live/api/leaderboard', {
+        headers: {
+          cookie: `${DEVICE_COOKIE_NAME}=${encodeURIComponent(token)}`,
+        },
+      });
+      assert.equal(readSignedDeviceIdFromRequest(req), 'prod-device-001');
+    }
+  );
+
+  await withEnv(
+    {
+      NODE_ENV: 'production',
+      AUTH_SECRET: '   ',
+      SESSION_SECRET: 'another-strong-session-secret-with-32-plus-chars',
+    },
+    () => {
+      assert.equal(isSigningSecretConfigured(), true);
+    }
+  );
+});
+
+test('instrumentation register aborts misconfigured production startup but skips phase-production-build', async () => {
+  const instrumentation = await import('@/instrumentation');
+
+  await withEnv(
+    {
+      NODE_ENV: 'production',
+      NEXT_RUNTIME: 'nodejs',
+      NEXT_PHASE: 'phase-production-build',
+      AUTH_SECRET: undefined,
+      SESSION_SECRET: undefined,
+    },
+    async () => {
+      await assert.doesNotReject(() => instrumentation.register());
+    }
+  );
+
+  await withEnv(
+    {
+      NODE_ENV: 'production',
+      NEXT_RUNTIME: 'nodejs',
+      NEXT_PHASE: undefined,
+      AUTH_SECRET: undefined,
+      SESSION_SECRET: undefined,
+    },
+    async () => {
+      await assert.rejects(() => instrumentation.register(), /AUTH_SECRET/);
+    }
+  );
+});
+
+test('GET /api/db-status returns 503 degraded when signing secret is missing in production and limits signingSecretConfigured to admins', async () => {
+  const route = await import('@/app/api/db-status/route');
+
+  await withEnv(
+    {
+      NODE_ENV: 'production',
+      AUTH_SECRET: undefined,
+      SESSION_SECRET: undefined,
+      DATABASE_URL: undefined,
+      ADMIN_API_SECRET: 'test-admin-secret-123456',
+    },
+    async () => {
+      const publicReq = new Request('https://scrolly.live/api/db-status', {
+        headers: { 'x-forwarded-for': '203.0.113.10' },
+      });
+      const publicRes = await route.GET(publicReq);
+      assert.equal(publicRes.status, 503);
+      const publicBody = (await publicRes.json()) as Record<string, unknown>;
+      assert.equal(publicBody.ok, false);
+      assert.equal(publicBody.status, 'degraded');
+      assert.equal('signingSecretConfigured' in publicBody, false);
+
+      const adminReq = new Request('https://scrolly.live/api/db-status', {
+        headers: {
+          'x-forwarded-for': '203.0.113.11',
+          authorization: 'Bearer test-admin-secret-123456',
+        },
+      });
+      const adminRes = await route.GET(adminReq);
+      assert.equal(adminRes.status, 503);
+      const adminBody = (await adminRes.json()) as Record<string, unknown>;
+      assert.equal(adminBody.ok, false);
+      assert.equal(adminBody.status, 'degraded');
+      assert.equal(adminBody.signingSecretConfigured, false);
+    }
+  );
 });

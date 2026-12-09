@@ -2,10 +2,11 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   BookOpen,
   Bookmark,
+  ChevronUp,
   ExternalLink,
   Heart,
   Info,
@@ -165,6 +166,7 @@ interface TikTokFactSlideProps {
   darkMode?: boolean;
   isFavorite: boolean;
   isFirstCard?: boolean;
+  hasSwipedPastFirst?: boolean;
   isActive?: boolean;
   isGuessLocked?: boolean;
   cookieBannerVisible?: boolean;
@@ -193,7 +195,23 @@ interface HeartBurst {
   y: number;
 }
 
-export default function TikTokFactSlide({
+export function areTikTokFactSlidePropsEqual(
+  prev: TikTokFactSlideProps,
+  next: TikTokFactSlideProps
+): boolean {
+  const prevKeys = Object.keys(prev) as Array<keyof TikTokFactSlideProps>;
+  const nextKeys = Object.keys(next) as Array<keyof TikTokFactSlideProps>;
+  if (prevKeys.length !== nextKeys.length) return false;
+  const bothInactive = !prev.isActive && !next.isActive;
+  for (let i = 0; i < prevKeys.length; i += 1) {
+    const key = prevKeys[i];
+    if (key === 'seenIds' && bothInactive) continue;
+    if (!Object.is(prev[key], next[key])) return false;
+  }
+  return true;
+}
+
+const TikTokFactSlide = React.memo(function TikTokFactSlide({
   fact,
   lang,
   uiLang,
@@ -209,14 +227,15 @@ export default function TikTokFactSlide({
   darkMode: _darkMode = true,
   isFavorite,
   isFirstCard = false,
+  hasSwipedPastFirst = false,
   isActive = true,
   isGuessLocked = false,
-  cookieBannerVisible: _cookieBannerVisible = false,
+  cookieBannerVisible = false,
   onCardExpand,
   onFlip: _onFlip,
   onDoubleTapLike,
   onDwellRead,
-  onNextSlide: _onNextSlide,
+  onNextSlide,
   onOpenDuel,
   onOpenDetail,
   onOpenStoryShare,
@@ -230,6 +249,27 @@ export default function TikTokFactSlide({
   onSelectRelatedFact,
   onSeriesCompleted,
 }: TikTokFactSlideProps) {
+  const prefersReducedMotion = useReducedMotion() === true;
+  const effectiveUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
+  const chrome = getUiChromeCopy(effectiveUiLang);
+  const effectiveNativeLang: EnabledLanguageCode =
+    normalizeEnabledLanguage(nativeLang) ?? effectiveUiLang;
+  const uiDir = getLanguageMeta(effectiveUiLang)?.dir ?? 'ltr';
+  const t = uiStrings ?? getSyncUiStrings(effectiveUiLang);
+  const localized = useMemo(
+    () => resolveClientFactContent(fact, effectiveUiLang, translatedContent),
+    [fact, effectiveUiLang, translatedContent]
+  );
+  const hasGuessChallenge = Boolean(localized.guessChallenge);
+  const shouldAutoExpandFirstCard = Boolean(
+    isFirstCard && hasGuessChallenge && !hasSwipedPastFirst
+  );
+  const userCollapsedRef = useRef<boolean>(false);
+  const preserveAutoExpandRef = useRef<boolean>(false);
+  preserveAutoExpandRef.current = Boolean(
+    isActive && shouldAutoExpandFirstCard && !userCollapsedRef.current
+  );
+
   const [isFlipped, setIsFlipped] = useState(false);
   const [isFlipping, setIsFlipping] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -241,7 +281,7 @@ export default function TikTokFactSlide({
     accuracyPct: number;
     userGuess?: number;
   } | null>(null);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState<boolean>(() => shouldAutoExpandFirstCard);
   const [cardOverlay, setCardOverlay] = useState<CardOverlay | null>(null);
   const [clilCard, setClilCard] = useState<VocabularyCard | null>(null);
   const isFlippedRef = useRef(false);
@@ -253,10 +293,17 @@ export default function TikTokFactSlide({
   }, [fact.id]);
 
   useEffect(() => {
-    setIsExpanded(false);
+    userCollapsedRef.current = false;
+    setIsExpanded(shouldAutoExpandFirstCard);
     setCardOverlay(null);
     setClilCard(null);
   }, [fact.id]);
+
+  useEffect(() => {
+    if (isActive && shouldAutoExpandFirstCard && !userCollapsedRef.current) {
+      setIsExpanded(true);
+    }
+  }, [isActive, shouldAutoExpandFirstCard]);
 
   const slideRef = useRef<HTMLDivElement>(null);
   const bottomSheetRef = useRef<HTMLDivElement>(null);
@@ -297,16 +344,6 @@ export default function TikTokFactSlide({
   const visibleEnterTimeRef = useRef<number | null>(null);
   const hasSentDwellEventRef = useRef<boolean>(false);
 
-  const effectiveUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
-  const chrome = getUiChromeCopy(effectiveUiLang);
-  const effectiveNativeLang: EnabledLanguageCode =
-    normalizeEnabledLanguage(nativeLang) ?? effectiveUiLang;
-  const uiDir = getLanguageMeta(effectiveUiLang)?.dir ?? 'ltr';
-  const t = uiStrings ?? getSyncUiStrings(effectiveUiLang);
-  const localized = useMemo(
-    () => resolveClientFactContent(fact, effectiveUiLang, translatedContent),
-    [fact, effectiveUiLang, translatedContent]
-  );
   const catMeta = getCategoryMeta(fact.category);
   const factSlug = fact.slug || fact.en.slug || fact.tr.slug || fact.id;
   const isSpoilerRevealed = isGuessLocked || localGuessLocked || isFlipped;
@@ -335,8 +372,9 @@ export default function TikTokFactSlide({
   const [mediaMeta, setMediaMeta] = useState<{ mediaType: string | null; mediaSource: string | null; posterUrl: string | null } | null>(
     () => CLIENT_MEDIA_META.get(fact.id) || (fact.mediaType ? { mediaType: fact.mediaType, mediaSource: fact.mediaSource || null, posterUrl: fact.posterUrl || null } : null)
   );
-  const [mediaSettled, setMediaSettled] = useState(Boolean(initialGifUrl));
   const [gifFailed, setGifFailed] = useState(false);
+  const resolvedPosterUrl = mediaMeta?.posterUrl || fact.posterUrl || null;
+  const hasResolvedMedia = Boolean(!gifFailed && (resolvedGifUrl || resolvedPosterUrl));
   const [, setGifLoaded] = useState(() => isImageCachedInBrowser(initialGifUrl));
   const gifImgRef = useRef<HTMLImageElement>(null);
 
@@ -358,7 +396,6 @@ export default function TikTokFactSlide({
     if (fact.gifUrl) {
       CLIENT_GIF_CACHE.set(fact.id, fact.gifUrl);
       setResolvedGifUrl(fact.gifUrl);
-      setMediaSettled(true);
       setGifLoaded(isImageCachedInBrowser(fact.gifUrl));
       return;
     }
@@ -366,13 +403,11 @@ export default function TikTokFactSlide({
       const cached = CLIENT_GIF_CACHE.get(fact.id) ?? null;
       setResolvedGifUrl(cached);
       setMediaMeta(CLIENT_MEDIA_META.get(fact.id) || null);
-      setMediaSettled(true);
       setGifLoaded(isImageCachedInBrowser(cached));
       return;
     }
     setGifLoaded(false);
     setResolvedGifUrl(null);
-    setMediaSettled(false);
     if (!isActive || !effectiveVisualQuery) return;
 
     let cancelled = false;
@@ -387,7 +422,6 @@ export default function TikTokFactSlide({
       };
       CLIENT_MEDIA_META.set(fact.id, meta);
       setMediaMeta(meta);
-      setMediaSettled(true);
       if (url) {
         setResolvedGifUrl(url);
         if (isImageCachedInBrowser(url)) setGifLoaded(true);
@@ -587,7 +621,10 @@ export default function TikTokFactSlide({
 
   useEffect(() => {
     if (!isActive) return;
-    const handleCollapseDrawer = () => setIsExpanded(false);
+    const handleCollapseDrawer = () => {
+      userCollapsedRef.current = true;
+      setIsExpanded(false);
+    };
     window.addEventListener('scrolly-collapse-active-drawer', handleCollapseDrawer);
     return () =>
       window.removeEventListener('scrolly-collapse-active-drawer', handleCollapseDrawer);
@@ -595,7 +632,9 @@ export default function TikTokFactSlide({
 
   useEffect(() => {
     const handleCloseOverlays = () => {
-      setIsExpanded(false);
+      if (!preserveAutoExpandRef.current) {
+        setIsExpanded(false);
+      }
       setCardOverlay(null);
       setIsFlipped(false);
     };
@@ -756,6 +795,7 @@ export default function TikTokFactSlide({
 
     if (isExpanded) {
       onButtonPop();
+      userCollapsedRef.current = true;
       setIsExpanded(false);
     }
   };
@@ -852,18 +892,19 @@ export default function TikTokFactSlide({
             tag={localized.tag}
           />
 
-          <CardMediaStage
-            url={gifFailed ? null : resolvedGifUrl}
-            posterUrl={mediaMeta?.posterUrl || fact.posterUrl}
-            mediaType={mediaMeta?.mediaType || fact.mediaType}
-            mediaSource={mediaMeta?.mediaSource || fact.mediaSource}
-            isActive={isActive}
-            priority={isFirstCard}
-            title={localized.title}
-            failed={gifFailed}
-            empty={mediaSettled && !resolvedGifUrl}
-            onFailed={() => setGifFailed(true)}
-          />
+          {hasResolvedMedia ? (
+            <CardMediaStage
+              url={resolvedGifUrl}
+              posterUrl={resolvedPosterUrl}
+              mediaType={mediaMeta?.mediaType || fact.mediaType}
+              mediaSource={mediaMeta?.mediaSource || fact.mediaSource}
+              isActive={isActive}
+              priority={isFirstCard}
+              title={localized.title}
+              failed={gifFailed}
+              onFailed={() => setGifFailed(true)}
+            />
+          ) : null}
         </div>
 
         <div
@@ -882,6 +923,7 @@ export default function TikTokFactSlide({
               e.stopPropagation();
               if (!isExpanded) {
                 onButtonPop();
+                userCollapsedRef.current = false;
                 setIsExpanded(true);
                 onCardExpand?.(fact);
                 void trackEvent(factSlug, fact.category, 'expand', { surface: 'bottom_sheet' });
@@ -892,9 +934,13 @@ export default function TikTokFactSlide({
             } ${
               isExpanded
                 ? `h-auto max-h-[calc(100%-2.5rem)] md:max-h-[90%] overflow-y-auto overscroll-y-contain scrollbar-thin ${
-                    isSpoilerRevealed
-                      ? 'pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-2.5'
-                      : 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-3.5'
+                    cookieBannerVisible
+                      ? isSpoilerRevealed
+                        ? 'pb-[calc(4.75rem+env(safe-area-inset-bottom)+72px)] md:pb-16'
+                        : 'pb-[calc(5.25rem+env(safe-area-inset-bottom)+72px)] md:pb-16'
+                      : isSpoilerRevealed
+                        ? 'pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-2.5'
+                        : 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-3.5'
                   }`
                 : 'cursor-pointer overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-4'
             }`}
@@ -975,8 +1021,11 @@ export default function TikTokFactSlide({
                 setIsExpanded((prev) => {
                   const next = !prev;
                   if (next) {
+                    userCollapsedRef.current = false;
                     onCardExpand?.(fact);
                     void trackEvent(factSlug, fact.category, 'expand', { surface: 'headline' });
+                  } else {
+                    userCollapsedRef.current = true;
                   }
                   return next;
                 });
@@ -1007,6 +1056,7 @@ export default function TikTokFactSlide({
                 onClick={(e) => {
                   e.stopPropagation();
                   onButtonPop();
+                  userCollapsedRef.current = false;
                   setIsExpanded(true);
                   onCardExpand?.(fact);
                   void trackEvent(factSlug, fact.category, 'expand', { surface: 'expand_hint' });
@@ -1029,7 +1079,11 @@ export default function TikTokFactSlide({
                   onClick={(e) => {
                     e.stopPropagation();
                     onButtonPop();
-                    setIsExpanded((prev) => !prev);
+                    setIsExpanded((prev) => {
+                      const next = !prev;
+                      userCollapsedRef.current = !next;
+                      return next;
+                    });
                   }}
                   onDoubleClick={(e) => e.stopPropagation()}
                   onPointerDown={(e) => e.stopPropagation()}
@@ -1120,6 +1174,43 @@ export default function TikTokFactSlide({
                   </div>
                 )}
 
+                {isFirstCard && !hasSwipedPastFirst && !isFlipped ? (
+                  <div className="flex shrink-0 justify-center pt-1 pb-0.5">
+                    <button
+                      type="button"
+                      data-testid="first-card-swipe-cue"
+                      data-reduced-motion={prefersReducedMotion ? 'true' : 'false'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onButtonPop();
+                        onNextSlide();
+                      }}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      className={`pointer-events-auto inline-flex min-h-8 items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
+                        isSpoilerRevealed
+                          ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-e1 hover:opacity-95'
+                          : 'border-cik-berry/25 bg-cik-pink text-cik-berry hover:bg-cik-pink/80'
+                      }`}
+                    >
+                      <motion.span
+                        aria-hidden="true"
+                        className="inline-flex items-center"
+                        animate={prefersReducedMotion ? undefined : { y: [0, -2.5, 0] }}
+                        transition={
+                          prefersReducedMotion
+                            ? undefined
+                            : { duration: 1.8, repeat: Infinity, ease: 'easeInOut' }
+                        }
+                      >
+                        <ChevronUp className="h-3.5 w-3.5" strokeWidth={2.25} />
+                      </motion.span>
+                      <span>{chrome.swipeUpNext}</span>
+                    </button>
+                  </div>
+                ) : null}
+
                 {allFacts && allFacts.length > 1 ? (
                   <div
                     onClick={(e) => e.stopPropagation()}
@@ -1138,6 +1229,41 @@ export default function TikTokFactSlide({
                     />
                   </div>
                 ) : null}
+              </div>
+            ) : isFirstCard && !hasSwipedPastFirst && !isFlipped ? (
+              <div className="flex shrink-0 justify-center pt-1.5 pb-0.5">
+                <button
+                  type="button"
+                  data-testid="first-card-swipe-cue"
+                  data-reduced-motion={prefersReducedMotion ? 'true' : 'false'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onButtonPop();
+                    onNextSlide();
+                  }}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  className={`pointer-events-auto inline-flex min-h-8 items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
+                    isSpoilerRevealed
+                      ? 'border-cik-cta bg-cik-cta text-cik-on-cta shadow-e1 hover:opacity-95'
+                      : 'border-cik-berry/25 bg-cik-pink text-cik-berry hover:bg-cik-pink/80'
+                  }`}
+                >
+                  <motion.span
+                    aria-hidden="true"
+                    className="inline-flex items-center"
+                    animate={prefersReducedMotion ? undefined : { y: [0, -2.5, 0] }}
+                    transition={
+                      prefersReducedMotion
+                        ? undefined
+                        : { duration: 1.8, repeat: Infinity, ease: 'easeInOut' }
+                    }
+                  >
+                    <ChevronUp className="h-3.5 w-3.5" strokeWidth={2.25} />
+                  </motion.span>
+                  <span>{chrome.swipeUpNext}</span>
+                </button>
               </div>
             ) : null}
           </div>
@@ -1310,4 +1436,6 @@ export default function TikTokFactSlide({
       </div>
     </div>
   );
-}
+}, areTikTokFactSlidePropsEqual);
+
+export default TikTokFactSlide;

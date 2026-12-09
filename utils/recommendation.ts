@@ -1,9 +1,14 @@
 import type { CategoryFilter, CategoryId } from '@/i18n/translations';
+import type { SrsItemType } from '@/lib/srs';
 import { cryptoRandomFloat } from '@/utils/cryptoRandom';
 import type { FactCardData, FactQuizItem } from '@/utils/factsData';
 
 export interface QuizQuestionItem {
   fact: FactCardData;
+  srsItem?: {
+    itemType: SrsItemType;
+    itemId: string;
+  };
 }
 
 export interface PreparedQuizOptions {

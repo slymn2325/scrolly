@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Compass, Home } from 'lucide-react';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import type { Language } from '@/i18n/translations';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/fluentAssets';
 
@@ -11,7 +12,7 @@ export default function NotFoundView({ lang = 'tr' }: NotFoundViewProps) {
   const isEn = lang === 'en';
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-cik-bg px-4 py-16 text-center text-cik-text">
+    <MainLandmark className="flex min-h-screen flex-col items-center justify-center bg-cik-bg px-4 py-16 text-center text-cik-text">
       <div className="w-full max-w-md rounded-sticker border border-cik-line bg-cik-surface p-5 shadow-e1">
         <img
           src={STATE_ILLUSTRATION_PATHS.notFound}
@@ -51,6 +52,6 @@ export default function NotFoundView({ lang = 'tr' }: NotFoundViewProps) {
           </Link>
         </div>
       </div>
-    </main>
+    </MainLandmark>
   );
 }

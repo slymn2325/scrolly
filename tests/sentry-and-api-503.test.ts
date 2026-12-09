@@ -95,7 +95,15 @@ test('scrubSentryEvent strips cookies, auth headers, PII user fields, OTP payloa
     ],
   };
 
-  const cleaned = scrubSentryEvent(dirtyEvent as never) as Record<string, any>;
+  const cleaned = scrubSentryEvent(dirtyEvent as never) as {
+    user: { id: string; email?: string; ip_address?: string };
+    request: {
+      cookies?: unknown;
+      headers: Record<string, string>;
+      data: { tab?: string };
+    };
+    breadcrumbs: Array<{ data: { status_code?: number } }>;
+  };
   const serialized = JSON.stringify(cleaned);
 
   assert.ok(!serialized.includes('user@scrolly.live'));
