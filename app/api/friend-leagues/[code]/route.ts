@@ -9,6 +9,7 @@ import {
   isValidLeagueCode,
   joinFriendLeague,
   listUserFriendLeagues,
+  toPublicFriendLeague,
 } from '@/lib/friendLeagues';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
@@ -69,7 +70,7 @@ export async function GET(
     return NextResponse.json(
       {
         ok: true,
-        league: board.league,
+        league: toPublicFriendLeague(board.league),
         inviteUrl: friendLeagueInviteUrl(board.league.code),
         entries: board.entries,
       },
@@ -87,9 +88,8 @@ export async function GET(
 async function handleDeleteLeagueRequest(params: {
   request: Request;
   code: string;
-  requestedDevice: string;
 }): Promise<NextResponse> {
-  const { request, code, requestedDevice } = params;
+  const { request, code } = params;
   const ip = extractClientIp(request);
   const rl = checkRateLimit(`friend_league_delete:${ip}`, 20, 60_000);
   if (!rl.allowed) {
@@ -100,54 +100,35 @@ async function handleDeleteLeagueRequest(params: {
   }
 
   const boundDevice = readSignedDeviceIdFromRequest(request);
-  const cleanRequested = isValidDeviceId(requestedDevice)
-    ? requestedDevice.trim().slice(0, 128)
-    : '';
-  const deviceId = boundDevice || cleanRequested;
-  if (!deviceId) {
+  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
+  if (!boundDevice && !sessionUser) {
     return NextResponse.json(
-      { ok: false, error: 'invalid_device_id' },
-      { status: 400, headers: NO_STORE_HEADERS }
+      { ok: false, error: 'unauthorized' },
+      { status: 401, headers: NO_STORE_HEADERS }
     );
   }
 
-  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
-
   try {
-    const profileCheck = await getProfileByDeviceId(deviceId).catch(() => ({
-      persisted: false,
-      profile: null,
-    }));
-    if (profileCheck.profile?.userId && profileCheck.profile.userId !== sessionUser?.id) {
-      return NextResponse.json(
-        { ok: false, error: 'forbidden' },
-        { status: 403, headers: NO_STORE_HEADERS }
-      );
-    }
-
-    let includeRequested = false;
-    if (cleanRequested && cleanRequested !== deviceId) {
-      const reqProf = await getProfileByDeviceId(cleanRequested).catch(() => ({
+    if (boundDevice) {
+      const profileCheck = await getProfileByDeviceId(boundDevice).catch(() => ({
         persisted: false,
         profile: null,
       }));
-      if (!reqProf.profile?.userId || reqProf.profile.userId === sessionUser?.id) {
-        includeRequested = true;
+      if (profileCheck.profile?.userId && profileCheck.profile.userId !== sessionUser?.id) {
+        return NextResponse.json(
+          { ok: false, error: 'forbidden' },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
       }
     }
 
-    const effectiveLinkedDevices = Array.from(
-      new Set([
-        ...(sessionUser?.linkedDeviceIds ?? []),
-        ...(includeRequested ? [cleanRequested] : []),
-      ])
-    );
+    const linkedDeviceIds = sessionUser?.linkedDeviceIds ?? [];
 
     const result = await deleteFriendLeagueByCreator({
       code,
-      deviceId,
+      deviceId: boundDevice,
       userId: sessionUser?.id ?? null,
-      linkedDeviceIds: effectiveLinkedDevices,
+      linkedDeviceIds,
     });
 
     if (!result.ok) {
@@ -164,12 +145,12 @@ async function handleDeleteLeagueRequest(params: {
     }
 
     const leagues = await listUserFriendLeagues({
-      deviceId,
+      deviceId: boundDevice,
       userId: sessionUser?.id ?? null,
-      linkedDeviceIds: effectiveLinkedDevices,
+      linkedDeviceIds,
     }).catch(() => []);
 
-    const response = NextResponse.json(
+    return NextResponse.json(
       {
         ok: true,
         deleted: true,
@@ -178,10 +159,6 @@ async function handleDeleteLeagueRequest(params: {
       },
       { headers: NO_STORE_HEADERS }
     );
-    if (!boundDevice && isValidDeviceId(deviceId)) {
-      setSignedDeviceCookie(response, deviceId, request);
-    }
-    return response;
   } catch (err) {
     console.error('[DELETE /api/friend-leagues/[code]] Failed:', err);
     return NextResponse.json(
@@ -223,7 +200,6 @@ export async function POST(
     return handleDeleteLeagueRequest({
       request,
       code,
-      requestedDevice: rawDeviceId,
     });
   }
 
@@ -280,7 +256,7 @@ export async function POST(
       {
         ok: true,
         joined: true,
-        league: board?.league ?? joined,
+        league: toPublicFriendLeague(board?.league ?? joined),
         leagues,
         inviteUrl: friendLeagueInviteUrl(joined.code),
         entries: board?.entries ?? [],
@@ -321,25 +297,8 @@ export async function DELETE(
     );
   }
 
-  const parsed = await readJsonBodyWithLimit<Record<string, unknown>>(request, 4 * 1024, {
-    allowEmpty: true,
-  });
-  if (!parsed.ok) {
-    return NextResponse.json(
-      { ok: false, error: parsed.error },
-      { status: parsed.status, headers: NO_STORE_HEADERS }
-    );
-  }
-
-  const url = new URL(request.url);
-  const rawBodyDevice =
-    typeof parsed.data.deviceId === 'string' ? parsed.data.deviceId.trim() : '';
-  const rawQueryDevice = (url.searchParams.get('deviceId') || '').trim();
-  const requestedDevice = rawQueryDevice || rawBodyDevice;
-
   return handleDeleteLeagueRequest({
     request,
     code,
-    requestedDevice,
   });
 }

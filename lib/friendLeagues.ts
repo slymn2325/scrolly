@@ -22,6 +22,22 @@ export interface FriendLeagueRecord {
   createdAt: string;
 }
 
+export interface PublicFriendLeague {
+  code: string;
+  name: string;
+  isCreator: boolean;
+  createdAt: string;
+}
+
+export function toPublicFriendLeague(league: FriendLeagueRecord): PublicFriendLeague {
+  return {
+    code: league.code,
+    name: league.name,
+    isCreator: Boolean(league.isCreator),
+    createdAt: league.createdAt,
+  };
+}
+
 export interface FriendLeagueMemberEntry {
   id: string;
   rank: number;
@@ -377,7 +393,7 @@ export async function joinFriendLeague(input: {
 
 export async function leaveFriendLeague(input: {
   code: string;
-  deviceId: string;
+  deviceId?: string | null;
   userId?: string | null;
   linkedDeviceIds?: string[];
 }): Promise<
@@ -388,13 +404,24 @@ export async function leaveFriendLeague(input: {
   if (!isValidLeagueCode(code)) {
     return { ok: false, error: 'invalid_code' };
   }
-  if (!isValidDeviceId(input.deviceId)) {
+
+  const cleanDevice = isValidDeviceId(input.deviceId)
+    ? input.deviceId!.trim().slice(0, 128)
+    : '';
+  const cleanUser = input.userId?.trim() || null;
+  if (!cleanDevice && !cleanUser) {
     return { ok: false, error: 'invalid_device_id' };
   }
 
-  const cleanDevice = input.deviceId.trim().slice(0, 128);
-  const cleanUser = input.userId?.trim() || null;
-  const deviceSet = new Set<string>([cleanDevice, ...(input.linkedDeviceIds ?? [])]);
+  const linkedDevices = Array.isArray(input.linkedDeviceIds)
+    ? input.linkedDeviceIds
+        .filter((d) => isValidDeviceId(d))
+        .map((d) => d.trim().slice(0, 128))
+    : [];
+  const deviceSet = new Set<string>([
+    ...(cleanDevice ? [cleanDevice] : []),
+    ...linkedDevices,
+  ]);
 
   if (!hasDatabaseUrl()) {
     const leagues = getMemoryLeaguesMap();
@@ -425,7 +452,7 @@ export async function leaveFriendLeague(input: {
     `DELETE FROM friend_league_members
      WHERE league_code = $1
        AND (
-         device_id = ANY($2::text[])
+         (CARDINALITY($2::text[]) > 0 AND device_id = ANY($2::text[]))
          OR ($3::text IS NOT NULL AND user_id = $3)
        )`,
     [code, deviceList, cleanUser]
@@ -458,7 +485,7 @@ export async function leaveFriendLeague(input: {
 
 export async function deleteFriendLeagueByCreator(input: {
   code: string;
-  deviceId: string;
+  deviceId?: string | null;
   userId?: string | null;
   linkedDeviceIds?: string[];
 }): Promise<
@@ -472,12 +499,14 @@ export async function deleteFriendLeagueByCreator(input: {
   if (!isValidLeagueCode(code)) {
     return { ok: false, error: 'invalid_code' };
   }
-  if (!isValidDeviceId(input.deviceId)) {
+
+  const cleanDevice = isValidDeviceId(input.deviceId)
+    ? input.deviceId!.trim().slice(0, 128)
+    : '';
+  const cleanUser = input.userId?.trim() || null;
+  if (!cleanDevice && !cleanUser) {
     return { ok: false, error: 'invalid_device_id' };
   }
-
-  const cleanDevice = input.deviceId.trim().slice(0, 128);
-  const cleanUser = input.userId?.trim() || null;
 
   if (!hasDatabaseUrl()) {
     const leagues = getMemoryLeaguesMap();

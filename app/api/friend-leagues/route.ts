@@ -6,6 +6,7 @@ import {
   friendLeagueInviteUrl,
   FriendLeagueLimitError,
   listUserFriendLeagues,
+  toPublicFriendLeague,
 } from '@/lib/friendLeagues';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
@@ -104,7 +105,7 @@ export async function POST(request: Request) {
     const response = NextResponse.json(
       {
         ok: true,
-        league,
+        league: toPublicFriendLeague(league),
         leagues,
         inviteUrl: friendLeagueInviteUrl(league.code),
       },
