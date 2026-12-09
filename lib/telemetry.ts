@@ -1,5 +1,15 @@
 'use client';
 
+import {
+  ATTRIBUTION_COOKIE_MAX_AGE,
+  ATTRIBUTION_COOKIE_NAME,
+  ATTRIBUTION_STORAGE_KEY,
+  extractAttributionFromUrlAndHeaders,
+  readAttributionCookieFromHeader,
+  sanitizeAttribution,
+  serializeAttributionCookie,
+  type FirstTouchAttribution,
+} from '@/lib/attribution';
 import type { FactCard } from '@/types/fact';
 import type { SavedVocabularyEntry, VocabularyCard } from '@/types/vocabulary';
 import { cryptoRandomUuid } from '@/utils/cryptoRandom';
@@ -18,7 +28,9 @@ export type TelemetryEventType =
   | 'card_dwell'
   | 'share'
   | 'duel'
-  | 'profile_sync';
+  | 'profile_sync'
+  | 'challenge_complete'
+  | 'session_landing';
 
 export interface ProfileSyncPayload {
   xp?: number;
@@ -70,6 +82,53 @@ function getStoredViewerNickname(): string | undefined {
     // Ignore storage parse failures
   }
   return undefined;
+}
+
+export function getOrCaptureClientAttribution(): FirstTouchAttribution | null {
+  if (typeof window === 'undefined') return null;
+
+  let stored: FirstTouchAttribution | null = null;
+  try {
+    const rawStored = window.localStorage.getItem(ATTRIBUTION_STORAGE_KEY);
+    if (rawStored) {
+      stored = sanitizeAttribution(JSON.parse(rawStored));
+    }
+  } catch {
+    // Ignore storage read failures
+  }
+
+  const fromCookie =
+    typeof document !== 'undefined'
+      ? readAttributionCookieFromHeader(document.cookie)
+      : null;
+
+  const resolved =
+    fromCookie ??
+    stored ??
+    extractAttributionFromUrlAndHeaders(
+      window.location.href,
+      typeof document !== 'undefined' ? document.referrer : null
+    );
+
+  if (!resolved) return null;
+
+  if (!stored) {
+    try {
+      window.localStorage.setItem(ATTRIBUTION_STORAGE_KEY, JSON.stringify(resolved));
+    } catch {
+      // Ignore storage quota failures
+    }
+  }
+
+  if (!fromCookie && typeof document !== 'undefined') {
+    const serialized = serializeAttributionCookie(resolved);
+    if (serialized) {
+      const securePart = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `${ATTRIBUTION_COOKIE_NAME}=${serialized}; Path=/; Max-Age=${ATTRIBUTION_COOKIE_MAX_AGE}; SameSite=Lax${securePart}`;
+    }
+  }
+
+  return resolved;
 }
 
 export function getOrCreateDeviceId(): string {
@@ -149,6 +208,7 @@ export async function flushOfflineEvents(): Promise<void> {
   try {
     const deviceId = getOrCreateDeviceId();
     const fallbackUsername = getStoredViewerNickname();
+    const attribution = getOrCaptureClientAttribution();
     const res = await fetch('/api/events', {
       method: 'POST',
       credentials: 'same-origin',
@@ -156,6 +216,7 @@ export async function flushOfflineEvents(): Promise<void> {
       body: JSON.stringify({
         device_id: deviceId,
         ...(fallbackUsername ? { username: fallbackUsername } : {}),
+        ...(attribution ? { attribution } : {}),
         events: queue,
       }),
       keepalive: true,
@@ -176,6 +237,8 @@ export async function flushOfflineEvents(): Promise<void> {
 
 export function initTelemetrySync(): void {
   if (typeof window === 'undefined') return;
+
+  getOrCaptureClientAttribution();
 
   if (!syncListenersRegistered) {
     syncListenersRegistered = true;
@@ -237,11 +300,15 @@ export async function trackEvent(
   }
 
   try {
+    const attribution = getOrCaptureClientAttribution();
     const res = await fetch('/api/events', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(record),
+      body: JSON.stringify({
+        ...record,
+        ...(attribution ? { attribution } : {}),
+      }),
       keepalive: true,
     });
 
@@ -427,8 +494,10 @@ export async function syncProfileToApi(payload: {
   if (typeof window === 'undefined') return null;
   try {
     const deviceId = getOrCreateDeviceId();
+    const attribution = getOrCaptureClientAttribution();
     const body = JSON.stringify({
       deviceId,
+      ...(attribution ? { attribution } : {}),
       ...payload,
     });
     const res = await fetch('/api/profile', {

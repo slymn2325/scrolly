@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { resolveRequestAttribution } from '@/lib/attribution';
 import {
   canonicalizeEmail,
   SESSION_COOKIE_NAME,
@@ -101,6 +102,7 @@ export async function POST(request: Request) {
   const code = typeof body.code === 'string' ? body.code : '';
   const guestId = typeof body.guestId === 'string' ? body.guestId : undefined;
   const boundDeviceId = readSignedDeviceIdFromRequest(request);
+  const requestAttribution = resolveRequestAttribution(request);
   const localSnapshot =
     body.localSnapshot && typeof body.localSnapshot === 'object' && !Array.isArray(body.localSnapshot)
       ? (body.localSnapshot as LocalMemorySnapshot)
@@ -114,6 +116,7 @@ export async function POST(request: Request) {
       boundDeviceId,
       localSnapshot,
       lang,
+      requestAttribution,
     });
 
     if (!outcome.ok || !outcome.user || !outcome.sessionToken) {

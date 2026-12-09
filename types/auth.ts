@@ -1,3 +1,4 @@
+import type { FirstTouchAttribution } from '@/lib/attribution';
 import type { SavedVocabularyEntry } from '@/types/vocabulary';
 
 export interface LocalMemorySnapshot {
@@ -37,6 +38,13 @@ export interface AuthUserDto {
   linkedDeviceIds: string[];
   /** ISO timestamp once guest progress was merged; further merges are no-ops. */
   guestMergedAt?: string | null;
+  acquisitionSource?: string | null;
+  acquisitionMedium?: string | null;
+  acquisitionCampaign?: string | null;
+  acquisitionRef?: string | null;
+  landingPath?: string | null;
+  referrerHost?: string | null;
+  firstTouchAttribution?: FirstTouchAttribution | null;
   createdAt: string;
   updatedAt: string;
 }

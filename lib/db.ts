@@ -640,6 +640,38 @@ export async function ensureSchema(): Promise<void> {
       `);
 
       await pool.query(`
+        CREATE TABLE IF NOT EXISTS growth_events (
+          id BIGSERIAL PRIMARY KEY,
+          device_id TEXT NOT NULL,
+          user_id TEXT,
+          event_slug TEXT NOT NULL,
+          category TEXT NOT NULL DEFAULT 'general',
+          event_type TEXT NOT NULL,
+          meta JSONB DEFAULT '{}'::jsonb,
+          acquisition_source TEXT,
+          acquisition_medium TEXT,
+          acquisition_campaign TEXT,
+          created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `);
+
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_growth_events_created_type
+          ON growth_events (created_at DESC, event_type);
+      `);
+
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_growth_events_device_slug_type
+          ON growth_events (device_id, event_slug, event_type);
+      `);
+
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_growth_events_user_id
+          ON growth_events (user_id, created_at DESC)
+          WHERE user_id IS NOT NULL;
+      `);
+
+      await pool.query(`
         CREATE TABLE IF NOT EXISTS users (
           id TEXT PRIMARY KEY,
           email TEXT UNIQUE NOT NULL,
@@ -659,6 +691,13 @@ export async function ensureSchema(): Promise<void> {
           category_accuracy JSONB DEFAULT '{}'::jsonb,
           badges JSONB DEFAULT '[]'::jsonb,
           linked_device_ids JSONB DEFAULT '[]'::jsonb,
+          acquisition_source TEXT,
+          acquisition_medium TEXT,
+          acquisition_campaign TEXT,
+          acquisition_ref TEXT,
+          landing_path TEXT,
+          referrer_host TEXT,
+          first_touch_attribution JSONB,
           created_at TIMESTAMPTZ DEFAULT NOW(),
           updated_at TIMESTAMPTZ DEFAULT NOW()
         );
@@ -684,6 +723,17 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS canonical_email TEXT;`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS guest_merged_at TIMESTAMPTZ;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS acquisition_source TEXT;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS acquisition_medium TEXT;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS acquisition_campaign TEXT;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS acquisition_ref TEXT;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS landing_path TEXT;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS referrer_host TEXT;`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS first_touch_attribution JSONB;`);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_users_created_source
+          ON users (created_at DESC, acquisition_source);
+      `);
       await pool.query(`
         UPDATE users
         SET canonical_email = LOWER(TRIM(email))
@@ -767,6 +817,14 @@ export async function ensureSchema(): Promise<void> {
           category_weights JSONB DEFAULT '{}'::jsonb,
           category_accuracy JSONB DEFAULT '{}'::jsonb,
           badges JSONB DEFAULT '[]'::jsonb,
+          acquisition_source TEXT,
+          acquisition_medium TEXT,
+          acquisition_campaign TEXT,
+          acquisition_ref TEXT,
+          landing_path TEXT,
+          referrer_host TEXT,
+          first_touch_attribution JSONB,
+          created_at TIMESTAMPTZ DEFAULT NOW(),
           updated_at TIMESTAMPTZ DEFAULT NOW()
         );
       `);
@@ -790,8 +848,20 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS active_target_lang TEXT DEFAULT 'en';`);
       await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_digest_opt_in BOOLEAN DEFAULT FALSE;`);
       await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_digest_last_sent_at TIMESTAMPTZ;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS acquisition_source TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS acquisition_medium TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS acquisition_campaign TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS acquisition_ref TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS landing_path TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS referrer_host TEXT;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS first_touch_attribution JSONB;`);
+      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();`);
       await pool.query(`ALTER TABLE profiles ALTER COLUMN streak SET DEFAULT 0;`);
       await pool.query(`ALTER TABLE profiles ALTER COLUMN username SET DEFAULT '';`);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_profiles_created_source
+          ON profiles (created_at DESC, acquisition_source);
+      `);
 
       await pool.query(`
         CREATE TABLE IF NOT EXISTS user_srs_queue (

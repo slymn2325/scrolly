@@ -19,7 +19,11 @@ import type { VocabularyCard } from '@/types/vocabulary';
 import { vocabCardToFactCard } from '@/utils/duelLobby';
 import { getFactPrimarySlug } from '@/utils/factsData';
 import type { QuizQuestionItem } from '@/utils/recommendation';
-import { PUBLIC_SITE_ORIGIN } from '@/utils/viralShare';
+import {
+  appendUtmParams,
+  PUBLIC_SITE_ORIGIN,
+  type UtmTagOptions,
+} from '@/utils/viralShare';
 
 export type {
   ChallengeLocalizedQuizSnapshot,
@@ -77,13 +81,17 @@ export function generateChallengeCode(length = 7): string {
   return code;
 }
 
-export function challengePublicUrl(code: string, origin?: string): string {
+export function challengePublicUrl(
+  code: string,
+  origin?: string,
+  utm: UtmTagOptions = { source: 'challenge_share', medium: 'viral', campaign: 'challenge_quiz' }
+): string {
   const safeCode = normalizeChallengeCode(code);
   const base =
     origin && /^https?:\/\//.test(origin)
       ? origin.replace(/\/$/, '')
       : PUBLIC_SITE_ORIGIN;
-  return `${base}/challenge/${safeCode}`;
+  return appendUtmParams(`${base}/challenge/${safeCode}`, utm);
 }
 
 export function challengeOgTitle(challenge: {
