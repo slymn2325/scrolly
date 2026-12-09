@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
@@ -62,11 +62,22 @@ export type AuthTriggerSource =
   | 'profile'
   | 'manual';
 
+export type AuthNudgePlacement = 'feed-bottom' | 'page-top' | 'hidden';
+
+export interface AuthNudgeBannerProps {
+  trigger?: AuthTriggerSource | string;
+  lang: Language;
+  currentXp: number;
+  onConnect: () => void;
+  onDismiss: () => void;
+  className?: string;
+}
+
 interface LazyAuthPromptProps {
   open: boolean;
   nudgeOpen: boolean;
-  /** Mobile Profile/Leaderboard tops only — never a sticky desktop overlay */
-  nudgePlacement?: 'page-top' | 'hidden';
+  /** Explicit placement: 'feed-bottom' renders above mobile dock on Explore; 'page-top' is rendered declaratively in Profile/Leaderboard headers */
+  nudgePlacement?: AuthNudgePlacement;
   trigger?: AuthTriggerSource | string;
   lang: Language;
   darkMode?: boolean;
@@ -162,23 +173,65 @@ function mapOtpError(code: string | undefined, lang: Language, cooldownSec?: num
   }
 }
 
-function findNudgeHeader(): HTMLElement | null {
-  const settings = document.querySelector('[data-testid="profile-settings-btn"]');
-  const leaderboardTitle = document.querySelector('[data-testid="leaderboard-modal"] h2');
-  const start = settings ?? leaderboardTitle;
-  if (!(start instanceof HTMLElement)) return null;
-  let node: HTMLElement | null = start;
-  while (node) {
-    if (node.classList.contains('justify-between')) return node;
-    node = node.parentElement;
-  }
-  return null;
+export function AuthNudgeBanner({
+  trigger = 'manual',
+  lang,
+  currentXp,
+  onConnect,
+  onDismiss,
+  className = '',
+}: AuthNudgeBannerProps) {
+  const reduced = useReducedMotion() === true;
+
+  return (
+    <motion.div
+      key="lazy-auth-nudge"
+      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={reduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
+      transition={{ duration: reduced ? 0.15 : 0.2 }}
+      data-testid="lazy-auth-nudge"
+      className={`flex items-center gap-2 rounded-2xl border border-cik-line bg-cik-surface p-2.5 text-cik-text shadow-e2 ${className}`.trim()}
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cik-pink text-cik-cta">
+        <ShieldCheck size={18} strokeWidth={2} aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[12px] font-bold leading-tight text-cik-text">
+          {getNudgeHeadline(trigger, lang)}
+          {currentXp > 0 ? ` (${currentXp} XP)` : ''}
+        </p>
+        <p className="mt-0.5 truncate text-[11px] leading-tight text-cik-text-2">
+          {getContextualReason(trigger, lang)}
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-0.5">
+        <button
+          type="button"
+          data-testid="lazy-auth-nudge-cta"
+          onClick={onConnect}
+          className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-pill bg-cik-cta px-2.5 text-[11px] font-semibold text-cik-on-cta shadow-sm transition-opacity hover:opacity-95"
+        >
+          {lang === 'tr' ? 'E-posta bağla' : 'Link email'}
+        </button>
+        <button
+          type="button"
+          data-testid="lazy-auth-nudge-dismiss"
+          onClick={onDismiss}
+          aria-label={lang === 'tr' ? 'Şimdi değil' : 'Not now'}
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill text-cik-text-2 transition-colors hover:bg-cik-surface-2 hover:text-cik-text"
+        >
+          <X size={15} strokeWidth={2.2} aria-hidden="true" />
+        </button>
+      </div>
+    </motion.div>
+  );
 }
 
 export default function LazyAuthPrompt({
   open,
   nudgeOpen,
-  nudgePlacement = 'page-top',
+  nudgePlacement = 'hidden',
   trigger = 'manual',
   lang,
   darkMode: _darkMode = true,
@@ -190,7 +243,6 @@ export default function LazyAuthPrompt({
 }: LazyAuthPromptProps) {
   const reduced = useReducedMotion() === true;
   const [mounted, setMounted] = useState(false);
-  const [nudgeHost, setNudgeHost] = useState<HTMLElement | null>(null);
   const [step, setStep] = useState<'email' | 'code' | 'merge-choice'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -201,6 +253,7 @@ export default function LazyAuthPrompt({
   const [pendingUser, setPendingUser] = useState<AuthUserDto | null>(null);
   const [existingSummary, setExistingSummary] = useState<AccountProgressSummary | null>(null);
   const [guestSummary, setGuestSummary] = useState<AccountProgressSummary | null>(null);
+  const codeInputRef = useRef<HTMLInputElement>(null);
 
   useEscapeClose(open, onCloseModal);
 
@@ -217,35 +270,12 @@ export default function LazyAuthPrompt({
   }, [open]);
 
   useEffect(() => {
-    if (!nudgeOpen || open || nudgePlacement !== 'page-top') return;
-    let frame = 0;
-    let attempts = 0;
-    let host: HTMLElement | null = null;
-    const tick = () => {
-      const header = findNudgeHeader();
-      if (!header) {
-        attempts += 1;
-        if (attempts < 20) frame = window.requestAnimationFrame(tick);
-        return;
-      }
-      const existing = header.nextElementSibling;
-      if (existing instanceof HTMLElement && existing.dataset.authNudgeHost === 'true') {
-        host = existing;
-      } else {
-        host = document.createElement('div');
-        host.dataset.authNudgeHost = 'true';
-        host.className = 'px-4 pt-3';
-        header.insertAdjacentElement('afterend', host);
-      }
-      setNudgeHost(host);
-    };
-    tick();
-    return () => {
-      if (frame) window.cancelAnimationFrame(frame);
-      host?.remove();
-      setNudgeHost(null);
-    };
-  }, [nudgeOpen, open, nudgePlacement]);
+    if (!open || step !== 'code') return;
+    const frame = window.requestAnimationFrame(() => {
+      codeInputRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, step]);
 
   useEffect(() => {
     if (!open) {
@@ -359,55 +389,35 @@ export default function LazyAuthPrompt({
   const inputClass =
     'border border-cik-line bg-cik-surface-2 text-cik-text placeholder:text-cik-text-3';
 
-  const nudge =
-    mounted && nudgeOpen && !open && nudgePlacement === 'page-top' && nudgeHost
-      ? createPortal(
-          <motion.div
-            key="lazy-auth-nudge"
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
-            transition={{ duration: reduced ? 0.15 : 0.2 }}
-            data-testid="lazy-auth-nudge"
-            className="flex items-center gap-2 rounded-cik-lg bg-cik-surface px-3 py-2 text-cik-text shadow-e1"
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-cik-md bg-cik-pink text-cik-cta">
-              <ShieldCheck size={20} strokeWidth={2} aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="cik-footnote text-cik-text">
-                {getNudgeHeadline(trigger, lang)}
-                {currentXp > 0 ? ` (${currentXp} XP)` : ''}
-              </p>
-              <p className="cik-caption-2 mt-1 text-cik-text-2">{getContextualReason(trigger, lang)}</p>
-            </div>
-            <button
-              type="button"
-              data-testid="lazy-auth-nudge-cta"
-              onClick={onOpenModalFromNudge}
-              className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill bg-cik-cta px-3 text-cik-on-cta"
-            >
-              {lang === 'tr' ? 'Bağla' : 'Connect'}
-            </button>
-            <button
-              type="button"
-              data-testid="lazy-auth-nudge-dismiss"
-              onClick={onDismissNudge}
-              aria-label={lang === 'tr' ? 'Şimdi değil' : 'Not now'}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-cik-text-2"
-            >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </motion.div>,
-          nudgeHost,
-        )
-      : null;
-
   const portalRoot = mounted ? document.body : null;
 
   return (
     <>
-      <AnimatePresence>{nudge}</AnimatePresence>
+      {portalRoot
+        ? createPortal(
+            <AnimatePresence>
+              {nudgeOpen && !open && nudgePlacement === 'feed-bottom' ? (
+                <div
+                  key="lazy-auth-nudge-slot"
+                  data-testid="lazy-auth-nudge-slot"
+                  data-placement="feed-bottom"
+                  className="pointer-events-none fixed inset-x-0 bottom-[calc(max(8px,env(safe-area-inset-bottom))+76px)] z-dock px-3 lg:bottom-6"
+                >
+                  <div className="pointer-events-auto mx-auto w-full max-w-md">
+                    <AuthNudgeBanner
+                      trigger={trigger}
+                      lang={lang}
+                      currentXp={currentXp}
+                      onConnect={onOpenModalFromNudge}
+                      onDismiss={onDismissNudge}
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </AnimatePresence>,
+            portalRoot,
+          )
+        : null}
 
       {portalRoot
         ? createPortal(
@@ -676,15 +686,29 @@ export default function LazyAuthPrompt({
                       </button>
                     </div>
                     <input
+                      ref={codeInputRef}
                       id="lazy-auth-code"
                       data-testid="lazy-auth-code-input"
                       type="text"
                       inputMode="numeric"
                       pattern="[0-9]*"
                       autoComplete="one-time-code"
+                      autoFocus
                       maxLength={6}
                       value={code}
-                      onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      onChange={(e) => {
+                        setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                        if (errorMsg) setErrorMsg(null);
+                      }}
+                      onPaste={(e) => {
+                        const pasted = e.clipboardData?.getData('text') ?? '';
+                        const digits = pasted.replace(/\D/g, '').slice(0, 6);
+                        if (digits.length > 0) {
+                          e.preventDefault();
+                          setCode(digits);
+                          if (errorMsg) setErrorMsg(null);
+                        }
+                      }}
                       placeholder="123456"
                       className={`cik-tabular pointer-events-auto relative z-10 w-full touch-manipulation rounded-cik-md px-4 py-3 text-center text-[16px] font-bold tracking-widest ${inputClass}`}
                     />

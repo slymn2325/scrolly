@@ -68,6 +68,7 @@ interface DiplomaProfileModalProps {
   onClose: () => void;
   onButtonPop: () => void;
   onCelebrateLeague: () => void;
+  authNudge?: React.ReactNode;
 }
 
 function resolvedAppearance(memory: UserMemoryState): AppearanceMode {
@@ -94,6 +95,7 @@ export default function DiplomaProfileModal({
   onClose,
   onButtonPop,
   onCelebrateLeague,
+  authNudge,
 }: DiplomaProfileModalProps) {
   const router = useRouter();
   const reduced = useReducedMotion() === true;
@@ -565,6 +567,12 @@ export default function DiplomaProfileModal({
               ) : null}
             </div>
           </div>
+
+          {authNudge ? (
+            <div data-testid="profile-auth-nudge-slot" className="pt-3">
+              {authNudge}
+            </div>
+          ) : null}
 
           {isPage && (
             <div className="pt-5">

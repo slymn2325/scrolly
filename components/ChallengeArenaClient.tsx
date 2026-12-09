@@ -7,13 +7,16 @@ import {
   Compass,
   Copy,
   Crown,
+  Mail,
   Share2,
   Sparkles,
   Swords,
   Trophy,
 } from 'lucide-react';
 import { Button, Toast } from '@/components/cikartma';
+import LazyAuthPrompt from '@/components/LazyAuthPrompt';
 import MemoryQuizCard from '@/components/MemoryQuizCard';
+import { hydrateLocalMemoryFromAuthUser } from '@/lib/authClient';
 import type { ChallengeQuestionSnapshot, ChallengeRecord } from '@/types/challenge';
 import { syncProfileToApi, trackEvent } from '@/lib/telemetry';
 import type { VocabularyCard } from '@/types/vocabulary';
@@ -57,6 +60,9 @@ export default function ChallengeArenaClient({
   const [creatingRematch, setCreatingRematch] = useState(false);
   const [rematchCopied, setRematchCopied] = useState(false);
   const [rematchError, setRematchError] = useState<string | null>(null);
+  const [authEmail, setAuthEmail] = useState<string | null>(null);
+  const [authPromptOpen, setAuthPromptOpen] = useState(false);
+  const [authSuccessToast, setAuthSuccessToast] = useState<string | null>(null);
   const homeHref = isEn ? '/en' : '/';
   const displayQuestionCount = questions.length > 0 ? questions.length : challenge.totalQuestions;
 
@@ -66,6 +72,33 @@ export default function ChallengeArenaClient({
     if (mem.nickname) {
       setNickname(mem.nickname);
     }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const readAuthEmail = () => {
+      try {
+        const stored = window.localStorage.getItem('scrolly_auth_user_email');
+        setAuthEmail(stored && stored.trim() ? stored.trim() : null);
+      } catch {
+        setAuthEmail(null);
+      }
+    };
+    readAuthEmail();
+    const onAuthChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ user?: { email?: string } | null }>).detail;
+      if (detail && 'user' in detail) {
+        setAuthEmail(detail.user?.email?.trim() || null);
+      } else {
+        readAuthEmail();
+      }
+    };
+    window.addEventListener('scrolly-auth-changed', onAuthChanged as EventListener);
+    window.addEventListener('storage', readAuthEmail);
+    return () => {
+      window.removeEventListener('scrolly-auth-changed', onAuthChanged as EventListener);
+      window.removeEventListener('storage', readAuthEmail);
+    };
   }, []);
 
   const handleStart = (e: React.FormEvent) => {
@@ -424,8 +457,57 @@ export default function ChallengeArenaClient({
               <span>{isEn ? 'Explore Scrolly' : "Scrolly'yi Keşfet"}</span>
             </Link>
           </div>
+
+          {!authEmail && (
+            <div
+              data-testid="challenge-auth-cta"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-cik-lg border border-cik-line bg-cik-surface p-4 shadow-e1"
+            >
+              <span className="cik-subhead text-cik-text">
+                {isEn ? 'Keep your earned XP' : 'Kazandığın XP’yi sakla'}
+              </span>
+              <Button
+                data-testid="challenge-auth-cta-btn"
+                onClick={() => {
+                  playPop(soundEnabled);
+                  setAuthPromptOpen(true);
+                }}
+              >
+                <Mail size={16} strokeWidth={2} aria-hidden="true" />
+                <span>{isEn ? 'Connect account' : 'Hesabı bağla'}</span>
+              </Button>
+            </div>
+          )}
         </div>
-        <Toast message={rematchCopied ? (isEn ? 'Link copied!' : 'Link kopyalandı!') : null} />
+        <LazyAuthPrompt
+          open={authPromptOpen}
+          nudgeOpen={false}
+          nudgePlacement="hidden"
+          trigger="quiz"
+          lang={lang}
+          currentXp={myOutcome.score}
+          onCloseModal={() => setAuthPromptOpen(false)}
+          onDismissNudge={() => {}}
+          onOpenModalFromNudge={() => setAuthPromptOpen(true)}
+          onAuthenticated={(user, mode) => {
+            const currentMem = loadUserMemory();
+            hydrateLocalMemoryFromAuthUser(currentMem, user, mode ?? 'keep_existing');
+            setAuthEmail(user.email);
+            setAuthPromptOpen(false);
+            setAuthSuccessToast(
+              isEn
+                ? `Account linked · ${user.xp.toLocaleString()} XP synced`
+                : `Hesap bağlandı · ${user.xp.toLocaleString()} XP senkronize edildi`
+            );
+            setTimeout(() => setAuthSuccessToast(null), 3200);
+          }}
+        />
+        <Toast
+          message={
+            authSuccessToast ??
+            (rematchCopied ? (isEn ? 'Link copied!' : 'Link kopyalandı!') : null)
+          }
+        />
       </main>
     );
   }

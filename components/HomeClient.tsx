@@ -16,8 +16,7 @@ import DesktopLeftNav from '@/components/DesktopLeftNav';
 import ExploreTopHeader from '@/components/ExploreTopHeader';
 import IosFloatingIslandDock, { type DockTabId } from '@/components/IosFloatingIslandDock';
 import LanguagePickerModal from '@/components/LanguagePickerModal';
-import type { AuthTriggerSource } from '@/components/LazyAuthPrompt';
-import { isFirstVisitProfile } from '@/components/onboarding/firstVisit';
+import { AuthNudgeBanner, type AuthTriggerSource } from '@/components/LazyAuthPrompt';
 import { GUESS_CORRECT_EVENT } from '@/components/celebrations/events';
 import { clearCelebrationFlags } from '@/components/celebrations/storage';
 import type { ActiveQuizMode } from '@/components/MemoryQuizCard';
@@ -158,7 +157,6 @@ import {
   getTodayDateString,
   getTopCategory,
   getTotalCardsViewed,
-  isGenericDefaultNickname,
   loadUserMemory,
   localizeDisplayNickname,
   markFactIdSeen,
@@ -293,12 +291,6 @@ function clearNicknameAsked(): void {
 
 function clearValuePropDismissed(): void {
   removeStorageFlag(VALUE_PROP_DISMISSED_KEY);
-}
-
-function consumeNicknamePrompt(isGeneric: boolean): boolean {
-  if (readStorageFlag(NICKNAME_ASKED_KEY)) return false;
-  writeStorageFlag(NICKNAME_ASKED_KEY);
-  return isGeneric;
 }
 
 function isAuthNudgeCoolingDown(): boolean {
@@ -2653,10 +2645,6 @@ export default function HomeClient({
       quizDate: finishedSession?.quizDate,
     });
 
-    if (consumeNicknamePrompt(isGenericDefaultNickname(updated.nickname))) {
-      setShowWelcome(true);
-    }
-
     triggerGuestAuthNudge('quiz');
   };
 
@@ -2909,21 +2897,47 @@ export default function HomeClient({
 
   const isExploreSubPageOpen = Boolean(shareModalData || showPwaGuideModal);
   const showExploreFeed = (activeTab === 'explore' || activeTab === 'language') && !activeQuiz && !isExploreSubPageOpen;
-  const isOnboardingSheetOpen =
-    showExploreFeed &&
+  const canShowAuthNudge =
+    authNudgeOpen &&
+    !authPromptOpen &&
+    !authUser &&
     !showWelcome &&
-    !chromeBlocked &&
-    !miniOnboardingDismissed &&
-    isFirstVisitProfile(memory.xp);
+    !activeQuiz &&
+    !quizLoading &&
+    !activeDetailCard &&
+    !storyShareFact &&
+    !shareModalData &&
+    !showPwaGuideModal &&
+    !langModalOpen &&
+    !chromeBlocked;
+  const exploreAuthNudgeOpen =
+    canShowAuthNudge && (activeTab === 'explore' || activeTab === 'language');
+  const pageTopAuthNudgeOpen =
+    canShowAuthNudge && (activeTab === 'leaderboard' || activeTab === 'diploma');
   const cookieBannerVisible =
     clientHydrated &&
     !memory.cookieAccepted &&
     activeTab === 'explore' &&
     !activeQuiz &&
     !showWelcome &&
-    !isOnboardingSheetOpen &&
+    !exploreAuthNudgeOpen &&
     !isExploreSubPageOpen &&
     !chromeBlocked;
+  const pageTopAuthNudgeNode = pageTopAuthNudgeOpen ? (
+    <AuthNudgeBanner
+      trigger={authTrigger}
+      lang={lang}
+      currentXp={memory.xp}
+      onConnect={() => {
+        setAuthNudgeOpen(false);
+        setAuthPromptOpen(true);
+      }}
+      onDismiss={() => {
+        persistAuthNudgeDismissed();
+        setAuthNudgeOpen(false);
+      }}
+    />
+  ) : null;
 
   // Keep URL query params cleanly synchronized with active tab & category state
   useEffect(() => {
@@ -3313,6 +3327,7 @@ export default function HomeClient({
                   xp={memory.xp}
                   lang={lang}
                   darkMode={isDark}
+                  hasSwiped={exploreSlideIndex > 0}
                   cookieAccepted={memory.cookieAccepted}
                   onSelectCategory={handleSelectCategory}
                   onConsent={() => {
@@ -3387,12 +3402,17 @@ export default function HomeClient({
                             cardsSinceLastQuiz={memory.cardsSinceLastQuiz}
                             totalCardsViewed={Math.max(memory.totalSwipes, getTotalCardsViewed())}
                             cookieBannerVisible={cookieBannerVisible}
-                            isExploreVisible={showExploreFeed && !showWelcome && !isOnboardingSheetOpen}
+                            isAuthenticated={Boolean(authUser)}
+                            onOpenAuth={() => {
+                              setAuthTrigger('manual');
+                              setAuthNudgeOpen(false);
+                              setAuthPromptOpen(true);
+                            }}
+                            isExploreVisible={showExploreFeed && !showWelcome}
                             isOverlayOpen={
                               desktopCategoryOpen ||
                               langModalOpen ||
                               chromeBlocked ||
-                              isOnboardingSheetOpen ||
                               isDetailFlipped
                             }
                             suppressUrlSync={suppressInitialFactSync}
@@ -3757,6 +3777,7 @@ export default function HomeClient({
                 setActiveTab('duel');
               }}
               onClose={closeOverlayToExplore}
+              authNudge={activeTab === 'leaderboard' ? pageTopAuthNudgeNode : null}
             />
           </div>
         )}
@@ -3862,6 +3883,7 @@ export default function HomeClient({
               onClose={closeOverlayToExplore}
               onButtonPop={() => playPop(soundEnabled)}
               onCelebrateLeague={() => playLeagueCelebration(soundEnabled)}
+              authNudge={activeTab === 'diploma' ? pageTopAuthNudgeNode : null}
             />
           </div>
         )}
@@ -3880,6 +3902,7 @@ export default function HomeClient({
             duelConfig={shareModalData.duelConfig}
             quizMode={shareModalData.quizMode}
             quizDate={shareModalData.quizDate}
+            onUpdateNickname={(nick) => setMemory((prev) => updateUserNickname(prev, nick))}
             onButtonPop={() => playPop(soundEnabled)}
             onClose={() => {
               setShareModalData(null);
@@ -3980,17 +4003,11 @@ export default function HomeClient({
           });
         }}
       />
-      {(authPromptOpen || authNudgeOpen) ? (
+      {(authPromptOpen || exploreAuthNudgeOpen) ? (
       <LazyAuthPrompt
         open={authPromptOpen}
-        nudgeOpen={
-          authNudgeOpen &&
-          !authUser &&
-          !showWelcome &&
-          !activeQuiz &&
-          (activeTab === 'leaderboard' || activeTab === 'diploma')
-        }
-        nudgePlacement={activeTab === 'diploma' || activeTab === 'leaderboard' ? 'page-top' : 'hidden'}
+        nudgeOpen={exploreAuthNudgeOpen}
+        nudgePlacement={exploreAuthNudgeOpen ? 'feed-bottom' : 'hidden'}
         trigger={authTrigger}
         lang={lang}
         darkMode={isDark}

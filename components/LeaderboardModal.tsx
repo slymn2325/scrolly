@@ -44,6 +44,7 @@ interface LeaderboardModalProps {
   onClearInitialLeagueCode?: () => void;
   onInviteDuel?: () => void;
   onClose: () => void;
+  authNudge?: React.ReactNode;
 }
 
 type ActiveLeaderboardSubTab = LeaderboardTab | 'friends';
@@ -67,6 +68,7 @@ export default function LeaderboardModal({
   onClearInitialLeagueCode,
   onInviteDuel,
   onClose,
+  authNudge,
 }: LeaderboardModalProps) {
   const isPage = presentation === 'page';
   const activeVisible = isVisible ?? open;
@@ -340,6 +342,12 @@ export default function LeaderboardModal({
             />
           </IconButton>
         </div>
+
+        {authNudge ? (
+          <div data-testid="leaderboard-auth-nudge-slot">
+            {authNudge}
+          </div>
+        ) : null}
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center">
           <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-cik-line bg-cik-surface-2 p-1.5 sm:grid-cols-4 lg:col-span-6">

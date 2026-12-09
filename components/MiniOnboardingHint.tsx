@@ -41,6 +41,7 @@ interface MiniOnboardingHintProps {
   xp: number;
   lang: Language;
   darkMode?: boolean;
+  hasSwiped?: boolean;
   onDismiss: () => void;
   cookieAccepted?: boolean;
   onSelectCategory?: (category: CategoryFilter) => void;
@@ -52,6 +53,7 @@ export default function MiniOnboardingHint({
   xp,
   lang,
   darkMode: _darkMode = true,
+  hasSwiped = false,
   onDismiss,
   cookieAccepted = false,
   onSelectCategory,
@@ -61,7 +63,13 @@ export default function MiniOnboardingHint({
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (!visible || readMiniOnboardingDismissed()) {
+    if (hasSwiped && open) {
+      latched.current = false;
+      setOpen(false);
+      onDismiss();
+      return;
+    }
+    if (!visible || hasSwiped || readMiniOnboardingDismissed()) {
       latched.current = false;
       setOpen(false);
       return;
@@ -70,7 +78,7 @@ export default function MiniOnboardingHint({
       latched.current = true;
       setOpen(true);
     }
-  }, [visible, xp]);
+  }, [visible, xp, hasSwiped, open, onDismiss]);
 
   return (
     <>

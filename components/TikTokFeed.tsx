@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Sparkles,
   Sun,
+  UserCheck,
 } from 'lucide-react';
 import AdSlot, { ADS_ENABLED } from '@/components/AdSlot';
 import CategoryIcon from '@/components/CategoryIcon';
@@ -163,6 +164,8 @@ interface TikTokFeedProps {
   cardsSinceLastQuiz: number;
   totalCardsViewed?: number;
   cookieBannerVisible?: boolean;
+  isAuthenticated?: boolean;
+  onOpenAuth?: () => void;
   isExploreVisible?: boolean;
   isOverlayOpen?: boolean;
   suppressUrlSync?: boolean;
@@ -228,6 +231,8 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     cardsSinceLastQuiz,
     totalCardsViewed: _totalCardsViewed = 0,
     cookieBannerVisible = false,
+    isAuthenticated = false,
+    onOpenAuth,
     isExploreVisible = true,
     isOverlayOpen = false,
     suppressUrlSync = false,
@@ -1383,7 +1388,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
         data-chrome-blocked={chromeBlocked ? 'true' : 'false'}
         inert={chromeBlocked ? true : undefined}
         aria-hidden={chromeBlocked || undefined}
-        className={`pointer-events-none absolute left-3 right-3 top-0 z-40 flex items-center justify-between gap-1.5 pt-[max(env(safe-area-inset-top),12px)] sm:gap-2 lg:hidden ${
+        className={`pointer-events-none absolute left-2.5 right-2.5 top-0 z-40 flex items-center justify-between gap-1 pt-[max(env(safe-area-inset-top),12px)] sm:left-3 sm:right-3 sm:gap-2 lg:hidden ${
           chromeBlocked
             ? 'pointer-events-none opacity-0'
             : hudTraveling
@@ -1408,7 +1413,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
             aria-haspopup="menu"
             aria-expanded={isCategoryDrawerOpen}
             data-testid="choose-category-btn"
-            className={`scrolly-tactile inline-flex h-9 w-full min-w-0 max-w-[138px] items-center gap-1.5 overflow-hidden rounded-pill border border-cik-line bg-cik-surface/95 px-2.5 py-1.5 text-xs font-semibold leading-none text-cik-text shadow-e1 backdrop-blur-md sm:max-w-[200px] sm:px-3 ${
+            className={`scrolly-tactile inline-flex h-8 w-full min-w-0 max-w-[106px] items-center gap-1 overflow-hidden rounded-pill border border-cik-line bg-cik-surface/95 px-2 py-1 text-[11px] font-semibold leading-none text-cik-text shadow-e1 backdrop-blur-md sm:h-9 sm:max-w-[190px] sm:gap-1.5 sm:px-3 sm:text-xs ${
               chromeBlocked ? 'pointer-events-none' : 'pointer-events-auto'
             }`}
           >
@@ -1541,11 +1546,28 @@ const isBlockingOverlayDomOpen = (): boolean =>
             }}
             aria-label={chrome.dailyTriple}
             title={chrome.dailyTriple}
-            className="scrolly-tactile inline-flex h-9 shrink-0 items-center gap-1 rounded-pill border border-cik-line bg-cik-butter px-2 text-xs font-extrabold text-cik-butter-text shadow-e1 hover:opacity-90 sm:px-2.5"
+            className="scrolly-tactile inline-flex h-8 shrink-0 items-center gap-1 rounded-pill border border-cik-line bg-cik-butter px-2 text-[11px] font-extrabold text-cik-butter-text shadow-e1 hover:opacity-90 sm:h-9 sm:px-2.5 sm:text-xs"
           >
             <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{effectiveUiLang === 'tr' ? "3'lü" : '3x'}</span>
           </Link>
+          {!isAuthenticated && onOpenAuth ? (
+            <button
+              type="button"
+              data-testid="mobile-sign-in-btn"
+              disabled={chromeBlocked}
+              onClick={() => {
+                if (chromeBlocked) return;
+                onButtonPop();
+                onOpenAuth();
+              }}
+              aria-label={effectiveUiLang === 'tr' ? 'Giriş yap' : 'Sign in'}
+              className="scrolly-tactile inline-flex h-8 shrink-0 items-center gap-1 rounded-pill border border-cik-line bg-cik-surface/95 px-2 text-[11px] font-semibold leading-none text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2 sm:h-9 sm:px-2.5 sm:text-xs"
+            >
+              <UserCheck className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
+              <span className="whitespace-nowrap">{effectiveUiLang === 'tr' ? 'Giriş' : 'Sign in'}</span>
+            </button>
+          ) : null}
           <Link
             href="/studio"
             data-testid="hud-create-studio-link"
@@ -1566,7 +1588,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
               onButtonPop();
               onToggleDarkMode();
             }}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface/95 text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface/95 text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2 sm:h-9 sm:w-9"
           >
             {darkMode ? (
               <Sun className="h-4 w-4 text-cik-butter-text" aria-hidden="true" />

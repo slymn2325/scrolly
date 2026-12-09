@@ -13,8 +13,10 @@ import {
   Film,
   Mail,
   MessageCircle,
+  Pencil,
   Share2,
   Swords,
+  X,
 } from 'lucide-react';
 import AdSlot from '@/components/AdSlot';
 import { Button, Toast } from '@/components/cikartma';
@@ -56,6 +58,7 @@ interface ShareResultModalProps {
   questionIds?: string[];
   questionSnapshots?: ChallengeQuestionSnapshot[];
   duelConfig?: DuelChallengeConfig | null;
+  onUpdateNickname?: (nickname: string) => void;
   onButtonPop: () => void;
   onClose: () => void;
 }
@@ -73,9 +76,12 @@ export default function ShareResultModal({
   questionIds = [],
   questionSnapshots = [],
   duelConfig,
+  onUpdateNickname,
   onButtonPop,
   onClose,
 }: ShareResultModalProps) {
+  const [editingNickname, setEditingNickname] = useState(false);
+  const [nicknameDraft, setNicknameDraft] = useState(challengerNickname);
   const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(false);
   const [duelCopied, setDuelCopied] = useState(false);
@@ -94,6 +100,20 @@ export default function ShareResultModal({
   const [authEmail, setAuthEmail] = useState<string | null>(null);
   const pendingRoomRef = useRef<Promise<string | null> | null>(null);
   const t = translations[lang];
+
+  useEffect(() => {
+    setNicknameDraft(challengerNickname);
+  }, [challengerNickname]);
+
+  const handleSaveNickname = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = nicknameDraft.trim().slice(0, 24);
+    if (cleaned && onUpdateNickname) {
+      onButtonPop();
+      onUpdateNickname(cleaned);
+    }
+    setEditingNickname(false);
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -680,7 +700,63 @@ export default function ShareResultModal({
         )}
 
         <div data-testid="wordle-share-card" className="mt-4 rounded-cik-lg bg-cik-surface p-5 text-center shadow-e1">
-          <p className="cik-footnote text-cik-text-2">{t.shareCardHeader}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="cik-footnote text-cik-text-2">{t.shareCardHeader}</p>
+            {onUpdateNickname && (
+              editingNickname ? (
+                <form
+                  onSubmit={handleSaveNickname}
+                  data-testid="share-nickname-form"
+                  className="flex items-center gap-1.5"
+                >
+                  <input
+                    type="text"
+                    data-testid="share-nickname-input"
+                    value={nicknameDraft}
+                    onChange={(e) => setNicknameDraft(e.target.value)}
+                    maxLength={24}
+                    autoFocus
+                    aria-label={lang === 'tr' ? 'Takma ad' : 'Nickname'}
+                    placeholder={lang === 'tr' ? 'Takma adın' : 'Your nickname'}
+                    className="h-8 w-36 rounded-cik-sm border border-cik-line bg-cik-surface-2 px-2.5 text-xs font-semibold text-cik-text focus:border-cik-cta focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    data-testid="share-nickname-save-btn"
+                    aria-label={lang === 'tr' ? 'Kaydet' : 'Save'}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-pill bg-cik-cta text-cik-on-cta"
+                  >
+                    <Check size={14} strokeWidth={2.4} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNicknameDraft(challengerNickname);
+                      setEditingNickname(false);
+                    }}
+                    aria-label={lang === 'tr' ? 'İptal' : 'Cancel'}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-pill bg-cik-surface-2 text-cik-text-2"
+                  >
+                    <X size={14} strokeWidth={2.2} aria-hidden="true" />
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="share-nickname-edit-btn"
+                  onClick={() => {
+                    onButtonPop();
+                    setNicknameDraft(challengerNickname);
+                    setEditingNickname(true);
+                  }}
+                  className="cik-caption-2 inline-flex h-8 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface-2 px-2.5 font-semibold text-cik-text transition-colors hover:border-cik-cta/50"
+                >
+                  <span className="max-w-[120px] truncate">{challengerNickname}</span>
+                  <Pencil size={12} strokeWidth={2.2} className="shrink-0 text-cik-cta" aria-hidden="true" />
+                </button>
+              )
+            )}
+          </div>
           <div className="my-4 flex flex-wrap items-center justify-center gap-2" aria-hidden="true">
             {results.map((ok, idx) => (
               <motion.span
