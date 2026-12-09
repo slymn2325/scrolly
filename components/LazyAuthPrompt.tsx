@@ -9,11 +9,13 @@ import {
   CheckCircle2,
   KeyRound,
   Mail,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react';
 import type { Language } from '@/i18n/translations';
+import { mapOtpError } from '@/lib/authErrors';
 import { mergeGuestToUser, requestEmailOtp, verifyEmailOtp } from '@/lib/authClient';
 import type { AccountProgressSummary, AuthUserDto, GuestMergeMode } from '@/types/auth';
 import { useEscapeClose } from '@/utils/useEscapeClose';
@@ -115,53 +117,6 @@ function getNudgeHeadline(trigger: string | undefined, lang: Language): string {
   return lang === 'tr' ? 'İlerlemeni hesabına bağla' : 'Link your progress';
 }
 
-function mapOtpError(code: string | undefined, lang: Language, cooldownSec?: number): string {
-  switch (code) {
-    case 'invalid_email':
-      return lang === 'tr'
-        ? 'Lütfen geçerli bir e-posta adresi gir.'
-        : 'Please enter a valid email address.';
-    case 'disposable_email':
-      return lang === 'tr'
-        ? 'Geçici/tek kullanımlık e-posta adresleri kabul edilmiyor.'
-        : 'Disposable or temporary email domains are not allowed.';
-    case 'cooldown':
-    case 'rate_limited':
-      return lang === 'tr'
-        ? `Çok sık deneme yapıldı. ${cooldownSec ? `${cooldownSec} sn` : 'Biraz'} sonra tekrar dene.`
-        : `Please wait ${cooldownSec ? `${cooldownSec}s` : 'a moment'} before trying again.`;
-    case 'invalid_code':
-    case 'code_mismatch':
-      return lang === 'tr'
-        ? 'Kod hatalı. Lütfen 6 haneli kodu kontrol et.'
-        : 'Incorrect code. Please check the 6-digit code and try again.';
-    case 'code_expired':
-      return lang === 'tr'
-        ? 'Bu kodun süresi doldu. Yeni kod isteyebilirsin.'
-        : 'This code has expired. Request a fresh one.';
-    case 'too_many_attempts':
-      return lang === 'tr'
-        ? 'Çok fazla hatalı deneme. Yeni bir doğrulama kodu iste.'
-        : 'Too many invalid attempts. Please request a new code.';
-    case 'mail_unavailable':
-    case 'delivery_failed':
-      return lang === 'tr'
-        ? 'E-posta servisi şu anda yanıt vermiyor. Lütfen biraz sonra tekrar dene.'
-        : 'Email delivery is temporarily unavailable. Please try again shortly.';
-    case 'network_error':
-      return lang === 'tr'
-        ? 'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.'
-        : 'Could not reach server. Check your connection and try again.';
-    case 'verification_failed':
-    case undefined:
-      return lang === 'tr'
-        ? 'İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene.'
-        : 'Could not complete request. Check your connection and try again.';
-    default:
-      return code;
-  }
-}
-
 function findNudgeHeader(): HTMLElement | null {
   const settings = document.querySelector('[data-testid="profile-settings-btn"]');
   const leaderboardTitle = document.querySelector('[data-testid="leaderboard-modal"] h2');
@@ -201,6 +156,7 @@ export default function LazyAuthPrompt({
   const [pendingUser, setPendingUser] = useState<AuthUserDto | null>(null);
   const [existingSummary, setExistingSummary] = useState<AccountProgressSummary | null>(null);
   const [guestSummary, setGuestSummary] = useState<AccountProgressSummary | null>(null);
+  const [failedMergeMode, setFailedMergeMode] = useState<GuestMergeMode | null>(null);
 
   useEscapeClose(open, onCloseModal);
 
@@ -250,6 +206,7 @@ export default function LazyAuthPrompt({
   useEffect(() => {
     if (!open) {
       setErrorMsg(null);
+      setFailedMergeMode(null);
       return;
     }
     setErrorMsg(null);
@@ -322,6 +279,7 @@ export default function LazyAuthPrompt({
       setPendingUser(res.user);
       setExistingSummary(res.existingAccountSummary);
       setGuestSummary(res.guestSummary);
+      setFailedMergeMode(null);
       setStep('merge-choice');
       return;
     }
@@ -340,19 +298,20 @@ export default function LazyAuthPrompt({
     const res = await mergeGuestToUser({ mode });
     setBusy(false);
 
-    const finalUser = res.ok && res.user ? res.user : pendingUser;
-    if (!finalUser) {
-      setErrorMsg(mapOtpError(res.error, lang));
+    if (!res.ok || !res.user) {
+      setFailedMergeMode(mode);
+      setErrorMsg(mapOtpError(res.error ?? 'merge_failed', lang));
       return;
     }
 
+    setFailedMergeMode(null);
     setStep('email');
     setCode('');
     setDevOtpCode(null);
     setPendingUser(null);
     setExistingSummary(null);
     setGuestSummary(null);
-    onAuthenticated(finalUser, 'keep_existing');
+    onAuthenticated(res.user, mode);
   };
 
   const surfaceClass = 'border border-cik-line bg-cik-surface text-cik-text';
@@ -438,6 +397,7 @@ export default function LazyAuthPrompt({
                     className={`cik-sheet pointer-events-auto relative z-10 max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 shadow-e3 ${surfaceClass}`}
                     style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}
                   >
+                    <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-cik-line sm:hidden" aria-hidden="true" />
                     <button
                       type="button"
                       data-testid="lazy-auth-close-btn"
@@ -506,98 +466,171 @@ export default function LazyAuthPrompt({
                 <div
                   role="alert"
                   data-testid="lazy-auth-error"
-                  className="cik-footnote mt-3 flex items-start gap-2 rounded-cik-md border border-cik-rose-text/25 bg-cik-rose px-3 py-3 text-cik-rose-text"
+                  className="cik-footnote mt-3 flex items-start gap-2.5 rounded-cik-md border border-cik-rose-text/25 bg-cik-rose px-3 py-3 text-cik-rose-text"
                 >
-                  <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="mt-1 shrink-0" />
+                  <AlertCircle size={18} strokeWidth={2} aria-hidden="true" className="mt-0.5 shrink-0" />
                   <span>{errorMsg}</span>
                 </div>
               )}
 
-              {step === 'merge-choice' && existingSummary && guestSummary ? (
+              {step === 'merge-choice' && failedMergeMode && guestSummary && (
+                <div
+                  data-testid="lazy-auth-merge-preserved"
+                  className="cik-caption-2 cik-tabular mt-2.5 flex items-center gap-2.5 rounded-cik-md border border-cik-mint-text/25 bg-cik-mint px-3 py-2.5 text-cik-mint-text"
+                >
+                  <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                  <span>
+                    {lang === 'tr'
+                      ? `Bu cihazda güvende: ${guestSummary.xp.toLocaleString()} XP · ${guestSummary.streak} gün seri · ${guestSummary.savedCount} kayıt korundu.`
+                      : `Safe on this device: ${guestSummary.xp.toLocaleString()} XP · ${guestSummary.streak} day streak · ${guestSummary.savedCount} saved items preserved.`}
+                  </span>
+                </div>
+              )}
+
+              {step === 'merge-choice' && pendingUser && existingSummary && guestSummary ? (
                 <div data-testid="lazy-auth-merge-choice" className="mt-4 flex flex-col gap-3">
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="flex flex-col gap-2.5">
                     <div
                       data-testid="auth-existing-account-summary"
-                      className="rounded-cik-md border border-cik-line bg-cik-surface-2 p-3"
+                      className="rounded-cik-md border border-cik-line bg-cik-surface-2 p-3.5"
                     >
-                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta">
+                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-text-2">
                         {lang === 'tr' ? 'Kayıtlı Hesabın' : 'Your Existing Account'}
                       </p>
-                      <p className="cik-headline mt-1 truncate text-cik-text">
-                        {existingSummary.nickname}
-                      </p>
+                      <div className="mt-1 flex items-baseline justify-between gap-2">
+                        <p className="cik-headline truncate text-cik-text">
+                          {existingSummary.nickname}
+                        </p>
+                        <p className="cik-caption-2 cik-tabular shrink-0 text-cik-text-2">
+                          {existingSummary.savedCount}{' '}
+                          {lang === 'tr' ? 'kaydedilen / beğenilen' : 'saved / liked'}
+                        </p>
+                      </div>
                       <p className="cik-caption-1 cik-tabular mt-1 text-cik-text-2">
                         {existingSummary.xp.toLocaleString()} XP · {existingSummary.streak}{' '}
                         {lang === 'tr' ? 'gün seri' : 'day streak'}
-                      </p>
-                      <p className="cik-caption-2 cik-tabular mt-0.5 text-cik-text-3">
-                        {existingSummary.savedCount}{' '}
-                        {lang === 'tr' ? 'kaydedilen / beğenilen' : 'saved / liked'}
                       </p>
                     </div>
 
                     <div
                       data-testid="auth-guest-device-summary"
-                      className="rounded-cik-md border border-cik-line bg-cik-pink p-3"
+                      className="rounded-cik-md border border-cik-cta/35 bg-cik-pink p-3.5"
                     >
-                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-text-2">
+                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta">
                         {lang === 'tr'
                           ? 'Bu Cihazdaki Misafir İlerlemen'
                           : 'Guest Progress on This Device'}
                       </p>
-                      <p className="cik-headline mt-1 truncate text-cik-text">
-                        {guestSummary.nickname}
-                      </p>
+                      <div className="mt-1 flex items-baseline justify-between gap-2">
+                        <p className="cik-headline truncate text-cik-text">
+                          {guestSummary.nickname}
+                        </p>
+                        <p className="cik-caption-2 cik-tabular shrink-0 text-cik-cta">
+                          {guestSummary.savedCount}{' '}
+                          {lang === 'tr' ? 'kaydedilen / beğenilen' : 'saved / liked'}
+                        </p>
+                      </div>
                       <p className="cik-caption-1 cik-tabular mt-1 text-cik-text-2">
                         {guestSummary.xp.toLocaleString()} XP · {guestSummary.streak}{' '}
                         {lang === 'tr' ? 'gün seri' : 'day streak'}
                       </p>
-                      <p className="cik-caption-2 cik-tabular mt-0.5 text-cik-text-3">
-                        {guestSummary.savedCount}{' '}
-                        {lang === 'tr' ? 'kaydedilen / beğenilen' : 'saved / liked'}
-                      </p>
                     </div>
                   </div>
 
-                  <div className="mt-1 flex flex-col gap-2">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      data-testid="auth-choice-keep-existing"
-                      onClick={() => void handleResolveMergeChoice('keep_existing')}
-                      className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
-                    >
-                      <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
-                      <span>
-                        {lang === 'tr'
-                          ? `Hesabımdaki ilerleme ile devam et (${existingSummary.xp.toLocaleString()} XP)`
-                          : `Continue with my account progress (${existingSummary.xp.toLocaleString()} XP)`}
-                      </span>
-                    </button>
+                  {(() => {
+                    const guestDeltaLabel =
+                      guestSummary.xp > 0
+                        ? `+${guestSummary.xp.toLocaleString()} XP`
+                        : `${guestSummary.savedCount} ${lang === 'tr' ? 'kayıt' : 'saved'}`;
+                    const retryMergeFirst = failedMergeMode === 'merge';
+                    const retryKeepExisting = failedMergeMode === 'keep_existing';
 
-                    <button
-                      type="button"
-                      disabled={busy}
-                      data-testid="auth-choice-merge-both"
-                      onClick={() => void handleResolveMergeChoice('merge')}
-                      className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface-2 px-4 text-cik-text disabled:opacity-60"
-                    >
-                      <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
-                      <span>
-                        {lang === 'tr'
-                          ? `Bu cihazdaki misafir ilerlemeyi hesabımla birleştir (${
-                              guestSummary.xp > 0
-                                ? `+${guestSummary.xp.toLocaleString()} XP`
-                                : `${guestSummary.savedCount} kayıt`
-                            })`
-                          : `Merge this device's guest progress into my account (${
-                              guestSummary.xp > 0
-                                ? `+${guestSummary.xp.toLocaleString()} XP`
-                                : `${guestSummary.savedCount} saved`
-                            })`}
-                      </span>
-                    </button>
-                  </div>
+                    const mergeButton = (
+                      <button
+                        key="merge"
+                        type="button"
+                        disabled={busy}
+                        data-testid="auth-choice-merge-both"
+                        onClick={() => void handleResolveMergeChoice('merge')}
+                        className={
+                          retryMergeFirst
+                            ? 'cik-headline cik-tabular flex min-h-[48px] w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 py-2.5 text-center text-cik-on-cta transition-opacity disabled:opacity-60'
+                            : 'cik-headline cik-tabular flex min-h-[48px] w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface-2 px-4 py-2.5 text-center text-cik-text transition-opacity disabled:opacity-60'
+                        }
+                      >
+                        {retryMergeFirst ? (
+                          <RefreshCw
+                            size={18}
+                            strokeWidth={2}
+                            aria-hidden="true"
+                            className={`shrink-0 ${busy ? 'animate-spin' : ''}`}
+                          />
+                        ) : (
+                          <Sparkles size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                        )}
+                        <span>
+                          {retryMergeFirst
+                            ? lang === 'tr'
+                              ? `Birleştirmeyi tekrar dene (${guestDeltaLabel})`
+                              : `Try merge again (${guestDeltaLabel})`
+                            : lang === 'tr'
+                              ? `Bu cihazdaki misafir ilerlemeyi hesabımla birleştir (${guestDeltaLabel})`
+                              : `Merge this device's guest progress into my account (${guestDeltaLabel})`}
+                        </span>
+                      </button>
+                    );
+
+                    const keepExistingButton = (
+                      <button
+                        key="keep_existing"
+                        type="button"
+                        disabled={busy}
+                        data-testid="auth-choice-keep-existing"
+                        onClick={() => void handleResolveMergeChoice('keep_existing')}
+                        className={
+                          retryMergeFirst
+                            ? 'cik-headline cik-tabular flex min-h-[48px] w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface-2 px-4 py-2.5 text-center text-cik-text transition-opacity disabled:opacity-60'
+                            : 'cik-headline cik-tabular flex min-h-[48px] w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 py-2.5 text-center text-cik-on-cta transition-opacity disabled:opacity-60'
+                        }
+                      >
+                        {retryKeepExisting ? (
+                          <RefreshCw
+                            size={18}
+                            strokeWidth={2}
+                            aria-hidden="true"
+                            className={`shrink-0 ${busy ? 'animate-spin' : ''}`}
+                          />
+                        ) : (
+                          <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                        )}
+                        <span>
+                          {retryKeepExisting
+                            ? lang === 'tr'
+                              ? `Hesabı tekrar yüklemeyi dene (${existingSummary.xp.toLocaleString()} XP)`
+                              : `Try loading account again (${existingSummary.xp.toLocaleString()} XP)`
+                            : lang === 'tr'
+                              ? `Hesabımdaki ilerleme ile devam et (${existingSummary.xp.toLocaleString()} XP)`
+                              : `Continue with my account progress (${existingSummary.xp.toLocaleString()} XP)`}
+                        </span>
+                      </button>
+                    );
+
+                    return (
+                      <div className="mt-1 flex flex-col gap-2.5">
+                        {retryMergeFirst ? (
+                          <>
+                            {mergeButton}
+                            {keepExistingButton}
+                          </>
+                        ) : (
+                          <>
+                            {keepExistingButton}
+                            {mergeButton}
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               ) : step === 'email' ? (
                 <form noValidate onSubmit={handleRequestOtp} className="mt-4 flex flex-col gap-3">

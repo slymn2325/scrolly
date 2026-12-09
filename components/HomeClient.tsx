@@ -56,7 +56,8 @@ import {
   type CategorySuperGroupId,
   type Language,
 } from '@/i18n/translations';
-import type { AuthUserDto } from '@/types/auth';
+import type { AuthUserDto, GuestMergeMode } from '@/types/auth';
+import { formatAuthLinkToast } from '@/lib/authErrors';
 import type { ChallengeQuestionSnapshot } from '@/types/challenge';
 import type { LocalizedContent } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
@@ -4005,6 +4006,7 @@ export default function HomeClient({
           setAuthPromptOpen(true);
         }}
         onAuthenticated={(user, mode, options) => {
+          const resolvedMode: GuestMergeMode = mode === 'keep_existing' ? 'keep_existing' : 'merge';
           let freshDeviceId: string | undefined;
           if (options?.resetDeviceId) {
             const reset = resetTelemetryClientState();
@@ -4017,7 +4019,7 @@ export default function HomeClient({
           skipNextProfileSyncRef.current = true;
           setAuthUser(user);
           setMemory((prev) =>
-            hydrateLocalMemoryFromAuthUser(prev, user, mode ?? 'keep_existing', {
+            hydrateLocalMemoryFromAuthUser(prev, user, resolvedMode, {
               ...(freshDeviceId ? { freshDeviceId } : {}),
             })
           );
@@ -4027,11 +4029,7 @@ export default function HomeClient({
           setLikedRevision((prev) => prev + 1);
           setAuthPromptOpen(false);
           setAuthNudgeOpen(false);
-          showToast(
-            lang === 'tr'
-              ? `Hesap bağlandı · ${user.xp.toLocaleString()} XP senkronize edildi`
-              : `Account linked · ${user.xp.toLocaleString()} XP synced`
-          );
+          showToast(formatAuthLinkToast(resolvedMode, user.xp, lang));
         }}
       />
       ) : null}
