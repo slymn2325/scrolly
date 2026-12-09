@@ -359,9 +359,7 @@ export default function StoryStudioClient({
     if (!editingStoryId && cards.length === 2 && cards[0]?.id === 'demo-1') {
       const nextCards = LANDING_DEMO_CARDS[nextLang].slice(0, 2);
       setCards(nextCards);
-      setTitle(
-        nextLang === 'tr' ? 'Kozmik Zaman & Okyanuslar' : 'Cosmic Time & Ocean Biology'
-      );
+      setTitle(nextLang === 'tr' ? 'Kozmik Zaman & Okyanuslar' : 'Cosmic Time & Ocean Biology');
       setSelectedCardId((curr) =>
         nextCards.some((c) => c.id === curr) ? curr : (nextCards[0]?.id ?? '')
       );
@@ -543,9 +541,7 @@ export default function StoryStudioClient({
       );
       void loadDashboard();
     } catch {
-      setErrorMsg(
-        isTr ? 'Yayınlama sırasında ağ hatası.' : 'Network error while publishing.'
-      );
+      setErrorMsg(isTr ? 'Yayınlama sırasında ağ hatası.' : 'Network error while publishing.');
     } finally {
       setPublishing(false);
     }
@@ -593,9 +589,7 @@ export default function StoryStudioClient({
     });
     setErrorMsg(null);
     setStatusMsg(
-      isTr
-        ? `"${story.title}" düzenleme moduna yüklendi.`
-        : `Loaded "${story.title}" for editing.`
+      isTr ? `"${story.title}" düzenleme moduna yüklendi.` : `Loaded "${story.title}" for editing.`
     );
   };
 
@@ -889,13 +883,11 @@ export default function StoryStudioClient({
               className="scrolly-glass-pill inline-flex items-center gap-2 rounded-pill bg-cik-surface px-3 py-1.5 text-xs font-extrabold text-cik-text"
             >
               <span className="text-cik-cta">
-                {quota.aiMonthlyRemaining}/{quota.aiMonthlyLimit}{' '}
-                {isTr ? 'AI Hakkı' : 'AI Left'}
+                {quota.aiMonthlyRemaining}/{quota.aiMonthlyLimit} {isTr ? 'AI Hakkı' : 'AI Left'}
               </span>
               <span className="text-cik-text-3">·</span>
               <span className="text-cik-text-2">
-                {quota.activeStoriesCount}/{quota.activeStoriesLimit}{' '}
-                {isTr ? 'Yayında' : 'Live'}
+                {quota.activeStoriesCount}/{quota.activeStoriesLimit} {isTr ? 'Yayında' : 'Live'}
               </span>
             </div>
 
@@ -963,7 +955,10 @@ export default function StoryStudioClient({
               { id: 'cards', label: isTr ? 'Kartlar' : 'Cards' },
               { id: 'preview', label: isTr ? 'Önizleme' : 'Preview' },
               { id: 'inspector', label: isTr ? 'Tasarım' : 'Design' },
-              { id: 'stories', label: isTr ? `Hikâyelerim (${myStories.length})` : `Stories (${myStories.length})` },
+              {
+                id: 'stories',
+                label: isTr ? `Hikâyelerim (${myStories.length})` : `Stories (${myStories.length})`,
+              },
             ] as const
           ).map((tab) => (
             <button
@@ -981,8 +976,12 @@ export default function StoryStudioClient({
                 }
               }}
               className={`flex-1 rounded-pill py-1.5 text-[11px] font-extrabold transition ${
-                (tab.id === 'stories' && mobilePane === 'inspector' && inspectorTab === 'stories') ||
-                (tab.id !== 'stories' && mobilePane === tab.id && !(mobilePane === 'inspector' && inspectorTab === 'stories'))
+                (tab.id === 'stories' &&
+                  mobilePane === 'inspector' &&
+                  inspectorTab === 'stories') ||
+                (tab.id !== 'stories' &&
+                  mobilePane === tab.id &&
+                  !(mobilePane === 'inspector' && inspectorTab === 'stories'))
                   ? 'bg-cik-cta text-cik-on-cta'
                   : 'border border-cik-line bg-cik-surface text-cik-text-2'
               }`}
@@ -1016,9 +1015,7 @@ export default function StoryStudioClient({
       <div className="mx-auto grid w-full max-w-[1440px] gap-4 px-3 pb-10 sm:px-5 lg:grid-cols-[minmax(250px,295px)_minmax(320px,375px)_minmax(0,1fr)] xl:grid-cols-[minmax(280px,315px)_minmax(345px,395px)_minmax(0,1fr)] 2xl:grid-cols-[320px_400px_minmax(0,1fr)] xl:gap-5">
         {/* LEFT PANEL: AI Generator + Card Deck List */}
         <section
-          className={`min-w-0 space-y-4 ${
-            mobilePane === 'cards' ? 'block' : 'hidden lg:block'
-          }`}
+          className={`min-w-0 space-y-4 ${mobilePane === 'cards' ? 'block' : 'hidden lg:block'}`}
         >
           {/* Compact AI Source Generator */}
           <div className="scrolly-glass-surface rounded-3xl p-4">
@@ -1182,11 +1179,7 @@ export default function StoryStudioClient({
                       className="relative h-12 w-10 shrink-0 overflow-hidden rounded-xl border border-cik-line"
                     >
                       {card.mediaUrl ? (
-                        <img
-                          src={card.mediaUrl}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
+                        <img src={card.mediaUrl} alt="" className="h-full w-full object-cover" />
                       ) : null}
                       <span className="absolute left-1 top-1 rounded bg-cik-bg/85 px-1 text-[9px] font-extrabold text-cik-text">
                         {idx + 1}
@@ -1272,9 +1265,7 @@ export default function StoryStudioClient({
 
         {/* CENTER PANEL: Live Interactive Phone Stage + Embed Box */}
         <section
-          className={`min-w-0 space-y-4 ${
-            mobilePane === 'preview' ? 'block' : 'hidden lg:block'
-          }`}
+          className={`min-w-0 space-y-4 ${mobilePane === 'preview' ? 'block' : 'hidden lg:block'}`}
         >
           <div className="scrolly-glass-surface rounded-[30px] p-3">
             <div className="mb-2 flex items-center justify-between px-1">
@@ -1533,9 +1524,7 @@ export default function StoryStudioClient({
                     value={activeCard.headline}
                     maxLength={140}
                     placeholder={isTr ? 'Kart başlığı' : 'Card headline'}
-                    onChange={(e) =>
-                      updateCardById(activeCard.id, { headline: e.target.value })
-                    }
+                    onChange={(e) => updateCardById(activeCard.id, { headline: e.target.value })}
                     className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-sm font-bold text-cik-text"
                   />
                   <textarea
@@ -1544,9 +1533,7 @@ export default function StoryStudioClient({
                     value={activeCard.body}
                     maxLength={520}
                     placeholder={isTr ? 'Kısa açıklama metni' : 'Takeaway body copy'}
-                    onChange={(e) =>
-                      updateCardById(activeCard.id, { body: e.target.value })
-                    }
+                    onChange={(e) => updateCardById(activeCard.id, { body: e.target.value })}
                     className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text-2"
                   />
                   <input
@@ -1554,9 +1541,7 @@ export default function StoryStudioClient({
                     value={activeCard.sourceLabel}
                     maxLength={100}
                     placeholder={isTr ? 'Kaynak etiketi' : 'Source badge label'}
-                    onChange={(e) =>
-                      updateCardById(activeCard.id, { sourceLabel: e.target.value })
-                    }
+                    onChange={(e) => updateCardById(activeCard.id, { sourceLabel: e.target.value })}
                     className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text-2"
                   />
                 </div>
@@ -1606,15 +1591,16 @@ export default function StoryStudioClient({
                         className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-bold text-cik-text"
                       />
                       {activeCard.options.map((opt, optIdx) => (
-                        <div key={`${activeCard.id}-opt-${optIdx}`} className="flex min-w-0 items-center gap-1.5">
+                        <div
+                          key={`${activeCard.id}-opt-${optIdx}`}
+                          className="flex min-w-0 items-center gap-1.5"
+                        >
                           <input
                             type="radio"
                             name={`correct-${activeCard.id}`}
                             aria-label={`${isTr ? 'Doğru şık' : 'Correct'} ${optIdx + 1}`}
                             checked={activeCard.correctIndex === optIdx}
-                            onChange={() =>
-                              updateCardById(activeCard.id, { correctIndex: optIdx })
-                            }
+                            onChange={() => updateCardById(activeCard.id, { correctIndex: optIdx })}
                             className="h-4 w-4 shrink-0 accent-cik-cta"
                           />
                           <input
@@ -1630,9 +1616,7 @@ export default function StoryStudioClient({
                             <button
                               type="button"
                               aria-label={isTr ? 'Şıkkı sil' : 'Remove option'}
-                              onClick={() =>
-                                removeOptionFromCardById(activeCard.id, optIdx)
-                              }
+                              onClick={() => removeOptionFromCardById(activeCard.id, optIdx)}
                               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-cik-rose-text hover:bg-cik-rose"
                             >
                               <Trash2 className="h-3 w-3" aria-hidden="true" />
@@ -1663,18 +1647,14 @@ export default function StoryStudioClient({
                       type="text"
                       maxLength={60}
                       value={activeCard.ctaLabel || ''}
-                      onChange={(e) =>
-                        updateCardById(activeCard.id, { ctaLabel: e.target.value })
-                      }
+                      onChange={(e) => updateCardById(activeCard.id, { ctaLabel: e.target.value })}
                       placeholder={isTr ? 'Örn: Makaleyi Oku' : 'e.g. Read Full Guide'}
                       className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-xs font-semibold text-cik-text"
                     />
                     <input
                       type="url"
                       value={activeCard.ctaUrl || ''}
-                      onChange={(e) =>
-                        updateCardById(activeCard.id, { ctaUrl: e.target.value })
-                      }
+                      onChange={(e) => updateCardById(activeCard.id, { ctaUrl: e.target.value })}
                       placeholder="https://..."
                       className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-xs font-semibold text-cik-text"
                     />
@@ -1720,7 +1700,9 @@ export default function StoryStudioClient({
                       data-testid="studio-gif-search-input"
                       value={gifQuery}
                       onChange={(e) => setGifQuery(e.target.value)}
-                      placeholder={isTr ? 'Örn: space nebula, brain, ocean...' : 'e.g. space, ocean, science'}
+                      placeholder={
+                        isTr ? 'Örn: space nebula, brain, ocean...' : 'e.g. space, ocean, science'
+                      }
                       className="min-w-0 flex-1 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
                     />
                     <button
@@ -1776,9 +1758,7 @@ export default function StoryStudioClient({
                   <input
                     type="url"
                     value={activeCard.mediaUrl}
-                    onChange={(e) =>
-                      updateCardById(activeCard.id, { mediaUrl: e.target.value })
-                    }
+                    onChange={(e) => updateCardById(activeCard.id, { mediaUrl: e.target.value })}
                     placeholder="https://media.giphy.com/..."
                     className="w-full min-w-0 rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text"
                   />
@@ -1795,9 +1775,7 @@ export default function StoryStudioClient({
                         <button
                           key={preset.id}
                           type="button"
-                          onClick={() =>
-                            updateCardById(activeCard.id, { gradientId: preset.id })
-                          }
+                          onClick={() => updateCardById(activeCard.id, { gradientId: preset.id })}
                           style={{ background: preset.css }}
                           className={`relative h-14 min-w-0 rounded-xl border transition ${
                             activeGrad
@@ -1854,9 +1832,7 @@ export default function StoryStudioClient({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-bold text-cik-text-2">
                     <span>{isTr ? 'Arka Plan Karartma (Overlay)' : 'Background Overlay'}</span>
-                    <span className="font-mono text-cik-cta">
-                      %{theme.overlayOpacity ?? 58}
-                    </span>
+                    <span className="font-mono text-cik-cta">%{theme.overlayOpacity ?? 58}</span>
                   </div>
                   <input
                     type="range"
@@ -1888,9 +1864,7 @@ export default function StoryStudioClient({
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() =>
-                          setTheme((prev) => ({ ...prev, surfaceStyle: opt.id }))
-                        }
+                        onClick={() => setTheme((prev) => ({ ...prev, surfaceStyle: opt.id }))}
                         className={`min-w-0 truncate rounded-xl border px-2 py-2 text-xs font-extrabold transition ${
                           (theme.surfaceStyle ?? 'glass') === opt.id
                             ? 'border-cik-cta bg-cik-pink text-cik-cta'
@@ -1911,9 +1885,7 @@ export default function StoryStudioClient({
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
-                        onClick={() =>
-                          setTheme((prev) => ({ ...prev, textAlign: 'left' }))
-                        }
+                        onClick={() => setTheme((prev) => ({ ...prev, textAlign: 'left' }))}
                         className={`inline-flex min-w-0 items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-bold ${
                           (theme.textAlign ?? 'left') === 'left'
                             ? 'border-cik-cta bg-cik-pink text-cik-cta'
@@ -1925,9 +1897,7 @@ export default function StoryStudioClient({
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          setTheme((prev) => ({ ...prev, textAlign: 'center' }))
-                        }
+                        onClick={() => setTheme((prev) => ({ ...prev, textAlign: 'center' }))}
                         className={`inline-flex min-w-0 items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-bold ${
                           theme.textAlign === 'center'
                             ? 'border-cik-cta bg-cik-pink text-cik-cta'
@@ -1955,9 +1925,7 @@ export default function StoryStudioClient({
                         <button
                           key={f.id}
                           type="button"
-                          onClick={() =>
-                            setTheme((prev) => ({ ...prev, fontStyle: f.id }))
-                          }
+                          onClick={() => setTheme((prev) => ({ ...prev, fontStyle: f.id }))}
                           className={`min-w-0 truncate rounded-xl border px-1.5 py-2 text-[11px] font-bold ${
                             (theme.fontStyle ?? 'modern') === f.id
                               ? 'border-cik-cta bg-cik-pink text-cik-cta'
@@ -1978,7 +1946,8 @@ export default function StoryStudioClient({
                   <div className="flex flex-wrap gap-2">
                     {STORY_ACCENT_PRESETS.map((preset) => {
                       const selected =
-                        (brandTheme.accent || theme.accent).toUpperCase() === preset.hex.toUpperCase();
+                        (brandTheme.accent || theme.accent).toUpperCase() ===
+                        preset.hex.toUpperCase();
                       return (
                         <button
                           key={preset.id}
@@ -2012,22 +1981,14 @@ export default function StoryStudioClient({
                       role="switch"
                       aria-checked={Boolean(ctaConfig.enabled)}
                       data-testid="studio-pro-cta-toggle"
-                      onClick={() =>
-                        setCtaConfig((prev) => ({ ...prev, enabled: !prev.enabled }))
-                      }
+                      onClick={() => setCtaConfig((prev) => ({ ...prev, enabled: !prev.enabled }))}
                       className={`rounded-pill px-3 py-1 text-[11px] font-extrabold transition ${
                         ctaConfig.enabled
                           ? 'bg-cik-mint text-cik-mint-text'
                           : 'border border-cik-line bg-cik-surface text-cik-text-2'
                       }`}
                     >
-                      {ctaConfig.enabled
-                        ? isTr
-                          ? 'Açık'
-                          : 'Enabled'
-                        : isTr
-                          ? 'Kapalı'
-                          : 'Off'}
+                      {ctaConfig.enabled ? (isTr ? 'Açık' : 'Enabled') : isTr ? 'Kapalı' : 'Off'}
                     </button>
                   </div>
 
@@ -2047,9 +2008,7 @@ export default function StoryStudioClient({
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
-                            setCtaConfig((prev) => ({ ...prev, type: 'newsletter' }))
-                          }
+                          onClick={() => setCtaConfig((prev) => ({ ...prev, type: 'newsletter' }))}
                           className={`rounded-xl border py-1.5 text-xs font-extrabold ${
                             ctaConfig.type === 'newsletter'
                               ? 'border-cik-cta bg-cik-pink text-cik-cta'
@@ -2194,13 +2153,7 @@ export default function StoryStudioClient({
                           : 'bg-cik-butter text-cik-butter-text'
                       }`}
                     >
-                      {isPublic
-                        ? isTr
-                          ? 'Yayında'
-                          : 'Public'
-                        : isTr
-                          ? 'Taslak'
-                          : 'Draft'}
+                      {isPublic ? (isTr ? 'Yayında' : 'Public') : isTr ? 'Taslak' : 'Draft'}
                     </button>
                   </div>
 
@@ -2231,13 +2184,7 @@ export default function StoryStudioClient({
                           : 'bg-cik-rose text-cik-rose-text'
                       }`}
                     >
-                      {allowEmbed
-                        ? isTr
-                          ? 'Açık'
-                          : 'Allowed'
-                        : isTr
-                          ? 'Kapalı'
-                          : 'Blocked'}
+                      {allowEmbed ? (isTr ? 'Açık' : 'Allowed') : isTr ? 'Kapalı' : 'Blocked'}
                     </button>
                   </div>
 
@@ -2300,7 +2247,9 @@ export default function StoryStudioClient({
                   <div className="space-y-2.5">
                     {myStories.map((story) => {
                       const origin =
-                        typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live';
+                        typeof window !== 'undefined'
+                          ? window.location.origin
+                          : 'https://scrolly.live';
                       const iframeSnippet = `<iframe src="${origin}/embed/${encodeURIComponent(
                         story.id
                       )}" title="${story.title.replace(/"/g, '&quot;')}" width="100%" height="640" style="border:0;border-radius:20px;overflow:hidden;max-width:460px;" loading="lazy" allow="clipboard-write" allowfullscreen></iframe>`;
@@ -2335,7 +2284,8 @@ export default function StoryStudioClient({
                                 <span className="rounded-pill bg-cik-rose px-2 py-0.5 text-[10px] font-extrabold text-cik-rose-text">
                                   {isTr ? 'Embed Kapalı' : 'No Embed'}
                                 </span>
-                              ) : story.allowedEmbedDomains && story.allowedEmbedDomains.length > 0 ? (
+                              ) : story.allowedEmbedDomains &&
+                                story.allowedEmbedDomains.length > 0 ? (
                                 <span className="rounded-pill bg-cik-pink px-2 py-0.5 text-[10px] font-extrabold text-cik-cta">
                                   {story.allowedEmbedDomains.length} domain
                                 </span>

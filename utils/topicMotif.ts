@@ -349,8 +349,9 @@ export function resolveFallbackVisualQuery(input: {
   });
 
   if (explicitWords.length === 1) {
-    const baseCategoryWord = (CATEGORY_VISUAL_FALLBACKS[input.category] || 'science animation')
-      .split(' ')[0];
+    const baseCategoryWord = (
+      CATEGORY_VISUAL_FALLBACKS[input.category] || 'science animation'
+    ).split(' ')[0];
     return `${explicitWords[0]} ${baseCategoryWord}`;
   }
 
@@ -454,8 +455,7 @@ export function buildFactDetailArticle(
   const sourceHint = (localized.sourceHint || '').trim();
   const quizQuestion = (localized.quiz?.question || '').trim();
   const quizAnswer =
-    typeof localized.quiz?.correctIndex === 'number' &&
-    Array.isArray(localized.quiz?.options)
+    typeof localized.quiz?.correctIndex === 'number' && Array.isArray(localized.quiz?.options)
       ? (localized.quiz.options[localized.quiz.correctIndex] || '').trim()
       : '';
 
@@ -485,7 +485,11 @@ export function buildFactDetailArticle(
     if (blocks.length === 0 && teaser) {
       blocks.push(teaser);
     }
-    if (quizQuestion && quizAnswer && !normalize(blocks.join(' ')).includes(normalize(quizAnswer))) {
+    if (
+      quizQuestion &&
+      quizAnswer &&
+      !normalize(blocks.join(' ')).includes(normalize(quizAnswer))
+    ) {
       blocks.push(
         lang === 'tr'
           ? `Kritik nokta şu soruda gizli: ${quizQuestion} Yanıtı ise "${quizAnswer}" olarak öne çıkıyor.`

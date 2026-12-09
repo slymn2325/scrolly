@@ -65,14 +65,12 @@ export function resolveClientFactContent(
   const sourceUrl = override.sourceUrl?.trim() || base.sourceUrl || fact.sourceUrl;
 
   const rawOptions = Array.isArray(override.quiz?.options)
-    ? override.quiz!.options
-        .map((opt) => (typeof opt === 'string' ? opt.trim() : ''))
+    ? override
+        .quiz!.options.map((opt) => (typeof opt === 'string' ? opt.trim() : ''))
         .filter(Boolean)
     : [];
   const options: [string, string, string] =
-    rawOptions.length === 3
-      ? [rawOptions[0], rawOptions[1], rawOptions[2]]
-      : base.quiz.options;
+    rawOptions.length === 3 ? [rawOptions[0], rawOptions[1], rawOptions[2]] : base.quiz.options;
   const rawIdx = override.quiz?.correctIndex;
   const correctIndex: 0 | 1 | 2 =
     rawIdx === 0 || rawIdx === 1 || rawIdx === 2 ? rawIdx : base.quiz.correctIndex;

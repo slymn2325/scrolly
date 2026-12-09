@@ -84,7 +84,9 @@ export default function KelimeQuizInteractive({
         </button>
       </div>
 
-      {audioNotice ? <p className="text-xs font-semibold text-cik-rose-text">{audioNotice}</p> : null}
+      {audioNotice ? (
+        <p className="text-xs font-semibold text-cik-rose-text">{audioNotice}</p>
+      ) : null}
 
       <section
         aria-labelledby="kelime-mini-quiz-heading"
@@ -132,7 +134,10 @@ export default function KelimeQuizInteractive({
               >
                 <span>{opt}</span>
                 {hasAnswered && correctOpt ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 text-cik-mint-text"
+                    aria-hidden="true"
+                  />
                 ) : null}
                 {hasAnswered && selected && !correctOpt ? (
                   <XCircle className="h-4 w-4 shrink-0 text-cik-rose-text" aria-hidden="true" />
@@ -144,9 +149,7 @@ export default function KelimeQuizInteractive({
 
         {hasAnswered ? (
           <p className="mt-3 text-xs font-extrabold text-cik-text">
-            {isCorrect
-              ? 'Harika! Doğru yanıtı buldun.'
-              : `Doğru anlam: ${options[correctIndex]}`}
+            {isCorrect ? 'Harika! Doğru yanıtı buldun.' : `Doğru anlam: ${options[correctIndex]}`}
           </p>
         ) : null}
       </section>

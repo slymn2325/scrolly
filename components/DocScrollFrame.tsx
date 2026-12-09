@@ -38,10 +38,7 @@ export default function DocScrollFrame({ children }: { children: React.ReactNode
   }, [documentScroll]);
 
   return (
-    <div
-      data-doc-scroll={documentScroll ? 'true' : 'false'}
-      className="min-h-[100dvh] w-full"
-    >
+    <div data-doc-scroll={documentScroll ? 'true' : 'false'} className="min-h-[100dvh] w-full">
       {children}
     </div>
   );

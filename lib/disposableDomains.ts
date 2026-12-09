@@ -102,7 +102,9 @@ export const DISPOSABLE_EMAIL_DOMAINS: ReadonlySet<string> = new Set(DISPOSABLE_
 const RESERVED_LOCAL_SUFFIXES = ['.localhost', '.local', '.invalid'] as const;
 
 export function extractEmailDomain(emailOrDomain: string): string {
-  const cleaned = String(emailOrDomain || '').trim().toLowerCase();
+  const cleaned = String(emailOrDomain || '')
+    .trim()
+    .toLowerCase();
   if (!cleaned) return '';
   const atIdx = cleaned.lastIndexOf('@');
   const rawDomain = atIdx >= 0 ? cleaned.slice(atIdx + 1) : cleaned;

@@ -14,7 +14,8 @@ export function useModalSurface(open: boolean, onClose: () => void) {
 
   useEffect(() => {
     if (!open) return;
-    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     panelRef.current?.focus();
 
     const onKey = (event: KeyboardEvent) => {

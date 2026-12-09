@@ -364,10 +364,17 @@ export default function QuizHubModal({
                 </span>
               ) : null}
             </span>
-            <span className="mt-1.5 block text-xs leading-relaxed text-cik-text-2">{mode.body}</span>
+            <span className="mt-1.5 block text-xs leading-relaxed text-cik-text-2">
+              {mode.body}
+            </span>
           </span>
           {mode.id === 'daily' && !mode.meta ? (
-            <Timer size={18} strokeWidth={2} className="shrink-0 text-cik-text-2" aria-hidden="true" />
+            <Timer
+              size={18}
+              strokeWidth={2}
+              className="shrink-0 text-cik-text-2"
+              aria-hidden="true"
+            />
           ) : null}
         </motion.button>
       ))}

@@ -21,11 +21,7 @@ interface StickyAdBannerProps {
   onDismiss: () => void;
 }
 
-export default function StickyAdBanner({
-  lang,
-  visible,
-  onDismiss,
-}: StickyAdBannerProps) {
+export default function StickyAdBanner({ lang, visible, onDismiss }: StickyAdBannerProps) {
   const insRef = useRef<HTMLModElement | null>(null);
   const pushedRef = useRef(false);
   const reduced = useReducedMotion() === true;
@@ -66,7 +62,10 @@ export default function StickyAdBanner({
     };
     measure();
     const observer = new MutationObserver(measure);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-cik-cookie'] });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-cik-cookie'],
+    });
     const onChrome = (event: Event) => {
       const detail = (event as CustomEvent<{ open?: boolean }>).detail;
       setSheetOpen(Boolean(detail?.open));

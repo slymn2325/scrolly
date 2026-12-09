@@ -159,10 +159,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
     realAnswerDisplay = tr.quiz.options[tr.quiz.correctIndex] || '';
   }
 
-  const sampleArticleBody = getSampleArticleBody(
-    [fact.id, fact.slug, tr.slug, fact.en.slug],
-    'tr'
-  );
+  const sampleArticleBody = getSampleArticleBody([fact.id, fact.slug, tr.slug, fact.en.slug], 'tr');
   const enrichedArticle = buildFactDetailArticle(
     {
       factText: tr.factText,
@@ -275,7 +272,9 @@ export default async function KartDetailPage({ params }: KartPageProps) {
             text: tr.quiz.question,
             acceptedAnswer: {
               '@type': 'Answer',
-              text: tr.quiz.explanation ? `${quizCorrectText}. ${tr.quiz.explanation}` : quizCorrectText,
+              text: tr.quiz.explanation
+                ? `${quizCorrectText}. ${tr.quiz.explanation}`
+                : quizCorrectText,
             },
             suggestedAnswer: tr.quiz.options.map((opt) => ({
               '@type': 'Answer',
@@ -346,7 +345,10 @@ export default async function KartDetailPage({ params }: KartPageProps) {
             aria-label="Breadcrumb"
             className="mb-4 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text-2"
           >
-            <Link href="/" className="inline-flex items-center gap-1 text-cik-text hover:text-cik-cta hover:underline">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 text-cik-text hover:text-cik-cta hover:underline"
+            >
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ana Sayfa</span>
             </Link>

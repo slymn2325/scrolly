@@ -134,8 +134,11 @@ export default function HakkimizdaPage() {
           Her bilgi kartı ve derinlemesine açıklama; NASA, ESA, Nature, Science, NIH/PubMed,
           Smithsonian, NOAA ve üniversite yayınları gibi birincil kurumsal arşivlere dayandırılır.
           İkinci el söylentiler veya kaynağı belirsiz popüler mitler yayın akışına alınmaz; düzeltme
-          bildirimleri <Link href="/iletisim" className="font-bold text-cik-cta underline">İletişim</Link> sayfamız
-          üzerinden editör incelemesine açılır.
+          bildirimleri{' '}
+          <Link href="/iletisim" className="font-bold text-cik-cta underline">
+            İletişim
+          </Link>{' '}
+          sayfamız üzerinden editör incelemesine açılır.
         </p>
       </section>
 

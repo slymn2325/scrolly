@@ -26,18 +26,11 @@ export default function CategoryPick({ lang, selected, onSelect }: CategoryPickP
   const legacyLang: Language = uiLang === 'tr' ? 'tr' : 'en';
   const copy = translations[legacyLang];
 
-  const visibleCategories = useMemo(
-    () => getCategoriesBySuperGroup(activeGroup),
-    [activeGroup]
-  );
+  const visibleCategories = useMemo(() => getCategoriesBySuperGroup(activeGroup), [activeGroup]);
 
   return (
     <div className="flex flex-col gap-3">
-      <div
-        className="flex flex-wrap gap-1.5"
-        role="tablist"
-        aria-label={copy.onboardingStep3Title}
-      >
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={copy.onboardingStep3Title}>
         {SUPER_GROUPS.map((group) => {
           const isGroupActive = group.id === activeGroup;
           const groupLabel = group.label[uiLang] ?? group.label.en;

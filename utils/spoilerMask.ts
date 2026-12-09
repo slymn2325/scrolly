@@ -94,9 +94,7 @@ function buildNumericCorePattern(value: number, allowTrailingDecimal: boolean): 
   const raw = Number(abs.toPrecision(12)).toString();
   const [intPart, decPart] = raw.split('.');
   const intNum = Number(intPart);
-  const intVariants = Number.isFinite(intNum)
-    ? buildGroupedIntegerVariants(intNum)
-    : [intPart];
+  const intVariants = Number.isFinite(intNum) ? buildGroupedIntegerVariants(intNum) : [intPart];
   const intCore = intVariants
     .sort((a, b) => b.length - a.length)
     .map(escapeRegexLiteral)

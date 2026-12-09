@@ -17,9 +17,7 @@ const TIER_XP: Record<LeagueTierId, number> = {
   diamond: 2800,
 };
 
-export type LevelUpMoment =
-  | { kind: 'league'; tier: LeagueTierId }
-  | { kind: 'streak' };
+export type LevelUpMoment = { kind: 'league'; tier: LeagueTierId } | { kind: 'streak' };
 
 interface LevelUpSheetProps {
   moment: LevelUpMoment | null;

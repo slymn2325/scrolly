@@ -19,7 +19,7 @@ function buildLegalHref(
   pathname: '/privacy' | '/contact',
   lang: Language,
   returnToProfile: boolean,
-  includeLang = true,
+  includeLang = true
 ): string {
   const params = new URLSearchParams();
   if (includeLang && lang === 'en') params.set('lang', 'en');
@@ -177,9 +177,7 @@ export default async function TermsPage({ searchParams }: PageProps) {
       returnToProfile={returnToProfile}
       badge={isEn ? 'Service Guidelines' : 'Hizmet Kuralları'}
       title={
-        isEn
-          ? 'Terms of Use & Educational Disclaimer'
-          : 'Kullanım Koşulları ve Sorumluluk Reddi'
+        isEn ? 'Terms of Use & Educational Disclaimer' : 'Kullanım Koşulları ve Sorumluluk Reddi'
       }
       updatedLabel={
         isEn
@@ -195,9 +193,7 @@ export default async function TermsPage({ searchParams }: PageProps) {
             <h2 className="font-display text-base font-bold text-cik-text sm:text-lg">
               {section.heading}
             </h2>
-            <p className="text-sm leading-relaxed text-cik-text-2">
-              {section.body}
-            </p>
+            <p className="text-sm leading-relaxed text-cik-text-2">{section.body}</p>
           </section>
         ))}
       </div>

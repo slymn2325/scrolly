@@ -98,11 +98,7 @@ export function vocabCardToFactCard(
         : 'Relating purely to decorative shapes.'
     );
   }
-  const enOptions: [string, string, string] = [
-    vocab.definitionEn,
-    distractors[0],
-    distractors[1],
-  ];
+  const enOptions: [string, string, string] = [vocab.definitionEn, distractors[0], distractors[1]];
 
   return {
     id: vocab.id,
@@ -153,10 +149,7 @@ export function vocabCardToFactCard(
   };
 }
 
-export function filterFactsForDuel(
-  allFacts: FactCard[],
-  category: CategoryFilter
-): FactCard[] {
+export function filterFactsForDuel(allFacts: FactCard[], category: CategoryFilter): FactCard[] {
   if (category === 'vocabulary') {
     return VOCABULARY_FACTS.map((v) => vocabCardToFactCard(v, VOCABULARY_FACTS));
   }
@@ -293,10 +286,7 @@ export async function createScrollaRoom(params: {
   }
 }
 
-export async function fetchScrollaRoom(
-  code: string,
-  playerId: string
-): Promise<ScrollaApiResult> {
+export async function fetchScrollaRoom(code: string, playerId: string): Promise<ScrollaApiResult> {
   const cleanCode = normalizeRoomCode(code);
   if (cleanCode.length !== 6) {
     return { ok: false, error: 'invalid_code', status: 400 };
@@ -382,10 +372,7 @@ export function kickScrollaPlayer(
   return postScrollaAction(code, { action: 'kick', playerId: hostId, targetPlayerId });
 }
 
-export function startScrollaRoom(
-  code: string,
-  hostId: string
-): Promise<ScrollaApiResult> {
+export function startScrollaRoom(code: string, hostId: string): Promise<ScrollaApiResult> {
   return postScrollaAction(code, { action: 'start', playerId: hostId });
 }
 

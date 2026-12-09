@@ -58,9 +58,7 @@ export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
               className="h-16 w-16 object-contain drop-shadow"
             />
           </div>
-          <h1 className="text-xl font-black tracking-tight">
-            Bir Bağlantı Aksaklığı Yaşandı
-          </h1>
+          <h1 className="text-xl font-black tracking-tight">Bir Bağlantı Aksaklığı Yaşandı</h1>
           <p className="mt-2 text-sm text-white/75 leading-relaxed">
             {hasMessage
               ? 'Veri akışında geçici bir kesinti oluştu. Keşif moduna güvenle dönebilirsin.'

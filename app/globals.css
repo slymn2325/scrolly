@@ -5,52 +5,60 @@
 /* cik-theme-light */
 :root {
   color-scheme: light;
-  --bg-canvas: #F8FAFC;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #F1F5F9;
-  --border-subtle: #E2E8F0;
-  --text-primary: #0F172A;
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --border-subtle: #e2e8f0;
+  --text-primary: #0f172a;
   --text-secondary: #475569;
-  --accent-primary: #4F46E5;
-  --accent-primary-hover: #4338CA;
+  --accent-primary: #4f46e5;
+  --accent-primary-hover: #4338ca;
   --accent-success: #059669;
-  --accent-amber: #D97706;
-  --accent-danger: #DC2626;
+  --accent-amber: #d97706;
+  --accent-danger: #dc2626;
 
-  --cik-bg: #F8FAFC;
-  --cik-bg-elevated: #FFFFFF;
-  --cik-surface: #FFFFFF;
-  --cik-surface-2: #F1F5F9;
-  --cik-text: #0F172A;
+  --cik-bg: #f8fafc;
+  --cik-bg-elevated: #ffffff;
+  --cik-surface: #ffffff;
+  --cik-surface-2: #f1f5f9;
+  --cik-text: #0f172a;
   --cik-text-2: #475569;
   --cik-muted: #475569;
-  --cik-text-3: #64748B;
-  --cik-line: #E2E8F0;
-  --cik-pink: #EEF2FF;
-  --cik-berry: #4F46E5;
-  --cik-cta: #4F46E5;
-  --cik-on-cta: #FFFFFF;
-  --cik-on-berry: #FFFFFF;
-  --cik-mint: #D1FAE5;
-  --cik-mint-text: #065F46;
-  --cik-butter: #FEF3C7;
-  --cik-butter-text: #92400E;
-  --cik-rose: #FEE2E2;
-  --cik-rose-text: #991B1B;
-  --cik-focus: #4F46E5;
-  --cik-sticker-rim: #E2E8F0;
+  --cik-text-3: #64748b;
+  --cik-line: #e2e8f0;
+  --cik-pink: #eef2ff;
+  --cik-berry: #4f46e5;
+  --cik-cta: #4f46e5;
+  --cik-on-cta: #ffffff;
+  --cik-on-berry: #ffffff;
+  --cik-mint: #d1fae5;
+  --cik-mint-text: #065f46;
+  --cik-butter: #fef3c7;
+  --cik-butter-text: #92400e;
+  --cik-rose: #fee2e2;
+  --cik-rose-text: #991b1b;
+  --cik-focus: #4f46e5;
+  --cik-sticker-rim: #e2e8f0;
 
-  --font-display: var(--font-display-face), var(--font-arabic-face), "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", Tahoma, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-text: var(--font-text-face), var(--font-arabic-face), "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", Tahoma, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --font-display:
+    var(--font-display-face), var(--font-arabic-face), 'Noto Sans Arabic', 'Noto Naskh Arabic',
+    'Geeza Pro', Tahoma, 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-text:
+    var(--font-text-face), var(--font-arabic-face), 'Noto Sans Arabic', 'Noto Naskh Arabic',
+    'Geeza Pro', Tahoma, 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto,
+    sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 
   --cik-shadow-ink: 15 23 42;
   --cik-shadow-cta: 79 70 229;
   --cik-e0: none;
   --cik-e1: 0 1px 2px rgb(var(--cik-shadow-ink) / 0.05);
-  --cik-e2: 0 1px 3px rgb(var(--cik-shadow-ink) / 0.08), 0 1px 2px rgb(var(--cik-shadow-ink) / 0.04);
+  --cik-e2:
+    0 1px 3px rgb(var(--cik-shadow-ink) / 0.08), 0 1px 2px rgb(var(--cik-shadow-ink) / 0.04);
   --cik-e-press: 0 1px 2px rgb(var(--cik-shadow-ink) / 0.06);
-  --cik-e3: 0 18px 40px -12px rgb(var(--cik-shadow-ink) / 0.16), 0 4px 12px -4px rgb(var(--cik-shadow-ink) / 0.06);
+  --cik-e3:
+    0 18px 40px -12px rgb(var(--cik-shadow-ink) / 0.16),
+    0 4px 12px -4px rgb(var(--cik-shadow-ink) / 0.06);
 
   --cik-space-2: 2px;
   --cik-space-4: 4px;
@@ -84,7 +92,7 @@
 
   --background: var(--cik-bg);
   --foreground: var(--cik-text);
-  --night: #090D16;
+  --night: #090d16;
   --night-2: #111827;
   --mute: #475569;
   --guess-nest: var(--cik-surface-2);
@@ -154,40 +162,40 @@ textarea {
 /* cik-theme-dark */
 html.dark {
   color-scheme: dark;
-  --bg-canvas: #090D16;
+  --bg-canvas: #090d16;
   --bg-surface: #111827;
-  --bg-subtle: #0E1525;
-  --border-subtle: #1F2937;
-  --text-primary: #F8FAFC;
-  --text-secondary: #94A3B8;
-  --accent-primary: #6366F1;
-  --accent-primary-hover: #4F46E5;
-  --accent-success: #10B981;
-  --accent-amber: #F59E0B;
-  --accent-danger: #EF4444;
+  --bg-subtle: #0e1525;
+  --border-subtle: #1f2937;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --accent-primary: #6366f1;
+  --accent-primary-hover: #4f46e5;
+  --accent-success: #10b981;
+  --accent-amber: #f59e0b;
+  --accent-danger: #ef4444;
 
-  --cik-bg: #090D16;
+  --cik-bg: #090d16;
   --cik-bg-elevated: #111827;
   --cik-surface: #111827;
-  --cik-surface-2: #1E293B;
-  --cik-text: #F8FAFC;
-  --cik-text-2: #94A3B8;
-  --cik-muted: #94A3B8;
-  --cik-text-3: #64748B;
-  --cik-line: #1F2937;
-  --cik-pink: #1E1B4B;
-  --cik-berry: #818CF8;
-  --cik-cta: #5B5EF0;
-  --cik-on-cta: #FFFFFF;
-  --cik-on-berry: #090D16;
-  --cik-mint: #064E3B;
-  --cik-mint-text: #A7F3D0;
-  --cik-butter: #451A03;
-  --cik-butter-text: #FDE68A;
-  --cik-rose: #450A0A;
-  --cik-rose-text: #FECACA;
-  --cik-focus: #818CF8;
-  --cik-sticker-rim: #1F2937;
+  --cik-surface-2: #1e293b;
+  --cik-text: #f8fafc;
+  --cik-text-2: #94a3b8;
+  --cik-muted: #94a3b8;
+  --cik-text-3: #64748b;
+  --cik-line: #1f2937;
+  --cik-pink: #1e1b4b;
+  --cik-berry: #818cf8;
+  --cik-cta: #5b5ef0;
+  --cik-on-cta: #ffffff;
+  --cik-on-berry: #090d16;
+  --cik-mint: #064e3b;
+  --cik-mint-text: #a7f3d0;
+  --cik-butter: #451a03;
+  --cik-butter-text: #fde68a;
+  --cik-rose: #450a0a;
+  --cik-rose-text: #fecaca;
+  --cik-focus: #818cf8;
+  --cik-sticker-rim: #1f2937;
   --cik-e1: 0 1px 2px rgb(0 0 0 / 0.35);
   --cik-e2: 0 2px 6px rgb(0 0 0 / 0.45);
   --cik-e-press: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -222,11 +230,15 @@ html.dark .cik-scrim {
 
 html.dark .cik-sheet,
 html.dark .cik-toast {
-  box-shadow: var(--cik-e3), 0 0 0 1px var(--cik-line);
+  box-shadow:
+    var(--cik-e3),
+    0 0 0 1px var(--cik-line);
 }
 
 html.dark .cik-sticker {
-  box-shadow: var(--cik-e2), 0 0 0 1px var(--cik-line);
+  box-shadow:
+    var(--cik-e2),
+    0 0 0 1px var(--cik-line);
 }
 
 /* Dark mode card surface overrides for inline pastel backgrounds */
@@ -327,7 +339,9 @@ html.scrolly-doc-scroll body {
 }
 
 .font-arabic {
-  font-family: var(--font-arabic-face), "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", "Tahoma", "Segoe UI", system-ui, sans-serif;
+  font-family:
+    var(--font-arabic-face), 'Noto Sans Arabic', 'Noto Naskh Arabic', 'Geeza Pro', 'Tahoma',
+    'Segoe UI', system-ui, sans-serif;
 }
 
 .mask-fade-x {
@@ -341,8 +355,20 @@ html.scrolly-doc-scroll body {
 }
 
 .mask-fade-x-both {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 20px,
+    #000 calc(100% - 20px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 20px,
+    #000 calc(100% - 20px),
+    transparent 100%
+  );
 }
 
 /* Custom thin theme-aware scrollbars replacing default gray OS chrome */
@@ -507,8 +533,12 @@ html.dark .scrollbar-thin {
 }
 
 @keyframes cik-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
 }
 
 .material-thin {
@@ -692,50 +722,50 @@ html.dark .scrolly-glass-pill {
 }
 
 .story-player-shell {
-  --story-accent: #4F46E5;
+  --story-accent: #4f46e5;
   --story-overlay: 0.58;
 }
 
 .story-player-shell[data-story-mode='dark'] {
-  --cik-bg: #090D16;
+  --cik-bg: #090d16;
   --cik-bg-elevated: #111827;
   --cik-surface: #111827;
-  --cik-surface-2: #1E293B;
-  --cik-text: #F8FAFC;
-  --cik-text-2: #94A3B8;
-  --cik-text-3: #64748B;
+  --cik-surface-2: #1e293b;
+  --cik-text: #f8fafc;
+  --cik-text-2: #94a3b8;
+  --cik-text-3: #64748b;
   --cik-line: rgb(255 255 255 / 0.12);
   --cik-cta: var(--story-accent);
-  --cik-on-cta: #FFFFFF;
+  --cik-on-cta: #ffffff;
   --cik-pink: color-mix(in srgb, var(--story-accent) 22%, transparent);
-  --cik-mint: #064E3B;
-  --cik-mint-text: #A7F3D0;
-  --cik-rose: #450A0A;
-  --cik-rose-text: #FECACA;
-  --cik-butter: #451A03;
-  --cik-butter-text: #FDE68A;
+  --cik-mint: #064e3b;
+  --cik-mint-text: #a7f3d0;
+  --cik-rose: #450a0a;
+  --cik-rose-text: #fecaca;
+  --cik-butter: #451a03;
+  --cik-butter-text: #fde68a;
   background-color: var(--cik-bg);
   color: var(--cik-text);
 }
 
 .story-player-shell[data-story-mode='light'] {
-  --cik-bg: #F8FAFC;
-  --cik-bg-elevated: #FFFFFF;
-  --cik-surface: #FFFFFF;
-  --cik-surface-2: #F1F5F9;
-  --cik-text: #0F172A;
+  --cik-bg: #f8fafc;
+  --cik-bg-elevated: #ffffff;
+  --cik-surface: #ffffff;
+  --cik-surface-2: #f1f5f9;
+  --cik-text: #0f172a;
   --cik-text-2: #475569;
-  --cik-text-3: #64748B;
-  --cik-line: #E2E8F0;
+  --cik-text-3: #64748b;
+  --cik-line: #e2e8f0;
   --cik-cta: var(--story-accent);
-  --cik-on-cta: #FFFFFF;
+  --cik-on-cta: #ffffff;
   --cik-pink: color-mix(in srgb, var(--story-accent) 12%, transparent);
-  --cik-mint: #D1FAE5;
-  --cik-mint-text: #065F46;
-  --cik-rose: #FEE2E2;
-  --cik-rose-text: #991B1B;
-  --cik-butter: #FEF3C7;
-  --cik-butter-text: #92400E;
+  --cik-mint: #d1fae5;
+  --cik-mint-text: #065f46;
+  --cik-rose: #fee2e2;
+  --cik-rose-text: #991b1b;
+  --cik-butter: #fef3c7;
+  --cik-butter-text: #92400e;
   background-color: var(--cik-bg);
   color: var(--cik-text);
 }
@@ -789,7 +819,7 @@ html.dark .scrolly-glass-pill {
 }
 
 .story-font-editorial {
-  font-family: Georgia, Cambria, "Times New Roman", Times, serif;
+  font-family: Georgia, Cambria, 'Times New Roman', Times, serif;
 }
 
 .story-font-rounded {
@@ -798,8 +828,16 @@ html.dark .scrolly-glass-pill {
 
 .story-hero-glow {
   background:
-    radial-gradient(circle at 22% 18%, color-mix(in srgb, var(--story-accent, #4F46E5) 20%, transparent), transparent 60%),
-    radial-gradient(circle at 82% 76%, color-mix(in srgb, var(--story-accent, #4F46E5) 12%, transparent), transparent 56%);
+    radial-gradient(
+      circle at 22% 18%,
+      color-mix(in srgb, var(--story-accent, #4f46e5) 20%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      circle at 82% 76%,
+      color-mix(in srgb, var(--story-accent, #4f46e5) 12%, transparent),
+      transparent 56%
+    );
 }
 
 /* Semantic notification badge icon tiles (theme-aware Light/Dark) */

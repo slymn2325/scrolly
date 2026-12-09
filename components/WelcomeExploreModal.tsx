@@ -180,7 +180,11 @@ export default function WelcomeExploreModal({
               </p>
             </div>
 
-            <Button type="submit" data-testid="welcome-start-btn" className="relative z-10 mt-5 w-full">
+            <Button
+              type="submit"
+              data-testid="welcome-start-btn"
+              className="relative z-10 mt-5 w-full"
+            >
               {cta}
             </Button>
           </motion.form>

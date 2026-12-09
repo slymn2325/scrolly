@@ -85,7 +85,9 @@ export default function GiphyReactionPicker({
         ? data.gifs
             .filter(
               (item): item is { id?: string; url: string; previewUrl?: string; title?: string } =>
-                Boolean(item?.url && typeof item.url === 'string' && item.url.startsWith('https://'))
+                Boolean(
+                  item?.url && typeof item.url === 'string' && item.url.startsWith('https://')
+                )
             )
             .slice(0, 6)
             .map((item) => ({
@@ -219,17 +221,11 @@ export default function GiphyReactionPicker({
         {loading ? (
           <div className="grid grid-cols-3 gap-1.5">
             {Array.from({ length: 6 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="aspect-[4/3] animate-pulse rounded-xl bg-cik-pink"
-              />
+              <div key={idx} className="aspect-[4/3] animate-pulse rounded-xl bg-cik-pink" />
             ))}
           </div>
         ) : gifs.length > 0 ? (
-          <div
-            data-testid="giphy-reaction-grid"
-            className="grid grid-cols-3 gap-1.5"
-          >
+          <div data-testid="giphy-reaction-grid" className="grid grid-cols-3 gap-1.5">
             {gifs.map((gif, idx) => {
               const isSelected = selectedUrl === gif.url;
               return (
@@ -278,9 +274,7 @@ export default function GiphyReactionPicker({
             <div
               key={`${reaction.senderName}-${reaction.url}-${idx}`}
               className={`flex items-center gap-2 rounded-xl border px-2 py-1 ${
-                reaction.isSelf
-                  ? 'border-cik-line bg-cik-pink'
-                  : 'border-cik-line bg-cik-butter'
+                reaction.isSelf ? 'border-cik-line bg-cik-pink' : 'border-cik-line bg-cik-butter'
               }`}
             >
               <img

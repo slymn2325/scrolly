@@ -22,7 +22,11 @@ import type { FeedSlideItem } from '@/components/TikTokFeed';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { formatValueWithUnit } from '@/lib/formatUnit';
-import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import {
+  getLanguageMeta,
+  normalizeEnabledLanguage,
+  type EnabledLanguageCode,
+} from '@/lib/languages';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import type { FactCard, LocalizedContent } from '@/types/fact';
 import type { VocabPartOfSpeech } from '@/types/vocabulary';
@@ -113,9 +117,7 @@ export default function DesktopFeedSideRail({
   const hasGuessChallenge = Boolean(localized?.guessChallenge);
   const isAnalysisUnlocked = !hasGuessChallenge || isGuessLocked;
   const deepAnalysisText =
-    localized?.deepDiveDetail ||
-    localized?.quiz?.explanation ||
-    chrome.deepAnalysisFallback;
+    localized?.deepDiveDetail || localized?.quiz?.explanation || chrome.deepAnalysisFallback;
   const estimatedReadSec =
     activeFact?.readingTimeSec ??
     Math.max(15, Math.round((deepAnalysisText.split(/\s+/).filter(Boolean).length || 45) / 3));
@@ -131,8 +133,7 @@ export default function DesktopFeedSideRail({
     if (activeSlide?.type === 'vocabulary') {
       const card = activeSlide.card;
       const cefr = (card.cefrLevel || 'B2/C1').trim().toUpperCase();
-      const localizedPos =
-        PART_OF_SPEECH_LABELS[card.partOfSpeech]?.[lang] || card.partOfSpeech;
+      const localizedPos = PART_OF_SPEECH_LABELS[card.partOfSpeech]?.[lang] || card.partOfSpeech;
       const synonyms = (card.synonyms || [])
         .map((s) => s.trim())
         .filter(Boolean)
@@ -195,83 +196,87 @@ export default function DesktopFeedSideRail({
       }
     >
       {showActions && (
-      <aside
-        data-testid="desktop-feed-side-rail"
-        data-theme={darkMode ? 'dark' : 'light'}
-        className="relative flex w-11 shrink-0 flex-col items-center justify-center gap-3 self-center"
-        aria-label={chrome.cardActionsAria}
-      >
-        {onLike && (
-          <div className="flex flex-col items-center gap-0.5">
+        <aside
+          data-testid="desktop-feed-side-rail"
+          data-theme={darkMode ? 'dark' : 'light'}
+          className="relative flex w-11 shrink-0 flex-col items-center justify-center gap-3 self-center"
+          aria-label={chrome.cardActionsAria}
+        >
+          {onLike && (
+            <div className="flex flex-col items-center gap-0.5">
+              <IconButton
+                label={likesCount > 0 ? `${chrome.likeLabel} ${likesCount}` : chrome.likeLabel}
+                data-testid="desktop-action-like"
+                onClick={onLike}
+                disabled={!canLike}
+                aria-pressed={isLiked}
+                className={
+                  isLiked && canLike ? 'bg-cik-cta text-cik-on-cta' : 'disabled:opacity-40'
+                }
+              >
+                <Heart
+                  size={24}
+                  strokeWidth={2}
+                  className={isLiked && canLike ? 'fill-current' : ''}
+                />
+              </IconButton>
+              {likesCount > 0 ? (
+                <span className="cik-caption-2 cik-tabular text-cik-text-2">
+                  {likesCount > 999 ? `${(likesCount / 1000).toFixed(1)}k` : likesCount}
+                </span>
+              ) : null}
+            </div>
+          )}
+          {onSave && (
             <IconButton
-              label={
-                likesCount > 0 ? `${chrome.likeLabel} ${likesCount}` : chrome.likeLabel
+              label={chrome.saveLabel}
+              data-testid="desktop-action-save"
+              onClick={onSave}
+              disabled={!canSave}
+              aria-pressed={isSaved}
+              className={
+                isSaved && canSave ? 'bg-cik-butter text-cik-butter-text' : 'disabled:opacity-40'
               }
-              data-testid="desktop-action-like"
-              onClick={onLike}
-              disabled={!canLike}
-              aria-pressed={isLiked}
-              className={isLiked && canLike ? 'bg-cik-cta text-cik-on-cta' : 'disabled:opacity-40'}
             >
-              <Heart size={24} strokeWidth={2} className={isLiked && canLike ? 'fill-current' : ''} />
+              <Bookmark
+                size={24}
+                strokeWidth={2}
+                className={isSaved && canSave ? 'fill-current' : ''}
+              />
             </IconButton>
-            {likesCount > 0 ? (
-              <span className="cik-caption-2 cik-tabular text-cik-text-2">
-                {likesCount > 999 ? `${(likesCount / 1000).toFixed(1)}k` : likesCount}
-              </span>
-            ) : null}
-          </div>
-        )}
-        {onSave && (
-          <IconButton
-            label={chrome.saveLabel}
-            data-testid="desktop-action-save"
-            onClick={onSave}
-            disabled={!canSave}
-            aria-pressed={isSaved}
-            className={isSaved && canSave ? 'bg-cik-butter text-cik-butter-text' : 'disabled:opacity-40'}
-          >
-            <Bookmark size={24} strokeWidth={2} className={isSaved && canSave ? 'fill-current' : ''} />
+          )}
+          {onDetail && (
+            <IconButton
+              label={isDetailOpen ? chrome.backToCard : chrome.detailLabel}
+              data-testid="desktop-action-detail"
+              onClick={onDetail}
+              disabled={!canDetail}
+              aria-pressed={isDetailOpen}
+              className={
+                isDetailOpen && canDetail ? 'bg-cik-cta/10 text-cik-cta' : 'disabled:opacity-40'
+              }
+            >
+              <BookOpen size={24} strokeWidth={2} />
+            </IconButton>
+          )}
+          {onShare && (
+            <IconButton
+              label={chrome.shareLabel}
+              data-testid="desktop-action-share"
+              onClick={onShare}
+              disabled={!canShare}
+              className="disabled:opacity-40"
+            >
+              <Share size={24} strokeWidth={2} />
+            </IconButton>
+          )}
+          <IconButton label={chrome.prevCard} data-testid="desktop-feed-prev" onClick={onPrev}>
+            <ChevronUp size={24} strokeWidth={2} />
           </IconButton>
-        )}
-        {onDetail && (
-          <IconButton
-            label={isDetailOpen ? chrome.backToCard : chrome.detailLabel}
-            data-testid="desktop-action-detail"
-            onClick={onDetail}
-            disabled={!canDetail}
-            aria-pressed={isDetailOpen}
-            className={isDetailOpen && canDetail ? 'bg-cik-cta/10 text-cik-cta' : 'disabled:opacity-40'}
-          >
-            <BookOpen size={24} strokeWidth={2} />
+          <IconButton label={chrome.nextCard} data-testid="desktop-feed-next" onClick={onNext}>
+            <ChevronDown size={24} strokeWidth={2} />
           </IconButton>
-        )}
-        {onShare && (
-          <IconButton
-            label={chrome.shareLabel}
-            data-testid="desktop-action-share"
-            onClick={onShare}
-            disabled={!canShare}
-            className="disabled:opacity-40"
-          >
-            <Share size={24} strokeWidth={2} />
-          </IconButton>
-        )}
-        <IconButton
-          label={chrome.prevCard}
-          data-testid="desktop-feed-prev"
-          onClick={onPrev}
-        >
-          <ChevronUp size={24} strokeWidth={2} />
-        </IconButton>
-        <IconButton
-          label={chrome.nextCard}
-          data-testid="desktop-feed-next"
-          onClick={onNext}
-        >
-          <ChevronDown size={24} strokeWidth={2} />
-        </IconButton>
-      </aside>
+        </aside>
       )}
 
       {showInsight && slideSummary && (
@@ -311,7 +316,9 @@ export default function DesktopFeedSideRail({
             </div>
             {slideSummary.kind === 'fact' ? (
               <div
-                data-testid={isAnalysisUnlocked ? 'desktop-insight-unlocked' : 'desktop-insight-locked'}
+                data-testid={
+                  isAnalysisUnlocked ? 'desktop-insight-unlocked' : 'desktop-insight-locked'
+                }
                 className="mt-2 rounded-cik-md bg-cik-surface-2 p-3"
               >
                 {isAnalysisUnlocked ? (
@@ -334,9 +341,9 @@ export default function DesktopFeedSideRail({
                                 )
                               : Array.isArray(localized.guessChallenge.options) &&
                                   typeof localized.guessChallenge.correctOptionIndex === 'number'
-                                ? localized.guessChallenge.options[
+                                ? (localized.guessChallenge.options[
                                     localized.guessChallenge.correctOptionIndex
-                                  ] ?? '—'
+                                  ] ?? '—')
                                 : '—'}
                           </span>
                         </span>
@@ -347,7 +354,10 @@ export default function DesktopFeedSideRail({
                 ) : (
                   <>
                     <div className="flex items-start gap-2">
-                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-cik-text-2" aria-hidden="true" />
+                      <Lock
+                        className="mt-0.5 h-4 w-4 shrink-0 text-cik-text-2"
+                        aria-hidden="true"
+                      />
                       <p className="cik-subhead text-cik-text">{hintText}</p>
                     </div>
                     <p className="cik-caption-2 cik-tabular mt-2 text-cik-text-2">
@@ -449,21 +459,31 @@ export default function DesktopFeedSideRail({
                 <Keyboard className="h-4 w-4" aria-hidden="true" />
                 <span>{chrome.keyboardLabel}</span>
               </span>
-              {shortcutsOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              {shortcutsOpen ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
             </button>
             {shortcutsOpen && (
               <ul className="cik-caption-2 mt-2 space-y-2 text-cik-text-2">
                 <li className="flex items-center justify-between gap-2">
                   <span>{chrome.nextCard}</span>
-                  <kbd className="rounded-cik-sm bg-cik-bg-elevated px-2 py-1 font-mono text-cik-text">↓ J</kbd>
+                  <kbd className="rounded-cik-sm bg-cik-bg-elevated px-2 py-1 font-mono text-cik-text">
+                    ↓ J
+                  </kbd>
                 </li>
                 <li className="flex items-center justify-between gap-2">
                   <span>{chrome.prevCard}</span>
-                  <kbd className="rounded-cik-sm bg-cik-bg-elevated px-2 py-1 font-mono text-cik-text">↑ K</kbd>
+                  <kbd className="rounded-cik-sm bg-cik-bg-elevated px-2 py-1 font-mono text-cik-text">
+                    ↑ K
+                  </kbd>
                 </li>
                 <li className="flex items-center justify-between gap-2">
                   <span>{chrome.detailLabel}</span>
-                  <kbd className="rounded-cik-sm bg-cik-bg-elevated px-2 py-1 font-mono text-cik-text">Space</kbd>
+                  <kbd className="rounded-cik-sm bg-cik-bg-elevated px-2 py-1 font-mono text-cik-text">
+                    Space
+                  </kbd>
                 </li>
               </ul>
             )}

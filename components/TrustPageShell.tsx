@@ -16,7 +16,10 @@ type TrustRoutePath =
   | '/kullanim-kosullari'
   | '/iletisim';
 
-const ENGLISH_EQUIVALENT_PATH: Record<TrustRoutePath, '/about' | '/privacy' | '/terms' | '/contact'> = {
+const ENGLISH_EQUIVALENT_PATH: Record<
+  TrustRoutePath,
+  '/about' | '/privacy' | '/terms' | '/contact'
+> = {
   '/about': '/about',
   '/terms': '/terms',
   '/contact': '/contact',
@@ -80,7 +83,10 @@ export default function TrustPageShell({
           __html: safeJsonLdStringify(jsonLd),
         }}
       />
-      <div lang={isEn ? 'en-US' : 'tr-TR'} className="min-h-dvh w-full overflow-x-clip bg-cik-bg text-cik-text">
+      <div
+        lang={isEn ? 'en-US' : 'tr-TR'}
+        className="min-h-dvh w-full overflow-x-clip bg-cik-bg text-cik-text"
+      >
         <header className="material-thin sticky top-0 z-hud border-b border-cik-line">
           <div className="mx-auto flex max-w-[42.5rem] items-center justify-between gap-3 px-4 py-3">
             <ProfileReturnControl
@@ -129,7 +135,10 @@ export default function TrustPageShell({
         </header>
 
         <main className="mx-auto max-w-[42.5rem] px-4 pb-8 pt-6">
-          <nav aria-label="Breadcrumb" className="cik-footnote mb-4 flex items-center gap-2 text-cik-text-2">
+          <nav
+            aria-label="Breadcrumb"
+            className="cik-footnote mb-4 flex items-center gap-2 text-cik-text-2"
+          >
             <ProfileReturnControl
               returnToProfile={returnToProfile}
               className="inline-flex items-center gap-1 text-cik-text"
@@ -142,7 +151,9 @@ export default function TrustPageShell({
           </nav>
 
           <article className="rounded-sticker border border-cik-line bg-cik-surface p-5 shadow-e1">
-            <p className="cik-footnote inline-flex rounded-pill bg-cik-pink px-3 py-1 text-cik-text">{badge}</p>
+            <p className="cik-footnote inline-flex rounded-pill bg-cik-pink px-3 py-1 text-cik-text">
+              {badge}
+            </p>
             <h1 className="cik-title-1 mt-3 text-cik-text">{title}</h1>
             <p className="cik-caption-1 mt-2 text-cik-text-2">{updatedLabel}</p>
             <div className="cik-body mt-6 space-y-6 text-cik-text">{children}</div>

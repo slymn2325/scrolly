@@ -176,7 +176,12 @@ function normalizeNeutralCategory(category: CategoryId | string): string {
   }
   if (category === 'geography') return 'neutral-nature';
   if (category === 'psychology') return 'neutral-human_body';
-  if (category === 'mythology' || category === 'philosophy' || category === 'etymology' || category === 'art_design') {
+  if (
+    category === 'mythology' ||
+    category === 'philosophy' ||
+    category === 'etymology' ||
+    category === 'art_design'
+  ) {
     return 'neutral-history';
   }
   return 'neutral-science';
@@ -275,13 +280,7 @@ export default function InteractiveSketchArt({
   const showOnboardingHint = isFirstCard && isActive && !hasInteractedEver && !active;
 
   const hintLabel =
-    lang === 'tr'
-      ? active
-        ? 'Ölçüm Aktif'
-        : ''
-      : active
-      ? 'Sim Active'
-      : 'Tap & Simulate';
+    lang === 'tr' ? (active ? 'Ölçüm Aktif' : '') : active ? 'Sim Active' : 'Tap & Simulate';
 
   return (
     <motion.div
@@ -335,9 +334,7 @@ export default function InteractiveSketchArt({
             />
             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-300" />
           </span>
-          <span className="whitespace-nowrap">
-            {''}
-          </span>
+          <span className="whitespace-nowrap">{''}</span>
         </div>
       )}
 
@@ -348,12 +345,7 @@ export default function InteractiveSketchArt({
         className="h-full w-full text-ink dark:text-violet-100"
       >
         <defs>
-          <pattern
-            id={gridPatternId}
-            width="16"
-            height="16"
-            patternUnits="userSpaceOnUse"
-          >
+          <pattern id={gridPatternId} width="16" height="16" patternUnits="userSpaceOnUse">
             <path
               d="M 16 0 L 0 0 0 16"
               fill="none"

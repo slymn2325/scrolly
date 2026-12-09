@@ -58,8 +58,7 @@ export async function GET(request: Request) {
   const rawQueryDevice = url.searchParams.get('deviceId');
   const boundDevice = readSignedDeviceIdFromRequest(request);
   const deviceId =
-    boundDevice ??
-    (isValidDeviceId(rawQueryDevice) ? rawQueryDevice.trim().slice(0, 128) : null);
+    boundDevice ?? (isValidDeviceId(rawQueryDevice) ? rawQueryDevice.trim().slice(0, 128) : null);
 
   if (!deviceId) {
     return NextResponse.json(
@@ -74,7 +73,8 @@ export async function GET(request: Request) {
     url.searchParams.get('includeFuture') === '1' ||
     url.searchParams.get('includeFuture') === 'true';
   const rawLimit = Number(url.searchParams.get('limit') ?? '40');
-  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(200, Math.floor(rawLimit)) : 40;
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(200, Math.floor(rawLimit)) : 40;
 
   try {
     if (!hasDatabaseUrl()) {
@@ -149,8 +149,7 @@ export async function POST(request: Request) {
   const body = parsed.data;
   const boundDevice = readSignedDeviceIdFromRequest(request);
   const rawDeviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
-  const deviceId =
-    boundDevice ?? (isValidDeviceId(rawDeviceId) ? rawDeviceId.slice(0, 128) : '');
+  const deviceId = boundDevice ?? (isValidDeviceId(rawDeviceId) ? rawDeviceId.slice(0, 128) : '');
 
   const itemId = typeof body.itemId === 'string' ? body.itemId.trim().slice(0, 160) : '';
   if (!deviceId || !itemId) {
@@ -177,10 +176,7 @@ export async function POST(request: Request) {
       }
       const key = `${itemType}:${itemId}`;
       const existing = deviceMap.get(key);
-      const nextItem = computeSm2NextState(
-        { ...existing, itemType, itemId },
-        qualityInput
-      );
+      const nextItem = computeSm2NextState({ ...existing, itemType, itemId }, qualityInput);
       deviceMap.set(key, nextItem);
 
       const response = NextResponse.json(

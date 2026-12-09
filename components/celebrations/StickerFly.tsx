@@ -34,9 +34,19 @@ export default function StickerFly({ title, imageSrc, onDone }: StickerFlyProps)
 
     const run = async () => {
       if (reduced) {
-        await controls.start({ opacity: 1, x: '-50%', y: '-50%', transition: motionTiming.reducedFade });
+        await controls.start({
+          opacity: 1,
+          x: '-50%',
+          y: '-50%',
+          transition: motionTiming.reducedFade,
+        });
         if (cancelled) return;
-        await controls.start({ opacity: 0, x: '-50%', y: '-50%', transition: motionTiming.reducedFade });
+        await controls.start({
+          opacity: 0,
+          x: '-50%',
+          y: '-50%',
+          transition: motionTiming.reducedFade,
+        });
         if (!cancelled) onDoneRef.current();
         return;
       }
@@ -79,7 +89,13 @@ export default function StickerFly({ title, imageSrc, onDone }: StickerFlyProps)
       }
       className="pointer-events-none fixed left-1/2 top-[42%] z-modal flex flex-col items-center gap-2 rounded-cik-lg bg-cik-surface px-5 py-4 shadow-sticker"
     >
-      <img src={imageSrc} alt="" width={72} height={72} className="h-[72px] w-[72px] object-contain" />
+      <img
+        src={imageSrc}
+        alt=""
+        width={72}
+        height={72}
+        className="h-[72px] w-[72px] object-contain"
+      />
       <span className="cik-headline text-center text-cik-text">{title}</span>
     </motion.div>
   );

@@ -103,11 +103,7 @@ export function HotspotPin({
         r={active ? 10 : 7}
         fill={accentColor}
         fillOpacity={active ? 0.28 : 0.16}
-        animate={
-          shouldAnimate
-            ? { scale: [1, 1.45, 1], opacity: [0.65, 0.15, 0.65] }
-            : undefined
-        }
+        animate={shouldAnimate ? { scale: [1, 1.45, 1], opacity: [0.65, 0.15, 0.65] } : undefined}
         transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
         style={{ originX: `${ncx}px`, originY: `${ncy}px` }}
       />

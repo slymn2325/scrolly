@@ -142,7 +142,9 @@ export async function POST(request: Request) {
   }
 
   const body = parsed.data;
-  const rawCardType = String(body.cardType || 'fact').trim().toLowerCase() as UnifiedCardType;
+  const rawCardType = String(body.cardType || 'fact')
+    .trim()
+    .toLowerCase() as UnifiedCardType;
   if (!VALID_CARD_TYPES.has(rawCardType)) {
     return NextResponse.json(
       { ok: false, error: 'invalid_card_type' },
@@ -342,7 +344,9 @@ export async function POST(request: Request) {
 
           for (const vocab of enrichedLanguage) {
             const primary = vocab.media?.primary ?? null;
-            const alternatives = vocab.media ? toMediaAlternativeArray(vocab.media.alternatives) : [];
+            const alternatives = vocab.media
+              ? toMediaAlternativeArray(vocab.media.alternatives)
+              : [];
 
             const insRes = await pool.query<{ id: string }>(
               `INSERT INTO vocabulary_cards (
@@ -423,9 +427,6 @@ export async function POST(request: Request) {
     const code = err instanceof Error ? err.message : 'generation_failed';
     const status = CLIENT_ERROR_CODES.has(code) ? 400 : 500;
     console.error('[POST /api/ai/generate-card] Error:', code);
-    return NextResponse.json(
-      { ok: false, error: code },
-      { status, headers: NO_STORE_HEADERS }
-    );
+    return NextResponse.json({ ok: false, error: code }, { status, headers: NO_STORE_HEADERS });
   }
 }

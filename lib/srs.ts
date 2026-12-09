@@ -62,7 +62,9 @@ export function computeSm2NextState(
       ? Math.max(1.3, prev.easeFactor)
       : 2.5;
   const prevReps =
-    typeof prev?.repetitions === 'number' && Number.isFinite(prev.repetitions) && prev.repetitions > 0
+    typeof prev?.repetitions === 'number' &&
+    Number.isFinite(prev.repetitions) &&
+    prev.repetitions > 0
       ? Math.floor(prev.repetitions)
       : 0;
   const prevInterval =
@@ -107,10 +109,7 @@ export function computeSm2NextState(
   };
 }
 
-export function isSrsItemDue(
-  item: Pick<SrsCardState, 'nextReviewAt'>,
-  now = new Date()
-): boolean {
+export function isSrsItemDue(item: Pick<SrsCardState, 'nextReviewAt'>, now = new Date()): boolean {
   const ts = Date.parse(item.nextReviewAt);
   if (!Number.isFinite(ts)) return true;
   return ts <= now.getTime();

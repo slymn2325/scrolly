@@ -1,9 +1,5 @@
 import { NextResponse } from 'next/server';
-import {
-  challengePublicUrl,
-  getChallengeByCode,
-  isValidChallengeCode,
-} from '@/lib/challenges';
+import { challengePublicUrl, getChallengeByCode, isValidChallengeCode } from '@/lib/challenges';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -12,10 +8,7 @@ const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, max-age=0',
 };
 
-export async function GET(
-  request: Request,
-  context: { params: Promise<{ code: string }> }
-) {
+export async function GET(request: Request, context: { params: Promise<{ code: string }> }) {
   const ip = extractClientIp(request);
   const rl = checkRateLimit(`challenges_get:${ip}`, 90, 60_000);
   if (!rl.allowed) {

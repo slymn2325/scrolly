@@ -43,7 +43,14 @@ function XpRing({
   const pct = Math.max(0, Math.min(1, progress));
   const strokePct = hasXp ? Math.max(0.08, pct) : 0.04;
   return (
-    <svg width={64} height={64} viewBox="0 0 64 64" role="img" aria-label={label} className="shrink-0">
+    <svg
+      width={64}
+      height={64}
+      viewBox="0 0 64 64"
+      role="img"
+      aria-label={label}
+      className="shrink-0"
+    >
       <circle cx={32} cy={32} r={radius} fill="none" stroke="var(--cik-line)" strokeWidth={6} />
       <motion.circle
         cx={32}
@@ -75,7 +82,12 @@ function XpRing({
   );
 }
 
-export default function ProfileHeader({ lang, memory, focusNonce, onUpdateNickname }: ProfileHeaderProps) {
+export default function ProfileHeader({
+  lang,
+  memory,
+  focusNonce,
+  onUpdateNickname,
+}: ProfileHeaderProps) {
   const t = translations[lang];
   const copy = profileCopy(lang);
   const league = getLeagueInfo(memory.xp, lang);
@@ -155,7 +167,13 @@ export default function ProfileHeader({ lang, memory, focusNonce, onUpdateNickna
           />
           <LeagueBadge tier={league.id} size={48} lang={lang} />
           <div className="flex items-center gap-2">
-            <img src={UI_ICON_PATHS.streakFire} alt="" width={24} height={24} className="h-6 w-6 object-contain" />
+            <img
+              src={UI_ICON_PATHS.streakFire}
+              alt=""
+              width={24}
+              height={24}
+              className="h-6 w-6 object-contain"
+            />
             <span className="cik-headline cik-tabular text-cik-text">{memory.streakDays}</span>
             <span className="cik-footnote text-cik-text-2">{t.drawerStreak}</span>
           </div>

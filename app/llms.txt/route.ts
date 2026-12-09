@@ -105,9 +105,7 @@ export async function GET() {
     '## Top 30 Verified Fact Cards',
     '',
     ...verifiedFacts.slice(0, 30).map(({ fact, slug }) => {
-      const summary = buildDirectAnswerSummary(fact.en, 'en')
-        .replace(/\s+/g, ' ')
-        .trim();
+      const summary = buildDirectAnswerSummary(fact.en, 'en').replace(/\s+/g, ' ').trim();
       const sourceName =
         fact.en.sourceName || fact.tr.sourceName || fact.sourceName || 'Verified Archive';
       return `- **${fact.en.title} / ${fact.tr.title}** — ${summary} (Source: ${sourceName}) | EN: ${CANONICAL_ORIGIN}/en/fact/${slug} | TR: ${CANONICAL_ORIGIN}/fact/${slug}`;

@@ -34,7 +34,9 @@ function isProfileOwnerOrAllowed(params: {
     return Boolean(sessionUser && sessionUser.id === existingUserId);
   }
   if (boundDeviceId && boundDeviceId !== requestedDeviceId) {
-    return Boolean(allowNewReset || (sessionUser && sessionUser.linkedDeviceIds.includes(requestedDeviceId)));
+    return Boolean(
+      allowNewReset || (sessionUser && sessionUser.linkedDeviceIds.includes(requestedDeviceId))
+    );
   }
   return true;
 }

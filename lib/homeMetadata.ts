@@ -60,9 +60,7 @@ export function buildHomeMetadata(lang: 'tr' | 'en'): Metadata {
   };
 }
 
-function firstQueryValue(
-  raw: string | string[] | undefined
-): string {
+function firstQueryValue(raw: string | string[] | undefined): string {
   const val = Array.isArray(raw) ? raw[0] : raw;
   return typeof val === 'string' ? val.trim() : '';
 }

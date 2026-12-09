@@ -44,7 +44,12 @@ import FactIcon from '@/components/FactIcon';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import StickyAdBanner from '@/components/StickyAdBanner';
 import type { UiStrings } from '@/i18n/lazyLoader';
-import { discoveryCtaLabel, getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import {
+  discoveryCtaLabel,
+  getCategoryMeta,
+  type Language,
+  translations,
+} from '@/i18n/translations';
 import { getLanguageMeta, type EnabledLanguageCode } from '@/lib/languages';
 import { detectMediaProvider, mediaCreditLine } from '@/lib/mediaProvider';
 import { formatValueWithUnit } from '@/lib/formatUnit';
@@ -68,10 +73,7 @@ import {
 import { safeExternalHref } from '@/utils/phoneticDisplay';
 import { prepareQuizOptions } from '@/utils/recommendation';
 import { playCelebration, playDing, playPop, playWrong } from '@/utils/soundEngine';
-import {
-  buildFactDetailArticle,
-  buildStructuredDetailHighlights,
-} from '@/utils/topicMotif';
+import { buildFactDetailArticle, buildStructuredDetailHighlights } from '@/utils/topicMotif';
 import {
   addUserXp,
   loadUserMemory,
@@ -153,7 +155,9 @@ function buildBreakdownCards(
     const sentences = segments[0].split(/(?<=[.!?])\s+/).filter(Boolean);
     if (sentences.length >= 2) {
       const mid = Math.ceil(sentences.length / 2);
-      segments = [sentences.slice(0, mid).join(' '), sentences.slice(mid).join(' ')].filter(Boolean);
+      segments = [sentences.slice(0, mid).join(' '), sentences.slice(mid).join(' ')].filter(
+        Boolean
+      );
     }
   }
   segments = segments
@@ -176,7 +180,8 @@ function buildBreakdownCards(
   return segments.slice(0, 3).map((body, idx) => ({
     id: `breakdown-${idx}`,
     indexLabel: `0${idx + 1}`,
-    title: (lang === 'tr' ? titlesTr : titlesEn)[idx] ?? (lang === 'tr' ? 'Detay Notu' : 'Deep Note'),
+    title:
+      (lang === 'tr' ? titlesTr : titlesEn)[idx] ?? (lang === 'tr' ? 'Detay Notu' : 'Deep Note'),
     body,
     kind: kinds[idx] ?? 'evidence',
   }));
@@ -244,7 +249,11 @@ export default function SingleFactView({
   }, [fact.id, fact.category, primarySlug, hasExplicitLang]);
 
   useEffect(() => {
-    const gc = (translatedOverride && lang === initialLang ? translatedOverride : fact[lang === 'tr' ? 'tr' : 'en']).guessChallenge;
+    const gc = (
+      translatedOverride && lang === initialLang
+        ? translatedOverride
+        : fact[lang === 'tr' ? 'tr' : 'en']
+    ).guessChallenge;
     if (gc?.type === 'slider') {
       const min = gc.min ?? 0;
       const max = gc.max ?? 100;
@@ -273,25 +282,18 @@ export default function SingleFactView({
 
   const baseUiLang: Language = lang === 'tr' ? 'tr' : 'en';
   const t: UiStrings = useMemo(
-    () =>
-      uiStrings && lang === initialLang
-        ? uiStrings
-        : (translations[baseUiLang] as UiStrings),
+    () => (uiStrings && lang === initialLang ? uiStrings : (translations[baseUiLang] as UiStrings)),
     [uiStrings, lang, initialLang, baseUiLang]
   );
   const content: LocalizedContent = useMemo(
-    () =>
-      translatedOverride && lang === initialLang
-        ? translatedOverride
-        : fact[baseUiLang],
+    () => (translatedOverride && lang === initialLang ? translatedOverride : fact[baseUiLang]),
     [translatedOverride, lang, initialLang, fact, baseUiLang]
   );
   const catMeta = getCategoryMeta(fact.category);
   const catLabel = catMeta.label[lang] ?? catMeta.label[baseUiLang];
   const catIllustration = CATEGORY_ILLUSTRATION_MAP[fact.category];
   const catSubIcon = CATEGORY_SUB_ICON_MAP[fact.category];
-  const resolvedSourceName =
-    content.sourceName || fact.sourceName || content.sourceHint;
+  const resolvedSourceName = content.sourceName || fact.sourceName || content.sourceHint;
   const resolvedSourceUrl = safeExternalHref(content.sourceUrl || fact.sourceUrl);
   const mediaCredit = mediaCreditLine(
     detectMediaProvider({
@@ -315,7 +317,14 @@ export default function SingleFactView({
         },
         baseUiLang
       ),
-    [content.factText, content.deepDiveDetail, content.tag, content.sourceHint, content.quiz, baseUiLang]
+    [
+      content.factText,
+      content.deepDiveDetail,
+      content.tag,
+      content.sourceHint,
+      content.quiz,
+      baseUiLang,
+    ]
   );
 
   const detailArticle = useMemo(
@@ -352,7 +361,13 @@ export default function SingleFactView({
             baseUiLang,
             detailHighlights.keyInsight
           ),
-    [detailArticle.article, detailArticle.isLongForm, detailHighlights.keyInsight, fact.category, baseUiLang]
+    [
+      detailArticle.article,
+      detailArticle.isLongForm,
+      detailHighlights.keyInsight,
+      fact.category,
+      baseUiLang,
+    ]
   );
 
   const longFormParagraphs = useMemo(
@@ -370,7 +385,9 @@ export default function SingleFactView({
   const insightAlreadyVisible =
     insightNorm.length > 0 &&
     (normalizeDetailCopy(content.factText).includes(insightNorm) ||
-      longFormParagraphs.some((paragraph) => normalizeDetailCopy(paragraph).includes(insightNorm)) ||
+      longFormParagraphs.some((paragraph) =>
+        normalizeDetailCopy(paragraph).includes(insightNorm)
+      ) ||
       breakdownCards.some((card) => normalizeDetailCopy(card.body).includes(insightNorm)));
 
   const preparedQuiz = useMemo(
@@ -608,7 +625,12 @@ export default function SingleFactView({
           <div className="flex items-center gap-2">
             {/* Gamified XP Counter */}
             <span className="hidden items-center gap-1 rounded-pill border border-cik-line bg-cik-pink px-3 py-1 text-xs font-black text-cik-cta sm:inline-flex">
-              <img src={UI_ICON_PATHS.xpSparkles} alt="" aria-hidden="true" className="h-3.5 w-3.5 object-contain" />
+              <img
+                src={UI_ICON_PATHS.xpSparkles}
+                alt=""
+                aria-hidden="true"
+                className="h-3.5 w-3.5 object-contain"
+              />
               <span>{userXp} XP</span>
             </span>
 
@@ -624,9 +646,7 @@ export default function SingleFactView({
                     onClick={() => handleLangSwitch(code)}
                     data-testid={`seo-lang-${code}`}
                     className={`rounded-pill px-2.5 py-1 text-xs font-extrabold uppercase ${
-                      active
-                        ? 'bg-cik-cta text-cik-on-cta'
-                        : 'text-cik-text hover:text-cik-text'
+                      active ? 'bg-cik-cta text-cik-on-cta' : 'text-cik-text hover:text-cik-text'
                     }`}
                   >
                     {code.toUpperCase()}
@@ -746,18 +766,14 @@ export default function SingleFactView({
               <FactIcon name={fact.iconName} className="h-7 w-7 sm:h-8 sm:w-8" />
             </div>
             <div>
-              <h1 className="cik-title-1 text-cik-text">
-                {content.title}
-              </h1>
+              <h1 className="cik-title-1 text-cik-text">{content.title}</h1>
               {isUntranslatedFallback && lang !== 'tr' && lang !== 'en' ? (
                 <p className="mt-2 inline-flex rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-xs font-bold text-cik-text-2">
-                  {getLanguageMeta(lang)?.nativeName || lang.toUpperCase()} — Verified English source text shown
+                  {getLanguageMeta(lang)?.nativeName || lang.toUpperCase()} — Verified English
+                  source text shown
                 </p>
               ) : null}
-              <p
-                data-geo-summary="true"
-                className="cik-body mt-3 text-cik-text"
-              >
+              <p data-geo-summary="true" className="cik-body mt-3 text-cik-text">
                 <span>{blufLeadText}</span>
                 {resolvedSourceUrl ? (
                   <>
@@ -770,7 +786,12 @@ export default function SingleFactView({
                         data-testid="bluf-primary-source-link"
                         className="inline-flex items-center gap-1 font-extrabold text-cik-cta underline underline-offset-2"
                       >
-                        <span>({resolvedSourceName || (lang === 'tr' ? 'Birincil Kaynak' : 'Primary Source')})</span>
+                        <span>
+                          (
+                          {resolvedSourceName ||
+                            (lang === 'tr' ? 'Birincil Kaynak' : 'Primary Source')}
+                          )
+                        </span>
                         <ExternalLink className="inline h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       </a>
                     </cite>
@@ -793,9 +814,7 @@ export default function SingleFactView({
               <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
                 {lang === 'tr' ? 'Kategori' : 'Topic'}
               </dt>
-              <dd className="mt-0.5 text-sm font-extrabold text-cik-text">
-                {catLabel}
-              </dd>
+              <dd className="mt-0.5 text-sm font-extrabold text-cik-text">{catLabel}</dd>
             </div>
             {guessQaAnswer ? (
               <div className="rounded-xl bg-cik-surface-2 px-3 py-2.5">
@@ -814,7 +833,9 @@ export default function SingleFactView({
                 </dd>
               </div>
             ) : null}
-            <div className={`rounded-xl bg-cik-surface-2 px-3 py-2.5 ${!guessQaAnswer ? 'lg:col-span-2' : ''}`}>
+            <div
+              className={`rounded-xl bg-cik-surface-2 px-3 py-2.5 ${!guessQaAnswer ? 'lg:col-span-2' : ''}`}
+            >
               <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
                 {t.seoVerifiedSource}
               </dt>
@@ -941,7 +962,9 @@ export default function SingleFactView({
 
           {/* Crisp Quick Highlights & Key Numbers Grid */}
           <section
-            aria-label={lang === 'tr' ? 'Öne Çıkanlar ve Kilit Veriler' : 'Quick Highlights & Key Numbers'}
+            aria-label={
+              lang === 'tr' ? 'Öne Çıkanlar ve Kilit Veriler' : 'Quick Highlights & Key Numbers'
+            }
             className={`relative z-10 mt-6 grid gap-3 ${
               insightAlreadyVisible ? 'grid-cols-1' : 'sm:grid-cols-2'
             }`}
@@ -1048,15 +1071,15 @@ export default function SingleFactView({
 
             {/* Card 2: Key Mechanism / Insight. Hidden when that sentence is already in the body. */}
             {insightAlreadyVisible ? null : (
-            <div className="rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm sm:col-span-1">
-              <span className="inline-flex items-center gap-1 cik-caption-2 font-black uppercase tracking-wider text-cik-cta">
-                <Lightbulb className="h-3.5 w-3.5" />
-                <span>{lang === 'tr' ? 'Kilit Mekanizma' : 'Key Insight'}</span>
-              </span>
-              <p className="mt-2 text-xs font-semibold leading-relaxed text-cik-text sm:cik-footnote">
-                {detailHighlights.keyInsight}
-              </p>
-            </div>
+              <div className="rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm sm:col-span-1">
+                <span className="inline-flex items-center gap-1 cik-caption-2 font-black uppercase tracking-wider text-cik-cta">
+                  <Lightbulb className="h-3.5 w-3.5" />
+                  <span>{lang === 'tr' ? 'Kilit Mekanizma' : 'Key Insight'}</span>
+                </span>
+                <p className="mt-2 text-xs font-semibold leading-relaxed text-cik-text sm:cik-footnote">
+                  {detailHighlights.keyInsight}
+                </p>
+              </div>
             )}
 
             {/* Card 3: Quick Stats & Category Rank */}
@@ -1220,7 +1243,10 @@ export default function SingleFactView({
             </aside>
           )}
           {mediaCredit ? (
-            <p data-testid="detail-media-credit" className="relative z-10 mt-2 text-xs font-bold text-cik-text">
+            <p
+              data-testid="detail-media-credit"
+              className="relative z-10 mt-2 text-xs font-bold text-cik-text"
+            >
               {mediaCredit}
             </p>
           ) : null}
@@ -1238,7 +1264,11 @@ export default function SingleFactView({
               decoding="async"
               className="h-3.5 w-3.5 shrink-0 object-contain"
             />
-            <span>{lang === 'tr' ? 'Scrolla Arena & Etkileşimli Akış' : 'Scrolla Arena & Interactive Feed'}</span>
+            <span>
+              {lang === 'tr'
+                ? 'Scrolla Arena & Etkileşimli Akış'
+                : 'Scrolla Arena & Interactive Feed'}
+            </span>
           </p>
           <p className="mt-1 text-sm font-medium text-cik-text">
             {lang === 'tr'
@@ -1282,9 +1312,7 @@ export default function SingleFactView({
                 className="inline-flex min-h-12 items-center gap-2 rounded-pill border-2 border-cik-line bg-cik-surface px-5 py-3 font-display text-sm font-bold text-cik-cta shadow-sm hover:bg-cik-pink sm:text-base"
               >
                 <Play className="h-4 w-4 fill-current text-cik-cta" />
-                <span>
-                  {lang === 'tr' ? 'Bu Kartı Akışta Aç →' : 'Open in Interactive Feed →'}
-                </span>
+                <span>{lang === 'tr' ? 'Bu Kartı Akışta Aç →' : 'Open in Interactive Feed →'}</span>
               </motion.span>
             </Link>
 
@@ -1331,14 +1359,11 @@ export default function SingleFactView({
                 'border-cik-line bg-cik-surface-2 text-cik-text hover:border-cik-line hover:bg-cik-pink/40';
               if (hasAnswered) {
                 if (correctOpt) {
-                  style =
-                    'border-cik-line bg-cik-mint text-cik-mint-text font-bold';
+                  style = 'border-cik-line bg-cik-mint text-cik-mint-text font-bold';
                 } else if (selected) {
-                  style =
-                    'border-cik-line bg-cik-rose text-cik-rose-text';
+                  style = 'border-cik-line bg-cik-rose text-cik-rose-text';
                 } else {
-                  style =
-                    'border-cik-line bg-cik-surface-2 text-cik-text';
+                  style = 'border-cik-line bg-cik-surface-2 text-cik-text';
                 }
               }
 
@@ -1388,9 +1413,7 @@ export default function SingleFactView({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-extrabold">
-                  {isCorrect
-                    ? `${t.quizCorrect} (+25 XP)`
-                    : `${t.quizWrong} (+5 XP)`}
+                  {isCorrect ? `${t.quizCorrect} (+25 XP)` : `${t.quizWrong} (+5 XP)`}
                 </p>
                 <span className="cik-caption-2 font-bold opacity-75">
                   {catMeta.emoji} {detailHighlights.topicTag}
@@ -1494,9 +1517,7 @@ export default function SingleFactView({
           >
             <HelpCircle className="h-5 w-5 text-cik-cta" />
             <span>
-              {lang === 'tr'
-                ? 'Hızlı Soru & Cevap Kartları'
-                : 'Quick Q&A Knowledge Cards'}
+              {lang === 'tr' ? 'Hızlı Soru & Cevap Kartları' : 'Quick Q&A Knowledge Cards'}
             </span>
           </h2>
 
@@ -1506,9 +1527,7 @@ export default function SingleFactView({
                 <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-butter-text">
                   {lang === 'tr' ? 'Tahmin Özeti' : 'Quick Guess'}
                 </p>
-                <p className="mt-1 text-xs font-extrabold text-cik-text">
-                  {guessQaAnswer.prompt}
-                </p>
+                <p className="mt-1 text-xs font-extrabold text-cik-text">{guessQaAnswer.prompt}</p>
                 <p className="mt-2 inline-block rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-butter-text shadow-sm">
                   {guessQaAnswer.answer}
                 </p>
@@ -1523,9 +1542,7 @@ export default function SingleFactView({
               <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-cta">
                 {lang === 'tr' ? 'Bilgi Kontrolü' : 'Fact Check'}
               </p>
-              <p className="mt-1 text-xs font-extrabold text-cik-text">
-                {content.quiz.question}
-              </p>
+              <p className="mt-1 text-xs font-extrabold text-cik-text">{content.quiz.question}</p>
               <p className="mt-2 inline-block rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-sm">
                 {correctQuizAnswer}
               </p>
@@ -1551,7 +1568,10 @@ export default function SingleFactView({
         {relatedFacts.length > 0 && (
           <section className="mt-10" aria-labelledby="related-facts-heading">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h3 id="related-facts-heading" className="font-display text-lg font-bold text-cik-text">
+              <h3
+                id="related-facts-heading"
+                className="font-display text-lg font-bold text-cik-text"
+              >
                 {t.seoRelatedTitle}
               </h3>
               <Link
@@ -1611,9 +1631,7 @@ export default function SingleFactView({
                       <h4 className="mt-2 text-sm font-bold leading-snug text-cik-text">
                         {relTitle}
                       </h4>
-                      <p className="mt-1 line-clamp-2 text-xs text-cik-text">
-                        {relFactText}
-                      </p>
+                      <p className="mt-1 line-clamp-2 text-xs text-cik-text">{relFactText}</p>
                     </div>
                     <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-cik-cta">
                       <span>{t.readFullPage}</span>

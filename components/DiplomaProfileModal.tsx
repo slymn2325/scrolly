@@ -27,11 +27,7 @@ import {
   writeHapticsEnabled,
 } from '@/components/profile/persist';
 import { useEscapeClose } from '@/utils/useEscapeClose';
-import {
-  type CategoryId,
-  type Language,
-  translations,
-} from '@/i18n/translations';
+import { type CategoryId, type Language, translations } from '@/i18n/translations';
 import { applyAppearance, type AppearanceMode } from '@/lib/theme';
 import { logoutSession } from '@/lib/authClient';
 import { motionSpring, motionTiming } from '@/lib/motion';
@@ -71,7 +67,11 @@ interface DiplomaProfileModalProps {
 }
 
 function resolvedAppearance(memory: UserMemoryState): AppearanceMode {
-  if (memory.appearance === 'light' || memory.appearance === 'dark' || memory.appearance === 'system') {
+  if (
+    memory.appearance === 'light' ||
+    memory.appearance === 'dark' ||
+    memory.appearance === 'system'
+  ) {
     return memory.appearance;
   }
   if (memory.themeCustomized && memory.darkMode) return 'dark';
@@ -106,7 +106,11 @@ export default function DiplomaProfileModal({
   const [cookieChoice, setCookieChoice] = useState<'granted' | 'denied' | 'unknown'>('unknown');
   const [justReset, setJustReset] = useState(false);
   const [exportingDiploma, setExportingDiploma] = useState(false);
-  const [toast, setToast] = useState<{ message: string; testId?: string; undo?: () => void } | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    testId?: string;
+    undo?: () => void;
+  } | null>(null);
   const [isStandalone, setIsStandalone] = useState(false);
   const [savedVocab, setSavedVocab] = useState<SavedVocabularyEntry[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
@@ -404,7 +408,9 @@ export default function DiplomaProfileModal({
               </span>
               <div>
                 <h3 className="font-display text-sm font-bold text-cik-text">
-                  {uiLang === 'tr' ? 'Aralıklı Tekrar Kuyruğu (SRS)' : 'Spaced Repetition Queue (SRS)'}
+                  {uiLang === 'tr'
+                    ? 'Aralıklı Tekrar Kuyruğu (SRS)'
+                    : 'Spaced Repetition Queue (SRS)'}
                 </h3>
                 <p className="text-xs text-cik-text-2">
                   {srsStats.dueCount > 0
@@ -436,9 +442,7 @@ export default function DiplomaProfileModal({
             className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-4 text-xs font-bold text-cik-text transition-colors hover:border-indigo-300 hover:text-cik-cta dark:hover:border-indigo-500/40"
           >
             <span>
-              {uiLang === 'tr'
-                ? 'Akışa Dön ve Tekrarları Çöz'
-                : 'Back to Feed & Review Cards'}
+              {uiLang === 'tr' ? 'Akışa Dön ve Tekrarları Çöz' : 'Back to Feed & Review Cards'}
             </span>
             <ArrowRight size={14} aria-hidden="true" />
           </button>
@@ -540,7 +544,9 @@ export default function DiplomaProfileModal({
               : 'shrink-0 border-b border-cik-line px-4 py-4'
           }
         >
-          <div className={`flex items-center justify-between gap-3 ${isPage ? 'border-b border-cik-line pb-4' : ''}`}>
+          <div
+            className={`flex items-center justify-between gap-3 ${isPage ? 'border-b border-cik-line pb-4' : ''}`}
+          >
             <h2 className="font-display text-lg font-bold text-cik-text">{t.dockDiploma}</h2>
             <div className="flex items-center gap-2">
               <ProfileHeaderTools
@@ -552,14 +558,25 @@ export default function DiplomaProfileModal({
                   onButtonPop();
                   setSettingsOpen(true);
                 }}
-                onToggleTheme={() => chooseAppearance(document.documentElement.classList.contains('dark') ? 'light' : 'dark')}
+                onToggleTheme={() =>
+                  chooseAppearance(
+                    document.documentElement.classList.contains('dark') ? 'light' : 'dark'
+                  )
+                }
                 onToggleSound={() => {
                   onButtonPop();
                   window.dispatchEvent(new CustomEvent('scrolly-toggle-sound'));
                 }}
               />
               {!isPage ? (
-                <IconButton data-testid="diploma-close-btn" label={t.sheetClose} onClick={() => { onButtonPop(); onClose(); }}>
+                <IconButton
+                  data-testid="diploma-close-btn"
+                  label={t.sheetClose}
+                  onClick={() => {
+                    onButtonPop();
+                    onClose();
+                  }}
+                >
                   <X size={20} strokeWidth={2} aria-hidden="true" />
                 </IconButton>
               ) : null}
@@ -607,18 +624,34 @@ export default function DiplomaProfileModal({
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <div className="rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <img src={UI_ICON_PATHS.xpSparkles} alt="" width={22} height={22} className="h-5 w-5 object-contain" />
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-cik-text-3">XP</span>
+                  <img
+                    src={UI_ICON_PATHS.xpSparkles}
+                    alt=""
+                    width={22}
+                    height={22}
+                    className="h-5 w-5 object-contain"
+                  />
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-cik-text-3">
+                    XP
+                  </span>
                 </div>
                 <p className="tabular-nums mt-2 font-display text-2xl font-bold text-cik-text">
                   {memory.xp.toLocaleString()}
                 </p>
-                <p className="text-xs text-cik-text-2">{uiLang === 'tr' ? 'Toplam XP' : 'Total XP'}</p>
+                <p className="text-xs text-cik-text-2">
+                  {uiLang === 'tr' ? 'Toplam XP' : 'Total XP'}
+                </p>
               </div>
 
               <div className="rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <img src={UI_ICON_PATHS.verifiedSeal} alt="" width={22} height={22} className="h-5 w-5 object-contain" />
+                  <img
+                    src={UI_ICON_PATHS.verifiedSeal}
+                    alt=""
+                    width={22}
+                    height={22}
+                    className="h-5 w-5 object-contain"
+                  />
                   <span className="text-[11px] font-bold uppercase tracking-wide text-cik-text-3">
                     {uiLang === 'tr' ? 'Kart' : 'Cards'}
                   </span>
@@ -631,7 +664,13 @@ export default function DiplomaProfileModal({
 
               <div className="rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <img src={UI_ICON_PATHS.streakFire} alt="" width={22} height={22} className="h-5 w-5 object-contain" />
+                  <img
+                    src={UI_ICON_PATHS.streakFire}
+                    alt=""
+                    width={22}
+                    height={22}
+                    className="h-5 w-5 object-contain"
+                  />
                   <span className="text-[11px] font-bold uppercase tracking-wide text-cik-text-3">
                     {uiLang === 'tr' ? 'Seri' : 'Streak'}
                   </span>
@@ -644,7 +683,13 @@ export default function DiplomaProfileModal({
 
               <div className="rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <img src={UI_ICON_PATHS.trophy} alt="" width={22} height={22} className="h-5 w-5 object-contain" />
+                  <img
+                    src={UI_ICON_PATHS.trophy}
+                    alt=""
+                    width={22}
+                    height={22}
+                    className="h-5 w-5 object-contain"
+                  />
                   <span className="tabular-nums inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                     <Target size={11} aria-hidden="true" />
                     {intuitionAttempts > 0 ? `%${intuitionScore}` : '--'}
@@ -715,7 +760,9 @@ export default function DiplomaProfileModal({
         onConnect={() => {
           onButtonPop();
           setSettingsOpen(false);
-          window.dispatchEvent(new CustomEvent('scrolly-open-auth', { detail: { trigger: 'profile' } }));
+          window.dispatchEvent(
+            new CustomEvent('scrolly-open-auth', { detail: { trigger: 'profile' } })
+          );
         }}
         onLogout={() => void handleLogout()}
         onEditNickname={() => setNickFocus((value) => value + 1)}
@@ -754,11 +801,19 @@ export default function DiplomaProfileModal({
           >
             <p className="cik-callout">{toast.message}</p>
             {toast.undo ? (
-              <button type="button" onClick={toast.undo} className="cik-headline h-11 px-3 text-cik-cta">
+              <button
+                type="button"
+                onClick={toast.undo}
+                className="cik-headline h-11 px-3 text-cik-cta"
+              >
                 {copy.undo}
               </button>
             ) : (
-              <button type="button" onClick={() => setToast(null)} className="cik-headline h-11 px-3 text-cik-cta">
+              <button
+                type="button"
+                onClick={() => setToast(null)}
+                className="cik-headline h-11 px-3 text-cik-cta"
+              >
                 {t.sheetClose}
               </button>
             )}

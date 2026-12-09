@@ -30,9 +30,7 @@ export function slugifyTurkishAscii(input: string): string {
   return mapped;
 }
 
-export function getTurkishFactSlug(
-  fact: Pick<FactCard, 'id' | 'slug' | 'tr' | 'en'>
-): string {
+export function getTurkishFactSlug(fact: Pick<FactCard, 'id' | 'slug' | 'tr' | 'en'>): string {
   const fromTitle = slugifyTurkishAscii(fact.tr?.title || '');
   if (fromTitle.length >= 4) return fromTitle;
   const fromTrSlug = slugifyTurkishAscii(fact.tr?.slug || '');
@@ -41,9 +39,7 @@ export function getTurkishFactSlug(
   return fromSlug || slugifyTurkishAscii(fact.id) || 'kart';
 }
 
-export function getTurkishFactHref(
-  fact: Pick<FactCard, 'id' | 'slug' | 'tr' | 'en'>
-): string {
+export function getTurkishFactHref(fact: Pick<FactCard, 'id' | 'slug' | 'tr' | 'en'>): string {
   return `/kart/${encodeURIComponent(getTurkishFactSlug(fact))}`;
 }
 
@@ -506,7 +502,9 @@ export function findTurkishCategoryHub(
   if (asciiExact) return { hub: asciiExact, isCanonicalSlug: asciiExact.slug === clean };
 
   const byAlias = TURKISH_CATEGORY_HUBS.find((hub) =>
-    hub.aliases.some((alias) => alias.toLowerCase() === clean || slugifyTurkishAscii(alias) === ascii)
+    hub.aliases.some(
+      (alias) => alias.toLowerCase() === clean || slugifyTurkishAscii(alias) === ascii
+    )
   );
   if (byAlias) return { hub: byAlias, isCanonicalSlug: false };
 
@@ -514,7 +512,9 @@ export function findTurkishCategoryHub(
 }
 
 export function categoryIdToTurkishSlug(categoryId: string): string {
-  const clean = String(categoryId || '').trim().toLowerCase();
+  const clean = String(categoryId || '')
+    .trim()
+    .toLowerCase();
   if (!clean || clean === 'all') return 'bilim-evren';
   const matched = findTurkishCategoryHub(clean);
   if (matched) return matched.hub.slug;

@@ -103,7 +103,10 @@ export default function KartGuessInteractive({
               >
                 <span>{option}</span>
                 {hasQuizAnswered && isCorrectOpt ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 text-cik-mint-text"
+                    aria-hidden="true"
+                  />
                 ) : null}
                 {hasQuizAnswered && isSelected && !isCorrectOpt ? (
                   <XCircle className="h-4 w-4 shrink-0 text-cik-rose-text" aria-hidden="true" />

@@ -214,8 +214,7 @@ export function resolveRegionalPricing(params: {
   const cleanCountry = (params.countryCode || '').trim().toUpperCase() || fallbackCountry;
   const currency = params.currencyOverride ?? currencyForCountry(cleanCountry);
   const spec = PRO_PRICE_TABLE[currency] ?? PRO_PRICE_TABLE.USD;
-  const intlLocale =
-    currency === 'USD' ? 'en-US' : params.language === 'tr' ? 'tr-TR' : 'en-US';
+  const intlLocale = currency === 'USD' ? 'en-US' : params.language === 'tr' ? 'tr-TR' : 'en-US';
 
   return {
     currency,
@@ -223,7 +222,13 @@ export function resolveRegionalPricing(params: {
     starterAmount: STARTER_PRICE_USD,
     proAmount: spec.amount,
     starterFormatted: formatMoney(0, currency, 0, intlLocale, spec.symbolFallback),
-    proFormatted: formatMoney(spec.amount, currency, spec.decimals, intlLocale, spec.symbolFallback),
+    proFormatted: formatMoney(
+      spec.amount,
+      currency,
+      spec.decimals,
+      intlLocale,
+      spec.symbolFallback
+    ),
     usdProFormatted: formatMoney(PRO_PRICE_USD, 'USD', 2, 'en-US', '$'),
     isUsd: currency === 'USD',
   };

@@ -6,52 +6,70 @@ export const VIRAL_OG_SIZE = { width: 1200, height: 630 };
 
 function card(kicker: string, title: string, subtitle: string) {
   return new ImageResponse(
-    (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        background: 'linear-gradient(165deg, #F8FAFC 0%, #F1F5F9 55%, #EEF2FF 100%)',
+        padding: '36px',
+        fontFamily: 'sans-serif',
+      }}
+    >
       <div
         style={{
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
           width: '100%',
           height: '100%',
-          display: 'flex',
-          background: 'linear-gradient(165deg, #F8FAFC 0%, #F1F5F9 55%, #EEF2FF 100%)',
-          padding: '36px',
-          fontFamily: 'sans-serif',
+          background: '#FFFFFF',
+          borderRadius: '28px',
+          border: '2px solid #E2E8F0',
+          borderTop: '8px solid #4F46E5',
+          padding: '44px 52px 36px',
         }}
       >
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            width: '100%',
-            height: '100%',
-            background: '#FFFFFF',
-            borderRadius: '28px',
-            border: '2px solid #E2E8F0',
-            borderTop: '8px solid #4F46E5',
-            padding: '44px 52px 36px',
-          }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <span style={{ fontSize: '22px', fontWeight: 800, letterSpacing: '0.08em', color: '#4F46E5' }}>
-              {kicker}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <span
+            style={{ fontSize: '22px', fontWeight: 800, letterSpacing: '0.08em', color: '#4F46E5' }}
+          >
+            {kicker}
+          </span>
+          <span
+            style={{
+              fontSize: '56px',
+              fontWeight: 800,
+              lineHeight: 1.1,
+              color: '#0F172A',
+              maxWidth: '980px',
+            }}
+          >
+            {title}
+          </span>
+          <span
+            style={{
+              fontSize: '26px',
+              lineHeight: 1.35,
+              fontWeight: 600,
+              color: '#475569',
+              maxWidth: '960px',
+            }}
+          >
+            {subtitle}
+          </span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <BrandLogo size={72} id="viral-og-brand" title="Scrolly" />
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: '28px', fontWeight: 800, color: '#0F172A' }}>Scrolly</span>
+            <span style={{ fontSize: '22px', fontWeight: 700, color: '#64748B' }}>
+              scrolly.live
             </span>
-            <span style={{ fontSize: '56px', fontWeight: 800, lineHeight: 1.1, color: '#0F172A', maxWidth: '980px' }}>
-              {title}
-            </span>
-            <span style={{ fontSize: '26px', lineHeight: 1.35, fontWeight: 600, color: '#475569', maxWidth: '960px' }}>
-              {subtitle}
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <BrandLogo size={72} id="viral-og-brand" title="Scrolly" />
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: '28px', fontWeight: 800, color: '#0F172A' }}>Scrolly</span>
-              <span style={{ fontSize: '22px', fontWeight: 700, color: '#64748B' }}>scrolly.live</span>
-            </div>
           </div>
         </div>
       </div>
-    ),
+    </div>,
     { ...VIRAL_OG_SIZE }
   );
 }

@@ -118,7 +118,10 @@ export default function PrivacyPolicyView({
   return (
     <>
       <HtmlLangSync lang={lang} />
-      <div lang={isEn ? 'en-US' : 'tr-TR'} className="min-h-dvh w-full overflow-x-clip bg-cik-bg text-cik-text">
+      <div
+        lang={isEn ? 'en-US' : 'tr-TR'}
+        className="min-h-dvh w-full overflow-x-clip bg-cik-bg text-cik-text"
+      >
         <header className="material-thin sticky top-0 z-hud border-b border-cik-line">
           <div className="mx-auto flex max-w-[42.5rem] items-center justify-between gap-3 px-4 py-3">
             <ProfileReturnControl
@@ -129,11 +132,7 @@ export default function PrivacyPolicyView({
             >
               <ChevronLeft className="h-5 w-5" aria-hidden="true" />
               <span>
-                {returnToProfile
-                  ? isEn
-                    ? 'Back to Profile'
-                    : 'Profile dön'
-                  : copy.backLabel}
+                {returnToProfile ? (isEn ? 'Back to Profile' : 'Profile dön') : copy.backLabel}
               </span>
             </ProfileReturnControl>
 
@@ -169,7 +168,10 @@ export default function PrivacyPolicyView({
         </header>
 
         <main className="mx-auto max-w-[42.5rem] px-4 pb-8 pt-6">
-          <nav aria-label="Breadcrumb" className="cik-footnote mb-4 flex items-center gap-2 text-cik-text-2">
+          <nav
+            aria-label="Breadcrumb"
+            className="cik-footnote mb-4 flex items-center gap-2 text-cik-text-2"
+          >
             <ProfileReturnControl
               returnToProfile={returnToProfile}
               className="inline-flex items-center gap-1 text-cik-text"
@@ -194,7 +196,10 @@ export default function PrivacyPolicyView({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="flex items-start gap-3 rounded-cik-lg border border-cik-line bg-cik-surface-2 p-4">
-                  <Database className="mt-1 h-4 w-4 shrink-0 text-cik-butter-text" aria-hidden="true" />
+                  <Database
+                    className="mt-1 h-4 w-4 shrink-0 text-cik-butter-text"
+                    aria-hidden="true"
+                  />
                   <span className="cik-footnote">localStorage &amp; merak_user_summary</span>
                 </div>
                 <div className="flex items-start gap-3 rounded-cik-lg border border-cik-line bg-cik-surface-2 p-4">

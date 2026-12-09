@@ -54,13 +54,7 @@ export function clearAuthNudgeDismissed(): void {
   }
 }
 
-export type AuthTriggerSource =
-  | 'quiz'
-  | 'save'
-  | 'leaderboard'
-  | 'duel'
-  | 'profile'
-  | 'manual';
+export type AuthTriggerSource = 'quiz' | 'save' | 'leaderboard' | 'duel' | 'profile' | 'manual';
 
 interface LazyAuthPromptProps {
   open: boolean;
@@ -379,7 +373,9 @@ export default function LazyAuthPrompt({
                 {getNudgeHeadline(trigger, lang)}
                 {currentXp > 0 ? ` (${currentXp} XP)` : ''}
               </p>
-              <p className="cik-caption-2 mt-1 text-cik-text-2">{getContextualReason(trigger, lang)}</p>
+              <p className="cik-caption-2 mt-1 text-cik-text-2">
+                {getContextualReason(trigger, lang)}
+              </p>
             </div>
             <button
               type="button"
@@ -399,7 +395,7 @@ export default function LazyAuthPrompt({
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </motion.div>,
-          nudgeHost,
+          nudgeHost
         )
       : null;
 
@@ -433,7 +429,9 @@ export default function LazyAuthPrompt({
                     initial={reduced ? { opacity: 0 } : { y: '100%' }}
                     animate={reduced ? { opacity: 1 } : { y: 0 }}
                     exit={reduced ? { opacity: 0 } : { y: '100%' }}
-                    transition={reduced ? { duration: 0.15 } : { type: 'spring', stiffness: 380, damping: 38 }}
+                    transition={
+                      reduced ? { duration: 0.15 } : { type: 'spring', stiffness: 380, damping: 38 }
+                    }
                     onClick={(e) => e.stopPropagation()}
                     className={`cik-sheet pointer-events-auto relative z-10 max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 shadow-e3 ${surfaceClass}`}
                     style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}
@@ -453,280 +451,323 @@ export default function LazyAuthPrompt({
                       <X size={20} strokeWidth={2} aria-hidden="true" />
                     </button>
 
-              <div className="flex items-center gap-3 pr-12">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-cik-md bg-cik-pink text-cik-cta">
-                  {step === 'email' ? (
-                    <Mail size={20} strokeWidth={2} aria-hidden="true" />
-                  ) : step === 'code' ? (
-                    <KeyRound size={20} strokeWidth={2} aria-hidden="true" />
-                  ) : (
-                    <ShieldCheck size={20} strokeWidth={2} aria-hidden="true" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <h2 id="lazy-auth-title" className="cik-title-3 text-cik-text">
-                    {step === 'email'
-                      ? lang === 'tr'
-                        ? 'E-posta ile hesabını bağla'
-                        : 'Link your account'
-                      : step === 'code'
-                        ? lang === 'tr'
-                          ? '6 haneli kod'
-                          : '6-digit code'
-                        : lang === 'tr'
-                          ? 'Bu e-postada zaten bir hesap var'
-                          : 'An account already exists for this email'}
-                  </h2>
-                  <p className="cik-caption-2 mt-1 text-cik-text-2">
-                    {step === 'email'
-                      ? getContextualReason(trigger, lang)
-                      : step === 'code'
-                        ? lang === 'tr'
-                          ? `${email} adresine gönderilen kodu gir.`
-                          : `Enter the code sent to ${email}.`
-                        : lang === 'tr'
-                          ? 'Bu e-postaya bağlı bir hesabın zaten var. Hangi ilerleme ile devam etmek istersin?'
-                          : 'You already have an account linked to this email. Which progress would you like to continue with?'}
-                  </p>
-                </div>
-              </div>
-
-              {step !== 'merge-choice' && currentXp > 0 && (
-                <div className="cik-footnote mt-3 flex items-center gap-2 rounded-cik-md bg-cik-mint px-3 py-2 text-cik-mint-text">
-                  <Sparkles size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
-                  <span>
-                    {lang === 'tr'
-                      ? 'Doğrulama sonrası mevcut hesabınla devam edebilir veya bu cihazdaki ilerlemeni birleştirebilirsin.'
-                      : "You can keep your existing account or merge this device's progress after verifying."}
-                  </span>
-                </div>
-              )}
-
-              {errorMsg && (
-                <div
-                  role="alert"
-                  data-testid="lazy-auth-error"
-                  className="cik-footnote mt-3 flex items-start gap-2 rounded-cik-md border border-cik-rose-text/25 bg-cik-rose px-3 py-3 text-cik-rose-text"
-                >
-                  <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="mt-1 shrink-0" />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
-
-              {step === 'merge-choice' && existingSummary && guestSummary ? (
-                <div data-testid="lazy-auth-merge-choice" className="mt-4 flex flex-col gap-3">
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div
-                      data-testid="auth-existing-account-summary"
-                      className="rounded-cik-md border border-cik-line bg-cik-surface-2 p-3"
-                    >
-                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta">
-                        {lang === 'tr' ? 'Kayıtlı Hesabın' : 'Your Existing Account'}
-                      </p>
-                      <p className="cik-headline mt-1 truncate text-cik-text">
-                        {existingSummary.nickname}
-                      </p>
-                      <p className="cik-caption-1 cik-tabular mt-1 text-cik-text-2">
-                        {existingSummary.xp.toLocaleString()} XP · {existingSummary.streak}{' '}
-                        {lang === 'tr' ? 'gün seri' : 'day streak'}
-                      </p>
-                      <p className="cik-caption-2 cik-tabular mt-0.5 text-cik-text-3">
-                        {existingSummary.savedCount}{' '}
-                        {lang === 'tr' ? 'kaydedilen / beğenilen' : 'saved / liked'}
-                      </p>
+                    <div className="flex items-center gap-3 pr-12">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-cik-md bg-cik-pink text-cik-cta">
+                        {step === 'email' ? (
+                          <Mail size={20} strokeWidth={2} aria-hidden="true" />
+                        ) : step === 'code' ? (
+                          <KeyRound size={20} strokeWidth={2} aria-hidden="true" />
+                        ) : (
+                          <ShieldCheck size={20} strokeWidth={2} aria-hidden="true" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h2 id="lazy-auth-title" className="cik-title-3 text-cik-text">
+                          {step === 'email'
+                            ? lang === 'tr'
+                              ? 'E-posta ile hesabını bağla'
+                              : 'Link your account'
+                            : step === 'code'
+                              ? lang === 'tr'
+                                ? '6 haneli kod'
+                                : '6-digit code'
+                              : lang === 'tr'
+                                ? 'Bu e-postada zaten bir hesap var'
+                                : 'An account already exists for this email'}
+                        </h2>
+                        <p className="cik-caption-2 mt-1 text-cik-text-2">
+                          {step === 'email'
+                            ? getContextualReason(trigger, lang)
+                            : step === 'code'
+                              ? lang === 'tr'
+                                ? `${email} adresine gönderilen kodu gir.`
+                                : `Enter the code sent to ${email}.`
+                              : lang === 'tr'
+                                ? 'Bu e-postaya bağlı bir hesabın zaten var. Hangi ilerleme ile devam etmek istersin?'
+                                : 'You already have an account linked to this email. Which progress would you like to continue with?'}
+                        </p>
+                      </div>
                     </div>
 
-                    <div
-                      data-testid="auth-guest-device-summary"
-                      className="rounded-cik-md border border-cik-line bg-cik-pink p-3"
-                    >
-                      <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-text-2">
-                        {lang === 'tr'
-                          ? 'Bu Cihazdaki Misafir İlerlemen'
-                          : 'Guest Progress on This Device'}
-                      </p>
-                      <p className="cik-headline mt-1 truncate text-cik-text">
-                        {guestSummary.nickname}
-                      </p>
-                      <p className="cik-caption-1 cik-tabular mt-1 text-cik-text-2">
-                        {guestSummary.xp.toLocaleString()} XP · {guestSummary.streak}{' '}
-                        {lang === 'tr' ? 'gün seri' : 'day streak'}
-                      </p>
-                      <p className="cik-caption-2 cik-tabular mt-0.5 text-cik-text-3">
-                        {guestSummary.savedCount}{' '}
-                        {lang === 'tr' ? 'kaydedilen / beğenilen' : 'saved / liked'}
-                      </p>
-                    </div>
-                  </div>
+                    {step !== 'merge-choice' && currentXp > 0 && (
+                      <div className="cik-footnote mt-3 flex items-center gap-2 rounded-cik-md bg-cik-mint px-3 py-2 text-cik-mint-text">
+                        <Sparkles
+                          size={16}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                          className="shrink-0"
+                        />
+                        <span>
+                          {lang === 'tr'
+                            ? 'Doğrulama sonrası mevcut hesabınla devam edebilir veya bu cihazdaki ilerlemeni birleştirebilirsin.'
+                            : "You can keep your existing account or merge this device's progress after verifying."}
+                        </span>
+                      </div>
+                    )}
 
-                  <div className="mt-1 flex flex-col gap-2">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      data-testid="auth-choice-keep-existing"
-                      onClick={() => void handleResolveMergeChoice('keep_existing')}
-                      className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
-                    >
-                      <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
-                      <span>
-                        {lang === 'tr'
-                          ? `Hesabımdaki ilerleme ile devam et (${existingSummary.xp.toLocaleString()} XP)`
-                          : `Continue with my account progress (${existingSummary.xp.toLocaleString()} XP)`}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      data-testid="auth-choice-merge-both"
-                      onClick={() => void handleResolveMergeChoice('merge')}
-                      className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface-2 px-4 text-cik-text disabled:opacity-60"
-                    >
-                      <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
-                      <span>
-                        {lang === 'tr'
-                          ? `Bu cihazdaki misafir ilerlemeyi hesabımla birleştir (${
-                              guestSummary.xp > 0
-                                ? `+${guestSummary.xp.toLocaleString()} XP`
-                                : `${guestSummary.savedCount} kayıt`
-                            })`
-                          : `Merge this device's guest progress into my account (${
-                              guestSummary.xp > 0
-                                ? `+${guestSummary.xp.toLocaleString()} XP`
-                                : `${guestSummary.savedCount} saved`
-                            })`}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              ) : step === 'email' ? (
-                <form noValidate onSubmit={handleRequestOtp} className="mt-4 flex flex-col gap-3">
-                  <div>
-                    <label htmlFor="lazy-auth-email" className="cik-caption-2 mb-2 block text-cik-text-2">
-                      {lang === 'tr' ? 'E-posta Adresi' : 'Email Address'}
-                    </label>
-                    <input
-                      id="lazy-auth-email"
-                      data-testid="lazy-auth-email-input"
-                      type="email"
-                      inputMode="email"
-                      autoComplete="email"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      aria-invalid={Boolean(errorMsg)}
-                      value={email}
-                      onChange={(e) => {
-                        setEmail(e.target.value);
-                        if (errorMsg) setErrorMsg(null);
-                      }}
-                      placeholder={lang === 'tr' ? 'ornek@eposta.com' : 'you@example.com'}
-                      className={`pointer-events-auto relative z-10 w-full touch-manipulation rounded-cik-md px-4 py-3 text-[16px] font-semibold leading-6 ${inputClass}`}
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    data-testid="lazy-auth-send-otp-btn"
-                    className="cik-headline flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
-                  >
-                    <Mail size={16} strokeWidth={2} aria-hidden="true" />
-                    <span>{busy ? (lang === 'tr' ? 'Gönderiliyor' : 'Sending') : lang === 'tr' ? 'Kodu gönder' : 'Send code'}</span>
-                  </button>
-
-                  <p className="cik-caption-2 text-center text-cik-text-3">
-                    {lang === 'tr'
-                      ? 'Şifre yok. Tek kullanımlık doğrulama kodu.'
-                      : 'No password. A single-use verification code.'}
-                  </p>
-                </form>
-              ) : (
-                <form noValidate onSubmit={handleVerifyOtp} className="mt-4 flex flex-col gap-3">
-                  {devOtpCode && (
-                    <button
-                      type="button"
-                      data-testid="lazy-auth-dev-otp"
-                      onClick={() => setCode(devOtpCode)}
-                      className="cik-footnote flex h-11 w-full items-center justify-between gap-2 rounded-cik-md bg-cik-butter px-3 text-cik-butter-text"
-                    >
-                      <span>
-                        {lang === 'tr' ? 'Geliştirici kodu:' : 'Dev code:'}{' '}
-                        <strong className="cik-tabular tracking-widest">{devOtpCode}</strong>
-                      </span>
-                      <span className="underline">{lang === 'tr' ? 'Doldur' : 'Fill'}</span>
-                    </button>
-                  )}
-
-                  <div>
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <label htmlFor="lazy-auth-code" className="cik-caption-2 text-cik-text-2">
-                        {lang === 'tr' ? '6 Haneli Kod' : '6-Digit Code'}
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStep('email');
-                          setErrorMsg(null);
-                        }}
-                        className="cik-caption-2 inline-flex h-11 items-center gap-1 text-cik-cta"
+                    {errorMsg && (
+                      <div
+                        role="alert"
+                        data-testid="lazy-auth-error"
+                        className="cik-footnote mt-3 flex items-start gap-2 rounded-cik-md border border-cik-rose-text/25 bg-cik-rose px-3 py-3 text-cik-rose-text"
                       >
-                        <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
-                        <span>{lang === 'tr' ? 'E-postayı değiştir' : 'Change email'}</span>
-                      </button>
-                    </div>
-                    <input
-                      id="lazy-auth-code"
-                      data-testid="lazy-auth-code-input"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                      value={code}
-                      onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="123456"
-                      className={`cik-tabular pointer-events-auto relative z-10 w-full touch-manipulation rounded-cik-md px-4 py-3 text-center text-[16px] font-bold tracking-widest ${inputClass}`}
-                    />
-                  </div>
+                        <AlertCircle
+                          size={16}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                          className="mt-1 shrink-0"
+                        />
+                        <span>{errorMsg}</span>
+                      </div>
+                    )}
 
-                  <button
-                    type="submit"
-                    disabled={busy || code.replace(/\D/g, '').length !== 6}
-                    data-testid="lazy-auth-verify-btn"
-                    className="cik-headline flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
-                  >
-                    <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
-                    <span>{busy ? (lang === 'tr' ? 'Doğrulanıyor' : 'Checking') : lang === 'tr' ? 'Doğrula' : 'Verify'}</span>
-                  </button>
+                    {step === 'merge-choice' && existingSummary && guestSummary ? (
+                      <div
+                        data-testid="lazy-auth-merge-choice"
+                        className="mt-4 flex flex-col gap-3"
+                      >
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                          <div
+                            data-testid="auth-existing-account-summary"
+                            className="rounded-cik-md border border-cik-line bg-cik-surface-2 p-3"
+                          >
+                            <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta">
+                              {lang === 'tr' ? 'Kayıtlı Hesabın' : 'Your Existing Account'}
+                            </p>
+                            <p className="cik-headline mt-1 truncate text-cik-text">
+                              {existingSummary.nickname}
+                            </p>
+                            <p className="cik-caption-1 cik-tabular mt-1 text-cik-text-2">
+                              {existingSummary.xp.toLocaleString()} XP · {existingSummary.streak}{' '}
+                              {lang === 'tr' ? 'gün seri' : 'day streak'}
+                            </p>
+                            <p className="cik-caption-2 cik-tabular mt-0.5 text-cik-text-3">
+                              {existingSummary.savedCount}{' '}
+                              {lang === 'tr' ? 'kaydedilen / beğenilen' : 'saved / liked'}
+                            </p>
+                          </div>
 
-                  <div className="cik-footnote flex items-center justify-between text-cik-text-2">
-                    <span>
-                      {cooldownSec > 0
-                        ? lang === 'tr'
-                          ? `Tekrar gönder: ${cooldownSec} sn`
-                          : `Resend in ${cooldownSec}s`
-                        : lang === 'tr'
-                          ? 'Kod gelmedi mi?'
-                          : "Didn't receive a code?"}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={busy || cooldownSec > 0}
-                      data-testid="lazy-auth-resend-btn"
-                      onClick={() => void handleRequestOtp()}
-                      className="cik-footnote inline-flex h-11 items-center text-cik-cta disabled:opacity-40"
-                    >
-                      {lang === 'tr' ? 'Yeni kod' : 'Resend'}
-                    </button>
-                  </div>
-                </form>
-              )}
+                          <div
+                            data-testid="auth-guest-device-summary"
+                            className="rounded-cik-md border border-cik-line bg-cik-pink p-3"
+                          >
+                            <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-text-2">
+                              {lang === 'tr'
+                                ? 'Bu Cihazdaki Misafir İlerlemen'
+                                : 'Guest Progress on This Device'}
+                            </p>
+                            <p className="cik-headline mt-1 truncate text-cik-text">
+                              {guestSummary.nickname}
+                            </p>
+                            <p className="cik-caption-1 cik-tabular mt-1 text-cik-text-2">
+                              {guestSummary.xp.toLocaleString()} XP · {guestSummary.streak}{' '}
+                              {lang === 'tr' ? 'gün seri' : 'day streak'}
+                            </p>
+                            <p className="cik-caption-2 cik-tabular mt-0.5 text-cik-text-3">
+                              {guestSummary.savedCount}{' '}
+                              {lang === 'tr' ? 'kaydedilen / beğenilen' : 'saved / liked'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-1 flex flex-col gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            data-testid="auth-choice-keep-existing"
+                            onClick={() => void handleResolveMergeChoice('keep_existing')}
+                            className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
+                          >
+                            <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
+                            <span>
+                              {lang === 'tr'
+                                ? `Hesabımdaki ilerleme ile devam et (${existingSummary.xp.toLocaleString()} XP)`
+                                : `Continue with my account progress (${existingSummary.xp.toLocaleString()} XP)`}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={busy}
+                            data-testid="auth-choice-merge-both"
+                            onClick={() => void handleResolveMergeChoice('merge')}
+                            className="cik-headline flex min-h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface-2 px-4 text-cik-text disabled:opacity-60"
+                          >
+                            <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
+                            <span>
+                              {lang === 'tr'
+                                ? `Bu cihazdaki misafir ilerlemeyi hesabımla birleştir (${
+                                    guestSummary.xp > 0
+                                      ? `+${guestSummary.xp.toLocaleString()} XP`
+                                      : `${guestSummary.savedCount} kayıt`
+                                  })`
+                                : `Merge this device's guest progress into my account (${
+                                    guestSummary.xp > 0
+                                      ? `+${guestSummary.xp.toLocaleString()} XP`
+                                      : `${guestSummary.savedCount} saved`
+                                  })`}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : step === 'email' ? (
+                      <form
+                        noValidate
+                        onSubmit={handleRequestOtp}
+                        className="mt-4 flex flex-col gap-3"
+                      >
+                        <div>
+                          <label
+                            htmlFor="lazy-auth-email"
+                            className="cik-caption-2 mb-2 block text-cik-text-2"
+                          >
+                            {lang === 'tr' ? 'E-posta Adresi' : 'Email Address'}
+                          </label>
+                          <input
+                            id="lazy-auth-email"
+                            data-testid="lazy-auth-email-input"
+                            type="email"
+                            inputMode="email"
+                            autoComplete="email"
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            aria-invalid={Boolean(errorMsg)}
+                            value={email}
+                            onChange={(e) => {
+                              setEmail(e.target.value);
+                              if (errorMsg) setErrorMsg(null);
+                            }}
+                            placeholder={lang === 'tr' ? 'ornek@eposta.com' : 'you@example.com'}
+                            className={`pointer-events-auto relative z-10 w-full touch-manipulation rounded-cik-md px-4 py-3 text-[16px] font-semibold leading-6 ${inputClass}`}
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={busy}
+                          data-testid="lazy-auth-send-otp-btn"
+                          className="cik-headline flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
+                        >
+                          <Mail size={16} strokeWidth={2} aria-hidden="true" />
+                          <span>
+                            {busy
+                              ? lang === 'tr'
+                                ? 'Gönderiliyor'
+                                : 'Sending'
+                              : lang === 'tr'
+                                ? 'Kodu gönder'
+                                : 'Send code'}
+                          </span>
+                        </button>
+
+                        <p className="cik-caption-2 text-center text-cik-text-3">
+                          {lang === 'tr'
+                            ? 'Şifre yok. Tek kullanımlık doğrulama kodu.'
+                            : 'No password. A single-use verification code.'}
+                        </p>
+                      </form>
+                    ) : (
+                      <form
+                        noValidate
+                        onSubmit={handleVerifyOtp}
+                        className="mt-4 flex flex-col gap-3"
+                      >
+                        {devOtpCode && (
+                          <button
+                            type="button"
+                            data-testid="lazy-auth-dev-otp"
+                            onClick={() => setCode(devOtpCode)}
+                            className="cik-footnote flex h-11 w-full items-center justify-between gap-2 rounded-cik-md bg-cik-butter px-3 text-cik-butter-text"
+                          >
+                            <span>
+                              {lang === 'tr' ? 'Geliştirici kodu:' : 'Dev code:'}{' '}
+                              <strong className="cik-tabular tracking-widest">{devOtpCode}</strong>
+                            </span>
+                            <span className="underline">{lang === 'tr' ? 'Doldur' : 'Fill'}</span>
+                          </button>
+                        )}
+
+                        <div>
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <label
+                              htmlFor="lazy-auth-code"
+                              className="cik-caption-2 text-cik-text-2"
+                            >
+                              {lang === 'tr' ? '6 Haneli Kod' : '6-Digit Code'}
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setStep('email');
+                                setErrorMsg(null);
+                              }}
+                              className="cik-caption-2 inline-flex h-11 items-center gap-1 text-cik-cta"
+                            >
+                              <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
+                              <span>{lang === 'tr' ? 'E-postayı değiştir' : 'Change email'}</span>
+                            </button>
+                          </div>
+                          <input
+                            id="lazy-auth-code"
+                            data-testid="lazy-auth-code-input"
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            autoComplete="one-time-code"
+                            maxLength={6}
+                            value={code}
+                            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                            placeholder="123456"
+                            className={`cik-tabular pointer-events-auto relative z-10 w-full touch-manipulation rounded-cik-md px-4 py-3 text-center text-[16px] font-bold tracking-widest ${inputClass}`}
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={busy || code.replace(/\D/g, '').length !== 6}
+                          data-testid="lazy-auth-verify-btn"
+                          className="cik-headline flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta disabled:opacity-60"
+                        >
+                          <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
+                          <span>
+                            {busy
+                              ? lang === 'tr'
+                                ? 'Doğrulanıyor'
+                                : 'Checking'
+                              : lang === 'tr'
+                                ? 'Doğrula'
+                                : 'Verify'}
+                          </span>
+                        </button>
+
+                        <div className="cik-footnote flex items-center justify-between text-cik-text-2">
+                          <span>
+                            {cooldownSec > 0
+                              ? lang === 'tr'
+                                ? `Tekrar gönder: ${cooldownSec} sn`
+                                : `Resend in ${cooldownSec}s`
+                              : lang === 'tr'
+                                ? 'Kod gelmedi mi?'
+                                : "Didn't receive a code?"}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={busy || cooldownSec > 0}
+                            data-testid="lazy-auth-resend-btn"
+                            onClick={() => void handleRequestOtp()}
+                            className="cik-footnote inline-flex h-11 items-center text-cik-cta disabled:opacity-40"
+                          >
+                            {lang === 'tr' ? 'Yeni kod' : 'Resend'}
+                          </button>
+                        </div>
+                      </form>
+                    )}
                   </motion.div>
                 </div>
               )}
             </AnimatePresence>,
-            portalRoot,
+            portalRoot
           )
         : null}
     </>

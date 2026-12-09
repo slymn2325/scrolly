@@ -40,12 +40,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
     if (this.state.hasError) {
       const errorObj =
         this.state.error ?? new Error(this.props.fallbackTitle || 'Unexpected client error');
-      return (
-        <ErrorFallbackView
-          error={errorObj}
-          reset={this.handleReset}
-        />
-      );
+      return <ErrorFallbackView error={errorObj} reset={this.handleReset} />;
     }
     return this.props.children;
   }

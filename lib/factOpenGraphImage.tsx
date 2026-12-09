@@ -29,117 +29,118 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
   const summaryTextRaw = content?.factText || copy.summary;
   const summaryText =
     summaryTextRaw.length > 130 ? `${summaryTextRaw.slice(0, 127)}...` : summaryTextRaw;
-  const sourceName = content?.sourceName || fact?.sourceName || content?.sourceHint || 'scrolly.live';
+  const sourceName =
+    content?.sourceName || fact?.sourceName || content?.sourceHint || 'scrolly.live';
 
   return new ImageResponse(
-    (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        background: 'linear-gradient(165deg, #F8FAFC 0%, #F1F5F9 55%, #EEF2FF 100%)',
+        padding: '36px',
+        fontFamily: 'sans-serif',
+      }}
+    >
       <div
         style={{
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
           width: '100%',
           height: '100%',
-          display: 'flex',
-          background: 'linear-gradient(165deg, #F8FAFC 0%, #F1F5F9 55%, #EEF2FF 100%)',
-          padding: '36px',
-          fontFamily: 'sans-serif',
+          background: '#FFFFFF',
+          borderRadius: '28px',
+          border: '2px solid #E2E8F0',
+          borderTop: `8px solid ${accentColor}`,
+          padding: '40px 48px 32px',
         }}
       >
         <div
           style={{
             display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
             width: '100%',
-            height: '100%',
-            background: '#FFFFFF',
-            borderRadius: '28px',
-            border: '2px solid #E2E8F0',
-            borderTop: `8px solid ${accentColor}`,
-            padding: '40px 48px 32px',
           }}
         >
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'flex-end',
-              width: '100%',
+              gap: '10px',
+              padding: '10px 20px',
+              borderRadius: '999px',
+              background: '#EEF2FF',
+              border: '2px solid #C7D2FE',
+              color: '#4338CA',
+              fontSize: '22px',
+              fontWeight: 800,
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-                padding: '10px 20px',
-                borderRadius: '999px',
-                background: '#EEF2FF',
-                border: '2px solid #C7D2FE',
-                color: '#4338CA',
-                fontSize: '22px',
-                fontWeight: 800,
-              }}
-            >
-              <span>{catMeta.emoji}</span>
-              <span>{catMeta.label[lang]}</span>
-            </div>
+            <span>{catMeta.emoji}</span>
+            <span>{catMeta.label[lang]}</span>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div
-              style={{
-                display: 'flex',
-                fontSize: titleText.length > 52 ? '44px' : '52px',
-                fontWeight: 800,
-                lineHeight: 1.15,
-                color: '#0F172A',
-              }}
-            >
-              {titleText}
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                fontSize: '26px',
-                fontWeight: 600,
-                lineHeight: 1.4,
-                color: '#475569',
-              }}
-            >
-              {summaryText}
-            </div>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div
+            style={{
+              display: 'flex',
+              fontSize: titleText.length > 52 ? '44px' : '52px',
+              fontWeight: 800,
+              lineHeight: 1.15,
+              color: '#0F172A',
+            }}
+          >
+            {titleText}
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              fontSize: '26px',
+              fontWeight: 600,
+              lineHeight: 1.4,
+              color: '#475569',
+            }}
+          >
+            {summaryText}
+          </div>
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            width: '100%',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <BrandLogo size={64} id="fact-og-brand" title="Scrolly" />
+            <span style={{ fontSize: '24px', fontWeight: 800, color: '#0F172A' }}>
+              scrolly.live
+            </span>
           </div>
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              width: '100%',
+              padding: '10px 18px',
+              borderRadius: '999px',
+              background: '#F1F5F9',
+              border: `2px solid ${accentColor}`,
+              fontSize: '20px',
+              fontWeight: 700,
+              color: '#475569',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <BrandLogo size={64} id="fact-og-brand" title="Scrolly" />
-              <span style={{ fontSize: '24px', fontWeight: 800, color: '#0F172A' }}>scrolly.live</span>
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                padding: '10px 18px',
-                borderRadius: '999px',
-                background: '#F1F5F9',
-                border: `2px solid ${accentColor}`,
-                fontSize: '20px',
-                fontWeight: 700,
-                color: '#475569',
-              }}
-            >
-              <span>
-                {copy.source}: {sourceName}
-              </span>
-            </div>
+            <span>
+              {copy.source}: {sourceName}
+            </span>
           </div>
         </div>
       </div>
-    ),
+    </div>,
     { ...factOgSize }
   );
 }

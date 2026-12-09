@@ -5,9 +5,7 @@ import { fontVariableClassName } from '@/lib/fonts';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
 
 const RAW_GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || 'GTM-TQ6VVKM7';
-const GTM_ID = /^GTM-[A-Z0-9]{4,16}$/i.test(RAW_GTM_ID.trim())
-  ? RAW_GTM_ID.trim()
-  : 'GTM-TQ6VVKM7';
+const GTM_ID = /^GTM-[A-Z0-9]{4,16}$/i.test(RAW_GTM_ID.trim()) ? RAW_GTM_ID.trim() : 'GTM-TQ6VVKM7';
 
 const RAW_CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID || 'zh55547w0a';
 const CLARITY_ID = /^[a-z0-9]{6,20}$/i.test(RAW_CLARITY_ID.trim())

@@ -41,8 +41,8 @@ export default function SpoilerRevealText({
     <>
       {segments.map((seg, idx) => {
         if (seg.isSpoiler) {
-          const prevText = idx > 0 ? segments[idx - 1]?.text ?? '' : '';
-          const nextText = idx < segments.length - 1 ? segments[idx + 1]?.text ?? '' : '';
+          const prevText = idx > 0 ? (segments[idx - 1]?.text ?? '') : '';
+          const nextText = idx < segments.length - 1 ? (segments[idx + 1]?.text ?? '') : '';
           const omitLeftMargin = !prevText || /(?:^|\s|[(«"“%])$/.test(prevText);
           const omitRightMargin = !nextText || /^['’.,:;!?%)\]\s]/.test(nextText);
           const marginCls = `${omitLeftMargin ? 'ml-0' : 'ml-0.5'} ${omitRightMargin ? 'mr-0' : 'mr-0.5'}`;

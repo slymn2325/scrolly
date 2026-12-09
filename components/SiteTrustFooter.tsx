@@ -2,11 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
-import {
-  buildCategoryHref,
-  CATEGORY_ROUTE_SLUGS,
-  categoryRouteSlugToId,
-} from '@/utils/factsData';
+import { buildCategoryHref, CATEGORY_ROUTE_SLUGS, categoryRouteSlugToId } from '@/utils/factsData';
 import { getTurkishCategoryHref } from '@/utils/turkishSeo';
 
 interface SiteTrustFooterProps {
@@ -14,10 +10,7 @@ interface SiteTrustFooterProps {
   className?: string;
 }
 
-export default function SiteTrustFooter({
-  lang = 'tr',
-  className = '',
-}: SiteTrustFooterProps) {
+export default function SiteTrustFooter({ lang = 'tr', className = '' }: SiteTrustFooterProps) {
   const isEn = lang === 'en';
   const langSuffix = isEn ? '?lang=en' : '';
 
@@ -64,13 +57,20 @@ export default function SiteTrustFooter({
             </p>
           </div>
 
-          <nav aria-label={isEn ? 'Legal' : 'Yasal'} className="cik-footnote flex flex-wrap items-center gap-x-4 gap-y-2">
+          <nav
+            aria-label={isEn ? 'Legal' : 'Yasal'}
+            className="cik-footnote flex flex-wrap items-center gap-x-4 gap-y-2"
+          >
             {trustLinks.map((item) => (
               <Link key={item.href} href={item.href} className="text-cik-cta">
                 {item.label}
               </Link>
             ))}
-            <a href="mailto:contact@scrolly.live" data-testid="footer-contact-email" className="text-cik-cta">
+            <a
+              href="mailto:contact@scrolly.live"
+              data-testid="footer-contact-email"
+              className="text-cik-cta"
+            >
               contact@scrolly.live
             </a>
           </nav>

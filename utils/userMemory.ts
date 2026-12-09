@@ -101,7 +101,8 @@ export function getLeagueInfo(xp: number, lang: Language): LeagueInfo {
       label: lang === 'tr' ? 'Elmas Üstat' : 'Diamond Grandmaster',
       emoji: '💎',
       shieldIcon: LEAGUE_SHIELD_MAP.diamond,
-      colorClass: 'bg-sky-100 text-sky-900 border-sky-300 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-700',
+      colorClass:
+        'bg-sky-100 text-sky-900 border-sky-300 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-700',
       minXp: 2800,
       nextMinXp: null,
     };
@@ -112,7 +113,8 @@ export function getLeagueInfo(xp: number, lang: Language): LeagueInfo {
       label: lang === 'tr' ? 'Platin Deha' : 'Platinum Genius',
       emoji: '💠',
       shieldIcon: LEAGUE_SHIELD_MAP.platinum,
-      colorClass: 'bg-cyan-100 text-cyan-900 border-cyan-300 dark:bg-cyan-950/60 dark:text-cyan-200 dark:border-cyan-700',
+      colorClass:
+        'bg-cyan-100 text-cyan-900 border-cyan-300 dark:bg-cyan-950/60 dark:text-cyan-200 dark:border-cyan-700',
       minXp: 1800,
       nextMinXp: 2800,
     };
@@ -123,7 +125,8 @@ export function getLeagueInfo(xp: number, lang: Language): LeagueInfo {
       label: lang === 'tr' ? 'Altın Bilgin' : 'Gold Scholar',
       emoji: '🥇',
       shieldIcon: LEAGUE_SHIELD_MAP.gold,
-      colorClass: 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700',
+      colorClass:
+        'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700',
       minXp: 1000,
       nextMinXp: 1800,
     };
@@ -134,7 +137,8 @@ export function getLeagueInfo(xp: number, lang: Language): LeagueInfo {
       label: lang === 'tr' ? 'Gümüş Meraklı' : 'Silver Curious',
       emoji: '🥈',
       shieldIcon: LEAGUE_SHIELD_MAP.silver,
-      colorClass: 'bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600',
+      colorClass:
+        'bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600',
       minXp: 400,
       nextMinXp: 1000,
     };
@@ -144,7 +148,8 @@ export function getLeagueInfo(xp: number, lang: Language): LeagueInfo {
     label: lang === 'tr' ? 'Bronz Kaşif' : 'Bronze Explorer',
     emoji: '🥉',
     shieldIcon: LEAGUE_SHIELD_MAP.bronze,
-    colorClass: 'bg-orange-100 text-orange-900 border-orange-300 dark:bg-orange-950/60 dark:text-orange-200 dark:border-orange-700',
+    colorClass:
+      'bg-orange-100 text-orange-900 border-orange-300 dark:bg-orange-950/60 dark:text-orange-200 dark:border-orange-700',
     minXp: 0,
     nextMinXp: 400,
   };
@@ -439,10 +444,7 @@ export function localizeDisplayNickname(
   const baseLower = base.toLowerCase();
   const suffix = match[2] ? ` #${match[2].replace(/\D/g, '')}` : '';
   const pair = SYSTEM_NICKNAME_PAIRS.find((p) => {
-    if (
-      p.tr.toLocaleLowerCase('tr-TR') === baseLowerTr ||
-      p.en.toLowerCase() === baseLower
-    ) {
+    if (p.tr.toLocaleLowerCase('tr-TR') === baseLowerTr || p.en.toLowerCase() === baseLower) {
       return true;
     }
     const extra = MULTILINGUAL_NICKNAME_MAP[p.en];
@@ -457,9 +459,7 @@ export function localizeDisplayNickname(
 }
 
 export function getDefaultNickname(lang: Language, tagNumber: number): string {
-  return lang === 'tr'
-    ? `Merak Kaşifi #${tagNumber}`
-    : `Curiosity Explorer #${tagNumber}`;
+  return lang === 'tr' ? `Merak Kaşifi #${tagNumber}` : `Curiosity Explorer #${tagNumber}`;
 }
 
 export function isLegacyUntaggedOrTag42Nickname(name: string | undefined | null): boolean {
@@ -682,7 +682,7 @@ export function loadUserMemory(): UserMemoryState {
     window.matchMedia('(prefers-color-scheme: dark)').matches;
   const resolvedDarkMode = resolveDocumentDark(
     { darkMode: storedDark, themeCustomized: storedCustom, appearance },
-    prefersDark,
+    prefersDark
   );
   const hasCustomTheme = storedCustom || appearance !== undefined;
 
@@ -696,15 +696,19 @@ export function loadUserMemory(): UserMemoryState {
     xp: resolvedXp,
     weeklyXp: typeof parsed?.weeklyXp === 'number' ? parsed.weeklyXp : resolvedXp,
     dailyBestScore: typeof parsed?.dailyBestScore === 'number' ? parsed.dailyBestScore : 0,
-    lastDailyQuizDate: typeof parsed?.lastDailyQuizDate === 'string' ? parsed.lastDailyQuizDate : '',
+    lastDailyQuizDate:
+      typeof parsed?.lastDailyQuizDate === 'string' ? parsed.lastDailyQuizDate : '',
     highestLeagueId,
     notificationsEnabled: Boolean(parsed?.notificationsEnabled),
     seenIds: Array.isArray(parsed?.seenIds) ? parsed.seenIds : [],
     recentFiveIds: Array.isArray(parsed?.recentFiveIds) ? parsed.recentFiveIds.slice(-5) : [],
-    cardsSinceLastQuiz: typeof parsed?.cardsSinceLastQuiz === 'number' ? parsed.cardsSinceLastQuiz : 0,
+    cardsSinceLastQuiz:
+      typeof parsed?.cardsSinceLastQuiz === 'number' ? parsed.cardsSinceLastQuiz : 0,
     totalSwipes: typeof parsed?.totalSwipes === 'number' ? parsed.totalSwipes : 0,
     favoriteIds: Array.isArray(parsed?.favoriteIds) ? parsed.favoriteIds : [],
-    categoryWeights: normalizeWeights(parsed?.categoryWeights as Record<string, number> | undefined),
+    categoryWeights: normalizeWeights(
+      parsed?.categoryWeights as Record<string, number> | undefined
+    ),
     categoryAccuracy: normalizeCategoryAccuracy(
       parsed?.categoryAccuracy as Partial<Record<string, Partial<CategoryAccuracyStat>>> | undefined
     ),
@@ -716,8 +720,7 @@ export function loadUserMemory(): UserMemoryState {
     cookieAccepted: Boolean(parsed?.cookieAccepted),
     isReturningUser:
       hadPriorStorage && ((parsed?.seenIds?.length ?? 0) > 0 || Boolean(parsed?.isReturningUser)),
-    rewindsRemaining:
-      typeof parsed?.rewindsRemaining === 'number' ? parsed.rewindsRemaining : 2,
+    rewindsRemaining: typeof parsed?.rewindsRemaining === 'number' ? parsed.rewindsRemaining : 2,
     unlimitedRewindsUnlocked: Boolean(parsed?.unlimitedRewindsUnlocked),
   };
 
@@ -728,8 +731,7 @@ export function loadUserMemory(): UserMemoryState {
 
 export function saveUserMemory(state: UserMemoryState): void {
   if (typeof window === 'undefined') return;
-  const hasChangedDarkMode =
-    lastSyncedThemeDark !== null && state.darkMode !== lastSyncedThemeDark;
+  const hasChangedDarkMode = lastSyncedThemeDark !== null && state.darkMode !== lastSyncedThemeDark;
   const persistedState: UserMemoryState =
     state.themeCustomized === true || hasChangedDarkMode
       ? { ...state, themeCustomized: true }
@@ -915,10 +917,7 @@ export function recordCardRead(
   return nextState;
 }
 
-export function markFactIdSeen(
-  state: UserMemoryState,
-  factId: string
-): UserMemoryState {
+export function markFactIdSeen(state: UserMemoryState, factId: string): UserMemoryState {
   if (state.seenIds.includes(factId)) {
     return state;
   }
@@ -1009,7 +1008,7 @@ export function getTopCategory(weights: Record<CategoryId, number>): CategoryId 
   let maxScore = 0;
 
   (Object.keys(weights) as Array<keyof typeof weights>).forEach((cat) => {
-    if (cat === 'vocabulary' as string) return;
+    if (cat === ('vocabulary' as string)) return;
     if ((weights[cat] ?? 0) > maxScore) {
       maxScore = weights[cat];
       topCat = cat;
@@ -1144,7 +1143,11 @@ export interface RemoteProfileMergeInput {
 export function isGenericDefaultNickname(name: string | undefined | null): boolean {
   const trimmed = (name || '').trim();
   if (!trimmed) return true;
-  if (/^(Merak Kaşifi|Merak Kâşifi|Meraklı Kaşif|Meraklı Kâşif|Curiosity Explorer)(\s*#\d+)?$/i.test(trimmed)) {
+  if (
+    /^(Merak Kaşifi|Merak Kâşifi|Meraklı Kaşif|Meraklı Kâşif|Curiosity Explorer)(\s*#\d+)?$/i.test(
+      trimmed
+    )
+  ) {
     return true;
   }
   if (/^(Kaşif|Kâşif|Explorer)(\s*#\d+)?$/i.test(trimmed)) {
@@ -1192,9 +1195,7 @@ export function mergeRemoteProfileIntoMemory(
   const mergedAccuracy = createEmptyCategoryAccuracy();
   (Object.keys(mergedAccuracy) as CategoryId[]).forEach((k) => {
     mergedAccuracy[k] =
-      remoteAccuracy[k].attempts > localAccuracy[k].attempts
-        ? remoteAccuracy[k]
-        : localAccuracy[k];
+      remoteAccuracy[k].attempts > localAccuracy[k].attempts ? remoteAccuracy[k] : localAccuracy[k];
   });
 
   const remoteNick = typeof remote.username === 'string' ? remote.username.trim().slice(0, 24) : '';
@@ -1218,7 +1219,10 @@ export function mergeRemoteProfileIntoMemory(
     new Set([...(Array.isArray(remote.seenIds) ? remote.seenIds : []), ...local.seenIds])
   );
   const favoriteIds = Array.from(
-    new Set([...(Array.isArray(remote.favoriteIds) ? remote.favoriteIds : []), ...local.favoriteIds])
+    new Set([
+      ...(Array.isArray(remote.favoriteIds) ? remote.favoriteIds : []),
+      ...local.favoriteIds,
+    ])
   );
   const badges = normalizeBadges([
     ...(Array.isArray(remote.badges) ? remote.badges : []),
@@ -1241,7 +1245,10 @@ export function mergeRemoteProfileIntoMemory(
     lastVisitDate: local.lastVisitDate || remote.lastVisitDate || getTodayDateString(),
     lastActiveDate:
       mergedStreak > 0
-        ? local.lastActiveDate || remote.lastActiveDate || remote.lastVisitDate || getTodayDateString()
+        ? local.lastActiveDate ||
+          remote.lastActiveDate ||
+          remote.lastVisitDate ||
+          getTodayDateString()
         : '',
     badges,
     isReturningUser: local.isReturningUser || seenIds.length > 0,

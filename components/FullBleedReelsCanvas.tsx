@@ -17,7 +17,15 @@ interface FullBleedReelsCanvasProps {
   tag?: string;
 }
 
-type Particle = { x: number; y: number; vx: number; vy: number; r: number; a: number; life: number };
+type Particle = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  a: number;
+  life: number;
+};
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const cleaned = hex.replace('#', '');
@@ -164,7 +172,14 @@ export default function FullBleedReelsCanvas({
       ctx.fill();
       roundRect(ctx, cx + trunkW * 0.5, armY + 8, trunkW * 1.6, trunkW * 0.85, 10);
       ctx.fill();
-      roundRect(ctx, cx + trunkW * 1.25, armY + 8 - trunkH * 0.22, trunkW * 0.85, trunkH * 0.26, 10);
+      roundRect(
+        ctx,
+        cx + trunkW * 1.25,
+        armY + 8 - trunkH * 0.22,
+        trunkW * 0.85,
+        trunkH * 0.26,
+        10
+      );
       ctx.fill();
 
       // water shimmer droplets rising into trunk (hint: water storage)
@@ -218,12 +233,30 @@ export default function FullBleedReelsCanvas({
         ctx.strokeStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},${0.18 + i * 0.08})`;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.ellipse(0, 0, planetR * (1.55 + i * 0.42), planetR * (0.55 + i * 0.12), 0.35, 0, Math.PI * 2);
+        ctx.ellipse(
+          0,
+          0,
+          planetR * (1.55 + i * 0.42),
+          planetR * (0.55 + i * 0.12),
+          0.35,
+          0,
+          Math.PI * 2
+        );
         ctx.stroke();
         ctx.restore();
       }
-      const pg = ctx.createRadialGradient(cx - planetR * 0.3, cy - planetR * 0.3, planetR * 0.2, cx, cy, planetR);
-      pg.addColorStop(0, `rgba(${Math.min(255, rgb.r + 40)},${Math.min(255, rgb.g + 40)},${Math.min(255, rgb.b + 60)},0.95)`);
+      const pg = ctx.createRadialGradient(
+        cx - planetR * 0.3,
+        cy - planetR * 0.3,
+        planetR * 0.2,
+        cx,
+        cy,
+        planetR
+      );
+      pg.addColorStop(
+        0,
+        `rgba(${Math.min(255, rgb.r + 40)},${Math.min(255, rgb.g + 40)},${Math.min(255, rgb.b + 60)},0.95)`
+      );
       pg.addColorStop(1, `rgba(${rgb.r * 0.25},${rgb.g * 0.2},${rgb.b * 0.35},1)`);
       ctx.fillStyle = pg;
       ctx.beginPath();
@@ -925,7 +958,11 @@ export default function FullBleedReelsCanvas({
     if (!isActive) return;
     const rect = wrapRef.current?.getBoundingClientRect();
     if (!rect) return;
-    ripplesRef.current.push({ x: e.clientX - rect.left, y: e.clientY - rect.top, t: performance.now() });
+    ripplesRef.current.push({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      t: performance.now(),
+    });
     setBoostUntil(performance.now() + 1400);
     onInteract?.();
   };

@@ -134,7 +134,9 @@ export function normalizeRoomCode(raw: string): string {
 }
 
 export function isShortRoomCode(raw: string): boolean {
-  const trimmed = String(raw || '').trim().toUpperCase();
+  const trimmed = String(raw || '')
+    .trim()
+    .toUpperCase();
   return /^[A-Z0-9]{6}$/.test(trimmed);
 }
 

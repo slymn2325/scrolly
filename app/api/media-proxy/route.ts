@@ -145,8 +145,7 @@ function buildDownloadFilename(
 async function fetchWithSafeRedirects(
   initialUrl: URL
 ): Promise<
-  | { ok: true; response: Response; finalUrl: URL }
-  | { ok: false; status: number; error: string }
+  { ok: true; response: Response; finalUrl: URL } | { ok: false; status: number; error: string }
 > {
   let currentUrl = initialUrl;
 

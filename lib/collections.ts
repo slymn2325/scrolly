@@ -30,7 +30,8 @@ export const THEMATIC_COLLECTIONS: readonly ThematicCollectionMeta[] = [
     emoji: '🪐',
     accentColor: '#7C3AED',
     categories: ['space'],
-    keywords: /black hole|exoplanet|venus|jupiter|saturn|neutron|mars|olympus|diamond|cosmos|planet|uzay|kara delik|gezegen/i,
+    keywords:
+      /black hole|exoplanet|venus|jupiter|saturn|neutron|mars|olympus|diamond|cosmos|planet|uzay|kara delik|gezegen/i,
     title: {
       tr: 'Uzay Gizemleri ve Kozmik Paradokslar',
       en: 'Space Mysteries & Cosmic Paradoxes',
@@ -54,7 +55,8 @@ export const THEMATIC_COLLECTIONS: readonly ThematicCollectionMeta[] = [
     emoji: '🧠',
     accentColor: '#8B5CF6',
     categories: ['psychology', 'philosophy', 'statistics'],
-    keywords: /bias|illusion|paradox|bayes|cognitive|brain|memory|perception|yanılsama|önyargı|paradoks|olasılık|zihin/i,
+    keywords:
+      /bias|illusion|paradox|bayes|cognitive|brain|memory|perception|yanılsama|önyargı|paradoks|olasılık|zihin/i,
     title: {
       tr: 'Zihin Yanılsamaları, Önyargılar ve Paradokslar',
       en: 'Mind Illusions, Biases & Paradoxes',
@@ -78,7 +80,8 @@ export const THEMATIC_COLLECTIONS: readonly ThematicCollectionMeta[] = [
     emoji: '⚙️',
     accentColor: '#2563EB',
     categories: ['everyday_physics', 'science'],
-    keywords: /physics|wave|bubble|pitch|viscosity|resonance|optics|quantum|water|friction|fizik|dalga|köpük|optik|kuantum/i,
+    keywords:
+      /physics|wave|bubble|pitch|viscosity|resonance|optics|quantum|water|friction|fizik|dalga|köpük|optik|kuantum/i,
     title: {
       tr: 'Gündelik Fizik: Sıradan Nesnelerin Gizli Bilimi',
       en: 'Everyday Physics: Hidden Science of Daily Life',
@@ -102,7 +105,8 @@ export const THEMATIC_COLLECTIONS: readonly ThematicCollectionMeta[] = [
     emoji: '📜',
     accentColor: '#4F46E5',
     categories: ['etymology', 'mythology', 'history'],
-    keywords: /word|etymology|language|origin|ancient|myth|history|kelime|köken|etimoloji|mitoloji|antik|tarih/i,
+    keywords:
+      /word|etymology|language|origin|ancient|myth|history|kelime|köken|etimoloji|mitoloji|antik|tarih/i,
     title: {
       tr: 'Kelime Kökenleri, Etimoloji ve Kültür Tarihi',
       en: 'Word Origins, Etymology & Cultural Lore',
@@ -126,7 +130,8 @@ export const THEMATIC_COLLECTIONS: readonly ThematicCollectionMeta[] = [
     emoji: '🫀',
     accentColor: '#E11D48',
     categories: ['human_body', 'food_science'],
-    keywords: /heart|brain|neuron|cell|dna|blood|body|eye|sleep|taste|kalp|beyin|hücre|kan|vücut|göz/i,
+    keywords:
+      /heart|brain|neuron|cell|dna|blood|body|eye|sleep|taste|kalp|beyin|hücre|kan|vücut|göz/i,
     title: {
       tr: 'İnsan Vücudunun Sırları: Biyoloji ve Nörobilim',
       en: 'Human Body Secrets: Biology & Neuroscience',

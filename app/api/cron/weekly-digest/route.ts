@@ -47,7 +47,8 @@ const DIGEST_COPY: Partial<Record<EnabledLanguageCode, DigestCopy>> = {
     subject: 'Scrolly Haftalık Özet: En Çok Yanılınan 5 Gerçek + 1 Dil Kartı',
     preheader: 'Bu hafta topluluğun en çok yanıldığı 5 şaşırtıcı bilgi ve haftanın kelimesi.',
     heading: 'En Çok Yanılınan 5 Gerçek + 1 Dil Kartı',
-    intro: 'Geçen hafta Scrolly keşifçilerinin tahminlerinde en çok yanıldığı 5 bilimsel gerçeği ve haftanın dil kartını senin için seçtik.',
+    intro:
+      'Geçen hafta Scrolly keşifçilerinin tahminlerinde en çok yanıldığı 5 bilimsel gerçeği ve haftanın dil kartını senin için seçtik.',
     missBadgePrefix: 'Ortalama isabet',
     readBtn: 'Kartı Keşfet →',
     vocabSectionTitle: 'Haftanın Dil Kartı',
@@ -58,18 +59,22 @@ const DIGEST_COPY: Partial<Record<EnabledLanguageCode, DigestCopy>> = {
     subject: 'Scrolly Weekly Digest: Top 5 Most-Missed Facts + 1 Word Card',
     preheader: 'The 5 surprising facts explorers missed most this week, plus 1 curated word card.',
     heading: 'Top 5 Most-Missed Facts + 1 Word Card',
-    intro: 'Here are the 5 primary-source discoveries that surprised the Scrolly community most this week, along with your featured Word Lab card.',
+    intro:
+      'Here are the 5 primary-source discoveries that surprised the Scrolly community most this week, along with your featured Word Lab card.',
     missBadgePrefix: 'Avg accuracy',
     readBtn: 'Explore Card →',
     vocabSectionTitle: 'Word Card of the Week',
     vocabCta: 'Practice in Word Lab →',
-    footerNote: 'You received this weekly digest because weekly digest emails are enabled on your Scrolly profile.',
+    footerNote:
+      'You received this weekly digest because weekly digest emails are enabled on your Scrolly profile.',
   },
   es: {
     subject: 'Resumen Semanal de Scrolly: 5 Datos Más Fallados + 1 Tarjeta de Idioma',
-    preheader: 'Los 5 descubrimientos más sorprendentes de esta semana y una tarjeta de vocabulario.',
+    preheader:
+      'Los 5 descubrimientos más sorprendentes de esta semana y una tarjeta de vocabulario.',
     heading: '5 Datos Más Sorprendentes + 1 Tarjeta de Idioma',
-    intro: 'Seleccionamos los 5 datos científicos donde más falló la comunidad esta semana junto a tu tarjeta semanal.',
+    intro:
+      'Seleccionamos los 5 datos científicos donde más falló la comunidad esta semana junto a tu tarjeta semanal.',
     missBadgePrefix: 'Precisión media',
     readBtn: 'Explorar →',
     vocabSectionTitle: 'Tarjeta de Idioma de la Semana',
@@ -80,7 +85,8 @@ const DIGEST_COPY: Partial<Record<EnabledLanguageCode, DigestCopy>> = {
     subject: 'Scrolly Wochenrückblick: 5 Meistunterschätzte Fakten + 1 Sprachkarte',
     preheader: 'Die 5 überraschendsten Fakten der Woche und deine Sprachkarte.',
     heading: '5 Meistunterschätzte Fakten + 1 Sprachkarte',
-    intro: 'Diese 5 geprüften Fakten haben die Scrolly-Community diese Woche am meisten überrascht.',
+    intro:
+      'Diese 5 geprüften Fakten haben die Scrolly-Community diese Woche am meisten überrascht.',
     missBadgePrefix: 'Ø Trefferquote',
     readBtn: 'Entdecken →',
     vocabSectionTitle: 'Sprachkarte der Woche',
@@ -103,7 +109,9 @@ function escapeHtml(value: string): string {
 }
 
 function stripHeaderBreaks(value: string): string {
-  return String(value || '').replace(/[\r\n\0]+/g, ' ').trim();
+  return String(value || '')
+    .replace(/[\r\n\0]+/g, ' ')
+    .trim();
 }
 
 function verifyCronSecret(request: Request): boolean {
@@ -503,12 +511,12 @@ async function handleWeeklyDigest(request: Request) {
 
     const byEmail = new Map<string, OptedInRecipient>();
     for (const row of res.rows) {
-      const email = String(row.email || '').trim().toLowerCase();
+      const email = String(row.email || '')
+        .trim()
+        .toLowerCase();
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
       const uiLang =
-        normalizeEnabledLanguage(row.ui_lang) ??
-        normalizeEnabledLanguage(row.native_lang) ??
-        'tr';
+        normalizeEnabledLanguage(row.ui_lang) ?? normalizeEnabledLanguage(row.native_lang) ?? 'tr';
       const targetLang =
         normalizeEnabledLanguage(row.active_target_lang) ?? getDefaultTargetLang(uiLang);
 
@@ -540,10 +548,7 @@ async function handleWeeklyDigest(request: Request) {
       );
     }
 
-    const emailCacheByLangPair = new Map<
-      string,
-      { subject: string; html: string; text: string }
-    >();
+    const emailCacheByLangPair = new Map<string, { subject: string; html: string; text: string }>();
 
     let sentCount = 0;
     let failedCount = 0;

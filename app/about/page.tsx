@@ -51,7 +51,9 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
       },
     },
     openGraph: {
-      title: fitDocumentTitle(lang === 'en' ? 'About Scrolly | scrolly.live' : 'Hakkımızda | Scrolly'),
+      title: fitDocumentTitle(
+        lang === 'en' ? 'About Scrolly | scrolly.live' : 'Hakkımızda | Scrolly'
+      ),
       description:
         lang === 'en'
           ? 'Editorial standards, primary source verification, and bilingual micro-learning architecture at Scrolly.'
@@ -246,7 +248,9 @@ export default async function AboutPage({ searchParams }: PageProps) {
         <h2 className="flex items-center gap-2 font-display text-lg font-bold text-cik-text">
           <BookOpen className="h-5 w-5 text-cik-cta" />
           <span>
-            {isEn ? '1. Fact Curation & Editorial Review Process' : '1. İçerik Üretimi ve Doğrulama Süreci'}
+            {isEn
+              ? '1. Fact Curation & Editorial Review Process'
+              : '1. İçerik Üretimi ve Doğrulama Süreci'}
           </span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
@@ -259,9 +263,7 @@ export default async function AboutPage({ searchParams }: PageProps) {
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 font-display text-lg font-bold text-cik-text">
           <Compass className="h-5 w-5 text-cik-butter-text" />
-          <span>
-            {isEn ? '2. How to Explore Scrolly' : '2. Scrolly Nasıl Kullanılır?'}
-          </span>
+          <span>{isEn ? '2. How to Explore Scrolly' : '2. Scrolly Nasıl Kullanılır?'}</span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
           {isEn
@@ -274,7 +276,9 @@ export default async function AboutPage({ searchParams }: PageProps) {
         <h2 className="flex items-center gap-2 font-display text-lg font-bold text-cik-text">
           <Sparkles className="h-5 w-5 text-cik-cta" />
           <span>
-            {isEn ? '3. Transparency, Corrections & Feedback' : '3. Şeffaflık ve Kaynak Düzeltme Politikası'}
+            {isEn
+              ? '3. Transparency, Corrections & Feedback'
+              : '3. Şeffaflık ve Kaynak Düzeltme Politikası'}
           </span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
@@ -313,9 +317,7 @@ export default async function AboutPage({ searchParams }: PageProps) {
               <h3 className="font-display text-sm font-extrabold text-cik-text sm:text-base">
                 {item.question}
               </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-cik-text-2">
-                {item.answer}
-              </p>
+              <p className="mt-1.5 text-sm leading-relaxed text-cik-text-2">{item.answer}</p>
             </div>
           ))}
         </div>

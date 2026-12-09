@@ -25,7 +25,11 @@ import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import MediaAttributionBadge from '@/components/MediaAttributionBadge';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
-import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import {
+  getLanguageMeta,
+  normalizeEnabledLanguage,
+  type EnabledLanguageCode,
+} from '@/lib/languages';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import { detectMediaProvider } from '@/lib/mediaProvider';
 import { trackEvent, fetchCardMediaFromApi } from '@/lib/telemetry';
@@ -70,7 +74,10 @@ function providerLabelFromUrls(urls: Array<string | null | undefined>): string |
 }
 
 const CLIENT_GIF_CACHE = new Map<string, string | null>();
-const CLIENT_MEDIA_META = new Map<string, { mediaType: string | null; mediaSource: string | null; posterUrl: string | null }>();
+const CLIENT_MEDIA_META = new Map<
+  string,
+  { mediaType: string | null; mediaSource: string | null; posterUrl: string | null }
+>();
 const PRELOADED_MEDIA_URLS = new Set<string>();
 const INFLIGHT_MEDIA_PREFETCH = new Set<string>();
 
@@ -100,7 +107,11 @@ export function preloadFactCardMedia(fact: FactCard): void {
   if (CLIENT_GIF_CACHE.has(fact.id)) {
     const cachedUrl = CLIENT_GIF_CACHE.get(fact.id) ?? null;
     const meta = CLIENT_MEDIA_META.get(fact.id);
-    triggerMediaUrlPreload(cachedUrl, meta?.mediaType ?? fact.mediaType, meta?.posterUrl ?? fact.posterUrl);
+    triggerMediaUrlPreload(
+      cachedUrl,
+      meta?.mediaType ?? fact.mediaType,
+      meta?.posterUrl ?? fact.posterUrl
+    );
     return;
   }
   if (fact.posterUrl) {
@@ -177,7 +188,12 @@ interface TikTokFactSlideProps {
   onOpenDuel: (fact: FactCard) => void;
   onOpenDetail?: (fact: FactCard, resolvedGifUrl?: string | null) => void;
   onOpenStoryShare: (fact: FactCard) => void;
-  onGuessReward: (xp: number, accurate: boolean, category?: CategoryId, accuracyPct?: number) => void;
+  onGuessReward: (
+    xp: number,
+    accurate: boolean,
+    category?: CategoryId,
+    accuracyPct?: number
+  ) => void;
   onGuessLocked?: (factId: string) => void;
   onToggleFavorite: (fact: FactCard) => void;
   onButtonPop: () => void;
@@ -325,14 +341,29 @@ export default function TikTokFactSlide({
     return null;
   }, [localized.guessChallenge]);
   const topicText = useMemo(
-    () => [localized.title, localized.factText, localized.tag, fact.sketchType].filter(Boolean).join(' '),
+    () =>
+      [localized.title, localized.factText, localized.tag, fact.sketchType]
+        .filter(Boolean)
+        .join(' '),
     [localized.title, localized.factText, localized.tag, fact.sketchType]
   );
 
   const initialGifUrl = fact.gifUrl || CLIENT_GIF_CACHE.get(fact.id) || null;
   const [resolvedGifUrl, setResolvedGifUrl] = useState<string | null>(initialGifUrl);
-  const [mediaMeta, setMediaMeta] = useState<{ mediaType: string | null; mediaSource: string | null; posterUrl: string | null } | null>(
-    () => CLIENT_MEDIA_META.get(fact.id) || (fact.mediaType ? { mediaType: fact.mediaType, mediaSource: fact.mediaSource || null, posterUrl: fact.posterUrl || null } : null)
+  const [mediaMeta, setMediaMeta] = useState<{
+    mediaType: string | null;
+    mediaSource: string | null;
+    posterUrl: string | null;
+  } | null>(
+    () =>
+      CLIENT_MEDIA_META.get(fact.id) ||
+      (fact.mediaType
+        ? {
+            mediaType: fact.mediaType,
+            mediaSource: fact.mediaSource || null,
+            posterUrl: fact.posterUrl || null,
+          }
+        : null)
   );
   const [mediaSettled, setMediaSettled] = useState(Boolean(initialGifUrl));
   const [gifFailed, setGifFailed] = useState(false);
@@ -348,7 +379,15 @@ export default function TikTokFactSlide({
         factText: fact.en.factText || localized.factText,
         tag: localized.tag,
       }),
-    [fact.visualQuery, fact.category, fact.en.title, fact.en.factText, localized.title, localized.factText, localized.tag]
+    [
+      fact.visualQuery,
+      fact.category,
+      fact.en.title,
+      fact.en.factText,
+      localized.title,
+      localized.factText,
+      localized.tag,
+    ]
   );
 
   // Lazy-fetch & cache topic-relevant GIF once when slide becomes active
@@ -588,8 +627,7 @@ export default function TikTokFactSlide({
     if (!isActive) return;
     const handleCollapseDrawer = () => setIsExpanded(false);
     window.addEventListener('scrolly-collapse-active-drawer', handleCollapseDrawer);
-    return () =>
-      window.removeEventListener('scrolly-collapse-active-drawer', handleCollapseDrawer);
+    return () => window.removeEventListener('scrolly-collapse-active-drawer', handleCollapseDrawer);
   }, [isActive]);
 
   useEffect(() => {
@@ -599,8 +637,7 @@ export default function TikTokFactSlide({
       setIsFlipped(false);
     };
     window.addEventListener('scrolly-close-card-overlays', handleCloseOverlays);
-    return () =>
-      window.removeEventListener('scrolly-close-card-overlays', handleCloseOverlays);
+    return () => window.removeEventListener('scrolly-close-card-overlays', handleCloseOverlays);
   }, []);
 
   // Detail must sit above feed HUD/dock (separate stacking contexts). Broadcast so chrome disables hits.
@@ -773,8 +810,7 @@ export default function TikTokFactSlide({
     void trackEvent(factSlug, fact.category, 'share');
     onOpenStoryShare(fact);
   };
-  const resolvedSourceName =
-    localized.sourceName || fact.sourceName || localized.sourceHint;
+  const resolvedSourceName = localized.sourceName || fact.sourceName || localized.sourceHint;
   const resolvedSourceUrl = safeExternalHref(localized.sourceUrl || fact.sourceUrl);
   const mediaProviderLabel = providerLabelFromUrls([
     resolvedGifUrl,
@@ -806,7 +842,7 @@ export default function TikTokFactSlide({
     share: () => handleShareClick({ stopPropagation: () => {} } as React.MouseEvent),
   };
 
-    return (
+  return (
     <div
       ref={slideRef}
       data-testid="fact-card"
@@ -1015,14 +1051,14 @@ export default function TikTokFactSlide({
                 onTouchStart={(e) => e.stopPropagation()}
                 className="inline-flex w-fit items-center gap-1 text-xs font-bold text-cik-cta"
               >
-                {localized.guessChallenge
-                  ? chrome.readMoreGuess
-                  : chrome.readMore}
+                {localized.guessChallenge ? chrome.readMoreGuess : chrome.readMore}
               </button>
             )}
 
             {isExpanded ? (
-              <div className={`flex flex-col ${isSpoilerRevealed ? 'gap-1 pt-0' : 'gap-2.5 pt-0.5'}`}>
+              <div
+                className={`flex flex-col ${isSpoilerRevealed ? 'gap-1 pt-0' : 'gap-2.5 pt-0.5'}`}
+              >
                 <div
                   data-testid="fact-details-drawer"
                   onClick={(e) => {
@@ -1208,7 +1244,9 @@ export default function TikTokFactSlide({
                 data-testid="card-prev-btn"
                 onClick={(e) => {
                   e.stopPropagation();
-                  window.dispatchEvent(new CustomEvent('scrolly-feed-step', { detail: { direction: -1 } }));
+                  window.dispatchEvent(
+                    new CustomEvent('scrolly-feed-step', { detail: { direction: -1 } })
+                  );
                 }}
                 className="hidden lg:flex"
               >
@@ -1219,7 +1257,9 @@ export default function TikTokFactSlide({
                 data-testid="card-next-btn"
                 onClick={(e) => {
                   e.stopPropagation();
-                  window.dispatchEvent(new CustomEvent('scrolly-feed-step', { detail: { direction: 1 } }));
+                  window.dispatchEvent(
+                    new CustomEvent('scrolly-feed-step', { detail: { direction: 1 } })
+                  );
                 }}
                 className="hidden lg:flex"
               >
@@ -1228,7 +1268,6 @@ export default function TikTokFactSlide({
             </div>
           </div>
         )}
-
       </div>
 
       {cardOverlay === 'source' &&

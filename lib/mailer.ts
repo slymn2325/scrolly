@@ -43,7 +43,9 @@ export function getContactRecipientEmail(): string {
 }
 
 function stripHeaderBreaks(value: string): string {
-  return String(value || '').replace(/[\r\n\0]+/g, ' ').trim();
+  return String(value || '')
+    .replace(/[\r\n\0]+/g, ' ')
+    .trim();
 }
 
 function escapeHtml(value: string): string {
@@ -123,9 +125,10 @@ async function postToResend(payload: {
 
     // Mirror Resend SDK `{ data, error }` shape in Heroku logs for OTP debugging.
     if (!res.ok) {
-      const error: ResendPayload =
-        parsed ??
-        { message: rawBody.slice(0, 400) || `HTTP ${res.status}`, statusCode: res.status };
+      const error: ResendPayload = parsed ?? {
+        message: rawBody.slice(0, 400) || `HTTP ${res.status}`,
+        statusCode: res.status,
+      };
       logResendContext({
         data: null,
         error,
@@ -152,7 +155,8 @@ async function postToResend(payload: {
   } catch (err) {
     logResendContext({
       data: null,
-      error: err instanceof Error ? { message: err.message, name: err.name } : { message: String(err) },
+      error:
+        err instanceof Error ? { message: err.message, name: err.name } : { message: String(err) },
       errorCode: 'resend_network_failed',
     });
     return {
@@ -186,20 +190,16 @@ export async function sendOtpEmail(params: {
   });
 
   const subject =
-    lang === 'en'
-      ? `Your Scrolly Sign-In Code: ${safeCode}`
-      : `Scrolly Giriş Kodun: ${safeCode}`;
+    lang === 'en' ? `Your Scrolly Sign-In Code: ${safeCode}` : `Scrolly Giriş Kodun: ${safeCode}`;
 
   const preheader =
     lang === 'en'
       ? `Your Scrolly verification code is: ${safeCode} — valid for ${expiresInMin} minutes`
       : `Scrolly doğrulama kodun: ${safeCode} — ${expiresInMin} dakika geçerli`;
 
-  const tagline =
-    lang === 'en' ? 'Scroll · Learn · Wonder' : 'Kaydır · Öğren · Şaşır';
+  const tagline = lang === 'en' ? 'Scroll · Learn · Wonder' : 'Kaydır · Öğren · Şaşır';
 
-  const headline =
-    lang === 'en' ? 'Your sign-in code is ready' : 'Giriş kodun hazır';
+  const headline = lang === 'en' ? 'Your sign-in code is ready' : 'Giriş kodun hazır';
 
   const intro =
     lang === 'en'

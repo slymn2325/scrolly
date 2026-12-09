@@ -46,9 +46,7 @@ function pickDuelCardIds(
 ): string[] {
   const vocabPool = category === 'vocabulary' ? getVocabularyFacts() : [];
   const knownIds = new Set(
-    category === 'vocabulary'
-      ? vocabPool.map((item) => item.id)
-      : facts.map((item) => item.id)
+    category === 'vocabulary' ? vocabPool.map((item) => item.id) : facts.map((item) => item.id)
   );
 
   if (Array.isArray(explicitIds) && explicitIds.length >= 2) {
@@ -89,14 +87,20 @@ export async function POST(request: Request) {
   if (!rlMinute.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
-      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlMinute.retryAfterSec) } }
+      {
+        status: 429,
+        headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlMinute.retryAfterSec) },
+      }
     );
   }
   const rlTenMin = checkRateLimit(`duel_create_10m:${ip}`, 30, 10 * 60_000);
   if (!rlTenMin.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
-      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlTenMin.retryAfterSec) } }
+      {
+        status: 429,
+        headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlTenMin.retryAfterSec) },
+      }
     );
   }
 

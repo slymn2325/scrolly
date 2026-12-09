@@ -18,12 +18,7 @@ interface ContactInteractiveSectionProps {
 }
 
 const SUBJECT_OPTIONS: Record<Language, readonly string[]> = {
-  tr: [
-    'Genel Soru',
-    'Bilimsel Kaynak Düzeltmesi',
-    'Reklam & İş Birliği',
-    'Teknik Destek',
-  ],
+  tr: ['Genel Soru', 'Bilimsel Kaynak Düzeltmesi', 'Reklam & İş Birliği', 'Teknik Destek'],
   en: [
     'General Inquiry',
     'Scientific Source Correction',
@@ -97,9 +92,7 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
     const trimmedMessage = message.trim();
 
     if (trimmedName.length < 2) {
-      setErrorMsg(
-        isEn ? 'Please enter your full name.' : 'Lütfen adınızı ve soyadınızı girin.'
-      );
+      setErrorMsg(isEn ? 'Please enter your full name.' : 'Lütfen adınızı ve soyadınızı girin.');
       return;
     }
 
@@ -242,7 +235,9 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
           </p>
           <a
             href={`mailto:${OFFICIAL_EMAIL}?subject=${encodeURIComponent(
-              isEn ? '[Scrolly] Scientific Source Correction' : '[Scrolly] Bilimsel Kaynak Düzeltmesi'
+              isEn
+                ? '[Scrolly] Scientific Source Correction'
+                : '[Scrolly] Bilimsel Kaynak Düzeltmesi'
             )}`}
             className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-cik-butter-text underline underline-offset-4 hover:opacity-80"
           >
@@ -354,9 +349,7 @@ export default function ContactInteractiveSection({ lang }: ContactInteractiveSe
           </div>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-extrabold text-cik-text">
-              {isEn ? 'Topic' : 'Konu'}
-            </span>
+            <span className="text-xs font-extrabold text-cik-text">{isEn ? 'Topic' : 'Konu'}</span>
             <select
               name="subject"
               value={activeSubject}

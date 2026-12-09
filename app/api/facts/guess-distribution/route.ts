@@ -236,10 +236,7 @@ async function readFactsHistogramColumn(slug: string): Promise<Map<number, numbe
   }
 }
 
-async function syncFactsHistogramColumn(
-  slug: string,
-  buckets: FactGuessBucket[]
-): Promise<void> {
+async function syncFactsHistogramColumn(slug: string, buckets: FactGuessBucket[]): Promise<void> {
   if (!hasDatabaseUrl() || buckets.length === 0) return;
   const histogramObj: Record<string, number> = {};
   for (const bucket of buckets) {
@@ -319,7 +316,13 @@ async function buildDistributionPayload(params: {
   for (const c of realCounts.values()) realGuesses += c;
 
   const buckets = buildEmptyBuckets(min, max, bucketCount);
-  const syntheticBaseline = buildSyntheticCounts(canonicalSlug, min, max, correctValue, bucketCount);
+  const syntheticBaseline = buildSyntheticCounts(
+    canonicalSlug,
+    min,
+    max,
+    correctValue,
+    bucketCount
+  );
 
   if (realGuesses >= 10) {
     for (let i = 0; i < bucketCount; i += 1) {
@@ -465,11 +468,7 @@ export async function POST(request: Request) {
 
   const body = parsed.data;
   const rawSlug =
-    typeof body.slug === 'string'
-      ? body.slug
-      : typeof body.factId === 'string'
-        ? body.factId
-        : '';
+    typeof body.slug === 'string' ? body.slug : typeof body.factId === 'string' ? body.factId : '';
   const lookupKey = normalizeFactLookupKey(rawSlug);
   const guessValue = Number(body.guess);
 

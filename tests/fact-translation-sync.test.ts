@@ -79,7 +79,8 @@ const SAMPLE_FACT: FactCard = {
     slug: 'balina-kalp-atisi',
     title: 'Mavi Balinanın Kalbi Dakikada 8 Kez Atar',
     factText: 'Derin dalış sırasında mavi balinanın kalp atışı belirgin şekilde yavaşlar.',
-    deepDiveDetail: 'Yüzeyde hızlanan nabız, oksijen tasarrufu için derinlerde dramatik biçimde düşer.',
+    deepDiveDetail:
+      'Yüzeyde hızlanan nabız, oksijen tasarrufu için derinlerde dramatik biçimde düşer.',
     sourceHint: 'National Geographic',
     sourceName: 'National Geographic',
     tag: 'Deniz Biyolojisi',
@@ -167,7 +168,10 @@ test('resolveClientFactContent resolves TR, EN, cached ES, and API-fetched DE co
   const esContent = resolveClientFactContent(SAMPLE_FACT, 'es');
   assert.equal(esContent.title, 'El corazón de la ballena azul late 8 veces por minuto');
   assert.equal(esContent.tag, 'Biología marina');
-  assert.equal(esContent.guessChallenge?.prompt, '¿Cuántos latidos por minuto en una inmersión profunda?');
+  assert.equal(
+    esContent.guessChallenge?.prompt,
+    '¿Cuántos latidos por minuto en una inmersión profunda?'
+  );
   assert.equal(esContent.guessChallenge?.unit, 'latidos');
 
   const deFetched = resolveClientFactContent(SAMPLE_FACT, 'de', {
@@ -180,8 +184,14 @@ test('resolveClientFactContent resolves TR, EN, cached ES, and API-fetched DE co
     sourceName: 'National Geographic Deutschland',
   });
   assert.equal(deFetched.title, 'Das Herz des Blauwals schlägt 8 Mal pro Minute');
-  assert.equal(deFetched.deepDiveDetail, 'Eine niedrige Frequenz spart Sauerstoff während langer Tauchgänge.');
-  assert.equal(deFetched.guessChallenge?.prompt, 'Wie viele Schläge pro Minute bei einem tiefen Tauchgang?');
+  assert.equal(
+    deFetched.deepDiveDetail,
+    'Eine niedrige Frequenz spart Sauerstoff während langer Tauchgänge.'
+  );
+  assert.equal(
+    deFetched.guessChallenge?.prompt,
+    'Wie viele Schläge pro Minute bei einem tiefen Tauchgang?'
+  );
   assert.equal(deFetched.guessChallenge?.unit, 'Schläge');
   assert.equal(deFetched.tag, 'Meeresbiologie');
   assert.equal(deFetched.sourceName, 'National Geographic Deutschland');
@@ -231,7 +241,16 @@ test('translate route source wires getGeminiModelCandidates, full fields, and up
   assert.match(source, /getGeminiModelCandidates/);
   assert.match(source, /isGeminiModelNotFound/);
   assert.match(source, /upsertFactTranslationsServer/);
-  for (const field of ['title', 'factText', 'deepDiveDetail', 'detail', 'question', 'unit', 'tag', 'sourceName']) {
+  for (const field of [
+    'title',
+    'factText',
+    'deepDiveDetail',
+    'detail',
+    'question',
+    'unit',
+    'tag',
+    'sourceName',
+  ]) {
     assert.ok(source.includes(field), `translate route should include field ${field}`);
   }
 });

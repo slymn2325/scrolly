@@ -97,8 +97,8 @@ export async function buildFactMetadata(
     title: documentTitle,
     description,
     ...(!hasRealTranslation ? { robots: { index: false, follow: true } } : {}),
-    keywords: [catLabel, content.tag, 'Scrolly', 'Scrolla'].filter(
-      (item): item is string => Boolean(item)
+    keywords: [catLabel, content.tag, 'Scrolly', 'Scrolla'].filter((item): item is string =>
+      Boolean(item)
     ),
     alternates: {
       canonical: canonicalUrl,
@@ -134,10 +134,7 @@ interface FactDetailPageContentProps {
   lang: EnabledLanguageCode;
 }
 
-export default async function FactDetailPageContent({
-  slug,
-  lang,
-}: FactDetailPageContentProps) {
+export default async function FactDetailPageContent({ slug, lang }: FactDetailPageContentProps) {
   const { fact, allFacts } = await resolveFactFromServer(slug);
   const isBase = lang === 'tr' || lang === 'en';
   const hasRealTranslation = fact ? hasFactTranslatedContent(fact, lang) : false;
@@ -217,11 +214,7 @@ export default async function FactDetailPageContent({
     let guessValText = '';
     if (gc.type === 'slider' && typeof gc.correctValue === 'number') {
       guessValText = gc.unit ? `${gc.correctValue} ${gc.unit}` : String(gc.correctValue);
-    } else if (
-      gc.type === 'binary' &&
-      gc.options &&
-      typeof gc.correctOptionIndex === 'number'
-    ) {
+    } else if (gc.type === 'binary' && gc.options && typeof gc.correctOptionIndex === 'number') {
       guessValText = gc.options[gc.correctOptionIndex] ?? '';
     }
     if (guessValText && gc.prompt !== content.quiz.question) {

@@ -33,7 +33,10 @@ export function prefersDarkScheme(): boolean {
   );
 }
 
-export function paintAppearance(memory: UserMemoryState, appearance: AppearanceMode): UserMemoryState {
+export function paintAppearance(
+  memory: UserMemoryState,
+  appearance: AppearanceMode
+): UserMemoryState {
   const next = applyAppearance(memory, appearance, prefersDarkScheme());
   if (typeof document !== 'undefined') {
     document.documentElement.classList.toggle('dark', next.darkMode);

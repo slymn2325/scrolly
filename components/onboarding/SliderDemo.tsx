@@ -95,7 +95,12 @@ export default function SliderDemo({ lang }: SliderDemoProps) {
           }}
           onKeyDown={(event) => {
             if (!event.shiftKey) return;
-            if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+            if (
+              event.key !== 'ArrowRight' &&
+              event.key !== 'ArrowLeft' &&
+              event.key !== 'ArrowUp' &&
+              event.key !== 'ArrowDown'
+            ) {
               return;
             }
             event.preventDefault();

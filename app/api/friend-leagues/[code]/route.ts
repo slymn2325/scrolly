@@ -24,10 +24,7 @@ const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, max-age=0',
 };
 
-export async function GET(
-  request: Request,
-  context: { params: Promise<{ code: string }> }
-) {
+export async function GET(request: Request, context: { params: Promise<{ code: string }> }) {
   const ip = extractClientIp(request);
   const rl = checkRateLimit(`friend_league_get:${ip}`, 90, 60_000);
   if (!rl.allowed) {
@@ -152,11 +149,7 @@ async function handleDeleteLeagueRequest(params: {
 
     if (!result.ok) {
       const status =
-        result.error === 'not_found'
-          ? 404
-          : result.error === 'forbidden_not_creator'
-            ? 403
-            : 400;
+        result.error === 'not_found' ? 404 : result.error === 'forbidden_not_creator' ? 403 : 400;
       return NextResponse.json(
         { ok: false, error: result.error },
         { status, headers: NO_STORE_HEADERS }
@@ -191,10 +184,7 @@ async function handleDeleteLeagueRequest(params: {
   }
 }
 
-export async function POST(
-  request: Request,
-  context: { params: Promise<{ code: string }> }
-) {
+export async function POST(request: Request, context: { params: Promise<{ code: string }> }) {
   const originErr = enforceSameOrigin(request);
   if (originErr) return originErr;
 
@@ -306,10 +296,7 @@ export async function POST(
   }
 }
 
-export async function DELETE(
-  request: Request,
-  context: { params: Promise<{ code: string }> }
-) {
+export async function DELETE(request: Request, context: { params: Promise<{ code: string }> }) {
   const originErr = enforceSameOrigin(request);
   if (originErr) return originErr;
 
@@ -332,8 +319,7 @@ export async function DELETE(
   }
 
   const url = new URL(request.url);
-  const rawBodyDevice =
-    typeof parsed.data.deviceId === 'string' ? parsed.data.deviceId.trim() : '';
+  const rawBodyDevice = typeof parsed.data.deviceId === 'string' ? parsed.data.deviceId.trim() : '';
   const rawQueryDevice = (url.searchParams.get('deviceId') || '').trim();
   const requestedDevice = rawQueryDevice || rawBodyDevice;
 

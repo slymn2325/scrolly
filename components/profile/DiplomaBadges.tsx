@@ -5,7 +5,13 @@ import { Download, Share } from 'lucide-react';
 import Button from '@/components/cikartma/Button';
 import LeagueBadge from '@/components/cikartma/LeagueBadge';
 import { profileCopy } from '@/components/profile/copy';
-import { CATEGORIES, getCategoryMeta, type CategoryId, type Language, translations } from '@/i18n/translations';
+import {
+  CATEGORIES,
+  getCategoryMeta,
+  type CategoryId,
+  type Language,
+  translations,
+} from '@/i18n/translations';
 import { UI_ICON_PATHS } from '@/utils/icons8Assets';
 import { getLeagueInfo, type UserMemoryState } from '@/utils/userMemory';
 import type { FactCard } from '@/utils/factsData';
@@ -59,11 +65,22 @@ export default function DiplomaBadges({
           <Button data-testid="diploma-celebrate-btn" onClick={onCelebrate} className="w-full">
             {t.diplomaCelebrateBtn}
           </Button>
-          <Button data-testid="diploma-download-btn" disabled={exporting} onClick={onDownload} className="w-full">
+          <Button
+            data-testid="diploma-download-btn"
+            disabled={exporting}
+            onClick={onDownload}
+            className="w-full"
+          >
             <Download size={20} strokeWidth={2} aria-hidden="true" />
             <span>{t.diplomaDownloadPngBtn}</span>
           </Button>
-          <Button data-testid="diploma-share-btn" tone="ghost" disabled={exporting} onClick={onShare} className="w-full">
+          <Button
+            data-testid="diploma-share-btn"
+            tone="ghost"
+            disabled={exporting}
+            onClick={onShare}
+            className="w-full"
+          >
             <Share size={20} strokeWidth={2} aria-hidden="true" />
             <span>{t.diplomaSharePngBtn}</span>
           </Button>
@@ -108,8 +125,14 @@ export default function DiplomaBadges({
                   ) : (
                     <>
                       <p className="cik-caption-2 text-cik-text-2">{copy.locked}</p>
-                      <div className="h-2 overflow-hidden rounded-full bg-cik-line" aria-hidden="true">
-                        <div className="h-full rounded-full bg-cik-cta" style={{ width: `${seen === 0 ? 0 : pct}%` }} />
+                      <div
+                        className="h-2 overflow-hidden rounded-full bg-cik-line"
+                        aria-hidden="true"
+                      >
+                        <div
+                          className="h-full rounded-full bg-cik-cta"
+                          style={{ width: `${seen === 0 ? 0 : pct}%` }}
+                        />
                       </div>
                       <p className="cik-caption-2 cik-tabular text-cik-text-2">
                         {seen}/{inCategory.length}

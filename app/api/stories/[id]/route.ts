@@ -36,10 +36,7 @@ function resolveLocalStoryOrigin(request: Request): string | undefined {
   return undefined;
 }
 
-export async function GET(
-  request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const ip = extractClientIp(request);
   const rl = checkRateLimit(`stories_get:${ip}`, 120, 60_000);
   if (!rl.allowed) {
@@ -82,7 +79,7 @@ export async function GET(
       );
     }
     const publishedStory = viewDedupe.allowed
-      ? (await getStoryById(id, { incrementViews: true, publicOnly: true })) ?? story
+      ? ((await getStoryById(id, { incrementViews: true, publicOnly: true })) ?? story)
       : story;
     if (urlIncludeAnalytics(request)) {
       const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
@@ -116,10 +113,7 @@ function urlIncludeAnalytics(request: Request): boolean {
  * Public iframe telemetry & completion ping — intentionally exempt from same-origin enforcement
  * so 3rd-party `<iframe>` embeds can record story_events without 403 errors.
  */
-export async function POST(
-  request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   if (!isValidStoryId(id)) {
     return NextResponse.json(
@@ -180,7 +174,10 @@ export async function POST(
           );
         }
       }
-      return NextResponse.json({ ok: true, eventType: 'story_complete' }, { headers: NO_STORE_HEADERS });
+      return NextResponse.json(
+        { ok: true, eventType: 'story_complete' },
+        { headers: NO_STORE_HEADERS }
+      );
     }
 
     const recorded = await recordStoryEvent({
@@ -196,7 +193,10 @@ export async function POST(
         { status: 404, headers: NO_STORE_HEADERS }
       );
     }
-    return NextResponse.json({ ok: true, eventType: explicitEventType }, { headers: NO_STORE_HEADERS });
+    return NextResponse.json(
+      { ok: true, eventType: explicitEventType },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (err) {
     console.error('[POST /api/stories/[id]] Failed:', err);
     return NextResponse.json(
@@ -206,10 +206,7 @@ export async function POST(
   }
 }
 
-export async function PUT(
-  request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
   const originErr = enforceSameOrigin(request);
   if (originErr) return originErr;
 
@@ -262,8 +259,7 @@ export async function PUT(
     });
 
     if (!result.ok) {
-      const status =
-        result.error === 'not_found' ? 404 : result.error === 'forbidden' ? 403 : 400;
+      const status = result.error === 'not_found' ? 404 : result.error === 'forbidden' ? 403 : 400;
       return NextResponse.json(
         { ok: false, error: result.error },
         { status, headers: NO_STORE_HEADERS }
@@ -297,10 +293,7 @@ export async function PUT(
   }
 }
 
-export async function DELETE(
-  request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
   const originErr = enforceSameOrigin(request);
   if (originErr) return originErr;
 

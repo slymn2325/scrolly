@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
-import { fetchFactsWithSourceServer, fetchVocabularyWithSourceServer, hasDatabaseUrl } from '@/lib/db';
+import {
+  fetchFactsWithSourceServer,
+  fetchVocabularyWithSourceServer,
+  hasDatabaseUrl,
+} from '@/lib/db';
 import { triggerSchedulerTickNonBlocking } from '@/lib/herokuCardScheduler';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import type { CategoryId } from '@/types/fact';

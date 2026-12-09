@@ -36,7 +36,11 @@ export default function ProfileHeaderTools({
         label={dark ? copy.themeToLight : copy.themeToDark}
         onClick={onToggleTheme}
       >
-        {dark ? <Sun size={20} strokeWidth={2} aria-hidden="true" /> : <Moon size={20} strokeWidth={2} aria-hidden="true" />}
+        {dark ? (
+          <Sun size={20} strokeWidth={2} aria-hidden="true" />
+        ) : (
+          <Moon size={20} strokeWidth={2} aria-hidden="true" />
+        )}
       </IconButton>
       <IconButton
         data-testid="profile-sound-btn"

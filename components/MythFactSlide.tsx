@@ -230,7 +230,10 @@ const MYTH_COPY: Record<EnabledLanguageCode, MythCopy> = {
   },
 };
 
-function resolveMythPayload(fact: FactCard, code: EnabledLanguageCode): {
+function resolveMythPayload(
+  fact: FactCard,
+  code: EnabledLanguageCode
+): {
   claim: string;
   verdict: 'myth' | 'fact' | 'nuanced';
   explanation: string;
@@ -249,9 +252,7 @@ function resolveMythPayload(fact: FactCard, code: EnabledLanguageCode): {
         : 'myth';
 
   const claim =
-    (typeof raw.claim === 'string' && raw.claim.trim()) ||
-    translated?.title ||
-    localized.title;
+    (typeof raw.claim === 'string' && raw.claim.trim()) || translated?.title || localized.title;
 
   const explanation =
     (typeof raw.explanation === 'string' && raw.explanation.trim()) ||
@@ -301,8 +302,7 @@ export default function MythFactSlide({
   const submitChoice = (picked: 'myth' | 'fact') => {
     if (choice !== null) return;
     onButtonPop?.();
-    const isCorrect =
-      payload.verdict === 'nuanced' ? true : picked === payload.verdict;
+    const isCorrect = payload.verdict === 'nuanced' ? true : picked === payload.verdict;
     const xpAwarded = isCorrect ? 20 : 10;
 
     setExitDirection(picked === 'myth' ? 'left' : 'right');
@@ -346,8 +346,7 @@ export default function MythFactSlide({
   const isCorrect =
     choice !== null && (payload.verdict === 'nuanced' || choice === payload.verdict);
   const sourceUrl = safeExternalHref(fact[uiLang].sourceUrl || fact.sourceUrl);
-  const sourceName =
-    fact[uiLang].sourceName || fact.sourceName || fact[uiLang].sourceHint || '';
+  const sourceName = fact[uiLang].sourceName || fact.sourceName || fact[uiLang].sourceHint || '';
 
   return (
     <div
@@ -501,9 +500,7 @@ export default function MythFactSlide({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 className={`cik-footnote inline-flex items-center gap-1.5 rounded-pill px-3 py-1 ${
-                  isCorrect
-                    ? 'bg-cik-mint text-cik-mint-text'
-                    : 'bg-cik-rose text-cik-rose-text'
+                  isCorrect ? 'bg-cik-mint text-cik-mint-text' : 'bg-cik-rose text-cik-rose-text'
                 }`}
               >
                 {isCorrect ? (
@@ -515,8 +512,8 @@ export default function MythFactSlide({
               </span>
 
               <span className="cik-caption-1 cik-tabular inline-flex items-center gap-1 rounded-pill bg-cik-butter px-2.5 py-1 text-cik-butter-text">
-                <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />+
-                {isCorrect ? 20 : 10} XP
+                <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />+{isCorrect ? 20 : 10}{' '}
+                XP
               </span>
             </div>
 

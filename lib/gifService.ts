@@ -20,44 +20,190 @@ function redactSecrets(text: string): string {
 
 const CATEGORY_RELEVANCE_TERMS: Record<string, string[]> = {
   space: [
-    'space', 'planet', 'galaxy', 'star', 'stars', 'cosmos', 'astronaut', 'nebula',
-    'orbit', 'moon', 'mars', 'jupiter', 'saturn', 'sun', 'solar', 'telescope',
-    'universe', 'blackhole', 'comet', 'asteroid', 'rocket', 'earth',
+    'space',
+    'planet',
+    'galaxy',
+    'star',
+    'stars',
+    'cosmos',
+    'astronaut',
+    'nebula',
+    'orbit',
+    'moon',
+    'mars',
+    'jupiter',
+    'saturn',
+    'sun',
+    'solar',
+    'telescope',
+    'universe',
+    'blackhole',
+    'comet',
+    'asteroid',
+    'rocket',
+    'earth',
   ],
   nature: [
-    'nature', 'wildlife', 'ocean', 'sea', 'forest', 'animal', 'animals', 'bird',
-    'whale', 'octopus', 'shark', 'tree', 'plant', 'earth', 'water', 'coral',
-    'volcano', 'mountain', 'river', 'insect', 'bee', 'rainforest', 'jungle',
+    'nature',
+    'wildlife',
+    'ocean',
+    'sea',
+    'forest',
+    'animal',
+    'animals',
+    'bird',
+    'whale',
+    'octopus',
+    'shark',
+    'tree',
+    'plant',
+    'earth',
+    'water',
+    'coral',
+    'volcano',
+    'mountain',
+    'river',
+    'insect',
+    'bee',
+    'rainforest',
+    'jungle',
   ],
   human_body: [
-    'human', 'body', 'brain', 'heart', 'neuron', 'blood', 'cell', 'cells',
-    'dna', 'muscle', 'eye', 'skeleton', 'lung', 'nerve', 'biology', 'anatomy', 'pulse',
+    'human',
+    'body',
+    'brain',
+    'heart',
+    'neuron',
+    'blood',
+    'cell',
+    'cells',
+    'dna',
+    'muscle',
+    'eye',
+    'skeleton',
+    'lung',
+    'nerve',
+    'biology',
+    'anatomy',
+    'pulse',
   ],
   history: [
-    'history', 'ancient', 'ruins', 'temple', 'pyramid', 'museum', 'artifact',
-    'castle', 'empire', 'roman', 'egypt', 'greek', 'knight', 'medieval', 'archaeology',
-    'fossil', 'monument', 'statue',
+    'history',
+    'ancient',
+    'ruins',
+    'temple',
+    'pyramid',
+    'museum',
+    'artifact',
+    'castle',
+    'empire',
+    'roman',
+    'egypt',
+    'greek',
+    'knight',
+    'medieval',
+    'archaeology',
+    'fossil',
+    'monument',
+    'statue',
   ],
   science: [
-    'science', 'physics', 'chemistry', 'atom', 'molecule', 'laboratory', 'experiment',
-    'laser', 'magnet', 'quantum', 'electricity', 'crystal', 'microscope', 'energy',
-    'light', 'wave', 'plasma',
+    'science',
+    'physics',
+    'chemistry',
+    'atom',
+    'molecule',
+    'laboratory',
+    'experiment',
+    'laser',
+    'magnet',
+    'quantum',
+    'electricity',
+    'crystal',
+    'microscope',
+    'energy',
+    'light',
+    'wave',
+    'plasma',
   ],
   records: [
-    'record', 'extreme', 'lightning', 'volcano', 'storm', 'hurricane', 'tornado',
-    'mountain', 'waterfall', 'fastest', 'deepest', 'tallest', 'glacier', 'desert', 'cheetah',
+    'record',
+    'extreme',
+    'lightning',
+    'volcano',
+    'storm',
+    'hurricane',
+    'tornado',
+    'mountain',
+    'waterfall',
+    'fastest',
+    'deepest',
+    'tallest',
+    'glacier',
+    'desert',
+    'cheetah',
   ],
   statistics: [
-    'data', 'chart', 'graph', 'city', 'crowd', 'earth', 'globe', 'population',
-    'network', 'analytics', 'clock', 'calendar', 'dice', 'probability', 'map',
+    'data',
+    'chart',
+    'graph',
+    'city',
+    'crowd',
+    'earth',
+    'globe',
+    'population',
+    'network',
+    'analytics',
+    'clock',
+    'calendar',
+    'dice',
+    'probability',
+    'map',
   ],
 };
 
 const STOP_RELEVANCE_WORDS = new Set([
-  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'over', 'most',
-  'more', 'than', 'every', 'about', 'what', 'when', 'where', 'which', 'only',
-  'are', 'was', 'were', 'has', 'have', 'had', 'can', 'not', 'but', 'its', 'your',
-  'giphy', 'tenor', 'media', 'gifs', 'gif', 'view', 'webp', 'com', 'http', 'https', 'www',
+  'the',
+  'and',
+  'for',
+  'with',
+  'from',
+  'that',
+  'this',
+  'into',
+  'over',
+  'most',
+  'more',
+  'than',
+  'every',
+  'about',
+  'what',
+  'when',
+  'where',
+  'which',
+  'only',
+  'are',
+  'was',
+  'were',
+  'has',
+  'have',
+  'had',
+  'can',
+  'not',
+  'but',
+  'its',
+  'your',
+  'giphy',
+  'tenor',
+  'media',
+  'gifs',
+  'gif',
+  'view',
+  'webp',
+  'com',
+  'http',
+  'https',
+  'www',
 ]);
 
 interface CacheEntry {
@@ -146,11 +292,7 @@ export function pickBestGiphyImageUrl(images?: GiphyImageVariants | null): strin
  */
 export function pickBestTenorImageUrl(mediaFormats?: TenorMediaFormats | null): string {
   if (!mediaFormats) return '';
-  const ordered = [
-    mediaFormats.tinygif?.url,
-    mediaFormats.mediumgif?.url,
-    mediaFormats.gif?.url,
-  ];
+  const ordered = [mediaFormats.tinygif?.url, mediaFormats.mediumgif?.url, mediaFormats.gif?.url];
   for (const candidate of ordered) {
     if (isRenderableGifImageUrl(candidate)) {
       return String(candidate).trim();
@@ -192,9 +334,40 @@ export function resolveCardVisualQuery(fact: FactCard): string | null {
   if (direct) return direct;
 
   const stopWords = new Set([
-    'the', 'a', 'an', 'and', 'or', 'of', 'in', 'on', 'at', 'to', 'for', 'from', 'by',
-    'with', 'is', 'are', 'was', 'were', 'can', 'than', 'that', 'this', 'your', 'only',
-    'more', 'most', 'nearly', 'over', 'about', 'just', 'into', 'like', 'its', 'not',
+    'the',
+    'a',
+    'an',
+    'and',
+    'or',
+    'of',
+    'in',
+    'on',
+    'at',
+    'to',
+    'for',
+    'from',
+    'by',
+    'with',
+    'is',
+    'are',
+    'was',
+    'were',
+    'can',
+    'than',
+    'that',
+    'this',
+    'your',
+    'only',
+    'more',
+    'most',
+    'nearly',
+    'over',
+    'about',
+    'just',
+    'into',
+    'like',
+    'its',
+    'not',
   ]);
   const tokens = String(fact.en?.title || '')
     .toLowerCase()
@@ -249,11 +422,18 @@ export function scoreGifCandidateRelevance(
   const expectedTerms = Array.from(
     new Set(
       (options?.expectedTerms || [])
-        .flatMap((t) => String(t).toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/))
+        .flatMap((t) =>
+          String(t)
+            .toLowerCase()
+            .replace(/[^a-z\s]/g, ' ')
+            .split(/\s+/)
+        )
         .filter((w) => w.length >= 3 && !STOP_RELEVANCE_WORDS.has(w))
     )
   );
-  const categoryKey = String(options?.category || '').trim().toLowerCase();
+  const categoryKey = String(options?.category || '')
+    .trim()
+    .toLowerCase();
   const categoryTerms = CATEGORY_RELEVANCE_TERMS[categoryKey] || [];
 
   if (expectedTerms.length === 0 && categoryTerms.length === 0) {
@@ -1063,7 +1243,9 @@ export async function searchReactionGifs(
         id: String(row.id || `giphy-${items.length + 1}`).trim(),
         url,
         previewUrl: pickGiphyReactionPreviewUrl(row.images, url),
-        title: String(row.title || cleanQuery || 'Reaction GIF').trim().slice(0, 80),
+        title: String(row.title || cleanQuery || 'Reaction GIF')
+          .trim()
+          .slice(0, 80),
       });
 
       if (items.length >= safeLimit) break;
@@ -1118,14 +1300,35 @@ const STUDIO_CURATED_GIFS: CuratedReactionGifEntry[] = [
   {
     id: 'studio-cosmos',
     title: 'Cosmic Idea',
-    keywords: ['space', 'cosmos', 'universe', 'star', 'planet', 'science', 'venus', 'uzay', 'evren'],
+    keywords: [
+      'space',
+      'cosmos',
+      'universe',
+      'star',
+      'planet',
+      'science',
+      'venus',
+      'uzay',
+      'evren',
+    ],
     url: 'https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif',
     previewUrl: 'https://media.giphy.com/media/26ufdipQqU2lhNA4g/200.gif',
   },
   {
     id: 'studio-brain',
     title: 'Smart Discovery',
-    keywords: ['brain', 'genius', 'think', 'education', 'learn', 'mind', 'tech', 'ai', 'bilim', 'zeka'],
+    keywords: [
+      'brain',
+      'genius',
+      'think',
+      'education',
+      'learn',
+      'mind',
+      'tech',
+      'ai',
+      'bilim',
+      'zeka',
+    ],
     url: 'https://media.giphy.com/media/d3mlE7uhX8KFgEmY/giphy.gif',
     previewUrl: 'https://media.giphy.com/media/d3mlE7uhX8KFgEmY/200.gif',
   },
@@ -1190,7 +1393,10 @@ function pickCuratedStudioGifs(cleanQuery: string, limit: number): StudioGifItem
   }));
 }
 
-async function searchWikimediaStudioFallback(query: string, limit: number): Promise<StudioGifItem[]> {
+async function searchWikimediaStudioFallback(
+  query: string,
+  limit: number
+): Promise<StudioGifItem[]> {
   if (!query) return [];
   try {
     const params = new URLSearchParams({
@@ -1206,7 +1412,10 @@ async function searchWikimediaStudioFallback(query: string, limit: number): Prom
       origin: '*',
     });
     const res = await fetch(`https://commons.wikimedia.org/w/api.php?${params.toString()}`, {
-      headers: { 'User-Agent': 'ScrollyBot/1.0 (https://scrolly.live; contact@scrolly.live)', Accept: 'application/json' },
+      headers: {
+        'User-Agent': 'ScrollyBot/1.0 (https://scrolly.live; contact@scrolly.live)',
+        Accept: 'application/json',
+      },
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return [];
@@ -1235,7 +1444,10 @@ async function searchWikimediaStudioFallback(query: string, limit: number): Prom
         id: `wm-${page.pageid || out.length + 1}`,
         url: mediaUrl,
         previewUrl: mediaUrl,
-        title: String(page.title || query).replace(/^File:/i, '').replace(/\.[^.]+$/, '').slice(0, 60),
+        title: String(page.title || query)
+          .replace(/^File:/i, '')
+          .replace(/\.[^.]+$/, '')
+          .slice(0, 60),
       });
       if (out.length >= limit) break;
     }
@@ -1249,10 +1461,7 @@ async function searchWikimediaStudioFallback(query: string, limit: number): Prom
  * Searches topic visuals for Scrolly Creator Studio: uses live GIPHY first (under 90/hr guard),
  * falls back to Wikimedia Commons visuals + curated HTTPS GIFs when offline/unconfigured.
  */
-export async function searchStudioGifs(
-  rawQuery = '',
-  limit = 8
-): Promise<StudioGifSearchResult> {
+export async function searchStudioGifs(rawQuery = '', limit = 8): Promise<StudioGifSearchResult> {
   const safeLimit = Math.max(1, Math.min(8, Math.floor(Number.isFinite(limit) ? limit : 8)));
   const cleanQuery = sanitizeReactionQuery(rawQuery);
   const cacheKey = `studio:${cleanQuery || '__default__'}::${safeLimit}`;
@@ -1304,7 +1513,9 @@ export async function searchStudioGifs(
               id: String(row.id || `giphy-${items.length + 1}`),
               url,
               previewUrl: pickGiphyReactionPreviewUrl(row.images, url),
-              title: String(row.title || cleanQuery || 'Scene GIF').trim().slice(0, 70),
+              title: String(row.title || cleanQuery || 'Scene GIF')
+                .trim()
+                .slice(0, 70),
             });
             if (items.length >= safeLimit) break;
           }

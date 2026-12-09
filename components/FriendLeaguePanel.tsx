@@ -100,10 +100,10 @@ export default function FriendLeaguePanel({
   const loadJoinedLeagues = useCallback(async () => {
     try {
       const deviceId = getOrCreateDeviceId();
-      const res = await fetch(
-        `/api/friend-leagues?deviceId=${encodeURIComponent(deviceId)}`,
-        { cache: 'no-store', credentials: 'same-origin' }
-      );
+      const res = await fetch(`/api/friend-leagues?deviceId=${encodeURIComponent(deviceId)}`, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
       if (!res.ok) return [] as FriendLeagueSummary[];
       const data = (await res.json()) as { ok?: boolean; leagues?: FriendLeagueSummary[] };
       const list = Array.isArray(data.leagues) ? data.leagues : [];
@@ -132,9 +132,7 @@ export default function FriendLeaguePanel({
           entries?: FriendLeagueMemberEntry[];
         } | null;
         if (!res.ok || !data?.ok || !data.league) {
-          setErrorMessage(
-            isEn ? 'Could not find that league.' : 'Bu lig kodu bulunamadı.'
-          );
+          setErrorMessage(isEn ? 'Could not find that league.' : 'Bu lig kodu bulunamadı.');
           return;
         }
         const loadedLeague = data.league;
@@ -142,8 +140,7 @@ export default function FriendLeaguePanel({
         const myRow = loadedEntries.find((e) => e.isUser);
         setActiveLeague(loadedLeague);
         setInviteUrl(
-          data.inviteUrl ||
-            `https://scrolly.live/?tab=leaderboard&league=${loadedLeague.code}`
+          data.inviteUrl || `https://scrolly.live/?tab=leaderboard&league=${loadedLeague.code}`
         );
         setEntries(loadedEntries);
         saveStoredLeagueCode(loadedLeague.code);
@@ -162,9 +159,7 @@ export default function FriendLeaguePanel({
           )
         );
       } catch {
-        setErrorMessage(
-          isEn ? 'Failed to load league.' : 'Lig sıralaması yüklenemedi.'
-        );
+        setErrorMessage(isEn ? 'Failed to load league.' : 'Lig sıralaması yüklenemedi.');
       } finally {
         setBoardLoadingCode((prev) => (prev === code ? null : prev));
       }
@@ -190,9 +185,7 @@ export default function FriendLeaguePanel({
       const cleanCode = extractInviteCode(rawCode, 'league');
       if (!/^[A-Z0-9]{6,8}$/.test(cleanCode)) {
         setErrorMessage(
-          isEn
-            ? 'Enter a valid 6–8 character invite code.'
-            : 'Geçerli bir 6-8 haneli lig kodu gir.'
+          isEn ? 'Enter a valid 6–8 character invite code.' : 'Geçerli bir 6-8 haneli lig kodu gir.'
         );
         return;
       }
@@ -201,15 +194,12 @@ export default function FriendLeaguePanel({
       setPendingConfirm(null);
       try {
         const deviceId = getOrCreateDeviceId();
-        const res = await fetch(
-          `/api/friend-leagues/${encodeURIComponent(cleanCode)}`,
-          {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ deviceId, username: nickname }),
-          }
-        );
+        const res = await fetch(`/api/friend-leagues/${encodeURIComponent(cleanCode)}`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId, username: nickname }),
+        });
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
           error?: string;
@@ -235,8 +225,7 @@ export default function FriendLeaguePanel({
         setActiveLeague(data.league);
         setExpandedCode(data.league.code);
         setInviteUrl(
-          data.inviteUrl ||
-            `https://scrolly.live/?tab=leaderboard&league=${data.league.code}`
+          data.inviteUrl || `https://scrolly.live/?tab=leaderboard&league=${data.league.code}`
         );
         setEntries(Array.isArray(data.entries) ? data.entries : []);
         saveStoredLeagueCode(data.league.code);
@@ -248,15 +237,11 @@ export default function FriendLeaguePanel({
         }
         if (showJoinBanner) {
           setStatusMessage(
-            isEn
-              ? `Joined "${data.league.name}"!`
-              : `"${data.league.name}" ligine katıldın!`
+            isEn ? `Joined "${data.league.name}"!` : `"${data.league.name}" ligine katıldın!`
           );
         }
       } catch {
-        setErrorMessage(
-          isEn ? 'Could not join league.' : 'Lige katılınamadı.'
-        );
+        setErrorMessage(isEn ? 'Could not join league.' : 'Lige katılınamadı.');
       } finally {
         setBusyAction(false);
       }
@@ -327,8 +312,7 @@ export default function FriendLeaguePanel({
         return;
       }
       const createdUrl =
-        data.inviteUrl ||
-        `https://scrolly.live/?tab=leaderboard&league=${data.league.code}`;
+        data.inviteUrl || `https://scrolly.live/?tab=leaderboard&league=${data.league.code}`;
       setLeagueName('');
       setInviteUrl(createdUrl);
       setExpandedCode(data.league.code);
@@ -354,9 +338,7 @@ export default function FriendLeaguePanel({
       }
       await loadBoard(data.league.code);
     } catch {
-      setErrorMessage(
-        isEn ? 'Could not create league.' : 'Lig kurulamadı, bağlantını kontrol et.'
-      );
+      setErrorMessage(isEn ? 'Could not create league.' : 'Lig kurulamadı, bağlantını kontrol et.');
     } finally {
       setBusyAction(false);
     }
@@ -371,9 +353,7 @@ export default function FriendLeaguePanel({
       removeStoredLeagueCode(removedCode);
       setPendingConfirm(null);
       setStatusMessage(bannerText);
-      const updatedList = Array.isArray(serverLeagues)
-        ? serverLeagues
-        : await loadJoinedLeagues();
+      const updatedList = Array.isArray(serverLeagues) ? serverLeagues : await loadJoinedLeagues();
       const filtered = updatedList.filter((item) => item.code !== removedCode);
       setMyLeagues(filtered);
       setExpandedCode(null);
@@ -409,9 +389,7 @@ export default function FriendLeaguePanel({
         leagues?: FriendLeagueSummary[];
       } | null;
       if (!res.ok || !data?.ok) {
-        setErrorMessage(
-          isEn ? 'Could not leave league.' : 'Ligden ayrılırken bir hata oluştu.'
-        );
+        setErrorMessage(isEn ? 'Could not leave league.' : 'Ligden ayrılırken bir hata oluştu.');
         return;
       }
       await applyAfterLeaveOrDelete(
@@ -449,15 +427,12 @@ export default function FriendLeaguePanel({
         }
       );
       if (res.status === 405 || res.status === 400) {
-        res = await fetch(
-          `/api/friend-leagues/${encodeURIComponent(targetCode)}`,
-          {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'delete', deviceId }),
-          }
-        );
+        res = await fetch(`/api/friend-leagues/${encodeURIComponent(targetCode)}`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', deviceId }),
+        });
       }
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
@@ -482,9 +457,7 @@ export default function FriendLeaguePanel({
         isEn ? `Deleted "${targetName}".` : `"${targetName}" ligi silindi.`
       );
     } catch {
-      setErrorMessage(
-        isEn ? 'Could not delete league.' : 'Lig silinirken bağlantı hatası oluştu.'
-      );
+      setErrorMessage(isEn ? 'Could not delete league.' : 'Lig silinirken bağlantı hatası oluştu.');
     } finally {
       setPendingConfirm(null);
       setBusyAction(false);
@@ -494,9 +467,7 @@ export default function FriendLeaguePanel({
   const handleCopyInvite = async (codeForFallback?: string) => {
     const targetUrl =
       inviteUrl ||
-      (codeForFallback
-        ? `https://scrolly.live/?tab=leaderboard&league=${codeForFallback}`
-        : '');
+      (codeForFallback ? `https://scrolly.live/?tab=leaderboard&league=${codeForFallback}` : '');
     if (!targetUrl) return;
     const ok = await copyTextToClipboard(targetUrl);
     if (ok) {
@@ -572,7 +543,12 @@ export default function FriendLeaguePanel({
                 setJoinCodeInput(val.slice(0, 240));
                 return;
               }
-              setJoinCodeInput(val.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8));
+              setJoinCodeInput(
+                val
+                  .toUpperCase()
+                  .replace(/[^A-Z0-9]/g, '')
+                  .slice(0, 8)
+              );
             }}
             onPaste={(e) => {
               const pasted = e.clipboardData?.getData('text');
@@ -587,9 +563,7 @@ export default function FriendLeaguePanel({
                 void joinLeagueByCode(joinCodeInput, true);
               }
             }}
-            placeholder={
-              isEn ? 'Code or invite link (K7M2P9)' : 'Kod veya davet linki (K7M2P9)'
-            }
+            placeholder={isEn ? 'Code or invite link (K7M2P9)' : 'Kod veya davet linki (K7M2P9)'}
             className="min-w-0 flex-1 basis-[11rem] rounded-cik-md border border-cik-line bg-cik-surface-2 px-3 py-2 text-[16px] font-semibold tracking-wider text-cik-text placeholder:tracking-normal placeholder:text-cik-text-3"
           />
           <Button
@@ -640,15 +614,14 @@ export default function FriendLeaguePanel({
             const displayMemberCount =
               isLoadedBoard && entries.length > 0 ? entries.length : item.memberCount;
             const displayRank = myLoadedRow?.rank ?? item.myRank ?? 1;
-            const displayXp =
-              myLoadedRow?.weeklyXp ?? item.myWeeklyXp ?? userWeeklyXp ?? 0;
+            const displayXp = myLoadedRow?.weeklyXp ?? item.myWeeklyXp ?? userWeeklyXp ?? 0;
             const isCreator = Boolean(
               item.isCreator ||
-                (isLoadedBoard &&
-                  (activeLeague?.isCreator ||
-                    (typeof window !== 'undefined' &&
-                      activeLeague?.creatorDeviceId &&
-                      activeLeague.creatorDeviceId === getOrCreateDeviceId())))
+              (isLoadedBoard &&
+                (activeLeague?.isCreator ||
+                  (typeof window !== 'undefined' &&
+                    activeLeague?.creatorDeviceId &&
+                    activeLeague.creatorDeviceId === getOrCreateDeviceId())))
             );
 
             return (
@@ -671,9 +644,7 @@ export default function FriendLeaguePanel({
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <span
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                        isExpanded
-                          ? 'bg-cik-cta text-cik-on-cta'
-                          : 'bg-cik-cta/10 text-cik-cta'
+                        isExpanded ? 'bg-cik-cta text-cik-on-cta' : 'bg-cik-cta/10 text-cik-cta'
                       }`}
                     >
                       {isCreator ? (
@@ -684,9 +655,7 @@ export default function FriendLeaguePanel({
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="cik-headline truncate text-cik-text">
-                          {item.name}
-                        </span>
+                        <span className="cik-headline truncate text-cik-text">{item.name}</span>
                         {isCreator && (
                           <span className="cik-caption-2 shrink-0 rounded-pill bg-cik-butter px-2 py-0.5 text-cik-butter-text">
                             {isEn ? 'Creator' : 'Kurucu'}
@@ -846,7 +815,10 @@ export default function FriendLeaguePanel({
                               <span className="shrink-0 text-base" aria-hidden="true">
                                 {row.avatar}
                               </span>
-                              <span className="cik-headline min-w-0 flex-1 truncate" title={row.name}>
+                              <span
+                                className="cik-headline min-w-0 flex-1 truncate"
+                                title={row.name}
+                              >
                                 {row.name}
                               </span>
                               {row.isUser ? (

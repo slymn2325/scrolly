@@ -3,11 +3,7 @@ import path from 'node:path';
 import type { UiStrings } from '@/i18n/lazyLoader';
 import { translations } from '@/i18n/translations';
 import { formatValueWithUnit } from '@/lib/formatUnit';
-import {
-  ENABLED_LANG_CODES,
-  getLanguageMeta,
-  type EnabledLanguageCode,
-} from '@/lib/languages';
+import { ENABLED_LANG_CODES, getLanguageMeta, type EnabledLanguageCode } from '@/lib/languages';
 import type { FactCard, LocalizedContent } from '@/types/fact';
 import { factHasLocale } from '@/utils/factsData';
 
@@ -49,10 +45,10 @@ export function isLocalizedContentReady(
 ): value is Partial<LocalizedContent> & { title: string; factText: string } {
   return Boolean(
     value &&
-      typeof value.title === 'string' &&
-      value.title.trim().length > 0 &&
-      typeof value.factText === 'string' &&
-      value.factText.trim().length > 0
+    typeof value.title === 'string' &&
+    value.title.trim().length > 0 &&
+    typeof value.factText === 'string' &&
+    value.factText.trim().length > 0
   );
 }
 
@@ -60,26 +56,18 @@ export function isLocalizedContentReady(
  * Thin-content guard: returns true only when a fact has real, non-empty
  * localized copy for the requested enabled language.
  */
-export function hasFactTranslatedContent(
-  fact: FactCard,
-  lang: EnabledLanguageCode
-): boolean {
+export function hasFactTranslatedContent(fact: FactCard, lang: EnabledLanguageCode): boolean {
   if (lang === 'tr' || lang === 'en') {
     return factHasLocale(fact, lang);
   }
   return isLocalizedContentReady(fact.translations?.[lang]);
 }
 
-export function getEnabledTranslatedLangsForFact(
-  fact: FactCard
-): EnabledLanguageCode[] {
+export function getEnabledTranslatedLangsForFact(fact: FactCard): EnabledLanguageCode[] {
   return ENABLED_LANG_CODES.filter((code) => hasFactTranslatedContent(fact, code));
 }
 
-export function buildFactPathForLang(
-  primarySlug: string,
-  lang: EnabledLanguageCode
-): string {
+export function buildFactPathForLang(primarySlug: string, lang: EnabledLanguageCode): string {
   const cleanSlug = encodeURIComponent(String(primarySlug || '').trim());
   if (lang === 'tr') return `/fact/${cleanSlug}`;
   if (lang === 'en') return `/en/fact/${cleanSlug}`;
@@ -252,7 +240,11 @@ function splitCleanSentences(text: string): string[] {
 function clipWordsToRange(text: string, maxWords: number): string {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length <= maxWords) return text.trim();
-  const sliced = words.slice(0, maxWords).join(' ').replace(/[,;:\-–—]+$/u, '').trim();
+  const sliced = words
+    .slice(0, maxWords)
+    .join(' ')
+    .replace(/[,;:\-–—]+$/u, '')
+    .trim();
   return /[.!?。！？]$/u.test(sliced) ? sliced : `${sliced}.`;
 }
 
@@ -304,7 +296,10 @@ export function buildDirectAnswerSummary(
     } else if (countWords(combined) < 40) {
       const remainingBudget = 60 - countWords(combined);
       if (remainingBudget >= 8) {
-        const clipped = clipWordsToRange(sentence, Math.min(remainingBudget, 58 - countWords(combined)));
+        const clipped = clipWordsToRange(
+          sentence,
+          Math.min(remainingBudget, 58 - countWords(combined))
+        );
         const nextCandidate = `${combined} ${clipped}`.trim();
         if (countWords(nextCandidate) >= 40 && countWords(nextCandidate) <= 60) {
           return nextCandidate;
@@ -331,10 +326,7 @@ export function buildDirectAnswerSummary(
     ) {
       const ans = gc.options[gc.correctOptionIndex];
       if (ans) {
-        metricSentence =
-          lang === 'tr'
-            ? `Doğrulanmış yanıt: ${ans}.`
-            : `Verified outcome: ${ans}.`;
+        metricSentence = lang === 'tr' ? `Doğrulanmış yanıt: ${ans}.` : `Verified outcome: ${ans}.`;
       }
     }
     if (metricSentence) {

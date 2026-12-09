@@ -29,7 +29,17 @@ export default function BrandLogo({
       className={`shrink-0 ${className}`.trim()}
     >
       <rect width="512" height="512" rx="120" fill="#4F46E5" />
-      <rect x="32" y="32" width="448" height="448" rx="96" fill="#4338CA" stroke="#818CF8" strokeOpacity="0.35" strokeWidth="10" />
+      <rect
+        x="32"
+        y="32"
+        width="448"
+        height="448"
+        rx="96"
+        fill="#4338CA"
+        stroke="#818CF8"
+        strokeOpacity="0.35"
+        strokeWidth="10"
+      />
       <path d="M376 32h48c28 0 52 24 52 52v48L376 32Z" fill="#A5B4FC" fillOpacity="0.35" />
       <path d="M376 32l100 100h-64c-20 0-36-16-36-36V32Z" fill="#E0E7FF" />
       <path

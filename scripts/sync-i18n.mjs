@@ -241,9 +241,7 @@ async function main() {
     throw new Error('Base locale i18n/locales/en.json is missing or empty.');
   }
 
-  const targets = onlyLang
-    ? ENABLED_LANGS.filter((item) => item.code === onlyLang)
-    : ENABLED_LANGS;
+  const targets = onlyLang ? ENABLED_LANGS.filter((item) => item.code === onlyLang) : ENABLED_LANGS;
 
   if (targets.length === 0) {
     throw new Error(`Unknown or disabled --lang=${onlyLang}`);
@@ -273,7 +271,8 @@ async function main() {
     const ordered = {};
     let remainingMissing = 0;
     for (const key of enKeys) {
-      const val = typeof current[key] === 'string' && current[key].trim() ? current[key].trim() : '';
+      const val =
+        typeof current[key] === 'string' && current[key].trim() ? current[key].trim() : '';
       if (!val) {
         remainingMissing += 1;
         ordered[key] = enDict[key];

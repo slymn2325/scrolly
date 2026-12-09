@@ -1,9 +1,5 @@
 import { NextResponse } from 'next/server';
-import {
-  revokeSessionFromRequest,
-  SESSION_COOKIE_NAME,
-  shouldUseSecureCookie,
-} from '@/lib/auth';
+import { revokeSessionFromRequest, SESSION_COOKIE_NAME, shouldUseSecureCookie } from '@/lib/auth';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import { DEVICE_COOKIE_NAME, enforceSameOrigin } from '@/lib/requestSecurity';
 import type { LogoutResponse } from '@/types/auth';

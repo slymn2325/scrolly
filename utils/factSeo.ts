@@ -154,7 +154,7 @@ export function buildFactDocumentTitle(headline: string, options?: FactTitleOpti
   }
 
   const head = current.endsWith(` | ${TITLE_BRAND}`)
-    ? current.slice(0, -(` | ${TITLE_BRAND}`).length).trim()
+    ? current.slice(0, -` | ${TITLE_BRAND}`.length).trim()
     : current;
   const candidates = buildTitleEnrichmentCandidates(head, options.lang, options.categoryLabel);
   const ideal = candidates.find(

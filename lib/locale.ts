@@ -102,9 +102,7 @@ export function detectLocaleFromCountryHeader(
   return 'en';
 }
 
-export function detectAppLocaleFromCountryHeader(
-  headers: Pick<Headers, 'get'>
-): AppLocale | null {
+export function detectAppLocaleFromCountryHeader(headers: Pick<Headers, 'get'>): AppLocale | null {
   const country = extractCountryHeader(headers);
   return resolveEnabledLangFromCountry(country);
 }
@@ -133,18 +131,14 @@ export function detectAppLocaleFromAcceptLanguage(
   return resolveEnabledLangFromAcceptLanguage(acceptLanguage) ?? 'en';
 }
 
-export function detectInitialLocaleFromHeaders(
-  headers: Pick<Headers, 'get'>
-): SupportedLocale {
+export function detectInitialLocaleFromHeaders(headers: Pick<Headers, 'get'>): SupportedLocale {
   return (
     detectLocaleFromCountryHeader(headers) ??
     detectLocaleFromAcceptLanguage(headers.get('accept-language'))
   );
 }
 
-export function detectInitialAppLocaleFromHeaders(
-  headers: Pick<Headers, 'get'>
-): AppLocale {
+export function detectInitialAppLocaleFromHeaders(headers: Pick<Headers, 'get'>): AppLocale {
   return (
     detectAppLocaleFromCountryHeader(headers) ??
     detectAppLocaleFromAcceptLanguage(headers.get('accept-language'))
@@ -313,8 +307,7 @@ export async function resolveCountryFromIpHeaders(
       return null;
     }
     const data = (await response.json()) as { country?: unknown };
-    const code =
-      typeof data?.country === 'string' ? data.country.trim().toUpperCase() : '';
+    const code = typeof data?.country === 'string' ? data.country.trim().toUpperCase() : '';
     const valid = /^[A-Z]{2}$/.test(code) && code !== 'XX' && code !== 'T1' ? code : null;
     writeGeoLru(ip, valid);
     return valid;
@@ -384,8 +377,7 @@ export function readUiLanguageCookie(): AppLocale | null {
 export function writeUiLanguageCookie(lang: AppLocale | SupportedLocale): void {
   if (typeof document === 'undefined') return;
   const safe = normalizeAppLocale(lang) ?? 'en';
-  const isHttps =
-    typeof window !== 'undefined' && window.location.protocol === 'https:';
+  const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
   const suffix = `Path=/; Max-Age=${LANG_COOKIE_MAX_AGE}; SameSite=Lax${isHttps ? '; Secure' : ''}`;
   document.cookie = `${UI_LANG_COOKIE_NAME}=${safe}; ${suffix}`;
   if (safe === 'tr' || safe === 'en') {

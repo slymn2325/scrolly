@@ -17,7 +17,11 @@ import type {
   TimelineEventItem,
 } from '@/types/fact';
 import type { VocabPartOfSpeech, VocabularyCard } from '@/types/vocabulary';
-import { enrichFactWithGuessChallenge, getFactPrimarySlug, isRetiredDuplicateFact } from '@/utils/factsData';
+import {
+  enrichFactWithGuessChallenge,
+  getFactPrimarySlug,
+  isRetiredDuplicateFact,
+} from '@/utils/factsData';
 import { getAllFacts, LEGACY_SLUG_TO_FACT_ID } from '@/utils/factsServerData';
 
 export interface DbFactRow {
@@ -536,7 +540,7 @@ export async function ensureSchema(): Promise<void> {
         await lockClient.query('SELECT pg_advisory_lock($1)', [SCHEMA_MIGRATION_LOCK_KEY]);
         lockAcquired = true;
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS ui_translations (
           lang TEXT PRIMARY KEY,
           strings JSONB NOT NULL,
@@ -544,7 +548,7 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS facts (
           id SERIAL PRIMARY KEY,
           slug TEXT UNIQUE NOT NULL,
@@ -575,28 +579,44 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS visual_query TEXT;`);
-      await pool.query(
-        `ALTER TABLE facts ADD COLUMN IF NOT EXISTS gif_url TEXT, ADD COLUMN IF NOT EXISTS gif_query TEXT;`
-      );
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS quiz_tr JSONB;`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS quiz_en JSONB;`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS media_type TEXT DEFAULT 'gif';`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS media_source TEXT;`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS media_credit TEXT;`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS poster_url TEXT;`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS card_type TEXT NOT NULL DEFAULT 'fact';`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS verification_status TEXT NOT NULL DEFAULT 'verified';`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS related_slugs TEXT[] DEFAULT '{}'::text[];`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS media_alternatives JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS visual_intent_queries JSONB DEFAULT '{}'::jsonb;`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS guess_histogram JSONB DEFAULT '{}'::jsonb;`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS myth_fact_payload JSONB;`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS timeline_payload JSONB;`);
-      await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS series_slug TEXT;`);
+        await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS visual_query TEXT;`);
+        await pool.query(
+          `ALTER TABLE facts ADD COLUMN IF NOT EXISTS gif_url TEXT, ADD COLUMN IF NOT EXISTS gif_query TEXT;`
+        );
+        await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS quiz_tr JSONB;`);
+        await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS quiz_en JSONB;`);
+        await pool.query(
+          `ALTER TABLE facts ADD COLUMN IF NOT EXISTS media_type TEXT DEFAULT 'gif';`
+        );
+        await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS media_source TEXT;`);
+        await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS media_credit TEXT;`);
+        await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS poster_url TEXT;`);
+        await pool.query(
+          `ALTER TABLE facts ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE facts ADD COLUMN IF NOT EXISTS card_type TEXT NOT NULL DEFAULT 'fact';`
+        );
+        await pool.query(
+          `ALTER TABLE facts ADD COLUMN IF NOT EXISTS verification_status TEXT NOT NULL DEFAULT 'verified';`
+        );
+        await pool.query(
+          `ALTER TABLE facts ADD COLUMN IF NOT EXISTS related_slugs TEXT[] DEFAULT '{}'::text[];`
+        );
+        await pool.query(
+          `ALTER TABLE facts ADD COLUMN IF NOT EXISTS media_alternatives JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE facts ADD COLUMN IF NOT EXISTS visual_intent_queries JSONB DEFAULT '{}'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE facts ADD COLUMN IF NOT EXISTS guess_histogram JSONB DEFAULT '{}'::jsonb;`
+        );
+        await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS myth_fact_payload JSONB;`);
+        await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS timeline_payload JSONB;`);
+        await pool.query(`ALTER TABLE facts ADD COLUMN IF NOT EXISTS series_slug TEXT;`);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS fact_guess_buckets (
           fact_slug TEXT NOT NULL,
           bucket_index INT NOT NULL,
@@ -608,7 +628,7 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS fact_events (
           id BIGSERIAL PRIMARY KEY,
           device_id TEXT NOT NULL,
@@ -621,25 +641,25 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
-      await pool.query(`ALTER TABLE fact_events ADD COLUMN IF NOT EXISTS user_id TEXT;`);
+        await pool.query(`ALTER TABLE fact_events ADD COLUMN IF NOT EXISTS user_id TEXT;`);
 
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_fact_events_user_id
           ON fact_events (user_id, created_at DESC)
           WHERE user_id IS NOT NULL;
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_fact_events_slug_type
           ON fact_events (fact_slug, event_type);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_fact_events_device
           ON fact_events (device_id, created_at DESC);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS users (
           id TEXT PRIMARY KEY,
           email TEXT UNIQUE NOT NULL,
@@ -664,38 +684,64 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname TEXT DEFAULT '';`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS xp INT DEFAULT 0;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS weekly_xp INT DEFAULT 0;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_best_score INT DEFAULT 0;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_daily_quiz_date TEXT DEFAULT '';`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS streak INT DEFAULT 0;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_visit_date TEXT DEFAULT '';`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_active_date DATE;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS seen_ids JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS favorite_ids JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS liked_ids JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS vocab_notebook JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS category_weights JSONB DEFAULT '{}'::jsonb;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS category_accuracy JSONB DEFAULT '{}'::jsonb;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS badges JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS linked_device_ids JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS canonical_email TEXT;`);
-      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS guest_merged_at TIMESTAMPTZ;`);
-      await pool.query(`
+        await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname TEXT DEFAULT '';`);
+        await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS xp INT DEFAULT 0;`);
+        await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS weekly_xp INT DEFAULT 0;`);
+        await pool.query(
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_best_score INT DEFAULT 0;`
+        );
+        await pool.query(
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS last_daily_quiz_date TEXT DEFAULT '';`
+        );
+        await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS streak INT DEFAULT 0;`);
+        await pool.query(
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS last_visit_date TEXT DEFAULT '';`
+        );
+        await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_active_date DATE;`);
+        await pool.query(
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS seen_ids JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS favorite_ids JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS liked_ids JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS vocab_notebook JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS category_weights JSONB DEFAULT '{}'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS category_accuracy JSONB DEFAULT '{}'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS badges JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS linked_device_ids JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();`
+        );
+        await pool.query(
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();`
+        );
+        await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS canonical_email TEXT;`);
+        await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS guest_merged_at TIMESTAMPTZ;`);
+        await pool.query(`
         UPDATE users
         SET canonical_email = LOWER(TRIM(email))
         WHERE canonical_email IS NULL OR TRIM(canonical_email) = '';
       `);
-      await pool.query(`
+        await pool.query(`
         CREATE UNIQUE INDEX IF NOT EXISTS idx_users_canonical_email
           ON users (canonical_email)
           WHERE canonical_email IS NOT NULL AND TRIM(canonical_email) <> '';
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS user_sessions (
           id TEXT PRIMARY KEY,
           user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -706,17 +752,17 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_user_sessions_token_hash
           ON user_sessions (token_hash);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id
           ON user_sessions (user_id);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS auth_otps (
           id TEXT PRIMARY KEY,
           email TEXT NOT NULL,
@@ -730,24 +776,24 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
-      await pool.query(`ALTER TABLE auth_otps ADD COLUMN IF NOT EXISTS canonical_email TEXT;`);
+        await pool.query(`ALTER TABLE auth_otps ADD COLUMN IF NOT EXISTS canonical_email TEXT;`);
 
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_auth_otps_email_created
           ON auth_otps (email, created_at DESC);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_auth_otps_canonical_created
           ON auth_otps (canonical_email, created_at DESC);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_auth_otps_ip_created
           ON auth_otps (ip_hash, created_at DESC);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS profiles (
           device_id TEXT PRIMARY KEY,
           user_id TEXT,
@@ -771,29 +817,57 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS user_id TEXT;`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS handle TEXT DEFAULT '';`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_xp INT DEFAULT 0;`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS daily_best_score INT DEFAULT 0;`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS last_daily_quiz_date TEXT DEFAULT '';`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS last_visit_date TEXT DEFAULT '';`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS seen_ids JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS favorite_ids JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS liked_ids JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS vocab_notebook JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS category_weights JSONB DEFAULT '{}'::jsonb;`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS category_accuracy JSONB DEFAULT '{}'::jsonb;`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS badges JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS ui_lang TEXT;`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS native_lang TEXT;`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS learning_langs TEXT[] DEFAULT '{"en"}';`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS active_target_lang TEXT DEFAULT 'en';`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_digest_opt_in BOOLEAN DEFAULT FALSE;`);
-      await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_digest_last_sent_at TIMESTAMPTZ;`);
-      await pool.query(`ALTER TABLE profiles ALTER COLUMN streak SET DEFAULT 0;`);
-      await pool.query(`ALTER TABLE profiles ALTER COLUMN username SET DEFAULT '';`);
+        await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS user_id TEXT;`);
+        await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS handle TEXT DEFAULT '';`);
+        await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_xp INT DEFAULT 0;`);
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS daily_best_score INT DEFAULT 0;`
+        );
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS last_daily_quiz_date TEXT DEFAULT '';`
+        );
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS last_visit_date TEXT DEFAULT '';`
+        );
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS seen_ids JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS favorite_ids JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS liked_ids JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS vocab_notebook JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS category_weights JSONB DEFAULT '{}'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS category_accuracy JSONB DEFAULT '{}'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS badges JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS ui_lang TEXT;`);
+        await pool.query(`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS native_lang TEXT;`);
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS learning_langs TEXT[] DEFAULT '{"en"}';`
+        );
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS active_target_lang TEXT DEFAULT 'en';`
+        );
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_digest_opt_in BOOLEAN DEFAULT FALSE;`
+        );
+        await pool.query(
+          `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly_digest_last_sent_at TIMESTAMPTZ;`
+        );
+        await pool.query(`ALTER TABLE profiles ALTER COLUMN streak SET DEFAULT 0;`);
+        await pool.query(`ALTER TABLE profiles ALTER COLUMN username SET DEFAULT '';`);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS user_srs_queue (
           id BIGSERIAL PRIMARY KEY,
           device_id TEXT NOT NULL,
@@ -808,32 +882,32 @@ export async function ensureSchema(): Promise<void> {
           UNIQUE (device_id, item_type, item_id)
         );
       `);
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_user_srs_queue_due
           ON user_srs_queue (device_id, next_review_at);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_facts_category
           ON facts (category);
       `);
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_profiles_xp
           ON profiles (xp DESC);
       `);
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_profiles_weekly_xp
           ON profiles (weekly_xp DESC);
       `);
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_profiles_user_id
           ON profiles (user_id)
           WHERE user_id IS NOT NULL;
       `);
 
-      await ensureFactEventsXpOnceIndex(pool);
+        await ensureFactEventsXpOnceIndex(pool);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS quiz_submissions (
           id BIGSERIAL PRIMARY KEY,
           device_id TEXT NOT NULL,
@@ -847,14 +921,26 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
-      await pool.query(`ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS device_id TEXT DEFAULT '';`);
-      await pool.query(`ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS user_id TEXT;`);
-      await pool.query(`ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS username TEXT DEFAULT '';`);
-      await pool.query(`ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS mode TEXT DEFAULT 'daily';`);
-      await pool.query(`ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS correct_count INT DEFAULT 0;`);
-      await pool.query(`ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS total_questions INT DEFAULT 1;`);
-      await pool.query(`ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS quiz_date TEXT DEFAULT '';`);
-      await pool.query(`
+        await pool.query(
+          `ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS device_id TEXT DEFAULT '';`
+        );
+        await pool.query(`ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS user_id TEXT;`);
+        await pool.query(
+          `ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS username TEXT DEFAULT '';`
+        );
+        await pool.query(
+          `ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS mode TEXT DEFAULT 'daily';`
+        );
+        await pool.query(
+          `ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS correct_count INT DEFAULT 0;`
+        );
+        await pool.query(
+          `ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS total_questions INT DEFAULT 1;`
+        );
+        await pool.query(
+          `ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS quiz_date TEXT DEFAULT '';`
+        );
+        await pool.query(`
         DO $$
         BEGIN
           ALTER TABLE quiz_submissions ALTER COLUMN player_id DROP NOT NULL;
@@ -863,7 +949,7 @@ export async function ensureSchema(): Promise<void> {
           WHEN others THEN NULL;
         END $$;
       `);
-      await pool.query(`
+        await pool.query(`
         DO $$
         BEGIN
           ALTER TABLE quiz_submissions ALTER COLUMN quiz_mode DROP NOT NULL;
@@ -872,7 +958,7 @@ export async function ensureSchema(): Promise<void> {
           WHEN others THEN NULL;
         END $$;
       `);
-      await pool.query(`
+        await pool.query(`
         DO $$
         BEGIN
           ALTER TABLE quiz_submissions ALTER COLUMN duration_sec DROP NOT NULL;
@@ -881,7 +967,7 @@ export async function ensureSchema(): Promise<void> {
           WHEN others THEN NULL;
         END $$;
       `);
-      await pool.query(`
+        await pool.query(`
         DO $$
         BEGIN
           ALTER TABLE quiz_submissions ALTER COLUMN question_count DROP NOT NULL;
@@ -891,14 +977,14 @@ export async function ensureSchema(): Promise<void> {
         END $$;
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_quiz_submissions_mode_date
           ON quiz_submissions (mode, quiz_date, score DESC);
       `);
 
-      await ensureQuizSubmissionsDailyOnceIndex(pool);
+        await ensureQuizSubmissionsDailyOnceIndex(pool);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS duel_rooms (
           code TEXT PRIMARY KEY,
           mode TEXT NOT NULL DEFAULT 'duel',
@@ -916,15 +1002,27 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
-      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS kicked_ids JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS kicked_actor_keys JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS starts_at TIMESTAMPTZ;`);
-      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();`);
-      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS round_seconds INT DEFAULT 20;`);
-      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS current_round INT DEFAULT 0;`);
-      await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS max_players INT DEFAULT 40;`);
+        await pool.query(
+          `ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS kicked_ids JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS kicked_actor_keys JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(`ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS starts_at TIMESTAMPTZ;`);
+        await pool.query(
+          `ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();`
+        );
+        await pool.query(
+          `ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS round_seconds INT DEFAULT 20;`
+        );
+        await pool.query(
+          `ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS current_round INT DEFAULT 0;`
+        );
+        await pool.query(
+          `ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS max_players INT DEFAULT 40;`
+        );
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS vocabulary_cards (
           id TEXT PRIMARY KEY,
           word TEXT NOT NULL,
@@ -955,27 +1053,59 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS cefr_level TEXT DEFAULT 'B2';`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS synonyms JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS gif_url TEXT;`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS gif_query TEXT;`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_type TEXT DEFAULT 'gif';`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_source TEXT;`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_credit TEXT;`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS poster_url TEXT;`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS target_lang TEXT NOT NULL DEFAULT 'en';`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS native_lang TEXT NOT NULL DEFAULT 'tr';`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS romanization TEXT;`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS exam_tags TEXT[] DEFAULT '{}'::text[];`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS nuance_native TEXT;`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_provider TEXT;`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_mp4_url TEXT;`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_poster_url TEXT;`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_aspect_ratio TEXT;`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_alternatives JSONB DEFAULT '[]'::jsonb;`);
-      await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS visual_intent_queries JSONB DEFAULT '{}'::jsonb;`);
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS cefr_level TEXT DEFAULT 'B2';`
+        );
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS synonyms JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS gif_url TEXT;`);
+        await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS gif_query TEXT;`);
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_type TEXT DEFAULT 'gif';`
+        );
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_source TEXT;`
+        );
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_credit TEXT;`
+        );
+        await pool.query(`ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS poster_url TEXT;`);
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS target_lang TEXT NOT NULL DEFAULT 'en';`
+        );
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS native_lang TEXT NOT NULL DEFAULT 'tr';`
+        );
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS romanization TEXT;`
+        );
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS exam_tags TEXT[] DEFAULT '{}'::text[];`
+        );
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS nuance_native TEXT;`
+        );
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_provider TEXT;`
+        );
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_mp4_url TEXT;`
+        );
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_poster_url TEXT;`
+        );
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_aspect_ratio TEXT;`
+        );
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS media_alternatives JSONB DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE vocabulary_cards ADD COLUMN IF NOT EXISTS visual_intent_queries JSONB DEFAULT '{}'::jsonb;`
+        );
 
-      await pool.query(`
+        await pool.query(`
         DO $$
         DECLARE
           con_name TEXT;
@@ -1030,27 +1160,27 @@ export async function ensureSchema(): Promise<void> {
         END $$;
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE UNIQUE INDEX IF NOT EXISTS idx_vocabulary_cards_word_pair
           ON vocabulary_cards (word, target_lang, native_lang);
       `);
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_vocabulary_cards_lang_pair_cefr
           ON vocabulary_cards (target_lang, native_lang, cefr_level, created_at DESC);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_vocabulary_cards_created
           ON vocabulary_cards (created_at DESC);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_vocabulary_cards_missing_gif
           ON vocabulary_cards (created_at DESC)
           WHERE gif_url IS NULL OR TRIM(gif_url) = '';
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS contact_messages (
           id BIGSERIAL PRIMARY KEY,
           name TEXT NOT NULL,
@@ -1062,7 +1192,7 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS fact_likes (
           id BIGSERIAL PRIMARY KEY,
           fact_slug TEXT NOT NULL,
@@ -1072,7 +1202,7 @@ export async function ensureSchema(): Promise<void> {
         );
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS scheduler_state (
           id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
           last_card_generation_at TIMESTAMPTZ,
@@ -1088,11 +1218,17 @@ export async function ensureSchema(): Promise<void> {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `);
-      await pool.query(`ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS provider_state JSONB DEFAULT '{}'::jsonb;`);
-      await pool.query(`ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS db_row_guard_paused BOOLEAN NOT NULL DEFAULT FALSE;`);
-      await pool.query(`ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS db_row_guard_notified_at TIMESTAMPTZ;`);
+        await pool.query(
+          `ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS provider_state JSONB DEFAULT '{}'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS db_row_guard_paused BOOLEAN NOT NULL DEFAULT FALSE;`
+        );
+        await pool.query(
+          `ALTER TABLE scheduler_state ADD COLUMN IF NOT EXISTS db_row_guard_notified_at TIMESTAMPTZ;`
+        );
 
-      await pool.query(`
+        await pool.query(`
         INSERT INTO scheduler_state (
           id,
           gif_hour_window_start,
@@ -1103,7 +1239,7 @@ export async function ensureSchema(): Promise<void> {
         ON CONFLICT (id) DO NOTHING;
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS challenges (
           code TEXT PRIMARY KEY,
           creator_nickname TEXT NOT NULL,
@@ -1117,15 +1253,15 @@ export async function ensureSchema(): Promise<void> {
           created_at TIMESTAMPTZ DEFAULT NOW()
         );
       `);
-      await pool.query(
-        `ALTER TABLE challenges ADD COLUMN IF NOT EXISTS questions_snapshot JSONB NOT NULL DEFAULT '[]'::jsonb;`
-      );
-      await pool.query(`
+        await pool.query(
+          `ALTER TABLE challenges ADD COLUMN IF NOT EXISTS questions_snapshot JSONB NOT NULL DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_challenges_created_at
           ON challenges (created_at DESC);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS daily_guess_attempts (
           id BIGSERIAL PRIMARY KEY,
           guess_date TEXT NOT NULL,
@@ -1136,12 +1272,12 @@ export async function ensureSchema(): Promise<void> {
           UNIQUE (guess_date, device_id)
         );
       `);
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_daily_guess_date_acc
           ON daily_guess_attempts (guess_date, accuracy_pct DESC);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS friend_leagues (
           code TEXT PRIMARY KEY,
           name TEXT NOT NULL,
@@ -1150,15 +1286,15 @@ export async function ensureSchema(): Promise<void> {
           created_at TIMESTAMPTZ DEFAULT NOW()
         );
       `);
-      await pool.query(
-        `ALTER TABLE friend_leagues ADD COLUMN IF NOT EXISTS creator_user_id TEXT;`
-      );
-      await pool.query(`
+        await pool.query(
+          `ALTER TABLE friend_leagues ADD COLUMN IF NOT EXISTS creator_user_id TEXT;`
+        );
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_friend_leagues_created_at
           ON friend_leagues (created_at DESC);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS friend_league_members (
           league_code TEXT NOT NULL REFERENCES friend_leagues(code) ON DELETE CASCADE,
           device_id TEXT NOT NULL,
@@ -1167,17 +1303,17 @@ export async function ensureSchema(): Promise<void> {
           PRIMARY KEY (league_code, device_id)
         );
       `);
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_friend_league_members_user_id
           ON friend_league_members (user_id)
           WHERE user_id IS NOT NULL;
       `);
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_friend_league_members_device_id
           ON friend_league_members (device_id);
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS stories (
           id TEXT PRIMARY KEY,
           owner_user_id TEXT,
@@ -1195,39 +1331,43 @@ export async function ensureSchema(): Promise<void> {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `);
-      await pool.query(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS owner_user_id TEXT;`);
-      await pool.query(
-        `ALTER TABLE stories ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`
-      );
-      await pool.query(
-        `ALTER TABLE stories ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT TRUE;`
-      );
-      await pool.query(
-        `ALTER TABLE stories ADD COLUMN IF NOT EXISTS allow_embed BOOLEAN NOT NULL DEFAULT TRUE;`
-      );
-      await pool.query(
-        `ALTER TABLE stories ADD COLUMN IF NOT EXISTS allowed_embed_domains JSONB NOT NULL DEFAULT '[]'::jsonb;`
-      );
-      await pool.query(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS cta_config JSONB DEFAULT '{}'::jsonb;`);
-      await pool.query(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS brand_theme JSONB DEFAULT '{}'::jsonb;`);
-      await pool.query(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS source_url TEXT;`);
-      await pool.query(`
+        await pool.query(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS owner_user_id TEXT;`);
+        await pool.query(
+          `ALTER TABLE stories ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`
+        );
+        await pool.query(
+          `ALTER TABLE stories ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT TRUE;`
+        );
+        await pool.query(
+          `ALTER TABLE stories ADD COLUMN IF NOT EXISTS allow_embed BOOLEAN NOT NULL DEFAULT TRUE;`
+        );
+        await pool.query(
+          `ALTER TABLE stories ADD COLUMN IF NOT EXISTS allowed_embed_domains JSONB NOT NULL DEFAULT '[]'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE stories ADD COLUMN IF NOT EXISTS cta_config JSONB DEFAULT '{}'::jsonb;`
+        );
+        await pool.query(
+          `ALTER TABLE stories ADD COLUMN IF NOT EXISTS brand_theme JSONB DEFAULT '{}'::jsonb;`
+        );
+        await pool.query(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS source_url TEXT;`);
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_stories_created_at
           ON stories (created_at DESC);
       `);
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_stories_owner_user_id
           ON stories (owner_user_id, created_at DESC)
           WHERE owner_user_id IS NOT NULL;
       `);
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS story_usage (
           bucket_key TEXT PRIMARY KEY,
           count INT NOT NULL DEFAULT 0,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `);
-      await pool.query(`
+        await pool.query(`
         CREATE TABLE IF NOT EXISTS story_events (
           id BIGSERIAL PRIMARY KEY,
           story_id TEXT NOT NULL,
@@ -1238,13 +1378,13 @@ export async function ensureSchema(): Promise<void> {
           created_at TIMESTAMPTZ DEFAULT NOW()
         );
       `);
-      await pool.query(`
+        await pool.query(`
         CREATE INDEX IF NOT EXISTS idx_story_events_story_created
           ON story_events (story_id, created_at DESC);
       `);
 
-      // Auto-recover crashed dyno locks left behind after unexpected restarts
-      await pool.query(`
+        // Auto-recover crashed dyno locks left behind after unexpected restarts
+        await pool.query(`
         UPDATE scheduler_state
         SET
           is_generating_cards = CASE
@@ -1279,7 +1419,7 @@ export async function ensureSchema(): Promise<void> {
           );
       `);
 
-      await pool.query(`
+        await pool.query(`
         CREATE OR REPLACE VIEW fact_engagement_summary AS
         SELECT
           f.id,
@@ -1326,8 +1466,8 @@ export async function ensureSchema(): Promise<void> {
           f.created_at;
       `);
 
-      await seedInitialFactsIfEmpty(pool);
-      await seedInitialVocabularyIfMissing(pool);
+        await seedInitialFactsIfEmpty(pool);
+        await seedInitialVocabularyIfMissing(pool);
       } finally {
         if (lockAcquired) {
           await lockClient
@@ -1352,10 +1492,7 @@ function sanitizeSourceUrl(url?: string | null): string | undefined {
   const trimmed = url.trim();
   // Absolute http(s) only — never promote IPA `/ˈ…/` or other relative paths into hrefs.
   // Inline IPA check (avoid circular import with utils that may pull db types).
-  if (
-    trimmed.startsWith('/') &&
-    /[ˈˌːɑɒæəɜɪʊʌθðʃʒŋɡ]/.test(trimmed)
-  ) {
+  if (trimmed.startsWith('/') && /[ˈˌːɑɒæəɜɪʊʌθðʃʒŋɡ]/.test(trimmed)) {
     return undefined;
   }
   if (/^https?:\/\//i.test(trimmed)) {
@@ -1634,9 +1771,33 @@ function deriveFallbackVisualQuery(row: DbFactRow): string | undefined {
     return row.visual_query.trim();
   }
   const stopWords = new Set([
-    'the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'over', 'most',
-    'more', 'than', 'every', 'about', 'what', 'when', 'where', 'which', 'only',
-    'tr', 'en', 'fact', 'record', 'average', 'daily', 'global', 'world',
+    'the',
+    'and',
+    'for',
+    'with',
+    'from',
+    'that',
+    'this',
+    'into',
+    'over',
+    'most',
+    'more',
+    'than',
+    'every',
+    'about',
+    'what',
+    'when',
+    'where',
+    'which',
+    'only',
+    'tr',
+    'en',
+    'fact',
+    'record',
+    'average',
+    'daily',
+    'global',
+    'world',
   ]);
   const baseText = (row.title_en || row.slug || '').toLowerCase();
   const words = baseText
@@ -1759,13 +1920,8 @@ function buildSynthesizedQuiz(input: SynthesizedQuizInput): FactQuizContent {
   const safeBase = Math.abs(answerVal) >= 1 ? answerVal : 10;
   const span = Math.max(4, Math.abs(maxVal - minVal));
   const cand1 =
-    answerVal > 0 && answerVal * 3.5 <= maxVal * 2
-      ? answerVal * 3.5
-      : answerVal - span * 0.45;
-  const cand2 =
-    answerVal > 4
-      ? Math.max(minVal, answerVal / 4)
-      : safeBase + span * 0.65;
+    answerVal > 0 && answerVal * 3.5 <= maxVal * 2 ? answerVal * 3.5 : answerVal - span * 0.45;
+  const cand2 = answerVal > 4 ? Math.max(minVal, answerVal / 4) : safeBase + span * 0.65;
 
   const correctStr = formatNumericValue(answerVal, unit, lang);
   let d1 = formatDist(cand1);
@@ -1854,9 +2010,7 @@ function parseMediaAlternatives(raw: unknown): MediaAlternative[] | undefined {
 function parseStringArray(raw: unknown): string[] | undefined {
   const parsed = parseJsonValue(raw);
   if (!Array.isArray(parsed)) return undefined;
-  const out = parsed
-    .map((item) => (typeof item === 'string' ? item.trim() : ''))
-    .filter(Boolean);
+  const out = parsed.map((item) => (typeof item === 'string' ? item.trim() : '')).filter(Boolean);
   return out.length > 0 ? out : undefined;
 }
 
@@ -1882,25 +2036,19 @@ export function mapDbRowToFactCard(row: DbFactRow, preloadedSeedFacts?: FactCard
   const safeGifUrl = sanitizeHttpsMediaUrl(row.gif_url);
   const safePosterUrl = sanitizeHttpsMediaUrl(row.poster_url);
   const dbTranslations = parseOptionalRecord(row.translations) as
-    | FactCard['translations']
-    | undefined;
+    FactCard['translations'] | undefined;
   const dbRelatedSlugs = parseStringArray(row.related_slugs);
   const dbMediaAlts = parseMediaAlternatives(row.media_alternatives);
   const dbVisualIntentQueries = parseStringRecord(row.visual_intent_queries);
   const dbGuessHistogram = parseOptionalRecord(row.guess_histogram) as
-    | Record<string, number>
-    | undefined;
-  const dbMythFact = parseOptionalRecord(row.myth_fact_payload) as
-    | MythFactPayload
-    | undefined;
+    Record<string, number> | undefined;
+  const dbMythFact = parseOptionalRecord(row.myth_fact_payload) as MythFactPayload | undefined;
   const dbTimeline = parseJsonValue(row.timeline_payload);
   const parsedTimeline = Array.isArray(dbTimeline)
     ? (dbTimeline as TimelineEventItem[])
     : undefined;
   const cardType = row.card_type?.trim() as FactCardType | undefined;
-  const verificationStatus = row.verification_status?.trim() as
-    | FactVerificationStatus
-    | undefined;
+  const verificationStatus = row.verification_status?.trim() as FactVerificationStatus | undefined;
   const seriesSlug = row.series_slug?.trim() || undefined;
 
   if (staticMatch) {
@@ -1939,9 +2087,7 @@ export function mapDbRowToFactCard(row: DbFactRow, preloadedSeedFacts?: FactCard
       ...(dbGuessHistogram || staticMatch.guessHistogram
         ? { guessHistogram: dbGuessHistogram ?? staticMatch.guessHistogram }
         : {}),
-      ...(cardType || staticMatch.cardType
-        ? { cardType: cardType || staticMatch.cardType }
-        : {}),
+      ...(cardType || staticMatch.cardType ? { cardType: cardType || staticMatch.cardType } : {}),
       ...(verificationStatus || staticMatch.verificationStatus
         ? { verificationStatus: verificationStatus || staticMatch.verificationStatus }
         : {}),
@@ -2136,71 +2282,63 @@ function buildStaticServerEntries(seedFacts = loadSeedFactsFromDisk()): ServerFa
   }));
 }
 
-export const fetchFactsWithSourceServer = cache(
-  async (): Promise<ServerFactsFetchResult> => {
-    const seedFacts = loadSeedFactsFromDisk();
-    const staticEntries = buildStaticServerEntries(seedFacts);
+export const fetchFactsWithSourceServer = cache(async (): Promise<ServerFactsFetchResult> => {
+  const seedFacts = loadSeedFactsFromDisk();
+  const staticEntries = buildStaticServerEntries(seedFacts);
 
-    if (!hasDatabaseUrl()) {
-      return { source: 'local', entries: staticEntries };
+  if (!hasDatabaseUrl()) {
+    return { source: 'local', entries: staticEntries };
+  }
+
+  try {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      await ensureSchema();
+    }
+    const pool = getPool();
+    const result = await pool.query<DbFactRow>(
+      'SELECT * FROM facts ORDER BY created_at DESC, id DESC'
+    );
+
+    if (result.rows.length === 0) {
+      return { source: 'postgres', entries: staticEntries };
     }
 
-    try {
-      if (process.env.NEXT_PHASE !== 'phase-production-build') {
-        await ensureSchema();
-      }
-      const pool = getPool();
-      const result = await pool.query<DbFactRow>(
-        'SELECT * FROM facts ORDER BY created_at DESC, id DESC'
+    const seenKeys = new Set<string>();
+    const combined: ServerFactEntry[] = [];
+
+    for (const row of result.rows) {
+      const card = mapDbRowToFactCard(row, seedFacts);
+      if (isRetiredDuplicateFact(card)) continue;
+      const updatedAt = parseTimestamp(row.created_at ?? card.createdAt);
+      const keys = [row.slug, getFactPrimarySlug(card), card.id, card.en.slug, card.tr.slug].filter(
+        Boolean
       );
-
-      if (result.rows.length === 0) {
-        return { source: 'postgres', entries: staticEntries };
-      }
-
-      const seenKeys = new Set<string>();
-      const combined: ServerFactEntry[] = [];
-
-      for (const row of result.rows) {
-        const card = mapDbRowToFactCard(row, seedFacts);
-        if (isRetiredDuplicateFact(card)) continue;
-        const updatedAt = parseTimestamp(row.created_at ?? card.createdAt);
-        const keys = [
-          row.slug,
-          getFactPrimarySlug(card),
-          card.id,
-          card.en.slug,
-          card.tr.slug,
-        ].filter(Boolean);
-        keys.forEach((k) => seenKeys.add(k));
-        combined.push({ fact: card, updatedAt });
-      }
-
-      for (const entry of staticEntries) {
-        const f = entry.fact;
-        if (isRetiredDuplicateFact(f)) continue;
-        const keys = [getFactPrimarySlug(f), f.id, f.en.slug, f.tr.slug].filter(Boolean);
-        const alreadyPresent = keys.some((k) => seenKeys.has(k));
-        if (!alreadyPresent) {
-          keys.forEach((k) => seenKeys.add(k));
-          combined.push(entry);
-        }
-      }
-
-      return { source: 'postgres', entries: combined };
-    } catch (err) {
-      console.error('[lib/db] fetchFactsWithSourceServer fallback to static facts:', err);
-      return { source: 'local', entries: staticEntries };
+      keys.forEach((k) => seenKeys.add(k));
+      combined.push({ fact: card, updatedAt });
     }
-  }
-);
 
-export const getAllFactsWithTimestampsServer = cache(
-  async (): Promise<ServerFactEntry[]> => {
-    const result = await fetchFactsWithSourceServer();
-    return result.entries;
+    for (const entry of staticEntries) {
+      const f = entry.fact;
+      if (isRetiredDuplicateFact(f)) continue;
+      const keys = [getFactPrimarySlug(f), f.id, f.en.slug, f.tr.slug].filter(Boolean);
+      const alreadyPresent = keys.some((k) => seenKeys.has(k));
+      if (!alreadyPresent) {
+        keys.forEach((k) => seenKeys.add(k));
+        combined.push(entry);
+      }
+    }
+
+    return { source: 'postgres', entries: combined };
+  } catch (err) {
+    console.error('[lib/db] fetchFactsWithSourceServer fallback to static facts:', err);
+    return { source: 'local', entries: staticEntries };
   }
-);
+});
+
+export const getAllFactsWithTimestampsServer = cache(async (): Promise<ServerFactEntry[]> => {
+  const result = await fetchFactsWithSourceServer();
+  return result.entries;
+});
 
 // =========================================================================
 // Live Vocabulary Cards (Postgres `vocabulary_cards` + static fallback)
@@ -2254,7 +2392,9 @@ const PART_OF_SPEECH_ALIASES: Record<string, VocabPartOfSpeech> = {
 };
 
 function normalizePartOfSpeech(raw: unknown): VocabPartOfSpeech {
-  const clean = String(raw || '').trim().toLowerCase();
+  const clean = String(raw || '')
+    .trim()
+    .toLowerCase();
   if (VALID_PARTS_OF_SPEECH.has(clean as VocabPartOfSpeech)) {
     return clean as VocabPartOfSpeech;
   }
@@ -2409,7 +2549,8 @@ export function mapDbVocabularyRow(row: DbVocabularyRow): VocabularyCard | null 
   const synonyms = parseVocabSynonyms(row.synonyms);
   const gifUrl = sanitizeHttpsMediaUrl(row.gif_url);
   const posterUrl = sanitizeHttpsMediaUrl(row.poster_url);
-  const gifQuery = typeof row.gif_query === 'string' && row.gif_query.trim() ? row.gif_query.trim() : undefined;
+  const gifQuery =
+    typeof row.gif_query === 'string' && row.gif_query.trim() ? row.gif_query.trim() : undefined;
   const mediaMp4Url = sanitizeHttpsMediaUrl(row.media_mp4_url);
   const mediaPosterUrl = sanitizeHttpsMediaUrl(row.media_poster_url);
   const examTags = parseStringArray(row.exam_tags);
@@ -2790,26 +2931,24 @@ export const getFactsByCategoryServer = cache(
   }
 );
 
-export const getFactBySlugServer = cache(
-  async (slug: string): Promise<FactCard | undefined> => {
-    const normalized = slug.trim();
-    if (!normalized) return undefined;
+export const getFactBySlugServer = cache(async (slug: string): Promise<FactCard | undefined> => {
+  const normalized = slug.trim();
+  if (!normalized) return undefined;
 
-    const allFacts = await getAllFactsServer();
-    const direct = allFacts.find(
-      (item) =>
-        item.slug === normalized ||
-        getFactPrimarySlug(item) === normalized ||
-        item.en.slug === normalized ||
-        item.tr.slug === normalized ||
-        item.id === normalized
-    );
-    if (direct) return direct;
+  const allFacts = await getAllFactsServer();
+  const direct = allFacts.find(
+    (item) =>
+      item.slug === normalized ||
+      getFactPrimarySlug(item) === normalized ||
+      item.en.slug === normalized ||
+      item.tr.slug === normalized ||
+      item.id === normalized
+  );
+  if (direct) return direct;
 
-    const legacyId = LEGACY_SLUG_TO_FACT_ID[normalized];
-    return legacyId ? allFacts.find((item) => item.id === legacyId) : undefined;
-  }
-);
+  const legacyId = LEGACY_SLUG_TO_FACT_ID[normalized];
+  return legacyId ? allFacts.find((item) => item.id === legacyId) : undefined;
+});
 
 // =========================================================================
 // Wave 1 Typed DB Helpers (`ui_translations`, `facts.translations`,
@@ -2831,7 +2970,7 @@ export async function getUiTranslationsServer(
       [cleanLang]
     );
     const row = res.rows[0];
-    return row ? parseStringRecord(row.strings) ?? null : null;
+    return row ? (parseStringRecord(row.strings) ?? null) : null;
   } catch (err) {
     console.warn('[lib/db] getUiTranslationsServer failed for %s:', cleanLang, err);
     return null;
@@ -2876,7 +3015,7 @@ export async function getFactTranslationsServer(
       'SELECT translations FROM facts WHERE slug = $1 LIMIT 1',
       [cleanSlug]
     );
-    return res.rows[0] ? parseOptionalRecord(res.rows[0].translations) ?? null : null;
+    return res.rows[0] ? (parseOptionalRecord(res.rows[0].translations) ?? null) : null;
   } catch (err) {
     console.warn('[lib/db] getFactTranslationsServer failed for %s:', cleanSlug, err);
     return null;
@@ -3034,7 +3173,9 @@ function mapDbSrsRow(row: DbSrsRow): SrsQueueItem {
     intervalDays: Number(row.interval_days ?? 1),
     repetitions: Number(row.repetitions ?? 0),
     nextReviewAt: parseTimestamp(row.next_review_at).toISOString(),
-    lastReviewedAt: row.last_reviewed_at ? parseTimestamp(row.last_reviewed_at).toISOString() : null,
+    lastReviewedAt: row.last_reviewed_at
+      ? parseTimestamp(row.last_reviewed_at).toISOString()
+      : null,
     createdAt: parseTimestamp(row.created_at).toISOString(),
   };
 }
@@ -3161,16 +3302,16 @@ function mapDbGuessBucketRow(row: DbGuessBucketRow): FactGuessBucket {
   return {
     factSlug: row.fact_slug,
     bucketIndex: Number(row.bucket_index),
-    bucketMin: row.bucket_min !== null && row.bucket_min !== undefined ? Number(row.bucket_min) : null,
-    bucketMax: row.bucket_max !== null && row.bucket_max !== undefined ? Number(row.bucket_max) : null,
+    bucketMin:
+      row.bucket_min !== null && row.bucket_min !== undefined ? Number(row.bucket_min) : null,
+    bucketMax:
+      row.bucket_max !== null && row.bucket_max !== undefined ? Number(row.bucket_max) : null,
     count: Number(row.count ?? 0),
     updatedAt: parseTimestamp(row.updated_at).toISOString(),
   };
 }
 
-export async function getFactGuessHistogramServer(
-  factSlug: string
-): Promise<FactGuessBucket[]> {
+export async function getFactGuessHistogramServer(factSlug: string): Promise<FactGuessBucket[]> {
   const cleanSlug = factSlug.trim();
   if (!cleanSlug || !hasDatabaseUrl()) return [];
   try {
@@ -3216,4 +3357,3 @@ export async function incrementFactGuessBucketServer(
     return [];
   }
 }
-

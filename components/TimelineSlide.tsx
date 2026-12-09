@@ -115,7 +115,8 @@ const TIMELINE_COPY: Record<EnabledLanguageCode, TimelineCopy> = {
   },
   fr: {
     badge: 'DÉFI CHRONOLOGIQUE',
-    instruction: 'Glissez ou touchez deux événements pour les ordonner du plus ancien au plus récent.',
+    instruction:
+      'Glissez ou touchez deux événements pour les ordonner du plus ancien au plus récent.',
     earliest: 'Plus ancien',
     latest: 'Plus récent',
     lockBtn: 'Valider l’ordre',
@@ -235,7 +236,10 @@ function buildInitialShuffledEvents(
             ? [
                 { year: '1903', title: fact[uiLang].title },
                 { year: '1969', title: fact[uiLang].factText.slice(0, 64) },
-                { year: '2024', title: fact[uiLang].deepDiveDetail.slice(0, 64) || fact[uiLang].title },
+                {
+                  year: '2024',
+                  title: fact[uiLang].deepDiveDetail.slice(0, 64) || fact[uiLang].title,
+                },
               ]
             : []),
         ].slice(0, 3);
@@ -339,9 +343,7 @@ export default function TimelineSlide({
     setSelectedKey(null);
     setLocked(true);
 
-    const correctCount = ordered.filter(
-      (item, idx) => item._key === sorted[idx]?._key
-    ).length;
+    const correctCount = ordered.filter((item, idx) => item._key === sorted[idx]?._key).length;
     const isPerfect = correctCount === sorted.length;
     const xpAwarded = isPerfect ? 25 : correctCount >= 1 ? 15 : 10;
 
@@ -459,10 +461,7 @@ export default function TimelineSlide({
                   }`}
                 >
                   {!locked ? (
-                    <span
-                      className="touch-none text-cik-text-3"
-                      aria-hidden="true"
-                    >
+                    <span className="touch-none text-cik-text-3" aria-hidden="true">
                       <GripVertical className="h-4 w-4 shrink-0" />
                     </span>
                   ) : isRightPlace ? (
@@ -545,9 +544,7 @@ export default function TimelineSlide({
             >
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-cik-md border border-cik-line bg-cik-surface-2 px-3.5 py-2.5">
                 <span className="cik-footnote font-bold text-cik-text">
-                  {isPerfect
-                    ? copy.perfectLabel
-                    : copy.partialLabel(correctCount, sorted.length)}
+                  {isPerfect ? copy.perfectLabel : copy.partialLabel(correctCount, sorted.length)}
                 </span>
                 <span className="cik-caption-1 cik-tabular inline-flex items-center gap-1 rounded-pill bg-cik-butter px-2.5 py-1 text-cik-butter-text">
                   <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />+{xpEarned} XP

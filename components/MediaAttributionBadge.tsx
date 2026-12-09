@@ -4,7 +4,11 @@ import React from 'react';
 import { BookOpen, Clapperboard, ImageIcon } from 'lucide-react';
 import PoweredByGiphyBadge from '@/components/PoweredByGiphyBadge';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
-import { detectMediaProvider, type DetectableMediaCard, type MediaProviderId } from '@/lib/mediaProvider';
+import {
+  detectMediaProvider,
+  type DetectableMediaCard,
+  type MediaProviderId,
+} from '@/lib/mediaProvider';
 import type { Language } from '@/i18n/translations';
 
 const PEXELS_CREDIT_COPY: Record<EnabledLanguageCode, string> = {
@@ -115,7 +119,13 @@ export default function MediaAttributionBadge({
   const provider = detectMediaProvider(card);
   if (!provider || !card) return null;
 
-  const mediaHref = firstHttps(card.videoUrl, card.mediaUrl, card.gifUrl, card.imageUrl, card.posterUrl);
+  const mediaHref = firstHttps(
+    card.videoUrl,
+    card.mediaUrl,
+    card.gifUrl,
+    card.imageUrl,
+    card.posterUrl
+  );
   const author = (card.author || '').trim() || namedCredit(card.mediaCredit, provider.id);
   const license = (card.license || '').trim();
   const uiLang: EnabledLanguageCode =
@@ -145,7 +155,12 @@ export default function MediaAttributionBadge({
           </a>
           {author ? <span className="cik-caption-2 min-w-0">{author}</span> : null}
           {mediaHref ? (
-            <a href={mediaHref} target="_blank" rel="noopener noreferrer" className="cik-caption-2 text-cik-cta underline">
+            <a
+              href={mediaHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="cik-caption-2 text-cik-cta underline"
+            >
               {MEDIA_LINK_COPY[uiLang] ?? MEDIA_LINK_COPY.en}
             </a>
           ) : null}

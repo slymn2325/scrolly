@@ -364,9 +364,10 @@ function buildQuickGuessFromSegment(
   lang: StoryLanguage,
   allSegments: string[]
 ): { question: string; options: string[]; correctIndex: number } {
-  const numMatch = /\b(\d+(?:[.,]\d+)?)\s*(%|km|m|mm|cm|saniye|dakika|saat|yıl|kat|derece|°C|°F|million|billion|years|percent|seconds|hours|meters)?/i.exec(
-    segment
-  );
+  const numMatch =
+    /\b(\d+(?:[.,]\d+)?)\s*(%|km|m|mm|cm|saniye|dakika|saat|yıl|kat|derece|°C|°F|million|billion|years|percent|seconds|hours|meters)?/i.exec(
+      segment
+    );
 
   if (numMatch?.[1]) {
     const rawNumStr = numMatch[1].replace(',', '.');
@@ -403,7 +404,9 @@ function buildQuickGuessFromSegment(
     .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 5);
-  const keyword = words[Math.min(words.length - 1, Math.floor(words.length / 2))] || (lang === 'tr' ? 'Temel Bulgu' : 'Key Finding');
+  const keyword =
+    words[Math.min(words.length - 1, Math.floor(words.length / 2))] ||
+    (lang === 'tr' ? 'Temel Bulgu' : 'Key Finding');
 
   const otherSegment = allSegments[(idx + 1) % allSegments.length] || segment;
   const distractorPool = otherSegment
@@ -415,7 +418,9 @@ function buildQuickGuessFromSegment(
   const d2 = distractorPool[1] || (lang === 'tr' ? 'Rastgele Dağılım' : 'Random Drift');
   const uniqueOpts = [...new Set([keyword, d1, d2])];
   while (uniqueOpts.length < 3) {
-    uniqueOpts.push(lang === 'tr' ? `Seçenek ${uniqueOpts.length + 1}` : `Choice ${uniqueOpts.length + 1}`);
+    uniqueOpts.push(
+      lang === 'tr' ? `Seçenek ${uniqueOpts.length + 1}` : `Choice ${uniqueOpts.length + 1}`
+    );
   }
   const rotatedIdx = idx % 3;
   const arranged =
@@ -506,8 +511,7 @@ async function attachAutoMediaToCards(
   for (let idx = 0; idx < cards.length; idx += 1) {
     const card = cards[idx];
     const gradientId =
-      card.gradientId ||
-      STORY_GRADIENT_PRESETS[idx % STORY_GRADIENT_PRESETS.length].id;
+      card.gradientId || STORY_GRADIENT_PRESETS[idx % STORY_GRADIENT_PRESETS.length].id;
 
     if (card.mediaUrl) {
       usedUrls.add(card.mediaUrl);
@@ -531,7 +535,12 @@ async function attachAutoMediaToCards(
       'science discovery cosmos';
 
     let mediaUrl = '';
-    const mediaAlternatives: Array<{ url: string; posterUrl?: string; provider?: string; type?: string }> = [];
+    const mediaAlternatives: Array<{
+      url: string;
+      posterUrl?: string;
+      provider?: string;
+      type?: string;
+    }> = [];
 
     try {
       const direct = await resolveServerGifForQuery(rawQuery);
@@ -658,11 +667,7 @@ export async function generateStoryDraft(input: {
     cardCount,
   });
 
-  const enrichedFallback = await attachAutoMediaToCards(
-    fallback.cards,
-    [],
-    language
-  );
+  const enrichedFallback = await attachAutoMediaToCards(fallback.cards, [], language);
 
   return {
     mode: 'structured_fallback',

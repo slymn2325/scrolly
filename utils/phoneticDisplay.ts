@@ -10,7 +10,9 @@ const IPA_SYMBOL_PATTERN = /[ˈˌːəɪʊæɒʌɜʃʒθðŋɡɾɑɔɛ]/u;
 const IPA_ESCAPE_PATTERN = /\\[uʊiɪeɛæɑɒɔoʊəɜ]/;
 
 export function sanitizePhoneticText(raw: string | null | undefined): string {
-  return String(raw || '').trim().slice(0, 80);
+  return String(raw || '')
+    .trim()
+    .slice(0, 80);
 }
 
 /** Display form that looks like IPA but is not a crawlable relative path. */

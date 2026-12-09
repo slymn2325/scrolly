@@ -58,7 +58,11 @@ function visibleCardStill(): string | null {
   return bestSrc || null;
 }
 
-function stillFromMedia(url?: string | null, posterUrl?: string | null, mediaType?: string | null): string | null {
+function stillFromMedia(
+  url?: string | null,
+  posterUrl?: string | null,
+  mediaType?: string | null
+): string | null {
   const poster = staticPosterUrl(url, posterUrl);
   if (poster) return poster;
   const rawPoster = (posterUrl || '').trim();
@@ -213,7 +217,8 @@ export default function StoryShareModal({
 
   useEffect(() => {
     if (!open || !mounted) return;
-    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     panelRef.current?.focus();
 
     const onKey = (event: KeyboardEvent) => {
@@ -330,8 +335,7 @@ export default function StoryShareModal({
   const buildSharePayload = (targetFact: FactCard) => {
     const resolvedLocalized =
       localized && targetFact.id === fact?.id ? localized : targetFact[baseLang];
-    const origin =
-      typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live';
     const isVocabFact = targetFact.sketchType === 'vocabulary';
     const shareUrl = isVocabFact
       ? baseLang === 'tr' && resolvedLocalized.title
@@ -390,7 +394,10 @@ export default function StoryShareModal({
     const slug = getFactPrimarySlug(fact);
     const isVocab = fact.sketchType === 'vocabulary';
     const ogUrl = isVocab
-      ? buildOgImagePath({ kind: 'learn', pair: 'tr-en', slug: fact.id || slug, lang: baseLang }, 'story')
+      ? buildOgImagePath(
+          { kind: 'learn', pair: 'tr-en', slug: fact.id || slug, lang: baseLang },
+          'story'
+        )
       : buildOgImagePath({ kind: 'fact', slug, lang: activeUiLang }, 'story');
     const { localized: shareLocalized, shareUrl, shareText } = buildSharePayload(fact);
 
@@ -405,20 +412,22 @@ export default function StoryShareModal({
 
       if (result.method === 'shared') {
         setOgStoryStatusMsg(
-          activeUiLang === 'tr' ? '9:16 Story paylaşıldı ✓' : '9:16 Story shared ✓',
+          activeUiLang === 'tr' ? '9:16 Story paylaşıldı ✓' : '9:16 Story shared ✓'
         );
       } else if (result.method === 'downloaded') {
         setDownloadedFeedback(true);
         setTimeout(() => setDownloadedFeedback(false), 2400);
         setShowQuickShareMenu(true);
         setOgStoryStatusMsg(
-          activeUiLang === 'tr' ? '9:16 Story PNG olarak indirildi ✓' : '9:16 Story PNG downloaded ✓',
+          activeUiLang === 'tr'
+            ? '9:16 Story PNG olarak indirildi ✓'
+            : '9:16 Story PNG downloaded ✓'
         );
       } else if (result.method === 'error') {
         setOgStoryStatusMsg(
           activeUiLang === 'tr'
             ? '9:16 Story hazırlanırken hata oluştu.'
-            : 'Could not generate 9:16 Story PNG.',
+            : 'Could not generate 9:16 Story PNG.'
         );
       }
     } finally {
@@ -462,7 +471,7 @@ export default function StoryShareModal({
 
         triggerDownload(media.objectUrl, media.filename, false);
         setGifStatusMsg(
-          lang === 'tr' ? `İndirildi: ${media.filename}` : `Downloaded: ${media.filename}`,
+          lang === 'tr' ? `İndirildi: ${media.filename}` : `Downloaded: ${media.filename}`
         );
       } finally {
         window.setTimeout(() => URL.revokeObjectURL(media.objectUrl), 1500);
@@ -471,7 +480,7 @@ export default function StoryShareModal({
       setGifStatusMsg(
         lang === 'tr'
           ? 'GIF indirilemedi. Hikaye kartını PNG olarak paylaşabilirsin.'
-          : 'Could not fetch the GIF. Share the story card as a PNG.',
+          : 'Could not fetch the GIF. Share the story card as a PNG.'
       );
     } finally {
       setDownloadingGif(false);
@@ -625,7 +634,9 @@ export default function StoryShareModal({
 
             <div className="relative mx-auto mt-4 aspect-[9/16] w-40 overflow-hidden rounded-cik-lg bg-cik-pink">
               {previewSrc ? <StoryPreviewMedia src={previewSrc} onReady={markPreview} /> : null}
-              {!previewHasImage && <Skeleton className="absolute inset-0 h-full w-full rounded-cik-lg" />}
+              {!previewHasImage && (
+                <Skeleton className="absolute inset-0 h-full w-full rounded-cik-lg" />
+              )}
               {generating && (
                 <div
                   data-testid="story-share-loading-indicator"
@@ -641,7 +652,9 @@ export default function StoryShareModal({
                     {localized?.title ?? fact[baseLang].title}
                   </p>
                   <p className="cik-caption-2 mt-1 text-cik-bg">scrolly.live</p>
-                  {providerLabel ? <p className="cik-caption-2 mt-1 text-cik-bg">{providerLabel}</p> : null}
+                  {providerLabel ? (
+                    <p className="cik-caption-2 mt-1 text-cik-bg">{providerLabel}</p>
+                  ) : null}
                 </div>
               )}
             </div>
@@ -651,17 +664,25 @@ export default function StoryShareModal({
             ) : null}
 
             {downloadedFeedback && (
-              <p className="cik-footnote mt-3 text-center text-cik-mint-text">{t.storyDownloadSavedToast}</p>
+              <p className="cik-footnote mt-3 text-center text-cik-mint-text">
+                {t.storyDownloadSavedToast}
+              </p>
             )}
 
             {gifStatusMsg && (
-              <p data-testid="story-gif-status" className="cik-footnote mt-2 text-center text-cik-text-2">
+              <p
+                data-testid="story-gif-status"
+                className="cik-footnote mt-2 text-center text-cik-text-2"
+              >
                 {gifStatusMsg}
               </p>
             )}
 
             {ogStoryStatusMsg && (
-              <p data-testid="story-og-status" className="cik-footnote mt-2 text-center text-cik-mint-text">
+              <p
+                data-testid="story-og-status"
+                className="cik-footnote mt-2 text-center text-cik-mint-text"
+              >
                 {ogStoryStatusMsg}
               </p>
             )}
@@ -747,7 +768,10 @@ export default function StoryShareModal({
               </div>
 
               {showQuickShareMenu && (
-                <div data-testid="story-quick-share-menu" className="rounded-cik-lg bg-cik-pink p-3">
+                <div
+                  data-testid="story-quick-share-menu"
+                  className="rounded-cik-lg bg-cik-pink p-3"
+                >
                   <p className="cik-footnote mb-2 text-center text-cik-text">
                     {lang === 'tr' ? 'Görsel indi. Paylaş:' : 'Image saved. Share it:'}
                   </p>
@@ -781,7 +805,15 @@ export default function StoryShareModal({
                       className="cik-caption-1 flex h-11 items-center justify-center gap-1 rounded-pill bg-cik-cta px-2 text-cik-on-cta"
                     >
                       <Copy size={16} strokeWidth={2} aria-hidden="true" />
-                      <span>{copiedLink ? (lang === 'tr' ? 'Kopya' : 'Copied') : lang === 'tr' ? 'Kopyala' : 'Copy'}</span>
+                      <span>
+                        {copiedLink
+                          ? lang === 'tr'
+                            ? 'Kopya'
+                            : 'Copied'
+                          : lang === 'tr'
+                            ? 'Kopyala'
+                            : 'Copy'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -791,6 +823,6 @@ export default function StoryShareModal({
         </motion.div>
       </div>
     </AnimatePresence>,
-    document.body,
+    document.body
   );
 }

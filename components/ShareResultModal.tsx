@@ -24,12 +24,7 @@ import GiphyReactionPicker, {
   type GiphyReactionItemDisplay,
   type ReactionGifSelection,
 } from '@/components/GiphyReactionPicker';
-import {
-  type CategoryId,
-  getCategoryMeta,
-  type Language,
-  translations,
-} from '@/i18n/translations';
+import { type CategoryId, getCategoryMeta, type Language, translations } from '@/i18n/translations';
 import { isShortRoomCode, type ScrollaRoom } from '@/lib/duelStore';
 import type { ChallengeQuestionSnapshot } from '@/types/challenge';
 import { copyTextToClipboard } from '@/utils/clipboard';
@@ -144,8 +139,7 @@ export default function ShareResultModal({
   );
   const wordleGrid = results.map((ok) => (ok ? '🟩' : '🟥')).join('');
   const catMeta = getCategoryMeta(badgeCategory);
-  const badgeLabel =
-    lang === 'tr' ? `${catMeta.badge.tr} Rozeti` : `${catMeta.badge.en} Badge`;
+  const badgeLabel = lang === 'tr' ? `${catMeta.badge.tr} Rozeti` : `${catMeta.badge.en} Badge`;
 
   const selfPlayer = useMemo(() => {
     if (!isRealServerDuel || !polledRoom) return null;
@@ -202,8 +196,7 @@ export default function ShareResultModal({
 
   const scoreWord = lang === 'tr' ? 'Puan' : 'Pts';
   const shareSummaryLine = `🧠 ${t.brandName}: ${earnedXp} ${scoreWord} • ${wordleGrid} • ${catMeta.emoji} ${badgeLabel}`;
-  const siteUrl =
-    typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live';
+  const siteUrl = typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live';
 
   const shareLang = lang === 'en' ? 'en' : 'tr';
   const isDailyResult = quizMode === 'daily' && Boolean(quizDate);
@@ -339,7 +332,12 @@ export default function ShareResultModal({
         particleCount: 24,
         spread: 75,
         origin: { y: 0.55 },
-        colors: [token('--accent-primary') || '#4F46E5', token('--accent-success') || '#059669', token('--accent-amber') || '#D97706', '#6366F1'].filter(Boolean),
+        colors: [
+          token('--accent-primary') || '#4F46E5',
+          token('--accent-success') || '#059669',
+          token('--accent-amber') || '#D97706',
+          '#6366F1',
+        ].filter(Boolean),
       });
     } catch {
       // Ignore confetti errors in headless environments
@@ -557,7 +555,9 @@ export default function ShareResultModal({
         <div className="text-center">
           <img
             src={
-              duelConfig ? STATE_ILLUSTRATION_PATHS.duelArena : STATE_ILLUSTRATION_PATHS.quizCelebration
+              duelConfig
+                ? STATE_ILLUSTRATION_PATHS.duelArena
+                : STATE_ILLUSTRATION_PATHS.quizCelebration
             }
             alt=""
             aria-hidden="true"
@@ -597,9 +597,16 @@ export default function ShareResultModal({
                     <Clock size={16} strokeWidth={2} aria-hidden="true" /> {elapsedSec}s
                   </p>
                   {(selfPlayer?.reactionGif?.url || localReactions.find((r) => r.isSelf)?.url) && (
-                    <div data-testid="share-self-reaction-badge" className="mt-2 flex justify-center">
+                    <div
+                      data-testid="share-self-reaction-badge"
+                      className="mt-2 flex justify-center"
+                    >
                       <img
-                        src={selfPlayer?.reactionGif?.url || localReactions.find((r) => r.isSelf)?.url || ''}
+                        src={
+                          selfPlayer?.reactionGif?.url ||
+                          localReactions.find((r) => r.isSelf)?.url ||
+                          ''
+                        }
                         alt={challengerNickname}
                         width={48}
                         height={36}
@@ -637,7 +644,10 @@ export default function ShareResultModal({
                     </>
                   )}
                   {opponentPlayer?.reactionGif?.url && (
-                    <div data-testid="share-opponent-reaction-badge" className="mt-2 flex justify-center">
+                    <div
+                      data-testid="share-opponent-reaction-badge"
+                      className="mt-2 flex justify-center"
+                    >
                       <img
                         src={opponentPlayer.reactionGif.url}
                         alt={opponentPlayer.reactionGif.title || opponentPlayer.name}
@@ -664,7 +674,15 @@ export default function ShareResultModal({
                 <Film size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{lang === 'tr' ? 'GIF ile tepki' : 'Reaction GIF'}</span>
               </span>
-              <span>{showReactionDrawer ? (lang === 'tr' ? 'Gizle' : 'Hide') : lang === 'tr' ? 'Aç' : 'Open'}</span>
+              <span>
+                {showReactionDrawer
+                  ? lang === 'tr'
+                    ? 'Gizle'
+                    : 'Hide'
+                  : lang === 'tr'
+                    ? 'Aç'
+                    : 'Open'}
+              </span>
             </button>
 
             {showReactionDrawer && (
@@ -679,7 +697,10 @@ export default function ShareResultModal({
           </div>
         )}
 
-        <div data-testid="wordle-share-card" className="mt-4 rounded-cik-lg bg-cik-surface p-5 text-center shadow-e1">
+        <div
+          data-testid="wordle-share-card"
+          className="mt-4 rounded-cik-lg bg-cik-surface p-5 text-center shadow-e1"
+        >
           <p className="cik-footnote text-cik-text-2">{t.shareCardHeader}</p>
           <div className="my-4 flex flex-wrap items-center justify-center gap-2" aria-hidden="true">
             {results.map((ok, idx) => (
@@ -687,7 +708,9 @@ export default function ShareResultModal({
                 key={idx}
                 initial={reduced ? { opacity: 1 } : { scale: 0.96, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                transition={reduced ? { duration: 0.15 } : { ...motionSpring.reveal, delay: idx * 0.04 }}
+                transition={
+                  reduced ? { duration: 0.15 } : { ...motionSpring.reveal, delay: idx * 0.04 }
+                }
                 className={`h-8 w-8 rounded-cik-sm ${ok ? 'bg-cik-mint' : 'bg-cik-rose'}`}
               />
             ))}
@@ -708,14 +731,31 @@ export default function ShareResultModal({
 
         <div className="mt-4 flex flex-col gap-2">
           <Button data-testid="copy-result-btn" className="w-full" onClick={handleCopy}>
-            {copied ? <Check size={20} strokeWidth={2} aria-hidden="true" /> : <Copy size={20} strokeWidth={2} aria-hidden="true" />}
+            {copied ? (
+              <Check size={20} strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <Copy size={20} strokeWidth={2} aria-hidden="true" />
+            )}
             <span>{copied ? t.shareCopiedBtn : t.shareCopyBtn}</span>
           </Button>
 
           {isDailyResult && (
-            <Button tone="ghost" data-testid="daily-web-share-btn" className="w-full" onClick={() => void handleWebShare()}>
+            <Button
+              tone="ghost"
+              data-testid="daily-web-share-btn"
+              className="w-full"
+              onClick={() => void handleWebShare()}
+            >
               <Share2 size={20} strokeWidth={2} aria-hidden="true" />
-              <span>{shared ? (lang === 'tr' ? 'Paylaşıldı' : 'Shared') : lang === 'tr' ? 'Paylaş' : 'Share'}</span>
+              <span>
+                {shared
+                  ? lang === 'tr'
+                    ? 'Paylaşıldı'
+                    : 'Shared'
+                  : lang === 'tr'
+                    ? 'Paylaş'
+                    : 'Share'}
+              </span>
             </Button>
           )}
 
@@ -801,7 +841,12 @@ export default function ShareResultModal({
                 </div>
               )}
 
-              <Button tone="ghost" data-testid="copy-duel-from-result-btn" className="w-full" onClick={handleCopyDuelFromResult}>
+              <Button
+                tone="ghost"
+                data-testid="copy-duel-from-result-btn"
+                className="w-full"
+                onClick={handleCopyDuelFromResult}
+              >
                 <Swords size={20} strokeWidth={2} aria-hidden="true" />
                 <span>
                   {duelCopied
@@ -851,7 +896,9 @@ export default function ShareResultModal({
             <Button
               onClick={() => {
                 onButtonPop();
-                window.dispatchEvent(new CustomEvent('scrolly-open-auth', { detail: { trigger: 'quiz' } }));
+                window.dispatchEvent(
+                  new CustomEvent('scrolly-open-auth', { detail: { trigger: 'quiz' } })
+                );
               }}
             >
               <Mail size={16} strokeWidth={2} aria-hidden="true" />
@@ -868,7 +915,9 @@ export default function ShareResultModal({
             onClick={() => {
               onButtonPop();
               window.dispatchEvent(
-                new CustomEvent('scrolly-quiz-replay', { detail: { quizMode: quizMode ?? 'memory' } })
+                new CustomEvent('scrolly-quiz-replay', {
+                  detail: { quizMode: quizMode ?? 'memory' },
+                })
               );
             }}
           >

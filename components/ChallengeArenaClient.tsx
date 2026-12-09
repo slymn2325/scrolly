@@ -2,16 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  Check,
-  Compass,
-  Copy,
-  Crown,
-  Share2,
-  Sparkles,
-  Swords,
-  Trophy,
-} from 'lucide-react';
+import { Check, Compass, Copy, Crown, Share2, Sparkles, Swords, Trophy } from 'lucide-react';
 import { Button, Toast } from '@/components/cikartma';
 import MemoryQuizCard from '@/components/MemoryQuizCard';
 import type { ChallengeQuestionSnapshot, ChallengeRecord } from '@/types/challenge';
@@ -19,11 +10,7 @@ import { syncProfileToApi, trackEvent } from '@/lib/telemetry';
 import type { VocabularyCard } from '@/types/vocabulary';
 import { copyTextToClipboard } from '@/utils/clipboard';
 import type { QuizQuestionItem } from '@/utils/recommendation';
-import {
-  addUserXp,
-  loadUserMemory,
-  saveUserMemory,
-} from '@/utils/userMemory';
+import { addUserXp, loadUserMemory, saveUserMemory } from '@/utils/userMemory';
 import { playCelebration, playDing, playPop, playTick, playWrong } from '@/utils/soundEngine';
 
 interface ChallengeArenaClientProps {
@@ -89,9 +76,7 @@ export default function ChallengeArenaClient({
   ) => {
     const mem = loadUserMemory();
     const finalName =
-      nickname.trim().slice(0, 28) ||
-      mem.nickname ||
-      (isEn ? 'Challenger' : 'Meydan Okuyan');
+      nickname.trim().slice(0, 28) || mem.nickname || (isEn ? 'Challenger' : 'Meydan Okuyan');
 
     const updated = addUserXp({ ...mem, nickname: finalName }, earnedXp, 'challenge');
     saveUserMemory(updated);
@@ -184,9 +169,7 @@ export default function ChallengeArenaClient({
       }
     } catch {
       setRematchError(
-        isEn
-          ? 'Connection error. Please try again.'
-          : 'Bağlantı hatası. Lütfen tekrar dene.'
+        isEn ? 'Connection error. Please try again.' : 'Bağlantı hatası. Lütfen tekrar dene.'
       );
     } finally {
       setCreatingRematch(false);
@@ -219,11 +202,7 @@ export default function ChallengeArenaClient({
   };
 
   const quizModeForChallenge =
-    challenge.category === 'vocabulary'
-      ? 'vocabulary'
-      : questions.length >= 8
-        ? 'weekly'
-        : 'daily';
+    challenge.category === 'vocabulary' ? 'vocabulary' : questions.length >= 8 ? 'weekly' : 'daily';
 
   if (stage === 'playing') {
     if (questions.length === 0) {
@@ -340,13 +319,10 @@ export default function ChallengeArenaClient({
               <p className="cik-caption-2 uppercase tracking-wider text-cik-text-2">
                 {challenge.creatorNickname}
               </p>
-              <p className="cik-title-1 cik-tabular mt-2 text-cik-text">
-                {challenge.creatorScore}
-              </p>
+              <p className="cik-title-1 cik-tabular mt-2 text-cik-text">{challenge.creatorScore}</p>
               <p className="cik-caption-1 text-cik-text-2">XP</p>
               <p className="cik-footnote cik-tabular mt-2 rounded-pill bg-cik-surface-2 px-3 py-1 text-cik-text-2">
-                {challenge.creatorCorrect}/{challenge.totalQuestions}{' '}
-                {isEn ? 'correct' : 'doğru'}
+                {challenge.creatorCorrect}/{challenge.totalQuestions} {isEn ? 'correct' : 'doğru'}
               </p>
             </div>
 
@@ -354,13 +330,11 @@ export default function ChallengeArenaClient({
               <p className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-cta">
                 {myOutcome.name} · {isEn ? 'YOU' : 'SEN'}
               </p>
-              <p className="cik-title-1 cik-tabular mt-2 text-cik-text">
-                {myOutcome.score}
-              </p>
+              <p className="cik-title-1 cik-tabular mt-2 text-cik-text">{myOutcome.score}</p>
               <p className="cik-caption-1 text-cik-text-2">XP</p>
               <p className="cik-footnote cik-tabular mt-2 rounded-pill bg-cik-surface px-3 py-1 text-cik-text">
-                {myOutcome.correct}/{myOutcome.total}{' '}
-                {isEn ? 'correct' : 'doğru'} · {myOutcome.elapsedSec}
+                {myOutcome.correct}/{myOutcome.total} {isEn ? 'correct' : 'doğru'} ·{' '}
+                {myOutcome.elapsedSec}
                 {isEn ? 's' : ' sn'}
               </p>
             </div>
@@ -490,11 +464,7 @@ export default function ChallengeArenaClient({
               />
             </div>
 
-            <Button
-              type="submit"
-              data-testid="challenge-start-btn"
-              className="mt-1 w-full"
-            >
+            <Button type="submit" data-testid="challenge-start-btn" className="mt-1 w-full">
               <Sparkles size={20} strokeWidth={2} aria-hidden="true" />
               <span>
                 {isEn

@@ -20,7 +20,11 @@ import MediaAttributionBadge from '@/components/MediaAttributionBadge';
 import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import { getCategoryMeta, type Language, translations } from '@/i18n/translations';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
-import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import {
+  getLanguageMeta,
+  normalizeEnabledLanguage,
+  type EnabledLanguageCode,
+} from '@/lib/languages';
 import { trackEvent } from '@/lib/telemetry';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import type { FactCard, LocalizedContent } from '@/types/fact';
@@ -28,10 +32,7 @@ import { UI_ICON_PATHS } from '@/utils/fluentAssets';
 import { buildFactHref, getFactPrimarySlug } from '@/utils/factsData';
 import { safeExternalHref } from '@/utils/phoneticDisplay';
 import { getTurkishFactHref } from '@/utils/turkishSeo';
-import {
-  buildFactDetailArticle,
-  buildStructuredDetailHighlights,
-} from '@/utils/topicMotif';
+import { buildFactDetailArticle, buildStructuredDetailHighlights } from '@/utils/topicMotif';
 
 interface DetailSectionCopy {
   coreTakeaway: string;
@@ -263,7 +264,14 @@ export default function FactDetailPage({
         },
         baseLang
       ),
-    [localized.factText, localized.deepDiveDetail, localized.tag, localized.sourceHint, localized.quiz, baseLang]
+    [
+      localized.factText,
+      localized.deepDiveDetail,
+      localized.tag,
+      localized.sourceHint,
+      localized.quiz,
+      baseLang,
+    ]
   );
 
   const detailHighlights = useMemo(
@@ -278,11 +286,17 @@ export default function FactDetailPage({
         },
         baseLang
       ),
-    [localized.factText, localized.deepDiveDetail, localized.tag, localized.sourceHint, localized.quiz, baseLang]
+    [
+      localized.factText,
+      localized.deepDiveDetail,
+      localized.tag,
+      localized.sourceHint,
+      localized.quiz,
+      baseLang,
+    ]
   );
 
-  const resolvedSourceName =
-    localized.sourceName || fact.sourceName || localized.sourceHint;
+  const resolvedSourceName = localized.sourceName || fact.sourceName || localized.sourceHint;
   const resolvedSourceUrl = safeExternalHref(localized.sourceUrl || fact.sourceUrl);
   const normText = (val?: string) => (val || '').replace(/\s+/g, ' ').trim().toLowerCase();
   const causeEffectText = localized.quiz?.explanation?.trim() || '';
@@ -382,7 +396,12 @@ export default function FactDetailPage({
           </button>
 
           <div className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-pill bg-cik-bg px-3 py-1.5 text-xs font-extrabold text-cik-text">
-            <img src={catMeta.iconPath} alt="" aria-hidden="true" className="h-4 w-4 shrink-0 object-contain" />
+            <img
+              src={catMeta.iconPath}
+              alt=""
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0 object-contain"
+            />
             <span className="min-w-0">{t.whyHowHeader}</span>
           </div>
         </div>
@@ -400,9 +419,7 @@ export default function FactDetailPage({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-pill bg-cik-cta px-2.5 py-0.5 cik-caption-2 font-black uppercase tracking-wider text-cik-on-cta"
-                  >
+                  <span className="inline-flex items-center gap-1.5 rounded-pill bg-cik-cta px-2.5 py-0.5 cik-caption-2 font-black uppercase tracking-wider text-cik-on-cta">
                     <span>{fact.emoji || catMeta.emoji}</span>
                     <span>{detailHighlights.topicTag}</span>
                   </span>
@@ -426,9 +443,7 @@ export default function FactDetailPage({
                     </span>
                   ) : null}
                 </div>
-                <h2 className="cik-title-1 mt-3 text-cik-text">
-                  {localized.title}
-                </h2>
+                <h2 className="cik-title-1 mt-3 text-cik-text">{localized.title}</h2>
               </div>
               <div
                 className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border ${
@@ -478,9 +493,7 @@ export default function FactDetailPage({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div
               className={`rounded-2xl border px-3.5 py-2.5 ${
-                darkMode
-                  ? 'border-cik-line bg-cik-surface'
-                  : 'border-cik-line bg-cik-surface'
+                darkMode ? 'border-cik-line bg-cik-surface' : 'border-cik-line bg-cik-surface'
               }`}
             >
               <p
@@ -509,9 +522,7 @@ export default function FactDetailPage({
             </div>
             <div
               className={`rounded-2xl border px-3.5 py-2.5 ${
-                darkMode
-                  ? 'border-cik-line bg-cik-surface'
-                  : 'border-cik-line bg-cik-surface'
+                darkMode ? 'border-cik-line bg-cik-surface' : 'border-cik-line bg-cik-surface'
               }`}
             >
               <p
@@ -535,9 +546,9 @@ export default function FactDetailPage({
                   darkMode ? 'text-cik-text' : 'text-cik-text'
                 }`}
               >
-              {detailHighlights.curiosityHook}
-            </p>
-          </div>
+                {detailHighlights.curiosityHook}
+              </p>
+            </div>
             {causeEffectText ? (
               <div
                 data-testid="detail-cause-effect"
@@ -556,9 +567,7 @@ export default function FactDetailPage({
           {/* Scientific Deep-Dive Narrative */}
           <div
             className={`rounded-2xl border p-4 ${
-              darkMode
-                ? 'border-cik-line bg-cik-surface'
-                : 'border-cik-line bg-cik-surface'
+              darkMode ? 'border-cik-line bg-cik-surface' : 'border-cik-line bg-cik-surface'
             }`}
           >
             <p
@@ -592,9 +601,7 @@ export default function FactDetailPage({
           {!isCauseEffectSameAsInsight && keyInsightText ? (
             <div
               className={`col-span-full rounded-2xl border p-3.5 ${
-                darkMode
-                  ? 'border-cik-line bg-cik-butter'
-                  : 'border-cik-line bg-cik-butter'
+                darkMode ? 'border-cik-line bg-cik-butter' : 'border-cik-line bg-cik-butter'
               }`}
             >
               <div className="flex items-center gap-1.5">
@@ -627,9 +634,7 @@ export default function FactDetailPage({
             <div
               data-testid="detail-mini-quiz"
               className={`rounded-2xl border p-4 ${
-                darkMode
-                  ? 'border-cik-line bg-cik-pink'
-                  : 'border-cik-line bg-cik-pink'
+                darkMode ? 'border-cik-line bg-cik-pink' : 'border-cik-line bg-cik-pink'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -653,9 +658,7 @@ export default function FactDetailPage({
                     : '+15 XP'}
                 </span>
               </div>
-              <p className="mt-2 text-xs font-extrabold leading-snug">
-                {localized.quiz.question}
-              </p>
+              <p className="mt-2 text-xs font-extrabold leading-snug">{localized.quiz.question}</p>
               <div className="mt-2.5 grid grid-cols-1 gap-1.5">
                 {localized.quiz.options.map((opt, idx) => {
                   const picked = miniQuizChoice === idx;
@@ -729,13 +732,15 @@ export default function FactDetailPage({
           <div
             data-testid="fact-source-box"
             className={`flex flex-col gap-2.5 rounded-2xl border px-4 py-3 text-xs ${
-              darkMode
-                ? 'border-cik-line bg-cik-surface'
-                : 'border-cik-line bg-cik-surface'
+              darkMode ? 'border-cik-line bg-cik-surface' : 'border-cik-line bg-cik-surface'
             }`}
           >
-            <div className={`flex items-start gap-2 font-bold ${darkMode ? 'text-cik-text' : 'text-cik-text'}`}>
-              <BookOpen className={`mt-0.5 h-4 w-4 shrink-0 ${darkMode ? 'text-cik-cta' : 'text-cik-cta'}`} />
+            <div
+              className={`flex items-start gap-2 font-bold ${darkMode ? 'text-cik-text' : 'text-cik-text'}`}
+            >
+              <BookOpen
+                className={`mt-0.5 h-4 w-4 shrink-0 ${darkMode ? 'text-cik-cta' : 'text-cik-cta'}`}
+              />
               <div className="min-w-0 flex-1">
                 <span
                   lang={activeUiLang}
@@ -751,7 +756,10 @@ export default function FactDetailPage({
                   />
                   <span>{t.sourceLabel}</span>
                 </span>
-                <span data-testid="fact-source-name" className="mt-0.5 block text-xs font-extrabold whitespace-normal break-words">
+                <span
+                  data-testid="fact-source-name"
+                  className="mt-0.5 block text-xs font-extrabold whitespace-normal break-words"
+                >
                   {resolvedSourceName}
                 </span>
               </div>
@@ -768,16 +776,16 @@ export default function FactDetailPage({
                   rel="noopener noreferrer"
                   data-testid="fact-source-link"
                   className={`inline-flex min-h-11 items-center gap-1 rounded-pill px-3 py-1 cik-caption-2 font-extrabold ${
-                    darkMode
-                      ? 'bg-cik-pink text-cik-cta'
-                      : 'bg-cik-pink text-cik-cta'
+                    darkMode ? 'bg-cik-pink text-cik-cta' : 'bg-cik-pink text-cik-cta'
                   }`}
                 >
                   <span>{t.verifySourceCta}</span>
                   <ExternalLink className="h-3 w-3 shrink-0" />
                 </a>
               ) : (
-                <span className={`cik-caption-2 font-semibold ${darkMode ? 'text-cik-text' : 'text-cik-text'}`}>
+                <span
+                  className={`cik-caption-2 font-semibold ${darkMode ? 'text-cik-text' : 'text-cik-text'}`}
+                >
                   {localized.sourceHint}
                 </span>
               )}
@@ -811,9 +819,7 @@ export default function FactDetailPage({
       {/* Pinned Full-Page Footer Controls */}
       <div
         className={`flex shrink-0 flex-wrap items-center gap-2 border-t px-4 py-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-[max(14px,env(safe-area-inset-bottom))] sm:px-5 ${
-          darkMode
-            ? 'border-cik-line bg-cik-bg'
-            : 'border-cik-line bg-cik-bg'
+          darkMode ? 'border-cik-line bg-cik-bg' : 'border-cik-line bg-cik-bg'
         }`}
       >
         <motion.button

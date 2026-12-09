@@ -31,7 +31,8 @@ function normalizeRecord(raw: unknown): SeenFactRecord | null {
   if (!id && !slug) return null;
   const enSlug = typeof obj.enSlug === 'string' ? obj.enSlug.trim() || undefined : undefined;
   const trSlug = typeof obj.trSlug === 'string' ? obj.trSlug.trim() || undefined : undefined;
-  const seenAt = typeof obj.seenAt === 'number' && Number.isFinite(obj.seenAt) ? obj.seenAt : Date.now();
+  const seenAt =
+    typeof obj.seenAt === 'number' && Number.isFinite(obj.seenAt) ? obj.seenAt : Date.now();
   return {
     slug: slug || id,
     id: id || slug,

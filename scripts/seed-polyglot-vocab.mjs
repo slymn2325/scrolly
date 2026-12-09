@@ -165,7 +165,10 @@ async function main() {
   if (args.dryRun) {
     console.log(
       '[seed:vocab] Dry-run pairs:',
-      pairs.slice(0, args.limitPairs).map((p) => `${p.nativeLang}->${p.targetLang}`).join(', ')
+      pairs
+        .slice(0, args.limitPairs)
+        .map((p) => `${p.nativeLang}->${p.targetLang}`)
+        .join(', ')
     );
     return;
   }

@@ -2,11 +2,7 @@ import type { EnabledLanguageCode } from '@/lib/languages';
 import type { CategoryId } from '@/types/fact';
 
 export type CategoryFilter = 'all' | CategoryId | 'vocabulary';
-export type CategorySuperGroupId =
-  | 'all'
-  | 'science_universe'
-  | 'mind_society'
-  | 'language_culture';
+export type CategorySuperGroupId = 'all' | 'science_universe' | 'mind_society' | 'language_culture';
 
 export interface CategoryMeta {
   id: CategoryFilter;
@@ -1272,19 +1268,23 @@ export const CATEGORY_SELECTOR_OPTIONS: CategoryMeta[] = [
   ...CATEGORIES.slice(1),
 ];
 
-export const CATEGORY_DESCRIPTIONS: Record<CategoryId, Record<EnabledLanguageCode, string>> =
-  CATEGORIES.reduce(
-    (acc, cat) => {
-      if (cat.id !== 'all' && cat.id !== 'vocabulary') {
-        acc[cat.id] = cat.description;
-      }
-      return acc;
-    },
-    {} as Record<CategoryId, Record<EnabledLanguageCode, string>>
-  );
+export const CATEGORY_DESCRIPTIONS: Record<
+  CategoryId,
+  Record<EnabledLanguageCode, string>
+> = CATEGORIES.reduce(
+  (acc, cat) => {
+    if (cat.id !== 'all' && cat.id !== 'vocabulary') {
+      acc[cat.id] = cat.description;
+    }
+    return acc;
+  },
+  {} as Record<CategoryId, Record<EnabledLanguageCode, string>>
+);
 
 export function normalizeCategoryFilterId(id: string): CategoryFilter | string {
-  const clean = String(id || '').trim().toLowerCase();
+  const clean = String(id || '')
+    .trim()
+    .toLowerCase();
   switch (clean) {
     case 'weird_records':
     case 'weird-records':

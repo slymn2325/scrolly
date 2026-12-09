@@ -89,7 +89,11 @@ export default function NativeAdSlide({
   const effectiveCardsViewed = Math.max(totalCardsViewed ?? 0, storedCardsViewed);
   const isUserWarmedUp = effectiveCardsViewed >= MIN_WARMUP_CARDS_FOR_ADS;
   const shouldAttemptLiveAd =
-    Boolean(ADSENSE_SLOT_ID) && isOnline && isUserWarmedUp && adStatus !== 'unfilled' && adStatus !== 'failed';
+    Boolean(ADSENSE_SLOT_ID) &&
+    isOnline &&
+    isUserWarmedUp &&
+    adStatus !== 'unfilled' &&
+    adStatus !== 'failed';
   const isAdFilled = shouldAttemptLiveAd && adStatus === 'filled';
 
   useEffect(() => {
@@ -176,7 +180,9 @@ export default function NativeAdSlide({
             <div
               data-testid="adsense-safe-zone"
               className={`${
-                isAdFilled ? 'relative opacity-100' : 'pointer-events-none absolute inset-0 opacity-0'
+                isAdFilled
+                  ? 'relative opacity-100'
+                  : 'pointer-events-none absolute inset-0 opacity-0'
               } w-full rounded-2xl border border-cik-line bg-cik-surface-2 px-6 py-8 transition-opacity duration-200`}
             >
               <div
@@ -212,9 +218,7 @@ export default function NativeAdSlide({
               <h2 className="mt-2 font-display text-xl sm:text-2xl font-bold leading-tight text-cik-text">
                 {tip.title}
               </h2>
-              <p className="mt-2.5 text-sm leading-relaxed text-cik-text-2">
-                {tip.body}
-              </p>
+              <p className="mt-2.5 text-sm leading-relaxed text-cik-text-2">{tip.body}</p>
 
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Link

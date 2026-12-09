@@ -1,9 +1,5 @@
 import type { MetadataRoute } from 'next';
-import {
-  HOMEPAGE_COPY_UPDATED,
-  categoryPageCount,
-  latestContentDate,
-} from '@/lib/categoryPages';
+import { HOMEPAGE_COPY_UPDATED, categoryPageCount, latestContentDate } from '@/lib/categoryPages';
 import { THEMATIC_COLLECTIONS } from '@/lib/collections';
 import { getAllFactsWithTimestampsServer } from '@/lib/db';
 import {
@@ -18,10 +14,7 @@ import {
 import { indexableFactSlug } from '@/lib/indexableFacts';
 import { ENABLED_LANG_CODES } from '@/lib/languages';
 import { getAllLearnPageEntries } from '@/lib/learnPages';
-import {
-  getAllTurkishWordEntries,
-  getIndexableTurkishFacts,
-} from '@/lib/turkishSeoServer';
+import { getAllTurkishWordEntries, getIndexableTurkishFacts } from '@/lib/turkishSeoServer';
 import { CATEGORY_ROUTE_SLUGS, categoryRouteSlugToId } from '@/utils/factsData';
 import { TURKISH_CATEGORY_HUBS } from '@/utils/turkishSeo';
 
@@ -38,10 +31,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
 
   const homeLastModified =
-    latestContentDate([
-      HOMEPAGE_COPY_UPDATED,
-      ...entries.map((entry) => entry.updatedAt),
-    ]) ?? HOMEPAGE_COPY_UPDATED;
+    latestContentDate([HOMEPAGE_COPY_UPDATED, ...entries.map((entry) => entry.updatedAt)]) ??
+    HOMEPAGE_COPY_UPDATED;
   const homeLanguages = {
     tr: CANONICAL_ORIGIN,
     en: `${CANONICAL_ORIGIN}/en`,

@@ -88,9 +88,7 @@ export async function POST(request: Request) {
   }
 
   const content =
-    typeof body.content === 'string' && body.content.trim()
-      ? body.content.trim()
-      : rawSourceUrl;
+    typeof body.content === 'string' && body.content.trim() ? body.content.trim() : rawSourceUrl;
   if (!content) {
     return NextResponse.json(
       { ok: false, error: 'empty_content' },
@@ -122,9 +120,6 @@ export async function POST(request: Request) {
   } catch (err) {
     const code = err instanceof Error ? err.message : 'generation_failed';
     const status = CLIENT_INPUT_ERRORS.has(code) ? 400 : 422;
-    return NextResponse.json(
-      { ok: false, error: code },
-      { status, headers: NO_STORE_HEADERS }
-    );
+    return NextResponse.json({ ok: false, error: code }, { status, headers: NO_STORE_HEADERS });
   }
 }

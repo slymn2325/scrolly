@@ -95,7 +95,11 @@ export async function POST(request: Request) {
       });
     }
 
-    const pairLimit = checkRateLimit(`auth_request_otp_pair:${clientIp}:${canonical}`, 3, 10 * 60_000);
+    const pairLimit = checkRateLimit(
+      `auth_request_otp_pair:${clientIp}:${canonical}`,
+      3,
+      10 * 60_000
+    );
     if (!pairLimit.allowed) {
       const errPayload: RequestOtpResponse = {
         ok: false,

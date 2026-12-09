@@ -166,8 +166,7 @@ export function hydrateLocalMemoryFromAuthUser(
       ...local,
       playerId: nextPlayerId,
       nickname:
-        user.nickname ||
-        getDefaultNickname(local.lang, deriveExplorerTagFromId(nextPlayerId)),
+        user.nickname || getDefaultNickname(local.lang, deriveExplorerTagFromId(nextPlayerId)),
       xp: user.xp,
       weeklyXp: user.weeklyXp,
       dailyBestScore: user.dailyBestScore,
@@ -253,9 +252,7 @@ export async function fetchSession(): Promise<AuthSessionResponse> {
   }
 }
 
-export async function requestEmailOtp(
-  payload: RequestOtpPayload
-): Promise<RequestOtpResponse> {
+export async function requestEmailOtp(payload: RequestOtpPayload): Promise<RequestOtpResponse> {
   const resolvedLocale = payload.locale ?? payload.lang;
   const bodyPayload: RequestOtpPayload = {
     email: payload.email,
@@ -290,9 +287,7 @@ export async function requestEmailOtp(
   }
 }
 
-export async function verifyEmailOtp(
-  payload: VerifyOtpPayload
-): Promise<VerifyOtpResponse> {
+export async function verifyEmailOtp(payload: VerifyOtpPayload): Promise<VerifyOtpResponse> {
   const resolvedLocale = payload.locale ?? payload.lang;
   const fullPayload: VerifyOtpPayload = {
     email: payload.email,
@@ -346,9 +341,7 @@ export async function verifyEmailOtp(
   }
 }
 
-export async function mergeGuestToUser(
-  payload?: MergeGuestPayload
-): Promise<MergeGuestResponse> {
+export async function mergeGuestToUser(payload?: MergeGuestPayload): Promise<MergeGuestResponse> {
   const fullPayload: MergeGuestPayload = {
     guestId: payload?.guestId ?? getOrCreateDeviceId(),
     localSnapshot: payload?.localSnapshot ?? buildLocalSnapshot(),
@@ -419,10 +412,7 @@ export function resetLocalStateForNewGuestSession(): {
     ...baseFresh,
     ...preservedPrefs,
     playerId: newDeviceId,
-    nickname: getDefaultNickname(
-      preservedPrefs.lang,
-      deriveExplorerTagFromId(newDeviceId)
-    ),
+    nickname: getDefaultNickname(preservedPrefs.lang, deriveExplorerTagFromId(newDeviceId)),
   };
   saveUserMemory(fresh);
   getOrCreateScrollaPlayerId(newDeviceId);

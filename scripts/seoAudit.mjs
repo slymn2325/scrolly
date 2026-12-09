@@ -9,8 +9,7 @@
 
 const CANONICAL_ORIGIN = 'https://scrolly.live';
 const CANONICAL_URL = new URL(CANONICAL_ORIGIN);
-const BOT_UA =
-  'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+const BOT_UA = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
 const TIMEOUT_MS = 20000;
 
 function resolveBaseUrl() {
@@ -26,8 +25,7 @@ const results = [];
 
 function record(section, check, status, detail) {
   results.push({ section, check, status, detail });
-  const tag =
-    status === 'PASS' ? '[PASS]' : status === 'WARN' ? '[WARN]' : '[FAIL]';
+  const tag = status === 'PASS' ? '[PASS]' : status === 'WARN' ? '[WARN]' : '[FAIL]';
   console.log(`${tag} [${section}] ${check} — ${detail}`);
 }
 
@@ -261,12 +259,7 @@ function validateLengthMetric(section, label, text, minLen, maxLen, hardMax = 75
     record(section, label, 'FAIL', `${len} chars exceeds hard max ${hardMax}: "${text}"`);
     return;
   }
-  record(
-    section,
-    label,
-    'WARN',
-    `${len} chars (expected ${minLen}–${maxLen}): "${text}"`
-  );
+  record(section, label, 'WARN', `${len} chars (expected ${minLen}–${maxLen}): "${text}"`);
 }
 
 async function runAudit() {
@@ -320,7 +313,7 @@ async function runAudit() {
       ['img-src', 'https://c.bing.com'],
     ];
     const missingCsp = requiredCsp
-      .filter(([dir, origin]) => !(csp.get(dir)?.has(origin)))
+      .filter(([dir, origin]) => !csp.get(dir)?.has(origin))
       .map(([dir, origin]) => `${dir}:${origin}`);
     if (missingCsp.length === 0) {
       record(
@@ -362,7 +355,8 @@ async function runAudit() {
   for (const path of corePaths) {
     const res = await getCachedPage(path);
     const xRobots = res.headers['x-robots-tag'] || '';
-    const parsed = path.endsWith('.txt') || path.endsWith('.xml') ? null : parseMetaAndLinks(res.text);
+    const parsed =
+      path.endsWith('.txt') || path.endsWith('.xml') ? null : parseMetaAndLinks(res.text);
     const metaRobots = parsed?.robotsMeta || '';
     const hasBlockedArchive = /noarchive|nocache/i.test(`${xRobots} ${metaRobots}`);
 
@@ -398,12 +392,7 @@ async function runAudit() {
       (dailyRes.status === 307 || dailyRes.status === 308 || dailyRes.status === 301) &&
       dailyLoc.includes('/?tab=quiz&mode=daily')
     ) {
-      record(
-        'Core Endpoints',
-        'GET /daily redirect',
-        'PASS',
-        `${dailyRes.status} -> ${dailyLoc}`
-      );
+      record('Core Endpoints', 'GET /daily redirect', 'PASS', `${dailyRes.status} -> ${dailyLoc}`);
     } else {
       record(
         'Core Endpoints',
@@ -461,9 +450,9 @@ async function runAudit() {
 
   // Parse Sitemap URLs for Sections 2, 3, 4
   const sitemapRes = await getCachedPage('/sitemap.xml');
-  const sitemapLocs = [
-    ...sitemapRes.text.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/gi),
-  ].map((m) => decodeHtmlEntities(m[1].trim()));
+  const sitemapLocs = [...sitemapRes.text.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/gi)].map((m) =>
+    decodeHtmlEntities(m[1].trim())
+  );
   const uniqueSitemapLocs = [...new Set(sitemapLocs)];
   const canonicalFactSlug = (u, prefix) => {
     try {
@@ -544,7 +533,13 @@ async function runAudit() {
     const res = await getCachedPage(seg.path);
     const ct = res.headers['content-type'] || '';
     const locs = extractXmlLocs(res.text);
-    if (res.ok && res.status === 200 && ct.includes('xml') && locs.length > 0 && seg.assertFn(locs)) {
+    if (
+      res.ok &&
+      res.status === 200 &&
+      ct.includes('xml') &&
+      locs.length > 0 &&
+      seg.assertFn(locs)
+    ) {
       record('Sitemap', `${seg.path} (${locs.length} URLs)`, 'PASS', `${ct} — ${seg.desc}`);
     } else {
       record(
@@ -596,13 +591,7 @@ async function runAudit() {
     }
 
     validateLengthMetric('Multilingual SEO', `title ${path}`, parsed.title, 50, 60);
-    validateLengthMetric(
-      'Multilingual SEO',
-      `description ${path}`,
-      parsed.description,
-      140,
-      155
-    );
+    validateLengthMetric('Multilingual SEO', `description ${path}`, parsed.description, 140, 155);
     return parsed;
   }
 
@@ -651,12 +640,10 @@ async function runAudit() {
       const reciprocalOk =
         normalizeUrlForCompare(trHl.tr || '') === normalizeUrlForCompare(pair.trHreflang) &&
         normalizeUrlForCompare(trHl.en || '') === normalizeUrlForCompare(pair.enHreflang) &&
-        normalizeUrlForCompare(trHl['x-default'] || '') ===
-          normalizeUrlForCompare(pair.xDefault) &&
+        normalizeUrlForCompare(trHl['x-default'] || '') === normalizeUrlForCompare(pair.xDefault) &&
         normalizeUrlForCompare(enHl.tr || '') === normalizeUrlForCompare(pair.trHreflang) &&
         normalizeUrlForCompare(enHl.en || '') === normalizeUrlForCompare(pair.enHreflang) &&
-        normalizeUrlForCompare(enHl['x-default'] || '') ===
-          normalizeUrlForCompare(pair.xDefault);
+        normalizeUrlForCompare(enHl['x-default'] || '') === normalizeUrlForCompare(pair.xDefault);
 
       if (reciprocalOk) {
         record(
@@ -1119,9 +1106,7 @@ async function runAudit() {
   const llmsFullRes = await getCachedPage('/llms-full.txt');
   const fullHasChallenge = /\/challenge\//i.test(llmsFullRes.text);
   const fullHasLeague = /Friend League|Arkadaş Lig/i.test(llmsFullRes.text);
-  const fullHasDailyGuess = /Daily (?:Shared )?Guess|Günün Tahmini/i.test(
-    llmsFullRes.text
-  );
+  const fullHasDailyGuess = /Daily (?:Shared )?Guess|Günün Tahmini/i.test(llmsFullRes.text);
   const fullHasNewPaths =
     /\/daily\b/i.test(llmsFullRes.text) &&
     /\/collections\//i.test(llmsFullRes.text) &&
@@ -1180,10 +1165,7 @@ async function runAudit() {
     );
   }
 
-  const ipaTests = [
-    encodeURI('/ˈskruː.tə.ni'),
-    encodeURI('/\u200bprɪˈkeə.ri.əs\u200b'),
-  ];
+  const ipaTests = [encodeURI('/ˈskruː.tə.ni'), encodeURI('/\u200bprɪˈkeə.ri.əs\u200b')];
   for (const ipaPath of ipaTests) {
     const res = await fetchUrl(ipaPath, { skipBody: true });
     const loc = res.headers.location || '';
@@ -1191,8 +1173,7 @@ async function runAudit() {
     if (loc) {
       try {
         const parsedLoc = new URL(loc, BASE_URL);
-        locOk =
-          parsedLoc.pathname === '/' && parsedLoc.search === '?category=vocabulary';
+        locOk = parsedLoc.pathname === '/' && parsedLoc.search === '?category=vocabulary';
       } catch {
         locOk = false;
       }
@@ -1231,19 +1212,9 @@ async function runAudit() {
     const contentType = res.headers['content-type'] || '';
     const label = formatAssetLabel(assetUrl);
     if (res.ok && res.status === 200 && contentType.startsWith('image/')) {
-      record(
-        'OG & Favicon',
-        label,
-        'PASS',
-        `200 OK (${contentType})`
-      );
+      record('OG & Favicon', label, 'PASS', `200 OK (${contentType})`);
     } else {
-      record(
-        'OG & Favicon',
-        label,
-        'FAIL',
-        `status=${res.status}, content-type="${contentType}"`
-      );
+      record('OG & Favicon', label, 'FAIL', `status=${res.status}, content-type="${contentType}"`);
     }
   }
 

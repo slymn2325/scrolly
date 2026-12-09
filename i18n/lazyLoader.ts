@@ -74,7 +74,7 @@ export function isUiLocaleLoaded(lang: string): boolean {
 
 export function getCachedUiStrings(lang: string): UiStrings | null {
   const code = normalizeEnabledLanguage(lang);
-  return code ? localeCache.get(code) ?? null : null;
+  return code ? (localeCache.get(code) ?? null) : null;
 }
 
 export function getSyncUiStrings(lang: string): UiStrings {

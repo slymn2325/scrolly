@@ -11,11 +11,7 @@ import {
   type EnabledLanguageCode,
 } from '@/lib/languages';
 import type { FactCard } from '@/types/fact';
-import {
-  buildFactHref,
-  getFactPrimarySlug,
-  getRelatedFactsFromPool,
-} from '@/utils/factsData';
+import { buildFactHref, getFactPrimarySlug, getRelatedFactsFromPool } from '@/utils/factsData';
 import { buildSeenLookup, isFactSeen } from '@/utils/seenFacts';
 
 interface RelatedFactChainProps {
@@ -244,10 +240,7 @@ export default function RelatedFactChain({
               <span>{copy.seriesBadge}</span>
             </span>
           ) : (
-            <div
-              data-testid="series-progress-indicator"
-              className="flex items-center gap-1.5"
-            >
+            <div data-testid="series-progress-indicator" className="flex items-center gap-1.5">
               <Layers className="h-3 w-3 shrink-0 text-cik-text-2" aria-hidden="true" />
               <span className="cik-caption-2 cik-tabular text-cik-text-2">
                 {copy.seriesProgress(seenCount, seriesCards.length)}
@@ -280,8 +273,7 @@ export default function RelatedFactChain({
             <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
               {relatedCards.map((rel) => {
                 const relCat = getCategoryMeta(rel.category);
-                const relTitle =
-                  rel.translations?.[langCode]?.title || rel[uiLang].title;
+                const relTitle = rel.translations?.[langCode]?.title || rel[uiLang].title;
                 const relSlug = getFactPrimarySlug(rel);
 
                 if (onSelectFact) {
@@ -299,11 +291,12 @@ export default function RelatedFactChain({
                         <span className="cik-caption-2 block text-cik-text-2">
                           {relCat.emoji} {relCat.label[langCode] ?? relCat.label[uiLang]}
                         </span>
-                        <span className="cik-caption-1 line-clamp-2 text-cik-text">
-                          {relTitle}
-                        </span>
+                        <span className="cik-caption-1 line-clamp-2 text-cik-text">{relTitle}</span>
                       </span>
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
+                      <ArrowRight
+                        className="h-3.5 w-3.5 shrink-0 text-cik-cta"
+                        aria-hidden="true"
+                      />
                     </button>
                   );
                 }
@@ -318,9 +311,7 @@ export default function RelatedFactChain({
                       <span className="cik-caption-2 block text-cik-text-2">
                         {relCat.emoji} {relCat.label[langCode] ?? relCat.label[uiLang]}
                       </span>
-                      <span className="cik-caption-1 line-clamp-2 text-cik-text">
-                        {relTitle}
-                      </span>
+                      <span className="cik-caption-1 line-clamp-2 text-cik-text">{relTitle}</span>
                     </span>
                     <ArrowRight className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
                   </Link>

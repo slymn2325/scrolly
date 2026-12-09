@@ -173,9 +173,7 @@ export function normalizeCefrFilter(raw: string | null | undefined): CefrLevelFi
   return 'ALL';
 }
 
-export function readStoredLanguagePreferences(
-  fallbackUiLang?: string
-): LanguagePairSelection {
+export function readStoredLanguagePreferences(fallbackUiLang?: string): LanguagePairSelection {
   const defaultUi = normalizeEnabledLanguage(fallbackUiLang) ?? 'tr';
   if (typeof window === 'undefined') {
     return {
@@ -195,9 +193,7 @@ export function readStoredLanguagePreferences(
       normalizeEnabledLanguage(window.localStorage.getItem(UI_LANG_STORAGE_KEY)) ??
       readUiLanguageCookie() ??
       normalizeEnabledLanguage(window.localStorage.getItem(LEGACY_LANG_STORAGE_KEY));
-    storedTarget = normalizeEnabledLanguage(
-      window.localStorage.getItem(TARGET_LANG_STORAGE_KEY)
-    );
+    storedTarget = normalizeEnabledLanguage(window.localStorage.getItem(TARGET_LANG_STORAGE_KEY));
     storedCefr = normalizeCefrFilter(window.localStorage.getItem(CEFR_STORAGE_KEY));
   } catch {
     // Ignore storage access errors in restricted modes
@@ -543,9 +539,7 @@ export default function LanguagePickerBar({
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-cik-text">{copy.targetHeading}</h3>
-            {!isCompact ? (
-              <p className="text-xs text-cik-text-2">{copy.targetSub}</p>
-            ) : null}
+            {!isCompact ? <p className="text-xs text-cik-text-2">{copy.targetSub}</p> : null}
           </div>
           {targetMeta ? (
             <div className="inline-flex items-center gap-1.5 rounded-xl border border-cik-line bg-cik-butter px-2.5 py-1 text-[11px] font-bold text-cik-butter-text">

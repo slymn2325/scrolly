@@ -31,7 +31,7 @@ function shiftDay(iso: string, delta: number): string {
   const date = new Date(year, (month || 1) - 1, day || 1);
   date.setDate(date.getDate() + delta);
   return formatDay(
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
   );
 }
 
@@ -57,7 +57,10 @@ export default function StatsSummary({
   const copy = profileCopy(lang);
   const league = getLeagueInfo(memory.xp, lang);
   const today = getTodayDateString();
-  const days = useMemo(() => Array.from({ length: 7 }, (_, index) => shiftDay(today, index - 6)), [today]);
+  const days = useMemo(
+    () => Array.from({ length: 7 }, (_, index) => shiftDay(today, index - 6)),
+    [today]
+  );
   const active = streakSet(memory.streakDays, memory.lastActiveDate || memory.lastVisitDate);
   const goal = league.nextMinXp ?? Math.max(memory.weeklyXp, 1);
   const weeklyPct = Math.max(4, Math.min(100, Math.round((memory.weeklyXp / goal) * 100)));
@@ -77,8 +80,17 @@ export default function StatsSummary({
         <>
           <div className="grid grid-cols-2 gap-3">
             {cards.map((card) => (
-              <div key={card.label} className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
-                <img src={card.icon} alt="" width={24} height={24} className="h-6 w-6 object-contain" />
+              <div
+                key={card.label}
+                className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm"
+              >
+                <img
+                  src={card.icon}
+                  alt=""
+                  width={24}
+                  height={24}
+                  className="h-6 w-6 object-contain"
+                />
                 <p className="cik-title-2 cik-tabular mt-2 text-cik-text">{card.value}</p>
                 <p className="cik-footnote text-cik-text-2">{card.label}</p>
               </div>
@@ -95,7 +107,10 @@ export default function StatsSummary({
         </>
       )}
 
-      <section className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm" aria-label={copy.streakCalendar}>
+      <section
+        className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm"
+        aria-label={copy.streakCalendar}
+      >
         <h3 className="cik-headline text-cik-text">{copy.streakCalendar}</h3>
         <div className="mt-3 grid grid-cols-7 gap-2">
           {days.map((iso) => {
@@ -118,7 +133,10 @@ export default function StatsSummary({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm" aria-label={copy.weeklyXp}>
+      <section
+        className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm"
+        aria-label={copy.weeklyXp}
+      >
         <div className="flex items-end justify-between gap-3">
           <h3 className="cik-headline text-cik-text">{copy.weeklyXp}</h3>
           <p className="cik-title-3 cik-tabular text-cik-text">{memory.weeklyXp}</p>

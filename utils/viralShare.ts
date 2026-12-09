@@ -75,12 +75,15 @@ export function buildDailyResultShareText(input: {
 }
 
 export function duelInvitePath(code: string, lang: 'tr' | 'en'): string {
-  const safe = String(code || '').trim().toUpperCase();
+  const safe = String(code || '')
+    .trim()
+    .toUpperCase();
   return lang === 'en' ? `/en/duel/${safe}` : `/duello/${safe}`;
 }
 
 export function duelInviteUrl(code: string, lang: 'tr' | 'en', origin?: string): string {
-  const base = origin && /^https?:\/\//.test(origin) ? origin.replace(/\/$/, '') : PUBLIC_SITE_ORIGIN;
+  const base =
+    origin && /^https?:\/\//.test(origin) ? origin.replace(/\/$/, '') : PUBLIC_SITE_ORIGIN;
   return `${base}${duelInvitePath(code, lang)}`;
 }
 
@@ -105,7 +108,9 @@ function cleanInviteName(name: string): string {
 export function duelInviteTitle(name: string, lang: 'tr' | 'en'): string {
   const clean = cleanInviteName(name);
   if (lang === 'en') {
-    return clean ? `${clean} challenged you to a Scrolly duel` : 'You are invited to a Scrolly duel';
+    return clean
+      ? `${clean} challenged you to a Scrolly duel`
+      : 'You are invited to a Scrolly duel';
   }
   return clean ? `${clean} seni Scrolly düellosuna çağırdı` : 'Seni Scrolly düellosuna çağırdı';
 }

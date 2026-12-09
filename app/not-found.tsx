@@ -14,7 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const lang = await requestLanguage();
   if (lang === 'en') {
     const title = 'Page not found | Scrolly';
-    const description = 'That page is not on Scrolly. Head back to the English home to keep exploring.';
+    const description =
+      'That page is not on Scrolly. Head back to the English home to keep exploring.';
     return {
       title,
       description,

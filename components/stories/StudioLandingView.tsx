@@ -25,11 +25,7 @@ import {
   resolveCountryFromClient,
   resolveRegionalPricing,
 } from '@/lib/regionalPricing';
-import {
-  DEFAULT_STORY_THEME,
-  LANDING_DEMO_CARDS,
-  type StoryLanguage,
-} from '@/types/story';
+import { DEFAULT_STORY_THEME, LANDING_DEMO_CARDS, type StoryLanguage } from '@/types/story';
 
 interface StudioLandingViewProps {
   language: StoryLanguage;
@@ -311,7 +307,9 @@ export default function StudioLandingView({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-cik-mint-text" aria-hidden="true" />
-                <span>{isTr ? 'Sınırsız Manuel Kart Düzenleme' : 'Unlimited Manual Card Editing'}</span>
+                <span>
+                  {isTr ? 'Sınırsız Manuel Kart Düzenleme' : 'Unlimited Manual Card Editing'}
+                </span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-cik-mint-text" aria-hidden="true" />
@@ -325,7 +323,9 @@ export default function StudioLandingView({
             <div className="mb-2.5 flex items-center justify-between px-1">
               <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-cik-text">
                 <BookOpenCheck className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
-                <span>{isTr ? 'Canlı İnteraktif Demo (Tıkla & Kaydır)' : 'Live Interactive Demo'}</span>
+                <span>
+                  {isTr ? 'Canlı İnteraktif Demo (Tıkla & Kaydır)' : 'Live Interactive Demo'}
+                </span>
               </span>
               <span className="rounded-pill bg-cik-cta/10 px-2.5 py-0.5 text-[11px] font-extrabold text-cik-cta">
                 {isTr ? '3 Kart · Görsel + Tahmin' : '3 Cards · Visual + Guess'}
@@ -490,7 +490,10 @@ export default function StudioLandingView({
                   </span>
                 </div>
                 <div>
-                  <p data-testid="pricing-starter-amount" className="cik-large-title tabular-nums text-cik-text">
+                  <p
+                    data-testid="pricing-starter-amount"
+                    className="cik-large-title tabular-nums text-cik-text"
+                  >
                     {pricing.starterFormatted}{' '}
                     <span className="text-base font-bold text-cik-text-2">
                       / {isTr ? 'ay' : 'month'}
@@ -505,23 +508,39 @@ export default function StudioLandingView({
                 <ul className="space-y-2.5 pt-2 text-sm font-semibold text-cik-text">
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
-                    <span>{isTr ? 'Ayda 2 adet AI hikâye üretimi' : '2 AI story generations / month'}</span>
+                    <span>
+                      {isTr ? 'Ayda 2 adet AI hikâye üretimi' : '2 AI story generations / month'}
+                    </span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
-                    <span>{isTr ? 'Maksimum 3 yayında hikâye' : 'Up to 3 active published embeds'}</span>
+                    <span>
+                      {isTr ? 'Maksimum 3 yayında hikâye' : 'Up to 3 active published embeds'}
+                    </span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
-                    <span>{isTr ? 'Sınırsız manuel kart ekleme & Canva stili editör' : 'Unlimited manual editing & Canva-style design'}</span>
+                    <span>
+                      {isTr
+                        ? 'Sınırsız manuel kart ekleme & Canva stili editör'
+                        : 'Unlimited manual editing & Canva-style design'}
+                    </span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
-                    <span>{isTr ? 'Dahili GIF arama + 6 degrade + Hızlı Tahmin' : 'Built-in GIF search + 6 gradients + Quick Guess'}</span>
+                    <span>
+                      {isTr
+                        ? 'Dahili GIF arama + 6 degrade + Hızlı Tahmin'
+                        : 'Built-in GIF search + 6 gradients + Quick Guess'}
+                    </span>
                   </li>
                   <li className="flex items-center gap-2 text-cik-text-2">
                     <Sparkles className="h-4 w-4 shrink-0 text-cik-cta" aria-hidden="true" />
-                    <span>{isTr ? 'Alt kısımda “Powered by Scrolly.live” rozeti' : 'Includes “Powered by Scrolly.live” badge'}</span>
+                    <span>
+                      {isTr
+                        ? 'Alt kısımda “Powered by Scrolly.live” rozeti'
+                        : 'Includes “Powered by Scrolly.live” badge'}
+                    </span>
                   </li>
                 </ul>
               </div>
@@ -549,7 +568,10 @@ export default function StudioLandingView({
                   </span>
                 </div>
                 <div>
-                  <p data-testid="pricing-pro-amount" className="cik-large-title tabular-nums text-cik-text">
+                  <p
+                    data-testid="pricing-pro-amount"
+                    className="cik-large-title tabular-nums text-cik-text"
+                  >
                     {pricing.proFormatted}{' '}
                     <span className="text-base font-bold text-cik-text-2">
                       / {isTr ? 'ay' : 'month'}
@@ -574,19 +596,33 @@ export default function StudioLandingView({
                 <ul className="space-y-2.5 pt-2 text-sm font-semibold text-cik-text">
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
-                    <span>{isTr ? 'Sınırsız AI hikâye üretimi' : 'Unlimited AI story generations'}</span>
+                    <span>
+                      {isTr ? 'Sınırsız AI hikâye üretimi' : 'Unlimited AI story generations'}
+                    </span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
-                    <span>{isTr ? 'Sınırsız yayında embed & alan adı kontrolü' : 'Unlimited active embeds & domain controls'}</span>
+                    <span>
+                      {isTr
+                        ? 'Sınırsız yayında embed & alan adı kontrolü'
+                        : 'Unlimited active embeds & domain controls'}
+                    </span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
-                    <span>{isTr ? 'Özel Markalı Oynatıcı (Scrolly rozetini kaldır)' : 'White-label player (no Scrolly badge)'}</span>
+                    <span>
+                      {isTr
+                        ? 'Özel Markalı Oynatıcı (Scrolly rozetini kaldır)'
+                        : 'White-label player (no Scrolly badge)'}
+                    </span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
-                    <span>{isTr ? 'Özel marka logosu, renk teması & gelişmiş analitik' : 'Custom logo, palette & completion analytics'}</span>
+                    <span>
+                      {isTr
+                        ? 'Özel marka logosu, renk teması & gelişmiş analitik'
+                        : 'Custom logo, palette & completion analytics'}
+                    </span>
                   </li>
                 </ul>
               </div>
@@ -696,7 +732,9 @@ export default function StudioLandingView({
                   type="text"
                   value={waitlistOrg}
                   onChange={(e) => setWaitlistOrg(e.target.value)}
-                  placeholder={isTr ? 'Yayın / Site / Şirket (opsiyonel)' : 'Publication / Website (optional)'}
+                  placeholder={
+                    isTr ? 'Yayın / Site / Şirket (opsiyonel)' : 'Publication / Website (optional)'
+                  }
                   className="w-full rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-sm font-semibold text-cik-text placeholder:text-cik-text-3"
                 />
                 <button

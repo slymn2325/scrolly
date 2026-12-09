@@ -85,7 +85,7 @@ for (const [name, tokens] of Object.entries(themes)) {
       const ratio = contrast(foreground, background);
       assert.ok(
         ratio >= pair.min,
-        `${foreground} on ${background} is ${ratio.toFixed(2)}:1, need ${pair.min}:1`,
+        `${foreground} on ${background} is ${ratio.toFixed(2)}:1, need ${pair.min}:1`
       );
     });
   }
@@ -117,25 +117,25 @@ test('resolveDocumentDark stays light unless the user chose dark or system is da
   assert.equal(resolveDocumentDark({ darkMode: false, themeCustomized: true }, true), false);
   assert.equal(
     resolveDocumentDark({ darkMode: false, themeCustomized: true, appearance: 'dark' }, false),
-    true,
+    true
   );
   assert.equal(
     resolveDocumentDark({ darkMode: true, themeCustomized: true, appearance: 'light' }, true),
-    false,
+    false
   );
   assert.equal(
     resolveDocumentDark({ darkMode: false, themeCustomized: true, appearance: 'system' }, true),
-    true,
+    true
   );
   assert.equal(
     resolveDocumentDark({ darkMode: true, themeCustomized: true, appearance: 'system' }, false),
-    false,
+    false
   );
 });
 
 test('root shell does not paint dark before the user chooses it', () => {
   const source = fs.readFileSync(path.join(root, 'components/RootHtmlShell.tsx'), 'utf8');
-  assert.equal(source.includes('classList.add(\'dark\')'), false);
+  assert.equal(source.includes("classList.add('dark')"), false);
   assert.equal(source.includes('className="dark"'), false);
   assert.match(source, /classList\.toggle\('dark', wantDark\)/);
 });

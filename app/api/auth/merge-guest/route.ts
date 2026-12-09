@@ -62,7 +62,9 @@ export async function POST(request: Request) {
   const boundDeviceId = readSignedDeviceIdFromRequest(request);
   const mode = body.mode === 'keep_existing' ? 'keep_existing' : 'merge';
   const localSnapshot =
-    body.localSnapshot && typeof body.localSnapshot === 'object' && !Array.isArray(body.localSnapshot)
+    body.localSnapshot &&
+    typeof body.localSnapshot === 'object' &&
+    !Array.isArray(body.localSnapshot)
       ? (body.localSnapshot as LocalMemorySnapshot)
       : undefined;
 

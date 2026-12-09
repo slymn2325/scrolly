@@ -32,18 +32,78 @@ const ALL_CATEGORIES = [
 const VALID_CATEGORIES = new Set(ALL_CATEGORIES);
 
 const ENABLED_LANGS = [
-  { code: 'tr', englishName: 'Turkish', needsRomanization: false, examTags: ['TÖMER', 'YDS', 'B1', 'B2'] },
-  { code: 'en', englishName: 'English', needsRomanization: false, examTags: ['TOEFL', 'IELTS', 'B1', 'B2', 'C1'] },
-  { code: 'es', englishName: 'Spanish', needsRomanization: false, examTags: ['DELE', 'SIELE', 'B1', 'B2'] },
-  { code: 'de', englishName: 'German', needsRomanization: false, examTags: ['Goethe-Zertifikat', 'TestDaF', 'B1', 'B2'] },
-  { code: 'fr', englishName: 'French', needsRomanization: false, examTags: ['DELF', 'DALF', 'B1', 'B2'] },
-  { code: 'it', englishName: 'Italian', needsRomanization: false, examTags: ['CILS', 'CELI', 'B1', 'B2'] },
-  { code: 'pt', englishName: 'Portuguese', needsRomanization: false, examTags: ['CELPE-Bras', 'CAPLE', 'B1', 'B2'] },
-  { code: 'ja', englishName: 'Japanese', needsRomanization: true, examTags: ['JLPT N5', 'JLPT N4', 'JLPT N3', 'JLPT N2'] },
-  { code: 'ko', englishName: 'Korean', needsRomanization: true, examTags: ['TOPIK I', 'TOPIK II', 'TOPIK 3', 'TOPIK 4'] },
-  { code: 'ar', englishName: 'Arabic', needsRomanization: true, examTags: ['ALPT', 'ACTFL', 'CEFR B1', 'CEFR B2'] },
-  { code: 'ru', englishName: 'Russian', needsRomanization: true, examTags: ['TORFL I', 'TORFL II', 'B1', 'B2'] },
-  { code: 'zh', englishName: 'Chinese', needsRomanization: true, examTags: ['HSK 2', 'HSK 3', 'HSK 4', 'HSK 5'] },
+  {
+    code: 'tr',
+    englishName: 'Turkish',
+    needsRomanization: false,
+    examTags: ['TÖMER', 'YDS', 'B1', 'B2'],
+  },
+  {
+    code: 'en',
+    englishName: 'English',
+    needsRomanization: false,
+    examTags: ['TOEFL', 'IELTS', 'B1', 'B2', 'C1'],
+  },
+  {
+    code: 'es',
+    englishName: 'Spanish',
+    needsRomanization: false,
+    examTags: ['DELE', 'SIELE', 'B1', 'B2'],
+  },
+  {
+    code: 'de',
+    englishName: 'German',
+    needsRomanization: false,
+    examTags: ['Goethe-Zertifikat', 'TestDaF', 'B1', 'B2'],
+  },
+  {
+    code: 'fr',
+    englishName: 'French',
+    needsRomanization: false,
+    examTags: ['DELF', 'DALF', 'B1', 'B2'],
+  },
+  {
+    code: 'it',
+    englishName: 'Italian',
+    needsRomanization: false,
+    examTags: ['CILS', 'CELI', 'B1', 'B2'],
+  },
+  {
+    code: 'pt',
+    englishName: 'Portuguese',
+    needsRomanization: false,
+    examTags: ['CELPE-Bras', 'CAPLE', 'B1', 'B2'],
+  },
+  {
+    code: 'ja',
+    englishName: 'Japanese',
+    needsRomanization: true,
+    examTags: ['JLPT N5', 'JLPT N4', 'JLPT N3', 'JLPT N2'],
+  },
+  {
+    code: 'ko',
+    englishName: 'Korean',
+    needsRomanization: true,
+    examTags: ['TOPIK I', 'TOPIK II', 'TOPIK 3', 'TOPIK 4'],
+  },
+  {
+    code: 'ar',
+    englishName: 'Arabic',
+    needsRomanization: true,
+    examTags: ['ALPT', 'ACTFL', 'CEFR B1', 'CEFR B2'],
+  },
+  {
+    code: 'ru',
+    englishName: 'Russian',
+    needsRomanization: true,
+    examTags: ['TORFL I', 'TORFL II', 'B1', 'B2'],
+  },
+  {
+    code: 'zh',
+    englishName: 'Chinese',
+    needsRomanization: true,
+    examTags: ['HSK 2', 'HSK 3', 'HSK 4', 'HSK 5'],
+  },
 ];
 const ENABLED_LANG_MAP = new Map(ENABLED_LANGS.map((l) => [l.code, l]));
 
@@ -80,20 +140,110 @@ const PRIORITY_LANGUAGE_PAIRS = [
 
 const SKETCH_ID_PATTERN = /^(space|nature|human|history|science|weird|statistics)-(0[1-9]|10)$/;
 const SKETCH_TYPES = [
-  'statistics', 'probability', 'venus', 'orbit', 'magnetar', 'titan', 'footprint', 'moon',
-  'sun_mass', 'cold_weld', 'sagittarius', 'saturn', 'mars_sunset', 'mars', 'voyager',
-  'black_hole', 'blackhole', 'olympus_mons', 'iss', 'station', 'icefish', 'mycelium',
-  'wood_wide_web', 'shark', 'honeybee', 'bee', 'swift', 'koala', 'dolphin', 'otter',
-  'fungus', 'cactus', 'immortal_jellyfish', 'tardigrade', 'whale', 'bones', 'skeleton',
-  'brain', 'vessels', 'circulation', 'stomach', 'acid', 'cornea', 'dna', 'helix',
-  'tongue', 'heart', 'heartbeat', 'pulse', 'stapes', 'eye', 'vision', 'sweat', 'liver',
-  'cleopatra', 'oxford', 'war', 'hourglass', 'purple_snail', 'mammoth', 'pompeii',
-  'steam_turbine', 'knocker_upper', 'pineapple', 'piri_reis', 'compass', 'gobeklitepe',
-  'treaty', 'kadesh', 'viking', 'printing', 'triple_point', 'water', 'superfluid',
-  'helium', 'time_dilation', 'sonoluminescence', 'cloud', 'sound_water', 'rainbow',
-  'trees_stars', 'sun_photon', 'glass', 'lightning', 'plasma', 'atom', 'photon', 'prism',
-  'entanglement', 'protein', 'titin', 'pitch', 'wombat', 'mailbox', 'stubbs', 'norway',
-  'bromelain', 'duck', 'organ', 'cheese', 'antarctica', 'decibel', 'cards', 'chess',
+  'statistics',
+  'probability',
+  'venus',
+  'orbit',
+  'magnetar',
+  'titan',
+  'footprint',
+  'moon',
+  'sun_mass',
+  'cold_weld',
+  'sagittarius',
+  'saturn',
+  'mars_sunset',
+  'mars',
+  'voyager',
+  'black_hole',
+  'blackhole',
+  'olympus_mons',
+  'iss',
+  'station',
+  'icefish',
+  'mycelium',
+  'wood_wide_web',
+  'shark',
+  'honeybee',
+  'bee',
+  'swift',
+  'koala',
+  'dolphin',
+  'otter',
+  'fungus',
+  'cactus',
+  'immortal_jellyfish',
+  'tardigrade',
+  'whale',
+  'bones',
+  'skeleton',
+  'brain',
+  'vessels',
+  'circulation',
+  'stomach',
+  'acid',
+  'cornea',
+  'dna',
+  'helix',
+  'tongue',
+  'heart',
+  'heartbeat',
+  'pulse',
+  'stapes',
+  'eye',
+  'vision',
+  'sweat',
+  'liver',
+  'cleopatra',
+  'oxford',
+  'war',
+  'hourglass',
+  'purple_snail',
+  'mammoth',
+  'pompeii',
+  'steam_turbine',
+  'knocker_upper',
+  'pineapple',
+  'piri_reis',
+  'compass',
+  'gobeklitepe',
+  'treaty',
+  'kadesh',
+  'viking',
+  'printing',
+  'triple_point',
+  'water',
+  'superfluid',
+  'helium',
+  'time_dilation',
+  'sonoluminescence',
+  'cloud',
+  'sound_water',
+  'rainbow',
+  'trees_stars',
+  'sun_photon',
+  'glass',
+  'lightning',
+  'plasma',
+  'atom',
+  'photon',
+  'prism',
+  'entanglement',
+  'protein',
+  'titin',
+  'pitch',
+  'wombat',
+  'mailbox',
+  'stubbs',
+  'norway',
+  'bromelain',
+  'duck',
+  'organ',
+  'cheese',
+  'antarctica',
+  'decibel',
+  'cards',
+  'chess',
 ];
 const VALID_SKETCH_TYPES = new Set(SKETCH_TYPES);
 
@@ -181,10 +331,50 @@ const BANNED_GIF_PATTERN =
   /(?:^|[^a-z0-9])(meme|memes|reaction|reactions|funny|anime|text|quote|quotes|caption|captions|lol|wtf|mrw|mfw|subtitles|typography|wordart|word\s*art|sticker|stickers|gif\s*text|title\s*card|shrug|watermark)(?:$|[^a-z0-9])/i;
 const DISALLOWED_VIDEO_EXT_PATTERN = /\.(mp4|webm|mov|m4v)(?:$|[?#])/i;
 const GIF_STOP_WORDS = new Set([
-  'the', 'a', 'an', 'and', 'or', 'of', 'in', 'on', 'at', 'to', 'for', 'from', 'by',
-  'with', 'is', 'are', 'was', 'were', 'can', 'than', 'that', 'this', 'your', 'only',
-  'more', 'most', 'nearly', 'over', 'about', 'just', 'into', 'like', 'its', 'not',
-  'how', 'why', 'what', 'when', 'where', 'have', 'has', 'had', 'actually', 'really',
+  'the',
+  'a',
+  'an',
+  'and',
+  'or',
+  'of',
+  'in',
+  'on',
+  'at',
+  'to',
+  'for',
+  'from',
+  'by',
+  'with',
+  'is',
+  'are',
+  'was',
+  'were',
+  'can',
+  'than',
+  'that',
+  'this',
+  'your',
+  'only',
+  'more',
+  'most',
+  'nearly',
+  'over',
+  'about',
+  'just',
+  'into',
+  'like',
+  'its',
+  'not',
+  'how',
+  'why',
+  'what',
+  'when',
+  'where',
+  'have',
+  'has',
+  'had',
+  'actually',
+  'really',
 ]);
 const CATEGORY_GIF_FALLBACK_QUERY = {
   space: 'planet cosmos nebula',
@@ -390,15 +580,24 @@ function buildGifSearchQuery({ visualQuery = '', titleEn = '', category = 'scien
   );
 }
 
-function buildVocabularyGifQuery({ gifQuery = '', word = '', exampleEn = '', definitionEn = '' } = {}) {
-  const bare = String(word || '').trim().toLowerCase();
+function buildVocabularyGifQuery({
+  gifQuery = '',
+  word = '',
+  exampleEn = '',
+  definitionEn = '',
+} = {}) {
+  const bare = String(word || '')
+    .trim()
+    .toLowerCase();
   const sceneWords = extractCleanEnglishKeywords(gifQuery).filter((token) => token !== bare);
   const merged = mergeKeywordSources(
     [sceneWords, extractCleanEnglishKeywords(exampleEn), extractCleanEnglishKeywords(definitionEn)],
     4,
     'misty forest shadow'
   );
-  const tokens = String(merged || '').split(/\s+/).filter(Boolean);
+  const tokens = String(merged || '')
+    .split(/\s+/)
+    .filter(Boolean);
   if (tokens.length < 2 || tokens.join(' ') === bare) return 'misty forest shadow';
   return tokens.slice(0, 4).join(' ');
 }
@@ -421,7 +620,10 @@ function selectTopicRelevantCleanGif(candidates, gifQuery, category) {
     if (!candidate || !candidate.url || candidate.isSticker) continue;
     const metaParts = [candidate.title || '', candidate.slug || '', ...(candidate.tags || [])];
     if (!isCleanGifCandidateUrl(candidate.url, metaParts)) continue;
-    cleanList.push({ url: String(candidate.url).trim(), metaText: metaParts.join(' ').toLowerCase() });
+    cleanList.push({
+      url: String(candidate.url).trim(),
+      metaText: metaParts.join(' ').toLowerCase(),
+    });
   }
   if (cleanList.length === 0) return null;
 
@@ -459,7 +661,13 @@ function pickTenorCandidateUrl(row) {
   return '';
 }
 
-async function fetchGifCandidate(url, gifQuery, category, extractCandidates, _providerLabel = 'gif') {
+async function fetchGifCandidate(
+  url,
+  gifQuery,
+  category,
+  extractCandidates,
+  _providerLabel = 'gif'
+) {
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(GIF_FETCH_TIMEOUT_MS),
@@ -470,7 +678,13 @@ async function fetchGifCandidate(url, gifQuery, category, extractCandidates, _pr
       return { gifUrl: null, rateLimited: true, status: 429, dataLength: 0, emptyResult: true };
     }
     if (!res.ok) {
-      return { gifUrl: null, rateLimited: false, status: res.status, dataLength: 0, emptyResult: true };
+      return {
+        gifUrl: null,
+        rateLimited: false,
+        status: res.status,
+        dataLength: 0,
+        emptyResult: true,
+      };
     }
     const json = await res.json();
     const candidates = extractCandidates(json);
@@ -519,7 +733,8 @@ export function buildVisualIntentQueriesMjs({
   return {
     emotionQuery: extractCleanEnglishKeywords(emotionQuery).slice(0, 4).join(' ') || catFallback,
     actionQuery: extractCleanEnglishKeywords(actionQuery).slice(0, 4).join(' ') || catFallback,
-    cinematicQuery: extractCleanEnglishKeywords(cinematicQuery).slice(0, 4).join(' ') || catFallback,
+    cinematicQuery:
+      extractCleanEnglishKeywords(cinematicQuery).slice(0, 4).join(' ') || catFallback,
   };
 }
 
@@ -570,7 +785,10 @@ async function loadRecentDbMediaSet(pool, limit = 150) {
       addUrl(r.poster_url);
     }
   } catch (err) {
-    console.warn('[generateFacts] loadRecentDbMediaSet skipped:', err instanceof Error ? err.message : err);
+    console.warn(
+      '[generateFacts] loadRecentDbMediaSet skipped:',
+      err instanceof Error ? err.message : err
+    );
   }
   return { urls, ids };
 }
@@ -599,7 +817,9 @@ async function reserveProviderSlotMjs(pool, provider, stateMap) {
     return { ok: false, entry };
   }
   if (entry.requestsInWindow >= limit) {
-    entry.cooldownUntilIso = new Date(Date.parse(entry.windowStartIso) + GIF_QUOTA_WINDOW_MS).toISOString();
+    entry.cooldownUntilIso = new Date(
+      Date.parse(entry.windowStartIso) + GIF_QUOTA_WINDOW_MS
+    ).toISOString();
     stateMap[provider] = entry;
     await persistProviderStateMjs(pool, provider, entry);
     return { ok: false, entry };
@@ -629,7 +849,10 @@ async function persistProviderStateMjs(pool, provider, entry) {
       [provider, JSON.stringify(entry)]
     );
   } catch (err) {
-    console.warn(`[generateFacts] provider_state persist failed for ${provider}:`, err instanceof Error ? err.message : err);
+    console.warn(
+      `[generateFacts] provider_state persist failed for ${provider}:`,
+      err instanceof Error ? err.message : err
+    );
   }
 }
 
@@ -648,8 +871,10 @@ async function queryGiphyMp4Candidates(query, layer) {
     signal: AbortSignal.timeout(GIF_FETCH_TIMEOUT_MS),
     headers: { Accept: 'application/json' },
   });
-  if (res.status === 429) return { candidates: [], status: 429, rateLimited: true, authError: false };
-  if (res.status === 401 || res.status === 403) return { candidates: [], status: res.status, rateLimited: false, authError: true };
+  if (res.status === 429)
+    return { candidates: [], status: 429, rateLimited: true, authError: false };
+  if (res.status === 401 || res.status === 403)
+    return { candidates: [], status: res.status, rateLimited: false, authError: true };
   if (!res.ok) return { candidates: [], status: res.status, rateLimited: false, authError: false };
   const json = await res.json();
   const rows = Array.isArray(json?.data) ? json.data : [];
@@ -672,9 +897,13 @@ async function queryGiphyMp4Candidates(query, layer) {
     const mp4Url = String(mp4).trim();
     if (!mp4Url.startsWith('https://')) continue;
     const posterRaw = row.images?.fixed_height_still?.url || row.images?.original_still?.url || '';
-    const posterUrl = String(posterRaw).trim().startsWith('https://') ? String(posterRaw).trim() : null;
+    const posterUrl = String(posterRaw).trim().startsWith('https://')
+      ? String(posterRaw).trim()
+      : null;
     candidates.push({
-      id: row.id ? `giphy:${String(row.id).toLowerCase()}` : extractMediaIdFromUrl(mp4Url) || `giphy:${candidates.length}`,
+      id: row.id
+        ? `giphy:${String(row.id).toLowerCase()}`
+        : extractMediaIdFromUrl(mp4Url) || `giphy:${candidates.length}`,
       provider: 'giphy',
       type: 'video',
       url: mp4Url,
@@ -691,20 +920,29 @@ async function queryGiphyMp4Candidates(query, layer) {
 async function queryPexelsVideoCandidates(query, layer) {
   const apiKey = String(process.env.PEXELS_API_KEY || '').trim();
   if (!apiKey) return { candidates: [], status: 0, rateLimited: false, authError: false };
-  const params = new URLSearchParams({ query, per_page: '8', orientation: 'portrait', size: 'medium' });
+  const params = new URLSearchParams({
+    query,
+    per_page: '8',
+    orientation: 'portrait',
+    size: 'medium',
+  });
   const res = await fetch(`https://api.pexels.com/videos/search?${params.toString()}`, {
     headers: { Authorization: apiKey, Accept: 'application/json' },
     signal: AbortSignal.timeout(GIF_FETCH_TIMEOUT_MS),
   });
-  if (res.status === 429) return { candidates: [], status: 429, rateLimited: true, authError: false };
-  if (res.status === 401 || res.status === 403) return { candidates: [], status: res.status, rateLimited: false, authError: true };
+  if (res.status === 429)
+    return { candidates: [], status: 429, rateLimited: true, authError: false };
+  if (res.status === 401 || res.status === 403)
+    return { candidates: [], status: res.status, rateLimited: false, authError: true };
   if (!res.ok) return { candidates: [], status: res.status, rateLimited: false, authError: false };
   const json = await res.json();
   const videos = Array.isArray(json?.videos) ? json.videos : [];
   const candidates = [];
   for (const video of videos) {
     const files = (Array.isArray(video?.video_files) ? video.video_files : []).filter(
-      (f) => String(f?.link || '').startsWith('https://') && (f.file_type === 'video/mp4' || /\.mp4(\?|$)/i.test(f.link))
+      (f) =>
+        String(f?.link || '').startsWith('https://') &&
+        (f.file_type === 'video/mp4' || /\.mp4(\?|$)/i.test(f.link))
     );
     if (files.length === 0) continue;
     files.sort((a, b) => {
@@ -719,7 +957,9 @@ async function queryPexelsVideoCandidates(query, layer) {
     if (w && h && Math.max(w, h) < 480) continue;
     const posterUrl = String(video?.image || '').startsWith('https://') ? video.image : null;
     candidates.push({
-      id: video.id ? `pexels:${video.id}` : extractMediaIdFromUrl(chosen.link) || `pexels:${candidates.length}`,
+      id: video.id
+        ? `pexels:${video.id}`
+        : extractMediaIdFromUrl(chosen.link) || `pexels:${candidates.length}`,
       provider: 'pexels',
       type: 'video',
       url: chosen.link,
@@ -743,8 +983,10 @@ async function queryPixabayVideoCandidates(query, layer) {
   const res = await fetch(`https://pixabay.com/api/videos/?${params.toString()}`, {
     signal: AbortSignal.timeout(GIF_FETCH_TIMEOUT_MS),
   });
-  if (res.status === 429) return { candidates: [], status: 429, rateLimited: true, authError: false };
-  if (res.status === 401 || res.status === 403) return { candidates: [], status: res.status, rateLimited: false, authError: true };
+  if (res.status === 429)
+    return { candidates: [], status: 429, rateLimited: true, authError: false };
+  if (res.status === 401 || res.status === 403)
+    return { candidates: [], status: res.status, rateLimited: false, authError: true };
   if (!res.ok) return { candidates: [], status: res.status, rateLimited: false, authError: false };
   const json = await res.json();
   const hits = Array.isArray(json?.hits) ? json.hits : [];
@@ -774,7 +1016,9 @@ async function queryPixabayVideoCandidates(query, layer) {
       }
     }
     candidates.push({
-      id: hit.id ? `pixabay:${hit.id}` : extractMediaIdFromUrl(v.url) || `pixabay:${candidates.length}`,
+      id: hit.id
+        ? `pixabay:${hit.id}`
+        : extractMediaIdFromUrl(v.url) || `pixabay:${candidates.length}`,
       provider: 'pixabay',
       type: 'video',
       url: v.url,
@@ -796,7 +1040,8 @@ async function queryNasaFallbackCandidates(query, layer) {
     signal: AbortSignal.timeout(GIF_FETCH_TIMEOUT_MS),
     headers: { Accept: 'application/json' },
   });
-  if (res.status === 429) return { candidates: [], status: 429, rateLimited: true, authError: false };
+  if (res.status === 429)
+    return { candidates: [], status: 429, rateLimited: true, authError: false };
   if (!res.ok) return { candidates: [], status: res.status, rateLimited: false, authError: false };
   const json = await res.json();
   const items = Array.isArray(json?.collection?.items) ? json.collection.items : [];
@@ -804,12 +1049,16 @@ async function queryNasaFallbackCandidates(query, layer) {
   const qTokens = extractCleanEnglishKeywords(query);
   for (const item of items.slice(0, 5)) {
     const meta = item?.data?.[0];
-    const preview = item?.links?.find((l) => String(l?.href || '').startsWith('https://images-assets.nasa.gov/'))?.href;
+    const preview = item?.links?.find((l) =>
+      String(l?.href || '').startsWith('https://images-assets.nasa.gov/')
+    )?.href;
     if (!preview) continue;
     const hay = `${meta?.title || ''} ${meta?.description || ''}`.toLowerCase();
     if (qTokens.length > 0 && !qTokens.some((t) => hay.includes(t))) continue;
     candidates.push({
-      id: meta?.nasa_id ? `nasa:${String(meta.nasa_id).toLowerCase()}` : `nasa:${candidates.length}`,
+      id: meta?.nasa_id
+        ? `nasa:${String(meta.nasa_id).toLowerCase()}`
+        : `nasa:${candidates.length}`,
       provider: 'nasa',
       type: 'image',
       url: preview,
@@ -828,7 +1077,9 @@ export async function matchMedia3LayerMjs(pool, input = {}) {
   const stateMap = { ...memoryProviderState };
   if (pool) {
     try {
-      const res = await pool.query(`SELECT provider_state FROM scheduler_state WHERE id = 1 LIMIT 1`);
+      const res = await pool.query(
+        `SELECT provider_state FROM scheduler_state WHERE id = 1 LIMIT 1`
+      );
       const raw = res.rows[0]?.provider_state;
       if (raw && typeof raw === 'object') {
         for (const p of ['giphy', 'pexels', 'pixabay', 'nasa']) {
@@ -896,7 +1147,12 @@ export async function matchMedia3LayerMjs(pool, input = {}) {
   };
 }
 
-async function resolveServerGifForFact({ visualQuery = '', titleEn = '', category = 'science', existingGifUrl = '' } = {}) {
+async function resolveServerGifForFact({
+  visualQuery = '',
+  titleEn = '',
+  category = 'science',
+  existingGifUrl = '',
+} = {}) {
   const gifQuery = buildGifSearchQuery({ visualQuery, titleEn, category });
   const existing = String(existingGifUrl || '').trim();
   if (existing.startsWith('https://')) {
@@ -1135,7 +1391,12 @@ export async function verifyPrimarySourceUrl(urlStr) {
     if (res.status >= 200 && res.status < 400) {
       const finalUrl = String(res.url || urlStr).trim();
       if (isRootOrGenericUrl(finalUrl)) {
-        return { ok: false, reason: 'root-or-invalid-url-after-redirect', status: res.status, finalUrl };
+        return {
+          ok: false,
+          reason: 'root-or-invalid-url-after-redirect',
+          status: res.status,
+          finalUrl,
+        };
       }
       return { ok: true, status: res.status, finalUrl };
     }
@@ -1375,7 +1636,11 @@ async function ensureSchemaAndSeed(pool) {
       const minVal = typeof guessEn?.min === 'number' ? guessEn.min : 0;
       const maxVal = typeof guessEn?.max === 'number' ? guessEn.max : 100;
       const answerVal =
-        typeof guessEn?.correctValue === 'number' ? guessEn.correctValue : guessEn?.type === 'binary' ? 1 : 50;
+        typeof guessEn?.correctValue === 'number'
+          ? guessEn.correctValue
+          : guessEn?.type === 'binary'
+            ? 1
+            : 50;
       await pool.query(
         `INSERT INTO facts (
           slug, category, title_tr, title_en, summary_tr, summary_en,
@@ -1417,7 +1682,9 @@ async function ensureSchemaAndSeed(pool) {
         ]
       );
     }
-    console.log(`[generateFacts] Seeded ${seedFacts.length} initial facts into empty Postgres table.`);
+    console.log(
+      `[generateFacts] Seeded ${seedFacts.length} initial facts into empty Postgres table.`
+    );
   }
 }
 
@@ -1443,7 +1710,9 @@ export async function checkPostgresRowLimitGuard(pool) {
     let alertSent = false;
     const resendKey = String(process.env.RESEND_API_KEY || '').trim();
     const toEmail = String(
-      process.env.CONTACT_RECEIVER_EMAIL || process.env.CONTACT_RECIPIENT_EMAIL || 'contact@scrolly.live'
+      process.env.CONTACT_RECEIVER_EMAIL ||
+        process.env.CONTACT_RECIPIENT_EMAIL ||
+        'contact@scrolly.live'
     ).trim();
     const fromEmail = String(process.env.EMAIL_FROM || 'Scrolly <no-reply@scrolly.live>')
       .trim()
@@ -1474,7 +1743,10 @@ export async function checkPostgresRowLimitGuard(pool) {
           );
         }
       } catch (err) {
-        console.warn('[generateFacts] Resend row guard alert failed:', err instanceof Error ? err.message : err);
+        console.warn(
+          '[generateFacts] Resend row guard alert failed:',
+          err instanceof Error ? err.message : err
+        );
       }
     }
 
@@ -1496,7 +1768,9 @@ export async function selectLeastPopulatedCategories(pool, count) {
   if (safeCount === 0) return [];
   const counts = new Map(ALL_CATEGORIES.map((c) => [c, 0]));
   try {
-    const res = await pool.query(`SELECT category, COUNT(*)::INT AS count FROM facts GROUP BY category`);
+    const res = await pool.query(
+      `SELECT category, COUNT(*)::INT AS count FROM facts GROUP BY category`
+    );
     for (const r of res.rows) {
       if (VALID_CATEGORIES.has(r.category)) counts.set(r.category, Number(r.count ?? 0));
     }
@@ -1626,7 +1900,9 @@ async function validateGeneratedFact(item, existingSlugs, existingTitlesEn, opti
   const { skipUrlFetch = false } = options;
   if (!item || typeof item !== 'object') return null;
 
-  const category = String(item.category || '').trim().toLowerCase();
+  const category = String(item.category || '')
+    .trim()
+    .toLowerCase();
   if (!VALID_CATEGORIES.has(category)) return null;
 
   const titleTr = String(item.title_tr || '').trim();
@@ -1641,9 +1917,16 @@ async function validateGeneratedFact(item, existingSlugs, existingTitlesEn, opti
   const sourceUrl = String(item.source_url || '').trim();
 
   if (
-    !titleTr || !titleEn || !summaryTr || !summaryEn ||
-    !detailTr || !detailEn || !questionTr || !questionEn ||
-    !sourceName || !/^https:\/\/[^\s]+$/i.test(sourceUrl)
+    !titleTr ||
+    !titleEn ||
+    !summaryTr ||
+    !summaryEn ||
+    !detailTr ||
+    !detailEn ||
+    !questionTr ||
+    !questionEn ||
+    !sourceName ||
+    !/^https:\/\/[^\s]+$/i.test(sourceUrl)
   ) {
     return null;
   }
@@ -1660,12 +1943,15 @@ async function validateGeneratedFact(item, existingSlugs, existingTitlesEn, opti
   const rawMin = Number(item.min_val);
   const rawMax = Number(item.max_val);
   const rawAnswer = Number(item.answer_val);
-  if (!Number.isFinite(rawMin) || !Number.isFinite(rawMax) || !Number.isFinite(rawAnswer)) return null;
+  if (!Number.isFinite(rawMin) || !Number.isFinite(rawMax) || !Number.isFinite(rawAnswer))
+    return null;
   const minVal = Math.min(rawMin, rawMax);
   const maxVal = rawMax <= minVal ? minVal + 10 : rawMax;
   const answerVal = Math.min(maxVal, Math.max(minVal, rawAnswer));
 
-  const sketchTypeRaw = String(item.sketch_type || '').trim().toLowerCase();
+  const sketchTypeRaw = String(item.sketch_type || '')
+    .trim()
+    .toLowerCase();
   const sketchType =
     VALID_SKETCH_TYPES.has(sketchTypeRaw) || SKETCH_ID_PATTERN.test(sketchTypeRaw)
       ? sketchTypeRaw
@@ -1680,9 +1966,10 @@ async function validateGeneratedFact(item, existingSlugs, existingTitlesEn, opti
   const verifiedSourceUrl = String(sourceCheck.finalUrl || sourceUrl).trim();
   if (isRootOrGenericUrl(verifiedSourceUrl)) return null;
 
-  const rawVisuals = item.visualIntentQueries && typeof item.visualIntentQueries === 'object'
-    ? item.visualIntentQueries
-    : {};
+  const rawVisuals =
+    item.visualIntentQueries && typeof item.visualIntentQueries === 'object'
+      ? item.visualIntentQueries
+      : {};
   const visualIntentQueries = buildVisualIntentQueriesMjs({
     visualQuery: rawVisuals.cinematicQuery || item.visualQuery || item.visual_query || '',
     gifQuery: rawVisuals.actionQuery || '',
@@ -1741,7 +2028,11 @@ async function validateGeneratedFact(item, existingSlugs, existingTitlesEn, opti
   };
 }
 
-function validateVocabularyCard(raw, existingWords, pairMeta = { nativeLang: 'tr', targetLang: 'en' }) {
+function validateVocabularyCard(
+  raw,
+  existingWords,
+  pairMeta = { nativeLang: 'tr', targetLang: 'en' }
+) {
   if (!raw || typeof raw !== 'object') return null;
   const word = String(raw.word || '').trim();
   const phonetic = String(raw.phonetic || '').trim();
@@ -1751,36 +2042,50 @@ function validateVocabularyCard(raw, existingWords, pairMeta = { nativeLang: 'tr
   const exampleEn = String(raw.exampleEn || raw.exampleTarget || '').trim();
   const exampleTr = String(raw.exampleTr || raw.exampleNative || '').trim();
   const quizOptions = Array.isArray(raw.quizOptions)
-    ? raw.quizOptions.map((o) => String(o || '').trim()).filter(Boolean).slice(0, 4)
+    ? raw.quizOptions
+        .map((o) => String(o || '').trim())
+        .filter(Boolean)
+        .slice(0, 4)
     : [];
   const correctIndex = Number(raw.correctIndex);
 
   if (!word || word.length < 2 || existingWords.has(word.toLowerCase())) return null;
   if (!phonetic.startsWith('/') || !phonetic.endsWith('/') || phonetic.includes('…')) return null;
 
-  const targetLang = String(raw.targetLang || pairMeta.targetLang || 'en').trim().toLowerCase();
-  const nativeLang = String(raw.nativeLang || pairMeta.nativeLang || 'tr').trim().toLowerCase();
+  const targetLang = String(raw.targetLang || pairMeta.targetLang || 'en')
+    .trim()
+    .toLowerCase();
+  const nativeLang = String(raw.nativeLang || pairMeta.nativeLang || 'tr')
+    .trim()
+    .toLowerCase();
   const targetInfo = ENABLED_LANG_MAP.get(targetLang);
   const romanization = typeof raw.romanization === 'string' ? raw.romanization.trim() : '';
   if (targetInfo?.needsRomanization && !romanization) return null;
 
   if (!['isim', 'sıfat', 'fiil', 'zarf', 'edat'].includes(partOfSpeech)) return null;
   if (!meaningTr || !definitionEn || !exampleEn || !exampleTr) return null;
-  if ((quizOptions.length !== 3 && quizOptions.length !== 4) || new Set(quizOptions.map((o) => o.toLowerCase())).size !== quizOptions.length) {
+  if (
+    (quizOptions.length !== 3 && quizOptions.length !== 4) ||
+    new Set(quizOptions.map((o) => o.toLowerCase())).size !== quizOptions.length
+  ) {
     return null;
   }
   if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= quizOptions.length) {
     return null;
   }
 
-  const rawCefr = String(raw.cefrLevel || 'B2').trim().toUpperCase();
+  const rawCefr = String(raw.cefrLevel || 'B2')
+    .trim()
+    .toUpperCase();
   const cefrLevel = /^(A1|A2|B1|B2|C1|C2|B1\/B2|B2\/C1)$/.test(rawCefr) ? rawCefr : 'B2';
 
   const seenSyns = new Set([word.toLowerCase()]);
   const synonyms = [];
   if (Array.isArray(raw.synonyms)) {
     for (const s of raw.synonyms) {
-      const cleaned = String(s || '').trim().slice(0, 40);
+      const cleaned = String(s || '')
+        .trim()
+        .slice(0, 40);
       if (cleaned && !seenSyns.has(cleaned.toLowerCase())) {
         seenSyns.add(cleaned.toLowerCase());
         synonyms.push(cleaned);
@@ -1789,13 +2094,18 @@ function validateVocabularyCard(raw, existingWords, pairMeta = { nativeLang: 'tr
     }
   }
 
-  const examTags = Array.isArray(raw.examTags) && raw.examTags.length > 0
-    ? raw.examTags.map((t) => String(t || '').trim()).filter(Boolean).slice(0, 4)
-    : (targetInfo?.examTags || ['B1', 'B2']).slice(0, 2);
+  const examTags =
+    Array.isArray(raw.examTags) && raw.examTags.length > 0
+      ? raw.examTags
+          .map((t) => String(t || '').trim())
+          .filter(Boolean)
+          .slice(0, 4)
+      : (targetInfo?.examTags || ['B1', 'B2']).slice(0, 2);
 
-  const rawVisuals = raw.visualIntentQueries && typeof raw.visualIntentQueries === 'object'
-    ? raw.visualIntentQueries
-    : {};
+  const rawVisuals =
+    raw.visualIntentQueries && typeof raw.visualIntentQueries === 'object'
+      ? raw.visualIntentQueries
+      : {};
   const visualIntentQueries = buildVisualIntentQueriesMjs({
     gifQuery: rawVisuals.actionQuery || raw.gifQuery || '',
     visualQuery: rawVisuals.cinematicQuery || '',
@@ -1803,13 +2113,14 @@ function validateVocabularyCard(raw, existingWords, pairMeta = { nativeLang: 'tr
     word: targetLang === 'en' ? word : '',
   });
 
-  const slugWord = word
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 36) || 'word';
+  const slugWord =
+    word
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 36) || 'word';
 
   return {
     id: `vocab-${targetLang}-${nativeLang}-${slugWord}-${Date.now().toString(36).slice(-5)}`,
@@ -1875,7 +2186,10 @@ Return "facts" array where each item has: slug, category, title_tr (MUST NOT con
 function extractJsonCandidate(rawText) {
   const input = String(rawText || '').trim();
   if (!input) return null;
-  const stripped = input.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  const stripped = input
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
   try {
     return JSON.parse(stripped);
   } catch {
@@ -1900,7 +2214,11 @@ function extractGroundedWebUrls(candidate) {
   const urls = [];
   for (const c of chunks) {
     const uri = c?.web?.uri || c?.web?.url;
-    if (typeof uri === 'string' && /^https:\/\//i.test(uri.trim()) && !isRootOrGenericUrl(uri.trim())) {
+    if (
+      typeof uri === 'string' &&
+      /^https:\/\//i.test(uri.trim()) &&
+      !isRootOrGenericUrl(uri.trim())
+    ) {
       if (!urls.includes(uri.trim())) urls.push(uri.trim());
     }
   }
@@ -2022,12 +2340,20 @@ async function fetchGeneratedFactsFromModel(existingTitlesEn, topEngaged, batchO
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       try {
         const res = customEndpoint
-          ? await requestOpenAICompat({ endpoint: customEndpoint, modelName, token, systemPrompt, userPrompt })
+          ? await requestOpenAICompat({
+              endpoint: customEndpoint,
+              modelName,
+              token,
+              systemPrompt,
+              userPrompt,
+            })
           : await requestNativeGemini({ modelName, token, systemPrompt, userPrompt, useSearch });
 
         if (res.ok && res.parsedPayload) {
           const factsArr = Array.isArray(res.parsedPayload.facts) ? res.parsedPayload.facts : [];
-          const vocabArr = Array.isArray(res.parsedPayload.vocabulary) ? res.parsedPayload.vocabulary : [];
+          const vocabArr = Array.isArray(res.parsedPayload.vocabulary)
+            ? res.parsedPayload.vocabulary
+            : [];
           const groundedUrls = res.groundedUrls || [];
           const factsWithGrounding = factsArr.map((f) => {
             if (!f || typeof f !== 'object') return f;
@@ -2065,7 +2391,12 @@ function toFactCardSchema(clean, idx = 0) {
     prompt,
     min: clean.min_val,
     max: clean.max_val,
-    step: Number.isInteger(clean.min_val) && Number.isInteger(clean.max_val) && Number.isInteger(clean.answer_val) ? 1 : 0.1,
+    step:
+      Number.isInteger(clean.min_val) &&
+      Number.isInteger(clean.max_val) &&
+      Number.isInteger(clean.answer_val)
+        ? 1
+        : 0.1,
     unit: unit || '',
     correctValue: clean.answer_val,
   });
@@ -2195,7 +2526,8 @@ async function loadLocalBaselineState() {
 
 async function runDryRun() {
   const baseline = await loadLocalBaselineState();
-  const { VERIFIED_FACT_RESERVOIR, selectAutonomousSixFacts } = await import('./scientificFactReservoir.mjs');
+  const { VERIFIED_FACT_RESERVOIR, selectAutonomousSixFacts } =
+    await import('./scientificFactReservoir.mjs');
 
   if (baseline.seedFacts.length === 0) {
     throw new Error('Dry-run failed: no seed facts loaded from public/data/facts/*.json');
@@ -2203,7 +2535,9 @@ async function runDryRun() {
 
   const shardCats = new Set(baseline.seedFacts.map((f) => f.category));
   if (shardCats.size < ALL_CATEGORIES.length) {
-    throw new Error(`Dry-run failed: expected ${ALL_CATEGORIES.length} seed categories, got ${shardCats.size}`);
+    throw new Error(
+      `Dry-run failed: expected ${ALL_CATEGORIES.length} seed categories, got ${shardCats.size}`
+    );
   }
 
   const reservoirSample = selectAutonomousSixFacts(new Set(), new Set(), []);
@@ -2215,9 +2549,13 @@ async function runDryRun() {
   const tempTitles = new Set();
   const validatedSampleCards = [];
   for (const candidate of reservoirSample) {
-    const clean = await validateGeneratedFact(candidate, tempSlugs, tempTitles, { skipUrlFetch: true });
+    const clean = await validateGeneratedFact(candidate, tempSlugs, tempTitles, {
+      skipUrlFetch: true,
+    });
     if (!clean) {
-      throw new Error(`Dry-run failed: reservoir item failed schema validation (${candidate.slug})`);
+      throw new Error(
+        `Dry-run failed: reservoir item failed schema validation (${candidate.slug})`
+      );
     }
     tempSlugs.add(clean.slug);
     tempTitles.add(clean.title_en.toLowerCase());
@@ -2234,7 +2572,9 @@ async function runDryRun() {
     'Quantum Entanglement Across Kilometers of Optical Fiber'
   );
   if (simSame < 0.58 || simDiff >= 0.58) {
-    throw new Error(`Dry-run failed: trigram dedup calibration unexpected (same=${simSame}, diff=${simDiff})`);
+    throw new Error(
+      `Dry-run failed: trigram dedup calibration unexpected (same=${simSame}, diff=${simDiff})`
+    );
   }
 
   // Verify multilingual language card validation (non-Latin romanization + examTags)
@@ -2254,14 +2594,26 @@ async function runDryRun() {
       definitionEn: '太陽光が木々の葉の間から差し込む様子。',
       exampleEn: '森の中で美しい木漏れ日を見た。',
       exampleTr: 'Vi una hermosa luz filtrada entre los árboles del bosque.',
-      quizOptions: ['luz del sol entre las hojas', 'lluvia nocturna', 'niebla marina', 'viento frío'],
+      quizOptions: [
+        'luz del sol entre las hojas',
+        'lluvia nocturna',
+        'niebla marina',
+        'viento frío',
+      ],
       correctIndex: 0,
     },
     new Set(),
     { nativeLang: 'es', targetLang: 'ja' }
   );
-  if (!vocabJa || vocabJa.romanization !== 'komorebi' || vocabJa.targetLang !== 'ja' || vocabJa.nativeLang !== 'es') {
-    throw new Error('Dry-run failed: multilingual language card validation rejected valid es->ja sample');
+  if (
+    !vocabJa ||
+    vocabJa.romanization !== 'komorebi' ||
+    vocabJa.targetLang !== 'ja' ||
+    vocabJa.nativeLang !== 'es'
+  ) {
+    throw new Error(
+      'Dry-run failed: multilingual language card validation rejected valid es->ja sample'
+    );
   }
 
   const limits = resolveHourlyLimits();
@@ -2339,15 +2691,20 @@ async function main() {
     }
 
     const baseline = await loadLocalBaselineState();
-    const [existingFactsRes, existingVocabRes, topRes, targetCategories, targetPairs] = await Promise.all([
-      pool.query('SELECT slug, title_en, title_tr, summary_en, summary_tr FROM facts'),
-      pool.query(`SELECT word, LOWER(COALESCE(target_lang, 'en')) AS target_lang, LOWER(COALESCE(native_lang, 'tr')) AS native_lang FROM vocabulary_cards`),
-      pool
-        .query(`SELECT category, title_en, likes_count, avg_dwell_sec, detail_opens FROM fact_engagement_summary ORDER BY likes_count DESC LIMIT 5`)
-        .catch(() => ({ rows: [] })),
-      selectLeastPopulatedCategories(pool, limits.factsLimit),
-      selectLeastPopulatedLanguagePairs(pool, limits.vocabLimit),
-    ]);
+    const [existingFactsRes, existingVocabRes, topRes, targetCategories, targetPairs] =
+      await Promise.all([
+        pool.query('SELECT slug, title_en, title_tr, summary_en, summary_tr FROM facts'),
+        pool.query(
+          `SELECT word, LOWER(COALESCE(target_lang, 'en')) AS target_lang, LOWER(COALESCE(native_lang, 'tr')) AS native_lang FROM vocabulary_cards`
+        ),
+        pool
+          .query(
+            `SELECT category, title_en, likes_count, avg_dwell_sec, detail_opens FROM fact_engagement_summary ORDER BY likes_count DESC LIMIT 5`
+          )
+          .catch(() => ({ rows: [] })),
+        selectLeastPopulatedCategories(pool, limits.factsLimit),
+        selectLeastPopulatedLanguagePairs(pool, limits.vocabLimit),
+      ]);
 
     for (const r of existingFactsRes.rows) {
       if (r.slug) baseline.existingSlugs.add(String(r.slug));
@@ -2374,23 +2731,36 @@ async function main() {
       return;
     }
 
-    const modelPayload = await fetchGeneratedFactsFromModel(baseline.existingTitlesEn, topRes.rows, {
-      factsCount: limits.factsLimit,
-      vocabCount: limits.vocabLimit,
-      targetCategories,
-      targetPairs,
-      existingVocabWords: baseline.seedVocabWords,
-    });
+    const modelPayload = await fetchGeneratedFactsFromModel(
+      baseline.existingTitlesEn,
+      topRes.rows,
+      {
+        factsCount: limits.factsLimit,
+        vocabCount: limits.vocabLimit,
+        targetCategories,
+        targetPairs,
+        existingVocabWords: baseline.seedVocabWords,
+      }
+    );
 
     const insertedFactSlugs = [];
     let insertedVocabCount = 0;
 
     for (const candidate of modelPayload.facts.slice(0, limits.factsLimit)) {
       if (Date.now() - runStartedAt >= MAX_RUN_DURATION_MS) break;
-      const clean = await validateGeneratedFact(candidate, baseline.existingSlugs, baseline.existingTitlesEn);
+      const clean = await validateGeneratedFact(
+        candidate,
+        baseline.existingSlugs,
+        baseline.existingTitlesEn
+      );
       if (!clean) continue;
 
-      if (isNearDuplicateFact(clean, { titles: baseline.existingTitles, summaries: baseline.existingSummaries })) {
+      if (
+        isNearDuplicateFact(clean, {
+          titles: baseline.existingTitles,
+          summaries: baseline.existingSummaries,
+        })
+      ) {
         console.warn(`[generateFacts] Trigram dedup rejected near-duplicate "${clean.title_en}"`);
         continue;
       }

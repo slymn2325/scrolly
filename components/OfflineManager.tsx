@@ -41,9 +41,7 @@ export default function OfflineManager({ lang }: OfflineManagerProps) {
         .keys()
         .then((keys) =>
           Promise.all(
-            keys
-              .filter((k) => k !== 'scrolly-v20261126')
-              .map((oldKey) => caches.delete(oldKey))
+            keys.filter((k) => k !== 'scrolly-v20261126').map((oldKey) => caches.delete(oldKey))
           )
         )
         .catch(() => {});

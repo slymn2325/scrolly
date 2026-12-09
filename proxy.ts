@@ -51,7 +51,9 @@ function redirectEnglishQuery(request: NextRequest): NextResponse | null {
 }
 
 function isPrivateDuelPath(pathname: string): boolean {
-  return pathname === '/duello' || pathname.startsWith('/duello/') || pathname.startsWith('/en/duel/');
+  return (
+    pathname === '/duello' || pathname.startsWith('/duello/') || pathname.startsWith('/en/duel/')
+  );
 }
 
 const SINGLE_SEGMENT_IPA_RE = /[ˈˌːəɪʊæɒʌɜʃʒθðŋɡɾɑɔɛ]/u;
@@ -73,11 +75,7 @@ export function isSingleSegmentIpaPath(pathname: string): boolean {
 const PUBLIC_STORY_COMPLETE_POST_RE = /^\/api\/stories\/[a-zA-Z0-9_-]{4,40}$/u;
 const EMBED_STORY_PATH_RE = /^\/embed\/([^/]+)$/u;
 
-function setUiLangCookie(
-  response: NextResponse,
-  request: NextRequest,
-  lang: AppLocale
-): void {
+function setUiLangCookie(response: NextResponse, request: NextRequest, lang: AppLocale): void {
   const currentUiCookie = normalizeAppLocale(request.cookies.get(UI_LANG_COOKIE_NAME)?.value);
   if (currentUiCookie === lang) return;
   response.cookies.set({
@@ -94,8 +92,7 @@ function setUiLangCookie(
 export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith('/api/')) {
     const isIframeCompletionPost =
-      request.method === 'POST' &&
-      PUBLIC_STORY_COMPLETE_POST_RE.test(request.nextUrl.pathname);
+      request.method === 'POST' && PUBLIC_STORY_COMPLETE_POST_RE.test(request.nextUrl.pathname);
 
     if (!isIframeCompletionPost) {
       const verdict = verifySameOriginRequest(request);
@@ -143,8 +140,8 @@ export async function proxy(request: NextRequest) {
     pathname === '/iletisim';
 
   const detectedLang: AppLocale = isBot
-    ? explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : cookieLang ?? 'tr')
-    : explicitUrlLang ?? cookieLang ?? (await detectAppLocaleFromHeadersAsync(request.headers));
+    ? (explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : (cookieLang ?? 'tr')))
+    : (explicitUrlLang ?? cookieLang ?? (await detectAppLocaleFromHeadersAsync(request.headers)));
 
   if (
     pathname === '/' &&
@@ -176,7 +173,7 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith('/kategori/') ||
     pathname.startsWith('/kelime/');
   const scrollyLang: AppLocale = isBot
-    ? explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : cookieLang ?? 'tr')
+    ? (explicitUrlLang ?? (isTurkishCanonicalPath ? 'tr' : (cookieLang ?? 'tr')))
     : isCanonicalFactOrCategory && explicitUrlLang === null
       ? 'tr'
       : detectedLang;

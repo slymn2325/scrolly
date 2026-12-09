@@ -32,8 +32,7 @@ export async function GET(request: Request) {
   const rawQueryDevice = url.searchParams.get('deviceId');
   const boundDevice = readSignedDeviceIdFromRequest(request);
   const deviceId =
-    boundDevice ??
-    (isValidDeviceId(rawQueryDevice) ? rawQueryDevice!.trim().slice(0, 128) : null);
+    boundDevice ?? (isValidDeviceId(rawQueryDevice) ? rawQueryDevice!.trim().slice(0, 128) : null);
 
   try {
     const stats = await getDailyGuessStats({ date, deviceId });
@@ -80,7 +79,8 @@ export async function POST(request: Request) {
   const deviceId = boundDevice ?? (isValidDeviceId(rawDeviceId) ? rawDeviceId.slice(0, 128) : '');
   const factId = typeof body.factId === 'string' ? body.factId.trim() : '';
   const rawAcc = Number(body.accuracyPct);
-  const date = parseIsoDate(typeof body.date === 'string' ? body.date : undefined) ?? getDailyGuessDateIso();
+  const date =
+    parseIsoDate(typeof body.date === 'string' ? body.date : undefined) ?? getDailyGuessDateIso();
 
   if (!deviceId || !factId || !Number.isFinite(rawAcc)) {
     return NextResponse.json(

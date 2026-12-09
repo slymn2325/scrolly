@@ -21,7 +21,7 @@ function buildLegalHref(
   pathname: '/about' | '/privacy',
   lang: Language,
   returnToProfile: boolean,
-  includeLang = true,
+  includeLang = true
 ): string {
   const params = new URLSearchParams();
   if (includeLang && lang === 'en') params.set('lang', 'en');
@@ -129,9 +129,7 @@ export default async function ContactPage({ searchParams }: PageProps) {
       returnToProfile={returnToProfile}
       badge={isEn ? 'Editorial & Support Desk' : 'Editöryal Destek ve İletişim'}
       title={
-        isEn
-          ? 'Contact Scrolly & Report Fact Corrections'
-          : 'İletişim ve Kaynak Düzeltme Bildirimi'
+        isEn ? 'Contact Scrolly & Report Fact Corrections' : 'İletişim ve Kaynak Düzeltme Bildirimi'
       }
       updatedLabel="Scrolly • https://scrolly.live • contact@scrolly.live"
       breadcrumbLabel={isEn ? 'Contact' : 'İletişim'}
@@ -148,9 +146,7 @@ export default async function ContactPage({ searchParams }: PageProps) {
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
           <MessageSquareWarning className="h-5 w-5 text-cik-cta" />
-          <span>
-            {isEn ? 'Privacy & Data Inquiries' : 'Gizlilik ve Yerel Veri Talepleri'}
-          </span>
+          <span>{isEn ? 'Privacy & Data Inquiries' : 'Gizlilik ve Yerel Veri Talepleri'}</span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
           {isEn

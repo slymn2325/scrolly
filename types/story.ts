@@ -212,7 +212,8 @@ export const LANDING_DEMO_CARDS: Record<StoryLanguage, StoryCardItem[]> = {
       options: ['Tek satır <iframe>', '10+ dosya kurulumu', 'Özel backend API'],
       correctIndex: 0,
       sourceLabel: 'Scrolly Hikâye Stüdyosu',
-      mediaUrl: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001427/GSFC_20171208_Archive_e001427~medium.jpg',
+      mediaUrl:
+        'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001427/GSFC_20171208_Archive_e001427~medium.jpg',
       gradientId: 'berry-velvet',
       quizEnabled: true,
       ctaLabel: 'Scrolly Akışını Keşfet',
@@ -252,7 +253,8 @@ export const LANDING_DEMO_CARDS: Record<StoryLanguage, StoryCardItem[]> = {
       options: ['A single <iframe> line', 'Full SDK setup', 'Custom backend'],
       correctIndex: 0,
       sourceLabel: 'Scrolly Creator Studio',
-      mediaUrl: 'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001427/GSFC_20171208_Archive_e001427~medium.jpg',
+      mediaUrl:
+        'https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001427/GSFC_20171208_Archive_e001427~medium.jpg',
       gradientId: 'berry-velvet',
       quizEnabled: true,
       ctaLabel: 'Explore Scrolly Live',

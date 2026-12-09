@@ -100,10 +100,7 @@ export async function generateMetadata({
   };
 }
 
-export default async function CollectionPage({
-  params,
-  searchParams,
-}: CollectionPageProps) {
+export default async function CollectionPage({ params, searchParams }: CollectionPageProps) {
   const { slug } = await params;
   const collection = getCollectionBySlug(slug);
   if (!collection) {
@@ -293,7 +290,9 @@ export default async function CollectionPage({
               id="collection-cards-heading"
               className="mb-4 font-display text-lg font-bold text-cik-text sm:text-xl"
             >
-              {lang === 'tr' ? 'Koleksiyondaki Doğrulanmış Kartlar' : 'Verified Cards in This Collection'}
+              {lang === 'tr'
+                ? 'Koleksiyondaki Doğrulanmış Kartlar'
+                : 'Verified Cards in This Collection'}
             </h2>
 
             <div className="grid gap-4 sm:grid-cols-2">

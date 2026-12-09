@@ -15,8 +15,7 @@ export default function PoweredByGiphyBadge({
   className = '',
   lang = 'tr',
 }: PoweredByGiphyBadgeProps) {
-  const ariaLabel =
-    lang === 'tr' ? 'GIPHY tarafından sağlanmaktadır' : 'Powered by GIPHY';
+  const ariaLabel = lang === 'tr' ? 'GIPHY tarafından sağlanmaktadır' : 'Powered by GIPHY';
 
   const containerClasses = micro
     ? 'inline-flex items-center gap-1 rounded border border-white/10 bg-black/55 px-2 py-0.5 text-[9px] tracking-wider opacity-80 backdrop-blur-sm transition hover:border-white/25 hover:opacity-100'
@@ -40,7 +39,9 @@ export default function PoweredByGiphyBadge({
       <svg
         viewBox="0 0 28 35"
         aria-hidden="true"
-        className={micro ? 'h-2.5 w-2 shrink-0' : compact ? 'h-3.5 w-3 shrink-0' : 'h-4 w-3.5 shrink-0'}
+        className={
+          micro ? 'h-2.5 w-2 shrink-0' : compact ? 'h-3.5 w-3 shrink-0' : 'h-4 w-3.5 shrink-0'
+        }
       >
         <rect x="0" y="0" width="4" height="35" fill="#00FF99" />
         <rect x="0" y="31" width="28" height="4" fill="#9933FF" />

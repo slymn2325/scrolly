@@ -59,11 +59,5 @@ export default async function MultilingualCategoryPage({
     notFound();
   }
 
-  return (
-    <MultilingualCategoryArchiveView
-      categorySlug={category}
-      lang={cleanLang}
-      page={page}
-    />
-  );
+  return <MultilingualCategoryArchiveView categorySlug={category} lang={cleanLang} page={page} />;
 }

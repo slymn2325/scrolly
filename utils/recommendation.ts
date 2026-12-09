@@ -64,7 +64,10 @@ export function prepareQuizOptions(quiz: FactQuizItem, seed: string): PreparedQu
     });
 
   const copy = fisherYatesShuffle(indexed, seed);
-  const resolvedCorrectIndex = Math.max(0, copy.findIndex((o) => o.isCorrect));
+  const resolvedCorrectIndex = Math.max(
+    0,
+    copy.findIndex((o) => o.isCorrect)
+  );
 
   return {
     options: copy.map((o) => o.text),
@@ -96,9 +99,7 @@ export function selectNextFactCard(
 
   // If all cards in active category were read, fallback to other cards in pool
   const candidates =
-    unseenInPool.length > 0
-      ? unseenInPool
-      : categoryPool.filter((fact) => fact.id !== excludeId);
+    unseenInPool.length > 0 ? unseenInPool : categoryPool.filter((fact) => fact.id !== excludeId);
 
   if (candidates.length === 0) {
     return allFacts[0];
@@ -176,7 +177,9 @@ export function generateMemoryQuizFromRecent(
     }
   }
 
-  return fisherYatesShuffle(pool).slice(0, 3).map((fact) => ({ fact }));
+  return fisherYatesShuffle(pool)
+    .slice(0, 3)
+    .map((fact) => ({ fact }));
 }
 
 /**
@@ -207,7 +210,8 @@ export function buildTopicQuizQuestions(
   );
 
   const orderedPool = [...unseen, ...seen];
-  const fallbackPool = orderedPool.length >= count ? orderedPool : fisherYatesShuffle(playable, seed);
+  const fallbackPool =
+    orderedPool.length >= count ? orderedPool : fisherYatesShuffle(playable, seed);
 
   const chosen: FactCardData[] = [];
   const chosenIds = new Set<string>();

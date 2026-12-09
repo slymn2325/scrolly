@@ -201,7 +201,10 @@ export default async function KelimeDetailPage({ params }: KelimePageProps) {
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text-2"
           >
-            <Link href="/" className="inline-flex items-center gap-1 text-cik-text hover:text-cik-cta hover:underline">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 text-cik-text hover:text-cik-cta hover:underline"
+            >
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ana Sayfa</span>
             </Link>

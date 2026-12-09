@@ -1,7 +1,12 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import DailySprintLanding from '@/components/DailySprintLanding';
-import { dailyPuzzleNumber, dailyResultPath, parseIsoDate, PUBLIC_SITE_ORIGIN } from '@/utils/viralShare';
+import {
+  dailyPuzzleNumber,
+  dailyResultPath,
+  parseIsoDate,
+  PUBLIC_SITE_ORIGIN,
+} from '@/utils/viralShare';
 
 export const dynamic = 'force-dynamic';
 

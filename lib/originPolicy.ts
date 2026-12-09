@@ -148,11 +148,7 @@ function hasDisallowedControlChars(value: string): boolean {
   return false;
 }
 
-function stripAsciiControlChars(
-  value: string,
-  replacement: string,
-  keepNewlines: boolean
-): string {
+function stripAsciiControlChars(value: string, replacement: string, keepNewlines: boolean): string {
   let out = '';
   for (let i = 0; i < value.length; i += 1) {
     const code = value.charCodeAt(i);

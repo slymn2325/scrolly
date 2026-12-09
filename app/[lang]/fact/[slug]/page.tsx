@@ -9,9 +9,7 @@ interface MultilingualFactPageProps {
   params: Promise<{ lang: string; slug: string }>;
 }
 
-export async function generateMetadata({
-  params,
-}: MultilingualFactPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: MultilingualFactPageProps): Promise<Metadata> {
   const { lang: rawLang, slug } = await params;
   const cleanLang = rawLang.trim().toLowerCase();
   if (!isEnabledLanguage(cleanLang)) {
@@ -23,9 +21,7 @@ export async function generateMetadata({
   return buildFactMetadata(slug, cleanLang);
 }
 
-export default async function MultilingualFactPage({
-  params,
-}: MultilingualFactPageProps) {
+export default async function MultilingualFactPage({ params }: MultilingualFactPageProps) {
   const { lang: rawLang, slug } = await params;
   const cleanLang = rawLang.trim().toLowerCase();
   if (!isEnabledLanguage(cleanLang)) {

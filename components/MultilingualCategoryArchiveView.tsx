@@ -65,7 +65,8 @@ export async function buildMultilingualCategoryMetadata(
     ? buildCategoryCanonicalUrlForLang(canonicalSlug, lang, page)
     : buildCategoryCanonicalUrlForLang(canonicalSlug, 'en', page);
   const label = catMeta.label[lang] ?? catMeta.label.en;
-  const description = CATEGORY_DESCRIPTIONS[categoryId][lang] ?? CATEGORY_DESCRIPTIONS[categoryId].en;
+  const description =
+    CATEGORY_DESCRIPTIONS[categoryId][lang] ?? CATEGORY_DESCRIPTIONS[categoryId].en;
   const pageLabel = page > 1 ? ` (${page})` : '';
   const title = fitDocumentTitle(`${label} — Verified Facts & Quiz${pageLabel} | Scrolly`);
   const languages = buildThinGuardedCategoryHreflang(categoryFacts, canonicalSlug, page);
@@ -126,16 +127,14 @@ export default async function MultilingualCategoryArchiveView({
     notFound();
   }
 
-  const pageFacts = categoryFacts.slice(
-    (page - 1) * CATEGORY_PAGE_SIZE,
-    page * CATEGORY_PAGE_SIZE
-  );
+  const pageFacts = categoryFacts.slice((page - 1) * CATEGORY_PAGE_SIZE, page * CATEGORY_PAGE_SIZE);
   const catMeta = getCategoryMeta(categoryId);
   const canonicalSlug = categoryIdToRouteSlug(categoryId);
   const hasTranslated = hasCategoryTranslatedContent(categoryFacts, lang);
   const canonicalUrl = buildCategoryCanonicalUrlForLang(canonicalSlug, lang, page);
   const label = catMeta.label[lang] ?? catMeta.label.en;
-  const description = CATEGORY_DESCRIPTIONS[categoryId][lang] ?? CATEGORY_DESCRIPTIONS[categoryId].en;
+  const description =
+    CATEGORY_DESCRIPTIONS[categoryId][lang] ?? CATEGORY_DESCRIPTIONS[categoryId].en;
   const uiStrings = getUiStringsSyncServer(lang);
   const dir = getLanguageMeta(lang)?.dir ?? 'ltr';
   const prevUrl = page > 1 ? buildCategoryPathForLang(canonicalSlug, lang, page - 1) : null;
@@ -293,7 +292,9 @@ export default async function MultilingualCategoryArchiveView({
               <div className="max-w-2xl">
                 <div className="inline-flex flex-wrap items-center gap-2 rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-text shadow-sm">
                   <Sparkles className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
-                  <span>{categoryFacts.length} · {lang.toUpperCase()}</span>
+                  <span>
+                    {categoryFacts.length} · {lang.toUpperCase()}
+                  </span>
                 </div>
 
                 <div className="mt-3 flex items-center gap-3">
@@ -310,7 +311,8 @@ export default async function MultilingualCategoryArchiveView({
 
                 {!hasTranslated ? (
                   <p className="mt-2 rounded-xl border border-cik-line bg-cik-surface px-3 py-2 text-xs font-semibold text-cik-text-2">
-                    {getLanguageMeta(lang)?.nativeName || lang.toUpperCase()} — English verified cards shown while localized archive entries are generated.
+                    {getLanguageMeta(lang)?.nativeName || lang.toUpperCase()} — English verified
+                    cards shown while localized archive entries are generated.
                   </p>
                 ) : null}
 

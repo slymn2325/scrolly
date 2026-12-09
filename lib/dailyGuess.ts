@@ -27,10 +27,7 @@ export function pickDailyGuessFact(facts: FactCard[], isoDate: string): FactCard
   return pickSeededFacts(candidates, 1, `daily-guess-${isoDate}`)[0] ?? null;
 }
 
-export function computeDailyGuessPercentile(
-  accuracyPct: number,
-  allAccuracies: number[]
-): number {
+export function computeDailyGuessPercentile(accuracyPct: number, allAccuracies: number[]): number {
   const safeAccuracy = Math.max(0, Math.min(100, Math.round(accuracyPct)));
   if (allAccuracies.length >= 3) {
     const strictlyBetter = allAccuracies.filter((val) => val > safeAccuracy).length;

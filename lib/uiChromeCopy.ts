@@ -282,7 +282,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     allLevels: 'Tous',
     applyBtn: 'Appliquer',
     closeLabel: 'Fermer',
-    sameLangHint: "La langue étudiée doit différer de celle du site",
+    sameLangHint: 'La langue étudiée doit différer de celle du site',
     contextLabel: 'Contexte',
     sourceLabel: 'Source',
     answerPrefix: 'Réponse',

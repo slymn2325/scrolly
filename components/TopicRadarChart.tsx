@@ -3,12 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Compass, Sparkles, Target } from 'lucide-react';
-import {
-  type CategoryId,
-  getCategoryMeta,
-  type Language,
-  translations,
-} from '@/i18n/translations';
+import { type CategoryId, getCategoryMeta, type Language, translations } from '@/i18n/translations';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { FactCard } from '@/types/fact';
 import { UI_ICON_PATHS } from '@/utils/icons8Assets';
@@ -125,7 +120,11 @@ function getAxisPoint(index: number, totalAxes: number, pct: number): { x: numbe
   return { x, y };
 }
 
-function getRingPoint(index: number, totalAxes: number, levelPct: number): { x: number; y: number } {
+function getRingPoint(
+  index: number,
+  totalAxes: number,
+  levelPct: number
+): { x: number; y: number } {
   const r = (levelPct / 100) * RADAR_RADIUS;
   const { x, y } = polarCoords(index, totalAxes, r);
   return { x, y };
@@ -300,7 +299,9 @@ export default function TopicRadarChart({
   const [selectedId, setSelectedId] = useState<CategoryId>(defaultCategory);
   const [hoveredId, setHoveredId] = useState<CategoryId | null>(null);
 
-  const effectiveSelectedId = activeAxes.includes(selectedId) ? selectedId : activeAxes[0] ?? 'space';
+  const effectiveSelectedId = activeAxes.includes(selectedId)
+    ? selectedId
+    : (activeAxes[0] ?? 'space');
   const tooltipCatId = hoveredId && activeAxes.includes(hoveredId) ? hoveredId : null;
 
   const {
@@ -397,7 +398,10 @@ export default function TopicRadarChart({
       ? { label: radarCopy.tierSharp, cls: 'bg-cik-mint text-cik-mint-text' }
       : intuitionScore >= 65
         ? { label: radarCopy.tierCalibrated, cls: 'bg-cik-butter text-cik-butter-text' }
-        : { label: radarCopy.tierWarming, cls: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300' };
+        : {
+            label: radarCopy.tierWarming,
+            cls: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+          };
 
   const activeCategoryCount = useMemo(
     () => ALL_CATEGORY_ORDER.filter((id) => statsByCategory[id].hasPersonalAccuracy).length,
@@ -468,7 +472,11 @@ export default function TopicRadarChart({
                 hasAnyPersonalAccuracy && intuitionScore >= 100 ? 'text-[13px]' : 'text-[15px]'
               }`}
             >
-              {hasAnyPersonalAccuracy ? (safeLang === 'tr' ? `%${intuitionScore}` : `${intuitionScore}%`) : '--'}
+              {hasAnyPersonalAccuracy
+                ? safeLang === 'tr'
+                  ? `%${intuitionScore}`
+                  : `${intuitionScore}%`
+                : '--'}
             </span>
           </div>
 
@@ -562,13 +570,23 @@ export default function TopicRadarChart({
                     </span>
                   </span>
                   <span className="mt-1 flex items-center justify-center gap-1 text-[11px] font-semibold tabular-nums leading-none">
-                    <span className={isSelected ? 'text-indigo-700 dark:text-indigo-200' : 'text-cik-cta'}>
+                    <span
+                      className={
+                        isSelected ? 'text-indigo-700 dark:text-indigo-200' : 'text-cik-cta'
+                      }
+                    >
                       {stat.discoveryPct}%
                     </span>
                     <span aria-hidden="true" className="text-cik-text-3">
                       ·
                     </span>
-                    <span className={isSelected ? 'text-emerald-700 dark:text-emerald-200' : 'text-emerald-600 dark:text-emerald-400'}>
+                    <span
+                      className={
+                        isSelected
+                          ? 'text-emerald-700 dark:text-emerald-200'
+                          : 'text-emerald-600 dark:text-emerald-400'
+                      }
+                    >
                       {stat.accuracyDisplayPct}%
                     </span>
                   </span>
@@ -684,9 +702,7 @@ export default function TopicRadarChart({
                     initial={reduced ? { opacity: 0 } : { scale: 0.14, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     transition={
-                      reduced
-                        ? { duration: 0.15 }
-                        : { type: 'spring', stiffness: 220, damping: 22 }
+                      reduced ? { duration: 0.15 } : { type: 'spring', stiffness: 220, damping: 22 }
                     }
                   >
                     {/* Accuracy Layer (Emerald) */}
@@ -804,7 +820,7 @@ export default function TopicRadarChart({
                 const shortText =
                   activeAxes.length > 9
                     ? SHORT_TABLE_LABELS[catId][safeLang]
-                    : meta.label[langCode] ?? meta.label[safeLang];
+                    : (meta.label[langCode] ?? meta.label[safeLang]);
 
                 return (
                   <motion.button

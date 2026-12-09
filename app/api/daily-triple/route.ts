@@ -88,7 +88,12 @@ function accuracyToEmoji(accuracyPct: number): '🟩' | '🟨' | '🟥' {
   return '🟥';
 }
 
-function computeSliderAccuracy(guess: number, min: number, max: number, correctValue: number): number {
+function computeSliderAccuracy(
+  guess: number,
+  min: number,
+  max: number,
+  correctValue: number
+): number {
   const span = Math.max(1e-6, max - min);
   const diff = Math.abs(guess - correctValue);
   return Math.max(0, Math.min(100, Math.round((1 - diff / span) * 100)));
@@ -213,8 +218,7 @@ export async function GET(request: Request) {
   const rawQueryDevice = url.searchParams.get('deviceId');
   const boundDevice = readSignedDeviceIdFromRequest(request);
   const deviceId =
-    boundDevice ??
-    (isValidDeviceId(rawQueryDevice) ? rawQueryDevice.trim().slice(0, 128) : null);
+    boundDevice ?? (isValidDeviceId(rawQueryDevice) ? rawQueryDevice.trim().slice(0, 128) : null);
 
   try {
     const facts = await selectUtcDailyTripleFacts(date);
@@ -227,10 +231,8 @@ export async function GET(request: Request) {
         ? Array.from(dateMap.values()).map((v) => v.attempt.intuitionScore)
         : [];
       const avgIntuition =
-        scores.length > 0
-          ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
-          : null;
-      const existing = deviceId && dateMap ? dateMap.get(deviceId)?.attempt ?? null : null;
+        scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+      const existing = deviceId && dateMap ? (dateMap.get(deviceId)?.attempt ?? null) : null;
 
       let streak = existing?.streak ?? 0;
       if (deviceId && streak === 0) {
@@ -369,8 +371,7 @@ export async function POST(request: Request) {
 
   const boundDevice = readSignedDeviceIdFromRequest(request);
   const rawDeviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
-  const deviceId =
-    boundDevice ?? (isValidDeviceId(rawDeviceId) ? rawDeviceId.slice(0, 128) : '');
+  const deviceId = boundDevice ?? (isValidDeviceId(rawDeviceId) ? rawDeviceId.slice(0, 128) : '');
 
   if (!deviceId) {
     return NextResponse.json(
@@ -399,9 +400,7 @@ export async function POST(request: Request) {
     const stepRecords: DailyTripleStepRecord[] = facts.map((fact, idx) => {
       const incoming = (rawSteps.find(
         (item) =>
-          item &&
-          typeof item === 'object' &&
-          (item as { factId?: unknown }).factId === fact.id
+          item && typeof item === 'object' && (item as { factId?: unknown }).factId === fact.id
       ) ?? rawSteps[idx]) as { factId?: unknown; guess?: unknown } | undefined;
 
       const challenge = fact.en.guessChallenge ?? fact.tr.guessChallenge;

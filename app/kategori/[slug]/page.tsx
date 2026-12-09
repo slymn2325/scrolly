@@ -201,7 +201,10 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text-2"
           >
-            <Link href="/" className="inline-flex items-center gap-1 text-cik-text hover:text-cik-cta hover:underline">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 text-cik-text hover:text-cik-cta hover:underline"
+            >
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ana Sayfa</span>
             </Link>
@@ -378,9 +381,7 @@ export default async function KategoriHubPage({ params }: KategoriPageProps) {
                       <h3 className="mt-2 font-display text-base font-extrabold text-cik-text">
                         {card.word}
                       </h3>
-                      <p className="mt-1 text-xs font-semibold text-cik-text-2">
-                        {card.meaningTr}
-                      </p>
+                      <p className="mt-1 text-xs font-semibold text-cik-text-2">{card.meaningTr}</p>
                     </div>
                     <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-cik-cta">
                       <span>Telaffuz &amp; 4 Şıklı Test</span>

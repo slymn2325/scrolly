@@ -110,7 +110,12 @@ export default function PwaInstallGuideModal({
                   <span className="cik-caption-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200 tabular-nums">
                     {num}
                   </span>
-                  <StepIcon size={20} strokeWidth={2} aria-hidden="true" className="shrink-0 text-cik-cta" />
+                  <StepIcon
+                    size={20}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="shrink-0 text-cik-cta"
+                  />
                   <span className="cik-subhead text-cik-text">{text}</span>
                 </li>
               ))}

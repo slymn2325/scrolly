@@ -336,7 +336,9 @@ function extractConcreteTokens(raw?: string | null): string[] {
 }
 
 export function buildVisualIntentQueries(input: MediaMatchInput): VisualIntentQueries {
-  const catKey = String(input.category || '').trim().toLowerCase();
+  const catKey = String(input.category || '')
+    .trim()
+    .toLowerCase();
   const catDefaults = CATEGORY_DEFAULT_LAYERS[catKey] ?? CATEGORY_DEFAULT_LAYERS.science;
 
   const baseTokens = Array.from(
@@ -367,11 +369,7 @@ export function buildVisualIntentQueries(input: MediaMatchInput): VisualIntentQu
 
   const actionQuery =
     explicitAction ||
-    (anchor
-      ? `${anchor} motion`
-      : wordToken
-        ? `${wordToken} action`
-        : catDefaults.actionQuery);
+    (anchor ? `${anchor} motion` : wordToken ? `${wordToken} action` : catDefaults.actionQuery);
 
   const cinematicQuery =
     explicitCinematic ||
@@ -685,13 +683,31 @@ async function searchGiphyCandidates(
       headers: { Accept: 'application/json' },
     });
     if (res.status === 429) {
-      return { candidates: [], status: 429, rateLimited: true, authError: false, error: 'rate_limited' };
+      return {
+        candidates: [],
+        status: 429,
+        rateLimited: true,
+        authError: false,
+        error: 'rate_limited',
+      };
     }
     if (res.status === 401 || res.status === 403) {
-      return { candidates: [], status: res.status, rateLimited: false, authError: true, error: `http_${res.status}` };
+      return {
+        candidates: [],
+        status: res.status,
+        rateLimited: false,
+        authError: true,
+        error: `http_${res.status}`,
+      };
     }
     if (!res.ok) {
-      return { candidates: [], status: res.status, rateLimited: false, authError: false, error: `http_${res.status}` };
+      return {
+        candidates: [],
+        status: res.status,
+        rateLimited: false,
+        authError: false,
+        error: `http_${res.status}`,
+      };
     }
 
     type GiphyRow = {
@@ -702,9 +718,19 @@ async function searchGiphyCandidates(
       is_sticker?: number | boolean;
       tags?: string[];
       images?: {
-        fixed_height?: { url?: string; mp4?: string; width?: string | number; height?: string | number };
+        fixed_height?: {
+          url?: string;
+          mp4?: string;
+          width?: string | number;
+          height?: string | number;
+        };
         downsized_small?: { mp4?: string; width?: string | number; height?: string | number };
-        original?: { url?: string; mp4?: string; width?: string | number; height?: string | number };
+        original?: {
+          url?: string;
+          mp4?: string;
+          width?: string | number;
+          height?: string | number;
+        };
         fixed_height_still?: { url?: string };
         original_still?: { url?: string };
       };
@@ -756,7 +782,9 @@ async function searchGiphyCandidates(
       const layerWeight = layer === 'cinematic' ? 3 : layer === 'action' ? 2 : 1;
 
       candidates.push({
-        id: row.id ? `giphy:${row.id.toLowerCase()}` : extractMediaIdentifier(mp4Url) || `giphy:${candidates.length}`,
+        id: row.id
+          ? `giphy:${row.id.toLowerCase()}`
+          : extractMediaIdentifier(mp4Url) || `giphy:${candidates.length}`,
         provider: 'giphy',
         type: 'video',
         url: mp4Url,
@@ -804,13 +832,31 @@ async function searchPexelsCandidates(
       signal: AbortSignal.timeout(PROVIDER_FETCH_TIMEOUT_MS),
     });
     if (res.status === 429) {
-      return { candidates: [], status: 429, rateLimited: true, authError: false, error: 'rate_limited' };
+      return {
+        candidates: [],
+        status: 429,
+        rateLimited: true,
+        authError: false,
+        error: 'rate_limited',
+      };
     }
     if (res.status === 401 || res.status === 403) {
-      return { candidates: [], status: res.status, rateLimited: false, authError: true, error: `http_${res.status}` };
+      return {
+        candidates: [],
+        status: res.status,
+        rateLimited: false,
+        authError: true,
+        error: `http_${res.status}`,
+      };
     }
     if (!res.ok) {
-      return { candidates: [], status: res.status, rateLimited: false, authError: false, error: `http_${res.status}` };
+      return {
+        candidates: [],
+        status: res.status,
+        rateLimited: false,
+        authError: false,
+        error: `http_${res.status}`,
+      };
     }
 
     type PexelsFile = {
@@ -841,8 +887,7 @@ async function searchPexelsCandidates(
       const mp4Files = files.filter((f) => {
         const link = String(f.link || '').trim();
         return (
-          link.startsWith('https://') &&
-          (f.file_type === 'video/mp4' || /\.mp4(\?|$)/i.test(link))
+          link.startsWith('https://') && (f.file_type === 'video/mp4' || /\.mp4(\?|$)/i.test(link))
         );
       });
       if (mp4Files.length === 0) continue;
@@ -877,7 +922,9 @@ async function searchPexelsCandidates(
       const relevanceScore = scoreQueryMatch(String(video.url || ''), query);
 
       candidates.push({
-        id: video.id ? `pexels:${video.id}` : extractMediaIdentifier(mp4Url) || `pexels:${candidates.length}`,
+        id: video.id
+          ? `pexels:${video.id}`
+          : extractMediaIdentifier(mp4Url) || `pexels:${candidates.length}`,
         provider: 'pexels',
         type: 'video',
         url: mp4Url,
@@ -925,16 +972,40 @@ async function searchPixabayCandidates(
       signal: AbortSignal.timeout(PROVIDER_FETCH_TIMEOUT_MS),
     });
     if (res.status === 429) {
-      return { candidates: [], status: 429, rateLimited: true, authError: false, error: 'rate_limited' };
+      return {
+        candidates: [],
+        status: 429,
+        rateLimited: true,
+        authError: false,
+        error: 'rate_limited',
+      };
     }
     if (res.status === 401 || res.status === 403) {
-      return { candidates: [], status: res.status, rateLimited: false, authError: true, error: `http_${res.status}` };
+      return {
+        candidates: [],
+        status: res.status,
+        rateLimited: false,
+        authError: true,
+        error: `http_${res.status}`,
+      };
     }
     if (!res.ok) {
-      return { candidates: [], status: res.status, rateLimited: false, authError: false, error: `http_${res.status}` };
+      return {
+        candidates: [],
+        status: res.status,
+        rateLimited: false,
+        authError: false,
+        error: `http_${res.status}`,
+      };
     }
 
-    type PixabayVariant = { url?: string; width?: number; height?: number; size?: number; thumbnail?: string };
+    type PixabayVariant = {
+      url?: string;
+      width?: number;
+      height?: number;
+      size?: number;
+      thumbnail?: string;
+    };
     type PixabayHit = {
       id?: number;
       tags?: string;
@@ -953,11 +1024,9 @@ async function searchPixabayCandidates(
     const candidates: MediaCandidate[] = [];
 
     for (const hit of hits) {
-      const variants = [
-        hit.videos?.medium,
-        hit.videos?.small,
-        hit.videos?.large,
-      ].filter((v): v is PixabayVariant => Boolean(v?.url && v.url.startsWith('https://')));
+      const variants = [hit.videos?.medium, hit.videos?.small, hit.videos?.large].filter(
+        (v): v is PixabayVariant => Boolean(v?.url && v.url.startsWith('https://'))
+      );
 
       if (variants.length === 0) continue;
       // Prefer portrait or HD low-footprint MP4 (>= 480px on major dimension)
@@ -992,7 +1061,9 @@ async function searchPixabayCandidates(
       const isPortrait = Boolean(width && height && height >= width);
 
       candidates.push({
-        id: hit.id ? `pixabay:${hit.id}` : extractMediaIdentifier(mp4Url) || `pixabay:${candidates.length}`,
+        id: hit.id
+          ? `pixabay:${hit.id}`
+          : extractMediaIdentifier(mp4Url) || `pixabay:${candidates.length}`,
         provider: 'pixabay',
         type: 'video',
         url: mp4Url,
@@ -1035,9 +1106,15 @@ async function resolveNasaVideoMp4(collectionHref?: string): Promise<string | nu
     const assets = (await res.json()) as unknown;
     if (!Array.isArray(assets)) return null;
     const mp4s = assets
-      .filter((u): u is string => typeof u === 'string' && u.startsWith('https://images-assets.nasa.gov/') && /\.mp4$/i.test(u))
+      .filter(
+        (u): u is string =>
+          typeof u === 'string' &&
+          u.startsWith('https://images-assets.nasa.gov/') &&
+          /\.mp4$/i.test(u)
+      )
       .sort((a, b) => {
-        const rank = (s: string) => (s.includes('~small') ? 0 : s.includes('~medium') ? 1 : s.includes('~mobile') ? 2 : 3);
+        const rank = (s: string) =>
+          s.includes('~small') ? 0 : s.includes('~medium') ? 1 : s.includes('~mobile') ? 2 : 3;
         return rank(a) - rank(b);
       });
     return mp4s[0] ?? null;
@@ -1062,10 +1139,22 @@ async function searchNasaCandidates(
       headers: { Accept: 'application/json' },
     });
     if (res.status === 429) {
-      return { candidates: [], status: 429, rateLimited: true, authError: false, error: 'rate_limited' };
+      return {
+        candidates: [],
+        status: 429,
+        rateLimited: true,
+        authError: false,
+        error: 'rate_limited',
+      };
     }
     if (!res.ok) {
-      return { candidates: [], status: res.status, rateLimited: false, authError: false, error: `http_${res.status}` };
+      return {
+        candidates: [],
+        status: res.status,
+        rateLimited: false,
+        authError: false,
+        error: `http_${res.status}`,
+      };
     }
 
     type NasaItem = {
@@ -1092,7 +1181,9 @@ async function searchNasaCandidates(
       )?.href;
       if (!previewLink) continue;
 
-      const metaText = [meta?.title || '', meta?.description || '', ...(meta?.keywords || [])].join(' ');
+      const metaText = [meta?.title || '', meta?.description || '', ...(meta?.keywords || [])].join(
+        ' '
+      );
       const relevanceScore = scoreQueryMatch(metaText, query);
       if (relevanceScore <= 0) continue;
 
@@ -1103,7 +1194,9 @@ async function searchNasaCandidates(
 
       const finalUrl = mp4Url || previewLink;
       candidates.push({
-        id: nasaId ? `nasa:${nasaId.toLowerCase()}` : extractMediaIdentifier(finalUrl) || `nasa:${candidates.length}`,
+        id: nasaId
+          ? `nasa:${nasaId.toLowerCase()}`
+          : extractMediaIdentifier(finalUrl) || `nasa:${candidates.length}`,
         provider: 'nasa',
         type: mp4Url ? 'video' : 'image',
         url: finalUrl,

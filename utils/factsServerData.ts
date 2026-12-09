@@ -100,13 +100,9 @@ const SHARDED_BY_CATEGORY: Record<CategoryId, FactCard[]> = {
 
 const seenFactKeys = new Set<string>();
 const collectKeys = (fact: FactCard): string[] =>
-  [
-    fact.id,
-    getFactPrimarySlug(fact),
-    fact.slug,
-    fact.tr?.slug,
-    fact.en?.slug,
-  ].filter((k): k is string => typeof k === 'string' && k.trim().length > 0);
+  [fact.id, getFactPrimarySlug(fact), fact.slug, fact.tr?.slug, fact.en?.slug].filter(
+    (k): k is string => typeof k === 'string' && k.trim().length > 0
+  );
 
 (Object.values(SHARDED_BY_CATEGORY) as FactCard[][]).forEach((bucket) => {
   bucket.forEach((fact) => {
@@ -207,7 +203,9 @@ export function getRelatedFacts(fact: FactCard, limit = 3): FactCard[] {
   const isNotCurrent = (item: FactCard) =>
     item.id !== fact.id && (item.slug || item.en.slug || item.tr.slug || item.id) !== targetSlug;
 
-  const sameCategory = ALL_FACTS.filter((item) => isNotCurrent(item) && item.category === fact.category);
+  const sameCategory = ALL_FACTS.filter(
+    (item) => isNotCurrent(item) && item.category === fact.category
+  );
   const others = ALL_FACTS.filter((item) => isNotCurrent(item) && item.category !== fact.category);
   return [...sameCategory, ...others].slice(0, limit);
 }

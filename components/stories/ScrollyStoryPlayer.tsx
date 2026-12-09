@@ -332,10 +332,7 @@ export default function ScrollyStoryPlayer({
     setActiveSlide(0);
   };
 
-  const overlayRatio = Math.max(
-    0.2,
-    Math.min(0.85, Number(theme.overlayOpacity ?? 58) / 100)
-  );
+  const overlayRatio = Math.max(0.2, Math.min(0.85, Number(theme.overlayOpacity ?? 58) / 100));
   const sheetSurfaceClass =
     theme.surfaceStyle === 'solid'
       ? 'story-surface-solid'
@@ -360,8 +357,7 @@ export default function ScrollyStoryPlayer({
       : safeExternalHref(brandTheme?.logoUrl);
   const safeFinalCtaUrl = safeExternalHref(ctaConfig?.url || undefined);
   const finalCtaActive = Boolean(
-    ctaConfig?.enabled &&
-      (ctaConfig.type === 'newsletter' || (ctaConfig.label && safeFinalCtaUrl))
+    ctaConfig?.enabled && (ctaConfig.type === 'newsletter' || (ctaConfig.label && safeFinalCtaUrl))
   );
 
   return (
@@ -466,10 +462,9 @@ export default function ScrollyStoryPlayer({
             cards.map((card, idx) => {
               const candidateUrls = Array.from(
                 new Set(
-                  [
-                    card.mediaUrl,
-                    ...(card.mediaAlternatives?.map((alt) => alt.url) ?? []),
-                  ].filter((u): u is string => Boolean(u && /^https:\/\//i.test(u)))
+                  [card.mediaUrl, ...(card.mediaAlternatives?.map((alt) => alt.url) ?? [])].filter(
+                    (u): u is string => Boolean(u && /^https:\/\//i.test(u))
+                  )
                 )
               );
               const baseMediaKey = `${card.id}::${card.mediaUrl || ''}`;
@@ -478,8 +473,7 @@ export default function ScrollyStoryPlayer({
               const loadedMediaKey = `${card.id}::${resolvedMediaUrl}`;
               const mediaLoaded = Boolean(loadedMediaKeys[loadedMediaKey]);
               const isVideo =
-                Boolean(resolvedMediaUrl) &&
-                /\.(mp4|webm|mov)(?:$|[?#])/i.test(resolvedMediaUrl);
+                Boolean(resolvedMediaUrl) && /\.(mp4|webm|mov)(?:$|[?#])/i.test(resolvedMediaUrl);
               const posterUrl =
                 card.mediaAlternatives?.find((alt) => alt.posterUrl)?.posterUrl || undefined;
               const gradientBg = getStoryGradientCss(card.gradientId, idx);
@@ -537,7 +531,12 @@ export default function ScrollyStoryPlayer({
                     ) : (
                       <img
                         ref={(node) => {
-                          if (node && node.complete && node.naturalWidth > 0 && !loadedMediaKeys[loadedMediaKey]) {
+                          if (
+                            node &&
+                            node.complete &&
+                            node.naturalWidth > 0 &&
+                            !loadedMediaKeys[loadedMediaKey]
+                          ) {
                             handleMediaLoad();
                           }
                         }}
@@ -554,148 +553,145 @@ export default function ScrollyStoryPlayer({
                     )
                   ) : null}
 
-                {/* Layer 2: Soft Top + Bottom Scrim Keeping Upper 45-50% Media Open */}
-                <div
-                  aria-hidden="true"
-                  className="story-stage-scrim pointer-events-none absolute inset-0"
-                />
-
-                {/* Layer 3: Foreground Top Badges & Unified Bottom-Sheet Drawer */}
-                <div
-                  onClick={() => {
-                    if (isExpanded) setExpandedCardId(null);
-                  }}
-                  className="relative z-content flex h-full min-h-0 flex-col justify-between overflow-hidden"
-                >
-                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
-                    <span className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-bg/85 px-2.5 py-1 text-[11px] font-extrabold text-cik-cta backdrop-blur-md">
-                      <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span>
-                        {language === 'tr' ? `Kart ${idx + 1}` : `Card ${idx + 1}`}
-                      </span>
-                    </span>
-                    <span className="max-w-[210px] truncate rounded-pill border border-cik-line bg-cik-bg/85 px-2.5 py-0.5 text-[11px] font-bold text-cik-text-2 backdrop-blur-md">
-                      {card.sourceLabel}
-                    </span>
-                  </div>
-
-                  {/* Open Media Viewport Window (top 45-50%) */}
-                  <div className="min-h-0 flex-1" aria-hidden="true" />
-
-                  {/* Single Unified Bottom-Sheet Drawer (matches fact-bottom-sheet) */}
+                  {/* Layer 2: Soft Top + Bottom Scrim Keeping Upper 45-50% Media Open */}
                   <div
-                    data-testid="story-bottom-sheet"
-                    data-expanded={isExpanded ? 'true' : 'false'}
-                    data-scroll-contain={isExpanded ? 'true' : undefined}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!isExpanded) setExpandedCardId(card.id);
+                    aria-hidden="true"
+                    className="story-stage-scrim pointer-events-none absolute inset-0"
+                  />
+
+                  {/* Layer 3: Foreground Top Badges & Unified Bottom-Sheet Drawer */}
+                  <div
+                    onClick={() => {
+                      if (isExpanded) setExpandedCardId(null);
                     }}
-                    className={`pointer-events-auto relative z-10 mt-auto flex min-h-0 w-full flex-col gap-2 rounded-t-3xl border-t border-cik-line px-4 pt-2 backdrop-blur-xl transition-[max-height,padding] duration-300 ease-out ${sheetSurfaceClass} ${alignClass} ${
-                      isExpanded
-                        ? 'scrollbar-thin max-h-[88%] overflow-y-auto overscroll-y-contain pb-5'
-                        : 'max-h-[58%] cursor-pointer overflow-hidden pb-3'
-                    }`}
+                    className="relative z-content flex h-full min-h-0 flex-col justify-between overflow-hidden"
                   >
-                    <button
-                      type="button"
-                      aria-label={
-                        isExpanded
-                          ? language === 'tr'
-                            ? 'Çekmeceyi daralt'
-                            : 'Collapse drawer'
-                          : language === 'tr'
-                            ? 'Çekmeceyi genişlet'
-                            : 'Expand drawer'
-                      }
+                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
+                      <span className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-bg/85 px-2.5 py-1 text-[11px] font-extrabold text-cik-cta backdrop-blur-md">
+                        <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>{language === 'tr' ? `Kart ${idx + 1}` : `Card ${idx + 1}`}</span>
+                      </span>
+                      <span className="max-w-[210px] truncate rounded-pill border border-cik-line bg-cik-bg/85 px-2.5 py-0.5 text-[11px] font-bold text-cik-text-2 backdrop-blur-md">
+                        {card.sourceLabel}
+                      </span>
+                    </div>
+
+                    {/* Open Media Viewport Window (top 45-50%) */}
+                    <div className="min-h-0 flex-1" aria-hidden="true" />
+
+                    {/* Single Unified Bottom-Sheet Drawer (matches fact-bottom-sheet) */}
+                    <div
+                      data-testid="story-bottom-sheet"
+                      data-expanded={isExpanded ? 'true' : 'false'}
+                      data-scroll-contain={isExpanded ? 'true' : undefined}
                       onClick={(e) => {
                         e.stopPropagation();
-                        setExpandedCardId((prev) => (prev === card.id ? null : card.id));
+                        if (!isExpanded) setExpandedCardId(card.id);
                       }}
-                      className="mx-auto flex w-full shrink-0 items-center justify-center py-1"
+                      className={`pointer-events-auto relative z-10 mt-auto flex min-h-0 w-full flex-col gap-2 rounded-t-3xl border-t border-cik-line px-4 pt-2 backdrop-blur-xl transition-[max-height,padding] duration-300 ease-out ${sheetSurfaceClass} ${alignClass} ${
+                        isExpanded
+                          ? 'scrollbar-thin max-h-[88%] overflow-y-auto overscroll-y-contain pb-5'
+                          : 'max-h-[58%] cursor-pointer overflow-hidden pb-3'
+                      }`}
                     >
-                      <span
-                        aria-hidden="true"
-                        className="h-1 w-10 rounded-full bg-cik-text/25"
-                      />
-                    </button>
-
-                    <div className="flex w-full shrink-0 items-start justify-between gap-2">
-                      <h2
+                      <button
+                        type="button"
+                        aria-label={
+                          isExpanded
+                            ? language === 'tr'
+                              ? 'Çekmeceyi daralt'
+                              : 'Collapse drawer'
+                            : language === 'tr'
+                              ? 'Çekmeceyi genişlet'
+                              : 'Expand drawer'
+                        }
                         onClick={(e) => {
                           e.stopPropagation();
                           setExpandedCardId((prev) => (prev === card.id ? null : card.id));
                         }}
-                        className={`flex-1 cursor-pointer text-base font-extrabold leading-snug text-cik-text sm:text-lg ${
+                        className="mx-auto flex w-full shrink-0 items-center justify-center py-1"
+                      >
+                        <span aria-hidden="true" className="h-1 w-10 rounded-full bg-cik-text/25" />
+                      </button>
+
+                      <div className="flex w-full shrink-0 items-start justify-between gap-2">
+                        <h2
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setExpandedCardId((prev) => (prev === card.id ? null : card.id));
+                          }}
+                          className={`flex-1 cursor-pointer text-base font-extrabold leading-snug text-cik-text sm:text-lg ${
+                            isExpanded ? '' : 'line-clamp-2'
+                          }`}
+                        >
+                          {card.headline}
+                        </h2>
+                        {isExpanded ? (
+                          <button
+                            type="button"
+                            data-testid="story-sheet-collapse-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setExpandedCardId(null);
+                            }}
+                            className="shrink-0 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-cta hover:bg-cik-cta/10"
+                          >
+                            {language === 'tr' ? 'Daralt ▾' : 'Collapse ▾'}
+                          </button>
+                        ) : null}
+                      </div>
+
+                      <p
+                        className={`w-full text-xs font-semibold leading-relaxed text-cik-text-2 sm:text-[13px] ${
                           isExpanded ? '' : 'line-clamp-2'
                         }`}
                       >
-                        {card.headline}
-                      </h2>
-                      {isExpanded ? (
-                        <button
-                          type="button"
-                          data-testid="story-sheet-collapse-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setExpandedCardId(null);
-                          }}
-                          className="shrink-0 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-cta hover:bg-cik-cta/10"
-                        >
-                          {language === 'tr' ? 'Daralt ▾' : 'Collapse ▾'}
-                        </button>
-                      ) : null}
-                    </div>
+                        {card.body}
+                      </p>
 
-                    <p
-                      className={`w-full text-xs font-semibold leading-relaxed text-cik-text-2 sm:text-[13px] ${
-                        isExpanded ? '' : 'line-clamp-2'
-                      }`}
-                    >
-                      {card.body}
-                    </p>
-
-                    {!isExpanded ? (
-                      <div
-                        className={`relative z-20 flex w-full shrink-0 items-center pt-0.5 ${
-                          isCentered ? 'justify-center' : 'justify-start'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          data-testid="story-sheet-expand-btn"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setExpandedCardId(card.id);
-                          }}
-                          className={`scrolly-tactile pointer-events-auto relative z-20 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-e1 hover:bg-cik-cta/10 ${
-                            isCentered ? 'mx-auto' : ''
+                      {!isExpanded ? (
+                        <div
+                          className={`relative z-20 flex w-full shrink-0 items-center pt-0.5 ${
+                            isCentered ? 'justify-center' : 'justify-start'
                           }`}
                         >
-                          <span>
-                            {quizActive
-                              ? language === 'tr'
-                                ? 'Tahmin Et / Genişlet ▴'
-                                : 'Guess / Expand ▴'
-                              : language === 'tr'
-                                ? 'Genişlet ▴'
-                                : 'Expand ▴'}
-                          </span>
-                        </button>
-                      </div>
-                    ) : null}
+                          <button
+                            type="button"
+                            data-testid="story-sheet-expand-btn"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setExpandedCardId(card.id);
+                            }}
+                            className={`scrolly-tactile pointer-events-auto relative z-20 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-e1 hover:bg-cik-cta/10 ${
+                              isCentered ? 'mx-auto' : ''
+                            }`}
+                          >
+                            <span>
+                              {quizActive
+                                ? language === 'tr'
+                                  ? 'Tahmin Et / Genişlet ▴'
+                                  : 'Guess / Expand ▴'
+                                : language === 'tr'
+                                  ? 'Genişlet ▴'
+                                  : 'Expand ▴'}
+                            </span>
+                          </button>
+                        </div>
+                      ) : null}
 
-                    {/* Expanded Region: Optional CTA + Quick Guess + Completion */}
-                    {isExpanded ? (
-                      <div
-                        className={`flex w-full flex-col gap-2 pb-1 pt-1 ${
-                          isCentered ? 'items-center text-center' : 'items-stretch text-left'
-                        }`}
-                      >
+                      {/* Expanded Region: Optional CTA + Quick Guess + Completion */}
+                      {isExpanded ? (
+                        <div
+                          className={`flex w-full flex-col gap-2 pb-1 pt-1 ${
+                            isCentered ? 'items-center text-center' : 'items-stretch text-left'
+                          }`}
+                        >
                           {card.ctaLabel && safeCtaUrl ? (
-                            <div className={`flex w-full ${isCentered ? 'justify-center' : 'justify-start'}`}>
+                            <div
+                              className={`flex w-full ${isCentered ? 'justify-center' : 'justify-start'}`}
+                            >
                               <a
                                 href={safeCtaUrl}
                                 target="_blank"
@@ -782,7 +778,10 @@ export default function ScrollyStoryPlayer({
                                   className="scrolly-tactile story-accent-bg flex min-h-9 w-full items-center justify-center gap-1.5 rounded-pill px-4 py-2 text-xs font-extrabold text-cik-on-cta shadow-e1"
                                 >
                                   <span>{ctaConfig?.label}</span>
-                                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                  <ArrowUpRight
+                                    className="h-3.5 w-3.5 shrink-0"
+                                    aria-hidden="true"
+                                  />
                                 </a>
                               ) : null}
                             </div>
@@ -854,13 +853,13 @@ export default function ScrollyStoryPlayer({
                             </div>
                           ) : null}
                         </div>
-                    ) : null}
+                      ) : null}
+                    </div>
                   </div>
-                </div>
-              </section>
-            );
-          })
-        )}
+                </section>
+              );
+            })
+          )}
         </div>
       </div>
 

@@ -52,20 +52,110 @@ export const ALL_CATEGORY_IDS: readonly CategoryId[] = [
 export const VALID_CATEGORY_SET = new Set<string>(ALL_CATEGORY_IDS);
 
 export const VALID_SKETCH_TYPES: readonly string[] = [
-  'statistics', 'probability', 'venus', 'orbit', 'magnetar', 'titan', 'footprint', 'moon',
-  'sun_mass', 'cold_weld', 'sagittarius', 'saturn', 'mars_sunset', 'mars', 'voyager',
-  'black_hole', 'blackhole', 'olympus_mons', 'iss', 'station', 'icefish', 'mycelium',
-  'wood_wide_web', 'shark', 'honeybee', 'bee', 'swift', 'koala', 'dolphin', 'otter',
-  'fungus', 'cactus', 'immortal_jellyfish', 'tardigrade', 'whale', 'bones', 'skeleton',
-  'brain', 'vessels', 'circulation', 'stomach', 'acid', 'cornea', 'dna', 'helix',
-  'tongue', 'heart', 'heartbeat', 'pulse', 'stapes', 'eye', 'vision', 'sweat', 'liver',
-  'cleopatra', 'oxford', 'war', 'hourglass', 'purple_snail', 'mammoth', 'pompeii',
-  'steam_turbine', 'knocker_upper', 'pineapple', 'piri_reis', 'compass', 'gobeklitepe',
-  'treaty', 'kadesh', 'viking', 'printing', 'triple_point', 'water', 'superfluid',
-  'helium', 'time_dilation', 'sonoluminescence', 'cloud', 'sound_water', 'rainbow',
-  'trees_stars', 'sun_photon', 'glass', 'lightning', 'plasma', 'atom', 'photon', 'prism',
-  'entanglement', 'protein', 'titin', 'pitch', 'wombat', 'mailbox', 'stubbs', 'norway',
-  'bromelain', 'duck', 'organ', 'cheese', 'antarctica', 'decibel', 'cards', 'chess',
+  'statistics',
+  'probability',
+  'venus',
+  'orbit',
+  'magnetar',
+  'titan',
+  'footprint',
+  'moon',
+  'sun_mass',
+  'cold_weld',
+  'sagittarius',
+  'saturn',
+  'mars_sunset',
+  'mars',
+  'voyager',
+  'black_hole',
+  'blackhole',
+  'olympus_mons',
+  'iss',
+  'station',
+  'icefish',
+  'mycelium',
+  'wood_wide_web',
+  'shark',
+  'honeybee',
+  'bee',
+  'swift',
+  'koala',
+  'dolphin',
+  'otter',
+  'fungus',
+  'cactus',
+  'immortal_jellyfish',
+  'tardigrade',
+  'whale',
+  'bones',
+  'skeleton',
+  'brain',
+  'vessels',
+  'circulation',
+  'stomach',
+  'acid',
+  'cornea',
+  'dna',
+  'helix',
+  'tongue',
+  'heart',
+  'heartbeat',
+  'pulse',
+  'stapes',
+  'eye',
+  'vision',
+  'sweat',
+  'liver',
+  'cleopatra',
+  'oxford',
+  'war',
+  'hourglass',
+  'purple_snail',
+  'mammoth',
+  'pompeii',
+  'steam_turbine',
+  'knocker_upper',
+  'pineapple',
+  'piri_reis',
+  'compass',
+  'gobeklitepe',
+  'treaty',
+  'kadesh',
+  'viking',
+  'printing',
+  'triple_point',
+  'water',
+  'superfluid',
+  'helium',
+  'time_dilation',
+  'sonoluminescence',
+  'cloud',
+  'sound_water',
+  'rainbow',
+  'trees_stars',
+  'sun_photon',
+  'glass',
+  'lightning',
+  'plasma',
+  'atom',
+  'photon',
+  'prism',
+  'entanglement',
+  'protein',
+  'titin',
+  'pitch',
+  'wombat',
+  'mailbox',
+  'stubbs',
+  'norway',
+  'bromelain',
+  'duck',
+  'organ',
+  'cheese',
+  'antarctica',
+  'decibel',
+  'cards',
+  'chess',
 ];
 
 const VALID_SKETCH_SET = new Set<string>(VALID_SKETCH_TYPES);
@@ -265,7 +355,9 @@ export function verifyAuthSecretHeader(request: Request): boolean {
   return false;
 }
 
-export async function resolveStudioOrSecretAuth(request: Request): Promise<
+export async function resolveStudioOrSecretAuth(
+  request: Request
+): Promise<
   | { ok: true; mode: 'secret'; user: null }
   | { ok: true; mode: 'session'; user: AuthUserDto }
   | { ok: false; response: NextResponse }
@@ -395,8 +487,10 @@ export function isNearDuplicateFactText(
       return { duplicate: true, reason: `exact_title_match:${normExisting.slice(0, 48)}` };
     }
     if (
-      (normTitleEn.length >= 12 && computeTrigramSimilarity(normTitleEn, normExisting) >= titleThreshold) ||
-      (normTitleTr.length >= 12 && computeTrigramSimilarity(normTitleTr, normExisting) >= titleThreshold)
+      (normTitleEn.length >= 12 &&
+        computeTrigramSimilarity(normTitleEn, normExisting) >= titleThreshold) ||
+      (normTitleTr.length >= 12 &&
+        computeTrigramSimilarity(normTitleTr, normExisting) >= titleThreshold)
     ) {
       return { duplicate: true, reason: `trigram_title_match:${normExisting.slice(0, 48)}` };
     }
@@ -593,7 +687,11 @@ async function readBoundedBytesText(response: Response, maxBytes: number): Promi
 function truncateUtf8ToBytes(text: string, maxBytes: number): string {
   const buf = Buffer.from(text, 'utf8');
   if (buf.byteLength <= maxBytes) return text;
-  return buf.subarray(0, maxBytes).toString('utf8').replace(/\uFFFD+$/g, '').trim();
+  return buf
+    .subarray(0, maxBytes)
+    .toString('utf8')
+    .replace(/\uFFFD+$/g, '')
+    .trim();
 }
 
 export async function fetchAndSanitizeSourceUrl(rawUrl: string): Promise<{
@@ -671,7 +769,10 @@ export async function fetchAndSanitizeSourceUrl(rawUrl: string): Promise<{
 function extractJsonCandidate(rawText: string): Record<string, unknown> | null {
   const input = String(rawText || '').trim();
   if (!input) return null;
-  const stripped = input.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  const stripped = input
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
   try {
     const parsed = JSON.parse(stripped) as unknown;
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
@@ -697,12 +798,14 @@ function extractJsonCandidate(rawText: string): Record<string, unknown> | null {
 
 function extractGroundedUrls(candidate: unknown): string[] {
   if (!candidate || typeof candidate !== 'object') return [];
-  const meta = (candidate as { groundingMetadata?: { groundingChunks?: unknown[] } }).groundingMetadata;
+  const meta = (candidate as { groundingMetadata?: { groundingChunks?: unknown[] } })
+    .groundingMetadata;
   const chunks = Array.isArray(meta?.groundingChunks) ? meta.groundingChunks : [];
   const urls: string[] = [];
   for (const chunk of chunks) {
     const web = (chunk as { web?: { uri?: unknown; url?: unknown } })?.web;
-    const uri = typeof web?.uri === 'string' ? web.uri : typeof web?.url === 'string' ? web.url : '';
+    const uri =
+      typeof web?.uri === 'string' ? web.uri : typeof web?.url === 'string' ? web.url : '';
     const trimmed = uri.trim();
     if (/^https:\/\//i.test(trimmed) && !isRootOrGenericUrl(trimmed)) {
       if (!urls.includes(trimmed)) urls.push(trimmed);
@@ -763,7 +866,9 @@ async function callStructuredLlm(params: {
             }),
           });
           const rawText = (await response.text()).trim();
-          const data = rawText ? (JSON.parse(rawText) as { choices?: Array<{ message?: { content?: string } }> }) : null;
+          const data = rawText
+            ? (JSON.parse(rawText) as { choices?: Array<{ message?: { content?: string } }> })
+            : null;
           const content = String(data?.choices?.[0]?.message?.content || '').trim();
           const payload = extractJsonCandidate(content);
           if (response.ok && payload) {
@@ -821,7 +926,11 @@ async function callStructuredLlm(params: {
             ({ res, rawText } = await sendGemini(false, true));
           }
 
-          let parsedResp: { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> } | null = null;
+          let parsedResp: {
+            candidates?: Array<{
+              content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+            }>;
+          } | null = null;
           try {
             parsedResp = rawText ? JSON.parse(rawText) : null;
           } catch {
@@ -876,7 +985,13 @@ async function callStructuredLlm(params: {
     }
   }
 
-  return { ok: false, model: modelCandidates[0] || defaultModel, payload: null, groundedUrls: [], error: lastError };
+  return {
+    ok: false,
+    model: modelCandidates[0] || defaultModel,
+    payload: null,
+    groundedUrls: [],
+    error: lastError,
+  };
 }
 
 function normalizeSlug(rawSlug: unknown, fallbackTitle: string): string {
@@ -915,7 +1030,9 @@ function normalizeQuiz(rawQuiz: unknown, fallbackExplanation: string): FactQuizC
 }
 
 function normalizePartOfSpeech(raw: unknown): VocabPartOfSpeech {
-  const clean = String(raw || '').trim().toLowerCase();
+  const clean = String(raw || '')
+    .trim()
+    .toLowerCase();
   switch (clean) {
     case 'isim':
     case 'noun':
@@ -953,7 +1070,9 @@ function normalizePartOfSpeech(raw: unknown): VocabPartOfSpeech {
 }
 
 function normalizeSketchType(raw: unknown, category: CategoryId): string {
-  const clean = String(raw || '').trim().toLowerCase();
+  const clean = String(raw || '')
+    .trim()
+    .toLowerCase();
   if (VALID_SKETCH_SET.has(clean) || SKETCH_ID_PATTERN.test(clean)) {
     return clean;
   }
@@ -1241,7 +1360,9 @@ function normalizeTimelinePayload(raw: unknown): TimelineEventItem[] | null {
     if (!year || (!titleEn && !titleTr)) return null;
 
     const yearNumMatch = /-?\d{1,6}/.exec(year.replace(/,/g, ''));
-    const parsedYear = Number(obj.sortYear ?? (yearNumMatch ? Number(yearNumMatch[0]) : normalized.length));
+    const parsedYear = Number(
+      obj.sortYear ?? (yearNumMatch ? Number(yearNumMatch[0]) : normalized.length)
+    );
     const isBce = /bce|bc|m\.?ö/i.test(year);
     const sortYear = isBce && parsedYear > 0 ? -parsedYear : parsedYear;
 
@@ -1262,12 +1383,18 @@ function normalizeTimelinePayload(raw: unknown): TimelineEventItem[] | null {
   return normalized;
 }
 
-function normalizeMythFactPayload(raw: unknown, fallbackTitleEn: string, fallbackDetailEn: string): MythFactPayload | null {
+function normalizeMythFactPayload(
+  raw: unknown,
+  fallbackTitleEn: string,
+  fallbackDetailEn: string
+): MythFactPayload | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
   const claimEn = String(obj.claim_en || obj.claim || fallbackTitleEn).trim();
   const claimTr = String(obj.claim_tr || obj.claim || claimEn).trim();
-  const verdictRaw = String(obj.verdict || '').trim().toLowerCase();
+  const verdictRaw = String(obj.verdict || '')
+    .trim()
+    .toLowerCase();
   const verdict: 'myth' | 'fact' = verdictRaw === 'fact' ? 'fact' : 'myth';
   const explanationEn = String(obj.explanation_en || obj.explanation || fallbackDetailEn).trim();
   const explanationTr = String(obj.explanation_tr || obj.explanation || explanationEn).trim();
@@ -1313,7 +1440,10 @@ function validateLanguageCandidate(
   }
 
   const rawQuizOpts = Array.isArray(item.quizOptions)
-    ? item.quizOptions.map((o) => String(o || '').trim()).filter(Boolean).slice(0, 4)
+    ? item.quizOptions
+        .map((o) => String(o || '').trim())
+        .filter(Boolean)
+        .slice(0, 4)
     : [];
   if (
     (rawQuizOpts.length !== 3 && rawQuizOpts.length !== 4) ||
@@ -1326,7 +1456,9 @@ function validateLanguageCandidate(
     return null;
   }
 
-  const rawCefr = String(item.cefrLevel || defaultCefr).trim().toUpperCase();
+  const rawCefr = String(item.cefrLevel || defaultCefr)
+    .trim()
+    .toUpperCase();
   const cefrLevel = /^(A1|A2|B1|B2|C1|C2|B1\/B2|B2\/C1|C1\/C2)$/.test(rawCefr)
     ? rawCefr
     : defaultCefr;
@@ -1336,7 +1468,9 @@ function validateLanguageCandidate(
   const synonyms: string[] = [];
   if (Array.isArray(item.synonyms)) {
     for (const s of item.synonyms) {
-      const clean = String(s || '').trim().slice(0, 40);
+      const clean = String(s || '')
+        .trim()
+        .slice(0, 40);
       if (clean && !synSet.has(clean.toLowerCase())) {
         synSet.add(clean.toLowerCase());
         synonyms.push(clean);
@@ -1347,29 +1481,36 @@ function validateLanguageCandidate(
 
   const defaultExams = getSmartExamTagsForLang(targetLang);
   const rawExamTags = Array.isArray(item.examTags)
-    ? item.examTags.map((t) => String(t || '').trim()).filter(Boolean).slice(0, 4)
+    ? item.examTags
+        .map((t) => String(t || '').trim())
+        .filter(Boolean)
+        .slice(0, 4)
     : [];
   const examTags = rawExamTags.length > 0 ? rawExamTags : defaultExams.slice(0, 2);
 
-  const rawVisuals = (item.visualIntentQueries && typeof item.visualIntentQueries === 'object'
-    ? item.visualIntentQueries
-    : {}) as Record<string, unknown>;
+  const rawVisuals = (
+    item.visualIntentQueries && typeof item.visualIntentQueries === 'object'
+      ? item.visualIntentQueries
+      : {}
+  ) as Record<string, unknown>;
   const visualIntentQueries = buildVisualIntentQueries({
     emotionQuery: typeof rawVisuals.emotionQuery === 'string' ? rawVisuals.emotionQuery : undefined,
     actionQuery: typeof rawVisuals.actionQuery === 'string' ? rawVisuals.actionQuery : undefined,
-    cinematicQuery: typeof rawVisuals.cinematicQuery === 'string' ? rawVisuals.cinematicQuery : undefined,
+    cinematicQuery:
+      typeof rawVisuals.cinematicQuery === 'string' ? rawVisuals.cinematicQuery : undefined,
     gifQuery: typeof item.gifQuery === 'string' ? item.gifQuery : undefined,
     word: targetLang === 'en' ? word : undefined,
     summary: definitionTarget,
   });
 
-  const slugWord = word
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 36) || 'word';
+  const slugWord =
+    word
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 36) || 'word';
 
   return {
     cardType: 'language',
@@ -1397,7 +1538,9 @@ function validateLanguageCandidate(
         ? [rawQuizOpts[0], rawQuizOpts[1], rawQuizOpts[2], rawQuizOpts[3]]
         : [rawQuizOpts[0], rawQuizOpts[1], rawQuizOpts[2]],
     correctIndex: correctIndex as 0 | 1 | 2 | 3,
-    gifQuery: sanitizeVisualIntentQuery(visualIntentQueries.actionQuery) || visualIntentQueries.cinematicQuery,
+    gifQuery:
+      sanitizeVisualIntentQuery(visualIntentQueries.actionQuery) ||
+      visualIntentQueries.cinematicQuery,
     visualIntentQueries,
   };
 }
@@ -1421,7 +1564,9 @@ async function validateFactCandidate(
 
   if (isBannedCliche(item)) return null;
 
-  const rawCat = String(item.category || options.fallbackCategory).trim().toLowerCase();
+  const rawCat = String(item.category || options.fallbackCategory)
+    .trim()
+    .toLowerCase();
   const category: CategoryId = VALID_CATEGORY_SET.has(rawCat)
     ? (rawCat as CategoryId)
     : options.fallbackCategory;
@@ -1479,7 +1624,11 @@ async function validateFactCandidate(
   ];
 
   const chosenSourceUrl = candidateUrls[0] || '';
-  if (!chosenSourceUrl || !/^https:\/\/[^\s]+$/i.test(chosenSourceUrl) || isRootOrGenericUrl(chosenSourceUrl)) {
+  if (
+    !chosenSourceUrl ||
+    !/^https:\/\/[^\s]+$/i.test(chosenSourceUrl) ||
+    isRootOrGenericUrl(chosenSourceUrl)
+  ) {
     return null;
   }
 
@@ -1527,13 +1676,16 @@ async function validateFactCandidate(
   const quizEn = normalizeQuiz(item.quiz_en, detailEn);
   const sketchType = normalizeSketchType(item.sketch_type, category);
 
-  const rawVisuals = (item.visualIntentQueries && typeof item.visualIntentQueries === 'object'
-    ? item.visualIntentQueries
-    : {}) as Record<string, unknown>;
+  const rawVisuals = (
+    item.visualIntentQueries && typeof item.visualIntentQueries === 'object'
+      ? item.visualIntentQueries
+      : {}
+  ) as Record<string, unknown>;
   const visualIntentQueries = buildVisualIntentQueries({
     emotionQuery: typeof rawVisuals.emotionQuery === 'string' ? rawVisuals.emotionQuery : undefined,
     actionQuery: typeof rawVisuals.actionQuery === 'string' ? rawVisuals.actionQuery : undefined,
-    cinematicQuery: typeof rawVisuals.cinematicQuery === 'string' ? rawVisuals.cinematicQuery : undefined,
+    cinematicQuery:
+      typeof rawVisuals.cinematicQuery === 'string' ? rawVisuals.cinematicQuery : undefined,
     visualQuery: typeof item.visual_query === 'string' ? item.visual_query : undefined,
     title: titleEn,
     summary: summaryEn,
@@ -1609,19 +1761,17 @@ async function validateFactCandidate(
  * Unified Gemini Structured-JSON Card Generator supporting `fact`, `language`,
  * `myth_fact`, and `timeline` cards across all 17 categories & 12 active languages.
  */
-export async function generateUnifiedCards(
-  input: GenerateCardInput
-): Promise<GenerateCardsResult> {
+export async function generateUnifiedCards(input: GenerateCardInput): Promise<GenerateCardsResult> {
   const cardType: UnifiedCardType =
-    input.cardType === 'language' ||
-    input.cardType === 'myth_fact' ||
-    input.cardType === 'timeline'
+    input.cardType === 'language' || input.cardType === 'myth_fact' || input.cardType === 'timeline'
       ? input.cardType
       : 'fact';
   const count = Math.max(1, Math.min(6, Math.floor(Number(input.count ?? 1))));
 
   let sourceExtracted: GenerateCardsResult['sourceExtracted'] | undefined;
-  let sourceText = input.sourceText ? truncateUtf8ToBytes(input.sourceText.trim(), SOURCE_FETCH_MAX_TEXT_BYTES) : '';
+  let sourceText = input.sourceText
+    ? truncateUtf8ToBytes(input.sourceText.trim(), SOURCE_FETCH_MAX_TEXT_BYTES)
+    : '';
   let resolvedSourceUrl = input.sourceUrl?.trim() || undefined;
 
   if (resolvedSourceUrl && !sourceText) {
@@ -1641,7 +1791,9 @@ export async function generateUnifiedCards(
     if (targetLang === nativeLang) {
       targetLang = getDefaultTargetLang(nativeLang);
     }
-    const rawCefr = String(input.cefrLevel || 'B2').trim().toUpperCase();
+    const rawCefr = String(input.cefrLevel || 'B2')
+      .trim()
+      .toUpperCase();
     const cefrLevel = /^(A1|A2|B1|B2|C1|C2)$/.test(rawCefr) ? rawCefr : 'B2';
 
     const { systemPrompt, userPrompt } = buildLanguageCardPrompt({
@@ -1678,7 +1830,13 @@ export async function generateUnifiedCards(
     let rejectedCount = 0;
 
     for (const candidate of rawCards) {
-      const valid = validateLanguageCandidate(candidate, nativeLang, targetLang, cefrLevel, seenWords);
+      const valid = validateLanguageCandidate(
+        candidate,
+        nativeLang,
+        targetLang,
+        cefrLevel,
+        seenWords
+      );
       if (!valid) {
         rejectedCount += 1;
         continue;

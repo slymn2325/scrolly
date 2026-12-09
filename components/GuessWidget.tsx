@@ -27,11 +27,7 @@ interface GuessWidgetProps {
   hideXpBadge?: boolean;
   compact?: boolean;
   textAlign?: 'left' | 'center';
-  onGuessAnswered: (
-    xpAwarded: number,
-    isAccurate: boolean,
-    details: GuessAnswerDetails
-  ) => void;
+  onGuessAnswered: (xpAwarded: number, isAccurate: boolean, details: GuessAnswerDetails) => void;
   onGuessLocked?: (factId: string) => void;
   onRequestFlip: () => void;
   onButtonPop: () => void;
@@ -101,9 +97,7 @@ export default function GuessWidget({
     initialAnsweredState?.tier ?? null
   );
   const [earnedXp, setEarnedXp] = useState<number>(initialAnsweredState?.earnedXp ?? 0);
-  const [accuracyPct, setAccuracyPct] = useState<number>(
-    initialAnsweredState?.accuracyPct ?? 100
-  );
+  const [accuracyPct, setAccuracyPct] = useState<number>(initialAnsweredState?.accuracyPct ?? 100);
   const [submittedGuessValue, setSubmittedGuessValue] = useState<number | null>(
     typeof initialAnsweredState?.userGuess === 'number' ? initialAnsweredState.userGuess : null
   );
@@ -228,23 +222,25 @@ export default function GuessWidget({
   };
 
   const nudgeSlider = (direction: 1 | -1, steps: number) => {
-    setSliderValue((current) => clampStep(current + direction * stepVal * steps, minVal, maxVal, stepVal));
+    setSliderValue((current) =>
+      clampStep(current + direction * stepVal * steps, minVal, maxVal, stepVal)
+    );
   };
 
   const sliderValueText = formatValueWithUnit(sliderValue, challenge.unit, activeUiLang);
   const minLabelText = formatValueWithUnit(minVal, challenge.unit, activeUiLang);
   const maxLabelText = formatValueWithUnit(maxVal, challenge.unit, activeUiLang);
   const correctDisplay = isSlider
-    ? formatValueWithUnit(challenge.correctValue ?? initialSliderValue, challenge.unit, activeUiLang)
-    : challenge.options?.[challenge.correctOptionIndex ?? 0] ?? '';
+    ? formatValueWithUnit(
+        challenge.correctValue ?? initialSliderValue,
+        challenge.unit,
+        activeUiLang
+      )
+    : (challenge.options?.[challenge.correctOptionIndex ?? 0] ?? '');
   const valueIsLong = sliderValueText.length > 16;
 
   const rawTierMessage =
-    tier === 'spotOn'
-      ? t.guessSpotOn
-      : tier === 'close'
-        ? t.guessClose
-        : t.guessParticipated;
+    tier === 'spotOn' ? t.guessSpotOn : tier === 'close' ? t.guessClose : t.guessParticipated;
   const tierMessage = rawTierMessage
     .replace(/\s*\(\s*\+\d+\s*XP\s*\)/gi, '')
     .replace(/\s*·?\s*\+\d+\s*XP/gi, '')
@@ -313,11 +309,19 @@ export default function GuessWidget({
         className={`flex items-start gap-1.5 text-cik-text ${
           textAlign === 'center' ? 'justify-center text-center' : 'text-left'
         } ${
-          submitted ? 'mb-1 text-xs font-semibold leading-snug' : compact ? 'cik-footnote mb-1.5 font-bold' : 'cik-callout mb-2'
+          submitted
+            ? 'mb-1 text-xs font-semibold leading-snug'
+            : compact
+              ? 'cik-footnote mb-1.5 font-bold'
+              : 'cik-callout mb-2'
         }`}
       >
         <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cik-text-2" aria-hidden="true" />
-        <span className={textAlign === 'center' ? 'min-w-0 leading-snug' : 'min-w-0 flex-1 leading-snug'}>
+        <span
+          className={
+            textAlign === 'center' ? 'min-w-0 leading-snug' : 'min-w-0 flex-1 leading-snug'
+          }
+        >
           {challenge.prompt}
         </span>
       </p>
@@ -371,10 +375,16 @@ export default function GuessWidget({
               className="guess-range"
             />
             <div className="flex items-start justify-between gap-3">
-              <span data-testid="guess-min" className="cik-footnote min-w-0 truncate text-cik-text-2">
+              <span
+                data-testid="guess-min"
+                className="cik-footnote min-w-0 truncate text-cik-text-2"
+              >
                 {minLabelText}
               </span>
-              <span data-testid="guess-max" className="cik-footnote min-w-0 truncate text-right text-cik-text-2">
+              <span
+                data-testid="guess-max"
+                className="cik-footnote min-w-0 truncate text-right text-cik-text-2"
+              >
                 {maxLabelText}
               </span>
             </div>
@@ -440,12 +450,15 @@ export default function GuessWidget({
                 {!hideXpBadge && (
                   <span className="cik-caption-2 cik-tabular inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-butter px-2 py-0.5 text-cik-butter-text">
                     <Sparkles className="h-3 w-3" aria-hidden="true" />+{earnedXp} XP
-                    {isSlider ? ` · ${activeUiLang === 'tr' ? `%${accuracyPct}` : `${accuracyPct}%`}` : ''}
+                    {isSlider
+                      ? ` · ${activeUiLang === 'tr' ? `%${accuracyPct}` : `${accuracyPct}%`}`
+                      : ''}
                   </span>
                 )}
               </div>
               <p className="cik-footnote mt-0.5">
-                {t.guessReveal}: <span className="whitespace-nowrap font-extrabold">{correctDisplay}</span>
+                {t.guessReveal}:{' '}
+                <span className="whitespace-nowrap font-extrabold">{correctDisplay}</span>
               </p>
             </div>
 

@@ -1,11 +1,7 @@
 import { NextResponse } from 'next/server';
 import { resolveStudioOrSecretAuth } from '@/lib/aiCardGenerator';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
-import {
-  matchMedia3Layer,
-  type MediaMatchInput,
-  type MediaProviderName,
-} from '@/lib/mediaMatcher';
+import { matchMedia3Layer, type MediaMatchInput, type MediaProviderName } from '@/lib/mediaMatcher';
 import { ALLOWED_MEDIA_HOSTS } from '@/lib/mediaProxyPolicy';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import { readJsonBodyWithLimit } from '@/lib/requestSecurity';
@@ -218,7 +214,8 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
   const vocabId = typeof body.vocabId === 'string' ? body.vocabId.trim() : '';
   const cardId = typeof body.cardId === 'string' ? body.cardId.trim() : '';
   const word = typeof body.word === 'string' ? body.word.trim() : '';
-  const targetTypeRaw = typeof body.targetType === 'string' ? body.targetType.trim().toLowerCase() : '';
+  const targetTypeRaw =
+    typeof body.targetType === 'string' ? body.targetType.trim().toLowerCase() : '';
   const targetType: 'fact' | 'vocab' | 'story' =
     targetTypeRaw === 'story' || storyId
       ? 'story'
@@ -228,7 +225,10 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
 
   // Client-only preview swap when no persisted target ID is supplied or DB is unconfigured
   if ((!slug && !cardId && !vocabId && !word && !storyId) || !hasDatabaseUrl()) {
-    if (!isSafeHttpsMediaUrl(selectedUrlRaw) || !isAllowedHostOrStoredAlternative(selectedUrlRaw, [])) {
+    if (
+      !isSafeHttpsMediaUrl(selectedUrlRaw) ||
+      !isAllowedHostOrStoredAlternative(selectedUrlRaw, [])
+    ) {
       return NextResponse.json(
         { ok: false, error: 'invalid_selected_media' },
         { status: 400, headers: NO_STORE_HEADERS }
@@ -241,7 +241,9 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
         persisted: false,
         active: {
           url: selectedUrlRaw,
-          posterUrl: isSafeHttpsMediaUrl(candidateObj?.posterUrl) ? candidateObj.posterUrl : undefined,
+          posterUrl: isSafeHttpsMediaUrl(candidateObj?.posterUrl)
+            ? candidateObj.posterUrl
+            : undefined,
           provider: candidateObj?.provider || undefined,
           type: candidateObj?.type || (/\.mp4(\?|$)/i.test(selectedUrlRaw) ? 'video' : 'gif'),
           credit: candidateObj?.credit || undefined,
@@ -261,7 +263,10 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
-    if (!isSafeHttpsMediaUrl(selectedUrlRaw) || !isAllowedHostOrStoredAlternative(selectedUrlRaw, [])) {
+    if (
+      !isSafeHttpsMediaUrl(selectedUrlRaw) ||
+      !isAllowedHostOrStoredAlternative(selectedUrlRaw, [])
+    ) {
       return NextResponse.json(
         { ok: false, error: 'invalid_selected_media' },
         { status: 400, headers: NO_STORE_HEADERS }
@@ -305,10 +310,10 @@ async function handleMediaSwap(request: Request, body: Record<string, unknown>) 
     }
 
     cards[idx] = { ...cards[idx], mediaUrl: selectedUrlRaw };
-    await pool.query(
-      `UPDATE stories SET cards = $2::jsonb, updated_at = NOW() WHERE id = $1`,
-      [storyId, JSON.stringify(cards)]
-    );
+    await pool.query(`UPDATE stories SET cards = $2::jsonb, updated_at = NOW() WHERE id = $1`, [
+      storyId,
+      JSON.stringify(cards),
+    ]);
 
     return NextResponse.json(
       {

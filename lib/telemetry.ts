@@ -476,7 +476,8 @@ export async function fetchCardMediaFromApi(
       mediaCredit?: string | null;
       posterUrl?: string | null;
     };
-    const url = typeof json.gifUrl === 'string' && json.gifUrl.startsWith('https://') ? json.gifUrl : null;
+    const url =
+      typeof json.gifUrl === 'string' && json.gifUrl.startsWith('https://') ? json.gifUrl : null;
     return {
       url,
       mediaType: json.mediaType || null,

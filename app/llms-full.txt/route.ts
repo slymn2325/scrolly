@@ -24,11 +24,7 @@ function formatGuessAnswer(fact: FactCard, lang: 'tr' | 'en'): string | null {
     return `${guess.prompt} => ${guess.correctValue}${unit}`;
   }
 
-  if (
-    guess.type === 'binary' &&
-    guess.options &&
-    typeof guess.correctOptionIndex === 'number'
-  ) {
+  if (guess.type === 'binary' && guess.options && typeof guess.correctOptionIndex === 'number') {
     return `${guess.prompt} => ${guess.options[guess.correctOptionIndex] ?? ''}`;
   }
 
@@ -125,13 +121,10 @@ export async function GET() {
       fact.sourceName ||
       fact.en.sourceHint ||
       'Verified Scientific Archive';
-    const sourceUrl =
-      fact.en.sourceUrl || fact.tr.sourceUrl || fact.sourceUrl || '';
+    const sourceUrl = fact.en.sourceUrl || fact.tr.sourceUrl || fact.sourceUrl || '';
 
-    const quizAnswerTr =
-      fact.tr.quiz.options[fact.tr.quiz.correctIndex] ?? fact.tr.quiz.options[0];
-    const quizAnswerEn =
-      fact.en.quiz.options[fact.en.quiz.correctIndex] ?? fact.en.quiz.options[0];
+    const quizAnswerTr = fact.tr.quiz.options[fact.tr.quiz.correctIndex] ?? fact.tr.quiz.options[0];
+    const quizAnswerEn = fact.en.quiz.options[fact.en.quiz.correctIndex] ?? fact.en.quiz.options[0];
 
     const guessTr = formatGuessAnswer(fact, 'tr');
     const guessEn = formatGuessAnswer(fact, 'en');
@@ -150,9 +143,7 @@ export async function GET() {
     lines.push(
       `- **Category:** ${catMeta.label.tr} / ${catMeta.label.en} (${CANONICAL_ORIGIN}/category/${catRouteSlug})`
     );
-    lines.push(
-      `- **Verified Source:** ${sourceName}${sourceUrl ? ` (${sourceUrl})` : ''}`
-    );
+    lines.push(`- **Verified Source:** ${sourceName}${sourceUrl ? ` (${sourceUrl})` : ''}`);
     lines.push('');
     lines.push(`### [TR] ${fact.tr.title}`);
     lines.push(`- **Özet (Tanım Çapası):** ${fact.tr.factText}`);

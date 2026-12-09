@@ -1,6 +1,15 @@
 'use client';
 
-import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
@@ -16,10 +25,7 @@ import {
 import AdSlot, { ADS_ENABLED } from '@/components/AdSlot';
 import CategoryIcon from '@/components/CategoryIcon';
 import Skeleton from '@/components/cikartma/Skeleton';
-import {
-  type CefrLevelFilter,
-  type LanguagePairSelection,
-} from '@/components/LanguagePickerBar';
+import { type CefrLevelFilter, type LanguagePairSelection } from '@/components/LanguagePickerBar';
 import MythFactSlide from '@/components/MythFactSlide';
 import NotificationsBell from '@/components/NotificationsBell';
 import QuizCtaSlide from '@/components/QuizCtaSlide';
@@ -83,7 +89,11 @@ function getFriendlyTargetLanguageLabel(
 
 export type VocabLevelFilter = 'all' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
-const VOCAB_LEVEL_OPTIONS: ReadonlyArray<{ id: VocabLevelFilter; labelTr: string; labelEn: string }> = [
+const VOCAB_LEVEL_OPTIONS: ReadonlyArray<{
+  id: VocabLevelFilter;
+  labelTr: string;
+  labelEn: string;
+}> = [
   { id: 'all', labelTr: 'Tümü', labelEn: 'All' },
   { id: 'A1', labelTr: 'A1', labelEn: 'A1' },
   { id: 'A2', labelTr: 'A2', labelEn: 'A2' },
@@ -119,7 +129,8 @@ const WHEEL_THRESHOLD_PX = 50;
 
 function normalizeWheelDelta(event: WheelEvent): number {
   if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return event.deltaY * WHEEL_THRESHOLD_PX;
-  if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return Math.sign(event.deltaY) * WHEEL_THRESHOLD_PX;
+  if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE)
+    return Math.sign(event.deltaY) * WHEEL_THRESHOLD_PX;
   return event.deltaY;
 }
 
@@ -185,7 +196,12 @@ interface TikTokFeedProps {
   onOpenDuelFromCard: (fact: FactCard) => void;
   onOpenStoryShare: (fact: FactCard) => void;
   onOpenShareVocab?: (card: VocabularyCard) => void;
-  onGuessReward: (xp: number, accurate: boolean, category?: CategoryId, accuracyPct?: number) => void;
+  onGuessReward: (
+    xp: number,
+    accurate: boolean,
+    category?: CategoryId,
+    accuracyPct?: number
+  ) => void;
   onGuessLocked?: (factId: string) => void;
   lockedFactIds?: Record<string, boolean>;
   onToggleFavorite: (fact: FactCard) => void;
@@ -309,7 +325,8 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   onBeforeSlideNavigateRef.current = onBeforeSlideNavigate;
   const [activeIndex, setActiveIndex] = useState<number>(safeInitialIndex);
   const [internalVocabLevelFilter, setInternalVocabLevelFilter] = useState<VocabLevelFilter>('all');
-  const [internalActiveSuperGroup, setInternalActiveSuperGroup] = useState<CategorySuperGroupId>('all');
+  const [internalActiveSuperGroup, setInternalActiveSuperGroup] =
+    useState<CategorySuperGroupId>('all');
   const vocabLevelFilter = controlledVocabLevelFilter ?? internalVocabLevelFilter;
   const activeSuperGroup = controlledSuperGroup ?? internalActiveSuperGroup;
   const setVocabLevelFilter = useCallback(
@@ -345,9 +362,9 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   const categoryTriggerLabel =
     activeCategory === 'all'
       ? activeSuperGroup !== 'all' && activeGroupMeta
-        ? activeGroupMeta.label[effectiveUiLang] ?? activeGroupMeta.label[lang]
+        ? (activeGroupMeta.label[effectiveUiLang] ?? activeGroupMeta.label[lang])
         : chrome.categoryAll
-      : activeCategoryMeta.label[effectiveUiLang] ?? activeCategoryMeta.label[lang];
+      : (activeCategoryMeta.label[effectiveUiLang] ?? activeCategoryMeta.label[lang]);
 
   useEffect(() => {
     if (
@@ -557,7 +574,10 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   useIsomorphicLayoutEffect(() => {
     const initialChanged = prevSafeInitialIndexRef.current !== safeInitialIndex;
     prevSafeInitialIndexRef.current = safeInitialIndex;
-    if (hasRestoredInitialScrollRef.current && !(initialChanged && safeInitialIndex > 0 && activeIndexRef.current === 0)) {
+    if (
+      hasRestoredInitialScrollRef.current &&
+      !(initialChanged && safeInitialIndex > 0 && activeIndexRef.current === 0)
+    ) {
       return;
     }
     const container = scrollRef.current;
@@ -712,7 +732,11 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
         let bestRatio = 0;
 
         for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.55 && entry.intersectionRatio >= bestRatio) {
+          if (
+            entry.isIntersecting &&
+            entry.intersectionRatio >= 0.55 &&
+            entry.intersectionRatio >= bestRatio
+          ) {
             const parsed = Number((entry.target as HTMLElement).dataset.slideIndex);
             if (Number.isFinite(parsed)) {
               bestIdx = parsed;
@@ -919,21 +943,24 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     }
   }, [activeIndex, slides, isExploreVisible]);
 
-const isBlockingOverlayDomOpen = (): boolean =>
-  typeof document !== 'undefined' &&
-  Boolean(
-    document.querySelector(
-      '[aria-modal="true"], [data-testid="desktop-category-drawer"], [data-testid="category-drawer"], [role="menu"]'
-    )
-  );
+  const isBlockingOverlayDomOpen = (): boolean =>
+    typeof document !== 'undefined' &&
+    Boolean(
+      document.querySelector(
+        '[aria-modal="true"], [data-testid="desktop-category-drawer"], [data-testid="category-drawer"], [role="menu"]'
+      )
+    );
 
-// One key gesture = one card (arrows / J / K / PageUp / PageDown). Space flips or opens card details.
+  // One key gesture = one card (arrows / J / K / PageUp / PageDown). Space flips or opens card details.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isExploreVisibleRef.current) return;
       if (overlayLockedRef.current || isBlockingOverlayDomOpen()) return;
       const target = e.target as HTMLElement | null;
-      if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) {
+      if (
+        target &&
+        (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)
+      ) {
         return;
       }
 
@@ -973,7 +1000,8 @@ const isBlockingOverlayDomOpen = (): boolean =>
       }
 
       const forward = key === 'arrowdown' || key === 'pagedown' || key === 'j';
-      const backward = key === 'arrowup' || key === 'pageup' || key === 'k' || (key === ' ' && e.shiftKey);
+      const backward =
+        key === 'arrowup' || key === 'pageup' || key === 'k' || (key === ' ' && e.shiftKey);
       if (!forward && !backward) return;
       e.preventDefault();
       stepOneCard(forward ? 1 : -1);
@@ -1017,16 +1045,25 @@ const isBlockingOverlayDomOpen = (): boolean =>
         return;
       }
       if (overlayLockedRef.current || isBlockingOverlayDomOpen()) {
-        if (targetEl?.closest('[data-testid="reels-desktop-shell"], [data-testid="tiktok-feed-container"]')) {
+        if (
+          targetEl?.closest(
+            '[data-testid="reels-desktop-shell"], [data-testid="tiktok-feed-container"]'
+          )
+        ) {
           e.preventDefault();
         }
         return;
       }
-      if (!targetEl?.closest('[data-testid="reels-desktop-shell"], [data-testid="tiktok-feed-container"]')) {
+      if (
+        !targetEl?.closest(
+          '[data-testid="reels-desktop-shell"], [data-testid="tiktok-feed-container"]'
+        )
+      ) {
         return;
       }
       if (targetEl.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (targetEl.closest('[data-testid="language-lab-overlay"], [data-testid="fact-card-back"]')) return;
+      if (targetEl.closest('[data-testid="language-lab-overlay"], [data-testid="fact-card-back"]'))
+        return;
 
       const vocabScroll = targetEl.closest('[data-vocab-scroll="true"]') as HTMLElement | null;
       if (vocabScroll && vocabScroll.scrollHeight > vocabScroll.clientHeight + 2) {
@@ -1076,7 +1113,10 @@ const isBlockingOverlayDomOpen = (): boolean =>
           return;
         }
         if (now - wheelAccumAtRef.current > 160) wheelAccumRef.current = 0;
-        if (Math.sign(wheelAccumRef.current) !== 0 && Math.sign(wheelAccumRef.current) !== Math.sign(delta)) {
+        if (
+          Math.sign(wheelAccumRef.current) !== 0 &&
+          Math.sign(wheelAccumRef.current) !== Math.sign(delta)
+        ) {
           wheelAccumRef.current = 0;
         }
         wheelAccumRef.current += delta;
@@ -1096,7 +1136,10 @@ const isBlockingOverlayDomOpen = (): boolean =>
         return;
       }
       if (now - wheelAccumAtRef.current > 160) wheelAccumRef.current = 0;
-      if (Math.sign(wheelAccumRef.current) !== 0 && Math.sign(wheelAccumRef.current) !== Math.sign(delta)) {
+      if (
+        Math.sign(wheelAccumRef.current) !== 0 &&
+        Math.sign(wheelAccumRef.current) !== Math.sign(delta)
+      ) {
         wheelAccumRef.current = 0;
       }
       wheelAccumRef.current += delta;
@@ -1129,7 +1172,11 @@ const isBlockingOverlayDomOpen = (): boolean =>
         return;
       }
       const targetEl = e.target as HTMLElement | null;
-      if (targetEl?.closest('[role="menu"], [data-testid="desktop-category-drawer"], [data-testid="category-drawer"]')) {
+      if (
+        targetEl?.closest(
+          '[role="menu"], [data-testid="desktop-category-drawer"], [data-testid="category-drawer"]'
+        )
+      ) {
         touchDrawerRef.current = null;
         return;
       }
@@ -1350,9 +1397,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
     else if (slide?.type === 'vocabulary') accent = '#818CF8';
     else if (slide?.type === 'quizCta') accent = '#F59E0B';
     else if (slide?.type === 'ad') accent = '#0EA5E9';
-    window.dispatchEvent(
-      new CustomEvent('scrolly-ambient-accent', { detail: { accent } })
-    );
+    window.dispatchEvent(new CustomEvent('scrolly-ambient-accent', { detail: { accent } }));
   }, [activeIndex, slides]);
 
   return (
@@ -1461,8 +1506,12 @@ const isBlockingOverlayDomOpen = (): boolean =>
                           : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface-2'
                       }`}
                     >
-                      <span aria-hidden="true" className="shrink-0">{group.emoji}</span>
-                      <span className="truncate">{group.label[effectiveUiLang] ?? group.label[lang]}</span>
+                      <span aria-hidden="true" className="shrink-0">
+                        {group.emoji}
+                      </span>
+                      <span className="truncate">
+                        {group.label[effectiveUiLang] ?? group.label[lang]}
+                      </span>
                     </button>
                   );
                 })}
@@ -1505,7 +1554,12 @@ const isBlockingOverlayDomOpen = (): boolean =>
                         {cat.label[effectiveUiLang] ?? cat.label[lang]}
                       </span>
                       {isActive ? (
-                        <Check size={16} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />
+                        <Check
+                          size={16}
+                          strokeWidth={2.5}
+                          aria-hidden="true"
+                          className="shrink-0"
+                        />
                       ) : null}
                     </button>
                   );
@@ -1587,7 +1641,9 @@ const isBlockingOverlayDomOpen = (): boolean =>
       {activeCategory === 'vocabulary' && !chromeBlocked ? (
         <nav
           data-testid="vocab-level-filter-bar"
-          aria-label={effectiveUiLang === 'tr' ? 'Kelime seviye filtresi' : 'Vocabulary level filter'}
+          aria-label={
+            effectiveUiLang === 'tr' ? 'Kelime seviye filtresi' : 'Vocabulary level filter'
+          }
           className="no-scrollbar mask-fade-x pointer-events-auto absolute left-3 right-3 top-[calc(max(env(safe-area-inset-top),12px)+46px)] z-20 flex items-center gap-1.5 overflow-x-auto pb-1 sm:justify-center lg:hidden"
         >
           {VOCAB_LEVEL_OPTIONS.map((opt) => {
@@ -1704,7 +1760,9 @@ const isBlockingOverlayDomOpen = (): boolean =>
                       className="cik-footnote inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 font-bold text-cik-text shadow-e1 hover:bg-cik-surface-2"
                     >
                       <Globe className="h-4 w-4 text-cik-cta" aria-hidden="true" />
-                      <span>{effectiveUiLang === 'tr' ? 'Dil Ayarlarını Aç' : 'Language Settings'}</span>
+                      <span>
+                        {effectiveUiLang === 'tr' ? 'Dil Ayarlarını Aç' : 'Language Settings'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -1731,201 +1789,201 @@ const isBlockingOverlayDomOpen = (): boolean =>
           )
         ) : (
           slides.map((slide, slideIdx) => {
-          const isWithinWindow = Math.abs(slideIdx - activeIndex) <= 2;
-          const isSlideActive = slideIdx === activeIndex;
-          const shouldHidePendingSync = suppressUrlSync && slideIdx === 0;
-          const effectiveSlideActive = isSlideActive && isExploreVisible && !suppressUrlSync;
-          const slideKey = slide.isSrsReview ? `srs-${slide.key}-${slideIdx}` : slide.key;
+            const isWithinWindow = Math.abs(slideIdx - activeIndex) <= 2;
+            const isSlideActive = slideIdx === activeIndex;
+            const shouldHidePendingSync = suppressUrlSync && slideIdx === 0;
+            const effectiveSlideActive = isSlideActive && isExploreVisible && !suppressUrlSync;
+            const slideKey = slide.isSrsReview ? `srs-${slide.key}-${slideIdx}` : slide.key;
 
-          return (
-            <div
-              key={slideKey}
-              data-slide-index={slideIdx}
-              role="article"
-              aria-roledescription={lang === 'tr' ? 'kart' : 'card'}
-              aria-posinset={slideIdx + 1}
-              aria-setsize={slides.length}
-              style={{ height: '100%', minHeight: '100%' }}
-              className={`reels-slide relative h-full min-h-full w-full shrink-0 snap-start snap-always ${
-                shouldHidePendingSync ? 'pointer-events-none opacity-0' : ''
-              }`}
-              aria-hidden={!isWithinWindow ? true : undefined}
-            >
-              {!isWithinWindow ? null : slide.type === 'fact' ? (
-                slide.fact.cardType === 'myth_fact' || slide.fact.cardType === 'myth_buster' ? (
-                  <div className="relative h-full w-full">
-                    {slide.isSrsReview ? (
-                      <span
-                        data-testid="srs-review-badge"
-                        className="pointer-events-none absolute left-3 top-[calc(max(env(safe-area-inset-top),12px)+84px)] z-hud inline-flex items-center gap-1 rounded-pill border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold text-cik-butter-text shadow-e1 lg:left-4 lg:top-4"
-                      >
-                        {slide.srsBadgeLabel || 'Tekrar Zamanı'}
-                      </span>
-                    ) : null}
-                    <MythFactSlide
+            return (
+              <div
+                key={slideKey}
+                data-slide-index={slideIdx}
+                role="article"
+                aria-roledescription={lang === 'tr' ? 'kart' : 'card'}
+                aria-posinset={slideIdx + 1}
+                aria-setsize={slides.length}
+                style={{ height: '100%', minHeight: '100%' }}
+                className={`reels-slide relative h-full min-h-full w-full shrink-0 snap-start snap-always ${
+                  shouldHidePendingSync ? 'pointer-events-none opacity-0' : ''
+                }`}
+                aria-hidden={!isWithinWindow ? true : undefined}
+              >
+                {!isWithinWindow ? null : slide.type === 'fact' ? (
+                  slide.fact.cardType === 'myth_fact' || slide.fact.cardType === 'myth_buster' ? (
+                    <div className="relative h-full w-full">
+                      {slide.isSrsReview ? (
+                        <span
+                          data-testid="srs-review-badge"
+                          className="pointer-events-none absolute left-3 top-[calc(max(env(safe-area-inset-top),12px)+84px)] z-hud inline-flex items-center gap-1 rounded-pill border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold text-cik-butter-text shadow-e1 lg:left-4 lg:top-4"
+                        >
+                          {slide.srsBadgeLabel || 'Tekrar Zamanı'}
+                        </span>
+                      ) : null}
+                      <MythFactSlide
+                        fact={slide.fact}
+                        lang={effectiveUiLang}
+                        isActive={effectiveSlideActive}
+                        isFavorite={favoriteIds.includes(slide.fact.id)}
+                        cookieBannerVisible={cookieBannerVisible}
+                        onEarnXp={onEarnXp}
+                        onNextSlide={() => scrollToSlide(slideIdx + 1)}
+                        onToggleFavorite={onToggleFavorite}
+                        onOpenShare={onOpenStoryShare}
+                        onButtonPop={onButtonPop}
+                        onSuccessSound={onSuccessSound}
+                        onWrongSound={onWrongSound}
+                        onAnswer={(result) => {
+                          if (slide.isSrsReview) {
+                            void recordSrsReviewAndSync(
+                              'fact',
+                              slide.fact.id,
+                              result.correct ? 'good' : 'hard'
+                            );
+                          }
+                        }}
+                      />
+                    </div>
+                  ) : slide.fact.cardType === 'timeline' ? (
+                    <div className="relative h-full w-full">
+                      {slide.isSrsReview ? (
+                        <span
+                          data-testid="srs-review-badge"
+                          className="pointer-events-none absolute left-3 top-[calc(max(env(safe-area-inset-top),12px)+84px)] z-hud inline-flex items-center gap-1 rounded-pill border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold text-cik-butter-text shadow-e1 lg:left-4 lg:top-4"
+                        >
+                          {slide.srsBadgeLabel || 'Tekrar Zamanı'}
+                        </span>
+                      ) : null}
+                      <TimelineSlide
+                        fact={slide.fact}
+                        lang={effectiveUiLang}
+                        isActive={effectiveSlideActive}
+                        cookieBannerVisible={cookieBannerVisible}
+                        onEarnXp={onEarnXp}
+                        onNextSlide={() => scrollToSlide(slideIdx + 1)}
+                        onButtonPop={onButtonPop}
+                        onSuccessSound={onSuccessSound}
+                        onWrongSound={onWrongSound}
+                        onComplete={(result) => {
+                          if (slide.isSrsReview) {
+                            void recordSrsReviewAndSync(
+                              'fact',
+                              slide.fact.id,
+                              result.isPerfect ? 'easy' : result.correctCount >= 2 ? 'good' : 'hard'
+                            );
+                          }
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <TikTokFactSlide
                       fact={slide.fact}
-                      lang={effectiveUiLang}
-                      isActive={effectiveSlideActive}
+                      allFacts={allFacts ?? deckFacts}
+                      seenIds={seenIds}
+                      lang={lang}
+                      uiLang={effectiveUiLang}
+                      nativeLang={nativeLang}
+                      uiStrings={uiStrings}
+                      translatedContent={
+                        factTranslations?.[`${slide.fact.id}::${effectiveUiLang}`] ??
+                        slide.fact.translations?.[effectiveUiLang] ??
+                        null
+                      }
+                      isTranslating={Boolean(
+                        translatingFactKeys?.[`${slide.fact.id}::${effectiveUiLang}`]
+                      )}
+                      vocabPool={effectiveClilVocabPool}
+                      isSrsReview={Boolean(slide.isSrsReview)}
+                      srsBadgeLabel={slide.srsBadgeLabel}
+                      darkMode={darkMode}
                       isFavorite={favoriteIds.includes(slide.fact.id)}
+                      isFirstCard={slide.factIndex === 0}
+                      isActive={effectiveSlideActive}
+                      isGuessLocked={Boolean(lockedFactIds?.[slide.fact.id])}
                       cookieBannerVisible={cookieBannerVisible}
-                      onEarnXp={onEarnXp}
+                      onFlip={onFlipCard}
+                      onOpenDetail={onOpenDetail}
+                      onDoubleTapLike={onDoubleTapLike}
+                      onDwellRead={onDwellRead}
                       onNextSlide={() => scrollToSlide(slideIdx + 1)}
+                      onOpenDuel={onOpenDuelFromCard}
+                      onOpenStoryShare={onOpenStoryShare}
+                      onGuessReward={onGuessReward}
+                      onGuessLocked={onGuessLocked}
                       onToggleFavorite={onToggleFavorite}
-                      onOpenShare={onOpenStoryShare}
                       onButtonPop={onButtonPop}
+                      onEarnXp={onEarnXp}
                       onSuccessSound={onSuccessSound}
                       onWrongSound={onWrongSound}
-                      onAnswer={(result) => {
-                        if (slide.isSrsReview) {
-                          void recordSrsReviewAndSync(
-                            'fact',
-                            slide.fact.id,
-                            result.correct ? 'good' : 'hard'
-                          );
-                        }
-                      }}
+                      onSelectRelatedFact={onSelectRelatedFact}
+                      onSeriesCompleted={onSeriesCompleted}
                     />
-                  </div>
-                ) : slide.fact.cardType === 'timeline' ? (
+                  )
+                ) : slide.type === 'vocabulary' ? (
                   <div className="relative h-full w-full">
                     {slide.isSrsReview ? (
                       <span
                         data-testid="srs-review-badge"
-                        className="pointer-events-none absolute left-3 top-[calc(max(env(safe-area-inset-top),12px)+84px)] z-hud inline-flex items-center gap-1 rounded-pill border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold text-cik-butter-text shadow-e1 lg:left-4 lg:top-4"
+                        className="pointer-events-none absolute right-3 top-[calc(max(env(safe-area-inset-top),12px)+88px)] z-hud inline-flex items-center gap-1 rounded-pill border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold text-cik-butter-text shadow-e1 lg:right-4 lg:top-4"
                       >
                         {slide.srsBadgeLabel || 'Tekrar Zamanı'}
                       </span>
                     ) : null}
-                    <TimelineSlide
-                      fact={slide.fact}
-                      lang={effectiveUiLang}
+                    <VocabularySlide
+                      card={slide.card}
+                      vocabPool={filteredVocabPool.length > 0 ? filteredVocabPool : vocabPool}
+                      lang={lang}
+                      uiLang={effectiveUiLang}
+                      nativeLang={nativeLang}
+                      targetLang={targetLang}
+                      onChangePair={onChangeLanguagePair}
+                      darkMode={darkMode}
                       isActive={effectiveSlideActive}
+                      priority={slideIdx === 0}
                       cookieBannerVisible={cookieBannerVisible}
+                      onButtonPop={onButtonPop}
                       onEarnXp={onEarnXp}
                       onNextSlide={() => scrollToSlide(slideIdx + 1)}
-                      onButtonPop={onButtonPop}
+                      onOpenShare={onOpenShareVocab}
                       onSuccessSound={onSuccessSound}
                       onWrongSound={onWrongSound}
-                      onComplete={(result) => {
-                        if (slide.isSrsReview) {
-                          void recordSrsReviewAndSync(
-                            'fact',
-                            slide.fact.id,
-                            result.isPerfect ? 'easy' : result.correctCount >= 2 ? 'good' : 'hard'
-                          );
-                        }
-                      }}
                     />
                   </div>
+                ) : slide.type === 'quizCta' ? (
+                  <QuizCtaSlide
+                    lang={lang}
+                    recentReadCount={cardsSinceLastQuiz}
+                    cookieBannerVisible={cookieBannerVisible}
+                    onOpenQuizHub={onOpenQuizHub}
+                    onSkipNext={() => {
+                      onButtonPop();
+                      scrollToSlide(slideIdx + 1);
+                    }}
+                  />
                 ) : (
-                  <TikTokFactSlide
-                    fact={slide.fact}
-                    allFacts={allFacts ?? deckFacts}
-                    seenIds={seenIds}
-                    lang={lang}
-                    uiLang={effectiveUiLang}
-                    nativeLang={nativeLang}
-                    uiStrings={uiStrings}
-                    translatedContent={
-                      factTranslations?.[`${slide.fact.id}::${effectiveUiLang}`] ??
-                      slide.fact.translations?.[effectiveUiLang] ??
-                      null
-                    }
-                    isTranslating={Boolean(
-                      translatingFactKeys?.[`${slide.fact.id}::${effectiveUiLang}`]
-                    )}
-                    vocabPool={effectiveClilVocabPool}
-                    isSrsReview={Boolean(slide.isSrsReview)}
-                    srsBadgeLabel={slide.srsBadgeLabel}
-                    darkMode={darkMode}
-                    isFavorite={favoriteIds.includes(slide.fact.id)}
-                    isFirstCard={slide.factIndex === 0}
-                    isActive={effectiveSlideActive}
-                    isGuessLocked={Boolean(lockedFactIds?.[slide.fact.id])}
-                    cookieBannerVisible={cookieBannerVisible}
-                    onFlip={onFlipCard}
-                    onOpenDetail={onOpenDetail}
-                    onDoubleTapLike={onDoubleTapLike}
-                    onDwellRead={onDwellRead}
-                    onNextSlide={() => scrollToSlide(slideIdx + 1)}
-                    onOpenDuel={onOpenDuelFromCard}
-                    onOpenStoryShare={onOpenStoryShare}
-                    onGuessReward={onGuessReward}
-                    onGuessLocked={onGuessLocked}
-                    onToggleFavorite={onToggleFavorite}
-                    onButtonPop={onButtonPop}
-                    onEarnXp={onEarnXp}
-                    onSuccessSound={onSuccessSound}
-                    onWrongSound={onWrongSound}
-                    onSelectRelatedFact={onSelectRelatedFact}
-                    onSeriesCompleted={onSeriesCompleted}
-                  />
-                )
-              ) : slide.type === 'vocabulary' ? (
-                <div className="relative h-full w-full">
-                  {slide.isSrsReview ? (
-                    <span
-                      data-testid="srs-review-badge"
-                      className="pointer-events-none absolute right-3 top-[calc(max(env(safe-area-inset-top),12px)+88px)] z-hud inline-flex items-center gap-1 rounded-pill border border-cik-butter-text/20 bg-cik-butter px-2.5 py-0.5 text-[11px] font-extrabold text-cik-butter-text shadow-e1 lg:right-4 lg:top-4"
-                    >
-                      {slide.srsBadgeLabel || 'Tekrar Zamanı'}
-                    </span>
-                  ) : null}
-                  <VocabularySlide
-                    card={slide.card}
-                    vocabPool={filteredVocabPool.length > 0 ? filteredVocabPool : vocabPool}
-                    lang={lang}
-                    uiLang={effectiveUiLang}
-                    nativeLang={nativeLang}
-                    targetLang={targetLang}
-                    onChangePair={onChangeLanguagePair}
-                    darkMode={darkMode}
-                    isActive={effectiveSlideActive}
-                    priority={slideIdx === 0}
-                    cookieBannerVisible={cookieBannerVisible}
-                    onButtonPop={onButtonPop}
-                    onEarnXp={onEarnXp}
-                    onNextSlide={() => scrollToSlide(slideIdx + 1)}
-                    onOpenShare={onOpenShareVocab}
-                    onSuccessSound={onSuccessSound}
-                    onWrongSound={onWrongSound}
-                  />
-                </div>
-              ) : slide.type === 'quizCta' ? (
-                <QuizCtaSlide
-                  lang={lang}
-                  recentReadCount={cardsSinceLastQuiz}
-                  cookieBannerVisible={cookieBannerVisible}
-                  onOpenQuizHub={onOpenQuizHub}
-                  onSkipNext={() => {
-                    onButtonPop();
-                    scrollToSlide(slideIdx + 1);
-                  }}
-                />
-              ) : (
-                <div
-                  data-testid="feed-ad-slide"
-                  onClick={(e) => e.stopPropagation()}
-                  className="reels-slide relative flex h-full w-full shrink-0 flex-col items-center justify-center bg-cik-bg px-5 py-16 text-cik-text"
-                >
-                  <div className="w-full max-w-xl space-y-4">
-                    <AdSlot variant="in-feed" lang={lang} />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onButtonPop();
-                        scrollToSlide(slideIdx + 1);
-                      }}
-                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text shadow-e1 hover:bg-cik-surface-2"
-                    >
-                      <span>{lang === 'tr' ? 'Akışa Devam Et' : 'Continue Scrolling'}</span>
-                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                    </button>
+                  <div
+                    data-testid="feed-ad-slide"
+                    onClick={(e) => e.stopPropagation()}
+                    className="reels-slide relative flex h-full w-full shrink-0 flex-col items-center justify-center bg-cik-bg px-5 py-16 text-cik-text"
+                  >
+                    <div className="w-full max-w-xl space-y-4">
+                      <AdSlot variant="in-feed" lang={lang} />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onButtonPop();
+                          scrollToSlide(slideIdx + 1);
+                        }}
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text shadow-e1 hover:bg-cik-surface-2"
+                      >
+                        <span>{lang === 'tr' ? 'Akışa Devam Et' : 'Continue Scrolling'}</span>
+                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
-          );
+                )}
+              </div>
+            );
           })
         )}
       </div>
@@ -1965,7 +2023,12 @@ function LanguageMenu({
       }}
       className="relative inline-flex h-9 shrink-0 items-center gap-0.5 rounded-xl border border-cik-line bg-cik-surface/95 px-1.5 text-[10px] font-extrabold tracking-wide text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2 sm:gap-1 sm:px-2.5 sm:text-[11px]"
     >
-      <Globe size={13} strokeWidth={2} aria-hidden="true" className="text-cik-cta sm:h-3.5 sm:w-3.5" />
+      <Globe
+        size={13}
+        strokeWidth={2}
+        aria-hidden="true"
+        className="text-cik-cta sm:h-3.5 sm:w-3.5"
+      />
       <span>{uiLang.toUpperCase()}</span>
       {targetLang ? (
         <>

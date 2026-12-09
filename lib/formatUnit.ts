@@ -165,7 +165,7 @@ function formatNonEnNonTrUnit(value: number, numStr: string, rawUnit: string): s
   }
   const unitText =
     Math.abs(value) === 1
-      ? NON_EN_SINGULAR_UNITS[rawUnit.toLocaleLowerCase()] ?? rawUnit
+      ? (NON_EN_SINGULAR_UNITS[rawUnit.toLocaleLowerCase()] ?? rawUnit)
       : rawUnit;
   return COMPACT_SYMBOLS.has(unitText) ? `${numStr}${unitText}` : `${numStr} ${unitText}`;
 }

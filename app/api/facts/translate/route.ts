@@ -38,7 +38,8 @@ interface TranslateGeminiResult {
 
 declare global {
   var __scrollyFactTranslationMemoryCache: Map<string, TranslatedFactPayload> | undefined;
-  var __scrollyFactTranslateInFlight: Map<string, Promise<TranslateGeminiResult | null>> | undefined;
+  var __scrollyFactTranslateInFlight:
+    Map<string, Promise<TranslateGeminiResult | null>> | undefined;
 }
 
 function getMemoryTranslationCache(): Map<string, TranslatedFactPayload> {
@@ -111,11 +112,7 @@ function ensureCompleteTranslationShape(
   const title = (payload.title || source.title).trim();
   const teaserTitle = (payload.teaserTitle || title).trim();
   const factText = (payload.factText || source.factText).trim();
-  const deepDiveDetail = (
-    payload.deepDiveDetail ||
-    payload.detail ||
-    source.deepDiveDetail
-  ).trim();
+  const deepDiveDetail = (payload.deepDiveDetail || payload.detail || source.deepDiveDetail).trim();
   const tag = (payload.tag || source.tag || fact.category || '').trim();
   const sourceHint = (payload.sourceHint || source.sourceHint).trim();
   const sourceName = (
@@ -128,12 +125,13 @@ function ensureCompleteTranslationShape(
   const sourceUrl = payload.sourceUrl || source.sourceUrl || fact.sourceUrl;
 
   const rawOptions = Array.isArray(payload.quiz?.options)
-    ? payload.quiz.options.map((opt) => String(opt || '').trim()).filter(Boolean).slice(0, 3)
+    ? payload.quiz.options
+        .map((opt) => String(opt || '').trim())
+        .filter(Boolean)
+        .slice(0, 3)
     : [];
   const options: [string, string, string] =
-    rawOptions.length === 3
-      ? [rawOptions[0], rawOptions[1], rawOptions[2]]
-      : source.quiz.options;
+    rawOptions.length === 3 ? [rawOptions[0], rawOptions[1], rawOptions[2]] : source.quiz.options;
   const rawIdx = payload.quiz?.correctIndex;
   const correctIndex: 0 | 1 | 2 =
     rawIdx === 0 || rawIdx === 1 || rawIdx === 2 ? rawIdx : source.quiz.correctIndex;
@@ -161,7 +159,10 @@ function ensureCompleteTranslationShape(
           : source.guessChallenge.unit;
     const binaryOptions =
       source.guessChallenge.type === 'binary' && Array.isArray(incomingGuess?.options)
-        ? incomingGuess.options.map((opt) => String(opt || '').trim()).filter(Boolean).slice(0, 2)
+        ? incomingGuess.options
+            .map((opt) => String(opt || '').trim())
+            .filter(Boolean)
+            .slice(0, 2)
         : undefined;
 
     guessChallenge = {
@@ -227,9 +228,7 @@ function sanitizeTranslatedPayload(
     : [];
 
   const quizOptions: [string, string, string] =
-    rawOptions.length === 3
-      ? [rawOptions[0], rawOptions[1], rawOptions[2]]
-      : source.quiz.options;
+    rawOptions.length === 3 ? [rawOptions[0], rawOptions[1], rawOptions[2]] : source.quiz.options;
 
   const rawCorrectIdx = Number(rawQuiz?.correctIndex);
   const correctIndex: 0 | 1 | 2 =
@@ -241,8 +240,7 @@ function sanitizeTranslatedPayload(
     question: sanitizeDisplayText(rawQuiz?.question, 260) || source.quiz.question,
     options: quizOptions,
     correctIndex,
-    explanation:
-      sanitizeDisplayText(rawQuiz?.explanation, 600) || source.quiz.explanation,
+    explanation: sanitizeDisplayText(rawQuiz?.explanation, 600) || source.quiz.explanation,
   };
 
   let guessChallenge = source.guessChallenge;

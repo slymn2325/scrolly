@@ -30,7 +30,15 @@ export function SpaceNatureSketch({
             strokeDasharray="5 4"
           />
           {/* Sun center */}
-          <circle cx="155" cy="92" r="18" fill="#F59E0B" fillOpacity="0.22" stroke="#F59E0B" strokeWidth="2" />
+          <circle
+            cx="155"
+            cy="92"
+            r="18"
+            fill="#F59E0B"
+            fillOpacity="0.22"
+            stroke="#F59E0B"
+            strokeWidth="2"
+          />
           {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
             <line
               key={a}
@@ -44,23 +52,44 @@ export function SpaceNatureSketch({
               transform={`rotate(${a} 155 92)`}
             />
           ))}
-          <text x="155" y="95" textAnchor="middle" fontSize="9" fontWeight="800" fill="currentColor">
+          <text
+            x="155"
+            y="95"
+            textAnchor="middle"
+            fontSize="9"
+            fontWeight="800"
+            fill="currentColor"
+          >
             {isTr ? 'GÜNEŞ' : 'SUN'}
           </text>
           {/* Orbiting Venus sketch */}
           <motion.g
-            animate={
-              shouldAnimate
-                ? { rotate: active ? [0, -360] : [0, 360] }
-                : undefined
-            }
+            animate={shouldAnimate ? { rotate: active ? [0, -360] : [0, 360] } : undefined}
             transition={{ duration: active ? 9 : 6, repeat: Infinity, ease: 'linear' }}
             style={{ originX: '155px', originY: '92px' }}
           >
-            <circle cx="255" cy="92" r="15" fill={accentColor} fillOpacity="0.25" stroke={accentColor} strokeWidth="2" />
-            <path d="M 245 86 Q 255 90 265 86 M 244 96 Q 255 100 266 96" stroke={accentColor} strokeWidth="1.4" fill="none" />
+            <circle
+              cx="255"
+              cy="92"
+              r="15"
+              fill={accentColor}
+              fillOpacity="0.25"
+              stroke={accentColor}
+              strokeWidth="2"
+            />
+            <path
+              d="M 245 86 Q 255 90 265 86 M 244 96 Q 255 100 266 96"
+              stroke={accentColor}
+              strokeWidth="1.4"
+              fill="none"
+            />
             {/* Retrograde axial spin arrow */}
-            <path d="M 244 73 A 14 14 0 0 1 267 73" stroke="#F43F5E" strokeWidth="1.8" fill="none" />
+            <path
+              d="M 244 73 A 14 14 0 0 1 267 73"
+              stroke="#F43F5E"
+              strokeWidth="1.8"
+              fill="none"
+            />
             <polygon points="242,73 247,70 247,76" fill="#F43F5E" />
           </motion.g>
           <DimLine
@@ -68,7 +97,15 @@ export function SpaceNatureSketch({
             y1="152"
             x2="262"
             y2="152"
-            label={active ? (isTr ? 'EKSEN: 243 GÜN (TERS ↺)' : 'AXIS: 243d (RETROGRADE ↺)') : (isTr ? 'YÖRÜNGE: 225 GÜN' : 'ORBIT: 225 DAYS')}
+            label={
+              active
+                ? isTr
+                  ? 'EKSEN: 243 GÜN (TERS ↺)'
+                  : 'AXIS: 243d (RETROGRADE ↺)'
+                : isTr
+                  ? 'YÖRÜNGE: 225 GÜN'
+                  : 'ORBIT: 225 DAYS'
+            }
             color={accentColor}
           />
           <HotspotPin
@@ -88,7 +125,15 @@ export function SpaceNatureSketch({
       return (
         <g>
           {/* Magnetar core & twisted dipole loops */}
-          <circle cx="96" cy="86" r="18" fill={accentColor} fillOpacity="0.28" stroke={accentColor} strokeWidth="2.2" />
+          <circle
+            cx="96"
+            cy="86"
+            r="18"
+            fill={accentColor}
+            fillOpacity="0.28"
+            stroke={accentColor}
+            strokeWidth="2.2"
+          />
           <motion.ellipse
             cx="96"
             cy="86"
@@ -146,8 +191,21 @@ export function SpaceNatureSketch({
             fill="#38BDF8"
             shouldAnimate={shouldAnimate}
           />
-          <text x="160" y="58" textAnchor="middle" fontSize="9" fontWeight="800" fill="currentColor">
-            TITAN CH₄ ({active ? '1.45 atm • 0.14 g' : isTr ? 'YOĞUN HAVA + AZ YERÇEKİMİ' : 'THICK AIR + LOW g'})
+          <text
+            x="160"
+            y="58"
+            textAnchor="middle"
+            fontSize="9"
+            fontWeight="800"
+            fill="currentColor"
+          >
+            TITAN CH₄ (
+            {active
+              ? '1.45 atm • 0.14 g'
+              : isTr
+                ? 'YOĞUN HAVA + AZ YERÇEKİMİ'
+                : 'THICK AIR + LOW g'}
+            )
           </text>
           {[
             { x: 96, y: 102, d: 0 },
@@ -158,7 +216,12 @@ export function SpaceNatureSketch({
             <motion.g
               key={idx}
               animate={shouldAnimate ? { y: active ? [0, 22, 0] : [0, 12, 0] } : undefined}
-              transition={{ duration: active ? 4.2 : 3.2, repeat: Infinity, delay: dm.d, ease: 'easeInOut' }}
+              transition={{
+                duration: active ? 4.2 : 3.2,
+                repeat: Infinity,
+                delay: dm.d,
+                ease: 'easeInOut',
+              }}
             >
               <path
                 d={`M ${dm.x} ${dm.y - 11} C ${dm.x + 8} ${dm.y - 1} ${dm.x + 8} ${dm.y + 9} ${dm.x} ${dm.y + 9} C ${dm.x - 8} ${dm.y + 9} ${dm.x - 8} ${dm.y - 1} ${dm.x} ${dm.y - 11} Z`}
@@ -174,7 +237,15 @@ export function SpaceNatureSketch({
             y1="156"
             x2="252"
             y2="156"
-            label={active ? (isTr ? '≈ 1.6 m/s (6× YAVAŞ SÜZÜLME)' : '≈ 1.6 m/s (6× SLOWER DRIFT)') : (isTr ? 'KAR TANESİ HIZI' : 'SNOWFLAKE SPEED')}
+            label={
+              active
+                ? isTr
+                  ? '≈ 1.6 m/s (6× YAVAŞ SÜZÜLME)'
+                  : '≈ 1.6 m/s (6× SLOWER DRIFT)'
+                : isTr
+                  ? 'KAR TANESİ HIZI'
+                  : 'SNOWFLAKE SPEED'
+            }
             color={accentColor}
           />
         </g>
@@ -185,16 +256,48 @@ export function SpaceNatureSketch({
       return (
         <g>
           {/* Regolith horizon */}
-          <InkPath d="M 28 134 Q 95 126 160 134 Q 225 142 292 132" stroke="currentColor" strokeWidth="2" shouldAnimate={shouldAnimate} />
+          <InkPath
+            d="M 28 134 Q 95 126 160 134 Q 225 142 292 132"
+            stroke="currentColor"
+            strokeWidth="2"
+            shouldAnimate={shouldAnimate}
+          />
           {/* Hatch lines below soil */}
           {[42, 74, 106, 138, 170, 202, 234, 266].map((hx) => (
-            <line key={hx} x1={hx} y1="138" x2={hx - 8} y2="150" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1.2" />
+            <line
+              key={hx}
+              x1={hx}
+              y1="138"
+              x2={hx - 8}
+              y2="150"
+              stroke="currentColor"
+              strokeOpacity="0.3"
+              strokeWidth="1.2"
+            />
           ))}
           {/* Bootprint tread top-down / isometric sketch */}
           <g transform="translate(118, 52)">
-            <ellipse cx="42" cy="36" rx="34" ry="20" fill={accentColor} fillOpacity={active ? 0.25 : 0.14} stroke={accentColor} strokeWidth="2" />
+            <ellipse
+              cx="42"
+              cy="36"
+              rx="34"
+              ry="20"
+              fill={accentColor}
+              fillOpacity={active ? 0.25 : 0.14}
+              stroke={accentColor}
+              strokeWidth="2"
+            />
             {[20, 28, 36, 44, 52, 60].map((lx) => (
-              <line key={lx} x1={lx} y1="22" x2={lx} y2="50" stroke={accentColor} strokeWidth="1.8" strokeDasharray="3 2" />
+              <line
+                key={lx}
+                x1={lx}
+                y1="22"
+                x2={lx}
+                y2="50"
+                stroke={accentColor}
+                strokeWidth="1.8"
+                strokeDasharray="3 2"
+              />
             ))}
           </g>
           <HotspotPin
@@ -206,7 +309,16 @@ export function SpaceNatureSketch({
             label={active ? (isTr ? 'EROZYON = 0' : 'EROSION = 0') : 'P = 0 atm'}
             align="left"
           />
-          <DimLine x1="88" y1="158" x2="232" y2="158" label={active ? (isTr ? '10+ MİLYON YIL KALICI' : '10M+ YEARS INTACT') : 'APOLLO 11 / 1969'} color={accentColor} />
+          <DimLine
+            x1="88"
+            y1="158"
+            x2="232"
+            y2="158"
+            label={
+              active ? (isTr ? '10+ MİLYON YIL KALICI' : '10M+ YEARS INTACT') : 'APOLLO 11 / 1969'
+            }
+            color={accentColor}
+          />
         </g>
       );
 
@@ -227,15 +339,45 @@ export function SpaceNatureSketch({
             transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
             style={{ originX: '126px', originY: '88px' }}
           />
-          <text x="126" y="86" textAnchor="middle" fontSize="14" fontWeight="900" fill="currentColor">
+          <text
+            x="126"
+            y="86"
+            textAnchor="middle"
+            fontSize="14"
+            fontWeight="900"
+            fill="currentColor"
+          >
             99.86%
           </text>
-          <text x="126" y="100" textAnchor="middle" fontSize="8" fontWeight="700" fill="currentColor">
+          <text
+            x="126"
+            y="100"
+            textAnchor="middle"
+            fontSize="8"
+            fontWeight="700"
+            fill="currentColor"
+          >
             {isTr ? 'GÜNEŞ KÜTLESİ' : 'SOLAR MASS'}
           </text>
           {/* Tiny 0.14% slice magnification */}
-          <line x1="184" y1="88" x2="238" y2="88" stroke="currentColor" strokeDasharray="3 2" strokeWidth="1.3" />
-          <circle cx="256" cy="88" r={active ? 16 : 9} fill={accentColor} fillOpacity="0.22" stroke={accentColor} strokeWidth="1.8" />
+          <line
+            x1="184"
+            y1="88"
+            x2="238"
+            y2="88"
+            stroke="currentColor"
+            strokeDasharray="3 2"
+            strokeWidth="1.3"
+          />
+          <circle
+            cx="256"
+            cy="88"
+            r={active ? 16 : 9}
+            fill={accentColor}
+            fillOpacity="0.22"
+            stroke={accentColor}
+            strokeWidth="1.8"
+          />
           <circle cx="252" cy="86" r="2.5" fill={accentColor} />
           <circle cx="261" cy="91" r="1.5" fill="#3B82F6" />
           <HotspotPin
@@ -254,13 +396,57 @@ export function SpaceNatureSketch({
       // Cold welding in space vacuum
       return (
         <g>
-          <motion.g animate={{ x: active ? 22 : 0 }} transition={{ type: 'spring', stiffness: 200, damping: 18 }}>
-            <rect x="64" y="54" width="66" height="58" rx="8" fill={accentColor} fillOpacity="0.2" stroke="currentColor" strokeWidth="2" />
-            <text x="97" y="86" textAnchor="middle" fontSize="10" fontWeight="800" fill="currentColor">Fe / Cu</text>
+          <motion.g
+            animate={{ x: active ? 22 : 0 }}
+            transition={{ type: 'spring', stiffness: 200, damping: 18 }}
+          >
+            <rect
+              x="64"
+              y="54"
+              width="66"
+              height="58"
+              rx="8"
+              fill={accentColor}
+              fillOpacity="0.2"
+              stroke="currentColor"
+              strokeWidth="2"
+            />
+            <text
+              x="97"
+              y="86"
+              textAnchor="middle"
+              fontSize="10"
+              fontWeight="800"
+              fill="currentColor"
+            >
+              Fe / Cu
+            </text>
           </motion.g>
-          <motion.g animate={{ x: active ? -22 : 0 }} transition={{ type: 'spring', stiffness: 200, damping: 18 }}>
-            <rect x="190" y="54" width="66" height="58" rx="8" fill={accentColor} fillOpacity="0.2" stroke="currentColor" strokeWidth="2" />
-            <text x="223" y="86" textAnchor="middle" fontSize="10" fontWeight="800" fill="currentColor">Fe / Cu</text>
+          <motion.g
+            animate={{ x: active ? -22 : 0 }}
+            transition={{ type: 'spring', stiffness: 200, damping: 18 }}
+          >
+            <rect
+              x="190"
+              y="54"
+              width="66"
+              height="58"
+              rx="8"
+              fill={accentColor}
+              fillOpacity="0.2"
+              stroke="currentColor"
+              strokeWidth="2"
+            />
+            <text
+              x="223"
+              y="86"
+              textAnchor="middle"
+              fontSize="10"
+              fontWeight="800"
+              fill="currentColor"
+            >
+              Fe / Cu
+            </text>
           </motion.g>
           {active && (
             <motion.path
@@ -277,7 +463,15 @@ export function SpaceNatureSketch({
             y1="142"
             x2="228"
             y2="142"
-            label={active ? (isTr ? 'SOĞUK KAYNAK: ATOMİK BAĞ' : 'COLD WELD: FUSED LATTICE') : (isTr ? 'OKSİT TABAKASI YOK' : 'NO OXIDE LAYER')}
+            label={
+              active
+                ? isTr
+                  ? 'SOĞUK KAYNAK: ATOMİK BAĞ'
+                  : 'COLD WELD: FUSED LATTICE'
+                : isTr
+                  ? 'OKSİT TABAKASI YOK'
+                  : 'NO OXIDE LAYER'
+            }
             color={accentColor}
           />
         </g>
@@ -312,7 +506,14 @@ export function SpaceNatureSketch({
             label={active ? (isTr ? 'ETİL FORMAT (AHUDUDU)' : 'ETHYL FORMATE') : 'C₃H₆O₂'}
             align="top"
           />
-          <DimLine x1="78" y1="154" x2="242" y2="154" label="SAGITTARIUS B2 • 26,000 ly" color={accentColor} />
+          <DimLine
+            x1="78"
+            y1="154"
+            x2="242"
+            y2="154"
+            label="SAGITTARIUS B2 • 26,000 ly"
+            color={accentColor}
+          />
         </g>
       );
 
@@ -321,9 +522,20 @@ export function SpaceNatureSketch({
       return (
         <g>
           {/* Giant beaker tank */}
-          <path d="M 64 46 L 64 148 L 256 148 L 256 46" fill="none" stroke="currentColor" strokeWidth="2.2" />
+          <path
+            d="M 64 46 L 64 148 L 256 148 L 256 46"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+          />
           {/* Water wave */}
-          <path d="M 66 96 Q 98 88 130 96 Q 162 104 194 96 Q 226 88 254 96 L 254 146 L 66 146 Z" fill="#0EA5E9" fillOpacity="0.2" stroke="#0EA5E9" strokeWidth="1.8" />
+          <path
+            d="M 66 96 Q 98 88 130 96 Q 162 104 194 96 Q 226 88 254 96 L 254 146 L 66 146 Z"
+            fill="#0EA5E9"
+            fillOpacity="0.2"
+            stroke="#0EA5E9"
+            strokeWidth="1.8"
+          />
           {/* Saturn bobbing */}
           <motion.g
             animate={{ y: active ? [0, -8, 0] : [0, -3, 0], rotate: active ? -8 : -4 }}
@@ -331,7 +543,15 @@ export function SpaceNatureSketch({
             style={{ originX: '160px', originY: '84px' }}
           >
             <circle cx="160" cy="84" r="24" fill="#FDE68A" stroke="currentColor" strokeWidth="2" />
-            <ellipse cx="160" cy="84" rx="48" ry="11" fill="none" stroke={accentColor} strokeWidth="2.4" />
+            <ellipse
+              cx="160"
+              cy="84"
+              rx="48"
+              ry="11"
+              fill="none"
+              stroke={accentColor}
+              strokeWidth="2.4"
+            />
           </motion.g>
           <HotspotPin
             cx="228"
@@ -382,7 +602,14 @@ export function SpaceNatureSketch({
             label={active ? (isTr ? 'MİE SAÇILMASI: MAVİ' : 'MIE SCATTER: BLUE') : 'MARS Fe₂O₃'}
             align="top"
           />
-          <DimLine x1="80" y1="154" x2="240" y2="154" label={isTr ? 'GÜN BATIMI ~MAVİ HALO' : 'BLUE HORIZON HALO'} color="#0284C7" />
+          <DimLine
+            x1="80"
+            y1="154"
+            x2="240"
+            y2="154"
+            label={isTr ? 'GÜN BATIMI ~MAVİ HALO' : 'BLUE HORIZON HALO'}
+            color="#0284C7"
+          />
         </g>
       );
 
@@ -391,11 +618,33 @@ export function SpaceNatureSketch({
       return (
         <g>
           {/* Earth dish left */}
-          <path d="M 46 122 A 22 22 0 0 1 78 90" fill="none" stroke="currentColor" strokeWidth="2.5" />
-          <circle cx="52" cy="128" r="10" fill="#3B82F6" fillOpacity="0.25" stroke="currentColor" strokeWidth="1.8" />
+          <path
+            d="M 46 122 A 22 22 0 0 1 78 90"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+          />
+          <circle
+            cx="52"
+            cy="128"
+            r="10"
+            fill="#3B82F6"
+            fillOpacity="0.25"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
           {/* Voyager probe right */}
           <g transform="translate(232, 60)">
-            <ellipse cx="22" cy="22" rx="18" ry="10" fill="none" stroke={accentColor} strokeWidth="2" transform="rotate(-30 22 22)" />
+            <ellipse
+              cx="22"
+              cy="22"
+              rx="18"
+              ry="10"
+              fill="none"
+              stroke={accentColor}
+              strokeWidth="2"
+              transform="rotate(-30 22 22)"
+            />
             <line x1="22" y1="22" x2="48" y2="42" stroke="currentColor" strokeWidth="1.6" />
             <line x1="22" y1="22" x2="-4" y2="36" stroke="currentColor" strokeWidth="1.6" />
           </g>
@@ -407,7 +656,9 @@ export function SpaceNatureSketch({
               fill="none"
               stroke={accentColor}
               strokeWidth="2"
-              animate={shouldAnimate ? { opacity: active ? [0.2, 1, 0.2] : [0.4, 0.9, 0.4] } : undefined}
+              animate={
+                shouldAnimate ? { opacity: active ? [0.2, 1, 0.2] : [0.4, 0.9, 0.4] } : undefined
+              }
               transition={{ duration: 1.4, repeat: Infinity, delay: w * 0.25 }}
             />
           ))}
@@ -416,7 +667,13 @@ export function SpaceNatureSketch({
             y1="154"
             x2="256"
             y2="154"
-            label={active ? (isTr ? '22+ SAAT IŞIK HIZI SİNYALİ' : '22+ HRS AT LIGHT SPEED') : '24,000,000,000+ KM'}
+            label={
+              active
+                ? isTr
+                  ? '22+ SAAT IŞIK HIZI SİNYALİ'
+                  : '22+ HRS AT LIGHT SPEED'
+                : '24,000,000,000+ KM'
+            }
             color={accentColor}
           />
         </g>
@@ -447,7 +704,14 @@ export function SpaceNatureSketch({
             transition={{ duration: 0.9, repeat: Infinity }}
             style={{ originX: '116px', originY: '88px' }}
           />
-          <text x="116" y="91" textAnchor="middle" fontSize="8" fontWeight="900" fill="currentColor">
+          <text
+            x="116"
+            y="91"
+            textAnchor="middle"
+            fontSize="8"
+            fontWeight="900"
+            fill="currentColor"
+          >
             1×♥
           </text>
           <HotspotPin
@@ -456,7 +720,13 @@ export function SpaceNatureSketch({
             accentColor="#0284C7"
             active={active}
             shouldAnimate={shouldAnimate}
-            label={active ? (isTr ? '0 HEMOGLOBİN • ŞEFFAF KAN' : '0 HEMOGLOBIN • CLEAR BLOOD') : '1× ♥ OVERSIZED'}
+            label={
+              active
+                ? isTr
+                  ? '0 HEMOGLOBİN • ŞEFFAF KAN'
+                  : '0 HEMOGLOBIN • CLEAR BLOOD'
+                : '1× ♥ OVERSIZED'
+            }
             align="left"
           />
           <DimLine
@@ -475,8 +745,20 @@ export function SpaceNatureSketch({
       return (
         <g>
           {/* Two trees */}
-          <path d="M 96 110 L 96 72 M 96 74 L 74 52 L 118 52 Z" stroke="currentColor" strokeWidth="2" fill={accentColor} fillOpacity="0.2" />
-          <path d="M 224 110 L 224 64 M 224 68 L 198 42 L 250 42 Z" stroke="currentColor" strokeWidth="2" fill={accentColor} fillOpacity="0.2" />
+          <path
+            d="M 96 110 L 96 72 M 96 74 L 74 52 L 118 52 Z"
+            stroke="currentColor"
+            strokeWidth="2"
+            fill={accentColor}
+            fillOpacity="0.2"
+          />
+          <path
+            d="M 224 110 L 224 64 M 224 68 L 198 42 L 250 42 Z"
+            stroke="currentColor"
+            strokeWidth="2"
+            fill={accentColor}
+            fillOpacity="0.2"
+          />
           {/* Soil horizon */}
           <line x1="36" y1="110" x2="284" y2="110" stroke="currentColor" strokeWidth="1.6" />
           {/* Underground fungal hyphae */}
@@ -500,7 +782,13 @@ export function SpaceNatureSketch({
             y1="156"
             x2="224"
             y2="156"
-            label={active ? (isTr ? 'KARBON & UYARI TRANSFERİ' : 'CARBON & WARNING SIGNAL') : 'WOOD WIDE WEB'}
+            label={
+              active
+                ? isTr
+                  ? 'KARBON & UYARI TRANSFERİ'
+                  : 'CARBON & WARNING SIGNAL'
+                : 'WOOD WIDE WEB'
+            }
             color="#059669"
           />
         </g>
@@ -511,7 +799,15 @@ export function SpaceNatureSketch({
       return (
         <g>
           {/* Shark eye orbital lens cross-section */}
-          <ellipse cx="146" cy="86" rx="46" ry="26" fill="none" stroke="currentColor" strokeWidth="2.2" />
+          <ellipse
+            cx="146"
+            cy="86"
+            rx="46"
+            ry="26"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+          />
           <motion.circle
             cx="146"
             cy="86"
@@ -530,7 +826,13 @@ export function SpaceNatureSketch({
             accentColor="#F59E0B"
             active={active}
             shouldAnimate={shouldAnimate}
-            label={active ? (isTr ? '¹⁴C ÇEKİRDEK • ≈400 YIL' : '¹⁴C LENS CORE • ≈400 YRS') : 'INERT PROTEIN'}
+            label={
+              active
+                ? isTr
+                  ? '¹⁴C ÇEKİRDEK • ≈400 YIL'
+                  : '¹⁴C LENS CORE • ≈400 YRS'
+                : 'INERT PROTEIN'
+            }
             align="left"
           />
           <DimLine
@@ -538,7 +840,13 @@ export function SpaceNatureSketch({
             y1="146"
             x2="244"
             y2="146"
-            label={active ? (isTr ? 'DOĞUMDAN BERİ YENİLENMEZ' : 'UNCHANGED SINCE BIRTH') : '392 ± 120 YEARS'}
+            label={
+              active
+                ? isTr
+                  ? 'DOĞUMDAN BERİ YENİLENMEZ'
+                  : 'UNCHANGED SINCE BIRTH'
+                : '392 ± 120 YEARS'
+            }
             color={accentColor}
           />
         </g>
@@ -549,13 +857,46 @@ export function SpaceNatureSketch({
       return (
         <g>
           {/* Bee sketch left */}
-          <ellipse cx="86" cy="88" rx="22" ry="14" fill="#FBBF24" fillOpacity="0.3" stroke="currentColor" strokeWidth="2" />
+          <ellipse
+            cx="86"
+            cy="88"
+            rx="22"
+            ry="14"
+            fill="#FBBF24"
+            fillOpacity="0.3"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
           <line x1="80" y1="75" x2="80" y2="101" stroke="currentColor" strokeWidth="2" />
           <line x1="92" y1="75" x2="92" y2="101" stroke="currentColor" strokeWidth="2" />
-          <ellipse cx="88" cy="68" rx="10" ry="7" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <ellipse
+            cx="88"
+            cy="68"
+            rx="10"
+            ry="7"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
           {/* Scan beam */}
-          <line x1="112" y1="88" x2="188" y2="62" stroke={accentColor} strokeDasharray="4 3" strokeWidth="1.5" />
-          <line x1="112" y1="88" x2="188" y2="114" stroke={accentColor} strokeDasharray="4 3" strokeWidth="1.5" />
+          <line
+            x1="112"
+            y1="88"
+            x2="188"
+            y2="62"
+            stroke={accentColor}
+            strokeDasharray="4 3"
+            strokeWidth="1.5"
+          />
+          <line
+            x1="112"
+            y1="88"
+            x2="188"
+            y2="114"
+            stroke={accentColor}
+            strokeDasharray="4 3"
+            strokeWidth="1.5"
+          />
           {/* Face landmark sketch grid right */}
           <circle cx="222" cy="88" r="28" fill="none" stroke="currentColor" strokeWidth="2" />
           <circle cx="212" cy="80" r="3" fill={accentColor} />
@@ -591,14 +932,28 @@ export function SpaceNatureSketch({
             />
           </motion.g>
           {/* Ground line with "0 landings" gap */}
-          <line x1="40" y1="134" x2="280" y2="134" stroke="currentColor" strokeOpacity="0.35" strokeDasharray="4 4" />
+          <line
+            x1="40"
+            y1="134"
+            x2="280"
+            y2="134"
+            stroke="currentColor"
+            strokeOpacity="0.35"
+            strokeDasharray="4 4"
+          />
           <HotspotPin
             cx="210"
             cy="64"
             accentColor={accentColor}
             active={active}
             shouldAnimate={shouldAnimate}
-            label={active ? (isTr ? '0 İNİŞ • 200 GÜN UÇUŞ' : '0 LANDINGS • 200 DAYS') : 'NON-STOP FLIGHT'}
+            label={
+              active
+                ? isTr
+                  ? '0 İNİŞ • 200 GÜN UÇUŞ'
+                  : '0 LANDINGS • 200 DAYS'
+                : 'NON-STOP FLIGHT'
+            }
             align="left"
           />
           <DimLine
@@ -606,7 +961,9 @@ export function SpaceNatureSketch({
             y1="154"
             x2="256"
             y2="154"
-            label={active ? (isTr ? 'HAVADA UYUR & AVLANIR' : 'SLEEPS & HUNTS MID-AIR') : 'ALPINE SWIFT'}
+            label={
+              active ? (isTr ? 'HAVADA UYUR & AVLANIR' : 'SLEEPS & HUNTS MID-AIR') : 'ALPINE SWIFT'
+            }
             color={accentColor}
           />
         </g>
@@ -633,15 +990,36 @@ export function SpaceNatureSketch({
                   style={{ originX: `${cx}px`, originY: '86px' }}
                 />
               ))}
-              <text x={cx} y="136" textAnchor="middle" fontSize="9" fontWeight="800" fill="currentColor">
-                {side === 0 ? 'KOALA' : (isTr ? 'İNSAN / HUMAN' : 'HUMAN')}
+              <text
+                x={cx}
+                y="136"
+                textAnchor="middle"
+                fontSize="9"
+                fontWeight="800"
+                fill="currentColor"
+              >
+                {side === 0 ? 'KOALA' : isTr ? 'İNSAN / HUMAN' : 'HUMAN'}
               </text>
             </g>
           ))}
-          <text x="160" y="90" textAnchor="middle" fontSize="14" fontWeight="900" fill={accentColor}>
+          <text
+            x="160"
+            y="90"
+            textAnchor="middle"
+            fontSize="14"
+            fontWeight="900"
+            fill={accentColor}
+          >
             ≈
           </text>
-          <DimLine x1="96" y1="154" x2="224" y2="154" label={active ? (isTr ? 'MİKROSKOPİK EŞLEŞME' : 'MICROSCOPIC MATCH') : 'LOOP / WHORL'} color={accentColor} />
+          <DimLine
+            x1="96"
+            y1="154"
+            x2="224"
+            y2="154"
+            label={active ? (isTr ? 'MİKROSKOPİK EŞLEŞME' : 'MICROSCOPIC MATCH') : 'LOOP / WHORL'}
+            color={accentColor}
+          />
         </g>
       );
 
@@ -679,9 +1057,32 @@ export function SpaceNatureSketch({
       // Sea otters holding paws in current
       return (
         <g>
-          <path d="M 32 118 Q 96 106 160 118 Q 224 130 288 118" stroke="#0EA5E9" strokeWidth="2" fill="none" />
-          <ellipse cx="112" cy="90" rx="34" ry="18" fill={accentColor} fillOpacity="0.2" stroke="currentColor" strokeWidth="1.8" />
-          <ellipse cx="208" cy="90" rx="34" ry="18" fill={accentColor} fillOpacity="0.2" stroke="currentColor" strokeWidth="1.8" />
+          <path
+            d="M 32 118 Q 96 106 160 118 Q 224 130 288 118"
+            stroke="#0EA5E9"
+            strokeWidth="2"
+            fill="none"
+          />
+          <ellipse
+            cx="112"
+            cy="90"
+            rx="34"
+            ry="18"
+            fill={accentColor}
+            fillOpacity="0.2"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
+          <ellipse
+            cx="208"
+            cy="90"
+            rx="34"
+            ry="18"
+            fill={accentColor}
+            fillOpacity="0.2"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
           <motion.path
             d="M 142 94 Q 160 80 178 94"
             stroke="#F43F5E"
@@ -690,7 +1091,14 @@ export function SpaceNatureSketch({
             animate={{ scale: active ? 1.15 : 1 }}
             style={{ originX: '160px', originY: '88px' }}
           />
-          <DimLine x1="112" y1="148" x2="208" y2="148" label={active ? (isTr ? 'EL ELE KENETLENME' : 'PAW-LOCK VECTOR') : 'KELP RAFT'} color="#0284C7" />
+          <DimLine
+            x1="112"
+            y1="148"
+            x2="208"
+            y2="148"
+            label={active ? (isTr ? 'EL ELE KENETLENME' : 'PAW-LOCK VECTOR') : 'KELP RAFT'}
+            color="#0284C7"
+          />
         </g>
       );
 
@@ -698,7 +1106,18 @@ export function SpaceNatureSketch({
       // Giant Armillaria underground fungus (9.6 km2)
       return (
         <g>
-          <rect x="64" y="42" width="192" height="92" rx="12" fill={accentColor} fillOpacity="0.1" stroke="currentColor" strokeWidth="1.8" strokeDasharray="5 3" />
+          <rect
+            x="64"
+            y="42"
+            width="192"
+            height="92"
+            rx="12"
+            fill={accentColor}
+            fillOpacity="0.1"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeDasharray="5 3"
+          />
           <InkPath
             d="M 88 92 Q 124 62 162 84 Q 204 58 232 96 Q 198 118 156 108 Q 112 122 88 92 Z"
             stroke={accentColor}
@@ -714,7 +1133,14 @@ export function SpaceNatureSketch({
             label={active ? '9.6 km² (1,665 SAHA)' : 'ARMILLARIA OSTOYAE'}
             align="top"
           />
-          <DimLine x1="64" y1="152" x2="256" y2="152" label={isTr ? 'TEK MİSELYUM ORGANİZMASI' : 'SINGLE MYCELIUM NETWORK'} color={accentColor} />
+          <DimLine
+            x1="64"
+            y1="152"
+            x2="256"
+            y2="152"
+            label={isTr ? 'TEK MİSELYUM ORGANİZMASI' : 'SINGLE MYCELIUM NETWORK'}
+            color={accentColor}
+          />
         </g>
       );
 
@@ -722,15 +1148,67 @@ export function SpaceNatureSketch({
       // Saguaro cactus accordion pleats water expansion
       return (
         <g>
-          <motion.g animate={{ scaleX: active ? 1.24 : 1 }} transition={{ type: 'spring', stiffness: 180 }} style={{ originX: '160px', originY: '100px' }}>
-            <rect x="140" y="42" width="40" height="106" rx="18" fill="#10B981" fillOpacity="0.22" stroke="currentColor" strokeWidth="2" />
-            <path d="M 140 88 L 114 88 L 114 64" fill="none" stroke="currentColor" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M 180 96 L 206 96 L 206 72" fill="none" stroke="currentColor" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
+          <motion.g
+            animate={{ scaleX: active ? 1.24 : 1 }}
+            transition={{ type: 'spring', stiffness: 180 }}
+            style={{ originX: '160px', originY: '100px' }}
+          >
+            <rect
+              x="140"
+              y="42"
+              width="40"
+              height="106"
+              rx="18"
+              fill="#10B981"
+              fillOpacity="0.22"
+              stroke="currentColor"
+              strokeWidth="2"
+            />
+            <path
+              d="M 140 88 L 114 88 L 114 64"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="10"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M 180 96 L 206 96 L 206 72"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="10"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
             {[152, 160, 168].map((px) => (
-              <line key={px} x1={px} y1="48" x2={px} y2="144" stroke="#059669" strokeWidth="1.2" strokeDasharray="4 2" />
+              <line
+                key={px}
+                x1={px}
+                y1="48"
+                x2={px}
+                y2="144"
+                stroke="#059669"
+                strokeWidth="1.2"
+                strokeDasharray="4 2"
+              />
             ))}
           </motion.g>
-          <DimLine x1="110" y1="158" x2="210" y2="158" label={active ? (isTr ? 'SU DOLU (+5,000 LİTRE)' : 'EXPANDED (+5,000 L)') : (isTr ? 'AKORDEON KIVRIMLAR' : 'ACCORDION PLEATS')} color="#059669" />
+          <DimLine
+            x1="110"
+            y1="158"
+            x2="210"
+            y2="158"
+            label={
+              active
+                ? isTr
+                  ? 'SU DOLU (+5,000 LİTRE)'
+                  : 'EXPANDED (+5,000 L)'
+                : isTr
+                  ? 'AKORDEON KIVRIMLAR'
+                  : 'ACCORDION PLEATS'
+            }
+            color="#059669"
+          />
         </g>
       );
 
@@ -739,8 +1217,23 @@ export function SpaceNatureSketch({
       return (
         <g>
           {/* Everest */}
-          <polygon points="58,136 92,98 126,136" fill="#94A3B8" fillOpacity="0.25" stroke="currentColor" strokeWidth="1.8" />
-          <text x="92" y="148" textAnchor="middle" fontSize="8" fontWeight="800" fill="currentColor">EVEREST 8.8 km</text>
+          <polygon
+            points="58,136 92,98 126,136"
+            fill="#94A3B8"
+            fillOpacity="0.25"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
+          <text
+            x="92"
+            y="148"
+            textAnchor="middle"
+            fontSize="8"
+            fontWeight="800"
+            fill="currentColor"
+          >
+            EVEREST 8.8 km
+          </text>
           {/* Olympus Mons Shield Volcano */}
           <motion.polygon
             points="132,136 196,42 264,136"
@@ -751,7 +1244,16 @@ export function SpaceNatureSketch({
             animate={{ scaleY: active ? 1.06 : 1 }}
             style={{ originX: '198px', originY: '136px' }}
           />
-          <ellipse cx="196" cy="43" rx="10" ry="3.5" fill="#F43F5E" fillOpacity="0.45" stroke="#F43F5E" strokeWidth="1.4" />
+          <ellipse
+            cx="196"
+            cy="43"
+            rx="10"
+            ry="3.5"
+            fill="#F43F5E"
+            fillOpacity="0.45"
+            stroke="#F43F5E"
+            strokeWidth="1.4"
+          />
           <HotspotPin
             cx="196"
             cy="42"
@@ -768,14 +1270,40 @@ export function SpaceNatureSketch({
       // ISS orbital loop (~90 min orbit, 16 sunrises/day)
       return (
         <g>
-          <circle cx="160" cy="88" r="32" fill="#0EA5E9" fillOpacity="0.22" stroke="currentColor" strokeWidth="2" />
-          <ellipse cx="160" cy="88" rx="84" ry="38" fill="none" stroke={accentColor} strokeDasharray="5 4" strokeWidth="1.5" />
+          <circle
+            cx="160"
+            cy="88"
+            r="32"
+            fill="#0EA5E9"
+            fillOpacity="0.22"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          <ellipse
+            cx="160"
+            cy="88"
+            rx="84"
+            ry="38"
+            fill="none"
+            stroke={accentColor}
+            strokeDasharray="5 4"
+            strokeWidth="1.5"
+          />
           <motion.g
             animate={shouldAnimate ? { rotate: 360 } : undefined}
             transition={{ duration: active ? 4 : 8, repeat: Infinity, ease: 'linear' }}
             style={{ originX: '160px', originY: '88px' }}
           >
-            <rect x="234" y="82" width="20" height="12" rx="2" fill={accentColor} stroke="currentColor" strokeWidth="1.4" />
+            <rect
+              x="234"
+              y="82"
+              width="20"
+              height="12"
+              rx="2"
+              fill={accentColor}
+              stroke="currentColor"
+              strokeWidth="1.4"
+            />
             <line x1="238" y1="74" x2="238" y2="102" stroke="#38BDF8" strokeWidth="3" />
             <line x1="250" y1="74" x2="250" y2="102" stroke="#38BDF8" strokeWidth="3" />
           </motion.g>
@@ -784,7 +1312,13 @@ export function SpaceNatureSketch({
             y1="148"
             x2="244"
             y2="148"
-            label={active ? (isTr ? '27,600 KM/S • GÜNDE 16 GÜNDOĞUMU' : '27,600 KM/H • 16 SUNRISES/DAY') : '408 KM ORBIT'}
+            label={
+              active
+                ? isTr
+                  ? '27,600 KM/S • GÜNDE 16 GÜNDOĞUMU'
+                  : '27,600 KM/H • 16 SUNRISES/DAY'
+                : '408 KM ORBIT'
+            }
             color={accentColor}
           />
         </g>
@@ -794,7 +1328,16 @@ export function SpaceNatureSketch({
       // Accretion disk & event horizon
       return (
         <g>
-          <ellipse cx="160" cy="88" rx="86" ry="20" fill="none" stroke="#F59E0B" strokeWidth="2.4" strokeOpacity="0.65" />
+          <ellipse
+            cx="160"
+            cy="88"
+            rx="86"
+            ry="20"
+            fill="none"
+            stroke="#F59E0B"
+            strokeWidth="2.4"
+            strokeOpacity="0.65"
+          />
           <motion.ellipse
             cx="160"
             cy="88"
@@ -808,8 +1351,22 @@ export function SpaceNatureSketch({
             transition={{ duration: active ? 2.5 : 6, repeat: Infinity, ease: 'linear' }}
             style={{ originX: '160px', originY: '88px' }}
           />
-          <circle cx="160" cy="88" r={active ? 28 : 24} fill="#0F172A" stroke="#F59E0B" strokeWidth="2" />
-          <DimLine x1="88" y1="148" x2="232" y2="148" label={active ? (isTr ? 'OLAY UFKU & YIĞILMA DİSKİ' : 'EVENT HORIZON') : 'GRAVITY WELL'} color={accentColor} />
+          <circle
+            cx="160"
+            cy="88"
+            r={active ? 28 : 24}
+            fill="#0F172A"
+            stroke="#F59E0B"
+            strokeWidth="2"
+          />
+          <DimLine
+            x1="88"
+            y1="148"
+            x2="232"
+            y2="148"
+            label={active ? (isTr ? 'OLAY UFKU & YIĞILMA DİSKİ' : 'EVENT HORIZON') : 'GRAVITY WELL'}
+            color={accentColor}
+          />
         </g>
       );
 
@@ -817,8 +1374,26 @@ export function SpaceNatureSketch({
       // Generic planetary orbit mechanics
       return (
         <g>
-          <ellipse cx="160" cy="88" rx="88" ry="40" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeDasharray="5 3" strokeWidth="1.5" />
-          <circle cx="130" cy="88" r="14" fill="#F59E0B" fillOpacity="0.28" stroke="#F59E0B" strokeWidth="2" />
+          <ellipse
+            cx="160"
+            cy="88"
+            rx="88"
+            ry="40"
+            fill="none"
+            stroke="currentColor"
+            strokeOpacity="0.35"
+            strokeDasharray="5 3"
+            strokeWidth="1.5"
+          />
+          <circle
+            cx="130"
+            cy="88"
+            r="14"
+            fill="#F59E0B"
+            fillOpacity="0.28"
+            stroke="#F59E0B"
+            strokeWidth="2"
+          />
           <motion.circle
             cx="248"
             cy="88"
@@ -830,7 +1405,16 @@ export function SpaceNatureSketch({
             transition={{ duration: active ? 4 : 8, repeat: Infinity, ease: 'linear' }}
             style={{ originX: '160px', originY: '88px' }}
           />
-          <DimLine x1="72" y1="148" x2="248" y2="148" label={active ? (isTr ? 'KEPLER YÖRÜNGE MEKANİĞİ' : 'ORBITAL MECHANICS') : 'KEPLER ELLIPSE'} color={accentColor} />
+          <DimLine
+            x1="72"
+            y1="148"
+            x2="248"
+            y2="148"
+            label={
+              active ? (isTr ? 'KEPLER YÖRÜNGE MEKANİĞİ' : 'ORBITAL MECHANICS') : 'KEPLER ELLIPSE'
+            }
+            color={accentColor}
+          />
         </g>
       );
 
@@ -838,12 +1422,41 @@ export function SpaceNatureSketch({
       // Tardigrade cryptobiosis tun state in vacuum/radiation
       return (
         <g>
-          <motion.g animate={{ scale: active ? 0.86 : 1 }} transition={{ type: 'spring' }} style={{ originX: '160px', originY: '86px' }}>
-            <ellipse cx="160" cy="86" rx="46" ry="26" fill={accentColor} fillOpacity="0.24" stroke="currentColor" strokeWidth="2.2" />
+          <motion.g
+            animate={{ scale: active ? 0.86 : 1 }}
+            transition={{ type: 'spring' }}
+            style={{ originX: '160px', originY: '86px' }}
+          >
+            <ellipse
+              cx="160"
+              cy="86"
+              rx="46"
+              ry="26"
+              fill={accentColor}
+              fillOpacity="0.24"
+              stroke="currentColor"
+              strokeWidth="2.2"
+            />
             {[128, 148, 170, 190].map((lx) => (
               <g key={lx}>
-                <line x1={lx} y1="108" x2={lx - 4} y2="122" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-                <line x1={lx} y1="64" x2={lx - 2} y2="56" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                <line
+                  x1={lx}
+                  y1="108"
+                  x2={lx - 4}
+                  y2="122"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1={lx}
+                  y1="64"
+                  x2={lx - 2}
+                  y2="56"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
               </g>
             ))}
             <circle cx="204" cy="86" r="5" fill="none" stroke="currentColor" strokeWidth="1.8" />
@@ -854,10 +1467,23 @@ export function SpaceNatureSketch({
             accentColor={accentColor}
             active={active}
             shouldAnimate={shouldAnimate}
-            label={active ? (isTr ? 'KRİPTOBİYOTİK TUN MODU' : 'CRYPTOBIOTIC TUN STATE') : 'TARDIGRADA (~0.5 MM)'}
+            label={
+              active
+                ? isTr
+                  ? 'KRİPTOBİYOTİK TUN MODU'
+                  : 'CRYPTOBIOTIC TUN STATE'
+                : 'TARDIGRADA (~0.5 MM)'
+            }
             align="top"
           />
-          <DimLine x1="88" y1="148" x2="232" y2="148" label={active ? '-272 °C • +150 °C • UZAY VAKUMU' : 'EXTREMOPHILE'} color={accentColor} />
+          <DimLine
+            x1="88"
+            y1="148"
+            x2="232"
+            y2="148"
+            label={active ? '-272 °C • +150 °C • UZAY VAKUMU' : 'EXTREMOPHILE'}
+            color={accentColor}
+          />
         </g>
       );
 
@@ -889,7 +1515,9 @@ export function SpaceNatureSketch({
             accentColor="#F43F5E"
             active={active}
             shouldAnimate={shouldAnimate}
-            label={active ? (isTr ? '180 KG KALP • 2 ATIM/DK' : '180 KG HEART • 2 BPM') : 'BALAENOPTERA'}
+            label={
+              active ? (isTr ? '180 KG KALP • 2 ATIM/DK' : '180 KG HEART • 2 BPM') : 'BALAENOPTERA'
+            }
             align="top"
           />
         </g>
@@ -909,9 +1537,28 @@ export function SpaceNatureSketch({
             transition={{ duration: 2, repeat: Infinity }}
           />
           {[138, 152, 168, 182].map((tx) => (
-            <path key={tx} d={`M ${tx} 88 Q ${tx - 6} 108 ${tx + 4} 128`} fill="none" stroke={accentColor} strokeWidth="1.6" />
+            <path
+              key={tx}
+              d={`M ${tx} 88 Q ${tx - 6} 108 ${tx + 4} 128`}
+              fill="none"
+              stroke={accentColor}
+              strokeWidth="1.6"
+            />
           ))}
-          <DimLine x1="94" y1="148" x2="226" y2="148" label={active ? (isTr ? 'MEDÜZ ↺ POLİP GERİ DÖNÜŞÜM' : 'MEDUSA ↺ POLYP RESET') : 'TRANSDIFFERENTIATION'} color={accentColor} />
+          <DimLine
+            x1="94"
+            y1="148"
+            x2="226"
+            y2="148"
+            label={
+              active
+                ? isTr
+                  ? 'MEDÜZ ↺ POLİP GERİ DÖNÜŞÜM'
+                  : 'MEDUSA ↺ POLYP RESET'
+                : 'TRANSDIFFERENTIATION'
+            }
+            color={accentColor}
+          />
         </g>
       );
 
@@ -931,11 +1578,28 @@ export function SpaceNatureSketch({
             transition={{ duration: 3, repeat: Infinity }}
             style={{ originX: '160px', originY: '86px' }}
           />
-          <ellipse cx="160" cy="86" rx="64" ry="18" fill="none" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1.6" transform="rotate(-18 160 86)" />
+          <ellipse
+            cx="160"
+            cy="86"
+            rx="64"
+            ry="18"
+            fill="none"
+            stroke="currentColor"
+            strokeOpacity="0.45"
+            strokeWidth="1.6"
+            transform="rotate(-18 160 86)"
+          />
           <circle cx="96" cy="52" r="2.5" fill="#F59E0B" />
           <circle cx="228" cy="48" r="2.2" fill={accentColor} />
           <circle cx="236" cy="122" r="2" fill="currentColor" opacity="0.5" />
-          <DimLine x1="88" y1="148" x2="232" y2="148" label={isTr ? 'KOZMOS & ASTROFİZİK' : 'COSMOS & ASTROPHYSICS'} color={accentColor} />
+          <DimLine
+            x1="88"
+            y1="148"
+            x2="232"
+            y2="148"
+            label={isTr ? 'KOZMOS & ASTROFİZİK' : 'COSMOS & ASTROPHYSICS'}
+            color={accentColor}
+          />
         </g>
       );
 
@@ -956,7 +1620,14 @@ export function SpaceNatureSketch({
           />
           <line x1="160" y1="54" x2="160" y2="136" stroke="#059669" strokeWidth="2" />
           <path d="M 160 86 L 140 72 M 160 100 L 180 86" stroke="#059669" strokeWidth="1.6" />
-          <DimLine x1="88" y1="150" x2="232" y2="150" label={isTr ? 'DOĞA & EKOSİSTEMLER' : 'NATURE & ECOLOGY'} color={accentColor} />
+          <DimLine
+            x1="88"
+            y1="150"
+            x2="232"
+            y2="150"
+            label={isTr ? 'DOĞA & EKOSİSTEMLER' : 'NATURE & ECOLOGY'}
+            color={accentColor}
+          />
         </g>
       );
   }

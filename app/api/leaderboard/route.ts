@@ -41,7 +41,8 @@ export async function GET(request: Request) {
     rawTab === 'weekly' || rawTab === 'alltime' ? rawTab : 'daily';
   const clientDate = url.searchParams.get('clientDate') || undefined;
   const rawLimit = Number(url.searchParams.get('limit') || '50');
-  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.floor(rawLimit)) : 50;
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.floor(rawLimit)) : 50;
   const rawQueryDeviceId = url.searchParams.get('deviceId') || '';
   const queryDeviceId = isValidDeviceId(rawQueryDeviceId)
     ? rawQueryDeviceId.trim().slice(0, 128)
@@ -56,8 +57,8 @@ export async function GET(request: Request) {
         (sessionUser &&
           ((rowUserId && rowUserId === sessionUser.id) ||
             sessionUser.linkedDeviceIds.includes(row.deviceId))) ||
-          (boundDeviceId && row.deviceId === boundDeviceId) ||
-          (!boundDeviceId && !rowUserId && queryDeviceId && row.deviceId === queryDeviceId)
+        (boundDeviceId && row.deviceId === boundDeviceId) ||
+        (!boundDeviceId && !rowUserId && queryDeviceId && row.deviceId === queryDeviceId)
       );
       return {
         ...row,
@@ -118,9 +119,7 @@ export async function POST(request: Request) {
     const clientDate = typeof body.clientDate === 'string' ? body.clientDate.trim() : undefined;
     const rawMode = String(body.mode || 'daily');
     const mode: 'daily' | 'weekly' | 'memory' | 'duel' =
-      rawMode === 'weekly' || rawMode === 'memory' || rawMode === 'duel'
-        ? rawMode
-        : 'daily';
+      rawMode === 'weekly' || rawMode === 'memory' || rawMode === 'duel' ? rawMode : 'daily';
 
     if (!isValidDeviceId(deviceId)) {
       return NextResponse.json(
@@ -215,16 +214,16 @@ export async function POST(request: Request) {
       { headers: NO_STORE_HEADERS }
     );
 
-    if (!boundDeviceId && (!existing.profile?.userId || existing.profile.userId === sessionUser?.id)) {
+    if (
+      !boundDeviceId &&
+      (!existing.profile?.userId || existing.profile.userId === sessionUser?.id)
+    ) {
       setSignedDeviceCookie(response, deviceId, request);
     }
 
     return response;
   } catch (err) {
     console.warn('[API /api/leaderboard POST] Degraded cleanly:', err);
-    return NextResponse.json(
-      { ok: true, persisted: false },
-      { headers: NO_STORE_HEADERS }
-    );
+    return NextResponse.json({ ok: true, persisted: false }, { headers: NO_STORE_HEADERS });
   }
 }

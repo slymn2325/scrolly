@@ -9,30 +9,40 @@ import EmptyState from '@/components/cikartma/EmptyState';
 import Sheet from '@/components/cikartma/Sheet';
 import type { HomeNote } from '@/components/NotificationsBell';
 
-export function NotificationBadgeIcon({
-  id,
-  size = 14,
-}: {
-  id: string;
-  size?: number;
-}) {
+export function NotificationBadgeIcon({ id, size = 14 }: { id: string; size?: number }) {
   switch (id) {
     case 'streak':
-      return <Flame size={size} strokeWidth={2.2} className="notif-icon-amber" aria-hidden="true" />;
+      return (
+        <Flame size={size} strokeWidth={2.2} className="notif-icon-amber" aria-hidden="true" />
+      );
     case 'league':
-      return <Trophy size={size} strokeWidth={2.2} className="notif-icon-amber" aria-hidden="true" />;
+      return (
+        <Trophy size={size} strokeWidth={2.2} className="notif-icon-amber" aria-hidden="true" />
+      );
     case 'badge':
-      return <Award size={size} strokeWidth={2.2} className="notif-icon-emerald" aria-hidden="true" />;
+      return (
+        <Award size={size} strokeWidth={2.2} className="notif-icon-emerald" aria-hidden="true" />
+      );
     case 'duel':
-      return <Swords size={size} strokeWidth={2.2} className="notif-icon-rose" aria-hidden="true" />;
+      return (
+        <Swords size={size} strokeWidth={2.2} className="notif-icon-rose" aria-hidden="true" />
+      );
     case 'sets':
-      return <Sparkles size={size} strokeWidth={2.2} className="notif-icon-indigo" aria-hidden="true" />;
+      return (
+        <Sparkles size={size} strokeWidth={2.2} className="notif-icon-indigo" aria-hidden="true" />
+      );
     case 'vocab':
-      return <BookOpen size={size} strokeWidth={2.2} className="notif-icon-indigo" aria-hidden="true" />;
+      return (
+        <BookOpen size={size} strokeWidth={2.2} className="notif-icon-indigo" aria-hidden="true" />
+      );
     case 'daily':
-      return <Target size={size} strokeWidth={2.2} className="notif-icon-emerald" aria-hidden="true" />;
+      return (
+        <Target size={size} strokeWidth={2.2} className="notif-icon-emerald" aria-hidden="true" />
+      );
     default:
-      return <Bell size={size} strokeWidth={2.2} className="notif-icon-indigo" aria-hidden="true" />;
+      return (
+        <Bell size={size} strokeWidth={2.2} className="notif-icon-indigo" aria-hidden="true" />
+      );
   }
 }
 
@@ -126,7 +136,9 @@ export default function NotificationsSheet({
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className={`cik-headline min-w-0 truncate ${allRead ? 'text-cik-text-2' : 'text-cik-text'}`}>
+                    <p
+                      className={`cik-headline min-w-0 truncate ${allRead ? 'text-cik-text-2' : 'text-cik-text'}`}
+                    >
                       {note.title}
                     </p>
                     <time className="cik-caption-2 shrink-0 text-cik-text-3">{note.when}</time>

@@ -1,9 +1,6 @@
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { getVocabularyCardsFilteredServer } from '@/lib/db';
-import {
-  isEnabledLanguage,
-  type EnabledLanguageCode,
-} from '@/lib/languages';
+import { isEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { VocabularyCard } from '@/types/vocabulary';
 
 export interface LearnPageEntry {
@@ -38,7 +35,9 @@ export function parseLearnPairParam(rawPair: string): {
   nativeLang: EnabledLanguageCode;
   targetLang: EnabledLanguageCode;
 } | null {
-  const clean = String(rawPair || '').trim().toLowerCase();
+  const clean = String(rawPair || '')
+    .trim()
+    .toLowerCase();
   const match = /^([a-z]{2})-([a-z]{2})$/.exec(clean);
   if (!match) return null;
   const [, rawNative, rawTarget] = match;
@@ -77,7 +76,8 @@ export const CURATED_LEARN_SHOWCASE_CARDS: ReadonlyArray<{
       definitionEn:
         'The relaxed time spent talking and lingering around the table after finishing a meal together.',
       exampleEn: 'La sobremesa del domingo duró casi dos horas entre café y risas.',
-      exampleTr: 'Pazar günkü yemek sonrası masa sohbeti kahve ve kahkahalarla neredeyse iki saat sürdü.',
+      exampleTr:
+        'Pazar günkü yemek sonrası masa sohbeti kahve ve kahkahalarla neredeyse iki saat sürdü.',
       quizOptions: [
         'yemek sonrası masa başı sohbeti',
         'hızlı ayaküstü atıştırmalık',
@@ -107,11 +107,9 @@ export const CURATED_LEARN_SHOWCASE_CARDS: ReadonlyArray<{
       cefrLevel: 'B2',
       synonyms: ['陽光 (yōkō)', '木陰の光'],
       meaningTr: 'Sonnenlicht, das durch Baumblätter fällt',
-      definitionEn:
-        'Sunlight filtering delicately through the leaves and branches of trees.',
+      definitionEn: 'Sunlight filtering delicately through the leaves and branches of trees.',
       exampleEn: '森を歩くと、美しい木漏れ日が地面を照らしていた。',
-      exampleTr:
-        'Als wir durch den Wald gingen, beleuchtete sanftes Komorebi den Waldboden.',
+      exampleTr: 'Als wir durch den Wald gingen, beleuchtete sanftes Komorebi den Waldboden.',
       quizOptions: [
         'Sonnenlicht, das durch Baumblätter fällt',
         'Erster Morgennebel über dem Meer',
@@ -270,8 +268,7 @@ export const CURATED_LEARN_SHOWCASE_CARDS: ReadonlyArray<{
       cefrLevel: 'C1',
       synonyms: ['naturalezza', 'disinvoltura'],
       meaningTr: 'çabasız görünen ustalık ve doğal zarafet',
-      definitionEn:
-        'Studied nonchalance—making difficult art, craft, or elegance look effortless.',
+      definitionEn: 'Studied nonchalance—making difficult art, craft, or elegance look effortless.',
       exampleEn: 'Suonava il pianoforte con straordinaria sprezzatura.',
       exampleTr: 'Piyanoyu olağanüstü bir çabasız ustalıkla çalıyordu.',
       quizOptions: [
@@ -338,7 +335,8 @@ export const CURATED_LEARN_SHOWCASE_CARDS: ReadonlyArray<{
       definitionEn:
         'A state of deep emotional rapture and aesthetic bliss awakened by music or poetry.',
       exampleEn: 'أثار صوت العود في القاعة حالة من الطرب الأصيل.',
-      exampleTr: 'The sound of the oud stirred a state of authentic musical enchantment in the hall.',
+      exampleTr:
+        'The sound of the oud stirred a state of authentic musical enchantment in the hall.',
       quizOptions: [
         'musical enchantment and emotional ecstasy',
         'complete silence in a desert',
@@ -551,7 +549,8 @@ export async function resolveLearnPageEntry(
     (item) => item.pair === matched.pair && item.wordSlug !== matched.wordSlug
   );
   const showcases = entries.filter(
-    (item) => item.isShowcase && `${item.pair}::${item.wordSlug}` !== `${matched.pair}::${matched.wordSlug}`
+    (item) =>
+      item.isShowcase && `${item.pair}::${item.wordSlug}` !== `${matched.pair}::${matched.wordSlug}`
   );
   const related = [...samePair, ...showcases].slice(0, 6);
 

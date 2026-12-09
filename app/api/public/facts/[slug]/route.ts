@@ -32,10 +32,7 @@ export async function OPTIONS() {
   });
 }
 
-export async function GET(
-  request: Request,
-  context: { params: Promise<{ slug: string }> }
-) {
+export async function GET(request: Request, context: { params: Promise<{ slug: string }> }) {
   const ip = extractClientIp(request);
   const rl = checkRateLimit(`public_fact_api:${ip}`, 60, 60_000);
   if (!rl.allowed) {
@@ -123,7 +120,7 @@ export async function GET(
       questionEn: guessEn.prompt || fact.en.title,
       answerTr:
         guessTr?.options && typeof guessTr.correctOptionIndex === 'number'
-          ? guessTr.options[guessTr.correctOptionIndex] ?? ''
+          ? (guessTr.options[guessTr.correctOptionIndex] ?? '')
           : '',
       answerEn: guessEn.options[guessEn.correctOptionIndex] ?? '',
     };

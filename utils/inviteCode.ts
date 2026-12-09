@@ -80,8 +80,7 @@ export function extractInviteCode(raw: string, mode: 'league' | 'duel'): string 
     /(?:\/duello\/|\/duel\/|\/league\/|[/?=])/.test(trimmed);
 
   if (looksLikeUrlOrInvite) {
-    const embeddedUrlMatch =
-      /https?:\/\/[^\s"'<>]+|scrolly\.live[^\s"'<>]*/i.exec(trimmed);
+    const embeddedUrlMatch = /https?:\/\/[^\s"'<>]+|scrolly\.live[^\s"'<>]*/i.exec(trimmed);
     if (embeddedUrlMatch?.[0]) {
       const extracted = tryExtractFromUrlCandidate(embeddedUrlMatch[0], mode, maxLen);
       if (extracted) return extracted;

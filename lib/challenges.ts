@@ -21,11 +21,7 @@ import { getFactPrimarySlug } from '@/utils/factsData';
 import type { QuizQuestionItem } from '@/utils/recommendation';
 import { PUBLIC_SITE_ORIGIN } from '@/utils/viralShare';
 
-export type {
-  ChallengeLocalizedQuizSnapshot,
-  ChallengeQuestionSnapshot,
-  ChallengeRecord,
-};
+export type { ChallengeLocalizedQuizSnapshot, ChallengeQuestionSnapshot, ChallengeRecord };
 
 const CHALLENGE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CHALLENGE_CODE_REGEX = /^[A-Z0-9]{6,8}$/;
@@ -80,9 +76,7 @@ export function generateChallengeCode(length = 7): string {
 export function challengePublicUrl(code: string, origin?: string): string {
   const safeCode = normalizeChallengeCode(code);
   const base =
-    origin && /^https?:\/\//.test(origin)
-      ? origin.replace(/\/$/, '')
-      : PUBLIC_SITE_ORIGIN;
+    origin && /^https?:\/\//.test(origin) ? origin.replace(/\/$/, '') : PUBLIC_SITE_ORIGIN;
   return `${base}/challenge/${safeCode}`;
 }
 
@@ -115,9 +109,7 @@ function sanitizeQuestionIds(raw: unknown): string[] {
   return out;
 }
 
-function sanitizeLocalizedQuizSnapshot(
-  raw: unknown
-): ChallengeLocalizedQuizSnapshot | null {
+function sanitizeLocalizedQuizSnapshot(raw: unknown): ChallengeLocalizedQuizSnapshot | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
   const quizRaw = obj.quiz;
@@ -128,9 +120,7 @@ function sanitizeLocalizedQuizSnapshot(
   if (!question) return null;
 
   if (!Array.isArray(qObj.options) || qObj.options.length < 3) return null;
-  const cleanOptions = qObj.options
-    .slice(0, 3)
-    .map((opt) => sanitizeDisplayText(opt, 220));
+  const cleanOptions = qObj.options.slice(0, 3).map((opt) => sanitizeDisplayText(opt, 220));
   if (cleanOptions.length !== 3 || cleanOptions.some((opt) => !opt)) return null;
 
   const rawIdx = Number(qObj.correctIndex);
@@ -194,7 +184,8 @@ export function sanitizeQuestionSnapshots(raw: unknown): ChallengeQuestionSnapsh
     seen.add(id);
     out.push({
       id,
-      category: rawCategory === 'vocabulary' ? 'vocabulary' : category === 'all' ? 'science' : category,
+      category:
+        rawCategory === 'vocabulary' ? 'vocabulary' : category === 'all' ? 'science' : category,
       ...(emoji ? { emoji } : {}),
       ...(sourceName ? { sourceName } : {}),
       tr: resolvedTr,
@@ -266,10 +257,7 @@ export async function createChallenge(input: {
   questionsSnapshot?: unknown;
   category?: string;
   lang?: Language;
-}): Promise<
-  | { ok: true; challenge: ChallengeRecord }
-  | { ok: false; error: 'missing_questions' }
-> {
+}): Promise<{ ok: true; challenge: ChallengeRecord } | { ok: false; error: 'missing_questions' }> {
   const lang: Language = input.lang === 'en' ? 'en' : 'tr';
   const questionsSnapshot = sanitizeQuestionSnapshots(input.questionsSnapshot);
   let questionIds = sanitizeQuestionIds(input.questionIds);
@@ -290,12 +278,9 @@ export async function createChallenge(input: {
   );
   const rawScore = Number(input.creatorScore);
   const creatorScore =
-    Number.isFinite(rawScore) && rawScore >= 0
-      ? Math.min(10_000, Math.round(rawScore))
-      : 0;
+    Number.isFinite(rawScore) && rawScore >= 0 ? Math.min(10_000, Math.round(rawScore)) : 0;
   const creatorNickname =
-    sanitizeDisplayText(input.creatorNickname || '', 28) ||
-    (lang === 'en' ? 'Explorer' : 'Kâşif');
+    sanitizeDisplayText(input.creatorNickname || '', 28) || (lang === 'en' ? 'Explorer' : 'Kâşif');
   const category = normalizeDuelCategory(input.category);
   const createdAt = new Date().toISOString();
 
@@ -423,8 +408,7 @@ export async function getChallengeByCode(rawCode: string): Promise<ChallengeReco
   return {
     code: row.code,
     creatorNickname:
-      sanitizeDisplayText(row.creator_nickname, 28) ||
-      (row.lang === 'en' ? 'Explorer' : 'Kâşif'),
+      sanitizeDisplayText(row.creator_nickname, 28) || (row.lang === 'en' ? 'Explorer' : 'Kâşif'),
     creatorScore: Math.max(0, Number(row.creator_score) || 0),
     creatorCorrect: Math.max(0, Number(row.creator_correct) || 0),
     totalQuestions: Math.max(1, Number(row.total_questions) || ids.length || snapshots.length || 5),
@@ -433,9 +417,7 @@ export async function getChallengeByCode(rawCode: string): Promise<ChallengeReco
     category: row.category || 'all',
     lang: row.lang === 'en' ? 'en' : 'tr',
     createdAt:
-      row.created_at instanceof Date
-        ? row.created_at.toISOString()
-        : String(row.created_at || ''),
+      row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at || ''),
   };
 }
 
@@ -504,10 +486,7 @@ export async function resolveChallengeQuestions(challenge: ChallengeRecord): Pro
     }
   }
 
-  const targetCount = Math.max(
-    1,
-    Math.min(20, challenge.totalQuestions || orderedIds.length || 5)
-  );
+  const targetCount = Math.max(1, Math.min(20, challenge.totalQuestions || orderedIds.length || 5));
   if (resolved.length < targetCount) {
     if (challenge.category === 'vocabulary') {
       for (const card of vocabulary) {

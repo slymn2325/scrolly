@@ -75,7 +75,8 @@ export default function GizlilikPolitikasiPage() {
       <p className="text-sm leading-relaxed text-cik-text sm:text-base">
         <strong>Scrolly (https://scrolly.live)</strong> kullanıcıların gizliliğine saygı duyar ve
         kişisel veri işleme süreçlerini 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) ile
-        Avrupa Birliği Genel Veri Koruma Tüzüğü (GDPR) ilkelerine uygun olarak şeffaf biçimde yürütür.
+        Avrupa Birliği Genel Veri Koruma Tüzüğü (GDPR) ilkelerine uygun olarak şeffaf biçimde
+        yürütür.
       </p>
 
       <section className="space-y-2">
@@ -99,10 +100,10 @@ export default function GizlilikPolitikasiPage() {
           <span>2. Çerezler ve Analitik Ölçümleri</span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
-          Tema (Açık/Koyu), dil seçimi ve oturum güvenliği için zorunlu işlevsel çerezler kullanılır.
-          Site performansını, hata oranlarını ve içerik ilgisini anlamak için ise toplulaştırılmış
-          ve kişisel kimlikten arındırılmış analitik ölçümler (Google Analytics / Google Tag Manager)
-          uygulanır.
+          Tema (Açık/Koyu), dil seçimi ve oturum güvenliği için zorunlu işlevsel çerezler
+          kullanılır. Site performansını, hata oranlarını ve içerik ilgisini anlamak için ise
+          toplulaştırılmış ve kişisel kimlikten arındırılmış analitik ölçümler (Google Analytics /
+          Google Tag Manager) uygulanır.
         </p>
       </section>
 
@@ -113,10 +114,11 @@ export default function GizlilikPolitikasiPage() {
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
           Ücretsiz bilimsel mikro öğrenme hizmetini sürdürebilmek amacıyla sitemizde Google AdSense
-          (Yayıncı Kimliği: <code>ca-pub-1368005726792126</code>) kullanılmaktadır. Google ve yetkili
-          üçüncü taraf reklam satıcıları, kullanıcıların Scrolly veya internet üzerindeki diğer
-          sitelere yaptığı önceki ziyaretlere göre kişiselleştirilmiş veya kişiselleştirilmemiş
-          reklamlar göstermek için çerezler (DoubleClick / DART çerezi dahil) kullanabilir.
+          (Yayıncı Kimliği: <code>ca-pub-1368005726792126</code>) kullanılmaktadır. Google ve
+          yetkili üçüncü taraf reklam satıcıları, kullanıcıların Scrolly veya internet üzerindeki
+          diğer sitelere yaptığı önceki ziyaretlere göre kişiselleştirilmiş veya
+          kişiselleştirilmemiş reklamlar göstermek için çerezler (DoubleClick / DART çerezi dahil)
+          kullanabilir.
         </p>
         <p className="text-sm leading-relaxed text-cik-text-2">
           Kullanıcılar{' '}

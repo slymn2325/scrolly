@@ -57,7 +57,8 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
 
   useEffect(() => {
     if (!open || !mounted) return;
-    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     panelRef.current?.focus();
 
     const onKey = (event: KeyboardEvent) => {
@@ -88,7 +89,8 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
     const onFocusIn = (event: FocusEvent) => {
       const panel = panelRef.current;
       if (!panel) return;
-      if (event.target instanceof Element && event.target.closest('[data-cik-layer="auth-modal"]')) return;
+      if (event.target instanceof Element && event.target.closest('[data-cik-layer="auth-modal"]'))
+        return;
       if (event.target instanceof Node && panel.contains(event.target)) return;
       panel.focus();
     };
@@ -224,19 +226,9 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
             onTouchEnd={endSwipe}
             onTouchCancel={endSwipe}
             initial={
-              reduced
-                ? { opacity: 0 }
-                : isDesktop
-                  ? { opacity: 0, scale: 0.96 }
-                  : { y: '100%' }
+              reduced ? { opacity: 0 } : isDesktop ? { opacity: 0, scale: 0.96 } : { y: '100%' }
             }
-            animate={
-              reduced
-                ? { opacity: 1 }
-                : isDesktop
-                  ? { opacity: 1, scale: 1 }
-                  : { y: dragY }
-            }
+            animate={reduced ? { opacity: 1 } : isDesktop ? { opacity: 1, scale: 1 } : { y: dragY }}
             exit={
               reduced
                 ? { opacity: 0, transition: sheetTransition(true, 'close') }
@@ -271,16 +263,13 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
                 <X size={20} strokeWidth={2} aria-hidden="true" />
               </IconButton>
             </div>
-            <div
-              ref={scrollBodyRef}
-              className="min-h-0 flex-1 overflow-y-auto px-5 pb-6"
-            >
+            <div ref={scrollBodyRef} className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
               {children}
             </div>
           </motion.div>
         </div>
       ) : null}
     </AnimatePresence>,
-    document.body,
+    document.body
   );
 }

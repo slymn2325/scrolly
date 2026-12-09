@@ -40,7 +40,8 @@ function buildLearnDescription(
 ): string {
   const base = `${word} (${nativeName} → ${targetName}) means "${meaning}". Example: "${example}"`;
   return buildFactMetaDescription(base, {
-    deepDiveDetail: 'Listen to 1.0x and 0.7x native pronunciation, study IPA phonetics, cultural nuance, and test recall on Scrolly Language Lab.',
+    deepDiveDetail:
+      'Listen to 1.0x and 0.7x native pronunciation, study IPA phonetics, cultural nuance, and test recall on Scrolly Language Lab.',
     lang: 'en',
   });
 }
@@ -53,9 +54,7 @@ export async function generateStaticParams() {
   }));
 }
 
-export async function generateMetadata({
-  params,
-}: LearnPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: LearnPageProps): Promise<Metadata> {
   const { pair, wordSlug } = await params;
   const { entry } = await resolveLearnPageEntry(pair, wordSlug);
   if (!entry) {
@@ -236,15 +235,15 @@ export default async function LearnWordPage({ params }: LearnPageProps) {
             aria-label="Breadcrumb"
             className="mb-4 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text"
           >
-            <Link href="/" className="inline-flex items-center gap-1 hover:text-cik-cta hover:underline">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 hover:text-cik-cta hover:underline"
+            >
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{entry.nativeLang === 'tr' ? 'Ana Sayfa' : 'Home'}</span>
             </Link>
             <ChevronRight className="h-3.5 w-3.5 text-cik-text" aria-hidden="true" />
-            <Link
-              href="/?category=vocabulary"
-              className="hover:text-cik-cta hover:underline"
-            >
+            <Link href="/?category=vocabulary" className="hover:text-cik-cta hover:underline">
               Language Lab
             </Link>
             <ChevronRight className="h-3.5 w-3.5 text-cik-text" aria-hidden="true" />

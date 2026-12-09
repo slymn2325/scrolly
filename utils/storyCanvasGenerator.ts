@@ -3,11 +3,7 @@ import { detectMediaProvider } from '@/lib/mediaProvider';
 import type { FactCard } from '@/types/fact';
 import { staticPosterUrl } from '@/utils/cardMediaUrl';
 import { getFactPrimarySlug } from '@/utils/factsData';
-import {
-  CATEGORY_ILLUSTRATION_MAP,
-  loadImageElement,
-  UI_ICON_PATHS,
-} from '@/utils/icons8Assets';
+import { CATEGORY_ILLUSTRATION_MAP, loadImageElement, UI_ICON_PATHS } from '@/utils/icons8Assets';
 
 export interface GeneratedCanvasAsset {
   blob: Blob;
@@ -111,11 +107,7 @@ export function drawSoyulanS(
   ctx.restore();
 }
 
-function wrapCanvasText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number
-): string[] {
+function wrapCanvasText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.trim().split(/\s+/);
   const lines: string[] = [];
   let current = '';
@@ -159,10 +151,7 @@ function isGiphyHost(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
     const host = parsed.hostname.toLowerCase();
-    return (
-      parsed.protocol === 'https:' &&
-      (host === 'giphy.com' || host.endsWith('.giphy.com'))
-    );
+    return parsed.protocol === 'https:' && (host === 'giphy.com' || host.endsWith('.giphy.com'));
   } catch {
     return false;
   }
@@ -213,7 +202,10 @@ function resolveExtensionAndMime(
   if (cleanHeader === 'video/mp4' || /\.mp4(?:\?|$)/i.test(sourceUrl)) {
     return { ext: 'mp4', mimeType: 'video/mp4' };
   }
-  return { ext: 'gif', mimeType: cleanHeader === 'image/gif' || !cleanHeader ? 'image/gif' : cleanHeader };
+  return {
+    ext: 'gif',
+    mimeType: cleanHeader === 'image/gif' || !cleanHeader ? 'image/gif' : cleanHeader,
+  };
 }
 
 export async function fetchProxiedMediaFile(
@@ -224,9 +216,10 @@ export async function fetchProxiedMediaFile(
   if (!trimmed) {
     throw new Error('Missing GIF URL');
   }
-  const proxyUrl = trimmed.startsWith('/') && !trimmed.startsWith('/api/media-proxy')
-    ? trimmed
-    : buildMediaProxyUrl(trimmed);
+  const proxyUrl =
+    trimmed.startsWith('/') && !trimmed.startsWith('/api/media-proxy')
+      ? trimmed
+      : buildMediaProxyUrl(trimmed);
   const res = await fetch(proxyUrl);
   if (!res.ok) {
     throw new Error(`Media proxy failed with status ${res.status}`);
@@ -339,8 +332,7 @@ export async function generateStoryCardImage(
         ? rawGifUrl
         : null
     : null;
-  const loadableGifUrl =
-    proxiedGifUrl && !/\.mp4(?:\?|$)/i.test(rawGifUrl) ? proxiedGifUrl : null;
+  const loadableGifUrl = proxiedGifUrl && !/\.mp4(?:\?|$)/i.test(rawGifUrl) ? proxiedGifUrl : null;
   const heroSrc = posterStill || loadableGifUrl;
 
   const [catImg, verifiedSealImg, gifImg] = await Promise.all([
@@ -383,7 +375,9 @@ export async function generateStoryCardImage(
   const catLabelText = catMeta.label[lang].toUpperCase();
   ctx.font = '800 30px "Plus Jakarta Sans", system-ui, sans-serif';
   const catIconSpace = catImg ? 56 : 0;
-  const catTextWithFallback = catImg ? catLabelText : `${fact.emoji ?? catMeta.emoji}  ${catLabelText}`;
+  const catTextWithFallback = catImg
+    ? catLabelText
+    : `${fact.emoji ?? catMeta.emoji}  ${catLabelText}`;
   const catWidth = Math.max(280, ctx.measureText(catTextWithFallback).width + 72 + catIconSpace);
   const catX = cardX + 28;
   const catY = cardY + 32;
@@ -508,8 +502,7 @@ export async function generateStoryCardImage(
     posterUrl: fact.posterUrl,
     videoUrl: fact.gifUrl,
   });
-  const providerName =
-    mediaProvider?.id === 'wikimedia' ? 'Wikimedia' : mediaProvider?.label;
+  const providerName = mediaProvider?.id === 'wikimedia' ? 'Wikimedia' : mediaProvider?.label;
   const sourceLabel = providerName
     ? `📚 ${localized.sourceHint} · ${providerName}`
     : `📚 ${localized.sourceHint}`;

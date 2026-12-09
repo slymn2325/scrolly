@@ -102,7 +102,9 @@ export async function POST(request: Request) {
   const guestId = typeof body.guestId === 'string' ? body.guestId : undefined;
   const boundDeviceId = readSignedDeviceIdFromRequest(request);
   const localSnapshot =
-    body.localSnapshot && typeof body.localSnapshot === 'object' && !Array.isArray(body.localSnapshot)
+    body.localSnapshot &&
+    typeof body.localSnapshot === 'object' &&
+    !Array.isArray(body.localSnapshot)
       ? (body.localSnapshot as LocalMemorySnapshot)
       : undefined;
 
@@ -148,17 +150,13 @@ export async function POST(request: Request) {
       status: 200,
       headers: NO_STORE_HEADERS,
     });
-    response.cookies.set(
-      SESSION_COOKIE_NAME,
-      buildSignedSessionCookieValue(outcome.sessionToken),
-      {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: shouldUseSecureCookie(request),
-        path: '/',
-        maxAge: SESSION_MAX_AGE_SECONDS,
-      }
-    );
+    response.cookies.set(SESSION_COOKIE_NAME, buildSignedSessionCookieValue(outcome.sessionToken), {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: shouldUseSecureCookie(request),
+      path: '/',
+      maxAge: SESSION_MAX_AGE_SECONDS,
+    });
 
     const cleanGuest = isValidDeviceId(guestId) ? guestId.trim().slice(0, 128) : null;
     if (outcome.resetDeviceId) {
@@ -172,7 +170,8 @@ export async function POST(request: Request) {
     } else if (
       !boundDeviceId &&
       cleanGuest &&
-      (outcome.user.linkedDeviceIds.length === 0 || outcome.user.linkedDeviceIds.includes(cleanGuest))
+      (outcome.user.linkedDeviceIds.length === 0 ||
+        outcome.user.linkedDeviceIds.includes(cleanGuest))
     ) {
       setSignedDeviceCookie(response, cleanGuest, request);
     }

@@ -94,7 +94,9 @@ export default function IosFloatingIslandDock({
                   />
                 ) : null}
               </motion.span>
-              <span className="max-w-full whitespace-nowrap text-[10px] font-bold leading-tight tracking-tight">{label}</span>
+              <span className="max-w-full whitespace-nowrap text-[10px] font-bold leading-tight tracking-tight">
+                {label}
+              </span>
               <span
                 aria-hidden="true"
                 className={`h-1 w-1 rounded-pill ${isActive ? 'bg-cik-cta' : 'bg-transparent'}`}

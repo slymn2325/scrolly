@@ -17,7 +17,12 @@ import {
 } from 'lucide-react';
 import EmptyState from '@/components/cikartma/EmptyState';
 import { profileCopy } from '@/components/profile/copy';
-import { FEED_EXPERIENCE_COPY, getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import {
+  FEED_EXPERIENCE_COPY,
+  getCategoryMeta,
+  type Language,
+  translations,
+} from '@/i18n/translations';
 import type { SavedVocabularyEntry, VocabPartOfSpeech } from '@/types/vocabulary';
 import { buildFactHref, getFactPrimarySlug, type FactCard } from '@/utils/factsData';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
@@ -221,7 +226,8 @@ export default function SavedList({
     .map((entry) => enrichSavedVocabEntry(entry));
   const masteredCount =
     masteryTick >= 0
-      ? visibleVocab.filter((entry) => isVocabMastered(entry.id) || isVocabMastered(entry.word)).length
+      ? visibleVocab.filter((entry) => isVocabMastered(entry.id) || isVocabMastered(entry.word))
+          .length
       : 0;
   const filteredVocab = visibleVocab.filter((entry) => {
     if (vocabFilter === 'all') return true;
@@ -241,9 +247,18 @@ export default function SavedList({
   return (
     <div className="flex flex-col gap-4">
       {offline ? <p className="cik-callout text-cik-text-2">{copy.offline}</p> : null}
-      <div className="no-scrollbar -mx-2 flex gap-2 overflow-x-auto px-2 py-2" role="group" aria-label={t.profileTabSaved}>
+      <div
+        className="no-scrollbar -mx-2 flex gap-2 overflow-x-auto px-2 py-2"
+        role="group"
+        aria-label={t.profileTabSaved}
+      >
         {filters.map((item) => (
-          <FilterChip key={item.id} selected={filter === item.id} label={item.label} onClick={() => setFilter(item.id)} />
+          <FilterChip
+            key={item.id}
+            selected={filter === item.id}
+            label={item.label}
+            onClick={() => setFilter(item.id)}
+          />
         ))}
       </div>
 
@@ -282,9 +297,22 @@ export default function SavedList({
                     className="flex items-center justify-between gap-2 text-cik-text"
                   >
                     <span className="flex min-w-0 flex-1 items-start gap-2">
-                      <Bookmark size={16} strokeWidth={2} aria-hidden="true" className="mt-1 shrink-0" />
-                      <img src={meta.iconPath} alt="" width={24} height={24} className="h-6 w-6 shrink-0 object-contain" />
-                      <span className="cik-footnote line-clamp-2 min-w-0 flex-1">{fact[lang].title}</span>
+                      <Bookmark
+                        size={16}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                        className="mt-1 shrink-0"
+                      />
+                      <img
+                        src={meta.iconPath}
+                        alt=""
+                        width={24}
+                        height={24}
+                        className="h-6 w-6 shrink-0 object-contain"
+                      />
+                      <span className="cik-footnote line-clamp-2 min-w-0 flex-1">
+                        {fact[lang].title}
+                      </span>
                     </span>
                     <span className="cik-caption-2 inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-pink px-2.5 py-1 text-cik-cta">
                       <span>{lang === 'en' ? 'Open' : 'Aç'}</span>
@@ -333,9 +361,22 @@ export default function SavedList({
                     className="flex items-center justify-between gap-2 text-cik-text"
                   >
                     <span className="flex min-w-0 flex-1 items-start gap-2">
-                      <Heart size={16} strokeWidth={2} aria-hidden="true" className="mt-1 shrink-0" />
-                      <img src={meta.iconPath} alt="" width={24} height={24} className="h-6 w-6 shrink-0 object-contain" />
-                      <span className="cik-footnote line-clamp-2 min-w-0 flex-1">{fact[lang].title}</span>
+                      <Heart
+                        size={16}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                        className="mt-1 shrink-0"
+                      />
+                      <img
+                        src={meta.iconPath}
+                        alt=""
+                        width={24}
+                        height={24}
+                        className="h-6 w-6 shrink-0 object-contain"
+                      />
+                      <span className="cik-footnote line-clamp-2 min-w-0 flex-1">
+                        {fact[lang].title}
+                      </span>
                     </span>
                     <span className="cik-caption-2 inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-pink px-2.5 py-1 text-cik-cta">
                       <span>{lang === 'en' ? 'Open' : 'Aç'}</span>
@@ -396,13 +437,28 @@ export default function SavedList({
           </div>
 
           {visibleVocab.length === 0 ? (
-            <EmptyState imageSrc="/assets/fluent/books.png" imageAlt="" title={copy.vocabFilter} body={copy.vocabEmpty} />
+            <EmptyState
+              imageSrc="/assets/fluent/books.png"
+              imageAlt=""
+              title={copy.vocabFilter}
+              body={copy.vocabEmpty}
+            />
           ) : (
             <>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label={lang === 'en' ? 'Mastery filter' : 'Öğrenme filtresi'}>
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="group"
+                aria-label={lang === 'en' ? 'Mastery filter' : 'Öğrenme filtresi'}
+              >
                 {(
                   [
-                    { id: 'all', label: lang === 'en' ? `All (${visibleVocab.length})` : `Tümü (${visibleVocab.length})` },
+                    {
+                      id: 'all',
+                      label:
+                        lang === 'en'
+                          ? `All (${visibleVocab.length})`
+                          : `Tümü (${visibleVocab.length})`,
+                    },
                     {
                       id: 'learning',
                       label:
@@ -410,7 +466,13 @@ export default function SavedList({
                           ? `Learning (${visibleVocab.length - masteredCount})`
                           : `Öğreniliyor (${visibleVocab.length - masteredCount})`,
                     },
-                    { id: 'mastered', label: lang === 'en' ? `Mastered (${masteredCount})` : `Öğrenildi (${masteredCount})` },
+                    {
+                      id: 'mastered',
+                      label:
+                        lang === 'en'
+                          ? `Mastered (${masteredCount})`
+                          : `Öğrenildi (${masteredCount})`,
+                    },
                   ] as const
                 ).map((chip) => {
                   const selected = vocabFilter === chip.id;
@@ -528,7 +590,9 @@ export default function SavedList({
                         onClick={() => {
                           onButtonPop();
                           setPracticeFlipped(false);
-                          setPracticeIdx((idx) => (idx - 1 + practicePool.length) % practicePool.length);
+                          setPracticeIdx(
+                            (idx) => (idx - 1 + practicePool.length) % practicePool.length
+                          );
                         }}
                         className="inline-flex h-10 w-10 items-center justify-center rounded-pill border border-cik-line bg-cik-surface text-cik-text"
                         aria-label={lang === 'en' ? 'Previous word' : 'Önceki kelime'}
@@ -595,9 +659,7 @@ export default function SavedList({
                 filteredVocab.map((entry) => {
                   const isMastered = isVocabMastered(entry.id) || isVocabMastered(entry.word);
                   const primaryDefinition =
-                    lang === 'en'
-                      ? entry.definitionEn || entry.meaningTr
-                      : entry.meaningTr;
+                    lang === 'en' ? entry.definitionEn || entry.meaningTr : entry.meaningTr;
                   const secondaryNote =
                     lang === 'en'
                       ? entry.definitionEn
@@ -623,7 +685,10 @@ export default function SavedList({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <p className="cik-headline text-cik-text">{entry.word}</p>
-                            <span className="cik-caption-2 font-mono text-cik-text-2" data-phonetic="true">
+                            <span
+                              className="cik-caption-2 font-mono text-cik-text-2"
+                              data-phonetic="true"
+                            >
                               {formatPhoneticForDisplay(entry.phonetic)}
                             </span>
                             {entry.cefrLevel && (

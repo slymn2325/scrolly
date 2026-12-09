@@ -99,7 +99,7 @@ export async function GET(request: Request, context: RouteContext) {
 
     const kicked = Boolean(
       (playerId && found.room.kickedIds.includes(playerId)) ||
-        isActorKeyKicked(found.room.kickedActorKeys, sessionActorKey, cookieActorKey)
+      isActorKeyKicked(found.room.kickedActorKeys, sessionActorKey, cookieActorKey)
     );
     const serverNowMs = Date.parse(found.serverNow) || Date.now();
     return NextResponse.json(
@@ -268,8 +268,7 @@ export async function POST(request: Request, context: RouteContext) {
         if (room.status === 'started') {
           return { next: room, errorStatus: 409, errorCode: 'match_already_started' };
         }
-        const targetId =
-          typeof body.targetPlayerId === 'string' ? body.targetPlayerId.trim() : '';
+        const targetId = typeof body.targetPlayerId === 'string' ? body.targetPlayerId.trim() : '';
         if (!targetId || targetId === room.hostId) {
           return { next: room, errorStatus: 400, errorCode: 'invalid_kick_target' };
         }

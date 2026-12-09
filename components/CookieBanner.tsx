@@ -54,9 +54,7 @@ export default function CookieBanner({
       const dock = document.querySelector('[data-testid="ios-floating-dock"]');
       const dockRect = dock?.getBoundingClientRect();
       const hasVisibleDock = Boolean(dockRect && dockRect.height > 0 && dockRect.top > 0);
-      const next = hasVisibleDock
-        ? Math.max(16, Math.round(view - (dockRect!.top - 8)))
-        : 20;
+      const next = hasVisibleDock ? Math.max(16, Math.round(view - (dockRect!.top - 8))) : 20;
       setBottomPx((prev) => (prev === next ? prev : next));
     };
     const schedule = () => {
@@ -90,7 +88,9 @@ export default function CookieBanner({
             data-testid="cookie-banner"
             className="material-thick pointer-events-auto mx-auto flex min-h-11 w-full max-w-lg flex-wrap items-center gap-2 rounded-pill px-3 py-1.5 shadow-e1 sm:flex-nowrap"
           >
-            <p className="cik-caption-1 min-w-0 flex-1 truncate pl-1 text-cik-text">{t.cookieText}</p>
+            <p className="cik-caption-1 min-w-0 flex-1 truncate pl-1 text-cik-text">
+              {t.cookieText}
+            </p>
             <Link
               href={lang === 'en' ? '/privacy?lang=en' : '/privacy'}
               data-testid="cookie-privacy-link"

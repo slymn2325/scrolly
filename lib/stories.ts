@@ -61,11 +61,7 @@ export function sanitizeAllowedEmbedDomains(raw: unknown): string[] {
 }
 
 export type StoryEventType =
-  | 'slide_view'
-  | 'guess_answer'
-  | 'cta_click'
-  | 'newsletter_signup'
-  | 'story_complete';
+  'slide_view' | 'guess_answer' | 'cta_click' | 'newsletter_signup' | 'story_complete';
 
 export interface StoryMemoryEvent {
   storyId: string;
@@ -169,7 +165,9 @@ export function sanitizeStoryTheme(raw: unknown): StoryTheme {
   const obj = raw as Record<string, unknown>;
   const mode = obj.mode === 'light' ? 'light' : 'dark';
   const accentRaw = typeof obj.accent === 'string' ? obj.accent.trim() : '';
-  const accent = HEX_COLOR_REGEX.test(accentRaw) ? accentRaw.toUpperCase() : DEFAULT_STORY_THEME.accent;
+  const accent = HEX_COLOR_REGEX.test(accentRaw)
+    ? accentRaw.toUpperCase()
+    : DEFAULT_STORY_THEME.accent;
 
   const surfaceStyle: StorySurfaceStyle =
     obj.surfaceStyle === 'solid' || obj.surfaceStyle === 'editorial' ? obj.surfaceStyle : 'glass';
@@ -327,8 +325,7 @@ export function sanitizeStoryCards(raw: unknown, lang: StoryLanguage): StoryCard
       .filter((opt) => Boolean(opt));
     if (options.length < 2) {
       if (quizEnabled) continue;
-      options =
-        lang === 'tr' ? ['Doğru Seçenek', 'Diğer Seçenek'] : ['Key Answer', 'Alternative'];
+      options = lang === 'tr' ? ['Doğru Seçenek', 'Diğer Seçenek'] : ['Key Answer', 'Alternative'];
     }
 
     const rawIndex = Number(obj.correctIndex);
@@ -381,9 +378,7 @@ export function buildStoryEmbedArtifacts(
   origin?: string
 ): { embedUrl: string; iframeCode: string } {
   const safeBase =
-    origin && /^https?:\/\//i.test(origin)
-      ? origin.replace(/\/+$/, '')
-      : PUBLIC_SITE_ORIGIN;
+    origin && /^https?:\/\//i.test(origin) ? origin.replace(/\/+$/, '') : PUBLIC_SITE_ORIGIN;
   const safeId = encodeURIComponent(id);
   const embedUrl = `${safeBase}/embed/${safeId}`;
   const safeTitle = sanitizeDisplayText(title, 100, 'Scrolly Story').replace(/"/g, '&quot;');
@@ -495,11 +490,13 @@ export async function getStoryQuotaSummary(userId: string): Promise<StoryQuotaSu
   };
 }
 
-export async function checkAiGenerationAllowed(
-  userId: string
-): Promise<
+export async function checkAiGenerationAllowed(userId: string): Promise<
   | { ok: true; quota: StoryQuotaSummary }
-  | { ok: false; error: 'daily_circuit_breaker' | 'monthly_ai_quota_exceeded'; quota: StoryQuotaSummary }
+  | {
+      ok: false;
+      error: 'daily_circuit_breaker' | 'monthly_ai_quota_exceeded';
+      quota: StoryQuotaSummary;
+    }
 > {
   const quota = await getStoryQuotaSummary(userId);
   if (quota.dailyGlobalRemaining <= 0) {
@@ -730,16 +727,16 @@ export async function updateStory(
       sourceUrl,
       language,
       theme,
-      ctaConfig: hasCtaPatch ? sanitizeStoryCtaConfig(patch.ctaConfig) : existing.ctaConfig ?? {},
+      ctaConfig: hasCtaPatch ? sanitizeStoryCtaConfig(patch.ctaConfig) : (existing.ctaConfig ?? {}),
       brandTheme: hasBrandPatch
         ? sanitizeStoryBrandTheme(patch.brandTheme)
-        : existing.brandTheme ?? {},
+        : (existing.brandTheme ?? {}),
       cards,
       isPublic: hasIsPublicPatch ? Boolean(patch.isPublic) : existing.isPublic !== false,
       allowEmbed: hasAllowEmbedPatch ? Boolean(patch.allowEmbed) : existing.allowEmbed !== false,
       allowedEmbedDomains: hasAllowedDomainsPatch
         ? sanitizeAllowedEmbedDomains(patch.allowedEmbedDomains)
-        : existing.allowedEmbedDomains ?? [],
+        : (existing.allowedEmbedDomains ?? []),
       updatedAt: new Date().toISOString(),
     };
     map.set(id, updated);
@@ -917,10 +914,9 @@ export async function getStoryEmbedPolicy(rawId: string): Promise<{
     is_public: boolean | null;
     allow_embed: boolean | null;
     allowed_embed_domains: unknown;
-  }>(
-    `SELECT is_public, allow_embed, allowed_embed_domains FROM stories WHERE id = $1 LIMIT 1`,
-    [id]
-  );
+  }>(`SELECT is_public, allow_embed, allowed_embed_domains FROM stories WHERE id = $1 LIMIT 1`, [
+    id,
+  ]);
   const row = res.rows[0];
   if (!row) return null;
   return {
@@ -994,9 +990,7 @@ const VALID_STORY_EVENT_TYPES = new Set<StoryEventType>([
 
 export function sanitizeStoryEventType(raw: unknown): StoryEventType | null {
   const clean = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-  return VALID_STORY_EVENT_TYPES.has(clean as StoryEventType)
-    ? (clean as StoryEventType)
-    : null;
+  return VALID_STORY_EVENT_TYPES.has(clean as StoryEventType) ? (clean as StoryEventType) : null;
 }
 
 export async function recordStoryEvent(input: {
@@ -1017,9 +1011,7 @@ export async function recordStoryEvent(input: {
       ? input.deviceId.trim().slice(0, 128)
       : null;
   const safeMeta =
-    input.meta && typeof input.meta === 'object' && !Array.isArray(input.meta)
-      ? input.meta
-      : {};
+    input.meta && typeof input.meta === 'object' && !Array.isArray(input.meta) ? input.meta : {};
 
   if (!hasDatabaseUrl()) {
     const existing = getMemoryStoriesMap().get(id);
@@ -1059,10 +1051,9 @@ export async function recordStoryEvent(input: {
   );
 
   if (input.eventType === 'story_complete') {
-    await pool.query(
-      `UPDATE stories SET completions_count = completions_count + 1 WHERE id = $1`,
-      [id]
-    );
+    await pool.query(`UPDATE stories SET completions_count = completions_count + 1 WHERE id = $1`, [
+      id,
+    ]);
   }
 
   return { ok: true };
@@ -1169,12 +1160,12 @@ export async function getStoryAnalyticsMap(
     const deckViews = Math.max(viewsById.get(id) ?? 0, summary.slideDropoff[0]?.views ?? 0, 1);
     summary.guessParticipationRate = Math.min(
       100,
-      Math.round((summary.guessAttempts / Math.max(1, deckViews * Math.max(1, (cardCountById.get(id) ?? 1)))) * 100)
+      Math.round(
+        (summary.guessAttempts / Math.max(1, deckViews * Math.max(1, cardCountById.get(id) ?? 1))) *
+          100
+      )
     );
-    summary.ctaClickRate = Math.min(
-      100,
-      Math.round((summary.ctaClicks / deckViews) * 100)
-    );
+    summary.ctaClickRate = Math.min(100, Math.round((summary.ctaClicks / deckViews) * 100));
   }
 
   return out;

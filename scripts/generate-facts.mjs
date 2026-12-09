@@ -35,8 +35,8 @@ async function run() {
   );
   const geminiKeySet = Boolean(
     process.env.GEMINI_API_KEY?.trim() ||
-      process.env.AI_API_KEY?.trim() ||
-      process.env.OPENAI_API_KEY?.trim()
+    process.env.AI_API_KEY?.trim() ||
+    process.env.OPENAI_API_KEY?.trim()
   );
 
   const moduleUrl = pathToFileURL(path.join(__dirname, 'generateFacts.mjs')).href;

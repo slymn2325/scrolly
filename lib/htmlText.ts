@@ -108,7 +108,9 @@ export function extractPlainTextFromHtml(rawHtml: string): {
         i = bounds.restartedAt;
         continue;
       }
-      const meta = parseTagMeta(html.slice(nextClose + 1, Math.max(nextClose + 1, bounds.endIndex - 1)));
+      const meta = parseTagMeta(
+        html.slice(nextClose + 1, Math.max(nextClose + 1, bounds.endIndex - 1))
+      );
       if (meta.isClosing && meta.name === rawSkipTag) {
         rawSkipTag = null;
         pushSpaceBoundary();

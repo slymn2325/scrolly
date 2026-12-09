@@ -12,11 +12,7 @@ interface ErrorFallbackViewProps {
   lang?: Language;
 }
 
-export default function ErrorFallbackView({
-  error,
-  reset,
-  lang = 'tr',
-}: ErrorFallbackViewProps) {
+export default function ErrorFallbackView({ error, reset, lang = 'tr' }: ErrorFallbackViewProps) {
   useEffect(() => {
     console.error('[Scrolly Error Boundary]:', error);
   }, [error]);
@@ -38,9 +34,7 @@ export default function ErrorFallbackView({
         <h1 className="cik-title-1 mt-4 text-cik-text">
           {isEn ? 'Something went wrong' : 'Bir şeyler ters gitti'}
         </h1>
-        <p className="cik-body mt-3 text-cik-text-2">
-          {isEn ? 'Try again.' : 'Tekrar dene.'}
-        </p>
+        <p className="cik-body mt-3 text-cik-text-2">{isEn ? 'Try again.' : 'Tekrar dene.'}</p>
 
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
           <button

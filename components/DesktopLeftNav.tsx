@@ -2,7 +2,16 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Flame, Mail, Moon, PanelLeftClose, PanelLeftOpen, Sparkles, Sun, WifiOff } from 'lucide-react';
+import {
+  Flame,
+  Mail,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sparkles,
+  Sun,
+  WifiOff,
+} from 'lucide-react';
 import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import { type Language } from '@/i18n/translations';
 import {
@@ -55,7 +64,13 @@ const PRIMARY_TABS: Array<{
     hrefEn: '/en?tab=leaderboard',
   },
   { id: 'duel', labelKey: 'dockDuel', icon: 'duel', hrefTr: '/?tab=duel', hrefEn: '/en?tab=duel' },
-  { id: 'diploma', labelKey: 'dockDiploma', icon: 'profile', hrefTr: '/?tab=profile', hrefEn: '/en?tab=profile' },
+  {
+    id: 'diploma',
+    labelKey: 'dockDiploma',
+    icon: 'profile',
+    hrefTr: '/?tab=profile',
+    hrefEn: '/en?tab=profile',
+  },
 ];
 
 export default function DesktopLeftNav({
@@ -237,10 +252,15 @@ export default function DesktopLeftNav({
         </div>
       ) : (
         <div className="mb-5 flex items-center justify-between gap-2 px-1.5">
-          <Link href={activeUiLang === 'en' ? '/en' : '/'} className="flex min-w-0 items-center gap-2.5">
+          <Link
+            href={activeUiLang === 'en' ? '/en' : '/'}
+            className="flex min-w-0 items-center gap-2.5"
+          >
             <BrandLogo size={36} id="desktop-nav-brand" />
             <div className="min-w-0">
-              <p className="font-display text-base font-extrabold tracking-tight text-cik-text">Scrolly</p>
+              <p className="font-display text-base font-extrabold tracking-tight text-cik-text">
+                Scrolly
+              </p>
               <p className="text-[11px] font-medium text-cik-text-2">{chrome.brandSub}</p>
             </div>
           </Link>
@@ -287,17 +307,11 @@ export default function DesktopLeftNav({
           className={`mt-1 ${navItemCls(studioActive)} ${isCollapsed ? '' : 'justify-between'}`}
         >
           {isCollapsed ? (
-            <Sparkles
-              className="h-5 w-5 shrink-0 text-cik-cta"
-              aria-hidden="true"
-            />
+            <Sparkles className="h-5 w-5 shrink-0 text-cik-cta" aria-hidden="true" />
           ) : (
             <>
               <span className="flex min-w-0 items-center gap-3">
-                <Sparkles
-                  className="h-5 w-5 shrink-0 text-cik-cta"
-                  aria-hidden="true"
-                />
+                <Sparkles className="h-5 w-5 shrink-0 text-cik-cta" aria-hidden="true" />
                 <span className="truncate">{chrome.creatorStudio}</span>
               </span>
               <span className="shrink-0 rounded-md bg-cik-cta/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-cik-cta">

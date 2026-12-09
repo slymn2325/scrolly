@@ -36,23 +36,140 @@ function sleep(ms: number): Promise<void> {
 }
 
 const ABSTRACT_VISUAL_STOPWORDS = new Set([
-  'the', 'a', 'an', 'and', 'or', 'of', 'in', 'on', 'at', 'to', 'for', 'from', 'by',
-  'with', 'is', 'are', 'was', 'were', 'be', 'been', 'being', 'can', 'could', 'would',
-  'should', 'may', 'might', 'will', 'than', 'that', 'this', 'these', 'those', 'your',
-  'our', 'their', 'its', 'only', 'more', 'most', 'nearly', 'almost', 'over', 'under',
-  'about', 'around', 'just', 'into', 'like', 'not', 'every', 'each', 'many', 'much',
-  'very', 'even', 'also', 'between', 'through', 'during', 'before', 'after', 'how',
-  'why', 'what', 'when', 'where', 'which', 'who', 'fact', 'facts', 'average', 'percent',
-  'percentage', 'ratio', 'probability', 'odds', 'chance', 'number', 'numbers', 'data',
-  'study', 'research', 'survey', 'statistic', 'statistics', 'record', 'records', 'world',
-  'global', 'daily', 'yearly', 'annual', 'million', 'billion', 'trillion', 'thousand',
-  'hundred', 'times', 'faster', 'slower', 'bigger', 'smaller', 'larger', 'longer',
-  'higher', 'lower', 'second', 'minute', 'hour', 'year', 'years', 'days', 'tr', 'en',
+  'the',
+  'a',
+  'an',
+  'and',
+  'or',
+  'of',
+  'in',
+  'on',
+  'at',
+  'to',
+  'for',
+  'from',
+  'by',
+  'with',
+  'is',
+  'are',
+  'was',
+  'were',
+  'be',
+  'been',
+  'being',
+  'can',
+  'could',
+  'would',
+  'should',
+  'may',
+  'might',
+  'will',
+  'than',
+  'that',
+  'this',
+  'these',
+  'those',
+  'your',
+  'our',
+  'their',
+  'its',
+  'only',
+  'more',
+  'most',
+  'nearly',
+  'almost',
+  'over',
+  'under',
+  'about',
+  'around',
+  'just',
+  'into',
+  'like',
+  'not',
+  'every',
+  'each',
+  'many',
+  'much',
+  'very',
+  'even',
+  'also',
+  'between',
+  'through',
+  'during',
+  'before',
+  'after',
+  'how',
+  'why',
+  'what',
+  'when',
+  'where',
+  'which',
+  'who',
+  'fact',
+  'facts',
+  'average',
+  'percent',
+  'percentage',
+  'ratio',
+  'probability',
+  'odds',
+  'chance',
+  'number',
+  'numbers',
+  'data',
+  'study',
+  'research',
+  'survey',
+  'statistic',
+  'statistics',
+  'record',
+  'records',
+  'world',
+  'global',
+  'daily',
+  'yearly',
+  'annual',
+  'million',
+  'billion',
+  'trillion',
+  'thousand',
+  'hundred',
+  'times',
+  'faster',
+  'slower',
+  'bigger',
+  'smaller',
+  'larger',
+  'longer',
+  'higher',
+  'lower',
+  'second',
+  'minute',
+  'hour',
+  'year',
+  'years',
+  'days',
+  'tr',
+  'en',
 ]);
 
 const GENERIC_SINGLE_QUERY_WORDS = new Set([
-  'space', 'nature', 'science', 'history', 'body', 'human', 'record', 'records',
-  'stat', 'stats', 'statistics', 'fact', 'facts', 'discovery', 'world', 'data',
+  'space',
+  'nature',
+  'science',
+  'history',
+  'body',
+  'human',
+  'record',
+  'records',
+  'stat',
+  'stats',
+  'statistics',
+  'fact',
+  'facts',
+  'discovery',
+  'world',
+  'data',
 ]);
 
 const CATEGORY_VISUAL_FALLBACKS: Record<string, string> = {
@@ -338,12 +455,7 @@ function extractVisualTokens(text?: string | null): string[] {
     .replace(/[^a-z\s-]/g, ' ')
     .split(/[\s-]+/)
     .map((w) => w.trim())
-    .filter(
-      (w) =>
-        w.length >= 3 &&
-        w.length <= 22 &&
-        !ABSTRACT_VISUAL_STOPWORDS.has(w)
-    );
+    .filter((w) => w.length >= 3 && w.length <= 22 && !ABSTRACT_VISUAL_STOPWORDS.has(w));
 
   const unique: string[] = [];
   const seen = new Set<string>();
@@ -369,7 +481,9 @@ export function buildSpecificGifQuery(input: GifMatchInput): string | null {
   }
 
   const titleTokens = extractVisualTokens(input.en?.title || input.titleEn || input.title);
-  const summaryTokens = extractVisualTokens(input.en?.factText || input.summaryEn || input.factText);
+  const summaryTokens = extractVisualTokens(
+    input.en?.factText || input.summaryEn || input.factText
+  );
   const slugTokens = extractVisualTokens(input.slug || input.en?.slug || input.id);
 
   const merged: string[] = [];
@@ -386,14 +500,13 @@ export function buildSpecificGifQuery(input: GifMatchInput): string | null {
     return sanitizeVisualQuery(merged.slice(0, 3).join(' '));
   }
 
-  const catKey = String(input.category || '').trim().toLowerCase();
+  const catKey = String(input.category || '')
+    .trim()
+    .toLowerCase();
   const catFallback = CATEGORY_VISUAL_FALLBACKS[catKey] || 'science cosmos discovery';
   if (merged.length === 1) {
     const firstCatWord = catFallback.split(' ')[0];
-    const combined =
-      merged[0] === firstCatWord
-        ? catFallback
-        : `${merged[0]} ${firstCatWord}`;
+    const combined = merged[0] === firstCatWord ? catFallback : `${merged[0]} ${firstCatWord}`;
     return sanitizeVisualQuery(combined);
   }
 
@@ -403,8 +516,13 @@ export function buildSpecificGifQuery(input: GifMatchInput): string | null {
 /**
  * Broader 1–2 word keyword + category fallback when a specific query yields no clean GIF.
  */
-export function buildBroaderGifFallbackQuery(input: GifMatchInput, specificQuery?: string | null): string | null {
-  const catKey = String(input.category || '').trim().toLowerCase();
+export function buildBroaderGifFallbackQuery(
+  input: GifMatchInput,
+  specificQuery?: string | null
+): string | null {
+  const catKey = String(input.category || '')
+    .trim()
+    .toLowerCase();
   const catFallback = CATEGORY_VISUAL_FALLBACKS[catKey] || 'science cosmos';
   const catWords = catFallback.split(' ').filter(Boolean);
 
@@ -461,9 +579,28 @@ const VOCAB_VISUAL_QUERY_OVERRIDES: Record<string, string> = {
 };
 
 const VOCAB_META_STOPWORDS = new Set([
-  'someone', 'something', 'person', 'people', 'thing', 'things', 'making',
-  'showing', 'having', 'doing', 'being', 'able', 'manner', 'quality', 'state',
-  'action', 'process', 'express', 'describes', 'related', 'meaning', 'word',
+  'someone',
+  'something',
+  'person',
+  'people',
+  'thing',
+  'things',
+  'making',
+  'showing',
+  'having',
+  'doing',
+  'being',
+  'able',
+  'manner',
+  'quality',
+  'state',
+  'action',
+  'process',
+  'express',
+  'describes',
+  'related',
+  'meaning',
+  'word',
 ]);
 
 /**
@@ -559,7 +696,9 @@ export async function resolveServerGifForQuery(
 }
 
 function resolveSlugFromInput(input: GifMatchInput): string {
-  return String(input.slug || input.en?.slug || input.id || '').trim().slice(0, 160);
+  return String(input.slug || input.en?.slug || input.id || '')
+    .trim()
+    .slice(0, 160);
 }
 
 function normalizeMatchInput(entry: GifMatchInput | FactCard | { fact: FactCard }): GifMatchInput {
@@ -770,8 +909,12 @@ export async function matchAndPersistFactGifServer(
 export async function matchAndPersistVocabularyGifServer(
   input: VocabGifMatchInput
 ): Promise<MatchFactGifResult> {
-  const cleanWord = String(input.word || '').trim().slice(0, 120);
-  const lookupKey = String(input.id || cleanWord).trim().slice(0, 160);
+  const cleanWord = String(input.word || '')
+    .trim()
+    .slice(0, 120);
+  const lookupKey = String(input.id || cleanWord)
+    .trim()
+    .slice(0, 160);
   const existingInlineUrl = String(input.gifUrl || '').trim();
   const gifQuery = buildVocabularyGifQuery({
     word: cleanWord,
@@ -873,7 +1016,12 @@ export async function matchAndPersistVocabularyGifServer(
 
   const searchResult = await resolveServerGifForQuery(gifQuery, { expectedTerms });
   if (!searchResult.gifUrl) {
-    if (lookupKey && hasDatabaseUrl() && !searchResult.quotaExhausted && !searchResult.rateLimited) {
+    if (
+      lookupKey &&
+      hasDatabaseUrl() &&
+      !searchResult.quotaExhausted &&
+      !searchResult.rateLimited
+    ) {
       await updateVocabularyGifQueryOnlyDb(lookupKey, gifQuery, cleanWord);
     }
     return {
@@ -1069,9 +1217,8 @@ export async function backfillMissingFactGifsServer(
       };
     }
 
-    const acquiredLock = options?.allowMemoryOnly && !hasDatabaseUrl()
-      ? true
-      : await acquirePostgresGifMatchingLock();
+    const acquiredLock =
+      options?.allowMemoryOnly && !hasDatabaseUrl() ? true : await acquirePostgresGifMatchingLock();
     if (!acquiredLock) {
       return {
         attempted: 0,
@@ -1262,7 +1409,8 @@ export function scheduleMissingFactGifsBackfill(
   const normalized = entries ? entries.map(normalizeMatchInput) : null;
   const missing = normalized
     ? normalized.filter(
-        (item) => resolveSlugFromInput(item).length > 0 && !(item.gifUrl && String(item.gifUrl).trim())
+        (item) =>
+          resolveSlugFromInput(item).length > 0 && !(item.gifUrl && String(item.gifUrl).trim())
       )
     : null;
   if (missing && missing.length === 0) {

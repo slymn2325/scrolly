@@ -203,7 +203,10 @@ function buildVocabQuizEntry(
   const enOptions: [string, string, string] = [card.word, fallbackEn1, fallbackEn2];
 
   const sourceOpts = Array.isArray(card.quizOptions)
-    ? card.quizOptions.map((o) => o.trim()).filter(Boolean).slice(0, 4)
+    ? card.quizOptions
+        .map((o) => o.trim())
+        .filter(Boolean)
+        .slice(0, 4)
     : [];
   let validTrOpts: [string, string, string];
   let validTrIdx: 0 | 1 | 2;
@@ -316,8 +319,7 @@ export default function MemoryQuizCard({
 
   const effectiveQuestions = useMemo<EffectiveQuizEntry[]>(() => {
     const staticVocab = getVocabularyFacts();
-    const poolVocab =
-      vocabularyPool && vocabularyPool.length > 0 ? vocabularyPool : staticVocab;
+    const poolVocab = vocabularyPool && vocabularyPool.length > 0 ? vocabularyPool : staticVocab;
     const vocabMap = new Map<string, VocabularyCard>();
     for (const v of staticVocab) vocabMap.set(v.id, v);
     for (const v of poolVocab) vocabMap.set(v.id, v);
@@ -397,9 +399,7 @@ export default function MemoryQuizCard({
 
   const quizSpoilerTarget = useMemo<SpoilerTarget | null>(() => {
     if (!localized) return null;
-    const optionHints = extractNumericHintsFromText(
-      prepared.options[prepared.correctIndex] ?? ''
-    );
+    const optionHints = extractNumericHintsFromText(prepared.options[prepared.correctIndex] ?? '');
     const ch = localized.guessChallenge;
     if (ch && typeof ch.correctValue === 'number' && Number.isFinite(ch.correctValue)) {
       return {
@@ -487,18 +487,13 @@ export default function MemoryQuizCard({
       vibrateTap(8);
       setSelectedOption(optionIdx);
       const correct = optionIdx === prepared.correctIndex;
-      void trackEvent(
-        currentEntry.id,
-        currentEntry.sourceCategory,
-        'quiz_answer',
-        {
-          correct,
-          category: currentEntry.sourceCategory,
-          mode: quizMode,
-          surface: 'quiz_modal',
-          award_xp: false,
-        }
-      );
+      void trackEvent(currentEntry.id, currentEntry.sourceCategory, 'quiz_answer', {
+        correct,
+        category: currentEntry.sourceCategory,
+        mode: quizMode,
+        surface: 'quiz_modal',
+        award_xp: false,
+      });
       if (correct) {
         const nextStreak = comboStreak + 1;
         const gained = 100 + 25 * nextStreak;
@@ -627,10 +622,7 @@ export default function MemoryQuizCard({
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
-      if (
-        !hasAnswered &&
-        (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4')
-      ) {
+      if (!hasAnswered && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4')) {
         const idx = Number(e.key) - 1;
         if (idx >= 0 && idx < prepared.options.length) {
           e.preventDefault();
@@ -673,19 +665,15 @@ export default function MemoryQuizCard({
   const optionLetters = ['A', 'B', 'C', 'D'] as const;
   const multiplierLabel = formatComboMultiplier(comboStreak);
   const topicExplanation =
-    localized.quiz.explanation?.trim() ||
-    highlights?.keyInsight ||
-    localized.factText;
+    localized.quiz.explanation?.trim() || highlights?.keyInsight || localized.factText;
   const resolvedSource = localized.sourceName || currentEntry.sourceName || localized.sourceHint;
   const resolvedVocabPos = currentEntry.vocabMeta
     ? resolveVocabPosLabel(currentEntry.vocabMeta.partOfSpeech as VocabPartOfSpeech, lang)
     : '';
   const hideVocabTargetBeforeAnswer = Boolean(
     currentEntry.vocabMeta &&
-      !hasAnswered &&
-      !localized.quiz.question
-        .toLowerCase()
-        .includes(currentEntry.vocabMeta.word.toLowerCase())
+    !hasAnswered &&
+    !localized.quiz.question.toLowerCase().includes(currentEntry.vocabMeta.word.toLowerCase())
   );
 
   const optionStyle = (idx: number) => {
@@ -708,136 +696,113 @@ export default function MemoryQuizCard({
       data-testid="memory-quiz-card"
       className="mx-auto flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-cik-line bg-cik-surface text-cik-text shadow-sm"
     >
-      <div
-        ref={scrollBodyRef}
-        className="p-5 pb-8 sm:p-6 lg:p-8"
-      >
-      {isDuelMode && (
-        <div
-          data-testid="duel-active-banner"
-          className="cik-footnote mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-cik-text dark:border-indigo-500/30 dark:bg-indigo-500/15"
-        >
-          <span className="inline-flex items-center gap-2">
-            <Swords size={16} strokeWidth={2} aria-hidden="true" />
-            <span>
-              {scrollaLabel}
-              {duelConfig?.challengerName ? ` · vs ${duelConfig.challengerName}` : ''}
+      <div ref={scrollBodyRef} className="p-5 pb-8 sm:p-6 lg:p-8">
+        {isDuelMode && (
+          <div
+            data-testid="duel-active-banner"
+            className="cik-footnote mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-cik-text dark:border-indigo-500/30 dark:bg-indigo-500/15"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Swords size={16} strokeWidth={2} aria-hidden="true" />
+              <span>
+                {scrollaLabel}
+                {duelConfig?.challengerName ? ` · vs ${duelConfig.challengerName}` : ''}
+              </span>
             </span>
+            <div className="flex items-center gap-2">
+              {duelConfig?.duelId && duelConfig.duelId.length <= 8 && (
+                <span className="cik-caption-2 rounded-pill bg-cik-bg-elevated px-2 py-1 font-mono tracking-widest text-cik-text">
+                  {duelConfig.duelId}
+                </span>
+              )}
+              {duelConfig &&
+                (duelConfig.isBotPractice || !duelConfig.duelId ? (
+                  <span className="cik-caption-2 cik-tabular rounded-pill bg-cik-butter px-2 py-1 text-cik-butter-text">
+                    {t.duelChallengerScore}: {duelConfig.targetScore}
+                  </span>
+                ) : (
+                  <span
+                    data-testid="duel-live-pill"
+                    className="cik-caption-2 rounded-pill bg-cik-mint px-2 py-1 text-cik-mint-text"
+                  >
+                    {lang === 'tr' ? 'Canlı' : 'Live'}
+                  </span>
+                ))}
+            </div>
+          </div>
+        )}
+
+        <div className="mb-3 flex gap-1" data-testid="quiz-progress-segments" aria-hidden="true">
+          {effectiveQuestions.map((question, segmentIndex) => (
+            <span
+              key={question.id}
+              className={`h-1.5 flex-1 rounded-full ${
+                segmentIndex < solvedCount
+                  ? 'bg-cik-cta'
+                  : segmentIndex === currentIndex && !hasAnswered
+                    ? 'bg-indigo-400'
+                    : 'bg-cik-surface-2'
+              }`}
+            />
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="cik-footnote inline-flex items-center gap-2 rounded-xl bg-indigo-50 px-3 py-1 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+            {isDuelMode ? (
+              <Swords size={16} strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <Brain size={16} strokeWidth={2} aria-hidden="true" />
+            )}
+            {modeLabel}
           </span>
           <div className="flex items-center gap-2">
-            {duelConfig?.duelId && duelConfig.duelId.length <= 8 && (
-              <span className="cik-caption-2 rounded-pill bg-cik-bg-elevated px-2 py-1 font-mono tracking-widest text-cik-text">
-                {duelConfig.duelId}
+            {comboStreak > 0 && (
+              <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 rounded-xl bg-cik-butter px-2.5 py-1 text-cik-butter-text">
+                <Flame size={16} strokeWidth={2} aria-hidden="true" />
+                {comboStreak}x · {multiplierLabel}
               </span>
             )}
-            {duelConfig &&
-              (duelConfig.isBotPractice || !duelConfig.duelId ? (
-                <span className="cik-caption-2 cik-tabular rounded-pill bg-cik-butter px-2 py-1 text-cik-butter-text">
-                  {t.duelChallengerScore}: {duelConfig.targetScore}
-                </span>
-              ) : (
-                <span
-                  data-testid="duel-live-pill"
-                  className="cik-caption-2 rounded-pill bg-cik-mint px-2 py-1 text-cik-mint-text"
-                >
-                  {lang === 'tr' ? 'Canlı' : 'Live'}
-                </span>
-              ))}
+            <span
+              data-testid="quiz-timer"
+              className={`cik-footnote cik-tabular inline-flex items-center gap-1 rounded-xl px-3 py-1 ${
+                urgentTimer || timedOut
+                  ? 'bg-cik-butter text-cik-butter-text'
+                  : 'bg-cik-surface-2 text-cik-text'
+              }`}
+            >
+              <Timer size={16} strokeWidth={2} aria-hidden="true" />
+              <span>{timeLeft}s</span>
+            </span>
           </div>
         </div>
-      )}
 
-      <div
-        className="mb-3 flex gap-1"
-        data-testid="quiz-progress-segments"
-        aria-hidden="true"
-      >
-        {effectiveQuestions.map((question, segmentIndex) => (
-          <span
-            key={question.id}
-            className={`h-1.5 flex-1 rounded-full ${
-              segmentIndex < solvedCount
-                ? 'bg-cik-cta'
-                : segmentIndex === currentIndex && !hasAnswered
-                  ? 'bg-indigo-400'
-                  : 'bg-cik-surface-2'
+        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-cik-surface-2">
+          <motion.div
+            animate={{ scaleX: timerPct / 100 }}
+            transition={reduced ? { duration: 0.15 } : { duration: 0.4, ease: 'linear' }}
+            style={{ originX: 0 }}
+            className={`h-full w-full rounded-full ${
+              urgentTimer || timedOut ? 'bg-cik-butter' : 'bg-cik-cta'
             }`}
           />
-        ))}
-      </div>
+        </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="cik-footnote inline-flex items-center gap-2 rounded-xl bg-indigo-50 px-3 py-1 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-          {isDuelMode ? (
-            <Swords size={16} strokeWidth={2} aria-hidden="true" />
-          ) : (
-            <Brain size={16} strokeWidth={2} aria-hidden="true" />
-          )}
-          {modeLabel}
-        </span>
-        <div className="flex items-center gap-2">
-          {comboStreak > 0 && (
-            <span className="cik-caption-2 cik-tabular inline-flex items-center gap-1 rounded-xl bg-cik-butter px-2.5 py-1 text-cik-butter-text">
-              <Flame size={16} strokeWidth={2} aria-hidden="true" />
-              {comboStreak}x · {multiplierLabel}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="cik-footnote cik-tabular inline-flex items-center gap-1 rounded-pill bg-cik-butter px-3 py-1 text-cik-butter-text">
+              +{totalScore} XP
             </span>
-          )}
-          <span
-            data-testid="quiz-timer"
-            className={`cik-footnote cik-tabular inline-flex items-center gap-1 rounded-xl px-3 py-1 ${
-              urgentTimer || timedOut
-                ? 'bg-cik-butter text-cik-butter-text'
-                : 'bg-cik-surface-2 text-cik-text'
-            }`}
-          >
-            <Timer size={16} strokeWidth={2} aria-hidden="true" />
-            <span>{timeLeft}s</span>
-          </span>
-        </div>
-      </div>
-
-      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-cik-surface-2">
-        <motion.div
-          animate={{ scaleX: timerPct / 100 }}
-          transition={reduced ? { duration: 0.15 } : { duration: 0.4, ease: 'linear' }}
-          style={{ originX: 0 }}
-          className={`h-full w-full rounded-full ${
-            urgentTimer || timedOut ? 'bg-cik-butter' : 'bg-cik-cta'
-          }`}
-        />
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="cik-footnote cik-tabular inline-flex items-center gap-1 rounded-pill bg-cik-butter px-3 py-1 text-cik-butter-text">
-            +{totalScore} XP
-          </span>
-          <span
-            data-testid="quiz-progress-counter"
-            className="cik-caption-2 cik-tabular inline-flex items-center rounded-pill bg-cik-surface-2 px-2.5 py-1 text-cik-text-2"
-          >
-            {lang === 'tr'
-              ? `Çözülen: ${solvedCount}/${totalCount} · Soru ${currentIndex + 1}/${totalCount}`
-              : `Solved: ${solvedCount}/${totalCount} · Q ${currentIndex + 1}/${totalCount}`}
-          </span>
-        </div>
-        <span className="cik-footnote inline-flex items-center gap-2 text-cik-text-2">
-          <img
-            src={catMeta.iconPath}
-            alt=""
-            aria-hidden="true"
-            width={16}
-            height={16}
-            className="h-4 w-4 shrink-0 object-contain"
-          />
-          {catMeta.label[lang]}
-          {quizMode === 'weekly' ? <span className="cik-tabular">· 2x</span> : null}
-        </span>
-      </div>
-
-      <div className="my-4 rounded-cik-md bg-cik-surface-2 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="cik-footnote inline-flex items-center gap-2 text-cik-text-2">
+            <span
+              data-testid="quiz-progress-counter"
+              className="cik-caption-2 cik-tabular inline-flex items-center rounded-pill bg-cik-surface-2 px-2.5 py-1 text-cik-text-2"
+            >
+              {lang === 'tr'
+                ? `Çözülen: ${solvedCount}/${totalCount} · Soru ${currentIndex + 1}/${totalCount}`
+                : `Solved: ${solvedCount}/${totalCount} · Q ${currentIndex + 1}/${totalCount}`}
+            </span>
+          </div>
+          <span className="cik-footnote inline-flex items-center gap-2 text-cik-text-2">
             <img
               src={catMeta.iconPath}
               alt=""
@@ -846,124 +811,140 @@ export default function MemoryQuizCard({
               height={16}
               className="h-4 w-4 shrink-0 object-contain"
             />
-            <span>{localized.tag || catMeta.label[lang]}</span>
-          </p>
-          {currentEntry.vocabMeta && !hideVocabTargetBeforeAnswer ? (
-            <button
-              type="button"
-              data-testid="quiz-vocab-listen-btn"
-              onClick={() => {
-                onButtonPop();
-                speakVocabularyText(currentEntry.vocabMeta!.word, 'en-US');
-              }}
-              className="cik-caption-2 inline-flex min-h-11 items-center gap-1 rounded-xl border border-cik-line bg-cik-surface px-3 text-cik-text hover:bg-cik-surface-2 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
-            >
-              <Volume2 size={16} strokeWidth={2} aria-hidden="true" />
-              <span>{lang === 'tr' ? 'Dinle' : 'Listen'}</span>
-            </button>
-          ) : null}
+            {catMeta.label[lang]}
+            {quizMode === 'weekly' ? <span className="cik-tabular">· 2x</span> : null}
+          </span>
         </div>
-        {hideVocabTargetBeforeAnswer ? (
-          <p
-            data-testid="quiz-mystery-word-badge"
-            className="cik-footnote mt-2 inline-flex items-center gap-2 text-cik-text"
-          >
-            <HelpCircle size={16} strokeWidth={2} aria-hidden="true" />
-            <span>
-              {lang === 'tr' ? 'Gizli kelime' : 'Mystery word'} · {resolvedVocabPos}
-            </span>
-          </p>
-        ) : (
-          <p data-testid="quiz-anchor-title" className="cik-subhead mt-2 text-cik-text-2">
-            <SpoilerRevealText
-              text={localized.title}
-              target={quizSpoilerTarget}
-              revealed={hasAnswered}
-              badgeLabel={lang === 'tr' ? 'Gizli cevap' : 'Hidden answer'}
-            />
-          </p>
-        )}
-        <h2 data-testid="quiz-question-text" className="cik-title-3 mt-2 text-cik-text">
-          {localized.quiz.question}
-        </h2>
-      </div>
 
-      <div className="flex flex-col gap-2">
-        {prepared.options.map((optText, idx) => {
-          const isThisSelected = selectedOption === idx;
-          const isThisCorrect = idx === prepared.correctIndex;
-          return (
-            <motion.button
-              key={`${currentEntry.id}-${idx}`}
-              type="button"
-              whileTap={!hasAnswered && !reduced ? { scale: 0.96 } : undefined}
-              disabled={hasAnswered || rewardWatching}
-              onClick={() => handleSelectOption(idx)}
-              data-testid={`quiz-option-${idx}`}
-              className={`cik-callout flex min-h-14 w-full items-center justify-between gap-3 rounded-xl px-4 text-left focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus ${optionStyle(idx)}`}
+        <div className="my-4 rounded-cik-md bg-cik-surface-2 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="cik-footnote inline-flex items-center gap-2 text-cik-text-2">
+              <img
+                src={catMeta.iconPath}
+                alt=""
+                aria-hidden="true"
+                width={16}
+                height={16}
+                className="h-4 w-4 shrink-0 object-contain"
+              />
+              <span>{localized.tag || catMeta.label[lang]}</span>
+            </p>
+            {currentEntry.vocabMeta && !hideVocabTargetBeforeAnswer ? (
+              <button
+                type="button"
+                data-testid="quiz-vocab-listen-btn"
+                onClick={() => {
+                  onButtonPop();
+                  speakVocabularyText(currentEntry.vocabMeta!.word, 'en-US');
+                }}
+                className="cik-caption-2 inline-flex min-h-11 items-center gap-1 rounded-xl border border-cik-line bg-cik-surface px-3 text-cik-text hover:bg-cik-surface-2 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus"
+              >
+                <Volume2 size={16} strokeWidth={2} aria-hidden="true" />
+                <span>{lang === 'tr' ? 'Dinle' : 'Listen'}</span>
+              </button>
+            ) : null}
+          </div>
+          {hideVocabTargetBeforeAnswer ? (
+            <p
+              data-testid="quiz-mystery-word-badge"
+              className="cik-footnote mt-2 inline-flex items-center gap-2 text-cik-text"
             >
-              <span className="flex min-w-0 flex-1 items-center gap-3">
-                <span className="cik-footnote flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cik-bg-elevated text-cik-text">
-                  {optionLetters[idx] ?? idx + 1}
-                </span>
-                <span className="min-w-0 flex-1">{optText}</span>
-              </span>
-              {hasAnswered && isThisCorrect && (
-                <CheckCircle2 size={20} strokeWidth={2} className="shrink-0" aria-hidden="true" />
-              )}
-              {hasAnswered && isThisSelected && !isThisCorrect && (
-                <XCircle size={20} strokeWidth={2} className="shrink-0" aria-hidden="true" />
-              )}
-            </motion.button>
-          );
-        })}
-      </div>
-
-      {!rewardUsed && (timeLeft <= 20 || timedOut) && (
-        <Button
-          tone="ghost"
-          data-testid="quiz-reward-time-btn"
-          disabled={rewardWatching}
-          onClick={handleWatchRewardTime}
-          className="mt-3 w-full bg-cik-butter text-cik-butter-text"
-        >
-          {rewardWatching ? t.rewardWatchingAd : t.rewardPlus15Btn}
-        </Button>
-      )}
-
-      <AnimatePresence>
-        {hasAnswered && (
-          <motion.div
-            ref={explanationRef}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            aria-live="polite"
-            className={`mt-3 rounded-xl p-4 ${
-              isCorrect ? 'bg-cik-mint text-cik-mint-text' : 'bg-cik-rose text-cik-rose-text'
-            }`}
-          >
-            <p className="cik-headline cik-tabular inline-flex items-center gap-2">
-              {!timedOut && isCorrect && comboStreak >= 2 && (
-                <Flame size={16} strokeWidth={2} aria-hidden="true" />
-              )}
+              <HelpCircle size={16} strokeWidth={2} aria-hidden="true" />
               <span>
-                {timedOut
-                  ? t.quizTimeUp
-                  : isCorrect
-                    ? `${t.quizCorrect} (+${lastGainedXp} XP)`
-                    : t.quizWrong}
+                {lang === 'tr' ? 'Gizli kelime' : 'Mystery word'} · {resolvedVocabPos}
               </span>
             </p>
-            <p className="cik-callout mt-2">{topicExplanation}</p>
-            {resolvedSource ? (
-              <p className="cik-footnote mt-2 inline-flex items-center gap-2">
-                <BookOpen size={16} strokeWidth={2} aria-hidden="true" />
-                <span>{resolvedSource}</span>
-              </p>
-            ) : null}
-          </motion.div>
+          ) : (
+            <p data-testid="quiz-anchor-title" className="cik-subhead mt-2 text-cik-text-2">
+              <SpoilerRevealText
+                text={localized.title}
+                target={quizSpoilerTarget}
+                revealed={hasAnswered}
+                badgeLabel={lang === 'tr' ? 'Gizli cevap' : 'Hidden answer'}
+              />
+            </p>
+          )}
+          <h2 data-testid="quiz-question-text" className="cik-title-3 mt-2 text-cik-text">
+            {localized.quiz.question}
+          </h2>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          {prepared.options.map((optText, idx) => {
+            const isThisSelected = selectedOption === idx;
+            const isThisCorrect = idx === prepared.correctIndex;
+            return (
+              <motion.button
+                key={`${currentEntry.id}-${idx}`}
+                type="button"
+                whileTap={!hasAnswered && !reduced ? { scale: 0.96 } : undefined}
+                disabled={hasAnswered || rewardWatching}
+                onClick={() => handleSelectOption(idx)}
+                data-testid={`quiz-option-${idx}`}
+                className={`cik-callout flex min-h-14 w-full items-center justify-between gap-3 rounded-xl px-4 text-left focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus ${optionStyle(idx)}`}
+              >
+                <span className="flex min-w-0 flex-1 items-center gap-3">
+                  <span className="cik-footnote flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cik-bg-elevated text-cik-text">
+                    {optionLetters[idx] ?? idx + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">{optText}</span>
+                </span>
+                {hasAnswered && isThisCorrect && (
+                  <CheckCircle2 size={20} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+                )}
+                {hasAnswered && isThisSelected && !isThisCorrect && (
+                  <XCircle size={20} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+                )}
+              </motion.button>
+            );
+          })}
+        </div>
+
+        {!rewardUsed && (timeLeft <= 20 || timedOut) && (
+          <Button
+            tone="ghost"
+            data-testid="quiz-reward-time-btn"
+            disabled={rewardWatching}
+            onClick={handleWatchRewardTime}
+            className="mt-3 w-full bg-cik-butter text-cik-butter-text"
+          >
+            {rewardWatching ? t.rewardWatchingAd : t.rewardPlus15Btn}
+          </Button>
         )}
-      </AnimatePresence>
+
+        <AnimatePresence>
+          {hasAnswered && (
+            <motion.div
+              ref={explanationRef}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              aria-live="polite"
+              className={`mt-3 rounded-xl p-4 ${
+                isCorrect ? 'bg-cik-mint text-cik-mint-text' : 'bg-cik-rose text-cik-rose-text'
+              }`}
+            >
+              <p className="cik-headline cik-tabular inline-flex items-center gap-2">
+                {!timedOut && isCorrect && comboStreak >= 2 && (
+                  <Flame size={16} strokeWidth={2} aria-hidden="true" />
+                )}
+                <span>
+                  {timedOut
+                    ? t.quizTimeUp
+                    : isCorrect
+                      ? `${t.quizCorrect} (+${lastGainedXp} XP)`
+                      : t.quizWrong}
+                </span>
+              </p>
+              <p className="cik-callout mt-2">{topicExplanation}</p>
+              {resolvedSource ? (
+                <p className="cik-footnote mt-2 inline-flex items-center gap-2">
+                  <BookOpen size={16} strokeWidth={2} aria-hidden="true" />
+                  <span>{resolvedSource}</span>
+                </p>
+              ) : null}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       <div className="flex shrink-0 flex-col gap-2 border-t border-cik-line bg-cik-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">

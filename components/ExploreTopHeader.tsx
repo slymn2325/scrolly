@@ -75,7 +75,11 @@ export default function ExploreTopHeader({
       }
     };
     const onPointerDown = (event: PointerEvent) => {
-      if (menuRef.current && event.target instanceof Node && menuRef.current.contains(event.target)) {
+      if (
+        menuRef.current &&
+        event.target instanceof Node &&
+        menuRef.current.contains(event.target)
+      ) {
         return;
       }
       setDrawerOpen(false);
@@ -96,9 +100,9 @@ export default function ExploreTopHeader({
   const categoryLabel =
     activeCategory === 'all'
       ? activeSuperGroup !== 'all' && activeGroupMeta
-        ? activeGroupMeta.label[activeUiLang] ?? activeGroupMeta.label[lang]
+        ? (activeGroupMeta.label[activeUiLang] ?? activeGroupMeta.label[lang])
         : chrome.categoryAll
-      : activeCategoryMeta.label[activeUiLang] ?? activeCategoryMeta.label[lang];
+      : (activeCategoryMeta.label[activeUiLang] ?? activeCategoryMeta.label[lang]);
 
   return (
     <header
@@ -252,7 +256,10 @@ export default function ExploreTopHeader({
           }}
           className="relative z-10 inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface-2 px-3 text-xs font-bold text-cik-text transition-colors hover:border-cik-cta/50"
         >
-          <Globe className="pointer-events-none h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
+          <Globe
+            className="pointer-events-none h-3.5 w-3.5 shrink-0 text-cik-cta"
+            aria-hidden="true"
+          />
           <span className="pointer-events-none rounded-md bg-cik-surface px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-cik-text ring-1 ring-cik-line">
             {activeUiLang.toUpperCase()}
           </span>

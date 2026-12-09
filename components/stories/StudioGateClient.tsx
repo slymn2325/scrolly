@@ -81,8 +81,7 @@ export default function StudioGateClient({
     };
 
     window.addEventListener(AUTH_CHANGED_EVENT, handleAuthChanged as EventListener);
-    return () =>
-      window.removeEventListener(AUTH_CHANGED_EVENT, handleAuthChanged as EventListener);
+    return () => window.removeEventListener(AUTH_CHANGED_EVENT, handleAuthChanged as EventListener);
   }, [refreshSession]);
 
   return (

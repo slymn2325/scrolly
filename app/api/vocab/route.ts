@@ -5,17 +5,8 @@ import {
   getAiGenerationToken,
   type GeneratedLanguagePayload,
 } from '@/lib/aiCardGenerator';
-import {
-  ensureSchema,
-  getPool,
-  getVocabularyCardsFilteredServer,
-  hasDatabaseUrl,
-} from '@/lib/db';
-import {
-  getDefaultTargetLang,
-  isEnabledLanguage,
-  type EnabledLanguageCode,
-} from '@/lib/languages';
+import { ensureSchema, getPool, getVocabularyCardsFilteredServer, hasDatabaseUrl } from '@/lib/db';
+import { getDefaultTargetLang, isEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { isSearchOrAiBot, resolveApiAppLocale } from '@/lib/locale';
 import { matchMedia3Layer, toMediaAlternativeArray } from '@/lib/mediaMatcher';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
@@ -167,9 +158,7 @@ async function enrichMediaAndPersistBatch(cards: VocabularyCard[]): Promise<Voca
       if (chosen.posterUrl) batchUsedUrls.add(chosen.posterUrl);
       const mp4Url =
         chosen.mp4Url ||
-        (chosen.type === 'video' || /\.mp4(?:$|[?#])/i.test(chosen.url)
-          ? chosen.url
-          : undefined);
+        (chosen.type === 'video' || /\.mp4(?:$|[?#])/i.test(chosen.url) ? chosen.url : undefined);
       return {
         ...card,
         gifUrl: chosen.url,
@@ -312,9 +301,7 @@ export async function GET(request: Request) {
 
     const parsedLimit = rawLimit !== null ? Number(rawLimit) : 60;
     const limit =
-      Number.isFinite(parsedLimit) && parsedLimit > 0
-        ? Math.min(200, Math.floor(parsedLimit))
-        : 60;
+      Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(200, Math.floor(parsedLimit)) : 60;
 
     const dbResult = await getVocabularyCardsFilteredServer({
       nativeLang,
@@ -363,9 +350,7 @@ export async function GET(request: Request) {
     }
 
     const pairCardCount =
-      targetLang === 'en' && nativeLang === 'tr'
-        ? mergedCards.length
-        : filteredDbCards.length;
+      targetLang === 'en' && nativeLang === 'tr' ? mergedCards.length : filteredDbCards.length;
 
     const isBot = isSearchOrAiBot(request.headers.get('user-agent'));
     const aiToken = getAiGenerationToken();
@@ -400,10 +385,7 @@ export async function GET(request: Request) {
           const isColdEmptyPair = mergedCards.length === 0;
           const recentDbWords = await loadRecentWordsForPair(targetLang, nativeLang);
           const existingWords = Array.from(
-            new Set([
-              ...recentDbWords,
-              ...mergedCards.map((c) => c.word.trim()).filter(Boolean),
-            ])
+            new Set([...recentDbWords, ...mergedCards.map((c) => c.word.trim()).filter(Boolean)])
           ).slice(0, RECENT_WORD_DEDUP_LIMIT);
 
           const initialCount = isColdEmptyPair ? FAST_FIRST_BATCH_SIZE : MICRO_BATCH_SIZE;

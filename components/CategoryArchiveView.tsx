@@ -16,11 +16,7 @@ import {
 } from 'lucide-react';
 import HtmlLangSync from '@/components/HtmlLangSync';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
-import {
-  CATEGORY_DESCRIPTIONS,
-  getCategoryMeta,
-  type Language,
-} from '@/i18n/translations';
+import { CATEGORY_DESCRIPTIONS, getCategoryMeta, type Language } from '@/i18n/translations';
 import { CATEGORY_PAGE_SIZE, categoryPagePath, categoryPageUrl } from '@/lib/categoryPages';
 import { getAllFactsServer } from '@/lib/db';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
@@ -224,9 +220,7 @@ export default async function CategoryArchiveView({
               <Link
                 href={buildCategoryHref(canonicalSlug, 'tr')}
                 className={`inline-flex min-h-11 min-w-[44px] items-center justify-center rounded-pill px-3 py-1 text-xs font-extrabold uppercase ${
-                  lang === 'tr'
-                    ? 'bg-cik-cta text-cik-on-cta'
-                    : 'text-cik-text hover:text-cik-text'
+                  lang === 'tr' ? 'bg-cik-cta text-cik-on-cta' : 'text-cik-text hover:text-cik-text'
                 }`}
               >
                 TR
@@ -234,9 +228,7 @@ export default async function CategoryArchiveView({
               <Link
                 href={buildCategoryHref(canonicalSlug, 'en')}
                 className={`inline-flex min-h-11 min-w-[44px] items-center justify-center rounded-pill px-3 py-1 text-xs font-extrabold uppercase ${
-                  lang === 'en'
-                    ? 'bg-cik-cta text-cik-on-cta'
-                    : 'text-cik-text hover:text-cik-text'
+                  lang === 'en' ? 'bg-cik-cta text-cik-on-cta' : 'text-cik-text hover:text-cik-text'
                 }`}
               >
                 EN
@@ -316,9 +308,7 @@ export default async function CategoryArchiveView({
                   <h1 className="cik-title-1 text-cik-text">{catMeta.label[lang]}</h1>
                 </div>
 
-                <p className="cik-body mt-3 text-cik-text">
-                  {description}
-                </p>
+                <p className="cik-body mt-3 text-cik-text">{description}</p>
 
                 <div className="mt-4">
                   <Link
@@ -342,10 +332,7 @@ export default async function CategoryArchiveView({
           </section>
 
           {/* Fact Articles Index Grid */}
-          <section
-            aria-labelledby="category-facts-list-heading"
-            className="mt-8"
-          >
+          <section aria-labelledby="category-facts-list-heading" className="mt-8">
             <h2
               id="category-facts-list-heading"
               className="mb-4 font-display text-lg font-bold text-cik-text sm:text-xl"
@@ -394,10 +381,7 @@ export default async function CategoryArchiveView({
                       </div>
 
                       <h3 className="mt-3 font-display text-lg font-bold leading-snug text-cik-text">
-                        <Link
-                          href={factHref}
-                          className="hover:text-cik-cta hover:underline"
-                        >
+                        <Link href={factHref} className="hover:text-cik-cta hover:underline">
                           {factContent.title}
                         </Link>
                       </h3>
@@ -429,9 +413,7 @@ export default async function CategoryArchiveView({
                     <div className="mt-4 flex items-center justify-between border-t border-cik-line pt-3">
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-cik-text">
                         <BookOpen className="h-3.5 w-3.5" />
-                        <span>
-                          {lang === 'tr' ? 'Soru & Bilimsel Açıklama' : 'Q&A & Science'}
-                        </span>
+                        <span>{lang === 'tr' ? 'Soru & Bilimsel Açıklama' : 'Q&A & Science'}</span>
                       </span>
 
                       <Link

@@ -1,6 +1,12 @@
 import type { Language } from '@/i18n/translations';
 import duplicateSlugToKeeper from '@/lib/duplicateSlugs.json';
-import type { CategoryId, FactCard, FactQuizContent, GuessChallenge, LocalizedContent } from '@/types/fact';
+import type {
+  CategoryId,
+  FactCard,
+  FactQuizContent,
+  GuessChallenge,
+  LocalizedContent,
+} from '@/types/fact';
 
 const RETIRED_DUPLICATE_SLUGS = new Set(Object.keys(duplicateSlugToKeeper));
 
@@ -8,10 +14,7 @@ export type { FactCard, FactQuizContent, GuessChallenge, LocalizedContent };
 export type FactCardData = FactCard;
 export type FactQuizItem = FactQuizContent;
 
-function buildFallbackGuessChallenge(
-  factId: string,
-  localized: LocalizedContent
-): GuessChallenge {
+function buildFallbackGuessChallenge(factId: string, localized: LocalizedContent): GuessChallenge {
   if (localized.guessChallenge) {
     return localized.guessChallenge;
   }
@@ -235,11 +238,11 @@ export function factHasLocale(fact: FactCard, lang: 'tr' | 'en'): boolean {
   const content = fact[lang];
   return Boolean(
     content &&
-      content.title.trim() &&
-      content.factText.trim() &&
-      content.slug.trim() &&
-      content.quiz?.question &&
-      content.quiz.options?.length === 3
+    content.title.trim() &&
+    content.factText.trim() &&
+    content.slug.trim() &&
+    content.quiz?.question &&
+    content.quiz.options?.length === 3
   );
 }
 
@@ -283,15 +286,11 @@ export function getRelatedFactsFromPool(
   const isNotCurrent = (item: FactCard) =>
     item.id !== fact.id && getFactPrimarySlug(item) !== targetSlug;
 
-  const sameCategory = pool.filter(
-    (item) => isNotCurrent(item) && item.category === fact.category
-  );
+  const sameCategory = pool.filter((item) => isNotCurrent(item) && item.category === fact.category);
   if (sameCategoryOnly) {
     return sameCategory.slice(0, limit);
   }
-  const others = pool.filter(
-    (item) => isNotCurrent(item) && item.category !== fact.category
-  );
+  const others = pool.filter((item) => isNotCurrent(item) && item.category !== fact.category);
   return [...sameCategory, ...others].slice(0, limit);
 }
 

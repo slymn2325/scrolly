@@ -112,8 +112,7 @@ function getMemoryUserActiveDateMap(): Map<string, string> {
 let weakPepperWarned = false;
 
 function getOtpPepper(): string {
-  const secret =
-    process.env.AUTH_SECRET?.trim() || process.env.SESSION_SECRET?.trim() || '';
+  const secret = process.env.AUTH_SECRET?.trim() || process.env.SESSION_SECRET?.trim() || '';
   if (secret) {
     if (process.env.NODE_ENV === 'production' && secret.length < 32 && !weakPepperWarned) {
       weakPepperWarned = true;
@@ -135,7 +134,9 @@ function getOtpPepper(): string {
  * Normalize for display / OTP targeting (lowercase trim).
  */
 export function normalizeEmail(raw: unknown): string {
-  return String(raw || '').trim().toLowerCase();
+  return String(raw || '')
+    .trim()
+    .toLowerCase();
 }
 
 /**
@@ -186,15 +187,11 @@ export function isValidEmailFormat(email: string): boolean {
 }
 
 function hashOtpCode(email: string, code: string): string {
-  return createHash('sha256')
-    .update(`${getOtpPepper()}:otp:${email}:${code}`)
-    .digest('hex');
+  return createHash('sha256').update(`${getOtpPepper()}:otp:${email}:${code}`).digest('hex');
 }
 
 function hashSessionToken(rawToken: string): string {
-  return createHash('sha256')
-    .update(`${getOtpPepper()}:session:${rawToken}`)
-    .digest('hex');
+  return createHash('sha256').update(`${getOtpPepper()}:session:${rawToken}`).digest('hex');
 }
 
 function hashClientIp(ip: string): string {
@@ -223,7 +220,8 @@ export function shouldUseSecureCookie(request?: Request): boolean {
     ?.trim()
     .toLowerCase();
   if (forwardedProto !== 'https') {
-    const hostHeader = (request.headers.get('host') || '').split(',')[0]?.trim().toLowerCase() || '';
+    const hostHeader =
+      (request.headers.get('host') || '').split(',')[0]?.trim().toLowerCase() || '';
     const hostWithoutPort = hostHeader.replace(/:\d+$/, '');
     if (hostWithoutPort === 'localhost' || hostWithoutPort === '127.0.0.1') {
       return false;
@@ -288,9 +286,7 @@ function pickPreferredNickname(...candidates: Array<string | undefined | null>):
 }
 
 function normalizeBadgeList(raw: unknown): string[] {
-  const items = sanitizeStringArray(raw, 60).map((b) =>
-    b === 'weird_records' ? 'records' : b
-  );
+  const items = sanitizeStringArray(raw, 60).map((b) => (b === 'weird_records' ? 'records' : b));
   return Array.from(new Set(items));
 }
 
@@ -327,9 +323,10 @@ function mergeCategoryAccuracy(
   return merged;
 }
 
-function resolveMergedDailyBest(
-  candidates: Array<{ date: string; score: number }>
-): { lastDailyQuizDate: string; dailyBestScore: number } {
+function resolveMergedDailyBest(candidates: Array<{ date: string; score: number }>): {
+  lastDailyQuizDate: string;
+  dailyBestScore: number;
+} {
   let bestDate = '';
   let bestScore = 0;
 
@@ -486,10 +483,9 @@ async function fetchGuestDbExtras(guestId: string): Promise<GuestDbExtra> {
   }
   const pool = getPool();
   const [likesRes, quizRes] = await Promise.all([
-    pool.query<{ fact_slug: string }>(
-      `SELECT fact_slug FROM fact_likes WHERE device_id = $1`,
-      [guestId]
-    ),
+    pool.query<{ fact_slug: string }>(`SELECT fact_slug FROM fact_likes WHERE device_id = $1`, [
+      guestId,
+    ]),
     pool.query<{ quiz_date: string; max_score: number }>(
       `SELECT quiz_date, MAX(score)::INT AS max_score
        FROM quiz_submissions
@@ -587,7 +583,10 @@ function mergeUserProgress(
       ? base.xp + verifiedGuestXp
       : Math.max(base.xp, verifiedGuestXp);
   const mergedWeeklyXp =
-    options?.addUnlinkedDeviceXp && isNewDeviceForAccount && base.weeklyXp > 0 && verifiedGuestWeeklyXp > 0
+    options?.addUnlinkedDeviceXp &&
+    isNewDeviceForAccount &&
+    base.weeklyXp > 0 &&
+    verifiedGuestWeeklyXp > 0
       ? base.weeklyXp + verifiedGuestWeeklyXp
       : Math.max(base.weeklyXp, verifiedGuestWeeklyXp);
   const mergedStreak = Math.max(0, base.streak, guestProfile?.streak ?? 0);
@@ -772,7 +771,10 @@ async function saveMergedUserToDb(
             updatedAt: new Date().toISOString(),
           });
         }
-      } else if (existingProfile && (!existingProfile.userId || existingProfile.userId === user.id)) {
+      } else if (
+        existingProfile &&
+        (!existingProfile.userId || existingProfile.userId === user.id)
+      ) {
         profileMap.set(validLinkedGuestId, {
           ...existingProfile,
           userId: user.id,
@@ -948,10 +950,10 @@ async function resolveOrCreateUserByEmail(
   if (existing.rows[0]) {
     const row = existing.rows[0];
     if (!row.canonical_email || row.canonical_email !== canonical) {
-      await pool.query(
-        `UPDATE users SET canonical_email = $2, updated_at = NOW() WHERE id = $1`,
-        [row.id, canonical]
-      );
+      await pool.query(`UPDATE users SET canonical_email = $2, updated_at = NOW() WHERE id = $1`, [
+        row.id,
+        canonical,
+      ]);
       row.canonical_email = canonical;
     }
     return { user: mapDbUserRowToDto(row), isExistingAccount: true };
@@ -1062,9 +1064,7 @@ export async function requestOtpChallenge(params: {
 
     const emailRecent = otps
       .filter(
-        (o) =>
-          (o.email === email || o.canonicalEmail === canonical) &&
-          o.createdAtMs > oneHourAgoMs
+        (o) => (o.email === email || o.canonicalEmail === canonical) && o.createdAtMs > oneHourAgoMs
       )
       .sort((a, b) => b.createdAtMs - a.createdAtMs);
 
@@ -1112,10 +1112,7 @@ export async function requestOtpChallenge(params: {
       .filter((o) => o.ipHash === ipHash && o.createdAtMs > oneHourAgoMs)
       .sort((a, b) => a.createdAtMs - b.createdAtMs);
     if (ipRecent.length >= OTP_HOURLY_IP_LIMIT) {
-      const waitSec = Math.max(
-        60,
-        Math.ceil((ipRecent[0].createdAtMs + 3_600_000 - nowMs) / 1000)
-      );
+      const waitSec = Math.max(60, Math.ceil((ipRecent[0].createdAtMs + 3_600_000 - nowMs) / 1000));
       return {
         ok: false,
         status: 429,
@@ -1658,31 +1655,31 @@ export async function verifyOtpAndCreateSession(params: {
   }
 
   const { user: baseUser, isExistingAccount } = await resolveOrCreateUserByEmail(email);
-  const cleanGuestId = isValidDeviceId(params.guestId) ? params.guestId.trim().slice(0, 128) : undefined;
+  const cleanGuestId = isValidDeviceId(params.guestId)
+    ? params.guestId.trim().slice(0, 128)
+    : undefined;
   const boundMismatch = Boolean(
     params.boundDeviceId && cleanGuestId && params.boundDeviceId !== cleanGuestId
   );
   const guestProfileRes =
-    cleanGuestId && !boundMismatch
-      ? await getProfileByDeviceId(cleanGuestId)
-      : { profile: null };
+    cleanGuestId && !boundMismatch ? await getProfileByDeviceId(cleanGuestId) : { profile: null };
   const deviceOwnedByOtherUser = Boolean(
     cleanGuestId &&
-      ((guestProfileRes.profile?.userId && guestProfileRes.profile.userId !== baseUser.id) ||
-        (await isDeviceLinkedToAnotherUser(cleanGuestId, baseUser.id)))
+    ((guestProfileRes.profile?.userId && guestProfileRes.profile.userId !== baseUser.id) ||
+      (await isDeviceLinkedToAnotherUser(cleanGuestId, baseUser.id)))
   );
   const deviceAlreadyLinkedToUser = Boolean(
     cleanGuestId &&
-      !deviceOwnedByOtherUser &&
-      (baseUser.linkedDeviceIds.includes(cleanGuestId) ||
-        guestProfileRes.profile?.userId === baseUser.id)
+    !deviceOwnedByOtherUser &&
+    (baseUser.linkedDeviceIds.includes(cleanGuestId) ||
+      guestProfileRes.profile?.userId === baseUser.id)
   );
   const isUnownedGuestDevice = Boolean(
     cleanGuestId &&
-      !boundMismatch &&
-      !deviceOwnedByOtherUser &&
-      !deviceAlreadyLinkedToUser &&
-      (!guestProfileRes.profile || !guestProfileRes.profile.userId)
+    !boundMismatch &&
+    !deviceOwnedByOtherUser &&
+    !deviceAlreadyLinkedToUser &&
+    (!guestProfileRes.profile || !guestProfileRes.profile.userId)
   );
   const safeSnapshot = isUnownedGuestDevice ? params.localSnapshot : undefined;
   const guestExtra =
@@ -1727,10 +1724,7 @@ export async function verifyOtpAndCreateSession(params: {
   } else if (isExistingAccount && hasUnlinkedGuestProgress) {
     // Existing account + genuinely unowned guest progress on this device: NEVER auto-merge or overwrite; ask user!
     needsMergeChoice = true;
-    const existingSavedSet = new Set<string>([
-      ...baseUser.favoriteIds,
-      ...baseUser.likedIds,
-    ]);
+    const existingSavedSet = new Set<string>([...baseUser.favoriteIds, ...baseUser.likedIds]);
     existingAccountSummary = {
       nickname: baseUser.nickname || (lang === 'en' ? 'Curiosity Explorer' : 'Merak Kâşifi'),
       xp: baseUser.xp,
@@ -1845,7 +1839,9 @@ export async function mergeGuestDataIntoUser(params: {
   if (!user) return null;
 
   const mode: GuestMergeMode = params.mode === 'keep_existing' ? 'keep_existing' : 'merge';
-  const cleanGuestId = isValidDeviceId(params.guestId) ? params.guestId.trim().slice(0, 128) : undefined;
+  const cleanGuestId = isValidDeviceId(params.guestId)
+    ? params.guestId.trim().slice(0, 128)
+    : undefined;
   const boundMismatch = Boolean(
     params.boundDeviceId && cleanGuestId && params.boundDeviceId !== cleanGuestId
   );
@@ -1853,8 +1849,8 @@ export async function mergeGuestDataIntoUser(params: {
     cleanGuestId && !boundMismatch ? await getProfileByDeviceId(cleanGuestId) : { profile: null };
   const deviceOwnedByOtherUser = Boolean(
     cleanGuestId &&
-      ((guestProfileRes.profile?.userId && guestProfileRes.profile.userId !== user.id) ||
-        (await isDeviceLinkedToAnotherUser(cleanGuestId, user.id)))
+    ((guestProfileRes.profile?.userId && guestProfileRes.profile.userId !== user.id) ||
+      (await isDeviceLinkedToAnotherUser(cleanGuestId, user.id)))
   );
 
   if (deviceOwnedByOtherUser || boundMismatch) {
@@ -1862,8 +1858,7 @@ export async function mergeGuestDataIntoUser(params: {
   }
 
   const canAttachGuest = Boolean(
-    cleanGuestId &&
-      (!guestProfileRes.profile?.userId || guestProfileRes.profile.userId === user.id)
+    cleanGuestId && (!guestProfileRes.profile?.userId || guestProfileRes.profile.userId === user.id)
   );
 
   if (mode === 'keep_existing') {
@@ -1886,7 +1881,11 @@ export async function mergeGuestDataIntoUser(params: {
   }
 
   // Idempotency and single-owner guard: only merge when device is genuinely unowned and atomically claimed now.
-  if (!cleanGuestId || user.linkedDeviceIds.includes(cleanGuestId) || guestProfileRes.profile?.userId) {
+  if (
+    !cleanGuestId ||
+    user.linkedDeviceIds.includes(cleanGuestId) ||
+    guestProfileRes.profile?.userId
+  ) {
     return user;
   }
 

@@ -53,7 +53,9 @@ const sizes = [
     const toggle = page.locator('[data-testid="theme-toggle-btn"]').first();
     try {
       if (await toggle.isVisible({ timeout: 1000 })) {
-        const current = await page.locator('[data-testid="reels-desktop-shell"]').getAttribute('data-theme');
+        const current = await page
+          .locator('[data-testid="reels-desktop-shell"]')
+          .getAttribute('data-theme');
         const want = dark ? 'dark' : 'light';
         if (current !== want) await toggle.click();
       }

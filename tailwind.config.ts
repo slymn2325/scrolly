@@ -83,7 +83,8 @@ const config: Config = {
         e1: 'var(--cik-e1)',
         e3: 'var(--cik-e3)',
         cozy: '0 8px 24px -8px rgba(15, 23, 42, 0.10), 0 2px 6px -1px rgba(15, 23, 42, 0.05)',
-        'cozy-lg': '0 16px 40px -12px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.06)',
+        'cozy-lg':
+          '0 16px 40px -12px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.06)',
         pill: '0 4px 12px -4px rgba(15, 23, 42, 0.12)',
         dock: '0 10px 30px -12px rgba(9, 13, 22, 0.35)',
       },

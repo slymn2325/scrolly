@@ -27,7 +27,9 @@ export default function ConsentStrip({ lang, accepted, onChoice }: ConsentStripP
       className={`material-thick flex flex-col gap-2 px-4 py-2 ${open ? 'rounded-cik-lg' : 'rounded-pill'}`}
     >
       <div className="flex items-center gap-2">
-        <p className="cik-caption-1 min-w-0 flex-1 truncate text-cik-text-2">{copy.onboardingConsent}</p>
+        <p className="cik-caption-1 min-w-0 flex-1 truncate text-cik-text-2">
+          {copy.onboardingConsent}
+        </p>
         <button
           type="button"
           data-testid="onboarding-consent-accept"

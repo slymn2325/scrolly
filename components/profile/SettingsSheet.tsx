@@ -92,7 +92,9 @@ function SwitchRow({
         {icon}
         {label}
       </span>
-      <span className={`relative h-8 w-12 shrink-0 rounded-pill ${copyOn ? 'bg-cik-cta' : 'bg-cik-line'}`}>
+      <span
+        className={`relative h-8 w-12 shrink-0 rounded-pill ${copyOn ? 'bg-cik-cta' : 'bg-cik-line'}`}
+      >
         <span
           className={`absolute top-1 h-6 w-6 rounded-pill bg-cik-surface shadow-e1 ${copyOn ? 'right-1' : 'left-1'}`}
         />
@@ -159,7 +161,7 @@ export default function SettingsSheet({
 
   return (
     <>
-    <Sheet open={open && !confirmReset} title={t.profileSettings} onClose={closeAll}>
+      <Sheet open={open && !confirmReset} title={t.profileSettings} onClose={closeAll}>
         <div className="flex flex-col gap-4 pb-4">
           {justReset ? (
             <p
@@ -174,16 +176,36 @@ export default function SettingsSheet({
             <div className="flex flex-col gap-2 px-4 py-3">
               <p className="cik-headline text-cik-text">{copy.appearance}</p>
               <div className="flex gap-2">
-                <Segment label={copy.light} selected={appearance === 'light'} onClick={() => onAppearance('light')} />
-                <Segment label={copy.dark} selected={appearance === 'dark'} onClick={() => onAppearance('dark')} />
-                <Segment label={copy.system} selected={appearance === 'system'} onClick={() => onAppearance('system')} />
+                <Segment
+                  label={copy.light}
+                  selected={appearance === 'light'}
+                  onClick={() => onAppearance('light')}
+                />
+                <Segment
+                  label={copy.dark}
+                  selected={appearance === 'dark'}
+                  onClick={() => onAppearance('dark')}
+                />
+                <Segment
+                  label={copy.system}
+                  selected={appearance === 'system'}
+                  onClick={() => onAppearance('system')}
+                />
               </div>
             </div>
             <div className="border-t border-cik-line px-4 py-3">
               <p className="cik-headline text-cik-text">{copy.language}</p>
               <div className="mt-2 flex gap-2">
-                <Segment label={copy.turkish} selected={lang === 'tr'} onClick={() => onLanguage('tr')} />
-                <Segment label={copy.english} selected={lang === 'en'} onClick={() => onLanguage('en')} />
+                <Segment
+                  label={copy.turkish}
+                  selected={lang === 'tr'}
+                  onClick={() => onLanguage('tr')}
+                />
+                <Segment
+                  label={copy.english}
+                  selected={lang === 'en'}
+                  onClick={() => onLanguage('en')}
+                />
               </div>
             </div>
           </section>
@@ -213,11 +235,23 @@ export default function SettingsSheet({
           <section className="overflow-hidden rounded-2xl border border-cik-line bg-cik-surface px-4 py-3 shadow-sm">
             <p className="cik-headline text-cik-text">{copy.cookies}</p>
             <p className="cik-footnote mt-1 text-cik-text-2">
-              {cookieChoice === 'granted' ? copy.cookiesOn : cookieChoice === 'denied' ? copy.cookiesOff : t.cookieText}
+              {cookieChoice === 'granted'
+                ? copy.cookiesOn
+                : cookieChoice === 'denied'
+                  ? copy.cookiesOff
+                  : t.cookieText}
             </p>
             <div className="mt-2 flex gap-2">
-              <Segment label={t.cookieAccept} selected={cookieChoice === 'granted'} onClick={() => onCookie('granted')} />
-              <Segment label={t.cookieDecline} selected={cookieChoice === 'denied'} onClick={() => onCookie('denied')} />
+              <Segment
+                label={t.cookieAccept}
+                selected={cookieChoice === 'granted'}
+                onClick={() => onCookie('granted')}
+              />
+              <Segment
+                label={t.cookieDecline}
+                selected={cookieChoice === 'denied'}
+                onClick={() => onCookie('denied')}
+              />
             </div>
           </section>
 
@@ -227,15 +261,29 @@ export default function SettingsSheet({
               {authEmail ? (
                 <div data-testid="diploma-auth-connected" className="mt-3 flex flex-col gap-3">
                   <div className="flex items-center gap-2">
-                    <MailCheck size={20} strokeWidth={2} aria-hidden="true" className="text-cik-mint-text" />
+                    <MailCheck
+                      size={20}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                      className="text-cik-mint-text"
+                    />
                     <div className="min-w-0">
                       <p className="cik-caption-2 text-cik-mint-text">{copy.connected}</p>
-                      <p data-testid="diploma-auth-email" className="cik-footnote truncate text-cik-text">
+                      <p
+                        data-testid="diploma-auth-email"
+                        className="cik-footnote truncate text-cik-text"
+                      >
                         {authEmail}
                       </p>
                     </div>
                   </div>
-                  <Button data-testid="diploma-logout-btn" tone="ghost" disabled={signingOut} onClick={onLogout} className="w-full text-cik-rose-text">
+                  <Button
+                    data-testid="diploma-logout-btn"
+                    tone="ghost"
+                    disabled={signingOut}
+                    onClick={onLogout}
+                    className="w-full text-cik-rose-text"
+                  >
                     <LogOut size={20} strokeWidth={2} aria-hidden="true" />
                     <span>{copy.signOut}</span>
                   </Button>
@@ -341,57 +389,57 @@ export default function SettingsSheet({
             </p>
           </section>
         </div>
-    </Sheet>
-    {mounted && open && confirmReset
-      ? createPortal(
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="reset-memory-modal-title"
-            data-testid="reset-memory-confirm-modal"
-            onClick={() => setConfirmReset(false)}
-            className="cik-scrim fixed inset-0 z-modal flex items-center justify-center p-4"
-          >
+      </Sheet>
+      {mounted && open && confirmReset
+        ? createPortal(
             <div
-              onClick={(event) => event.stopPropagation()}
-              className="w-full max-w-sm rounded-sticker border border-cik-line bg-cik-bg-elevated p-5 text-cik-text shadow-e3"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="reset-memory-modal-title"
+              data-testid="reset-memory-confirm-modal"
+              onClick={() => setConfirmReset(false)}
+              className="cik-scrim fixed inset-0 z-modal flex items-center justify-center p-4"
             >
-              <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-cik-rose text-cik-rose-text">
-                  <AlertTriangle size={20} strokeWidth={2} aria-hidden="true" />
-                </span>
-                <h2 id="reset-memory-modal-title" className="cik-title-3 text-cik-text">
-                  {copy.resetTitle}
-                </h2>
+              <div
+                onClick={(event) => event.stopPropagation()}
+                className="w-full max-w-sm rounded-sticker border border-cik-line bg-cik-bg-elevated p-5 text-cik-text shadow-e3"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-cik-rose text-cik-rose-text">
+                    <AlertTriangle size={20} strokeWidth={2} aria-hidden="true" />
+                  </span>
+                  <h2 id="reset-memory-modal-title" className="cik-title-3 text-cik-text">
+                    {copy.resetTitle}
+                  </h2>
+                </div>
+                <p className="cik-body mt-3 text-cik-text-2">{copy.resetBody}</p>
+                <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
+                  <button
+                    type="button"
+                    data-testid="diploma-reset-btn"
+                    onClick={() => {
+                      onReset();
+                      setConfirmReset(false);
+                    }}
+                    className="cik-headline inline-flex min-h-11 flex-1 items-center justify-center rounded-pill bg-cik-rose px-4 text-cik-rose-text"
+                  >
+                    {copy.resetConfirm}
+                  </button>
+                  <Button
+                    type="button"
+                    tone="ghost"
+                    data-testid="diploma-reset-cancel-btn"
+                    onClick={() => setConfirmReset(false)}
+                    className="min-h-11 flex-1 border border-cik-line"
+                  >
+                    {copy.cancel}
+                  </Button>
+                </div>
               </div>
-              <p className="cik-body mt-3 text-cik-text-2">{copy.resetBody}</p>
-              <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
-                <button
-                  type="button"
-                  data-testid="diploma-reset-btn"
-                  onClick={() => {
-                    onReset();
-                    setConfirmReset(false);
-                  }}
-                  className="cik-headline inline-flex min-h-11 flex-1 items-center justify-center rounded-pill bg-cik-rose px-4 text-cik-rose-text"
-                >
-                  {copy.resetConfirm}
-                </button>
-                <Button
-                  type="button"
-                  tone="ghost"
-                  data-testid="diploma-reset-cancel-btn"
-                  onClick={() => setConfirmReset(false)}
-                  className="min-h-11 flex-1 border border-cik-line"
-                >
-                  {copy.cancel}
-                </Button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )
-      : null}
+            </div>,
+            document.body
+          )
+        : null}
     </>
   );
 }

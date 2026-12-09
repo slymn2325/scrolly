@@ -42,7 +42,9 @@ export default function DailySprintLanding({ rawDate, lang }: DailySprintLanding
         <p className="text-xs font-black uppercase tracking-[0.16em] text-cik-cta">
           {isEn ? 'Daily sprint' : 'Günlük sprint'}
         </p>
-        <h1 className="mt-2 font-display text-4xl font-black tracking-tight text-cik-text">{title}</h1>
+        <h1 className="mt-2 font-display text-4xl font-black tracking-tight text-cik-text">
+          {title}
+        </h1>
         <p className="mt-4 text-base font-medium leading-relaxed text-cik-text-2">{intro}</p>
         <p className="mt-2 text-sm font-semibold text-cik-text-3">{when}</p>
         <Link

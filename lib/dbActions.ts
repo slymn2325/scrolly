@@ -193,7 +193,8 @@ export function sanitizeVocabNotebook(raw: unknown, maxLen = 250): SavedVocabula
     if (!word) continue;
     const wordKey = word.toLowerCase();
     const pos =
-      typeof obj.partOfSpeech === 'string' && VALID_SAVED_POS.has(obj.partOfSpeech as VocabPartOfSpeech)
+      typeof obj.partOfSpeech === 'string' &&
+      VALID_SAVED_POS.has(obj.partOfSpeech as VocabPartOfSpeech)
         ? (obj.partOfSpeech as VocabPartOfSpeech)
         : 'isim';
     const savedAtRaw = typeof obj.savedAt === 'string' ? obj.savedAt.trim() : '';
@@ -203,7 +204,10 @@ export function sanitizeVocabNotebook(raw: unknown, maxLen = 250): SavedVocabula
         : new Date().toISOString();
 
     const candidate: SavedVocabularyEntry = {
-      id: typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim().slice(0, 120) : `vocab-${wordKey}`,
+      id:
+        typeof obj.id === 'string' && obj.id.trim()
+          ? obj.id.trim().slice(0, 120)
+          : `vocab-${wordKey}`,
       word,
       phonetic: typeof obj.phonetic === 'string' ? obj.phonetic.trim().slice(0, 80) : '',
       partOfSpeech: pos,
@@ -420,10 +424,7 @@ export async function updateFactGifUrlDb(
   }
 }
 
-export async function updateFactGifQueryOnlyDb(
-  slugOrId: string,
-  gifQuery: string
-): Promise<void> {
+export async function updateFactGifQueryOnlyDb(slugOrId: string, gifQuery: string): Promise<void> {
   if (!hasDatabaseUrl() || !slugOrId || !gifQuery) return;
   const cleanQuery = gifQuery.trim().slice(0, 120);
   if (!cleanQuery) return;
@@ -447,8 +448,12 @@ export async function getVocabularyGifUrlDb(
   fallbackWord?: string
 ): Promise<string | null> {
   if (!hasDatabaseUrl() || (!idOrWord && !fallbackWord)) return null;
-  const primary = String(idOrWord || '').trim().slice(0, 160);
-  const secondary = String(fallbackWord || idOrWord || '').trim().slice(0, 160);
+  const primary = String(idOrWord || '')
+    .trim()
+    .slice(0, 160);
+  const secondary = String(fallbackWord || idOrWord || '')
+    .trim()
+    .slice(0, 160);
   if (!primary && !secondary) return null;
   try {
     await ensureSchema();
@@ -489,8 +494,12 @@ export async function updateVocabularyGifUrlDb(
   if (!hasDatabaseUrl() || (!idOrWord && !fallbackWord) || !gifUrl) return;
   const cleanUrl = gifUrl.trim().slice(0, 800);
   if (!cleanUrl.startsWith('https://')) return;
-  const primary = String(idOrWord || '').trim().slice(0, 160);
-  const secondary = String(fallbackWord || idOrWord || '').trim().slice(0, 160);
+  const primary = String(idOrWord || '')
+    .trim()
+    .slice(0, 160);
+  const secondary = String(fallbackWord || idOrWord || '')
+    .trim()
+    .slice(0, 160);
   const cleanQuery = gifQuery ? gifQuery.trim().slice(0, 120) : '';
   try {
     await ensureSchema();
@@ -533,8 +542,12 @@ export async function updateVocabularyGifQueryOnlyDb(
   if (!hasDatabaseUrl() || (!idOrWord && !fallbackWord) || !gifQuery) return;
   const cleanQuery = gifQuery.trim().slice(0, 120);
   if (!cleanQuery) return;
-  const primary = String(idOrWord || '').trim().slice(0, 160);
-  const secondary = String(fallbackWord || idOrWord || '').trim().slice(0, 160);
+  const primary = String(idOrWord || '')
+    .trim()
+    .slice(0, 160);
+  const secondary = String(fallbackWord || idOrWord || '')
+    .trim()
+    .slice(0, 160);
   try {
     await ensureSchema();
     const pool = getPool();
@@ -771,8 +784,7 @@ export async function upsertProfileState(
   const boundedWeekly = Math.max(prevWeekly + grantedXpDelta, boundedXp);
   const nextDailyQuizDate = sanitizeDateStr(prev?.lastDailyQuizDate);
   const finalDailyBest = prev?.dailyBestScore ?? 0;
-  const streak =
-    boundedXp > 0 ? Math.max(1, prev?.streak ?? 0) : (prev?.streak ?? 0);
+  const streak = boundedXp > 0 ? Math.max(1, prev?.streak ?? 0) : (prev?.streak ?? 0);
 
   const mergedSeen = sanitizeStringArray(
     [...(prev?.seenIds ?? []), ...(input.seenIds ?? [])],
@@ -795,10 +807,7 @@ export async function upsertProfileState(
     input.categoryAccuracy && typeof input.categoryAccuracy === 'object'
       ? sanitizeCategoryAccuracy(input.categoryAccuracy)
       : (prev?.categoryAccuracy ?? {});
-  const mergedBadges = sanitizeStringArray(
-    [...(prev?.badges ?? []), ...(input.badges ?? [])],
-    40
-  );
+  const mergedBadges = sanitizeStringArray([...(prev?.badges ?? []), ...(input.badges ?? [])], 40);
 
   const hasEarnedProgress =
     boundedXp > 0 ||
@@ -812,11 +821,9 @@ export async function upsertProfileState(
   const rawVisit = sanitizeDateStr(input.lastVisitDate);
   const prevVisit = sanitizeDateStr(prev?.lastVisitDate);
   const lastVisitDate =
-    rawVisit && rawVisit >= prevVisit
-      ? rawVisit
-      : prevVisit || (hasEarnedProgress ? today : '');
+    rawVisit && rawVisit >= prevVisit ? rawVisit : prevVisit || (hasEarnedProgress ? today : '');
 
-  const nextUserId = prev?.userId ?? (input.userId ?? null);
+  const nextUserId = prev?.userId ?? input.userId ?? null;
   const nextUiLang =
     input.uiLang !== undefined ? sanitizeOptionalLang(input.uiLang) : (prev?.uiLang ?? null);
   const nextNativeLang =
@@ -825,7 +832,7 @@ export async function upsertProfileState(
       : (prev?.nativeLang ?? null);
   const nextActiveTargetLang =
     input.activeTargetLang !== undefined
-      ? sanitizeOptionalLang(input.activeTargetLang) ?? (prev?.activeTargetLang ?? 'en')
+      ? (sanitizeOptionalLang(input.activeTargetLang) ?? prev?.activeTargetLang ?? 'en')
       : (prev?.activeTargetLang ?? 'en');
   const nextLearningLangs =
     input.learningLangs !== undefined
@@ -1007,7 +1014,9 @@ export function deduplicateLeaderboardRows(rows: DbLeaderboardRow[]): DbLeaderbo
     }
     seenIdentityKeys.add(identityKey);
 
-    const rawName = String(row.username || '').trim().slice(0, 28);
+    const rawName = String(row.username || '')
+      .trim()
+      .slice(0, 28);
     const rawKey = normalizeLeaderboardNameKey(rawName);
     const baseTag = deriveDeterministicExplorerTag(cleanDeviceId);
     const isGeneric =
@@ -1030,7 +1039,11 @@ export function deduplicateLeaderboardRows(rows: DbLeaderboardRow[]): DbLeaderbo
         finalHandle = `@${isEnglishDefault ? 'explorer' : 'kasif'}${tag}`;
       }
     } else if (usedNameKeys.has(rawKey)) {
-      const strippedBase = rawName.replace(/\s*#\d+\s*$/, '').trim().slice(0, 20) || 'Kaşif';
+      const strippedBase =
+        rawName
+          .replace(/\s*#\d+\s*$/, '')
+          .trim()
+          .slice(0, 20) || 'Kaşif';
       let tag = baseTag;
       let candidate = `${strippedBase} #${tag}`;
       while (usedNameKeys.has(normalizeLeaderboardNameKey(candidate))) {
@@ -1080,9 +1093,7 @@ export async function getLeaderboardRows(
     const rows: DbLeaderboardRow[] = profiles
       .filter((p) => p.xp > 0 || p.weeklyXp > 0 || p.dailyBestScore > 0)
       .map((p) => {
-        const dailyProfileScore = activeDateSet.has(p.lastDailyQuizDate)
-          ? p.dailyBestScore
-          : 0;
+        const dailyProfileScore = activeDateSet.has(p.lastDailyQuizDate) ? p.dailyBestScore : 0;
         const dailySubScore = dailyMaxByDevice.get(p.deviceId) ?? 0;
         const score =
           tab === 'daily'
@@ -1174,8 +1185,7 @@ export async function getLeaderboardRows(
       xp: r.xp,
       weeklyXp: r.weekly_xp,
       streak: r.streak,
-      updatedAt:
-        r.updated_at instanceof Date ? r.updated_at.toISOString() : String(r.updated_at),
+      updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : String(r.updated_at),
     }));
 
     return {
@@ -1251,8 +1261,7 @@ export async function getLeaderboardRows(
     xp: r.xp,
     weeklyXp: r.weekly_xp,
     streak: r.streak,
-    updatedAt:
-      r.updated_at instanceof Date ? r.updated_at.toISOString() : String(r.updated_at),
+    updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : String(r.updated_at),
   }));
 
   return {
@@ -1302,8 +1311,7 @@ export async function recordQuizSubmission(input: {
     const effectiveDuration = sanitizeNonNegInt(input.durationSec ?? budgetSec, 2, 600);
     const speedBonus = safeCorrect > 0 ? Math.max(0, budgetSec - effectiveDuration) * 5 : 0;
     const duelBonus = input.mode === 'duel' && safeCorrect > 0 ? 150 : 0;
-    maxAllowedScore =
-      safeCorrect === 0 ? 0 : Math.min(3500, comboScore + speedBonus + duelBonus);
+    maxAllowedScore = safeCorrect === 0 ? 0 : Math.min(3500, comboScore + speedBonus + duelBonus);
   } else {
     safeCorrect = Math.min(safeTotal, sanitizeNonNegInt(input.correctCount, 0, 15));
     maxAllowedScore = safeCorrect === 0 ? 0 : safeCorrect * 125;
@@ -1337,10 +1345,7 @@ export async function recordQuizSubmission(input: {
       }
     } else {
       const recentSameMode = subs.some(
-        (s) =>
-          s.deviceId === cleanId &&
-          s.mode === input.mode &&
-          nowMs - s.createdAtMs < 15_000
+        (s) => s.deviceId === cleanId && s.mode === input.mode && nowMs - s.createdAtMs < 15_000
       );
       const count1h = subs.filter(
         (s) => s.deviceId === cleanId && s.score > 0 && nowMs - s.createdAtMs < 3_600_000
@@ -1373,9 +1378,8 @@ export async function recordQuizSubmission(input: {
         ? prev && prev.lastDailyQuizDate === quizDate
           ? Math.max(prev.dailyBestScore, safeScore)
           : safeScore
-        : prev?.dailyBestScore ?? 0;
-    const nextDailyDate =
-      input.mode === 'daily' ? quizDate : prev?.lastDailyQuizDate ?? '';
+        : (prev?.dailyBestScore ?? 0);
+    const nextDailyDate = input.mode === 'daily' ? quizDate : (prev?.lastDailyQuizDate ?? '');
 
     const todayStr = new Date(nowMs).toISOString().slice(0, 10);
     const yesterdayStr = new Date(nowMs - 86_400_000).toISOString().slice(0, 10);
@@ -1465,7 +1469,11 @@ export async function recordQuizSubmission(input: {
       [cleanId, input.mode]
     );
     const rc = rateCheck.rows[0];
-    if (rc?.recent_same_mode || Number(rc?.count_1h ?? 0) >= 8 || Number(rc?.count_24h ?? 0) >= 25) {
+    if (
+      rc?.recent_same_mode ||
+      Number(rc?.count_1h ?? 0) >= 8 ||
+      Number(rc?.count_24h ?? 0) >= 25
+    ) {
       xpAward = 0;
     }
 
@@ -1700,10 +1708,7 @@ export async function getDuelRoomDb(
 
   await ensureSchema();
   const pool = getPool();
-  const res = await pool.query(
-    `SELECT *, NOW() AS db_now FROM duel_rooms WHERE code = $1`,
-    [code]
-  );
+  const res = await pool.query(`SELECT *, NOW() AS db_now FROM duel_rooms WHERE code = $1`, [code]);
   const row = res.rows[0];
   if (!row) return null;
   const dbNowDate = row.db_now instanceof Date ? row.db_now : new Date();
@@ -1715,7 +1720,10 @@ export async function getDuelRoomDb(
 
 export async function mutateDuelRoomDb(
   rawCode: string,
-  mutator: (room: ScrollaRoom, nowIso: string) => { next: ScrollaRoom; errorStatus?: number; errorCode?: string }
+  mutator: (
+    room: ScrollaRoom,
+    nowIso: string
+  ) => { next: ScrollaRoom; errorStatus?: number; errorCode?: string }
 ): Promise<{ ok: boolean; room?: ScrollaRoom; serverNow: string; status: number; error?: string }> {
   const fallbackNow = new Date().toISOString();
   if (!isShortRoomCode(rawCode)) {
@@ -1763,7 +1771,12 @@ export async function mutateDuelRoomDb(
     const row = selectRes.rows[0];
     if (!row) {
       await client.query('ROLLBACK');
-      return { ok: false, status: 404, error: 'room_not_found', serverNow: new Date().toISOString() };
+      return {
+        ok: false,
+        status: 404,
+        error: 'room_not_found',
+        serverNow: new Date().toISOString(),
+      };
     }
 
     const nowDate = row.db_now instanceof Date ? row.db_now : new Date();

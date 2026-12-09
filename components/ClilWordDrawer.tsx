@@ -110,10 +110,7 @@ export function speakTextBcp47(
   }
 }
 
-export function queueVocabSrsItem(
-  itemId: string,
-  quality: number
-): LocalSrsQueueEntry | null {
+export function queueVocabSrsItem(itemId: string, quality: number): LocalSrsQueueEntry | null {
   const cleanId = itemId.trim();
   if (!cleanId || typeof window === 'undefined') return null;
 
@@ -130,7 +127,10 @@ export function queueVocabSrsItem(
   }
 
   const existingIdx = entries.findIndex(
-    (entry) => entry && entry.itemId === cleanId && (entry.itemType === 'vocab' || String(entry.itemType) === 'vocabulary')
+    (entry) =>
+      entry &&
+      entry.itemId === cleanId &&
+      (entry.itemType === 'vocab' || String(entry.itemType) === 'vocabulary')
   );
   const existing = existingIdx >= 0 ? entries[existingIdx] : null;
   let ef = existing ? Number(existing.easeFactor || 2.5) : 2.5;
@@ -526,11 +526,9 @@ export function ClilWordDrawer({
     };
   }, [isOpen, onClose]);
 
-  const targetMeta = useMemo(
-    () => getLanguageMeta(card?.targetLang || 'en'),
-    [card?.targetLang]
-  );
-  const nativeCode = normalizeEnabledLanguage(nativeLang || card?.nativeLang || resolvedUiLang) ?? resolvedUiLang;
+  const targetMeta = useMemo(() => getLanguageMeta(card?.targetLang || 'en'), [card?.targetLang]);
+  const nativeCode =
+    normalizeEnabledLanguage(nativeLang || card?.nativeLang || resolvedUiLang) ?? resolvedUiLang;
   const targetCode = (targetMeta?.code || card?.targetLang || 'en').toUpperCase();
   const phonetic = formatPhoneticForDisplay(card?.phonetic);
 
@@ -563,7 +561,9 @@ export function ClilWordDrawer({
         onEnd: () => setPlayingRate((curr) => (curr === mode ? null : curr)),
         onError: () => {
           setPlayingRate(null);
-          window.dispatchEvent(new CustomEvent('scrolly-toast', { detail: { text: copy.noAudio } }));
+          window.dispatchEvent(
+            new CustomEvent('scrolly-toast', { detail: { text: copy.noAudio } })
+          );
         },
       });
       if (!ok) {
@@ -621,7 +621,9 @@ export function ClilWordDrawer({
             initial={reduced ? { opacity: 0 } : { y: '100%' }}
             animate={reduced ? { opacity: 1 } : { y: 0 }}
             exit={reduced ? { opacity: 0 } : { y: '100%' }}
-            transition={reduced ? motionTiming.reducedFade : { type: 'spring', damping: 28, stiffness: 320 }}
+            transition={
+              reduced ? motionTiming.reducedFade : { type: 'spring', damping: 28, stiffness: 320 }
+            }
             data-scroll-contain="true"
             onClick={(event) => event.stopPropagation()}
             className="relative z-10 max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-sheet border-t border-cik-line bg-cik-bg-elevated p-4 pb-[calc(env(safe-area-inset-bottom)+20px)] text-cik-text shadow-e3"
@@ -629,7 +631,7 @@ export function ClilWordDrawer({
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-pill bg-cik-line" aria-hidden="true" />
 
             {/* Compact Media Stage */}
-            {(mp4Src || imageSrc) ? (
+            {mp4Src || imageSrc ? (
               <div className="relative mb-3 h-36 w-full overflow-hidden rounded-cik-md bg-black">
                 {mp4Src ? (
                   <video
@@ -656,7 +658,8 @@ export function ClilWordDrawer({
                 />
                 <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 text-xs font-bold text-white">
                   <span className="rounded-pill bg-black/55 px-2.5 py-0.5 backdrop-blur-md">
-                    {nativeCode.toUpperCase()} → {targetCode} · {(card.cefrLevel || 'B2').toUpperCase()}
+                    {nativeCode.toUpperCase()} → {targetCode} ·{' '}
+                    {(card.cefrLevel || 'B2').toUpperCase()}
                   </span>
                   {card.examTags?.[0] ? (
                     <span className="rounded-pill bg-cik-cta px-2.5 py-0.5 text-cik-on-cta">
@@ -670,7 +673,8 @@ export function ClilWordDrawer({
                 <span className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface-2 px-2.5 py-0.5 text-xs font-extrabold text-cik-text-2">
                   <Sparkles className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
                   <span>
-                    {nativeCode.toUpperCase()} → {targetCode} · {(card.cefrLevel || 'B2').toUpperCase()}
+                    {nativeCode.toUpperCase()} → {targetCode} ·{' '}
+                    {(card.cefrLevel || 'B2').toUpperCase()}
                   </span>
                 </span>
                 {card.examTags?.[0] ? (
@@ -757,7 +761,10 @@ export function ClilWordDrawer({
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-cik-text-2">
                     {copy.exampleLabel}
                   </span>
-                  <p dir={targetMeta?.dir ?? 'ltr'} className="mt-0.5 text-sm font-semibold text-cik-text">
+                  <p
+                    dir={targetMeta?.dir ?? 'ltr'}
+                    className="mt-0.5 text-sm font-semibold text-cik-text"
+                  >
                     {highlightTargetWordInSentence(
                       card.exampleEn,
                       card.word,

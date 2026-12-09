@@ -25,20 +25,14 @@ export interface AdSlotProps {
  * CLS-0 AdSense container controlled by `NEXT_PUBLIC_ADS_ENABLED` (default `false`).
  * Reserves fixed vertical height and displays an explicit "Reklam" / "Advertisement" badge.
  */
-export default function AdSlot({
-  variant,
-  lang = 'tr',
-  slotId,
-  className = '',
-}: AdSlotProps) {
+export default function AdSlot({ variant, lang = 'tr', slotId, className = '' }: AdSlotProps) {
   const insRef = useRef<HTMLModElement | null>(null);
   const pushedKeyRef = useRef<string | null>(null);
   const [adStatus, setAdStatus] = useState<'idle' | 'filled' | 'unfilled' | 'failed'>('idle');
   const [isOnline, setIsOnline] = useState(true);
   const [consentGranted, setConsentGranted] = useState(false);
 
-  const clientId =
-    process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID?.trim() || DEFAULT_ADSENSE_CLIENT_ID;
+  const clientId = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID?.trim() || DEFAULT_ADSENSE_CLIENT_ID;
   const resolvedSlotId =
     slotId?.trim() ||
     (variant === 'in-feed'
@@ -108,8 +102,7 @@ export default function AdSlot({
   const minContainerHeight = isInFeed ? 'min-h-[280px]' : 'min-h-[120px]';
   const insMinHeight = isInFeed ? '250px' : '90px';
   const adLabel = lang === 'tr' ? 'Reklam' : 'Advertisement';
-  const placeholderHint =
-    lang === 'tr' ? 'Sponsorlu içerik alanı' : 'Sponsored placement';
+  const placeholderHint = lang === 'tr' ? 'Sponsorlu içerik alanı' : 'Sponsored placement';
 
   return (
     <aside

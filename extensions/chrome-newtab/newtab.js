@@ -77,8 +77,7 @@
       en: {
         slug: 'ocean-phytoplankton-oxygen',
         title: 'Most of Earth’s Oxygen Comes From the Ocean',
-        factText:
-          'Marine phytoplankton generate roughly 70% of the oxygen produced on Earth.',
+        factText: 'Marine phytoplankton generate roughly 70% of the oxygen produced on Earth.',
         deepDiveDetail:
           'Microscopic photosynthetic ocean organisms drift across sunlit waters and produce more oxygen than all rainforests.',
         sourceHint: 'NOAA Ocean Service',
@@ -228,7 +227,7 @@
       const min = Number.isFinite(challenge.min) ? challenge.min : 0;
       const max = Number.isFinite(challenge.max) ? challenge.max : 100;
       const step = Number.isFinite(challenge.step) && challenge.step > 0 ? challenge.step : 1;
-      const mid = Math.round(((min + max) / 2) / step) * step;
+      const mid = Math.round((min + max) / 2 / step) * step;
       els.slider.min = String(min);
       els.slider.max = String(max);
       els.slider.step = String(step);
@@ -296,7 +295,8 @@
       const sliderFirst = data.facts.filter(
         (f) => f && f.tr && f.en && f.tr.guessChallenge && f.tr.guessChallenge.type === 'slider'
       );
-      const usable = sliderFirst.length >= 5 ? sliderFirst : data.facts.filter((f) => f && f.tr && f.en);
+      const usable =
+        sliderFirst.length >= 5 ? sliderFirst : data.facts.filter((f) => f && f.tr && f.en);
       if (usable.length > 0) {
         cards = usable;
         setStored(CACHE_KEY, { savedAt: Date.now(), facts: usable.slice(0, 40) });
@@ -307,10 +307,7 @@
   }
 
   async function init() {
-    const [savedLang, savedCache] = await Promise.all([
-      getStored(LANG_KEY),
-      getStored(CACHE_KEY),
-    ]);
+    const [savedLang, savedCache] = await Promise.all([getStored(LANG_KEY), getStored(CACHE_KEY)]);
 
     if (savedLang === 'en' || savedLang === 'tr') {
       currentLang = savedLang;

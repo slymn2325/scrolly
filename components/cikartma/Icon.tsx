@@ -17,7 +17,13 @@ interface IconProps {
   label?: string;
 }
 
-export default function Icon({ name, size = 24, tone = 'default', className = '', label }: IconProps) {
+export default function Icon({
+  name,
+  size = 24,
+  tone = 'default',
+  className = '',
+  label,
+}: IconProps) {
   const Glyph = ICON_MAP[name];
   return (
     <Glyph

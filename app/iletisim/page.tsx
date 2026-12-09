@@ -118,9 +118,9 @@ export default function IletisimPage() {
           <span>Gizlilik, OTP Hesap ve Veri Talepleri</span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
-          Misafir olarak saklanan yerel verilerinizi Profil ekranındaki “Hafızayı Sıfırla” düğmesiyle
-          silebilirsiniz. E-posta OTP ile bağlanmış hesabınızın verilerine erişim veya silme talebi
-          için{' '}
+          Misafir olarak saklanan yerel verilerinizi Profil ekranındaki “Hafızayı Sıfırla”
+          düğmesiyle silebilirsiniz. E-posta OTP ile bağlanmış hesabınızın verilerine erişim veya
+          silme talebi için{' '}
           <a href="mailto:contact@scrolly.live" className="font-bold text-cik-cta underline">
             contact@scrolly.live
           </a>{' '}

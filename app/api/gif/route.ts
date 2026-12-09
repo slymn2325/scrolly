@@ -177,10 +177,7 @@ export async function GET(request: Request) {
     }
 
     const expectedTerms = Array.from(
-      new Set([
-        ...effectiveQuery.split(' '),
-        ...(word ? [word.toLowerCase()] : []),
-      ])
+      new Set([...effectiveQuery.split(' '), ...(word ? [word.toLowerCase()] : [])])
     ).filter(Boolean);
 
     const result = await searchTopicGif(effectiveQuery, {
@@ -188,7 +185,13 @@ export async function GET(request: Request) {
       expectedTerms,
     });
     const mediaFields = {
-      mediaType: result.mediaType || (result.gifUrl && /\.mp4(\?|$)/i.test(result.gifUrl) ? 'video' : result.gifUrl ? 'gif' : null),
+      mediaType:
+        result.mediaType ||
+        (result.gifUrl && /\.mp4(\?|$)/i.test(result.gifUrl)
+          ? 'video'
+          : result.gifUrl
+            ? 'gif'
+            : null),
       mediaSource: result.mediaSource || (result.provider === 'giphy' ? 'giphy' : null),
       mediaCredit: result.mediaCredit || (result.provider === 'giphy' ? 'GIPHY' : null),
       posterUrl: result.posterUrl || null,
@@ -196,7 +199,13 @@ export async function GET(request: Request) {
 
     if (result.gifUrl) {
       if (hasVocabLookup) {
-        await updateVocabularyGifUrlDb(vocabId || word, result.gifUrl, effectiveQuery, word, mediaFields);
+        await updateVocabularyGifUrlDb(
+          vocabId || word,
+          result.gifUrl,
+          effectiveQuery,
+          word,
+          mediaFields
+        );
       } else if (slug) {
         await updateFactGifUrlDb(slug, result.gifUrl, effectiveQuery, mediaFields);
       }
@@ -219,7 +228,9 @@ export async function GET(request: Request) {
       },
       {
         headers: {
-          'Cache-Control': result.gifUrl ? 'public, max-age=3600, s-maxage=3600' : 'no-store, max-age=0',
+          'Cache-Control': result.gifUrl
+            ? 'public, max-age=3600, s-maxage=3600'
+            : 'no-store, max-age=0',
         },
       }
     );

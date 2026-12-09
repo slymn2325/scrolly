@@ -1,11 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { getProfileByDeviceId, isValidDeviceId } from '@/lib/dbActions';
-import {
-  isValidLeagueCode,
-  leaveFriendLeague,
-  listUserFriendLeagues,
-} from '@/lib/friendLeagues';
+import { isValidLeagueCode, leaveFriendLeague, listUserFriendLeagues } from '@/lib/friendLeagues';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
   enforceSameOrigin,

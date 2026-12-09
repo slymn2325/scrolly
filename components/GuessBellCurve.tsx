@@ -503,13 +503,7 @@ export default function GuessBellCurve({
           )}
 
           {/* Min & Max axis labels */}
-          <text
-            x={PAD_X}
-            y={SVG_H - 4}
-            fontSize={10}
-            fontWeight={700}
-            fill="var(--cik-text-3)"
-          >
+          <text x={PAD_X} y={SVG_H - 4} fontSize={10} fontWeight={700} fill="var(--cik-text-3)">
             {formatValueWithUnit(safeMin, unit, unitLang)}
           </text>
           <text

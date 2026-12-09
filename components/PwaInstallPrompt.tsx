@@ -44,9 +44,7 @@ export function clearPwaDismissed(): void {
  * Headless PWA install prompt capturer: captures native `beforeinstallprompt` / `appinstalled`
  * events without spawning any floating popup over the feed.
  */
-export default function PwaInstallPrompt({
-  onDeferredPromptChange,
-}: PwaInstallPromptProps) {
+export default function PwaInstallPrompt({ onDeferredPromptChange }: PwaInstallPromptProps) {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {

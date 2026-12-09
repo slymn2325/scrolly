@@ -79,7 +79,8 @@ export const FEED_EXPERIENCE_COPY = {
     detailSheetTitle: 'Bilimsel Açıklama & Kaynak',
     closeSheetLabel: 'Kapat',
     doubleTapLikeHint: 'Beğenmek için çift dokun · Detay için basılı tut',
-    languageLabSubtitle: 'İngilizce & Türkçe satırları karşılaştır, kelimelere dokun ve telaffuzu dinle.',
+    languageLabSubtitle:
+      'İngilizce & Türkçe satırları karşılaştır, kelimelere dokun ve telaffuzu dinle.',
     guessSliderAriaLabel: 'Tahmin kaydırıcısı',
   },
   en: {
@@ -101,7 +102,8 @@ export const FEED_EXPERIENCE_COPY = {
     detailSheetTitle: 'Scientific Detail & Source',
     closeSheetLabel: 'Close',
     doubleTapLikeHint: 'Double-tap to like · Hold for detail',
-    languageLabSubtitle: 'Compare English & Turkish side-by-side, tap highlighted words to hear & save them.',
+    languageLabSubtitle:
+      'Compare English & Turkish side-by-side, tap highlighted words to hear & save them.',
     guessSliderAriaLabel: 'Estimate range slider',
   },
 } as const;
@@ -159,8 +161,7 @@ export const translations = {
     // 1v1 Scrolla Arena
     duelBtn: 'Scrolla 1v1',
     duelTitle: 'Scrolla Arena 1v1',
-    duelSubtitle:
-      'Kısa oda koduyla arkadaşına meydan oku: aynı sorularla gerçek zamanlı yarış!',
+    duelSubtitle: 'Kısa oda koduyla arkadaşına meydan oku: aynı sorularla gerçek zamanlı yarış!',
     duelNameLabel: 'Arena Takma Adın',
     duelDefaultName: 'Merak Avcısı',
     duelCopyLinkBtn: 'Davet linkini kopyala',
@@ -315,7 +316,8 @@ export const translations = {
     diplomaSavedArchive: 'Kaydedilen Kartlar',
     diplomaNoSavedFacts: 'Henüz kart kaydetmedin. Kartlarda sağdaki Kaydet butonuna dokun!',
     diplomaLikedArchive: 'Beğenilen Gönderiler',
-    diplomaNoLikedFacts: 'Henüz beğendiğin gönderi yok. Kartlara çift dokun veya Beğen butonuna bas!',
+    diplomaNoLikedFacts:
+      'Henüz beğendiğin gönderi yok. Kartlara çift dokun veya Beğen butonuna bas!',
     diplomaNotificationsLabel: 'Günlük Akıllı Hatırlatma',
     diplomaNotificationsOn: 'Bildirimler Açık',
     diplomaNotificationsOff: 'Bildirimleri Aç',
@@ -340,7 +342,8 @@ export const translations = {
     guessFlipCta: 'Nedenini Gör (3B Çevir) →',
     // Topic Radar & Diploma Download
     constellationTitle: 'Konu Keşif & İsabet Radarı',
-    constellationSubtitle: 'Kategorilere göre keşif ve tahmin isabet dağılımın • Bir eksene veya sütuna dokun',
+    constellationSubtitle:
+      'Kategorilere göre keşif ve tahmin isabet dağılımın • Bir eksene veya sütuna dokun',
     constellationExploreCategoryBtn: 'Bu Konudaki Akışa Git →',
     constellationSeenLabel: 'Keşif',
     constellationLikedLabel: 'Beğeni',
@@ -390,7 +393,8 @@ export const translations = {
     onboardingDemoUnit: 'santimetre',
     onboardingDemoAria: 'Örnek tahmin kaydırıcısı',
     onboardingStep3Title: 'Bir kategori seç',
-    onboardingStep3Body: 'Başlangıç konunu seç; kategorini ve dilini üst bardan istediğin an değiştirebilirsin.',
+    onboardingStep3Body:
+      'Başlangıç konunu seç; kategorini ve dilini üst bardan istediğin an değiştirebilirsin.',
     onboardingConsent: 'Çerezler serini ve okuduğun kartları saklar.',
     onboardingConsentAccept: 'Kabul et',
     onboardingConsentSettings: 'Ayarlar',
@@ -635,7 +639,8 @@ export const translations = {
     guessFlipCta: 'See Why (3D Flip) →',
     // Topic Radar & Diploma Download
     constellationTitle: 'Topic Discovery & Accuracy Radar',
-    constellationSubtitle: 'Your discovery and guess accuracy breakdown across categories • Tap any axis or column',
+    constellationSubtitle:
+      'Your discovery and guess accuracy breakdown across categories • Tap any axis or column',
     constellationExploreCategoryBtn: 'Explore This Topic Stream →',
     constellationSeenLabel: 'Read',
     constellationLikedLabel: 'Liked',
@@ -685,7 +690,8 @@ export const translations = {
     onboardingDemoUnit: 'centimeters',
     onboardingDemoAria: 'Sample guess slider',
     onboardingStep3Title: 'Pick a category',
-    onboardingStep3Body: 'Pick a starting topic — switch categories or languages anytime from the top bar.',
+    onboardingStep3Body:
+      'Pick a starting topic — switch categories or languages anytime from the top bar.',
     onboardingConsent: 'Cookies keep your streak and the cards you have read.',
     onboardingConsentAccept: 'Accept',
     onboardingConsentSettings: 'Settings',

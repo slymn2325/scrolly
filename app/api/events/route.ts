@@ -151,12 +151,12 @@ export async function POST(request: Request) {
         ]
   ).slice(0, MAX_BATCH_EVENTS);
 
-  const bodyDeviceId = isValidDeviceId(body.device_id)
-    ? body.device_id.trim().slice(0, 128)
-    : '';
+  const bodyDeviceId = isValidDeviceId(body.device_id) ? body.device_id.trim().slice(0, 128) : '';
   const firstItemDeviceId =
     rawList
-      .map((item) => (typeof item.device_id === 'string' ? item.device_id.trim().slice(0, 128) : ''))
+      .map((item) =>
+        typeof item.device_id === 'string' ? item.device_id.trim().slice(0, 128) : ''
+      )
       .find((id) => isValidDeviceId(id)) || '';
   const targetDeviceId = bodyDeviceId || firstItemDeviceId;
 
@@ -202,8 +202,12 @@ export async function POST(request: Request) {
     })
     .map((item) => ({
       device_id: targetDeviceId,
-      fact_slug: String(item.fact_slug || '').trim().slice(0, 200),
-      category: String(item.category || 'general').trim().slice(0, 64),
+      fact_slug: String(item.fact_slug || '')
+        .trim()
+        .slice(0, 200),
+      category: String(item.category || 'general')
+        .trim()
+        .slice(0, 64),
       event_type: String(item.event_type || '').trim(),
       rawMeta:
         item.meta && typeof item.meta === 'object' && !Array.isArray(item.meta)
@@ -261,8 +265,7 @@ export async function POST(request: Request) {
           memXpDelta += EVENT_XP_WEIGHTS.view ?? 0;
         }
       } else if (ev.event_type === 'quiz_answer') {
-        const shouldAward =
-          ev.rawMeta?.correct === true && ev.rawMeta?.award_xp === true;
+        const shouldAward = ev.rawMeta?.correct === true && ev.rawMeta?.award_xp === true;
         if (shouldAward && !seenInBatch.has(`quiz_answer:${ev.fact_slug}`)) {
           seenInBatch.add(`quiz_answer:${ev.fact_slug}`);
           memXpDelta += EVENT_XP_WEIGHTS.quiz_answer ?? 0;
@@ -487,8 +490,7 @@ export async function POST(request: Request) {
             computedXpDelta += EVENT_XP_WEIGHTS.view;
           }
         } else if (ev.event_type === 'quiz_answer') {
-          const shouldAward =
-            ev.rawMeta?.correct === true && ev.rawMeta?.award_xp === true;
+          const shouldAward = ev.rawMeta?.correct === true && ev.rawMeta?.award_xp === true;
           if (shouldAward) {
             const prevQuizXp = await pool.query<{ id: number }>(
               `SELECT id FROM fact_events
@@ -520,7 +522,10 @@ export async function POST(request: Request) {
       }
     }
 
-    const boundedXpDelta = Math.min(MAX_XP_PER_BATCH, consumeXpBudget(targetDeviceId, computedXpDelta));
+    const boundedXpDelta = Math.min(
+      MAX_XP_PER_BATCH,
+      consumeXpBudget(targetDeviceId, computedXpDelta)
+    );
     const hasStateMutations =
       boundedXpDelta > 0 ||
       Boolean(latestUsername) ||

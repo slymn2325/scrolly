@@ -22,7 +22,7 @@ export default function StickerAlbum({ lang, seenIds, allFacts, onBackToFeed }: 
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
   const facts = useMemo(
     () => allFacts.filter((fact) => seenIds.includes(fact.id)),
-    [allFacts, seenIds],
+    [allFacts, seenIds]
   );
   const seenKey = facts.map((fact) => fact.id).join('|');
 
@@ -62,8 +62,16 @@ export default function StickerAlbum({ lang, seenIds, allFacts, onBackToFeed }: 
             transition={reduced ? motionTiming.reducedFade : motionSpring.stickerSlap}
             className="rounded-2xl border border-cik-line bg-cik-surface p-4 text-cik-text shadow-sm transition-colors hover:border-indigo-300 dark:hover:border-indigo-500/40"
           >
-            <img src={meta.iconPath} alt="" width={36} height={36} className="h-9 w-9 object-contain" />
-            <p className="cik-footnote mt-2.5 line-clamp-2 font-semibold text-cik-text">{fact[lang].title}</p>
+            <img
+              src={meta.iconPath}
+              alt=""
+              width={36}
+              height={36}
+              className="h-9 w-9 object-contain"
+            />
+            <p className="cik-footnote mt-2.5 line-clamp-2 font-semibold text-cik-text">
+              {fact[lang].title}
+            </p>
           </motion.article>
         );
       })}

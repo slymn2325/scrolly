@@ -83,8 +83,7 @@ export default function LanguagePickerModal({
   if (!open || !mounted) return null;
 
   const commitSiteLang = (code: EnabledLanguageCode) => {
-    const nextTarget =
-      effectiveTarget === code ? getDefaultTargetLang(code) : effectiveTarget;
+    const nextTarget = effectiveTarget === code ? getDefaultTargetLang(code) : effectiveTarget;
     const nextPair: LanguagePairSelection = {
       uiLang: code,
       nativeLang: code,

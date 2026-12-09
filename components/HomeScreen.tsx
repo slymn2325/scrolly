@@ -4,7 +4,11 @@ import Link from 'next/link';
 import HomeClient from '@/components/HomeClient';
 import { loadUiStrings } from '@/i18n/lazyLoader';
 import { getCategoryMeta } from '@/i18n/translations';
-import { fetchVocabularyWithSourceServer, getAllFactsServer, loadSeedFactsFromDisk } from '@/lib/db';
+import {
+  fetchVocabularyWithSourceServer,
+  getAllFactsServer,
+  loadSeedFactsFromDisk,
+} from '@/lib/db';
 import {
   getDailyTriplePuzzleNumber,
   getUtcTodayIso,
@@ -23,17 +27,28 @@ import {
   interleaveFactsByCategory,
 } from '@/utils/factsData';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
-import {
-  getTurkishCategoryHref,
-  getTurkishFactHref,
-  getTurkishWordHref,
-} from '@/utils/turkishSeo';
+import { getTurkishCategoryHref, getTurkishFactHref, getTurkishWordHref } from '@/utils/turkishSeo';
 
 const TRUST_LINKS = [
-  { hrefTr: '/?tab=quiz&mode=daily', hrefEn: '/en?tab=quiz&mode=daily', tr: "Günün 3'lü Tahmini", en: 'Daily Triple Guess' },
+  {
+    hrefTr: '/?tab=quiz&mode=daily',
+    hrefEn: '/en?tab=quiz&mode=daily',
+    tr: "Günün 3'lü Tahmini",
+    en: 'Daily Triple Guess',
+  },
   { hrefTr: '/hakkimizda', hrefEn: '/about?lang=en', tr: 'Hakkımızda', en: 'About Us' },
-  { hrefTr: '/gizlilik-politikasi', hrefEn: '/privacy?lang=en', tr: 'Gizlilik Politikası', en: 'Privacy Policy' },
-  { hrefTr: '/kullanim-kosullari', hrefEn: '/terms?lang=en', tr: 'Kullanım Koşulları', en: 'Terms of Use' },
+  {
+    hrefTr: '/gizlilik-politikasi',
+    hrefEn: '/privacy?lang=en',
+    tr: 'Gizlilik Politikası',
+    en: 'Privacy Policy',
+  },
+  {
+    hrefTr: '/kullanim-kosullari',
+    hrefEn: '/terms?lang=en',
+    tr: 'Kullanım Koşulları',
+    en: 'Terms of Use',
+  },
   { hrefTr: '/iletisim', hrefEn: '/contact?lang=en', tr: 'İletişim', en: 'Contact' },
 ] as const;
 
@@ -152,14 +167,20 @@ export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
             const meta = getCategoryMeta(catId);
             return (
               <li key={catSlug}>
-                <Link href={isEn ? buildCategoryHref(catSlug, lang) : getTurkishCategoryHref(catId)}>
+                <Link
+                  href={isEn ? buildCategoryHref(catSlug, lang) : getTurkishCategoryHref(catId)}
+                >
                   {isEn ? meta.label.en : `${meta.label.tr} / ${meta.label.en}`}
                 </Link>
               </li>
             );
           })}
         </ul>
-        <h3>{isEn ? 'Featured verified facts' : 'Öne Çıkan Doğrulanmış Kartlar / Featured Verified Facts'}</h3>
+        <h3>
+          {isEn
+            ? 'Featured verified facts'
+            : 'Öne Çıkan Doğrulanmış Kartlar / Featured Verified Facts'}
+        </h3>
         <ul>
           {allFacts.slice(0, 18).map((fact) => {
             const slug = getFactPrimarySlug(fact);

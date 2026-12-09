@@ -41,7 +41,9 @@ function sanitizeLocalSrsItem(raw: unknown): SrsCardState | null {
       ? Math.max(1.3, obj.easeFactor)
       : 2.5;
   const intervalDays =
-    typeof obj.intervalDays === 'number' && Number.isFinite(obj.intervalDays) && obj.intervalDays > 0
+    typeof obj.intervalDays === 'number' &&
+    Number.isFinite(obj.intervalDays) &&
+    obj.intervalDays > 0
       ? Math.floor(obj.intervalDays)
       : 1;
   const repetitions =
@@ -105,10 +107,7 @@ export function saveLocalSrsQueue(items: SrsCardState[]): void {
   }
 }
 
-export function getDueLocalSrsItems(
-  itemType?: SrsItemType,
-  now = new Date()
-): SrsCardState[] {
+export function getDueLocalSrsItems(itemType?: SrsItemType, now = new Date()): SrsCardState[] {
   return loadLocalSrsQueue()
     .filter((item) => (!itemType || item.itemType === itemType) && isSrsItemDue(item, now))
     .sort((a, b) => Date.parse(a.nextReviewAt) - Date.parse(b.nextReviewAt));
@@ -170,9 +169,7 @@ export function mergeSrsQueueItems(remoteItems: SrsCardState[]): SrsCardState[] 
   return result;
 }
 
-export async function syncDueSrsItemsFromApi(
-  itemType?: SrsItemType
-): Promise<SrsCardState[]> {
+export async function syncDueSrsItemsFromApi(itemType?: SrsItemType): Promise<SrsCardState[]> {
   const localDue = getDueLocalSrsItems(itemType);
   if (typeof window === 'undefined') return localDue;
 
@@ -271,11 +268,7 @@ function extractFeedItemKeys(item: unknown): string[] {
   return Array.from(new Set(keys));
 }
 
-function attachSrsMetadata<T>(
-  item: T,
-  dueItem: SrsCardState,
-  badgeLabel: string
-): WithSrsMeta<T> {
+function attachSrsMetadata<T>(item: T, dueItem: SrsCardState, badgeLabel: string): WithSrsMeta<T> {
   const meta: SrsReviewBadgeMeta = {
     isSrsReview: true,
     srsBadgeLabel: badgeLabel,
@@ -318,9 +311,10 @@ export function interleaveSrsCards<T>(
       ? Math.floor(options.interval)
       : 6;
   const badgeLabel = options?.badgeLabel?.trim() || 'Tekrar Zamanı';
-  const lookupSource = options?.lookupPool && options.lookupPool.length > 0
-    ? [...feedItems, ...options.lookupPool]
-    : feedItems;
+  const lookupSource =
+    options?.lookupPool && options.lookupPool.length > 0
+      ? [...feedItems, ...options.lookupPool]
+      : feedItems;
 
   // Map every item identifier to its card object
   const itemByKey = new Map<string, T>();
@@ -349,9 +343,7 @@ export function interleaveSrsCards<T>(
 
   // Only reserve as many due cards as there are 6-7 card stride slots so no feed card is dropped.
   const maxSlots =
-    feedItems.length >= interval
-      ? Math.max(1, Math.floor(feedItems.length / interval))
-      : 1;
+    feedItems.length >= interval ? Math.max(1, Math.floor(feedItems.length / interval)) : 1;
   const scheduledPairs = resolvedDuePairs.slice(0, maxSlots);
   const scheduledKeys = new Set<string>();
   for (const pair of scheduledPairs) {

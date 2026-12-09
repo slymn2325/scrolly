@@ -12,7 +12,14 @@ type IconButtonProps = Omit<
   children: React.ReactNode;
 };
 
-export default function IconButton({ label, children, className = '', disabled, type = 'button', ...rest }: IconButtonProps) {
+export default function IconButton({
+  label,
+  children,
+  className = '',
+  disabled,
+  type = 'button',
+  ...rest
+}: IconButtonProps) {
   const reduced = useReducedMotion() === true;
   return (
     <motion.button

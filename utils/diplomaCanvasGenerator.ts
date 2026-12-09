@@ -1,4 +1,10 @@
-import { CATEGORIES, type CategoryId, getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import {
+  CATEGORIES,
+  type CategoryId,
+  getCategoryMeta,
+  type Language,
+  translations,
+} from '@/i18n/translations';
 import type { FactCard } from '@/types/fact';
 import { loadImageElement, UI_ICON_PATHS } from '@/utils/icons8Assets';
 import { drawSoyulanS, type GeneratedCanvasAsset } from '@/utils/storyCanvasGenerator';
@@ -116,7 +122,11 @@ export async function generateDiplomaCertificateImage(
 
   ctx.fillStyle = '#B45309';
   ctx.font = '800 26px system-ui, -apple-system, Segoe UI, sans-serif';
-  ctx.fillText(`✦  ${t.brandName.toUpperCase()}  •  ${t.diplomaWeeklyCert.toUpperCase()}  ✦`, WIDTH / 2, 132);
+  ctx.fillText(
+    `✦  ${t.brandName.toUpperCase()}  •  ${t.diplomaWeeklyCert.toUpperCase()}  ✦`,
+    WIDTH / 2,
+    132
+  );
 
   // Main Certificate Title
   ctx.fillStyle = '#1E1B4B';
@@ -157,11 +167,20 @@ export async function generateDiplomaCertificateImage(
   // Recipient Nickname & League Ribbon
   ctx.fillStyle = '#312E81';
   ctx.font = '800 72px system-ui, -apple-system, Segoe UI, sans-serif';
-  ctx.fillText(memory.nickname || (lang === 'tr' ? 'Meraklı Kâşif' : 'Curious Explorer'), WIDTH / 2, 344);
+  ctx.fillText(
+    memory.nickname || (lang === 'tr' ? 'Meraklı Kâşif' : 'Curious Explorer'),
+    WIDTH / 2,
+    344
+  );
 
   const leaguePillW = 600;
   const leaguePillH = 80;
-  const leagueGrad = ctx.createLinearGradient(WIDTH / 2 - leaguePillW / 2, 0, WIDTH / 2 + leaguePillW / 2, 0);
+  const leagueGrad = ctx.createLinearGradient(
+    WIDTH / 2 - leaguePillW / 2,
+    0,
+    WIDTH / 2 + leaguePillW / 2,
+    0
+  );
   leagueGrad.addColorStop(0, '#4338CA');
   leagueGrad.addColorStop(1, '#7C3AED');
   ctx.fillStyle = leagueGrad;
@@ -192,7 +211,12 @@ export async function generateDiplomaCertificateImage(
       accent: '#6D28D9',
       iconImg: verifiedSealImg,
     },
-    { label: t.drawerStreak, value: `${memory.streakDays}`, accent: '#E11D48', iconImg: streakIconImg },
+    {
+      label: t.drawerStreak,
+      value: `${memory.streakDays}`,
+      accent: '#E11D48',
+      iconImg: streakIconImg,
+    },
   ];
 
   const plaqueW = 360;
@@ -228,7 +252,10 @@ export async function generateDiplomaCertificateImage(
 
   // Mini Category Mastery Strip / Constellation Summary
   const maxStripWidth = WIDTH - 260;
-  const nodeSpacing = Math.min(200, Math.floor(maxStripWidth / Math.max(1, categoryList.length - 1)));
+  const nodeSpacing = Math.min(
+    200,
+    Math.floor(maxStripWidth / Math.max(1, categoryList.length - 1))
+  );
   const nodeRadius = categoryList.length > 10 ? 24 : 36;
   const iconDrawSize = categoryList.length > 10 ? 30 : 46;
   const nodesStartX = WIDTH / 2 - ((categoryList.length - 1) * nodeSpacing) / 2;
@@ -263,7 +290,13 @@ export async function generateDiplomaCertificateImage(
     if (catImg) {
       ctx.save();
       if (!isLit) ctx.globalAlpha = 0.55;
-      ctx.drawImage(catImg, cx - iconDrawSize / 2, nodesY - iconDrawSize / 2, iconDrawSize, iconDrawSize);
+      ctx.drawImage(
+        catImg,
+        cx - iconDrawSize / 2,
+        nodesY - iconDrawSize / 2,
+        iconDrawSize,
+        iconDrawSize
+      );
       ctx.restore();
     } else {
       ctx.font = `${categoryList.length > 10 ? 22 : 32}px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif`;
@@ -289,7 +322,11 @@ export async function generateDiplomaCertificateImage(
   ctx.textAlign = 'right';
   ctx.fillStyle = '#4338CA';
   ctx.font = '800 24px system-ui, -apple-system, Segoe UI, sans-serif';
-  ctx.fillText(`scrolly.live  •  ${t.drawerBadges}: ${memory.badges.length}/${categoryList.length}`, WIDTH - 110, 998);
+  ctx.fillText(
+    `scrolly.live  •  ${t.drawerBadges}: ${memory.badges.length}/${categoryList.length}`,
+    WIDTH - 110,
+    998
+  );
 
   ctx.save();
   ctx.globalAlpha = 0.14;

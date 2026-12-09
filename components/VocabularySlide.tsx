@@ -403,7 +403,10 @@ function buildVocabQuizChoices(
     );
     const distractors: string[] = [];
     const seen = new Set<string>([targetDef.toLowerCase()]);
-    for (const candidate of fisherYatesShuffle([...samePos, ...diffPos], `${card.id}-distractors`)) {
+    for (const candidate of fisherYatesShuffle(
+      [...samePos, ...diffPos],
+      `${card.id}-distractors`
+    )) {
       const def = candidate.definitionEn.trim();
       if (!def || seen.has(def.toLowerCase())) continue;
       seen.add(def.toLowerCase());
@@ -516,12 +519,9 @@ export default function VocabularySlide({
       window.removeEventListener(LANGUAGE_PREFS_CHANGED_EVENT, onPrefsChanged as EventListener);
   }, []);
 
-  const effectiveUiLang =
-    normalizeEnabledLanguage(propUiLang) ?? storedPrefs.uiLang ?? lang;
-  const cardTargetLang: EnabledLanguageCode =
-    normalizeEnabledLanguage(card.targetLang) ?? 'en';
-  const cardNativeLang: EnabledLanguageCode =
-    normalizeEnabledLanguage(card.nativeLang) ?? 'tr';
+  const effectiveUiLang = normalizeEnabledLanguage(propUiLang) ?? storedPrefs.uiLang ?? lang;
+  const cardTargetLang: EnabledLanguageCode = normalizeEnabledLanguage(card.targetLang) ?? 'en';
+  const cardNativeLang: EnabledLanguageCode = normalizeEnabledLanguage(card.nativeLang) ?? 'tr';
   const filterTargetLang: EnabledLanguageCode =
     normalizeEnabledLanguage(propTargetLang) ?? storedPrefs.targetLang ?? cardTargetLang;
   const filterNativeLang: EnabledLanguageCode =
@@ -531,10 +531,7 @@ export default function VocabularySlide({
   const slideCopy = SLIDE_UI_COPY[effectiveUiLang] ?? SLIDE_UI_COPY.en;
   const t = translations[lang];
 
-  const targetMeta = useMemo(
-    () => getLanguageMeta(cardTargetLang),
-    [cardTargetLang]
-  );
+  const targetMeta = useMemo(() => getLanguageMeta(cardTargetLang), [cardTargetLang]);
 
   const [saved, setSaved] = useState(false);
   const [liked, setLiked] = useState(false);
@@ -710,14 +707,15 @@ export default function VocabularySlide({
     [card.examTags, cardTargetLang]
   );
   const synonyms = useMemo(
-    () => (card.synonyms || []).map((item) => item.trim()).filter(Boolean).slice(0, 2),
+    () =>
+      (card.synonyms || [])
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .slice(0, 2),
     [card.synonyms]
   );
   const phonetic = formatPhoneticForDisplay(card.phonetic);
-  const etymologyAccentColor = useMemo(
-    () => getCategoryMeta('etymology').accentColor,
-    []
-  );
+  const etymologyAccentColor = useMemo(() => getCategoryMeta('etymology').accentColor, []);
 
   const primaryUrl = card.gifUrl || fetchedMedia?.url || null;
   const effectiveMediaType = card.mediaType || fetchedMedia?.mediaType || null;
@@ -744,11 +742,7 @@ export default function VocabularySlide({
     return posterUrl || null;
   }, [imgFailed, posterUrl, primaryUrl]);
 
-  const handleSpeak = (
-    target: 'word' | 'slow' | 'example',
-    text: string,
-    rate = 1
-  ) => {
+  const handleSpeak = (target: 'word' | 'slow' | 'example', text: string, rate = 1) => {
     vibrateTap(12);
     onButtonPop();
     const bcp47 = targetMeta?.bcp47 ?? 'en-US';
@@ -1006,10 +1000,7 @@ export default function VocabularySlide({
       </div>
 
       {/* Layer 2: WCAG-compliant multi-stop cinematic scrim */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[2] bg-black/35"
-      />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[2] bg-black/35" />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 z-[2] h-[30%] bg-gradient-to-b from-black/85 via-black/45 to-transparent"
@@ -1330,7 +1321,11 @@ export default function VocabularySlide({
                   : 'border border-zinc-100/20 bg-black/60 text-white backdrop-blur-md'
               }
             >
-              <Bookmark className="h-5 w-5" aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
+              <Bookmark
+                className="h-5 w-5"
+                aria-hidden="true"
+                fill={saved ? 'currentColor' : 'none'}
+              />
             </IconButton>
             <IconButton
               label={t.shareFact}
@@ -1377,13 +1372,18 @@ export default function VocabularySlide({
               initial={reduced ? { opacity: 0 } : { y: '100%' }}
               animate={reduced ? { opacity: 1 } : { y: 0 }}
               exit={reduced ? { opacity: 0 } : { y: '100%' }}
-              transition={reduced ? motionTiming.reducedFade : { type: 'spring', damping: 28, stiffness: 320 }}
+              transition={
+                reduced ? motionTiming.reducedFade : { type: 'spring', damping: 28, stiffness: 320 }
+              }
               data-testid="vocab-quick-guess"
               data-scroll-contain="true"
               onClick={(event) => event.stopPropagation()}
               className="max-h-[75dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-sheet border-t border-cik-line bg-cik-bg-elevated p-4 pb-[calc(env(safe-area-inset-bottom)+84px)] text-cik-text shadow-e3 md:pb-6"
             >
-              <div className="mx-auto mb-3 h-1.5 w-10 rounded-pill bg-cik-line" aria-hidden="true" />
+              <div
+                className="mx-auto mb-3 h-1.5 w-10 rounded-pill bg-cik-line"
+                aria-hidden="true"
+              />
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -1392,7 +1392,9 @@ export default function VocabularySlide({
                     </span>
                     <span className="text-xs font-extrabold text-cik-text-2">{card.word}</span>
                   </div>
-                  <p className="mt-1 text-sm font-extrabold text-cik-text">{slideCopy.quizPrompt}</p>
+                  <p className="mt-1 text-sm font-extrabold text-cik-text">
+                    {slideCopy.quizPrompt}
+                  </p>
                 </div>
                 <button
                   type="button"

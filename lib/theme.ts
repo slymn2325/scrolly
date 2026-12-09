@@ -36,7 +36,7 @@ export function resolveDocumentDark(input: DocumentThemeInput, prefersDark: bool
 export function applyAppearance<T extends DocumentThemeInput>(
   state: T,
   appearance: AppearanceMode,
-  prefersDark: boolean,
+  prefersDark: boolean
 ): T & { appearance: AppearanceMode; themeCustomized: true; darkMode: boolean } {
   const next = { ...state, appearance, themeCustomized: true as const };
   return { ...next, darkMode: resolveDocumentDark(next, prefersDark) };

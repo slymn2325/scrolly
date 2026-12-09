@@ -102,9 +102,7 @@ function generateLeagueCode(length = 6): string {
 export function friendLeagueInviteUrl(code: string, origin?: string): string {
   const safe = normalizeLeagueCode(code);
   const base =
-    origin && /^https?:\/\//.test(origin)
-      ? origin.replace(/\/$/, '')
-      : PUBLIC_SITE_ORIGIN;
+    origin && /^https?:\/\//.test(origin) ? origin.replace(/\/$/, '') : PUBLIC_SITE_ORIGIN;
   return `${base}/?tab=leaderboard&league=${safe}`;
 }
 
@@ -699,8 +697,8 @@ export async function getFriendLeagueBoard(input: {
   const entries: FriendLeagueMemberEntry[] = sorted.map((row, idx) => {
     const isUser = Boolean(
       (cleanViewerDevice && row.deviceId === cleanViewerDevice) ||
-        (input.viewerUserId && row.userId === input.viewerUserId) ||
-        linkedSet.has(row.deviceId)
+      (input.viewerUserId && row.userId === input.viewerUserId) ||
+      linkedSet.has(row.deviceId)
     );
     const opaqueId = isUser ? row.deviceId : computeOpaquePublicLeaderboardId(row.deviceId);
     return {
@@ -724,9 +722,7 @@ export async function listUserFriendLeagues(input: {
   userId?: string | null;
   linkedDeviceIds?: string[];
 }): Promise<FriendLeagueSummary[]> {
-  const cleanDevice = isValidDeviceId(input.deviceId)
-    ? input.deviceId!.trim().slice(0, 128)
-    : '';
+  const cleanDevice = isValidDeviceId(input.deviceId) ? input.deviceId!.trim().slice(0, 128) : '';
   const userId = input.userId || null;
   const linkedDevices = Array.isArray(input.linkedDeviceIds) ? input.linkedDeviceIds : [];
   const deviceSet = new Set<string>(

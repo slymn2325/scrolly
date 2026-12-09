@@ -26,8 +26,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
     document.body.appendChild(textarea);
 
     const selection = document.getSelection();
-    const previousRange =
-      selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+    const previousRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
 
     textarea.focus();
     textarea.select();

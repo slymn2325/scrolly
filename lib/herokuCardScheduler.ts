@@ -35,8 +35,7 @@ export const HOURLY_FACTS_LIMIT_DEFAULT = 1;
 export const HOURLY_FACTS_LIMIT_MAX = 4;
 export const HOURLY_VOCAB_LIMIT_DEFAULT = 2;
 export const HOURLY_VOCAB_LIMIT_MAX = 5;
-export const TARGET_CARDS_PER_HEROKU_RUN =
-  HOURLY_FACTS_LIMIT_DEFAULT + HOURLY_VOCAB_LIMIT_DEFAULT;
+export const TARGET_CARDS_PER_HEROKU_RUN = HOURLY_FACTS_LIMIT_DEFAULT + HOURLY_VOCAB_LIMIT_DEFAULT;
 
 export const MAX_DB_ROWS_DEFAULT = 8500;
 export const DB_ROW_GUARD_THRESHOLD = 0.85;
@@ -69,36 +68,37 @@ const BANNED_VISUAL_WORDS = new Set([
   'stickers',
 ]);
 
-const PRIORITY_LANGUAGE_PAIRS: ReadonlyArray<readonly [EnabledLanguageCode, EnabledLanguageCode]> = [
-  // Turkish native -> all 11 active target languages
-  ['tr', 'en'],
-  ['tr', 'es'],
-  ['tr', 'de'],
-  ['tr', 'fr'],
-  ['tr', 'it'],
-  ['tr', 'pt'],
-  ['tr', 'ja'],
-  ['tr', 'ko'],
-  ['tr', 'ar'],
-  ['tr', 'ru'],
-  ['tr', 'zh'],
-  // English native -> all 11 active target languages
-  ['en', 'es'],
-  ['en', 'de'],
-  ['en', 'fr'],
-  ['en', 'it'],
-  ['en', 'pt'],
-  ['en', 'ja'],
-  ['en', 'ko'],
-  ['en', 'tr'],
-  ['en', 'ar'],
-  ['en', 'ru'],
-  ['en', 'zh'],
-  // High-demand reverse pairs
-  ['es', 'en'],
-  ['de', 'en'],
-  ['fr', 'en'],
-];
+const PRIORITY_LANGUAGE_PAIRS: ReadonlyArray<readonly [EnabledLanguageCode, EnabledLanguageCode]> =
+  [
+    // Turkish native -> all 11 active target languages
+    ['tr', 'en'],
+    ['tr', 'es'],
+    ['tr', 'de'],
+    ['tr', 'fr'],
+    ['tr', 'it'],
+    ['tr', 'pt'],
+    ['tr', 'ja'],
+    ['tr', 'ko'],
+    ['tr', 'ar'],
+    ['tr', 'ru'],
+    ['tr', 'zh'],
+    // English native -> all 11 active target languages
+    ['en', 'es'],
+    ['en', 'de'],
+    ['en', 'fr'],
+    ['en', 'it'],
+    ['en', 'pt'],
+    ['en', 'ja'],
+    ['en', 'ko'],
+    ['en', 'tr'],
+    ['en', 'ar'],
+    ['en', 'ru'],
+    ['en', 'zh'],
+    // High-demand reverse pairs
+    ['es', 'en'],
+    ['de', 'en'],
+    ['fr', 'en'],
+  ];
 
 export interface SchedulerBatchPlanItem {
   batchNumber: number;
@@ -200,8 +200,7 @@ declare global {
   var __scrollySchedulerTickLastAt: number | undefined;
   var __scrollyCardGenerationInFlight: Promise<CardGenerationJobResult> | undefined;
   var __scrollySchedulerTickInFlight:
-    | Promise<{ cardsTriggered: boolean; gifsTriggered: boolean }>
-    | undefined;
+    Promise<{ cardsTriggered: boolean; gifsTriggered: boolean }> | undefined;
 }
 
 export { isBannedCliche };
@@ -243,9 +242,7 @@ export function resolveHourlyMicroBatchLimits(options?: {
       Math.max(1, Math.floor(explicitTargetTotal))
     );
     const factsLimit =
-      capped === 1
-        ? 1
-        : Math.min(HOURLY_FACTS_LIMIT_MAX, Math.max(1, Math.round(capped * 0.35)));
+      capped === 1 ? 1 : Math.min(HOURLY_FACTS_LIMIT_MAX, Math.max(1, Math.round(capped * 0.35)));
     const vocabLimit = Math.min(HOURLY_VOCAB_LIMIT_MAX, Math.max(0, capped - factsLimit));
     return {
       factsLimit,
@@ -333,7 +330,9 @@ export async function validateGeneratedFact(
   if (!rawItem || typeof rawItem !== 'object') return null;
   const item = rawItem as Record<string, unknown>;
 
-  const categoryRaw = String(item.category || '').trim().toLowerCase();
+  const categoryRaw = String(item.category || '')
+    .trim()
+    .toLowerCase();
   if (!VALID_CATEGORY_SET.has(categoryRaw)) return null;
   const category = categoryRaw as CategoryId;
 
@@ -363,7 +362,10 @@ export async function validateGeneratedFact(
     return null;
   }
 
-  if (!areDistinctSummaryAndDetail(summaryTr, detailTr) || !areDistinctSummaryAndDetail(summaryEn, detailEn)) {
+  if (
+    !areDistinctSummaryAndDetail(summaryTr, detailTr) ||
+    !areDistinctSummaryAndDetail(summaryEn, detailEn)
+  ) {
     return null;
   }
 
@@ -390,7 +392,9 @@ export async function validateGeneratedFact(
   const maxVal = rawMax <= minVal ? minVal + 10 : rawMax;
   const answerVal = Math.min(maxVal, Math.max(minVal, rawAnswer));
 
-  const sketchTypeRaw = String(item.sketch_type || '').trim().toLowerCase();
+  const sketchTypeRaw = String(item.sketch_type || '')
+    .trim()
+    .toLowerCase();
   if (!VALID_SKETCH_SET.has(sketchTypeRaw) && !SKETCH_ID_PATTERN.test(sketchTypeRaw)) {
     return null;
   }
@@ -472,7 +476,10 @@ export function validateVocabularyCard(
   const exampleEn = String(item.exampleEn || item.exampleTarget || '').trim();
   const exampleTr = String(item.exampleTr || item.exampleNative || '').trim();
   const quizOptions = Array.isArray(item.quizOptions)
-    ? item.quizOptions.map((o) => String(o || '').trim()).filter(Boolean).slice(0, 4)
+    ? item.quizOptions
+        .map((o) => String(o || '').trim())
+        .filter(Boolean)
+        .slice(0, 4)
     : [];
   const correctIndex = Number(item.correctIndex);
 
@@ -507,9 +514,7 @@ export function validateVocabularyCard(
   const rawCefr = String(item.cefrLevel || item.cefr_level || '')
     .trim()
     .toUpperCase();
-  const cefrLevel = /^(A1|A2|B1|B2|C1|C2|B1\/B2|B2\/C1|C1\/C2)$/.test(rawCefr)
-    ? rawCefr
-    : 'B2';
+  const cefrLevel = /^(A1|A2|B1|B2|C1|C2|B1\/B2|B2\/C1|C1\/C2)$/.test(rawCefr) ? rawCefr : 'B2';
 
   const wordLower = word.toLowerCase();
   const seenSyns = new Set<string>([wordLower]);
@@ -797,7 +802,9 @@ export function buildEnabledLanguagePairsCatalog(): Array<{
   return pairs;
 }
 
-export async function selectLeastPopulatedLanguagePairs(count: number): Promise<
+export async function selectLeastPopulatedLanguagePairs(
+  count: number
+): Promise<
   Array<{ nativeLang: EnabledLanguageCode; targetLang: EnabledLanguageCode; cefrLevel: string }>
 > {
   const safeCount = Math.max(0, Math.min(12, Math.floor(count)));
@@ -829,9 +836,7 @@ export async function selectLeastPopulatedLanguagePairs(count: number): Promise<
   }
 
   const hourRotation = new Date().getUTCHours();
-  const priorityKeys = new Set(
-    PRIORITY_LANGUAGE_PAIRS.map(([n, t]) => `${n}->${t}`)
-  );
+  const priorityKeys = new Set(PRIORITY_LANGUAGE_PAIRS.map(([n, t]) => `${n}->${t}`));
   const ranked = catalog.map((pair, idx) => ({
     ...pair,
     count: counts.get(`${pair.nativeLang}->${pair.targetLang}`) ?? 0,
@@ -1396,7 +1401,12 @@ export async function runSchedulerTick(): Promise<{
       ]);
 
       const state = schedRes.rows[0];
-      if (!rowGuard.paused && state?.cards_due && !state.card_lock_active && getAiGenerationToken()) {
+      if (
+        !rowGuard.paused &&
+        state?.cards_due &&
+        !state.card_lock_active &&
+        getAiGenerationToken()
+      ) {
         cardsTriggered = triggerCardGenerationJob({ force: false });
       }
 

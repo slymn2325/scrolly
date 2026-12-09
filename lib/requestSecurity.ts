@@ -15,8 +15,7 @@ const NO_STORE_HEADERS = {
 let weakSecretWarned = false;
 
 export function getSigningSecret(): string {
-  const secret =
-    process.env.AUTH_SECRET?.trim() || process.env.SESSION_SECRET?.trim() || '';
+  const secret = process.env.AUTH_SECRET?.trim() || process.env.SESSION_SECRET?.trim() || '';
   if (secret) {
     if (process.env.NODE_ENV === 'production' && secret.length < 32 && !weakSecretWarned) {
       weakSecretWarned = true;
@@ -231,8 +230,7 @@ export async function readJsonBodyWithLimit<T extends object = Record<string, un
 }
 
 export function verifyAdminBearerSecret(request: Request): boolean {
-  const secret =
-    process.env.ADMIN_API_SECRET?.trim() || process.env.CRON_SECRET?.trim() || '';
+  const secret = process.env.ADMIN_API_SECRET?.trim() || process.env.CRON_SECRET?.trim() || '';
   if (!secret) return false;
   const authHeader = request.headers.get('authorization') || '';
   const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());

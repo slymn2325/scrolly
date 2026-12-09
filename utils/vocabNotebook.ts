@@ -139,9 +139,7 @@ export function toggleSaveVocabularyCard(card: VocabularyCard): {
 export function removeSavedVocabWord(word: string): SavedVocabularyEntry[] {
   if (typeof window === 'undefined') return [];
   const target = word.trim().toLowerCase();
-  const next = loadSavedVocabNotebook().filter(
-    (item) => item.word.trim().toLowerCase() !== target
-  );
+  const next = loadSavedVocabNotebook().filter((item) => item.word.trim().toLowerCase() !== target);
   try {
     window.localStorage.setItem(VOCAB_NOTEBOOK_KEY, JSON.stringify(next));
     window.dispatchEvent(new Event('scrolly-vocab-updated'));

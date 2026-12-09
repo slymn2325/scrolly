@@ -39,7 +39,9 @@ function readStoredProgress(): { xp: number; streakDays: number } {
     return {
       xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? parsed.xp : 0,
       streakDays:
-        typeof parsed.streakDays === 'number' && Number.isFinite(parsed.streakDays) ? parsed.streakDays : 0,
+        typeof parsed.streakDays === 'number' && Number.isFinite(parsed.streakDays)
+          ? parsed.streakDays
+          : 0,
     };
   } catch {
     return { xp: 0, streakDays: 0 };
@@ -161,13 +163,15 @@ export default function CelebrationHost({ lang }: CelebrationHostProps) {
           onDone={finishFirst}
         />
       ) : null}
-      {slapOpen && !firstOpen ? <StickerSlap label={copy.spotOnSlap} onDone={() => setSlapOpen(false)} /> : null}
+      {slapOpen && !firstOpen ? (
+        <StickerSlap label={copy.spotOnSlap} onDone={() => setSlapOpen(false)} />
+      ) : null}
       <LevelUpSheet
         moment={firstOpen ? null : (queue[0] ?? null)}
         lang={lang}
         onClose={closeMoment}
       />
     </>,
-    document.body,
+    document.body
   );
 }

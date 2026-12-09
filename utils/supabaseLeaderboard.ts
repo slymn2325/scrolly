@@ -1,9 +1,6 @@
 import { LEAGUE_SHIELD_MAP, type LeagueTierId } from '@/utils/icons8Assets';
 import { getOrCreateDeviceId } from '@/lib/telemetry';
-import {
-  deriveExplorerTagFromId,
-  isLegacyUntaggedOrTag42Nickname,
-} from '@/utils/userMemory';
+import { deriveExplorerTagFromId, isLegacyUntaggedOrTag42Nickname } from '@/utils/userMemory';
 
 export type LeaderboardTab = 'daily' | 'weekly' | 'alltime';
 
@@ -100,20 +97,14 @@ const DISTINCT_EXPLORER_ALIASES = [
 
 type UnrankedLeaderboardRow = Omit<LeaderboardEntry, 'rank' | 'zone'>;
 
-function buildUniqueExplorerAlias(
-  rowId: string,
-  rowIndex: number,
-  usedNames: Set<string>
-): string {
+function buildUniqueExplorerAlias(rowId: string, rowIndex: number, usedNames: Set<string>): string {
   const baseTag = deriveExplorerTagFromId(`${rowId}:${rowIndex}`);
   const startIdx = (baseTag + rowIndex) % DISTINCT_EXPLORER_ALIASES.length;
   for (let attempt = 0; attempt < 64; attempt += 1) {
     const alias =
       DISTINCT_EXPLORER_ALIASES[(startIdx + attempt) % DISTINCT_EXPLORER_ALIASES.length];
     const tag =
-      attempt === 0
-        ? baseTag
-        : deriveExplorerTagFromId(`${rowId}:${rowIndex}:${attempt}`);
+      attempt === 0 ? baseTag : deriveExplorerTagFromId(`${rowId}:${rowIndex}:${attempt}`);
     const candidate = `${alias} #${tag}`;
     if (!usedNames.has(candidate.toLowerCase())) {
       return candidate;
@@ -244,11 +235,7 @@ export async function fetchLeaderboardEntries(
 ): Promise<LeaderboardFetchResult> {
   const myDeviceId = typeof window !== 'undefined' ? getOrCreateDeviceId() : 'local-device';
   const myScore =
-    tab === 'daily'
-      ? dailyBestScore
-      : tab === 'weekly'
-        ? Math.max(weeklyXp, userXp)
-        : userXp;
+    tab === 'daily' ? dailyBestScore : tab === 'weekly' ? Math.max(weeklyXp, userXp) : userXp;
 
   const myFallbackRow: Omit<LeaderboardEntry, 'rank' | 'zone'> = {
     id: myDeviceId,
@@ -261,9 +248,7 @@ export async function fetchLeaderboardEntries(
 
   if (typeof window === 'undefined') {
     return {
-      entries: assignRanksAndZones(
-        deduplicateLeaderboardRows([myFallbackRow], myDeviceId)
-      ),
+      entries: assignRanksAndZones(deduplicateLeaderboardRows([myFallbackRow], myDeviceId)),
       isLiveSupabase: false,
       isLiveBackend: false,
     };
@@ -277,9 +262,7 @@ export async function fetchLeaderboardEntries(
 
     if (!res.ok) {
       return {
-        entries: assignRanksAndZones(
-          deduplicateLeaderboardRows([myFallbackRow], myDeviceId)
-        ),
+        entries: assignRanksAndZones(deduplicateLeaderboardRows([myFallbackRow], myDeviceId)),
         isLiveSupabase: false,
         isLiveBackend: false,
       };
@@ -304,9 +287,7 @@ export async function fetchLeaderboardEntries(
 
     if (serverRows.length === 0) {
       return {
-        entries: assignRanksAndZones(
-          deduplicateLeaderboardRows([myFallbackRow], myDeviceId)
-        ),
+        entries: assignRanksAndZones(deduplicateLeaderboardRows([myFallbackRow], myDeviceId)),
         isLiveSupabase: isPostgresLive,
         isLiveBackend: isPostgresLive,
       };
@@ -322,7 +303,9 @@ export async function fetchLeaderboardEntries(
         id: row.deviceId,
         name: isMe ? myFallbackRow.name : (row.username || '').trim(),
         avatar: avatarForScore(isMe ? userXp : rowXp, rowStreak),
-        score: isMe ? Math.max(myFallbackRow.score, Number(row.score || 0)) : Math.max(0, Number(row.score || 0)),
+        score: isMe
+          ? Math.max(myFallbackRow.score, Number(row.score || 0))
+          : Math.max(0, Number(row.score || 0)),
         streak: isMe ? Math.max(myFallbackRow.streak, rowStreak) : rowStreak,
         isUser: isMe,
       };
@@ -333,17 +316,13 @@ export async function fetchLeaderboardEntries(
     }
 
     return {
-      entries: assignRanksAndZones(
-        deduplicateLeaderboardRows(mapped, myDeviceId)
-      ),
+      entries: assignRanksAndZones(deduplicateLeaderboardRows(mapped, myDeviceId)),
       isLiveSupabase: isPostgresLive,
       isLiveBackend: isPostgresLive,
     };
   } catch {
     return {
-      entries: assignRanksAndZones(
-        deduplicateLeaderboardRows([myFallbackRow], myDeviceId)
-      ),
+      entries: assignRanksAndZones(deduplicateLeaderboardRows([myFallbackRow], myDeviceId)),
       isLiveSupabase: false,
       isLiveBackend: false,
     };
@@ -366,10 +345,7 @@ export async function submitQuizScoreToLeaderboard(params: {
   if (typeof window === 'undefined') return;
   try {
     const deviceId = getOrCreateDeviceId();
-    const safeUsername = resolveViewerNickname(
-      params.username || params.nickname || '',
-      deviceId
-    );
+    const safeUsername = resolveViewerNickname(params.username || params.nickname || '', deviceId);
     await fetch('/api/leaderboard', {
       method: 'POST',
       credentials: 'same-origin',

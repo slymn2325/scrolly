@@ -1,15 +1,9 @@
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
-import {
-  getAllFactsWithTimestampsServer,
-  getVocabularyCardsFilteredServer,
-} from '@/lib/db';
+import { getAllFactsWithTimestampsServer, getVocabularyCardsFilteredServer } from '@/lib/db';
 import { indexableFactSlug } from '@/lib/indexableFacts';
 import type { FactCard } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
-import {
-  factHasLocale,
-  isRetiredDuplicateFact,
-} from '@/utils/factsData';
+import { factHasLocale, isRetiredDuplicateFact } from '@/utils/factsData';
 import {
   buildFourOptionWordQuiz,
   getTurkishFactSlug,
@@ -83,9 +77,7 @@ export async function resolveFactByKartSlug(rawSlug: string): Promise<{
     return { entry: exact, isCanonical: true, allEntries };
   }
 
-  const normalizedMatch = ascii
-    ? allEntries.find((item) => item.kartSlug === ascii)
-    : undefined;
+  const normalizedMatch = ascii ? allEntries.find((item) => item.kartSlug === ascii) : undefined;
   if (normalizedMatch) {
     return { entry: normalizedMatch, isCanonical: false, allEntries };
   }

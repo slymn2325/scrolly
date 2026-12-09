@@ -50,7 +50,8 @@ export default function DeferredAdSense() {
       window.removeEventListener('load', schedule);
       window.removeEventListener('storage', schedule);
       document.removeEventListener('click', schedule);
-      if (idleId && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
+      if (idleId && typeof window.cancelIdleCallback === 'function')
+        window.cancelIdleCallback(idleId);
       if (timerId) window.clearTimeout(timerId);
     };
   }, []);

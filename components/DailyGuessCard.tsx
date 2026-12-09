@@ -154,11 +154,7 @@ export default function DailyGuessCard({
 
   if (!challenge) return null;
 
-  const handleAnswered = (
-    xpAwarded: number,
-    isAccurate: boolean,
-    details: GuessAnswerDetails
-  ) => {
+  const handleAnswered = (xpAwarded: number, isAccurate: boolean, details: GuessAnswerDetails) => {
     const tier: StoredDailyGuess['tier'] =
       xpAwarded >= 20 ? 'spotOn' : xpAwarded >= 15 ? 'close' : 'participated';
     const fallbackTop = computeDailyGuessPercentile(details.accuracyPct, []);
@@ -253,9 +249,7 @@ export default function DailyGuessCard({
     await handleCopy();
   };
 
-  const whatsappUrl = shareText
-    ? `https://wa.me/?text=${encodeURIComponent(shareText)}`
-    : '#';
+  const whatsappUrl = shareText ? `https://wa.me/?text=${encodeURIComponent(shareText)}` : '#';
   const xUrl = shareText
     ? `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`
     : '#';
@@ -269,9 +263,7 @@ export default function DailyGuessCard({
         <span className="cik-caption-1 inline-flex items-center gap-1.5 rounded-xl bg-cik-cta/10 px-3 py-1 text-cik-cta">
           <Target size={15} strokeWidth={2.2} aria-hidden="true" />
           <span className="tabular-nums">
-            {isEn
-              ? `Daily Guess #${puzzleNumber}`
-              : `Günün Tahmini #${puzzleNumber}`}
+            {isEn ? `Daily Guess #${puzzleNumber}` : `Günün Tahmini #${puzzleNumber}`}
           </span>
         </span>
         <div className="flex items-center gap-2">
@@ -428,15 +420,7 @@ export default function DailyGuessCard({
               ) : (
                 <Copy size={15} strokeWidth={2.2} aria-hidden="true" />
               )}
-              <span>
-                {copied
-                  ? isEn
-                    ? 'Copied!'
-                    : 'Kopyalandı'
-                  : isEn
-                    ? 'Copy'
-                    : 'Kopyala'}
-              </span>
+              <span>{copied ? (isEn ? 'Copied!' : 'Kopyalandı') : isEn ? 'Copy' : 'Kopyala'}</span>
             </button>
 
             <a

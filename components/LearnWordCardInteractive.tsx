@@ -48,9 +48,7 @@ export default function LearnWordCardInteractive({
       window.speechSynthesis.speak(utterance);
     } catch {
       setSpeakingRate(null);
-      setTtsNotice(
-        isTr ? 'Ses oynatılamadı.' : 'Unable to play pronunciation audio.'
-      );
+      setTtsNotice(isTr ? 'Ses oynatılamadı.' : 'Unable to play pronunciation audio.');
     }
   };
 
@@ -204,8 +202,7 @@ export default function LearnWordCardInteractive({
           {card.quizOptions.map((opt, idx) => {
             const selected = selectedOption === idx;
             const correctOpt = idx === card.correctIndex;
-            let stateClasses =
-              'border-cik-line bg-cik-surface-2 text-cik-text hover:bg-cik-pink';
+            let stateClasses = 'border-cik-line bg-cik-surface-2 text-cik-text hover:bg-cik-pink';
             if (hasAnswered) {
               if (correctOpt) {
                 stateClasses = 'border-cik-line bg-cik-mint text-cik-mint-text font-bold';

@@ -39,12 +39,14 @@ export async function getDailyGuessStats(params: {
 }): Promise<DailyGuessStatsResult> {
   const cleanDate = params.date.trim();
   const puzzleNumber = getDailyGuessNumber(cleanDate);
-  const cleanDevice = isValidDeviceId(params.deviceId) ? params.deviceId!.trim().slice(0, 128) : null;
+  const cleanDevice = isValidDeviceId(params.deviceId)
+    ? params.deviceId!.trim().slice(0, 128)
+    : null;
 
   if (!hasDatabaseUrl()) {
     const dateMap = getMemoryDailyGuessMap().get(cleanDate);
     const accuracies = dateMap ? Array.from(dateMap.values()).map((r) => r.accuracyPct) : [];
-    const existing = cleanDevice && dateMap ? dateMap.get(cleanDevice) ?? null : null;
+    const existing = cleanDevice && dateMap ? (dateMap.get(cleanDevice) ?? null) : null;
     return {
       date: cleanDate,
       puzzleNumber,
@@ -68,7 +70,7 @@ export async function getDailyGuessStats(params: {
   );
 
   const accuracies = res.rows.map((r) => Math.max(0, Math.min(100, Number(r.accuracy_pct) || 0)));
-  const mine = cleanDevice ? res.rows.find((r) => r.device_id === cleanDevice) ?? null : null;
+  const mine = cleanDevice ? (res.rows.find((r) => r.device_id === cleanDevice) ?? null) : null;
   const myAcc = mine ? Math.max(0, Math.min(100, Number(mine.accuracy_pct) || 0)) : null;
 
   return {

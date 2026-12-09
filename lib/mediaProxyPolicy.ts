@@ -216,7 +216,12 @@ function encodeMediaPath(pathname: string): string | null {
 
 function encodeMediaQuery(search: string): string | null {
   if (search.length === 0) return '';
-  if (!search.startsWith('?') || search.includes('\\') || search.includes('\0') || search.includes('#')) {
+  if (
+    !search.startsWith('?') ||
+    search.includes('\\') ||
+    search.includes('\0') ||
+    search.includes('#')
+  ) {
     return null;
   }
 

@@ -59,11 +59,10 @@ function toUrlSafeBase64(input: string): string {
 }
 
 function fromUrlSafeBase64(b64Url: string): string {
-  const padded = b64Url.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64Url.length + 3) % 4);
+  const padded =
+    b64Url.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64Url.length + 3) % 4);
   const binary =
-    typeof atob !== 'undefined'
-      ? atob(padded)
-      : Buffer.from(padded, 'base64').toString('binary');
+    typeof atob !== 'undefined' ? atob(padded) : Buffer.from(padded, 'base64').toString('binary');
 
   const percentEncoded = Array.from(binary)
     .map((ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, '0')}`)
@@ -134,13 +133,20 @@ export function decodeDuelPayload(rawParam: string): DuelPayload | null {
 
     return {
       cardIds,
-      score: typeof parsed.s === 'number' && Number.isFinite(parsed.s) ? Math.max(0, parsed.s) : 320,
-      timeSec: typeof parsed.t === 'number' && Number.isFinite(parsed.t) ? Math.max(1, parsed.t) : 28,
-      name: typeof parsed.n === 'string' && parsed.n.trim() ? parsed.n.trim().slice(0, 24) : 'Friend',
+      score:
+        typeof parsed.s === 'number' && Number.isFinite(parsed.s) ? Math.max(0, parsed.s) : 320,
+      timeSec:
+        typeof parsed.t === 'number' && Number.isFinite(parsed.t) ? Math.max(1, parsed.t) : 28,
+      name:
+        typeof parsed.n === 'string' && parsed.n.trim() ? parsed.n.trim().slice(0, 24) : 'Friend',
       mode: parsed.m && SHORT_TO_MODE[parsed.m] ? SHORT_TO_MODE[parsed.m] : 'duel',
       kind: parsed.k === 'g' ? 'group' : '1v1',
-      duelId: typeof parsed.d === 'string' && parsed.d.trim() ? parsed.d.trim().slice(0, 24) : undefined,
-      category: typeof parsed.cat === 'string' && parsed.cat.trim() ? parsed.cat.trim().slice(0, 24) : 'all',
+      duelId:
+        typeof parsed.d === 'string' && parsed.d.trim() ? parsed.d.trim().slice(0, 24) : undefined,
+      category:
+        typeof parsed.cat === 'string' && parsed.cat.trim()
+          ? parsed.cat.trim().slice(0, 24)
+          : 'all',
       questionCount:
         typeof parsed.q === 'number' && Number.isFinite(parsed.q)
           ? Math.min(MAX_CARD_IDS, Math.max(1, Math.round(parsed.q)))

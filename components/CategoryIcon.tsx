@@ -26,7 +26,15 @@ import type { CategoryFilter } from '@/i18n/translations';
 
 export const CATEGORY_ICON_CONFIG: Record<
   CategoryFilter,
-  { Icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string; 'aria-hidden'?: boolean }>; colorClass: string }
+  {
+    Icon: React.ComponentType<{
+      size?: number;
+      strokeWidth?: number;
+      className?: string;
+      'aria-hidden'?: boolean;
+    }>;
+    colorClass: string;
+  }
 > = {
   all: { Icon: Sparkles, colorClass: 'text-amber-500' },
   vocabulary: { Icon: BookOpen, colorClass: 'text-indigo-500' },

@@ -1,10 +1,4 @@
-export type MediaProviderId =
-  | 'giphy'
-  | 'pexels'
-  | 'pixabay'
-  | 'wikimedia'
-  | 'unsplash'
-  | 'nasa';
+export type MediaProviderId = 'giphy' | 'pexels' | 'pixabay' | 'wikimedia' | 'unsplash' | 'nasa';
 
 export interface MediaProvider {
   id: MediaProviderId;
@@ -66,7 +60,12 @@ function providerFromDeclared(raw: string | null | undefined): MediaProviderId |
   if (token === 'giphy' || token.includes('giphy')) return 'giphy';
   if (token === 'pexels' || token.includes('pexels')) return 'pexels';
   if (token === 'pixabay' || token.includes('pixabay')) return 'pixabay';
-  if (token === 'wikimedia' || token === 'commons' || token.includes('wikimedia') || token.includes('wikipedia')) {
+  if (
+    token === 'wikimedia' ||
+    token === 'commons' ||
+    token.includes('wikimedia') ||
+    token.includes('wikipedia')
+  ) {
     return 'wikimedia';
   }
   if (token === 'unsplash' || token.includes('unsplash')) return 'unsplash';
@@ -83,7 +82,9 @@ function toProvider(id: MediaProviderId): MediaProvider {
  * A URL match always wins over a declared provider that disagrees with it.
  * Unknown or missing media returns null — never a Giphy default.
  */
-export function detectMediaProvider(card: DetectableMediaCard | null | undefined): MediaProvider | null {
+export function detectMediaProvider(
+  card: DetectableMediaCard | null | undefined
+): MediaProvider | null {
   if (!card) return null;
   const urls = [card.videoUrl, card.mediaUrl, card.imageUrl, card.gifUrl, card.posterUrl];
   let fromUrl: MediaProviderId | null = null;

@@ -15,7 +15,10 @@ export async function generateStaticParams() {
   return CATEGORY_ROUTE_SLUGS.map((category) => ({ category }));
 }
 
-export async function generateMetadata({ params, searchParams }: CategoryPageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: CategoryPageProps): Promise<Metadata> {
   const { category } = await params;
   const page = parseCategoryPage((await searchParams).page);
   if (page === null) {

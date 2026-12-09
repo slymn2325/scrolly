@@ -29,7 +29,9 @@ export default function ProfileTabs({ lang, pane, onSelect }: ProfileTabsProps) 
 
   const focusPane = (next: ProfilePane) => {
     onSelect(next);
-    const button = listRef.current?.querySelector<HTMLButtonElement>(`[data-testid="profile-tab-${next}"]`);
+    const button = listRef.current?.querySelector<HTMLButtonElement>(
+      `[data-testid="profile-tab-${next}"]`
+    );
     button?.focus();
   };
 

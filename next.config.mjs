@@ -192,7 +192,8 @@ const nextConfig = {
           },
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(self), geolocation=(), payment=(), usb=(), browsing-topics=()',
+            value:
+              'camera=(), microphone=(self), geolocation=(), payment=(), usb=(), browsing-topics=()',
           },
         ],
       },

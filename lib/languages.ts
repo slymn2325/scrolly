@@ -1,16 +1,5 @@
 export type EnabledLanguageCode =
-  | 'tr'
-  | 'en'
-  | 'es'
-  | 'de'
-  | 'fr'
-  | 'it'
-  | 'pt'
-  | 'ja'
-  | 'ko'
-  | 'ar'
-  | 'ru'
-  | 'zh';
+  'tr' | 'en' | 'es' | 'de' | 'fr' | 'it' | 'pt' | 'ja' | 'ko' | 'ar' | 'ru' | 'zh';
 
 export type Wave2LanguageCode =
   | 'az'
