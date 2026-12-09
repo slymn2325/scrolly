@@ -1,5 +1,7 @@
 import { CLIENT_FETCH_TIMEOUTS, clientFetch } from '@/lib/clientFetch';
-import { buildFactHref } from '@/utils/factsData';
+import type { FactCard } from '@/types/fact';
+import { buildFactHref, getFactPrimarySlug } from '@/utils/factsData';
+import { getTurkishFactHref } from '@/utils/turkishSeo';
 
 /** 2026-07-17 is puzzle #0, so 2026-11-17 is Scrolly Günlük #123. */
 const DAILY_EPOCH_UTC = Date.UTC(2026, 6, 17);
@@ -43,8 +45,17 @@ export function istanbulTodayIso(now = new Date()): string {
   }).format(now);
 }
 
-export function canonicalFactShareUrl(slug: string, lang: 'tr' | 'en'): string {
-  return `${PUBLIC_SITE_ORIGIN}${buildFactHref(slug, lang)}`;
+export function canonicalFactShareUrl(
+  slugOrFact: string | Pick<FactCard, 'id' | 'slug' | 'tr' | 'en'>,
+  lang: 'tr' | 'en'
+): string {
+  if (typeof slugOrFact !== 'string') {
+    if (lang === 'tr') {
+      return `${PUBLIC_SITE_ORIGIN}${getTurkishFactHref(slugOrFact)}`;
+    }
+    return `${PUBLIC_SITE_ORIGIN}${buildFactHref(getFactPrimarySlug(slugOrFact as FactCard), 'en')}`;
+  }
+  return `${PUBLIC_SITE_ORIGIN}${buildFactHref(slugOrFact, lang)}`;
 }
 
 export function dailyResultPath(isoDate: string, lang: 'tr' | 'en'): string {

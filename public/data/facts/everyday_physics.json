@@ -68,7 +68,13 @@
         "unit": "",
         "correctValue": 1756
       }
-    }
+    },
+    "seriesSlug": "everyday_physics-series-1",
+    "relatedSlugs": [
+      "when-hot-water-freezes-faster-than-cold-water",
+      "from-pendulums-to-atomic-clocks-four-leaps-in-time",
+      "the-chemistry-behind-golden-crusts-and-roasted-coffee"
+    ]
   },
   {
     "id": "everyday_physics-02",
@@ -139,7 +145,13 @@
         "unit": "",
         "correctValue": 1969
       }
-    }
+    },
+    "seriesSlug": "everyday_physics-series-1",
+    "relatedSlugs": [
+      "how-glass-fibers-trap-light-without-mirrors",
+      "why-water-droplets-dance-on-an-extra-hot-pan",
+      "how-chili-peppers-trick-your-heat-receptors"
+    ]
   },
   {
     "id": "everyday_physics-03",
@@ -210,6 +222,661 @@
         "unit": "°",
         "correctValue": 42
       }
-    }
+    },
+    "seriesSlug": "everyday_physics-series-1",
+    "relatedSlugs": [
+      "why-spilled-coffee-drop-dries-into-dark-outer-ring",
+      "when-hot-water-freezes-faster-than-cold-water",
+      "finding-the-fifth-taste-inside-kelp-broth"
+    ]
+  },
+  {
+    "id": "everyday_physics-04",
+    "category": "everyday_physics",
+    "accentColor": "#3b82f6",
+    "iconName": "Atom",
+    "emoji": "☕",
+    "readingTimeSec": 24,
+    "visualQuery": "coffee ring stain dried droplet macro paper",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Nature / Coffee-Ring Effect",
+    "sourceUrl": "https://www.nature.com/articles/39827",
+    "tr": {
+      "title": "Dökülen Kahve Damlası Neden Kenarlarında Koyu Halka Bırakır?",
+      "slug": "dokulen-kahve-damlasi-neden-kenarlarinda-koyu-halka-birakir",
+      "factText": "Kuruyan bir kahve damlasının kenarı yüzeye tutunduğu için, kenarda hızla buharlaşan sıvının yerini merkezden dışarı doğru akan sıvı doldurur ve tüm parçacıkları kenara yığar.",
+      "deepDiveDetail": "1997’de Nature dergisinde açıklanan \"kahve halkası etkisi\" yalnızca mutfak tezgâhlarında değil, mürekkep püskürtmeli baskı ve mikroçip kaplama teknolojilerinde de kritik bir fizik problemidir.",
+      "sourceHint": "Nature — Capillary Flow in Evaporating Drops",
+      "sourceName": "Nature / Coffee-Ring Effect",
+      "sourceUrl": "https://www.nature.com/articles/39827",
+      "tag": "Akışkanlar Fiziği",
+      "quiz": {
+        "question": "Kahve parçacıklarının kuruyan damlanın kenarında toplanmasının ana fiziksel nedeni nedir?",
+        "options": [
+          "Kenardaki hızlı buharlaşmayı telafi eden merkezden dışa kılcal akış",
+          "Kahve taneciklerinin birbirini manyetik olarak itmesi",
+          "Yerçekiminin yalnızca damlanın merkezine etki etmesi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Sabitlenmiş temas hattı boyunca dışa doğru kılcal akış, asılı parçacıkları kenara taşır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Kahve halkası etkisinin mekanizmasını açıklayan ünlü Nature makalesi hangi yılda yayımlandı?",
+        "min": 1960,
+        "max": 2020,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1997
+      }
+    },
+    "en": {
+      "title": "Why a Spilled Drop of Coffee Always Dries Into a Dark Outer Ring",
+      "slug": "why-spilled-coffee-drop-dries-into-dark-outer-ring",
+      "factText": "Because the edge of a drying droplet stays pinned to the surface, faster evaporation at the rim pulls liquid—and suspended coffee grounds—outward from the center.",
+      "deepDiveDetail": "Explained in a landmark 1997 Nature study, the coffee-ring effect governs not only kitchen stains but also inkjet printing, DNA microarrays, and thin-film coatings.",
+      "sourceHint": "Nature — Coffee-Ring Effect",
+      "sourceName": "Nature / Coffee-Ring Effect",
+      "sourceUrl": "https://www.nature.com/articles/39827",
+      "tag": "Fluid Physics",
+      "quiz": {
+        "question": "What drives coffee particles to pile up along the rim of a drying drop?",
+        "options": [
+          "Outward capillary flow replenishing faster evaporation at the pinned edge",
+          "Magnetic repulsion between coffee molecules",
+          "Centrifugal force from Earth’s rotation"
+        ],
+        "correctIndex": 0,
+        "explanation": "A pinned contact line forces internal fluid outward to replace liquid evaporating at the perimeter."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year was the classic Nature paper explaining the coffee-ring effect published?",
+        "min": 1960,
+        "max": 2020,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1997
+      }
+    },
+    "seriesSlug": "everyday_physics-series-1",
+    "relatedSlugs": [
+      "why-dry-spaghetti-almost-always-snaps-into-three-pieces",
+      "how-glass-fibers-trap-light-without-mirrors",
+      "microbial-teamwork-behind-sourdough-breads-tang-and-longevity"
+    ]
+  },
+  {
+    "id": "everyday_physics-05",
+    "category": "everyday_physics",
+    "accentColor": "#3b82f6",
+    "iconName": "Atom",
+    "emoji": "🍝",
+    "readingTimeSec": 24,
+    "visualQuery": "dry spaghetti pasta snapping slow motion kitchen",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "MIT News / Breaking Spaghetti in Two",
+    "sourceUrl": "https://news.mit.edu/2018/mit-mathematicians-solve-age-old-spaghetti-mystery-0813",
+    "tr": {
+      "title": "Kuru Spagetti Çubuğu Büküldüğünde Neden İkiye Değil Üçe Bölünür?",
+      "slug": "kuru-spagetti-cubugu-bukuldugunde-neden-ikiye-degil-uce-bolunur",
+      "factText": "Kuru bir spagetti çubuğu bükülüp kırıldığında oluşan geri tepme dalgası çubuk boyunca hızla ilerler ve ikincil kırılmalara yol açarak onu en az üç parçaya ayırır.",
+      "deepDiveDetail": "Richard Feynman’ın bile mutfakta saatlerce uğraştığı bu bilmeceyi 2005’te Fransız fizikçiler çözdü; 2018’de ise MIT araştırmacıları çubuğu bükmeden önce yaklaşık 270 derece burkarak ikiye kırmanın mümkün olduğunu kanıtladı.",
+      "sourceHint": "MIT News — Spaghetti Mystery",
+      "sourceName": "MIT News / Breaking Spaghetti in Two",
+      "sourceUrl": "https://news.mit.edu/2018/mit-mathematicians-solve-age-old-spaghetti-mystery-0813",
+      "tag": "Katı Mekaniği",
+      "quiz": {
+        "question": "MIT araştırmacıları kuru spagettiyi tam iki parçaya bölmek için bükmeden önce hangi hareketi ekledi?",
+        "options": [
+          "Çubuğu ekseni etrafında kuvvetlice burkmayı",
+          "Çubuğu derin dondurucuda soğutmayı",
+          "Çubuğu zeytinyağına batırmayı"
+        ],
+        "correctIndex": 0,
+        "explanation": "Burulma enerjisinin salınımı, ikincil kırılmaya yol açan eğilme dalgasını zayıflatır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "MIT araştırmacılarına göre kuru spagettiyi tam ikiye kırmak için bükmeden önce yaklaşık kaç derece burkmak gerekir?",
+        "min": 30,
+        "max": 360,
+        "step": 10,
+        "unit": "derece",
+        "correctValue": 270
+      }
+    },
+    "en": {
+      "title": "Why Dry Spaghetti Almost Always Snaps Into Three or More Pieces",
+      "slug": "why-dry-spaghetti-almost-always-snaps-into-three-pieces",
+      "factText": "When a bent spaghetti strand breaks, a violent snap-back wave races along the rod and triggers secondary fractures—unless you twist it first.",
+      "deepDiveDetail": "Physicist Richard Feynman once spent an evening breaking pasta trying to explain it. French physicists solved the snap-back cascade in 2005, and MIT mathematicians showed in 2018 that twisting a strand roughly 270 degrees before bending lets it break cleanly in two.",
+      "sourceHint": "MIT News — Spaghetti Mystery",
+      "sourceName": "MIT News / Breaking Spaghetti in Two",
+      "sourceUrl": "https://news.mit.edu/2018/mit-mathematicians-solve-age-old-spaghetti-mystery-0813",
+      "tag": "Mechanics",
+      "quiz": {
+        "question": "How did MIT researchers finally manage to break dry spaghetti cleanly into just two pieces?",
+        "options": [
+          "By twisting the strand sharply before bending it",
+          "By chilling the pasta in liquid nitrogen",
+          "By heating the center with a candle"
+        ],
+        "correctIndex": 0,
+        "explanation": "Unwinding twist dissipates energy faster than the snap-back bending wave can cause a second break."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Roughly how many degrees must you twist a standard dry spaghetti strand before bending to snap it cleanly in two?",
+        "min": 30,
+        "max": 360,
+        "step": 10,
+        "unit": "degrees",
+        "correctValue": 270
+      }
+    },
+    "seriesSlug": "everyday_physics-series-1",
+    "relatedSlugs": [
+      "optical-trick-that-paints-rainbows-on-clear-soap-bubble",
+      "why-spilled-coffee-drop-dries-into-dark-outer-ring",
+      "crystal-structure-that-gives-good-chocolate-its-glossy-snap"
+    ]
+  },
+  {
+    "id": "everyday_physics-06",
+    "category": "everyday_physics",
+    "accentColor": "#3b82f6",
+    "iconName": "Atom",
+    "emoji": "🧼",
+    "readingTimeSec": 25,
+    "visualQuery": "iridescent soap bubble rainbow thin film macro",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Exploratorium / Soap Film Interference",
+    "sourceUrl": "https://www.exploratorium.edu/snacks/soap-film-interference",
+    "tr": {
+      "title": "Şeffaf Sabun Köpüğünde Gökkuşağı Renklerini Yaratan Optik Hile",
+      "slug": "seffaf-sabun-kopugunde-gokkusagi-renklerini-yaratan-optik-hile",
+      "factText": "Sabun köpüğünün renkleri pigmentten değil, zarın ön ve arka yüzeylerinden yansıyan ışık dalgalarının birbirini güçlendirmesi veya söndürmesinden doğar.",
+      "deepDiveDetail": "İnce film girişimi adı verilen bu olayda zarın kalınlığı yalnızca birkaç yüz nanometredir. Zar inceldikçe farklı dalga boyları öne çıkar; patlamadan hemen önce zar o kadar incelir ki tamamen siyah görünür.",
+      "sourceHint": "Exploratorium — Soap Film Interference",
+      "sourceName": "Exploratorium / Soap Film Interference",
+      "sourceUrl": "https://www.exploratorium.edu/snacks/soap-film-interference",
+      "tag": "Optik",
+      "quiz": {
+        "question": "Bir sabun köpüğü patlamadan hemen önce en ince noktasında neden siyah görünür?",
+        "options": [
+          "Ön ve arka yüzeyden yansıyan ışık dalgaları birbirini yıkıcı girişimle söndürdüğü için",
+          "Sabun molekülleri ışığı tamamen emen siyah boyaya dönüştüğü için",
+          "Hava basıncı ışığın köpüğe ulaşmasını engellediği için"
+        ],
+        "correctIndex": 0,
+        "explanation": "Zar ışığın dalga boyundan çok ince hale geldiğinde yansıyan dalgalar zıt fazda buluşup birbirini iptal eder."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Görünür ışığın dalga boyu aralığı yaklaşık kaç nanometre civarında başlar?",
+        "min": 100,
+        "max": 700,
+        "step": 20,
+        "unit": "nm",
+        "correctValue": 380
+      }
+    },
+    "en": {
+      "title": "The Optical Trick That Paints Rainbows on a Clear Soap Bubble",
+      "slug": "optical-trick-that-paints-rainbows-on-clear-soap-bubble",
+      "factText": "A soap bubble contains no dye—its shifting colors arise from light waves reflecting off the front and back of a film a few hundred nanometers thick.",
+      "deepDiveDetail": "In thin-film interference, certain wavelengths reinforce while others cancel depending on exact thickness. Moments before popping, the film thins below a quarter wavelength and turns pitch black.",
+      "sourceHint": "Exploratorium — Soap Film Interference",
+      "sourceName": "Exploratorium / Soap Film Interference",
+      "sourceUrl": "https://www.exploratorium.edu/snacks/soap-film-interference",
+      "tag": "Optics",
+      "quiz": {
+        "question": "Why does the thinnest patch of a soap bubble turn black right before it pops?",
+        "options": [
+          "Light reflecting from the front and back surfaces destructively interferes",
+          "Soap turns into opaque carbon when stretched",
+          "Gravity pulls all colors to the bottom"
+        ],
+        "correctIndex": 0,
+        "explanation": "A half-wavelength phase shift at the front reflection causes destructive interference when thickness approaches zero."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Around how many nanometers does the visible light spectrum begin (violet end)?",
+        "min": 100,
+        "max": 700,
+        "step": 20,
+        "unit": "nm",
+        "correctValue": 380
+      }
+    },
+    "seriesSlug": "everyday_physics-series-2",
+    "relatedSlugs": [
+      "does-water-really-drain-opposite-directions-across-equator",
+      "why-dry-spaghetti-almost-always-snaps-into-three-pieces",
+      "chemical-defense-mechanism-that-makes-chopping-onions-bring-tears"
+    ]
+  },
+  {
+    "id": "everyday_physics-07",
+    "category": "everyday_physics",
+    "accentColor": "#3b82f6",
+    "iconName": "Atom",
+    "emoji": "🌀",
+    "readingTimeSec": 23,
+    "visualQuery": "water swirling down sink drain vortex macro",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "NOAA / Coriolis Effect",
+    "sourceUrl": "https://oceanservice.noaa.gov/education/tutorial_currents/04currents1.html",
+    "mythFact": {
+      "claim": "Because of the Coriolis effect, bathtub and sink drains always swirl counterclockwise in the Northern Hemisphere and clockwise in the Southern Hemisphere.",
+      "claim_en": "Because of the Coriolis effect, bathtub and sink drains always swirl counterclockwise in the Northern Hemisphere and clockwise in the Southern Hemisphere.",
+      "claim_tr": "Coriolis etkisi nedeniyle küvet ve lavabo giderlerindeki su Kuzey Yarımküre’de her zaman saat yönünün tersine, Güney Yarımküre’de ise saat yönünde döner.",
+      "verdict": "myth",
+      "explanation": "At the scale of a household sink, the Coriolis force is thousands of times weaker than basin shape, faucet jet angle, and residual water motion; it governs huge weather systems, not everyday drains.",
+      "explanation_en": "At the scale of a household sink, the Coriolis force is thousands of times weaker than basin shape, faucet jet angle, and residual water motion; it governs huge weather systems, not everyday drains.",
+      "explanation_tr": "Evdeki bir lavabo ölçeğinde Coriolis kuvveti, lavabonun şekli, musluk akış açısı ve sudaki artık hareketten binlerce kat zayıftır; bu etki günlük giderleri değil dev hava sistemlerini yönetir."
+    },
+    "tr": {
+      "title": "Lavabo Giderindeki Su Yarımküreye Göre Ters Yönde mi Döner?",
+      "slug": "lavabo-giderindeki-su-yarimkureye-gore-ters-yonde-mi-doner",
+      "factText": "Coriolis etkisi kasırgaları ve okyanus akıntılarını yönlendirir, ancak evdeki bir lavabonun hangi yöne döneceğini belirleyecek kadar güçlü değildir.",
+      "deepDiveDetail": "Laboratuvarda mükemmel simetrik bir tankta suyu günlerce hareketsiz bekletirseniz Coriolis yönü ölçülebilir; ancak günlük hayatta lavabonun eğimi ve musluk suyu yönü tamamen baskındır.",
+      "sourceHint": "NOAA — Coriolis Effect",
+      "sourceName": "NOAA / Coriolis Effect",
+      "sourceUrl": "https://oceanservice.noaa.gov/education/tutorial_currents/04currents1.html",
+      "tag": "Fizik Miti",
+      "quiz": {
+        "question": "Günlük bir lavaboda suyun dönüş yönünü gerçekte ne belirler?",
+        "options": [
+          "Lavabonun geometrisi, musluk akış yönü ve sudaki ilk hareket",
+          "Dünya’nın dönüşünden kaynaklanan Coriolis kuvveti",
+          "Ay’ın o andaki gelgit çekimi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Coriolis kuvveti küçük ölçekli ve hızlı akan su sistemlerinde ihmal edilecek kadar küçüktür."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Dünya kendi ekseni etrafında tam bir dönüşünü yaklaşık kaç saatte tamamlar?",
+        "min": 12,
+        "max": 48,
+        "step": 1,
+        "unit": "saat",
+        "correctValue": 24
+      }
+    },
+    "en": {
+      "title": "Does Water Really Drain in Opposite Directions Across the Equator?",
+      "slug": "does-water-really-drain-opposite-directions-across-equator",
+      "factText": "The Coriolis effect steers hurricanes across oceans, but in an everyday sink it is completely overwhelmed by basin shape and leftover water motion.",
+      "deepDiveDetail": "Only in carefully controlled laboratory tanks left utterly still for hours can scientists observe Coriolis-driven drainage; normal household sinks swirl whichever way the plumbing nudges them.",
+      "sourceHint": "NOAA — Coriolis Effect",
+      "sourceName": "NOAA / Coriolis Effect",
+      "sourceUrl": "https://oceanservice.noaa.gov/education/tutorial_currents/04currents1.html",
+      "tag": "Physics Myth",
+      "quiz": {
+        "question": "What actually determines which way water swirls down a household sink?",
+        "options": [
+          "Sink geometry, faucet angle, and residual motion in the water",
+          "Earth’s Coriolis force",
+          "Magnetic declination at that latitude"
+        ],
+        "correctIndex": 0,
+        "explanation": "Coriolis acceleration is tiny over a sink’s length and seconds-long drain time."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Roughly how many hours does Earth take to complete one rotation on its axis?",
+        "min": 12,
+        "max": 48,
+        "step": 1,
+        "unit": "hours",
+        "correctValue": 24
+      }
+    },
+    "seriesSlug": "everyday_physics-series-2",
+    "relatedSlugs": [
+      "do-microwave-ovens-really-cook-food-from-inside-out",
+      "optical-trick-that-paints-rainbows-on-clear-soap-bubble",
+      "does-searing-steak-really-seal-in-the-juices"
+    ]
+  },
+  {
+    "id": "everyday_physics-08",
+    "category": "everyday_physics",
+    "accentColor": "#3b82f6",
+    "iconName": "Atom",
+    "emoji": "🍳",
+    "readingTimeSec": 23,
+    "visualQuery": "microwave oven glowing kitchen heating food",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "USDA / Microwave Oven Safety",
+    "sourceUrl": "https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/cooking-microwave-ovens",
+    "mythFact": {
+      "claim": "Microwave ovens cook food from the inside out by concentrating waves at the very center first.",
+      "claim_en": "Microwave ovens cook food from the inside out by concentrating waves at the very center first.",
+      "claim_tr": "Mikrodalga fırınlar dalgaları doğrudan merkezde yoğunlaştırarak yiyecekleri içten dışa doğru pişirir.",
+      "verdict": "myth",
+      "explanation": "Microwaves actually penetrate only about 1 to 2 centimeters into dense food from the outside in, vibrating water molecules in the outer layer while heat conducts inward to the center.",
+      "explanation_en": "Microwaves actually penetrate only about 1 to 2 centimeters into dense food from the outside in, vibrating water molecules in the outer layer while heat conducts inward to the center.",
+      "explanation_tr": "Mikrodalgalar yoğun gıdalara dışarıdan yalnızca yaklaşık 1-2 santimetre nüfuz eder; dış katmandaki su moleküllerini ısıtır ve ısı merkeze iletim yoluyla ulaşır."
+    },
+    "tr": {
+      "title": "Mikrodalga Fırınlar Yemeği Gerçekten İçten Dışa mı Pişirir?",
+      "slug": "mikrodalga-firinlar-yemegi-gercekten-icten-disa-mi-pisirir",
+      "factText": "Mikrodalgalar yiyeceği içten dışa değil, dış katmandan yaklaşık 1-2 cm içeri nüfuz ederek ısıtır; bu yüzden kalın yemeklerin ortası bazen soğuk kalır.",
+      "deepDiveDetail": "2,45 GHz frekansındaki elektromanyetik dalgalar dış bölgelerdeki su ve yağ moleküllerini hızla titreştirir. Kalın yiyeceklerin ortası, tıpkı normal fırında olduğu gibi, dışarıdan içeriye ısı iletimiyle ısınır.",
+      "sourceHint": "USDA — Microwave Ovens",
+      "sourceName": "USDA / Microwave Oven Safety",
+      "sourceUrl": "https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/cooking-microwave-ovens",
+      "tag": "Mutfak Fiziği",
+      "quiz": {
+        "question": "Mikrodalga fırında ısıtılan kalın bir yemeğin kenarı çok sıcakken ortasının soğuk kalmasının nedeni nedir?",
+        "options": [
+          "Mikrodalgaların yoğun gıdada çoğunlukla dış 1-2 cm katmanda soğurulması",
+          "Yemeğin ortasında hiç su molekülü bulunmaması",
+          "Mikrodalgaların yalnızca tabağın kenarına çarpması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Dalgalar dış katmanda soğurulur; merkezin ısınması için dinlenme süresi ve ısı iletimi gerekir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Ev tipi mikrodalga fırınlar yaklaşık kaç gigahertz (GHz) frekansında çalışır (100 ile çarpılmış, örn. 245)?",
+        "min": 100,
+        "max": 500,
+        "step": 5,
+        "unit": "×0.01 GHz",
+        "correctValue": 245
+      }
+    },
+    "en": {
+      "title": "Do Microwave Ovens Really Cook Food From the Inside Out?",
+      "slug": "do-microwave-ovens-really-cook-food-from-inside-out",
+      "factText": "Microwaves heat from the outside in, penetrating only about 1 to 2 centimeters into dense food—which is why thick dishes often stay cold in the middle.",
+      "deepDiveDetail": "At 2.45 GHz, electromagnetic energy is absorbed rapidly by water molecules near the surface. The core heats up afterward through ordinary thermal conduction, just as in a conventional oven.",
+      "sourceHint": "USDA — Microwave Ovens",
+      "sourceName": "USDA / Microwave Oven Safety",
+      "sourceUrl": "https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/cooking-microwave-ovens",
+      "tag": "Kitchen Physics",
+      "quiz": {
+        "question": "Why can a microwaved burrito be scalding on the outside and frozen in the center?",
+        "options": [
+          "Microwaves are absorbed mostly in the outer 1–2 cm, leaving the core to warm by conduction",
+          "Microwaves bounce away from cold water molecules",
+          "The turntable blocks waves from reaching the center"
+        ],
+        "correctIndex": 0,
+        "explanation": "Penetration depth in moist food is shallow, so standing time lets heat conduct inward."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Household microwave ovens operate near 2.45 GHz—what is that frequency in megahertz (MHz)?",
+        "min": 1000,
+        "max": 5000,
+        "step": 50,
+        "unit": "MHz",
+        "correctValue": 2450
+      }
+    },
+    "seriesSlug": "everyday_physics-series-2",
+    "relatedSlugs": [
+      "from-glowing-filaments-to-blue-leds-four-eras-of-lighting",
+      "does-water-really-drain-opposite-directions-across-equator",
+      "is-classic-schoolbook-tongue-taste-map-actually-true"
+    ]
+  },
+  {
+    "id": "everyday_physics-09",
+    "category": "everyday_physics",
+    "accentColor": "#3b82f6",
+    "iconName": "Atom",
+    "emoji": "💡",
+    "readingTimeSec": 26,
+    "visualQuery": "light bulb glowing filament led lamp history",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Nobel Prize / Blue LED 2014",
+    "sourceUrl": "https://www.nobelprize.org/prizes/physics/2014/press-release/",
+    "timelineEvents": [
+      {
+        "id": "l1",
+        "year": "1879",
+        "sortYear": 1879,
+        "title": "Edison demonstrates a practical incandescent bulb",
+        "title_en": "Edison demonstrates a practical incandescent bulb",
+        "title_tr": "Edison pratik akkor ampulü gösterdi",
+        "detail": "Carbon filaments brought electric lighting indoors, though over 90% of the energy became waste heat.",
+        "detail_en": "Carbon filaments brought electric lighting indoors, though over 90% of the energy became waste heat.",
+        "detail_tr": "Karbon flaman elektrik ışığını evlere taşıdı ancak enerjinin %90’ından fazlası ısıya dönüştü."
+      },
+      {
+        "id": "l2",
+        "year": "1938",
+        "sortYear": 1938,
+        "title": "Commercial fluorescent lamps enter offices",
+        "title_en": "Commercial fluorescent lamps enter offices",
+        "title_tr": "Ticari floresan lambalar ofislere girdi",
+        "detail": "Exciting mercury vapor and phosphor coatings multiplied lighting efficiency over incandescent bulbs.",
+        "detail_en": "Exciting mercury vapor and phosphor coatings multiplied lighting efficiency over incandescent bulbs.",
+        "detail_tr": "Cıva buharı ve fosfor kaplama, aydınlatma verimliliğini akkor ampullere göre katladı."
+      },
+      {
+        "id": "l3",
+        "year": "1962",
+        "sortYear": 1962,
+        "title": "Nick Holonyak Jr. invents the first visible red LED",
+        "title_en": "Nick Holonyak Jr. invents the first visible red LED",
+        "title_tr": "Nick Holonyak Jr. ilk görünür kırmızı LED’i icat etti",
+        "detail": "Semiconductor electroluminescence opened the path to solid-state indicator lights.",
+        "detail_en": "Semiconductor electroluminescence opened the path to solid-state indicator lights.",
+        "detail_tr": "Yarı iletken elektrolüminesans, katı hal gösterge ışıklarının yolunu açtı."
+      },
+      {
+        "id": "l4",
+        "year": "1993",
+        "sortYear": 1993,
+        "title": "High-brightness blue LEDs unlock white solid-state lighting",
+        "title_en": "High-brightness blue LEDs unlock white solid-state lighting",
+        "title_tr": "Yüksek parlaklıktaki mavi LED beyaz LED aydınlatmayı açtı",
+        "detail": "Gallium nitride blue LEDs earned the 2014 Physics Nobel and slashed global lighting electricity demand.",
+        "detail_en": "Gallium nitride blue LEDs earned the 2014 Physics Nobel and slashed global lighting electricity demand.",
+        "detail_tr": "Galyum nitrür mavi LED’ler 2014 Nobel Fizik Ödülü’nü getirdi ve küresel enerji tüketimini düşürdü."
+      }
+    ],
+    "tr": {
+      "title": "Kızgın Telden Mavi LED’e: Ev Aydınlatmasının Dört Çağı",
+      "slug": "kizgin-telden-mavi-lede-ev-aydinlatmasinin-dort-cagi",
+      "factText": "Bir teli ısıtarak ışık elde etmekten yarı iletken elektron geçişlerine geçmek, aydınlatma verimliliğini on kattan fazla artırdı.",
+      "deepDiveDetail": "Kırmızı ve yeşil LED’ler on yıllarca mevcuttu, ancak beyaz ışık üretmek için eksik parça olan yüksek verimli mavi LED’in geliştirilmesi 1990’larda devrim yarattı.",
+      "sourceHint": "Nobel Prize — 2014 Physics",
+      "sourceName": "Nobel Prize / Blue LED 2014",
+      "sourceUrl": "https://www.nobelprize.org/prizes/physics/2014/press-release/",
+      "tag": "Aydınlatma Fiziği",
+      "quiz": {
+        "question": "Beyaz LED aydınlatmanın mümkün olması için hangi renk LED’in geliştirilmesi kritik kırılma oldu?",
+        "options": [
+          "Yüksek verimli mavi LED",
+          "Yalnızca kızılötesi LED",
+          "Sarı sodyum buharlı lamba"
+        ],
+        "correctIndex": 0,
+        "explanation": "Mavi LED ışığının fosforla birleştirilmesi verimli beyaz LED ampulleri mümkün kıldı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Mavi LED’in mucitleri Nobel Fizik Ödülü’nü hangi yılda kazandı?",
+        "min": 1990,
+        "max": 2024,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 2014
+      }
+    },
+    "en": {
+      "title": "From Glowing Filaments to Blue LEDs: Four Eras of Home Lighting",
+      "slug": "from-glowing-filaments-to-blue-leds-four-eras-of-lighting",
+      "factText": "Moving from red-hot wires to semiconductor light emission multiplied lighting efficiency more than tenfold.",
+      "deepDiveDetail": "Red and green LEDs existed for decades, but unlocking efficient white lighting required the elusive gallium-nitride blue LED—an achievement honored with the 2014 Nobel Prize in Physics.",
+      "sourceHint": "Nobel Prize — 2014 Physics",
+      "sourceName": "Nobel Prize / Blue LED 2014",
+      "sourceUrl": "https://www.nobelprize.org/prizes/physics/2014/press-release/",
+      "tag": "Lighting Physics",
+      "quiz": {
+        "question": "Which missing color LED finally made efficient white solid-state lighting possible?",
+        "options": [
+          "High-brightness blue LED",
+          "Infrared remote-control LED",
+          "Amber neon tube"
+        ],
+        "correctIndex": 0,
+        "explanation": "Pairing a blue LED with yellow phosphor produces bright, efficient white light."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year was the Nobel Prize in Physics awarded for the invention of efficient blue LEDs?",
+        "min": 1990,
+        "max": 2024,
+        "step": 1,
+        "unit": "",
+        "correctValue": 2014
+      }
+    },
+    "seriesSlug": "everyday_physics-series-2",
+    "relatedSlugs": [
+      "from-pendulums-to-atomic-clocks-four-leaps-in-time",
+      "do-microwave-ovens-really-cook-food-from-inside-out",
+      "order-three-breakthroughs-that-made-food-safe-year-round"
+    ]
+  },
+  {
+    "id": "everyday_physics-10",
+    "category": "everyday_physics",
+    "accentColor": "#3b82f6",
+    "iconName": "Atom",
+    "emoji": "⏱️",
+    "readingTimeSec": 26,
+    "visualQuery": "pendulum clock quartz watch atomic clock physics",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "NIST / History of Timekeeping",
+    "sourceUrl": "https://www.nist.gov/pml/time-and-frequency-division/popular-links/walk-through-time",
+    "timelineEvents": [
+      {
+        "id": "t1",
+        "year": "1656",
+        "sortYear": 1656,
+        "title": "Christiaan Huygens builds the first pendulum clock",
+        "title_en": "Christiaan Huygens builds the first pendulum clock",
+        "title_tr": "Christiaan Huygens ilk sarkaçlı saati yaptı",
+        "detail": "Daily timekeeping error plunged from roughly 15 minutes to under 15 seconds.",
+        "detail_en": "Daily timekeeping error plunged from roughly 15 minutes to under 15 seconds.",
+        "detail_tr": "Günlük zaman hatası yaklaşık 15 dakikadan 15 saniyenin altına indi."
+      },
+      {
+        "id": "t2",
+        "year": "1761",
+        "sortYear": 1761,
+        "title": "John Harrison’s H4 marine chronometer passes sea trial",
+        "title_en": "John Harrison’s H4 marine chronometer passes sea trial",
+        "title_tr": "John Harrison’ın H4 deniz kronometresi deniz testini geçti",
+        "detail": "Keeping accurate time aboard pitching ships solved the centuries-old problem of ocean longitude.",
+        "detail_en": "Keeping accurate time aboard pitching ships solved the centuries-old problem of ocean longitude.",
+        "detail_tr": "Dalgalı gemilerde hassas zaman tutarak açık denizde boylam hesaplama sorununu çözdü."
+      },
+      {
+        "id": "t3",
+        "year": "1927",
+        "sortYear": 1927,
+        "title": "First quartz crystal clock debuts at Bell Labs",
+        "title_en": "First quartz crystal clock debuts at Bell Labs",
+        "title_tr": "Bell Labs’te ilk kuvars kristalli saat geliştirildi",
+        "detail": "Piezoelectric quartz vibrations at 32,768 Hz later made accurate wristwatches affordable for everyone.",
+        "detail_en": "Piezoelectric quartz vibrations at 32,768 Hz later made accurate wristwatches affordable for everyone.",
+        "detail_tr": "Kuvars kristalinin kararlı titreşimi sonradan herkesin ulaşabildiği hassas kol saatlerini doğurdu."
+      },
+      {
+        "id": "t4",
+        "year": "1955",
+        "sortYear": 1955,
+        "title": "First accurate cesium atomic clock runs in the UK",
+        "title_en": "First accurate cesium atomic clock runs in the UK",
+        "title_tr": "İlk hassas sezyum atom saati İngiltere’de çalıştı",
+        "detail": "Counting microwave transitions in cesium-133 atoms now underpins GPS navigation and internet timing.",
+        "detail_en": "Counting microwave transitions in cesium-133 atoms now underpins GPS navigation and internet timing.",
+        "detail_tr": "Sezyum-133 atomunun mikrodalga geçişlerini sayan teknoloji bugün GPS ve internet senkronizasyonunun temelidir."
+      }
+    ],
+    "tr": {
+      "title": "Sarkaçtan Atom Saatine: Zamanı Ölçmenin Dört Devrimi",
+      "slug": "sarkactan-atom-saatine-zamani-olcmenin-dort-devrimi",
+      "factText": "Zaman ölçümü dört yüzyılda sallanan ağırlıklardan kuvars kristallerine ve sezyum atomlarının mikrodalga titreşimlerine ulaştı.",
+      "deepDiveDetail": "Her yeni salınıcı (sarkaç, denge çarkı, kuvars, atom) zamanı daha yüksek ve daha kararlı bir frekansla bölerek navigasyondan GPS uydularına kadar modern uygarlığı mümkün kıldı.",
+      "sourceHint": "NIST — Walk Through Time",
+      "sourceName": "NIST / History of Timekeeping",
+      "sourceUrl": "https://www.nist.gov/pml/time-and-frequency-division/popular-links/walk-through-time",
+      "tag": "Zaman Ölçümü",
+      "quiz": {
+        "question": "Modern kuvars kol saatlerinde kristal genellikle neden tam 32.768 Hz frekansında titreşir?",
+        "options": [
+          "İkinin 15. kuvveti olduğu için basit ikili bölücülerle tam 1 saniye sinyali üretebilmesi",
+          "İnsan kalbinin aynı frekansta atması",
+          "Dünya’nın manyetik alanıyla aynı frekansta olması"
+        ],
+        "correctIndex": 0,
+        "explanation": "32.768 = 2^15 olduğundan dijital devreler frekansı 15 kez ikiye bölerek tam 1 Hz (saniye) darbesi üretir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Christiaan Huygens ilk sarkaçlı saati hangi yılda inşa etti?",
+        "min": 1550,
+        "max": 1750,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1656
+      }
+    },
+    "en": {
+      "title": "From Pendulums to Atomic Clocks: Four Leaps in Measuring Time",
+      "slug": "from-pendulums-to-atomic-clocks-four-leaps-in-time",
+      "factText": "Over four centuries, timekeeping advanced from swinging pendulums to vibrating quartz crystals and microwave transitions inside cesium atoms.",
+      "deepDiveDetail": "Each leap replaced a slower mechanical oscillator with a faster, steadier physical rhythm—unlocking ocean longitude in the 1700s and satellite GPS today.",
+      "sourceHint": "NIST — A Walk Through Time",
+      "sourceName": "NIST / History of Timekeeping",
+      "sourceUrl": "https://www.nist.gov/pml/time-and-frequency-division/popular-links/walk-through-time",
+      "tag": "Timekeeping",
+      "quiz": {
+        "question": "Why do modern quartz wristwatches vibrate at exactly 32,768 Hz?",
+        "options": [
+          "It equals 2^15, allowing a simple binary counter to divide down to 1 pulse per second",
+          "It matches the resonant frequency of human skin",
+          "It is the speed of sound in quartz"
+        ],
+        "correctIndex": 0,
+        "explanation": "Dividing 32,768 Hz by 2 fifteen times cleanly produces a 1 Hz second tick."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Christiaan Huygens build the first pendulum clock?",
+        "min": 1550,
+        "max": 1750,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1656
+      }
+    },
+    "seriesSlug": "everyday_physics-series-2",
+    "relatedSlugs": [
+      "why-water-droplets-dance-on-an-extra-hot-pan",
+      "from-glowing-filaments-to-blue-leds-four-eras-of-lighting",
+      "order-three-discoveries-that-unlocked-flavor-chemistry"
+    ]
   }
 ]

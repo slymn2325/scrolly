@@ -102,7 +102,7 @@ export default function StudioLandingView({
     setWaitlistBusy(true);
     setWaitlistError(null);
     try {
-      const res = await clientFetch('/api/contact', {
+      const res = await clientFetch('/api/studio/waitlist', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
@@ -110,11 +110,11 @@ export default function StudioLandingView({
         body: JSON.stringify({
           name: waitlistName.trim() || 'Pro Studio Lead',
           email,
-          subject: isTr ? 'Reklam & İş Birliği' : 'Advertising & Partnership',
-          message: `[Scrolly Studio Pro Waitlist - $4.99/mo (${pricing.proFormatted})]\nOrganization: ${
-            waitlistOrg.trim() || '-'
-          }\nRegion: ${pricing.countryCode} (${pricing.currency})\nLanguage: ${language}`,
-          lang: language,
+          organization: waitlistOrg.trim(),
+          triggerSource: 'landing_pricing',
+          currency: pricing.currency,
+          countryCode: pricing.countryCode,
+          language,
         }),
       });
       if (!res.ok) {

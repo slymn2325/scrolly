@@ -260,6 +260,13 @@ export async function fetchSession(options?: {
       guestId: data?.guestId ?? null,
       user: null,
       ...(!res.ok ? { error: `http_${res.status}` } : {}),
+      ...(data?.pendingMergeChoice && data.existingAccountSummary && data.guestSummary
+        ? {
+            pendingMergeChoice: true,
+            existingAccountSummary: data.existingAccountSummary,
+            guestSummary: data.guestSummary,
+          }
+        : {}),
     };
   } catch (error) {
     const timedOut = isFetchTimeoutError(error);
@@ -334,23 +341,30 @@ export async function verifyEmailOtp(
       timeoutMs: CLIENT_FETCH_TIMEOUTS.auth,
     });
     const data = (await res.json().catch(() => ({}))) as Partial<VerifyOtpResponse>;
+    if (
+      res.ok &&
+      data?.ok &&
+      data.needsMergeChoice &&
+      data.existingAccountSummary &&
+      data.guestSummary
+    ) {
+      return {
+        ok: true,
+        authenticated: false,
+        user: null,
+        needsMergeChoice: true,
+        existingAccountSummary: data.existingAccountSummary,
+        guestSummary: data.guestSummary,
+      };
+    }
     if (res.ok && data?.ok && data?.authenticated && data.user) {
-      if (!data.needsMergeChoice) {
-        persistAuthCacheAndEmit(data.user);
-      }
+      persistAuthCacheAndEmit(data.user);
       return {
         ok: true,
         authenticated: true,
         user: data.user,
         ...(data.replaceLocal ? { replaceLocal: true } : {}),
         ...(data.resetDeviceId ? { resetDeviceId: true } : {}),
-        ...(data.needsMergeChoice
-          ? {
-              needsMergeChoice: true,
-              existingAccountSummary: data.existingAccountSummary,
-              guestSummary: data.guestSummary,
-            }
-          : {}),
       };
     }
     return {

@@ -17,9 +17,12 @@ export interface LocalMemorySnapshot {
   badges?: string[];
 }
 
+export type AccountPlan = 'starter' | 'pro';
+
 export interface AuthUserDto {
   id: string;
   email: string;
+  plan?: AccountPlan;
   nickname: string;
   xp: number;
   weeklyXp: number;
@@ -48,6 +51,9 @@ export interface AuthSessionResponse {
   user: AuthUserDto | null;
   timedOut?: boolean;
   error?: string;
+  pendingMergeChoice?: boolean;
+  existingAccountSummary?: AccountProgressSummary;
+  guestSummary?: AccountProgressSummary;
 }
 
 export interface RequestOtpPayload {
