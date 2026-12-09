@@ -138,6 +138,7 @@ Değerleri yalnızca yerelde `.env.local` içine veya barındırma ortamına (He
 | :--- | :--- | :---: | :--- |
 | **Çekirdek** | `DATABASE_URL` | Üretimde | PostgreSQL bağlantı dizesi (yerelde boş bırakılabilir) |
 | **Güvenlik** | `AUTH_SECRET` | Üretimde | OTP, oturum ve imzalı cihaz/aktör çerezleri (`>= 32` karakter) |
+| **Proxy / Rate Limit** | `TRUST_CF_CONNECTING_IP`, `TRUST_X_REAL_IP` | İsteğe bağlı | İstemci IP çıkarımı varsayılan olarak en sağdaki `X-Forwarded-For` değerini (örn. Heroku Router) kullanır. Yalnızca doğrudan Cloudflare arkasında çalışıyorsanız `TRUST_CF_CONNECTING_IP=true` ayarlayın (aksi hâlde Cloudflare kenar IP'leri ortak kısıtlanabilir); güvenilir bir ters proxy `X-Real-IP` ekliyorsa `TRUST_X_REAL_IP=true` ayarlayın. |
 | **AI Üretim** | `GEMINI_API_KEY` | İsteğe bağlı | `generate-facts` ve `/api/stories/generate` (`AI_API_KEY` / `OPENAI_API_KEY` de desteklenir) |
 | **Medya** | `PEXELS_API_KEY`, `PIXABAY_API_KEY`, `GIPHY_API_KEY` | İsteğe bağlı | Video/GIF eşleştirme kaynakları (Wikimedia anahtar gerektirmez) |
 | **E-posta** | `RESEND_API_KEY`, `EMAIL_FROM`, `CONTACT_RECEIVER_EMAIL` | Üretimde | Şifresiz OTP girişi ve iletişim bildirimleri |

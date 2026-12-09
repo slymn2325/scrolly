@@ -42,5 +42,8 @@ jobs:
       - name: Contrast and theme checks
         run: npm run test:contrast
 
+      - name: Rate limit tests
+        run: npm run test:rate-limit
+
       - name: Production build
         run: npm run build

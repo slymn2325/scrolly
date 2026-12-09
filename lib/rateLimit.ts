@@ -5,21 +5,68 @@ interface Bucket {
 
 const MAX_STORE_ENTRIES = 20_000;
 const PURGE_THRESHOLD = 5_000;
+const MAX_CRITICAL_STORE_ENTRIES = 20_000;
+const CRITICAL_PURGE_THRESHOLD = 5_000;
+const MAX_GLOBAL_STORE_ENTRIES = 1_000;
+const GLOBAL_PURGE_THRESHOLD = 250;
 const XP_BUDGET_10M_CAP = 600;
 const XP_BUDGET_10M_WINDOW_MS = 10 * 60_000;
 const XP_BUDGET_24H_CAP = 2_500;
 const XP_BUDGET_24H_WINDOW_MS = 24 * 60 * 60_000;
 
+type RateLimitPartition = 'global' | 'critical' | 'default';
+
 declare global {
   var __scrollyRateLimitStore: Map<string, Bucket> | undefined;
+  var __scrollyCriticalRateLimitStore: Map<string, Bucket> | undefined;
+  var __scrollyGlobalRateLimitStore: Map<string, Bucket> | undefined;
   var __scrollyXpBudgetStore: Map<string, Bucket> | undefined;
 }
 
-function getRateLimitStore(): Map<string, Bucket> {
+function getRateLimitPartition(key: string): RateLimitPartition {
+  const prefix = key.split(':', 1)[0];
+  if (prefix === 'global' || prefix.endsWith('_global')) {
+    return 'global';
+  }
+  if (prefix.endsWith('_email') || prefix.endsWith('_burst')) {
+    return 'critical';
+  }
+  return 'default';
+}
+
+function getRateLimitStore(partition: RateLimitPartition = 'default'): {
+  store: Map<string, Bucket>;
+  maxEntries: number;
+  purgeThreshold: number;
+} {
+  if (partition === 'global') {
+    if (!globalThis.__scrollyGlobalRateLimitStore) {
+      globalThis.__scrollyGlobalRateLimitStore = new Map<string, Bucket>();
+    }
+    return {
+      store: globalThis.__scrollyGlobalRateLimitStore,
+      maxEntries: MAX_GLOBAL_STORE_ENTRIES,
+      purgeThreshold: GLOBAL_PURGE_THRESHOLD,
+    };
+  }
+  if (partition === 'critical') {
+    if (!globalThis.__scrollyCriticalRateLimitStore) {
+      globalThis.__scrollyCriticalRateLimitStore = new Map<string, Bucket>();
+    }
+    return {
+      store: globalThis.__scrollyCriticalRateLimitStore,
+      maxEntries: MAX_CRITICAL_STORE_ENTRIES,
+      purgeThreshold: CRITICAL_PURGE_THRESHOLD,
+    };
+  }
   if (!globalThis.__scrollyRateLimitStore) {
     globalThis.__scrollyRateLimitStore = new Map<string, Bucket>();
   }
-  return globalThis.__scrollyRateLimitStore;
+  return {
+    store: globalThis.__scrollyRateLimitStore,
+    maxEntries: MAX_STORE_ENTRIES,
+    purgeThreshold: PURGE_THRESHOLD,
+  };
 }
 
 function getXpBudgetStore(): Map<string, Bucket> {
@@ -64,7 +111,7 @@ export function extractClientIp(request: Request): string {
   const cfIp = request.headers.get('cf-connecting-ip');
   if (
     cfIp &&
-    process.env.TRUST_CF_CONNECTING_IP !== 'false' &&
+    process.env.TRUST_CF_CONNECTING_IP === 'true' &&
     /^[0-9a-f]{16}-[A-Z]{3}$/i.test(cfRay)
   ) {
     const normalizedCf = normalizeIp(cfIp);
@@ -86,7 +133,7 @@ export function extractClientIp(request: Request): string {
   }
 
   const realIp = request.headers.get('x-real-ip');
-  if (realIp) {
+  if (realIp && process.env.TRUST_X_REAL_IP === 'true') {
     const normalizedReal = normalizeIp(realIp);
     if (isValidIpAddress(normalizedReal)) {
       return normalizedReal;
@@ -96,13 +143,18 @@ export function extractClientIp(request: Request): string {
   return 'unknown';
 }
 
-function pruneAndCapStore(store: Map<string, Bucket>, now: number): void {
-  if (store.size > PURGE_THRESHOLD) {
+function pruneAndCapStore(
+  store: Map<string, Bucket>,
+  now: number,
+  maxEntries: number = MAX_STORE_ENTRIES,
+  purgeThreshold: number = PURGE_THRESHOLD
+): void {
+  if (store.size > purgeThreshold || store.size >= maxEntries) {
     for (const [k, v] of store) {
       if (now >= v.resetAt) store.delete(k);
     }
   }
-  while (store.size >= MAX_STORE_ENTRIES) {
+  while (store.size >= maxEntries) {
     const oldestKey = store.keys().next().value;
     if (!oldestKey) break;
     store.delete(oldestKey);
@@ -114,12 +166,16 @@ export function checkRateLimit(
   maxRequests: number,
   windowMs: number
 ): { allowed: boolean; retryAfterSec: number } {
-  const store = getRateLimitStore();
+  const partition = getRateLimitPartition(key);
+  const { store, maxEntries, purgeThreshold } = getRateLimitStore(partition);
   const now = Date.now();
   const existing = store.get(key);
 
   if (!existing || now >= existing.resetAt) {
-    pruneAndCapStore(store, now);
+    if (existing) {
+      store.delete(key);
+    }
+    pruneAndCapStore(store, now, maxEntries, purgeThreshold);
     store.set(key, { count: 1, resetAt: now + windowMs });
     return { allowed: true, retryAfterSec: 0 };
   }
