@@ -1,4 +1,4 @@
-import { getDuelRoomDb } from '@/lib/dbActions';
+import { getScrollaRoomServer } from '@/lib/duelServer';
 import { isShortRoomCode, normalizeRoomCode } from '@/lib/duelStore';
 
 export interface DuelInviteSnapshot {
@@ -11,7 +11,7 @@ export async function loadDuelInvite(rawCode: string): Promise<DuelInviteSnapsho
   if (!isShortRoomCode(rawCode)) return null;
   const code = normalizeRoomCode(rawCode);
   try {
-    const found = await getDuelRoomDb(code);
+    const found = await getScrollaRoomServer(code);
     if (!found) {
       return { code, hostName: '', questionCount: 0 };
     }
