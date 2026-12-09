@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cache } from 'react';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import type { Language } from '@/i18n/translations';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { formatValueWithUnit } from '@/lib/formatUnit';
+import { computeSm2NextState, normalizeSrsItemType } from '@/lib/srs';
 import type {
   CategoryId,
   FactCard,
@@ -314,6 +315,25 @@ export function getPool(): Pool {
   }
 
   return globalThis.__scrollyPgPool;
+}
+
+export async function withTransaction<T>(
+  fn: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  await ensureSchema();
+  const pool = getPool();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 const FACT_SHARD_FILES = [
@@ -3085,51 +3105,63 @@ export async function upsertSrsReviewServer(
   if (!deviceId || !itemId || !hasDatabaseUrl()) return null;
 
   const q = Math.max(0, Math.min(5, Math.round(input.quality)));
-  try {
-    await ensureSchema();
-    const pool = getPool();
-    const existingRes = await pool.query<DbSrsRow>(
+  return withTransaction(async (client) => {
+    await client.query(
+      `INSERT INTO user_srs_queue (device_id, item_type, item_id)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (device_id, item_type, item_id) DO NOTHING`,
+      [deviceId, itemType, itemId]
+    );
+
+    const existingRes = await client.query<DbSrsRow>(
       `SELECT * FROM user_srs_queue
        WHERE device_id = $1 AND item_type = $2 AND item_id = $3
-       LIMIT 1`,
+       FOR UPDATE`,
       [deviceId, itemType, itemId]
     );
     const existing = existingRes.rows[0];
-    let ef = existing ? Number(existing.ease_factor ?? 2.5) : 2.5;
-    let reps = existing ? Number(existing.repetitions ?? 0) : 0;
-    let interval = existing ? Number(existing.interval_days ?? 1) : 1;
+    const prevState = existing
+      ? {
+          itemType: normalizeSrsItemType(existing.item_type),
+          itemId: existing.item_id,
+          easeFactor: Number(existing.ease_factor ?? 2.5),
+          intervalDays: Number(existing.interval_days ?? 1),
+          repetitions: Number(existing.repetitions ?? 0),
+          nextReviewAt: parseTimestamp(existing.next_review_at).toISOString(),
+          lastReviewedAt: existing.last_reviewed_at
+            ? parseTimestamp(existing.last_reviewed_at).toISOString()
+            : null,
+          createdAt: parseTimestamp(existing.created_at).toISOString(),
+        }
+      : {
+          itemType: normalizeSrsItemType(itemType),
+          itemId,
+        };
 
-    if (q < 3) {
-      reps = 0;
-      interval = 1;
-    } else {
-      if (reps === 0) interval = 1;
-      else if (reps === 1) interval = 6;
-      else interval = Math.max(1, Math.round(interval * ef));
-      reps += 1;
-    }
-    ef = Math.max(1.3, Number((ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))).toFixed(2)));
-    const nextReviewAt = new Date(Date.now() + interval * 24 * 60 * 60 * 1000).toISOString();
+    const nextState = computeSm2NextState(prevState, q);
 
-    const res = await pool.query<DbSrsRow>(
-      `INSERT INTO user_srs_queue (
-         device_id, item_type, item_id, ease_factor, interval_days,
-         repetitions, next_review_at, last_reviewed_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, NOW())
-       ON CONFLICT (device_id, item_type, item_id) DO UPDATE SET
-         ease_factor = EXCLUDED.ease_factor,
-         interval_days = EXCLUDED.interval_days,
-         repetitions = EXCLUDED.repetitions,
-         next_review_at = EXCLUDED.next_review_at,
-         last_reviewed_at = NOW()
+    const res = await client.query<DbSrsRow>(
+      `UPDATE user_srs_queue
+       SET ease_factor = $4,
+           interval_days = $5,
+           repetitions = $6,
+           next_review_at = $7::timestamptz,
+           last_reviewed_at = $8::timestamptz
+       WHERE device_id = $1 AND item_type = $2 AND item_id = $3
        RETURNING *`,
-      [deviceId, itemType, itemId, ef, interval, reps, nextReviewAt]
+      [
+        deviceId,
+        itemType,
+        itemId,
+        nextState.easeFactor,
+        nextState.intervalDays,
+        nextState.repetitions,
+        nextState.nextReviewAt,
+        nextState.lastReviewedAt,
+      ]
     );
     return res.rows[0] ? mapDbSrsRow(res.rows[0]) : null;
-  } catch (err) {
-    console.warn('[lib/db] upsertSrsReviewServer failed:', err);
-    return null;
-  }
+  });
 }
 
 export interface FactGuessBucket {

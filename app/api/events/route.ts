@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { getSessionUserFromRequest, syncAuthenticatedUserFromEvents } from '@/lib/auth';
-import { ensureSchema, getPool, hasDatabaseUrl, loadSeedFactsFromDisk } from '@/lib/db';
-import { getProfileByDeviceId, isValidDeviceId } from '@/lib/dbActions';
+import { ensureSchema, getPool, hasDatabaseUrl, loadSeedFactsFromDisk, withTransaction } from '@/lib/db';
+import { getProfileByDeviceId, isValidDeviceId, sanitizeStringArray } from '@/lib/dbActions';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import { checkRateLimit, consumeXpBudget, extractClientIp } from '@/lib/rateLimit';
 import {
@@ -532,73 +532,83 @@ export async function POST(request: Request) {
       validEvents.length > 0;
 
     if (hasStateMutations) {
-      const nextSeenIds = Array.from(
-        new Set([...(existing.profile?.seenIds ?? []), ...viewedSlugs])
-      ).slice(-2500);
       const removedLikeSet = new Set(removedLikes);
-      const nextLikedIds = Array.from(
-        new Set([
-          ...(existing.profile?.likedIds ?? []).filter((id) => !removedLikeSet.has(id)),
-          ...addedLikes,
-        ])
-      ).slice(-500);
       const removedSaveSet = new Set(removedSaves);
-      const nextFavoriteIds = Array.from(
-        new Set([
-          ...(existing.profile?.favoriteIds ?? []).filter((id) => !removedSaveSet.has(id)),
-          ...addedSaves,
-        ])
-      ).slice(-500);
 
-      await pool.query(
-        `INSERT INTO profiles (
-           device_id, user_id, username, xp, weekly_xp, streak,
-           last_visit_date, last_active_date, seen_ids, favorite_ids, liked_ids, updated_at
-         )
-         VALUES (
-           $1,
-           $2,
-           COALESCE($3, 'Merak Kâşifi'),
-           $4,
-           $4,
-           CASE WHEN $4 > 0 THEN 1 ELSE 0 END,
-           TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD'),
-           CASE WHEN $4 > 0 THEN CURRENT_DATE ELSE NULL END,
-           $5::jsonb,
-           $6::jsonb,
-           $7::jsonb,
-           NOW()
-         )
-         ON CONFLICT (device_id) DO UPDATE SET
-           user_id = COALESCE(profiles.user_id, EXCLUDED.user_id),
-           username = COALESCE($3, NULLIF(TRIM(profiles.username), ''), 'Merak Kâşifi'),
-           xp = COALESCE(profiles.xp, 0) + $4,
-           weekly_xp = COALESCE(profiles.weekly_xp, 0) + $4,
-           streak = CASE
-             WHEN $4 <= 0 THEN COALESCE(profiles.streak, 0)
-             WHEN profiles.last_active_date = CURRENT_DATE THEN GREATEST(COALESCE(profiles.streak, 0), 1)
-             WHEN profiles.last_active_date = (CURRENT_DATE - 1) THEN COALESCE(profiles.streak, 0) + 1
-             ELSE 1
-           END,
-           last_visit_date = TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD'),
-           last_active_date = CASE
-             WHEN $4 > 0 THEN CURRENT_DATE
-             ELSE profiles.last_active_date
-           END,
-           seen_ids = $5::jsonb,
-           favorite_ids = $6::jsonb,
-           liked_ids = $7::jsonb,
-           updated_at = NOW()`,
-        [
-          targetDeviceId,
-          resolvedUserId,
-          latestUsername || null,
-          boundedXpDelta,
-          JSON.stringify(nextSeenIds),
-          JSON.stringify(nextFavoriteIds),
-          JSON.stringify(nextLikedIds),
-        ]
-      );
+      await withTransaction(async (client) => {
+        await client.query(
+          `INSERT INTO profiles (device_id, user_id, username)
+           VALUES ($1, $2, COALESCE($3, 'Merak Kâşifi'))
+           ON CONFLICT (device_id) DO NOTHING`,
+          [targetDeviceId, resolvedUserId, latestUsername || null]
+        );
+
+        const lockedRes = await client.query<{
+          seen_ids: unknown;
+          favorite_ids: unknown;
+          liked_ids: unknown;
+        }>(
+          `SELECT seen_ids, favorite_ids, liked_ids
+           FROM profiles
+           WHERE device_id = $1
+           FOR UPDATE`,
+          [targetDeviceId]
+        );
+
+        const lockedRow = lockedRes.rows[0];
+        const currentSeenIds = sanitizeStringArray(lockedRow?.seen_ids, 2500);
+        const currentLikedIds = sanitizeStringArray(lockedRow?.liked_ids, 500);
+        const currentFavoriteIds = sanitizeStringArray(lockedRow?.favorite_ids, 500);
+
+        const nextSeenIds = Array.from(
+          new Set([...currentSeenIds, ...viewedSlugs])
+        ).slice(-2500);
+        const nextLikedIds = Array.from(
+          new Set([
+            ...currentLikedIds.filter((id) => !removedLikeSet.has(id)),
+            ...addedLikes,
+          ])
+        ).slice(-500);
+        const nextFavoriteIds = Array.from(
+          new Set([
+            ...currentFavoriteIds.filter((id) => !removedSaveSet.has(id)),
+            ...addedSaves,
+          ])
+        ).slice(-500);
+
+        await client.query(
+          `UPDATE profiles
+           SET user_id = COALESCE(user_id, $2),
+               username = COALESCE($3, NULLIF(TRIM(username), ''), 'Merak Kâşifi'),
+               xp = COALESCE(xp, 0) + $4,
+               weekly_xp = COALESCE(weekly_xp, 0) + $4,
+               streak = CASE
+                 WHEN $4 <= 0 THEN COALESCE(streak, 0)
+                 WHEN last_active_date = CURRENT_DATE THEN GREATEST(COALESCE(streak, 0), 1)
+                 WHEN last_active_date = (CURRENT_DATE - 1) THEN COALESCE(streak, 0) + 1
+                 ELSE 1
+               END,
+               last_visit_date = TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD'),
+               last_active_date = CASE
+                 WHEN $4 > 0 THEN CURRENT_DATE
+                 ELSE last_active_date
+               END,
+               seen_ids = $5::jsonb,
+               favorite_ids = $6::jsonb,
+               liked_ids = $7::jsonb,
+               updated_at = NOW()
+           WHERE device_id = $1`,
+          [
+            targetDeviceId,
+            resolvedUserId,
+            latestUsername || null,
+            boundedXpDelta,
+            JSON.stringify(nextSeenIds),
+            JSON.stringify(nextFavoriteIds),
+            JSON.stringify(nextLikedIds),
+          ]
+        );
+      });
     }
 
     if (
@@ -621,8 +631,6 @@ export async function POST(request: Request) {
         addedFavorites: addedSaves,
         removedFavorites: removedSaves,
         addedSeenIds: viewedSlugs,
-      }).catch((err) => {
-        console.warn('[POST /api/events] User session sync skipped:', err);
       });
     }
 

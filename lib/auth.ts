@@ -6,8 +6,9 @@ import {
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
+import type { PoolClient } from 'pg';
 import type { Language } from '@/i18n/translations';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { ensureSchema, getPool, hasDatabaseUrl, withTransaction } from '@/lib/db';
 import {
   getMemoryProfileMap,
   getProfileByDeviceId,
@@ -480,26 +481,33 @@ interface GuestDbExtra {
   dailyQuizDate: string;
 }
 
-async function fetchGuestDbExtras(guestId: string): Promise<GuestDbExtra> {
+async function fetchGuestDbExtras(
+  guestId: string,
+  client?: PoolClient
+): Promise<GuestDbExtra> {
   if (!isValidDeviceId(guestId) || !hasDatabaseUrl()) {
     return { likedSlugs: [], dailyBestScore: 0, dailyQuizDate: '' };
   }
-  const pool = getPool();
-  const [likesRes, quizRes] = await Promise.all([
-    pool.query<{ fact_slug: string }>(
-      `SELECT fact_slug FROM fact_likes WHERE device_id = $1`,
-      [guestId]
-    ),
-    pool.query<{ quiz_date: string; max_score: number }>(
-      `SELECT quiz_date, MAX(score)::INT AS max_score
+  const likesQuery = `SELECT fact_slug FROM fact_likes WHERE device_id = $1`;
+  const quizQuery = `SELECT quiz_date, MAX(score)::INT AS max_score
        FROM quiz_submissions
        WHERE device_id = $1 AND mode = 'daily' AND quiz_date <> ''
        GROUP BY quiz_date
        ORDER BY quiz_date DESC
-       LIMIT 1`,
-      [guestId]
-    ),
-  ]);
+       LIMIT 1`;
+
+  let likesRes: { rows: Array<{ fact_slug: string }> };
+  let quizRes: { rows: Array<{ quiz_date: string; max_score: number }> };
+  if (client) {
+    likesRes = await client.query<{ fact_slug: string }>(likesQuery, [guestId]);
+    quizRes = await client.query<{ quiz_date: string; max_score: number }>(quizQuery, [guestId]);
+  } else {
+    const pool = getPool();
+    [likesRes, quizRes] = await Promise.all([
+      pool.query<{ fact_slug: string }>(likesQuery, [guestId]),
+      pool.query<{ quiz_date: string; max_score: number }>(quizQuery, [guestId]),
+    ]);
+  }
 
   return {
     likedSlugs: likesRes.rows.map((r) => r.fact_slug).filter(Boolean),
@@ -627,7 +635,8 @@ function mergeUserProgress(
 
 async function isDeviceLinkedToAnotherUser(
   deviceId: string,
-  excludeUserId: string
+  excludeUserId: string,
+  client?: PoolClient
 ): Promise<boolean> {
   if (!isValidDeviceId(deviceId)) return false;
   const cleanDeviceId = deviceId.trim().slice(0, 128);
@@ -643,21 +652,31 @@ async function isDeviceLinkedToAnotherUser(
     return false;
   }
 
+  const profileQuery = `SELECT user_id AS owner FROM profiles
+       WHERE device_id = $1 AND user_id IS NOT NULL AND user_id <> $2
+       LIMIT 1`;
+  const userQuery = `SELECT id FROM users
+       WHERE id <> $1 AND linked_device_ids ? $2
+       LIMIT 1`;
+
+  if (client) {
+    const profileRes = await client.query<{ owner: string | null }>(profileQuery, [
+      cleanDeviceId,
+      excludeUserId,
+    ]);
+    if (profileRes.rows[0]) return true;
+    const userRes = await client.query<{ id: string }>(userQuery, [
+      excludeUserId,
+      cleanDeviceId,
+    ]);
+    return Boolean(userRes.rows[0]);
+  }
+
   await ensureSchema();
   const pool = getPool();
   const [profileRes, userRes] = await Promise.all([
-    pool.query<{ owner: string | null }>(
-      `SELECT user_id AS owner FROM profiles
-       WHERE device_id = $1 AND user_id IS NOT NULL AND user_id <> $2
-       LIMIT 1`,
-      [cleanDeviceId, excludeUserId]
-    ),
-    pool.query<{ id: string }>(
-      `SELECT id FROM users
-       WHERE id <> $1 AND linked_device_ids ? $2
-       LIMIT 1`,
-      [excludeUserId, cleanDeviceId]
-    ),
+    pool.query<{ owner: string | null }>(profileQuery, [cleanDeviceId, excludeUserId]),
+    pool.query<{ id: string }>(userQuery, [excludeUserId, cleanDeviceId]),
   ]);
   return Boolean(profileRes.rows[0] || userRes.rows[0]);
 }
@@ -665,11 +684,12 @@ async function isDeviceLinkedToAnotherUser(
 async function claimUnownedGuestDevice(
   deviceId: string,
   userId: string,
-  fallbackUsername: string
+  fallbackUsername: string,
+  client?: PoolClient
 ): Promise<boolean> {
   if (!isValidDeviceId(deviceId) || !userId) return false;
   const cleanDeviceId = deviceId.trim().slice(0, 128);
-  if (await isDeviceLinkedToAnotherUser(cleanDeviceId, userId)) return false;
+  if (await isDeviceLinkedToAnotherUser(cleanDeviceId, userId, client)) return false;
 
   if (!hasDatabaseUrl()) {
     const profileMap = getMemoryProfileMap();
@@ -702,9 +722,14 @@ async function claimUnownedGuestDevice(
     return true;
   }
 
-  await ensureSchema();
-  const pool = getPool();
-  const updRes = await pool.query<{ device_id: string }>(
+  let db: Pick<PoolClient, 'query'>;
+  if (client) {
+    db = client;
+  } else {
+    await ensureSchema();
+    db = getPool();
+  }
+  const updRes = await db.query<{ device_id: string }>(
     `UPDATE profiles
      SET user_id = $2, updated_at = NOW()
      WHERE device_id = $1 AND user_id IS NULL
@@ -713,7 +738,7 @@ async function claimUnownedGuestDevice(
   );
   if ((updRes.rowCount ?? 0) > 0) return true;
 
-  const insRes = await pool.query<{ device_id: string }>(
+  const insRes = await db.query<{ device_id: string }>(
     `INSERT INTO profiles (device_id, user_id, username, xp, weekly_xp, streak, updated_at)
      VALUES ($1, $2, $3, 0, 0, 0, NOW())
      ON CONFLICT (device_id) DO NOTHING
@@ -722,7 +747,7 @@ async function claimUnownedGuestDevice(
   );
   if ((insRes.rowCount ?? 0) > 0) return true;
 
-  const retryRes = await pool.query<{ device_id: string }>(
+  const retryRes = await db.query<{ device_id: string }>(
     `UPDATE profiles
      SET user_id = $2, updated_at = NOW()
      WHERE device_id = $1 AND user_id IS NULL
@@ -735,7 +760,8 @@ async function claimUnownedGuestDevice(
 async function saveMergedUserToDb(
   user: AuthUserDto,
   linkedGuestId?: string | null,
-  options?: { overwriteGuestProfile?: boolean }
+  options?: { overwriteGuestProfile?: boolean },
+  client?: PoolClient
 ): Promise<AuthUserDto> {
   const validLinkedGuestId =
     linkedGuestId && isValidDeviceId(linkedGuestId) ? linkedGuestId.trim().slice(0, 128) : null;
@@ -782,9 +808,14 @@ async function saveMergedUserToDb(
     return user;
   }
 
-  await ensureSchema();
-  const pool = getPool();
-  const res = await pool.query<DbUserRow>(
+  let db: Pick<PoolClient, 'query'>;
+  if (client) {
+    db = client;
+  } else {
+    await ensureSchema();
+    db = getPool();
+  }
+  const res = await db.query<DbUserRow>(
     `UPDATE users
      SET nickname = $2,
          xp = $3,
@@ -842,7 +873,7 @@ async function saveMergedUserToDb(
       : allDeviceIds;
 
   if (otherDeviceIds.length > 0) {
-    await pool.query(
+    await db.query(
       `UPDATE profiles
        SET user_id = $2,
            username = CASE
@@ -860,7 +891,7 @@ async function saveMergedUserToDb(
   }
 
   if (options?.overwriteGuestProfile && validLinkedGuestId) {
-    await pool.query(
+    await db.query(
       `UPDATE profiles
        SET user_id = $2,
            username = CASE
@@ -902,7 +933,7 @@ async function saveMergedUserToDb(
   }
 
   if (allDeviceIds.length > 0) {
-    await pool.query(
+    await db.query(
       `UPDATE fact_events
        SET user_id = $2
        WHERE device_id = ANY($1::text[])
@@ -915,7 +946,8 @@ async function saveMergedUserToDb(
 }
 
 async function resolveOrCreateUserByEmail(
-  email: string
+  email: string,
+  client?: PoolClient
 ): Promise<{ user: AuthUserDto; isExistingAccount: boolean }> {
   const cleanEmail = normalizeEmail(email);
   const canonical = canonicalizeEmail(cleanEmail);
@@ -935,20 +967,26 @@ async function resolveOrCreateUserByEmail(
     return { user: created, isExistingAccount: false };
   }
 
-  await ensureSchema();
-  const pool = getPool();
+  let db: Pick<PoolClient, 'query'>;
+  if (client) {
+    db = client;
+  } else {
+    await ensureSchema();
+    db = getPool();
+  }
+  const lockClause = client ? ' FOR UPDATE' : '';
 
-  const existing = await pool.query<DbUserRow>(
+  const existing = await db.query<DbUserRow>(
     `SELECT ${USER_SELECT_COLUMNS} FROM users
      WHERE canonical_email = $1 OR email = $2 OR email = $3
      ORDER BY created_at ASC
-     LIMIT 1`,
+     LIMIT 1${lockClause}`,
     [canonical, cleanEmail, canonical]
   );
   if (existing.rows[0]) {
     const row = existing.rows[0];
     if (!row.canonical_email || row.canonical_email !== canonical) {
-      await pool.query(
+      await db.query(
         `UPDATE users SET canonical_email = $2, updated_at = NOW() WHERE id = $1`,
         [row.id, canonical]
       );
@@ -958,7 +996,7 @@ async function resolveOrCreateUserByEmail(
   }
 
   const newId = randomUUID();
-  const insertRes = await pool.query<DbUserRow>(
+  const insertRes = await db.query<DbUserRow>(
     `INSERT INTO users (id, email, canonical_email)
      VALUES ($1, $2, $3)
      ON CONFLICT DO NOTHING
@@ -969,11 +1007,11 @@ async function resolveOrCreateUserByEmail(
     return { user: mapDbUserRowToDto(insertRes.rows[0]), isExistingAccount: false };
   }
 
-  const res = await pool.query<DbUserRow>(
+  const res = await db.query<DbUserRow>(
     `SELECT ${USER_SELECT_COLUMNS} FROM users
      WHERE canonical_email = $1 OR email = $2 OR email = $3
      ORDER BY created_at ASC
-     LIMIT 1`,
+     LIMIT 1${lockClause}`,
     [canonical, cleanEmail, canonical]
   );
   if (!res.rows[0]) {
@@ -1492,91 +1530,49 @@ export async function verifyOtpAndCreateSession(params: {
 
     active.consumedAtMs = nowMs;
     active.codeHash = '';
-  } else {
-    await ensureSchema();
-    const pool = getPool();
-    const client = await pool.connect();
+    return completeOtpSignIn({
+      email,
+      lang,
+      nowMs,
+      guestId: params.guestId,
+      boundDeviceId: params.boundDeviceId,
+      localSnapshot: params.localSnapshot,
+    });
+  }
 
-    try {
-      await client.query('BEGIN');
-      const activeRes = await client.query<{
-        id: string;
-        code_hash: string;
-        expires_at: Date | string;
-        attempts: number;
-        consumed_at: Date | string | null;
-      }>(
-        `SELECT id, code_hash, expires_at, attempts, consumed_at
-         FROM auth_otps
-         WHERE email = $1
-         ORDER BY created_at DESC
-         LIMIT 1
-         FOR UPDATE`,
-        [email]
-      );
+  return withTransaction(async (client) => {
+    const activeRes = await client.query<{
+      id: string;
+      code_hash: string;
+      expires_at: Date | string;
+      attempts: number;
+      consumed_at: Date | string | null;
+    }>(
+      `SELECT id, code_hash, expires_at, attempts, consumed_at
+       FROM auth_otps
+       WHERE email = $1
+       ORDER BY created_at DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [email]
+    );
 
-      const latest = activeRes.rows[0];
-      if (!latest) {
-        await client.query('ROLLBACK');
-        return {
-          ok: false,
-          status: 400,
-          user: null,
-          error:
-            lang === 'en'
-              ? 'No active verification code found. Please request a new code.'
-              : 'Aktif bir doğrulama kodu bulunamadı. Lütfen yeni bir kod isteyin.',
-        };
-      }
+    const latest = activeRes.rows[0];
+    if (!latest) {
+      return {
+        ok: false,
+        status: 400,
+        user: null,
+        error:
+          lang === 'en'
+            ? 'No active verification code found. Please request a new code.'
+            : 'Aktif bir doğrulama kodu bulunamadı. Lütfen yeni bir kod isteyin.',
+      };
+    }
 
-      const expiresMs = new Date(latest.expires_at).getTime();
-      if (latest.consumed_at !== null) {
-        await client.query('ROLLBACK');
-        if (Number(latest.attempts) >= OTP_MAX_ATTEMPTS && expiresMs > nowMs) {
-          return {
-            ok: false,
-            status: 429,
-            user: null,
-            error:
-              lang === 'en'
-                ? 'Too many incorrect attempts. Please request a new verification code.'
-                : 'Çok fazla hatalı deneme yapıldı. Lütfen yeni bir doğrulama kodu isteyin.',
-          };
-        }
-        return {
-          ok: false,
-          status: 400,
-          user: null,
-          error:
-            lang === 'en'
-              ? 'This verification code has already been used. Please request a new code.'
-              : 'Bu doğrulama kodu daha önce kullanıldı. Lütfen yeni bir kod isteyin.',
-        };
-      }
-
-      if (expiresMs <= nowMs) {
-        await client.query(
-          `UPDATE auth_otps SET consumed_at = NOW(), code_hash = '' WHERE id = $1`,
-          [latest.id]
-        );
-        await client.query('COMMIT');
-        return {
-          ok: false,
-          status: 400,
-          user: null,
-          error:
-            lang === 'en'
-              ? 'This verification code has expired. Please request a new one.'
-              : 'Bu doğrulama kodunun süresi doldu. Lütfen yeni bir kod isteyin.',
-        };
-      }
-
-      if (Number(latest.attempts) >= OTP_MAX_ATTEMPTS) {
-        await client.query(
-          `UPDATE auth_otps SET consumed_at = NOW(), code_hash = '' WHERE id = $1`,
-          [latest.id]
-        );
-        await client.query('COMMIT');
+    const expiresMs = new Date(latest.expires_at).getTime();
+    if (latest.consumed_at !== null) {
+      if (Number(latest.attempts) >= OTP_MAX_ATTEMPTS && expiresMs > nowMs) {
         return {
           ok: false,
           status: 429,
@@ -1587,89 +1583,146 @@ export async function verifyOtpAndCreateSession(params: {
               : 'Çok fazla hatalı deneme yapıldı. Lütfen yeni bir doğrulama kodu isteyin.',
         };
       }
+      return {
+        ok: false,
+        status: 400,
+        user: null,
+        error:
+          lang === 'en'
+            ? 'This verification code has already been used. Please request a new code.'
+            : 'Bu doğrulama kodu daha önce kullanıldı. Lütfen yeni bir kod isteyin.',
+      };
+    }
 
-      if (!timingSafeHexMatch(latest.code_hash, candidateHash)) {
-        const updRes = await client.query<{ attempts: number }>(
-          `UPDATE auth_otps
-           SET attempts = attempts + 1,
-               consumed_at = CASE WHEN attempts + 1 >= $2 THEN NOW() ELSE consumed_at END,
-               code_hash = CASE WHEN attempts + 1 >= $2 THEN '' ELSE code_hash END
-           WHERE id = $1 AND consumed_at IS NULL
-           RETURNING attempts`,
-          [latest.id, OTP_MAX_ATTEMPTS]
-        );
-        await client.query('COMMIT');
-        const nextAttempts = Number(updRes.rows[0]?.attempts ?? Number(latest.attempts) + 1);
-        if (nextAttempts >= OTP_MAX_ATTEMPTS) {
-          return {
-            ok: false,
-            status: 429,
-            user: null,
-            error:
-              lang === 'en'
-                ? 'Too many incorrect attempts. This code is locked, please request a new one.'
-                : 'Çok fazla hatalı deneme yapıldı. Bu kod kilitlendi, lütfen yeni bir kod isteyin.',
-          };
-        }
-        const left = Math.max(1, OTP_MAX_ATTEMPTS - nextAttempts);
-        return {
-          ok: false,
-          status: 401,
-          user: null,
-          error:
-            lang === 'en'
-              ? `Incorrect verification code. ${left} attempt(s) left.`
-              : `Hatalı doğrulama kodu. ${left} deneme hakkınız kaldı.`,
-        };
-      }
+    if (expiresMs <= nowMs) {
+      await client.query(
+        `UPDATE auth_otps SET consumed_at = NOW(), code_hash = '' WHERE id = $1`,
+        [latest.id]
+      );
+      return {
+        ok: false,
+        status: 400,
+        user: null,
+        error:
+          lang === 'en'
+            ? 'This verification code has expired. Please request a new one.'
+            : 'Bu doğrulama kodunun süresi doldu. Lütfen yeni bir kod isteyin.',
+      };
+    }
 
-      const consumeRes = await client.query<{ id: string }>(
+    if (Number(latest.attempts) >= OTP_MAX_ATTEMPTS) {
+      await client.query(
+        `UPDATE auth_otps SET consumed_at = NOW(), code_hash = '' WHERE id = $1`,
+        [latest.id]
+      );
+      return {
+        ok: false,
+        status: 429,
+        user: null,
+        error:
+          lang === 'en'
+            ? 'Too many incorrect attempts. Please request a new verification code.'
+            : 'Çok fazla hatalı deneme yapıldı. Lütfen yeni bir doğrulama kodu isteyin.',
+      };
+    }
+
+    if (!timingSafeHexMatch(latest.code_hash, candidateHash)) {
+      const updRes = await client.query<{ attempts: number }>(
         `UPDATE auth_otps
-         SET consumed_at = NOW(),
-             code_hash = ''
-         WHERE id = $1
-           AND consumed_at IS NULL
-           AND expires_at > NOW()
-           AND attempts < $2
-         RETURNING id`,
+         SET attempts = attempts + 1,
+             consumed_at = CASE WHEN attempts + 1 >= $2 THEN NOW() ELSE consumed_at END,
+             code_hash = CASE WHEN attempts + 1 >= $2 THEN '' ELSE code_hash END
+         WHERE id = $1 AND consumed_at IS NULL
+         RETURNING attempts`,
         [latest.id, OTP_MAX_ATTEMPTS]
       );
-
-      if ((consumeRes.rowCount ?? 0) === 0) {
-        await client.query('ROLLBACK');
+      const nextAttempts = Number(updRes.rows[0]?.attempts ?? Number(latest.attempts) + 1);
+      if (nextAttempts >= OTP_MAX_ATTEMPTS) {
         return {
           ok: false,
-          status: 400,
+          status: 429,
           user: null,
           error:
             lang === 'en'
-              ? 'This verification code is no longer valid. Please request a new code.'
-              : 'Bu doğrulama kodu artık geçerli değil. Lütfen yeni bir kod isteyin.',
+              ? 'Too many incorrect attempts. This code is locked, please request a new one.'
+              : 'Çok fazla hatalı deneme yapıldı. Bu kod kilitlendi, lütfen yeni bir kod isteyin.',
         };
       }
-
-      await client.query('COMMIT');
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw err;
-    } finally {
-      client.release();
+      const left = Math.max(1, OTP_MAX_ATTEMPTS - nextAttempts);
+      return {
+        ok: false,
+        status: 401,
+        user: null,
+        error:
+          lang === 'en'
+            ? `Incorrect verification code. ${left} attempt(s) left.`
+            : `Hatalı doğrulama kodu. ${left} deneme hakkınız kaldı.`,
+      };
     }
-  }
 
-  const { user: baseUser, isExistingAccount } = await resolveOrCreateUserByEmail(email);
+    const consumeRes = await client.query<{ id: string }>(
+      `UPDATE auth_otps
+       SET consumed_at = NOW(),
+           code_hash = ''
+       WHERE id = $1
+         AND consumed_at IS NULL
+         AND expires_at > NOW()
+         AND attempts < $2
+       RETURNING id`,
+      [latest.id, OTP_MAX_ATTEMPTS]
+    );
+
+    if ((consumeRes.rowCount ?? 0) === 0) {
+      return {
+        ok: false,
+        status: 400,
+        user: null,
+        error:
+          lang === 'en'
+            ? 'This verification code is no longer valid. Please request a new code.'
+            : 'Bu doğrulama kodu artık geçerli değil. Lütfen yeni bir kod isteyin.',
+      };
+    }
+
+    return completeOtpSignIn(
+      {
+        email,
+        lang,
+        nowMs,
+        guestId: params.guestId,
+        boundDeviceId: params.boundDeviceId,
+        localSnapshot: params.localSnapshot,
+      },
+      client
+    );
+  });
+}
+
+async function completeOtpSignIn(
+  params: {
+    email: string;
+    lang: Language;
+    nowMs: number;
+    guestId?: string;
+    boundDeviceId?: string | null;
+    localSnapshot?: LocalMemorySnapshot;
+  },
+  client?: PoolClient
+): Promise<VerifyOtpOutcome> {
+  const { email, lang, nowMs } = params;
+  const { user: baseUser, isExistingAccount } = await resolveOrCreateUserByEmail(email, client);
   const cleanGuestId = isValidDeviceId(params.guestId) ? params.guestId.trim().slice(0, 128) : undefined;
   const boundMismatch = Boolean(
     params.boundDeviceId && cleanGuestId && params.boundDeviceId !== cleanGuestId
   );
   const guestProfileRes =
     cleanGuestId && !boundMismatch
-      ? await getProfileByDeviceId(cleanGuestId)
+      ? await getProfileByDeviceId(cleanGuestId, client ? { client, forUpdate: true } : undefined)
       : { profile: null };
   const deviceOwnedByOtherUser = Boolean(
     cleanGuestId &&
       ((guestProfileRes.profile?.userId && guestProfileRes.profile.userId !== baseUser.id) ||
-        (await isDeviceLinkedToAnotherUser(cleanGuestId, baseUser.id)))
+        (await isDeviceLinkedToAnotherUser(cleanGuestId, baseUser.id, client)))
   );
   const deviceAlreadyLinkedToUser = Boolean(
     cleanGuestId &&
@@ -1687,7 +1740,7 @@ export async function verifyOtpAndCreateSession(params: {
   const safeSnapshot = isUnownedGuestDevice ? params.localSnapshot : undefined;
   const guestExtra =
     isUnownedGuestDevice && cleanGuestId
-      ? await fetchGuestDbExtras(cleanGuestId)
+      ? await fetchGuestDbExtras(cleanGuestId, client)
       : { likedSlugs: [], dailyBestScore: 0, dailyQuizDate: '' };
 
   const guestXp = isUnownedGuestDevice ? Math.max(0, guestProfileRes.profile?.xp ?? 0) : 0;
@@ -1754,7 +1807,12 @@ export async function verifyOtpAndCreateSession(params: {
     // Existing account + zero unowned guest progress (or device already belongs to this user)
     let canAttachDevice = deviceAlreadyLinkedToUser;
     if (isUnownedGuestDevice && cleanGuestId) {
-      canAttachDevice = await claimUnownedGuestDevice(cleanGuestId, baseUser.id, baseUser.nickname);
+      canAttachDevice = await claimUnownedGuestDevice(
+        cleanGuestId,
+        baseUser.id,
+        baseUser.nickname,
+        client
+      );
     }
     const linkedDeviceIds = sanitizeStringArray(
       [...baseUser.linkedDeviceIds, ...(canAttachDevice && cleanGuestId ? [cleanGuestId] : [])],
@@ -1766,14 +1824,21 @@ export async function verifyOtpAndCreateSession(params: {
         linkedDeviceIds,
         updatedAt: new Date().toISOString(),
       },
-      canAttachDevice ? cleanGuestId : null
+      canAttachDevice ? cleanGuestId : null,
+      undefined,
+      client
     );
     replaceLocal = true;
   } else {
     // Brand new email account: only carry over guest progress if device is genuinely unowned and atomically claimed
     let claimedNewGuest = false;
     if (isUnownedGuestDevice && cleanGuestId) {
-      claimedNewGuest = await claimUnownedGuestDevice(cleanGuestId, baseUser.id, baseUser.nickname);
+      claimedNewGuest = await claimUnownedGuestDevice(
+        cleanGuestId,
+        baseUser.id,
+        baseUser.nickname,
+        client
+      );
     }
     if (claimedNewGuest && cleanGuestId) {
       const mergedUser = mergeUserProgress(
@@ -1784,7 +1849,7 @@ export async function verifyOtpAndCreateSession(params: {
         safeSnapshot
       );
       mergedUser.guestMergedAt = new Date().toISOString();
-      persistedUser = await saveMergedUserToDb(mergedUser, cleanGuestId);
+      persistedUser = await saveMergedUserToDb(mergedUser, cleanGuestId, undefined, client);
       replaceLocal = true;
     } else {
       persistedUser = baseUser;
@@ -1809,8 +1874,8 @@ export async function verifyOtpAndCreateSession(params: {
       createdAtMs: nowMs,
     });
   } else {
-    const pool = getPool();
-    await pool.query(
+    const db: Pick<PoolClient, 'query'> = client ?? getPool();
+    await db.query(
       `INSERT INTO user_sessions (id, user_id, token_hash, expires_at)
        VALUES ($1, $2, $3, NOW() + INTERVAL '30 days')`,
       [sessionId, persistedUser.id, tokenHash]
@@ -2016,45 +2081,52 @@ export async function syncAuthenticatedUserFromEvents(params: {
   removedFavorites?: string[];
   addedSeenIds?: string[];
 }): Promise<void> {
-  const user = await getUserById(params.userId);
-  if (!user) return;
-
   const cleanDeviceId = isValidDeviceId(params.deviceId)
     ? params.deviceId.trim().slice(0, 128)
     : undefined;
   const xpDelta = Math.max(0, Math.floor(params.xpDelta));
 
-  const removedSet = new Set(params.removedLikes ?? []);
-  const likedSet = new Set(user.likedIds.filter((id) => !removedSet.has(id)));
-  for (const slug of params.addedLikes ?? []) {
-    if (slug && !removedSet.has(slug)) {
-      likedSet.add(slug);
+  const mergeUserArrays = (user: AuthUserDto) => {
+    const removedSet = new Set(params.removedLikes ?? []);
+    const likedSet = new Set(user.likedIds.filter((id) => !removedSet.has(id)));
+    for (const slug of params.addedLikes ?? []) {
+      if (slug && !removedSet.has(slug)) {
+        likedSet.add(slug);
+      }
     }
-  }
 
-  const removedFavSet = new Set(params.removedFavorites ?? []);
-  const favSet = new Set(user.favoriteIds.filter((id) => !removedFavSet.has(id)));
-  for (const slug of params.addedFavorites ?? []) {
-    if (slug && !removedFavSet.has(slug)) {
-      favSet.add(slug);
+    const removedFavSet = new Set(params.removedFavorites ?? []);
+    const favSet = new Set(user.favoriteIds.filter((id) => !removedFavSet.has(id)));
+    for (const slug of params.addedFavorites ?? []) {
+      if (slug && !removedFavSet.has(slug)) {
+        favSet.add(slug);
+      }
     }
-  }
 
-  const seenSet = new Set(user.seenIds);
-  for (const slug of params.addedSeenIds ?? []) {
-    if (slug) seenSet.add(slug);
-  }
+    const seenSet = new Set(user.seenIds);
+    for (const slug of params.addedSeenIds ?? []) {
+      if (slug) seenSet.add(slug);
+    }
 
-  const nextNickname = pickPreferredNickname(user.nickname, params.username);
-  const nextLikedIds = Array.from(likedSet).slice(0, 500);
-  const nextFavoriteIds = Array.from(favSet).slice(0, 500);
-  const nextSeenIds = Array.from(seenSet).slice(-2500);
-  const nextDeviceIds = sanitizeStringArray(
-    [...user.linkedDeviceIds, ...(cleanDeviceId ? [cleanDeviceId] : [])],
-    50
-  );
+    return {
+      nextNickname: pickPreferredNickname(user.nickname, params.username),
+      nextLikedIds: Array.from(likedSet).slice(0, 500),
+      nextFavoriteIds: Array.from(favSet).slice(0, 500),
+      nextSeenIds: Array.from(seenSet).slice(-2500),
+      nextDeviceIds: sanitizeStringArray(
+        [...user.linkedDeviceIds, ...(cleanDeviceId ? [cleanDeviceId] : [])],
+        50
+      ),
+    };
+  };
 
   if (!hasDatabaseUrl()) {
+    const user = await getUserById(params.userId);
+    if (!user) return;
+
+    const { nextNickname, nextLikedIds, nextFavoriteIds, nextSeenIds, nextDeviceIds } =
+      mergeUserArrays(user);
+
     const activeMap = getMemoryUserActiveDateMap();
     const today = new Date().toISOString().slice(0, 10);
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -2088,45 +2160,56 @@ export async function syncAuthenticatedUserFromEvents(params: {
     return;
   }
 
-  await ensureSchema();
-  const pool = getPool();
-  await pool.query(
-    `UPDATE users
-     SET nickname = $2,
-         xp = COALESCE(xp, 0) + $3,
-         weekly_xp = COALESCE(weekly_xp, 0) + $3,
-         streak = CASE
-           WHEN $3 > 0 THEN
-             CASE
-               WHEN last_active_date = CURRENT_DATE THEN GREATEST(COALESCE(streak, 0), 1)
-               WHEN last_active_date = (CURRENT_DATE - INTERVAL '1 day')::date THEN COALESCE(streak, 0) + 1
-               ELSE 1
-             END
-           ELSE COALESCE(streak, 0)
-         END,
-         last_active_date = CASE WHEN $3 > 0 THEN CURRENT_DATE ELSE last_active_date END,
-         last_visit_date = CASE WHEN $3 > 0 THEN TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD') ELSE last_visit_date END,
-         liked_ids = $4::jsonb,
-         linked_device_ids = $5::jsonb,
-         favorite_ids = $6::jsonb,
-         seen_ids = $7::jsonb,
-         updated_at = NOW()
-     WHERE id = $1`,
-    [
-      user.id,
-      nextNickname,
-      xpDelta,
-      JSON.stringify(nextLikedIds),
-      JSON.stringify(nextDeviceIds),
-      JSON.stringify(nextFavoriteIds),
-      JSON.stringify(nextSeenIds),
-    ]
-  );
-
-  if (cleanDeviceId && isValidDeviceId(cleanDeviceId)) {
-    await pool.query(
-      `UPDATE profiles SET user_id = $2 WHERE device_id = $1 AND (user_id IS NULL OR user_id = $2)`,
-      [cleanDeviceId, user.id]
+  await withTransaction(async (client) => {
+    const userRes = await client.query<DbUserRow>(
+      `SELECT ${USER_SELECT_COLUMNS} FROM users WHERE id = $1 LIMIT 1 FOR UPDATE`,
+      [params.userId]
     );
-  }
+    const row = userRes.rows[0];
+    if (!row) return;
+
+    const user = mapDbUserRowToDto(row);
+    const { nextNickname, nextLikedIds, nextFavoriteIds, nextSeenIds, nextDeviceIds } =
+      mergeUserArrays(user);
+
+    await client.query(
+      `UPDATE users
+       SET nickname = $2,
+           xp = COALESCE(xp, 0) + $3,
+           weekly_xp = COALESCE(weekly_xp, 0) + $3,
+           streak = CASE
+             WHEN $3 > 0 THEN
+               CASE
+                 WHEN last_active_date = CURRENT_DATE THEN GREATEST(COALESCE(streak, 0), 1)
+                 WHEN last_active_date = (CURRENT_DATE - INTERVAL '1 day')::date THEN COALESCE(streak, 0) + 1
+                 ELSE 1
+               END
+             ELSE COALESCE(streak, 0)
+           END,
+           last_active_date = CASE WHEN $3 > 0 THEN CURRENT_DATE ELSE last_active_date END,
+           last_visit_date = CASE WHEN $3 > 0 THEN TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD') ELSE last_visit_date END,
+           liked_ids = $4::jsonb,
+           linked_device_ids = $5::jsonb,
+           favorite_ids = $6::jsonb,
+           seen_ids = $7::jsonb,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [
+        user.id,
+        nextNickname,
+        xpDelta,
+        JSON.stringify(nextLikedIds),
+        JSON.stringify(nextDeviceIds),
+        JSON.stringify(nextFavoriteIds),
+        JSON.stringify(nextSeenIds),
+      ]
+    );
+
+    if (cleanDeviceId && isValidDeviceId(cleanDeviceId)) {
+      await client.query(
+        `UPDATE profiles SET user_id = $2 WHERE device_id = $1 AND (user_id IS NULL OR user_id = $2)`,
+        [cleanDeviceId, user.id]
+      );
+    }
+  });
 }

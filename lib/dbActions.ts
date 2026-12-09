@@ -1,5 +1,6 @@
+import type { PoolClient } from 'pg';
 import type { CategoryFilter } from '@/i18n/translations';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { ensureSchema, getPool, hasDatabaseUrl, withTransaction } from '@/lib/db';
 import { getMemoryDuelMap } from '@/lib/duelServer';
 import {
   generateRoomCode,
@@ -327,6 +328,41 @@ export function sanitizeCategoryAccuracy(
   return out;
 }
 
+function mergeProfileCategoryWeights(
+  prev?: Record<string, number>,
+  incoming?: Record<string, number>
+): Record<string, number> {
+  const merged: Record<string, number> = {};
+  for (const rawMap of [prev, incoming]) {
+    const clean = sanitizeCategoryWeights(rawMap);
+    for (const [k, v] of Object.entries(clean)) {
+      merged[k] = Math.max(merged[k] ?? 0, v);
+    }
+  }
+  return merged;
+}
+
+function mergeProfileCategoryAccuracy(
+  prev?: Record<string, { attempts: number; totalPct: number }>,
+  incoming?: Record<string, { attempts: number; totalPct: number }>
+): Record<string, { attempts: number; totalPct: number }> {
+  const merged: Record<string, { attempts: number; totalPct: number }> = {};
+  for (const rawMap of [prev, incoming]) {
+    const clean = sanitizeCategoryAccuracy(rawMap);
+    for (const [k, v] of Object.entries(clean)) {
+      const existing = merged[k];
+      if (
+        !existing ||
+        v.attempts > existing.attempts ||
+        (v.attempts === existing.attempts && v.totalPct > existing.totalPct)
+      ) {
+        merged[k] = v;
+      }
+    }
+  }
+  return merged;
+}
+
 export function sanitizeDateStr(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim().slice(0, 10);
@@ -555,7 +591,8 @@ export async function updateVocabularyGifQueryOnlyDb(
 }
 
 export async function getProfileByDeviceId(
-  deviceId: string
+  deviceId: string,
+  options?: { client?: PoolClient; forUpdate?: boolean }
 ): Promise<{ persisted: boolean; profile: PersistedProfileDto | null }> {
   if (!isValidDeviceId(deviceId)) {
     return { persisted: false, profile: null };
@@ -568,9 +605,15 @@ export async function getProfileByDeviceId(
     };
   }
 
-  await ensureSchema();
-  const pool = getPool();
-  const res = await pool.query<{
+  let db: Pick<PoolClient, 'query'>;
+  if (options?.client) {
+    db = options.client;
+  } else {
+    await ensureSchema();
+    db = getPool();
+  }
+  const lockClause = options?.forUpdate ? ' FOR UPDATE' : '';
+  const res = await db.query<{
     device_id: string;
     user_id: string | null;
     username: string | null;
@@ -602,7 +645,7 @@ export async function getProfileByDeviceId(
             ui_lang, native_lang, learning_langs, active_target_lang, weekly_digest_opt_in,
             updated_at
      FROM profiles
-     WHERE device_id = $1`,
+     WHERE device_id = $1${lockClause}`,
     [cleanId]
   );
 
@@ -692,9 +735,193 @@ export async function upsertProfileState(
       return { persisted: false, profile: resetProfile };
     }
 
-    await ensureSchema();
-    const pool = getPool();
-    const res = await pool.query(
+    return withTransaction(async (client) => {
+      const res = await client.query(
+        `INSERT INTO profiles (
+          device_id, user_id, username, handle, xp, weekly_xp, daily_best_score,
+          last_daily_quiz_date, streak, last_visit_date, last_active_date,
+          seen_ids, favorite_ids, liked_ids, vocab_notebook,
+          category_weights, category_accuracy, badges,
+          ui_lang, native_lang, learning_langs, active_target_lang, weekly_digest_opt_in,
+          updated_at
+        ) VALUES (
+          $1, NULL, $2, $3, 0, 0, 0,
+          '', 0, '', NULL,
+          '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb,
+          '{}'::jsonb, '{}'::jsonb, '[]'::jsonb,
+          NULL, NULL, '{"en"}'::text[], 'en', FALSE,
+          NOW()
+        )
+        ON CONFLICT (device_id) DO UPDATE SET
+          user_id = NULL,
+          username = EXCLUDED.username,
+          handle = EXCLUDED.handle,
+          xp = 0,
+          weekly_xp = 0,
+          daily_best_score = 0,
+          last_daily_quiz_date = '',
+          streak = 0,
+          last_visit_date = '',
+          last_active_date = NULL,
+          seen_ids = '[]'::jsonb,
+          favorite_ids = '[]'::jsonb,
+          liked_ids = '[]'::jsonb,
+          vocab_notebook = '[]'::jsonb,
+          category_weights = '{}'::jsonb,
+          category_accuracy = '{}'::jsonb,
+          badges = '[]'::jsonb,
+          ui_lang = NULL,
+          native_lang = NULL,
+          learning_langs = '{"en"}'::text[],
+          active_target_lang = 'en',
+          weekly_digest_opt_in = FALSE,
+          updated_at = NOW()
+        RETURNING updated_at`,
+        [cleanId, username, handle]
+      );
+      resetProfile.updatedAt =
+        res.rows[0]?.updated_at instanceof Date
+          ? res.rows[0].updated_at.toISOString()
+          : resetProfile.updatedAt;
+      return { persisted: true, profile: resetProfile };
+    });
+  }
+
+  const buildNextProfile = (prev: PersistedProfileDto | null): PersistedProfileDto => {
+    const username =
+      typeof input.username === 'string' && input.username.trim().length > 0
+        ? sanitizeUsername(input.username)
+        : prev?.username || 'Merak Kâşifi';
+
+    const handle =
+      typeof input.handle === 'string' && input.handle.trim().length > 0
+        ? sanitizeHandle(input.handle)
+        : prev?.handle || '';
+
+    // Bound client-reported XP deltas through the server-side rolling XP budget (max +150 per sync).
+    const prevXp = prev?.xp ?? 0;
+    const prevWeekly = prev?.weeklyXp ?? 0;
+    const clientXp =
+      typeof input.xp === 'number' && Number.isFinite(input.xp)
+        ? sanitizeNonNegInt(input.xp, prevXp)
+        : prevXp;
+    const rawXpDelta = Math.max(0, Math.min(150, clientXp - prevXp));
+    const grantedXpDelta = rawXpDelta > 0 ? consumeXpBudget(cleanId, rawXpDelta) : 0;
+    const boundedXp = prevXp + grantedXpDelta;
+    const boundedWeekly = Math.max(prevWeekly + grantedXpDelta, boundedXp);
+    const nextDailyQuizDate = sanitizeDateStr(prev?.lastDailyQuizDate);
+    const finalDailyBest = prev?.dailyBestScore ?? 0;
+    const streak =
+      boundedXp > 0 ? Math.max(1, prev?.streak ?? 0) : (prev?.streak ?? 0);
+
+    const mergedSeen = sanitizeStringArray(
+      [...(prev?.seenIds ?? []), ...(input.seenIds ?? [])],
+      2500
+    );
+    const mergedFavorites = Array.isArray(input.favoriteIds)
+      ? sanitizeStringArray([...(prev?.favoriteIds ?? []), ...input.favoriteIds], 500)
+      : (prev?.favoriteIds ?? []);
+    const mergedLiked = Array.isArray(input.likedIds)
+      ? sanitizeStringArray([...(prev?.likedIds ?? []), ...input.likedIds], 500)
+      : (prev?.likedIds ?? []);
+    const mergedVocab = Array.isArray(input.vocabNotebook)
+      ? sanitizeVocabNotebook([...(prev?.vocabNotebook ?? []), ...input.vocabNotebook], 250)
+      : (prev?.vocabNotebook ?? []);
+    const mergedWeights =
+      input.categoryWeights && typeof input.categoryWeights === 'object'
+        ? mergeProfileCategoryWeights(prev?.categoryWeights, input.categoryWeights)
+        : (prev?.categoryWeights ?? {});
+    const mergedAccuracy =
+      input.categoryAccuracy && typeof input.categoryAccuracy === 'object'
+        ? mergeProfileCategoryAccuracy(prev?.categoryAccuracy, input.categoryAccuracy)
+        : (prev?.categoryAccuracy ?? {});
+    const mergedBadges = sanitizeStringArray(
+      [...(prev?.badges ?? []), ...(input.badges ?? [])],
+      40
+    );
+
+    const hasEarnedProgress =
+      boundedXp > 0 ||
+      streak > 0 ||
+      mergedSeen.length > 0 ||
+      mergedFavorites.length > 0 ||
+      mergedLiked.length > 0 ||
+      mergedVocab.length > 0 ||
+      mergedBadges.length > 0;
+
+    const rawVisit = sanitizeDateStr(input.lastVisitDate);
+    const prevVisit = sanitizeDateStr(prev?.lastVisitDate);
+    const lastVisitDate =
+      rawVisit && rawVisit >= prevVisit
+        ? rawVisit
+        : prevVisit || (hasEarnedProgress ? today : '');
+
+    const nextUserId = prev?.userId ?? (input.userId ?? null);
+    const nextUiLang =
+      input.uiLang !== undefined ? sanitizeOptionalLang(input.uiLang) : (prev?.uiLang ?? null);
+    const nextNativeLang =
+      input.nativeLang !== undefined
+        ? sanitizeOptionalLang(input.nativeLang)
+        : (prev?.nativeLang ?? null);
+    const nextActiveTargetLang =
+      input.activeTargetLang !== undefined
+        ? sanitizeOptionalLang(input.activeTargetLang) ?? (prev?.activeTargetLang ?? 'en')
+        : (prev?.activeTargetLang ?? 'en');
+    const nextLearningLangs =
+      input.learningLangs !== undefined
+        ? sanitizeLearningLangs(input.learningLangs, nextActiveTargetLang)
+        : sanitizeLearningLangs(prev?.learningLangs, nextActiveTargetLang);
+    const nextWeeklyDigestOptIn =
+      typeof input.weeklyDigestOptIn === 'boolean'
+        ? input.weeklyDigestOptIn
+        : Boolean(prev?.weeklyDigestOptIn);
+
+    return {
+      deviceId: cleanId,
+      userId: nextUserId,
+      username,
+      handle,
+      xp: boundedXp,
+      weeklyXp: boundedWeekly,
+      dailyBestScore: finalDailyBest,
+      lastDailyQuizDate: nextDailyQuizDate,
+      streak,
+      lastVisitDate,
+      seenIds: mergedSeen,
+      favoriteIds: mergedFavorites,
+      likedIds: mergedLiked,
+      vocabNotebook: mergedVocab,
+      categoryWeights: mergedWeights,
+      categoryAccuracy: mergedAccuracy,
+      badges: mergedBadges,
+      uiLang: nextUiLang,
+      nativeLang: nextNativeLang,
+      learningLangs: nextLearningLangs,
+      activeTargetLang: nextActiveTargetLang,
+      weeklyDigestOptIn: nextWeeklyDigestOptIn,
+      updatedAt: new Date().toISOString(),
+    };
+  };
+
+  if (memOnly) {
+    const prev = getMemoryProfileMap().get(cleanId) ?? null;
+    const nextProfile = buildNextProfile(prev);
+    getMemoryProfileMap().set(cleanId, nextProfile);
+    return { persisted: false, profile: nextProfile };
+  }
+
+  return withTransaction(async (client) => {
+    await client.query(
+      `INSERT INTO profiles (device_id)
+       VALUES ($1)
+       ON CONFLICT (device_id) DO NOTHING`,
+      [cleanId]
+    );
+
+    const currentRes = await getProfileByDeviceId(cleanId, { client, forUpdate: true });
+    const nextProfile = buildNextProfile(currentRes.profile);
+
+    await client.query(
       `INSERT INTO profiles (
         device_id, user_id, username, handle, xp, weekly_xp, daily_best_score,
         last_daily_quiz_date, streak, last_visit_date, last_active_date,
@@ -703,253 +930,79 @@ export async function upsertProfileState(
         ui_lang, native_lang, learning_langs, active_target_lang, weekly_digest_opt_in,
         updated_at
       ) VALUES (
-        $1, NULL, $2, $3, 0, 0, 0,
-        '', 0, '', NULL,
-        '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb,
-        '{}'::jsonb, '{}'::jsonb, '[]'::jsonb,
-        NULL, NULL, '{"en"}'::text[], 'en', FALSE,
+        $1, $2, $3, $4, $5, $6, $7,
+        $8, $9, $10, CASE WHEN $5 > 0 OR $9 > 0 THEN CURRENT_DATE ELSE NULL END,
+        $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb,
+        $15::jsonb, $16::jsonb, $17::jsonb,
+        $18, $19, $20::text[], $21, $22,
         NOW()
       )
       ON CONFLICT (device_id) DO UPDATE SET
-        user_id = NULL,
+        user_id = COALESCE(profiles.user_id, EXCLUDED.user_id),
         username = EXCLUDED.username,
-        handle = EXCLUDED.handle,
-        xp = 0,
-        weekly_xp = 0,
-        daily_best_score = 0,
-        last_daily_quiz_date = '',
-        streak = 0,
-        last_visit_date = '',
-        last_active_date = NULL,
-        seen_ids = '[]'::jsonb,
-        favorite_ids = '[]'::jsonb,
-        liked_ids = '[]'::jsonb,
-        vocab_notebook = '[]'::jsonb,
-        category_weights = '{}'::jsonb,
-        category_accuracy = '{}'::jsonb,
-        badges = '[]'::jsonb,
-        ui_lang = NULL,
-        native_lang = NULL,
-        learning_langs = '{"en"}'::text[],
-        active_target_lang = 'en',
-        weekly_digest_opt_in = FALSE,
-        updated_at = NOW()
-      RETURNING updated_at`,
-      [cleanId, username, handle]
+        handle = CASE WHEN TRIM(EXCLUDED.handle) <> '' THEN EXCLUDED.handle ELSE COALESCE(profiles.handle, '') END,
+        xp = GREATEST(COALESCE(profiles.xp, 0), EXCLUDED.xp),
+        weekly_xp = GREATEST(COALESCE(profiles.weekly_xp, 0), EXCLUDED.weekly_xp),
+        daily_best_score = CASE
+          WHEN EXCLUDED.last_daily_quiz_date > COALESCE(profiles.last_daily_quiz_date, '')
+            THEN EXCLUDED.daily_best_score
+          WHEN EXCLUDED.last_daily_quiz_date = COALESCE(profiles.last_daily_quiz_date, '')
+            THEN GREATEST(COALESCE(profiles.daily_best_score, 0), EXCLUDED.daily_best_score)
+          ELSE COALESCE(profiles.daily_best_score, 0)
+        END,
+        last_daily_quiz_date = GREATEST(
+          COALESCE(profiles.last_daily_quiz_date, ''),
+          EXCLUDED.last_daily_quiz_date
+        ),
+        streak = GREATEST(COALESCE(profiles.streak, 0), EXCLUDED.streak),
+        last_visit_date = GREATEST(COALESCE(profiles.last_visit_date, ''), EXCLUDED.last_visit_date),
+        last_active_date = CASE
+          WHEN GREATEST(COALESCE(profiles.xp, 0), EXCLUDED.xp) > 0
+            OR GREATEST(COALESCE(profiles.streak, 0), EXCLUDED.streak) > 0
+          THEN CURRENT_DATE
+          ELSE profiles.last_active_date
+        END,
+        seen_ids = EXCLUDED.seen_ids,
+        favorite_ids = EXCLUDED.favorite_ids,
+        liked_ids = EXCLUDED.liked_ids,
+        vocab_notebook = EXCLUDED.vocab_notebook,
+        category_weights = EXCLUDED.category_weights,
+        category_accuracy = EXCLUDED.category_accuracy,
+        badges = EXCLUDED.badges,
+        ui_lang = COALESCE(EXCLUDED.ui_lang, profiles.ui_lang),
+        native_lang = COALESCE(EXCLUDED.native_lang, profiles.native_lang),
+        learning_langs = EXCLUDED.learning_langs,
+        active_target_lang = COALESCE(EXCLUDED.active_target_lang, profiles.active_target_lang),
+        weekly_digest_opt_in = EXCLUDED.weekly_digest_opt_in,
+        updated_at = NOW()`,
+      [
+        cleanId,
+        nextProfile.userId ?? null,
+        nextProfile.username,
+        nextProfile.handle,
+        nextProfile.xp,
+        nextProfile.weeklyXp,
+        nextProfile.dailyBestScore,
+        nextProfile.lastDailyQuizDate,
+        nextProfile.streak,
+        nextProfile.lastVisitDate,
+        JSON.stringify(nextProfile.seenIds),
+        JSON.stringify(nextProfile.favoriteIds),
+        JSON.stringify(nextProfile.likedIds),
+        JSON.stringify(nextProfile.vocabNotebook),
+        JSON.stringify(nextProfile.categoryWeights),
+        JSON.stringify(nextProfile.categoryAccuracy),
+        JSON.stringify(nextProfile.badges),
+        nextProfile.uiLang ?? null,
+        nextProfile.nativeLang ?? null,
+        nextProfile.learningLangs ?? ['en'],
+        nextProfile.activeTargetLang ?? 'en',
+        Boolean(nextProfile.weeklyDigestOptIn),
+      ]
     );
-    resetProfile.updatedAt =
-      res.rows[0]?.updated_at instanceof Date
-        ? res.rows[0].updated_at.toISOString()
-        : resetProfile.updatedAt;
-    return { persisted: true, profile: resetProfile };
-  }
 
-  // Fetch existing first to bound anomalous jumps and never lose newer scores/XP
-  const currentRes = await getProfileByDeviceId(cleanId);
-  const prev = currentRes.profile;
-
-  const username =
-    typeof input.username === 'string' && input.username.trim().length > 0
-      ? sanitizeUsername(input.username)
-      : prev?.username || 'Merak Kâşifi';
-
-  const handle =
-    typeof input.handle === 'string' && input.handle.trim().length > 0
-      ? sanitizeHandle(input.handle)
-      : prev?.handle || '';
-
-  // Bound client-reported XP deltas through the server-side rolling XP budget (max +150 per sync).
-  const prevXp = prev?.xp ?? 0;
-  const prevWeekly = prev?.weeklyXp ?? 0;
-  const clientXp =
-    typeof input.xp === 'number' && Number.isFinite(input.xp)
-      ? sanitizeNonNegInt(input.xp, prevXp)
-      : prevXp;
-  const rawXpDelta = Math.max(0, Math.min(150, clientXp - prevXp));
-  const grantedXpDelta = rawXpDelta > 0 ? consumeXpBudget(cleanId, rawXpDelta) : 0;
-  const boundedXp = prevXp + grantedXpDelta;
-  const boundedWeekly = Math.max(prevWeekly + grantedXpDelta, boundedXp);
-  const nextDailyQuizDate = sanitizeDateStr(prev?.lastDailyQuizDate);
-  const finalDailyBest = prev?.dailyBestScore ?? 0;
-  const streak =
-    boundedXp > 0 ? Math.max(1, prev?.streak ?? 0) : (prev?.streak ?? 0);
-
-  const mergedSeen = sanitizeStringArray(
-    [...(prev?.seenIds ?? []), ...(input.seenIds ?? [])],
-    2500
-  );
-  const finalFavorites = Array.isArray(input.favoriteIds)
-    ? sanitizeStringArray(input.favoriteIds, 500)
-    : (prev?.favoriteIds ?? []);
-  const finalLiked = Array.isArray(input.likedIds)
-    ? sanitizeStringArray(input.likedIds, 500)
-    : (prev?.likedIds ?? []);
-  const finalVocab = Array.isArray(input.vocabNotebook)
-    ? sanitizeVocabNotebook(input.vocabNotebook, 250)
-    : (prev?.vocabNotebook ?? []);
-  const finalWeights =
-    input.categoryWeights && typeof input.categoryWeights === 'object'
-      ? sanitizeCategoryWeights(input.categoryWeights)
-      : (prev?.categoryWeights ?? {});
-  const finalAccuracy =
-    input.categoryAccuracy && typeof input.categoryAccuracy === 'object'
-      ? sanitizeCategoryAccuracy(input.categoryAccuracy)
-      : (prev?.categoryAccuracy ?? {});
-  const mergedBadges = sanitizeStringArray(
-    [...(prev?.badges ?? []), ...(input.badges ?? [])],
-    40
-  );
-
-  const hasEarnedProgress =
-    boundedXp > 0 ||
-    streak > 0 ||
-    mergedSeen.length > 0 ||
-    finalFavorites.length > 0 ||
-    finalLiked.length > 0 ||
-    finalVocab.length > 0 ||
-    mergedBadges.length > 0;
-
-  const rawVisit = sanitizeDateStr(input.lastVisitDate);
-  const prevVisit = sanitizeDateStr(prev?.lastVisitDate);
-  const lastVisitDate =
-    rawVisit && rawVisit >= prevVisit
-      ? rawVisit
-      : prevVisit || (hasEarnedProgress ? today : '');
-
-  const nextUserId = prev?.userId ?? (input.userId ?? null);
-  const nextUiLang =
-    input.uiLang !== undefined ? sanitizeOptionalLang(input.uiLang) : (prev?.uiLang ?? null);
-  const nextNativeLang =
-    input.nativeLang !== undefined
-      ? sanitizeOptionalLang(input.nativeLang)
-      : (prev?.nativeLang ?? null);
-  const nextActiveTargetLang =
-    input.activeTargetLang !== undefined
-      ? sanitizeOptionalLang(input.activeTargetLang) ?? (prev?.activeTargetLang ?? 'en')
-      : (prev?.activeTargetLang ?? 'en');
-  const nextLearningLangs =
-    input.learningLangs !== undefined
-      ? sanitizeLearningLangs(input.learningLangs, nextActiveTargetLang)
-      : sanitizeLearningLangs(prev?.learningLangs, nextActiveTargetLang);
-  const nextWeeklyDigestOptIn =
-    typeof input.weeklyDigestOptIn === 'boolean'
-      ? input.weeklyDigestOptIn
-      : Boolean(prev?.weeklyDigestOptIn);
-
-  const nextProfile: PersistedProfileDto = {
-    deviceId: cleanId,
-    userId: nextUserId,
-    username,
-    handle,
-    xp: boundedXp,
-    weeklyXp: boundedWeekly,
-    dailyBestScore: finalDailyBest,
-    lastDailyQuizDate: nextDailyQuizDate,
-    streak,
-    lastVisitDate,
-    seenIds: mergedSeen,
-    favoriteIds: finalFavorites,
-    likedIds: finalLiked,
-    vocabNotebook: finalVocab,
-    categoryWeights: finalWeights,
-    categoryAccuracy: finalAccuracy,
-    badges: mergedBadges,
-    uiLang: nextUiLang,
-    nativeLang: nextNativeLang,
-    learningLangs: nextLearningLangs,
-    activeTargetLang: nextActiveTargetLang,
-    weeklyDigestOptIn: nextWeeklyDigestOptIn,
-    updatedAt: new Date().toISOString(),
-  };
-
-  if (memOnly) {
-    getMemoryProfileMap().set(cleanId, nextProfile);
-    return { persisted: false, profile: nextProfile };
-  }
-
-  await ensureSchema();
-  const pool = getPool();
-  await pool.query(
-    `INSERT INTO profiles (
-      device_id, user_id, username, handle, xp, weekly_xp, daily_best_score,
-      last_daily_quiz_date, streak, last_visit_date, last_active_date,
-      seen_ids, favorite_ids, liked_ids, vocab_notebook,
-      category_weights, category_accuracy, badges,
-      ui_lang, native_lang, learning_langs, active_target_lang, weekly_digest_opt_in,
-      updated_at
-    ) VALUES (
-      $1, $2, $3, $4, $5, $6, $7,
-      $8, $9, $10, CASE WHEN $5 > 0 OR $9 > 0 THEN CURRENT_DATE ELSE NULL END,
-      $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb,
-      $15::jsonb, $16::jsonb, $17::jsonb,
-      $18, $19, $20::text[], $21, $22,
-      NOW()
-    )
-    ON CONFLICT (device_id) DO UPDATE SET
-      user_id = COALESCE(profiles.user_id, EXCLUDED.user_id),
-      username = EXCLUDED.username,
-      handle = CASE WHEN TRIM(EXCLUDED.handle) <> '' THEN EXCLUDED.handle ELSE COALESCE(profiles.handle, '') END,
-      xp = GREATEST(COALESCE(profiles.xp, 0), EXCLUDED.xp),
-      weekly_xp = GREATEST(COALESCE(profiles.weekly_xp, 0), EXCLUDED.weekly_xp),
-      daily_best_score = CASE
-        WHEN EXCLUDED.last_daily_quiz_date > COALESCE(profiles.last_daily_quiz_date, '')
-          THEN EXCLUDED.daily_best_score
-        WHEN EXCLUDED.last_daily_quiz_date = COALESCE(profiles.last_daily_quiz_date, '')
-          THEN GREATEST(COALESCE(profiles.daily_best_score, 0), EXCLUDED.daily_best_score)
-        ELSE COALESCE(profiles.daily_best_score, 0)
-      END,
-      last_daily_quiz_date = GREATEST(
-        COALESCE(profiles.last_daily_quiz_date, ''),
-        EXCLUDED.last_daily_quiz_date
-      ),
-      streak = GREATEST(COALESCE(profiles.streak, 0), EXCLUDED.streak),
-      last_visit_date = GREATEST(COALESCE(profiles.last_visit_date, ''), EXCLUDED.last_visit_date),
-      last_active_date = CASE
-        WHEN GREATEST(COALESCE(profiles.xp, 0), EXCLUDED.xp) > 0
-          OR GREATEST(COALESCE(profiles.streak, 0), EXCLUDED.streak) > 0
-        THEN CURRENT_DATE
-        ELSE profiles.last_active_date
-      END,
-      seen_ids = EXCLUDED.seen_ids,
-      favorite_ids = EXCLUDED.favorite_ids,
-      liked_ids = EXCLUDED.liked_ids,
-      vocab_notebook = EXCLUDED.vocab_notebook,
-      category_weights = EXCLUDED.category_weights,
-      category_accuracy = EXCLUDED.category_accuracy,
-      badges = EXCLUDED.badges,
-      ui_lang = COALESCE(EXCLUDED.ui_lang, profiles.ui_lang),
-      native_lang = COALESCE(EXCLUDED.native_lang, profiles.native_lang),
-      learning_langs = EXCLUDED.learning_langs,
-      active_target_lang = COALESCE(EXCLUDED.active_target_lang, profiles.active_target_lang),
-      weekly_digest_opt_in = EXCLUDED.weekly_digest_opt_in,
-      updated_at = NOW()`,
-    [
-      cleanId,
-      nextUserId,
-      username,
-      handle,
-      boundedXp,
-      boundedWeekly,
-      finalDailyBest,
-      nextDailyQuizDate,
-      streak,
-      lastVisitDate,
-      JSON.stringify(mergedSeen),
-      JSON.stringify(finalFavorites),
-      JSON.stringify(finalLiked),
-      JSON.stringify(finalVocab),
-      JSON.stringify(finalWeights),
-      JSON.stringify(finalAccuracy),
-      JSON.stringify(mergedBadges),
-      nextUiLang,
-      nextNativeLang,
-      nextLearningLangs,
-      nextActiveTargetLang,
-      nextWeeklyDigestOptIn,
-    ]
-  );
-
-  return { persisted: true, profile: nextProfile };
+    return { persisted: true, profile: nextProfile };
+  });
 }
 
 const GENERIC_EXPLORER_EXACT_KEYS = new Set([
@@ -1419,114 +1472,112 @@ export async function recordQuizSubmission(input: {
     return { persisted: false, xpAwarded: xpAward, safeScore };
   }
 
-  await ensureSchema();
-  const pool = getPool();
-
-  if (input.mode === 'daily') {
-    const quizInsert = await pool.query<{ id: number }>(
-      `INSERT INTO quiz_submissions (device_id, username, mode, score, correct_count, total_questions, quiz_date)
-       SELECT $1, $2, $3, $4, $5, $6, $7
-       WHERE NOT EXISTS (
-         SELECT 1 FROM quiz_submissions
-         WHERE device_id = $1 AND mode = 'daily' AND quiz_date = $7
-       )
-       RETURNING id`,
-      [cleanId, username, input.mode, safeScore, safeCorrect, safeTotal, quizDate]
-    );
-    if ((quizInsert.rowCount ?? 0) === 0) {
-      // Replay of same-day daily quiz: update display score only, no XP.
-      await pool.query(
-        `UPDATE profiles
-         SET username = $2,
-             handle = CASE WHEN TRIM($3) <> '' THEN $3 ELSE COALESCE(handle, '') END,
-             daily_best_score = GREATEST(COALESCE(daily_best_score, 0), $4),
-             last_daily_quiz_date = $5,
-             updated_at = NOW()
-         WHERE device_id = $1`,
-        [cleanId, username, handle, safeScore, quizDate]
-      );
-      return { persisted: true, xpAwarded: 0, safeScore };
-    }
-  } else {
-    const rateCheck = await pool.query<{
-      recent_same_mode: boolean;
-      count_1h: number;
-      count_24h: number;
-    }>(
-      `SELECT
-         EXISTS (
-           SELECT 1 FROM quiz_submissions
-           WHERE device_id = $1 AND mode = $2 AND created_at > NOW() - INTERVAL '15 seconds'
-         ) AS recent_same_mode,
-         COUNT(*) FILTER (WHERE score > 0 AND created_at > NOW() - INTERVAL '1 hour')::INT AS count_1h,
-         COUNT(*) FILTER (WHERE score > 0 AND created_at > NOW() - INTERVAL '24 hours')::INT AS count_24h
-       FROM quiz_submissions
-       WHERE device_id = $1`,
-      [cleanId, input.mode]
-    );
-    const rc = rateCheck.rows[0];
-    if (rc?.recent_same_mode || Number(rc?.count_1h ?? 0) >= 8 || Number(rc?.count_24h ?? 0) >= 25) {
-      xpAward = 0;
-    }
-
-    if (xpAward > 0) {
-      await pool.query(
+  return withTransaction(async (client) => {
+    if (input.mode === 'daily') {
+      const quizInsert = await client.query<{ id: number }>(
         `INSERT INTO quiz_submissions (device_id, username, mode, score, correct_count, total_questions, quiz_date)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (device_id, mode, quiz_date)
+           WHERE mode = 'daily' AND quiz_date IS NOT NULL AND TRIM(quiz_date) <> ''
+         DO NOTHING
+         RETURNING id`,
         [cleanId, username, input.mode, safeScore, safeCorrect, safeTotal, quizDate]
       );
+      if ((quizInsert.rowCount ?? 0) === 0) {
+        // Replay of same-day daily quiz: update display score only, no XP.
+        await client.query(
+          `UPDATE profiles
+           SET username = $2,
+               handle = CASE WHEN TRIM($3) <> '' THEN $3 ELSE COALESCE(handle, '') END,
+               daily_best_score = GREATEST(COALESCE(daily_best_score, 0), $4),
+               last_daily_quiz_date = $5,
+               updated_at = NOW()
+           WHERE device_id = $1`,
+          [cleanId, username, handle, safeScore, quizDate]
+        );
+        return { persisted: true, xpAwarded: 0, safeScore };
+      }
+    } else {
+      const rateCheck = await client.query<{
+        recent_same_mode: boolean;
+        count_1h: number;
+        count_24h: number;
+      }>(
+        `SELECT
+           EXISTS (
+             SELECT 1 FROM quiz_submissions
+             WHERE device_id = $1 AND mode = $2 AND created_at > NOW() - INTERVAL '15 seconds'
+           ) AS recent_same_mode,
+           COUNT(*) FILTER (WHERE score > 0 AND created_at > NOW() - INTERVAL '1 hour')::INT AS count_1h,
+           COUNT(*) FILTER (WHERE score > 0 AND created_at > NOW() - INTERVAL '24 hours')::INT AS count_24h
+         FROM quiz_submissions
+         WHERE device_id = $1`,
+        [cleanId, input.mode]
+      );
+      const rc = rateCheck.rows[0];
+      if (rc?.recent_same_mode || Number(rc?.count_1h ?? 0) >= 8 || Number(rc?.count_24h ?? 0) >= 25) {
+        xpAward = 0;
+      }
+
+      if (xpAward > 0) {
+        await client.query(
+          `INSERT INTO quiz_submissions (device_id, username, mode, score, correct_count, total_questions, quiz_date)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [cleanId, username, input.mode, safeScore, safeCorrect, safeTotal, quizDate]
+        );
+      }
     }
-  }
 
-  const earnedStreak = xpAward > 0 ? 1 : 0;
+    const earnedStreak = xpAward > 0 ? 1 : 0;
 
-  await pool.query(
-    `INSERT INTO profiles (
-      device_id, username, handle, xp, weekly_xp, daily_best_score, last_daily_quiz_date, last_visit_date, last_active_date, streak, updated_at
-    ) VALUES (
-      $1, $2, $3, $4, $4, $5, $6, $7, CASE WHEN $4 > 0 THEN CURRENT_DATE ELSE NULL END, $9, NOW()
-    )
-    ON CONFLICT (device_id) DO UPDATE SET
-      username = EXCLUDED.username,
-      handle = CASE WHEN TRIM(EXCLUDED.handle) <> '' THEN EXCLUDED.handle ELSE COALESCE(profiles.handle, '') END,
-      xp = COALESCE(profiles.xp, 0) + $4,
-      weekly_xp = COALESCE(profiles.weekly_xp, 0) + $4,
-      daily_best_score = CASE
-        WHEN $8 = 'daily' AND COALESCE(profiles.last_daily_quiz_date, '') = $7
-          THEN GREATEST(COALESCE(profiles.daily_best_score, 0), $5)
-        WHEN $8 = 'daily' AND COALESCE(profiles.last_daily_quiz_date, '') < $7
-          THEN $5
-        ELSE COALESCE(profiles.daily_best_score, 0)
-      END,
-      last_daily_quiz_date = CASE
-        WHEN $8 = 'daily' THEN GREATEST(COALESCE(profiles.last_daily_quiz_date, ''), $7)
-        ELSE COALESCE(profiles.last_daily_quiz_date, '')
-      END,
-      streak = CASE
-        WHEN $4 > 0 THEN
-          CASE
-            WHEN profiles.last_active_date = CURRENT_DATE THEN GREATEST(COALESCE(profiles.streak, 0), 1)
-            WHEN profiles.last_active_date = (CURRENT_DATE - INTERVAL '1 day')::date THEN COALESCE(profiles.streak, 0) + 1
-            ELSE 1
-          END
-        ELSE COALESCE(profiles.streak, 0)
-      END,
-      last_active_date = CASE WHEN $4 > 0 THEN CURRENT_DATE ELSE profiles.last_active_date END,
-      updated_at = NOW()`,
-    [
-      cleanId,
-      username,
-      handle,
-      xpAward,
-      input.mode === 'daily' ? safeScore : 0,
-      input.mode === 'daily' ? quizDate : '',
-      quizDate,
-      input.mode,
-      earnedStreak,
-    ]
-  );
+    await client.query(
+      `INSERT INTO profiles (
+        device_id, username, handle, xp, weekly_xp, daily_best_score, last_daily_quiz_date, last_visit_date, last_active_date, streak, updated_at
+      ) VALUES (
+        $1, $2, $3, $4, $4, $5, $6, $7, CASE WHEN $4 > 0 THEN CURRENT_DATE ELSE NULL END, $9, NOW()
+      )
+      ON CONFLICT (device_id) DO UPDATE SET
+        username = EXCLUDED.username,
+        handle = CASE WHEN TRIM(EXCLUDED.handle) <> '' THEN EXCLUDED.handle ELSE COALESCE(profiles.handle, '') END,
+        xp = COALESCE(profiles.xp, 0) + $4,
+        weekly_xp = COALESCE(profiles.weekly_xp, 0) + $4,
+        daily_best_score = CASE
+          WHEN $8 = 'daily' AND COALESCE(profiles.last_daily_quiz_date, '') = $7
+            THEN GREATEST(COALESCE(profiles.daily_best_score, 0), $5)
+          WHEN $8 = 'daily' AND COALESCE(profiles.last_daily_quiz_date, '') < $7
+            THEN $5
+          ELSE COALESCE(profiles.daily_best_score, 0)
+        END,
+        last_daily_quiz_date = CASE
+          WHEN $8 = 'daily' THEN GREATEST(COALESCE(profiles.last_daily_quiz_date, ''), $7)
+          ELSE COALESCE(profiles.last_daily_quiz_date, '')
+        END,
+        streak = CASE
+          WHEN $4 > 0 THEN
+            CASE
+              WHEN profiles.last_active_date = CURRENT_DATE THEN GREATEST(COALESCE(profiles.streak, 0), 1)
+              WHEN profiles.last_active_date = (CURRENT_DATE - INTERVAL '1 day')::date THEN COALESCE(profiles.streak, 0) + 1
+              ELSE 1
+            END
+          ELSE COALESCE(profiles.streak, 0)
+        END,
+        last_active_date = CASE WHEN $4 > 0 THEN CURRENT_DATE ELSE profiles.last_active_date END,
+        updated_at = NOW()`,
+      [
+        cleanId,
+        username,
+        handle,
+        xpAward,
+        input.mode === 'daily' ? safeScore : 0,
+        input.mode === 'daily' ? quizDate : '',
+        quizDate,
+        input.mode,
+        earnedStreak,
+      ]
+    );
 
-  return { persisted: true, xpAwarded: xpAward, safeScore };
+    return { persisted: true, xpAwarded: xpAward, safeScore };
+  });
 }
 
 // =========================================================================
