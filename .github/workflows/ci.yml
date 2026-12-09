@@ -27,11 +27,36 @@ jobs:
 
       - name: Validate scripts & fact JSON shards
         run: |
-          node --check scripts/generateFacts.mjs
-          node --check scripts/scientificFactReservoir.mjs
-          node --check scripts/seedVocabularyFacts.mjs
+          shopt -s nullglob
+          scripts=(scripts/*.mjs scripts/*.cjs)
+          if [ ${#scripts[@]} -eq 0 ]; then
+            echo "No scripts found in scripts/" >&2
+            exit 1
+          fi
+          for script in "${scripts[@]}"; do
+            echo "Checking $script"
+            node --check "$script"
+          done
           node scripts/generateFacts.mjs --dry-run
-          node --input-type=module -e "import fs from 'node:fs'; for (const f of ['space.json','nature.json','human_body.json','history.json','science.json','records.json','statistics.json','facts.json']) { const d = JSON.parse(fs.readFileSync('public/data/facts/' + f, 'utf8')); if (!Array.isArray(d) || d.length === 0) throw new Error(f); } for (const g of ['data/factsGenerated.json','data/vocabularyGenerated.json']) { const d = JSON.parse(fs.readFileSync(g, 'utf8')); if (!Array.isArray(d)) throw new Error(g); }"
+          node --input-type=module -e "
+            import fs from 'node:fs';
+            import path from 'node:path';
+            const shardDir = 'public/data/facts';
+            const shards = fs.readdirSync(shardDir).filter((f) => f.endsWith('.json')).sort();
+            if (shards.length === 0) throw new Error('No JSON shards found in ' + shardDir);
+            for (const f of shards) {
+              const fullPath = path.join(shardDir, f);
+              const d = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+              if (!Array.isArray(d) || d.length === 0) {
+                throw new Error('Invalid or empty fact shard: ' + fullPath);
+              }
+            }
+            console.log('Validated ' + shards.length + ' fact shards in ' + shardDir);
+            for (const g of ['data/factsGenerated.json', 'data/vocabularyGenerated.json']) {
+              const d = JSON.parse(fs.readFileSync(g, 'utf8'));
+              if (!Array.isArray(d)) throw new Error('Expected JSON array in ' + g);
+            }
+          "
 
       - name: TypeScript type check
         run: npx tsc --noEmit
@@ -39,8 +64,28 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-      - name: Contrast and theme checks
-        run: npm run test:contrast
+      - name: Run unit & API tests
+        run: npm test
 
       - name: Production build
         run: npm run build
+
+      - name: Post-build route & SEO smoke check
+        env:
+          AUTH_SECRET: ci-smoke-check-secret-placeholder-32-chars
+        run: |
+          set -euo pipefail
+          npx next start -H 127.0.0.1 -p 3199 > /tmp/next-smoke.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3199/ > /dev/null 2>&1; then
+              break
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              cat /tmp/next-smoke.log >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          node scripts/seoAudit.mjs --base-url=http://127.0.0.1:3199

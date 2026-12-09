@@ -1,9 +1,8 @@
-import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { resolveDocumentDark } from '../lib/theme.ts';
+import { expect, test } from 'vitest';
+import { resolveDocumentDark } from '@/lib/theme';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -29,7 +28,7 @@ function contrast(foreground: string, background: string): number {
 
 function extractBlock(css: string, marker: string): string {
   const markerAt = css.indexOf(marker);
-  assert.ok(markerAt >= 0, `missing ${marker}`);
+  expect(markerAt, `missing ${marker}`).toBeGreaterThanOrEqual(0);
   const open = css.indexOf('{', markerAt);
   let depth = 0;
   for (let index = open; index < css.length; index += 1) {
@@ -80,68 +79,64 @@ for (const [name, tokens] of Object.entries(themes)) {
     test(`${name} ${pair.fg} on ${pair.bg} >= ${pair.min}:1`, () => {
       const foreground = tokens[pair.fg];
       const background = tokens[pair.bg];
-      assert.ok(foreground, `missing --cik-${pair.fg}`);
-      assert.ok(background, `missing --cik-${pair.bg}`);
+      expect(foreground, `missing --cik-${pair.fg}`).toBeTruthy();
+      expect(background, `missing --cik-${pair.bg}`).toBeTruthy();
       const ratio = contrast(foreground, background);
-      assert.ok(
-        ratio >= pair.min,
+      expect(
+        ratio,
         `${foreground} on ${background} is ${ratio.toFixed(2)}:1, need ${pair.min}:1`,
-      );
+      ).toBeGreaterThanOrEqual(pair.min);
     });
   }
 }
 
 test('light page background is the Editorial Science default', () => {
-  assert.equal(themes.light.bg, '#F8FAFC');
+  expect(themes.light.bg).toBe('#F8FAFC');
 });
 
 test('dark page background is the opt-in Midnight Slate color', () => {
-  assert.equal(themes.dark.bg, '#090D16');
+  expect(themes.dark.bg).toBe('#090D16');
 });
 
 test('z-index scale matches the spec', () => {
-  assert.match(css, /--z-content:\s*10;/);
-  assert.match(css, /--z-hud:\s*40;/);
-  assert.match(css, /--z-rail:\s*45;/);
-  assert.match(css, /--z-dock:\s*50;/);
-  assert.match(css, /--z-sheet:\s*80;/);
-  assert.match(css, /--z-modal:\s*85;/);
-  assert.match(css, /--z-toast:\s*90;/);
-  assert.match(css, /--z-statusbar:\s*95;/);
+  expect(css).toMatch(/--z-content:\s*10;/);
+  expect(css).toMatch(/--z-hud:\s*40;/);
+  expect(css).toMatch(/--z-rail:\s*45;/);
+  expect(css).toMatch(/--z-dock:\s*50;/);
+  expect(css).toMatch(/--z-sheet:\s*80;/);
+  expect(css).toMatch(/--z-modal:\s*85;/);
+  expect(css).toMatch(/--z-toast:\s*90;/);
+  expect(css).toMatch(/--z-statusbar:\s*95;/);
 });
 
 test('resolveDocumentDark stays light unless the user chose dark or system is dark', () => {
-  assert.equal(resolveDocumentDark({ darkMode: true, themeCustomized: false }, true), false);
-  assert.equal(resolveDocumentDark({ darkMode: true, themeCustomized: false }, false), false);
-  assert.equal(resolveDocumentDark({ darkMode: true, themeCustomized: true }, false), true);
-  assert.equal(resolveDocumentDark({ darkMode: false, themeCustomized: true }, true), false);
-  assert.equal(
+  expect(resolveDocumentDark({ darkMode: true, themeCustomized: false }, true)).toBe(false);
+  expect(resolveDocumentDark({ darkMode: true, themeCustomized: false }, false)).toBe(false);
+  expect(resolveDocumentDark({ darkMode: true, themeCustomized: true }, false)).toBe(true);
+  expect(resolveDocumentDark({ darkMode: false, themeCustomized: true }, true)).toBe(false);
+  expect(
     resolveDocumentDark({ darkMode: false, themeCustomized: true, appearance: 'dark' }, false),
-    true,
-  );
-  assert.equal(
+  ).toBe(true);
+  expect(
     resolveDocumentDark({ darkMode: true, themeCustomized: true, appearance: 'light' }, true),
-    false,
-  );
-  assert.equal(
+  ).toBe(false);
+  expect(
     resolveDocumentDark({ darkMode: false, themeCustomized: true, appearance: 'system' }, true),
-    true,
-  );
-  assert.equal(
+  ).toBe(true);
+  expect(
     resolveDocumentDark({ darkMode: true, themeCustomized: true, appearance: 'system' }, false),
-    false,
-  );
+  ).toBe(false);
 });
 
 test('root shell does not paint dark before the user chooses it', () => {
   const source = fs.readFileSync(path.join(root, 'components/RootHtmlShell.tsx'), 'utf8');
-  assert.equal(source.includes('classList.add(\'dark\')'), false);
-  assert.equal(source.includes('className="dark"'), false);
-  assert.match(source, /classList\.toggle\('dark', wantDark\)/);
+  expect(source.includes("classList.add('dark')")).toBe(false);
+  expect(source.includes('className="dark"')).toBe(false);
+  expect(source).toMatch(/classList\.toggle\('dark', wantDark\)/);
 });
 
 test('stored default theme is light', () => {
   const source = fs.readFileSync(path.join(root, 'utils/userMemory.ts'), 'utf8');
-  assert.match(source, /darkMode: false/);
-  assert.equal(source.includes('darkMode: true'), false);
+  expect(source).toMatch(/darkMode: false/);
+  expect(source.includes('darkMode: true')).toBe(false);
 });

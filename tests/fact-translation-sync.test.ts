@@ -1,71 +1,14 @@
-import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { register } from 'node:module';
 import path from 'node:path';
-import test from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import type { FactCard } from '../types/fact.ts';
+import { fileURLToPath } from 'node:url';
+import { expect, test } from 'vitest';
+import { getGeminiModelCandidates } from '@/lib/aiCardGenerator';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
+import { formatValueWithUnit } from '@/lib/formatUnit';
+import type { FactCard } from '@/types/fact';
+import { localizeDisplayNickname } from '@/utils/userMemory';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-
-const loaderSource = `
-import fs from 'node:fs';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-
-const root = ${JSON.stringify(root)};
-
-function tryResolveTsFile(basePath) {
-  const candidates = [
-    basePath,
-    basePath + '.ts',
-    basePath + '.tsx',
-    path.join(basePath, 'index.ts'),
-    path.join(basePath, 'index.tsx'),
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-      return pathToFileURL(candidate).href;
-    }
-  }
-  return null;
-}
-
-export async function resolve(specifier, context, nextResolve) {
-  if (specifier.startsWith('@/')) {
-    const target = path.resolve(root, specifier.slice(2));
-    const resolved = tryResolveTsFile(target);
-    if (resolved) return { url: resolved, shortCircuit: true };
-  }
-  if ((specifier.startsWith('./') || specifier.startsWith('../')) && context.parentURL?.startsWith('file:')) {
-    const parentDir = path.dirname(new URL(context.parentURL).pathname.replace(/^\\/([A-Za-z]:)/, '$1'));
-    const target = path.resolve(parentDir, specifier);
-    const resolved = tryResolveTsFile(target);
-    if (resolved) return { url: resolved, shortCircuit: true };
-  }
-  if (specifier === 'next/server') {
-    const nextServerPath = path.resolve(root, 'node_modules/next/server.js');
-    if (fs.existsSync(nextServerPath)) {
-      return { url: pathToFileURL(nextServerPath).href, shortCircuit: true };
-    }
-  }
-  return nextResolve(specifier, context);
-}
-
-export async function load(url, context, nextLoad) {
-  if (url.endsWith('.json') && url.startsWith('file:')) {
-    const filePath = new URL(url).pathname.replace(/^\\/([A-Za-z]:)/, '$1');
-    return {
-      format: 'module',
-      shortCircuit: true,
-      source: 'export default ' + fs.readFileSync(filePath, 'utf8') + ';',
-    };
-  }
-  return nextLoad(url, context);
-}
-`;
-
-register(`data:text/javascript,${encodeURIComponent(loaderSource)}`);
 
 const SAMPLE_FACT: FactCard = {
   id: 'fact-heart-1',
@@ -151,24 +94,22 @@ const SAMPLE_FACT: FactCard = {
   },
 };
 
-test('resolveClientFactContent resolves TR, EN, cached ES, and API-fetched DE content cleanly', async () => {
-  const { resolveClientFactContent } = await import(
-    pathToFileURL(path.join(root, 'lib/factTranslationClient.ts')).href
-  );
-
+test('resolveClientFactContent resolves TR, EN, cached ES, and API-fetched DE content cleanly', () => {
   const trContent = resolveClientFactContent(SAMPLE_FACT, 'tr');
-  assert.equal(trContent.title, SAMPLE_FACT.tr.title);
-  assert.equal(trContent.guessChallenge?.unit, 'atım');
+  expect(trContent.title).toBe(SAMPLE_FACT.tr.title);
+  expect(trContent.guessChallenge?.unit).toBe('atım');
 
   const enContent = resolveClientFactContent(SAMPLE_FACT, 'en');
-  assert.equal(enContent.title, SAMPLE_FACT.en.title);
-  assert.equal(enContent.guessChallenge?.unit, 'beats');
+  expect(enContent.title).toBe(SAMPLE_FACT.en.title);
+  expect(enContent.guessChallenge?.unit).toBe('beats');
 
   const esContent = resolveClientFactContent(SAMPLE_FACT, 'es');
-  assert.equal(esContent.title, 'El corazón de la ballena azul late 8 veces por minuto');
-  assert.equal(esContent.tag, 'Biología marina');
-  assert.equal(esContent.guessChallenge?.prompt, '¿Cuántos latidos por minuto en una inmersión profunda?');
-  assert.equal(esContent.guessChallenge?.unit, 'latidos');
+  expect(esContent.title).toBe('El corazón de la ballena azul late 8 veces por minuto');
+  expect(esContent.tag).toBe('Biología marina');
+  expect(esContent.guessChallenge?.prompt).toBe(
+    '¿Cuántos latidos por minuto en una inmersión profunda?',
+  );
+  expect(esContent.guessChallenge?.unit).toBe('latidos');
 
   const deFetched = resolveClientFactContent(SAMPLE_FACT, 'de', {
     title: 'Das Herz des Blauwals schlägt 8 Mal pro Minute',
@@ -179,59 +120,62 @@ test('resolveClientFactContent resolves TR, EN, cached ES, and API-fetched DE co
     tag: 'Meeresbiologie',
     sourceName: 'National Geographic Deutschland',
   });
-  assert.equal(deFetched.title, 'Das Herz des Blauwals schlägt 8 Mal pro Minute');
-  assert.equal(deFetched.deepDiveDetail, 'Eine niedrige Frequenz spart Sauerstoff während langer Tauchgänge.');
-  assert.equal(deFetched.guessChallenge?.prompt, 'Wie viele Schläge pro Minute bei einem tiefen Tauchgang?');
-  assert.equal(deFetched.guessChallenge?.unit, 'Schläge');
-  assert.equal(deFetched.tag, 'Meeresbiologie');
-  assert.equal(deFetched.sourceName, 'National Geographic Deutschland');
+  expect(deFetched.title).toBe('Das Herz des Blauwals schlägt 8 Mal pro Minute');
+  expect(deFetched.deepDiveDetail).toBe(
+    'Eine niedrige Frequenz spart Sauerstoff während langer Tauchgänge.',
+  );
+  expect(deFetched.guessChallenge?.prompt).toBe(
+    'Wie viele Schläge pro Minute bei einem tiefen Tauchgang?',
+  );
+  expect(deFetched.guessChallenge?.unit).toBe('Schläge');
+  expect(deFetched.tag).toBe('Meeresbiologie');
+  expect(deFetched.sourceName).toBe('National Geographic Deutschland');
 });
 
-test('formatValueWithUnit avoids English pluralization rules on non-TR/non-EN languages', async () => {
-  const { formatValueWithUnit } = await import(
-    pathToFileURL(path.join(root, 'lib/formatUnit.ts')).href
-  );
-
-  assert.equal(formatValueWithUnit(1, 'hearts', 'en'), '1 heart');
-  assert.equal(formatValueWithUnit(3, 'hearts', 'en'), '3 hearts');
-  assert.equal(formatValueWithUnit(3, 'kalpler', 'tr'), '3 kalp');
-  assert.equal(formatValueWithUnit(8, 'latidos', 'es'), '8 latidos');
-  assert.equal(formatValueWithUnit(8, 'Herzen', 'de'), '8 Herzen');
-  assert.equal(formatValueWithUnit(1, 'latido', 'es'), '1 latido');
-  assert.equal(formatValueWithUnit(7, '-mal', 'de'), '7-mal');
-  assert.equal(formatValueWithUnit(1, 'veces', 'es'), '1 vez');
-  assert.equal(formatValueWithUnit(12, 'veces', 'es'), '12 veces');
+test('formatValueWithUnit avoids English pluralization rules on non-TR/non-EN languages', () => {
+  expect(formatValueWithUnit(1, 'hearts', 'en')).toBe('1 heart');
+  expect(formatValueWithUnit(3, 'hearts', 'en')).toBe('3 hearts');
+  expect(formatValueWithUnit(3, 'kalpler', 'tr')).toBe('3 kalp');
+  expect(formatValueWithUnit(8, 'latidos', 'es')).toBe('8 latidos');
+  expect(formatValueWithUnit(8, 'Herzen', 'de')).toBe('8 Herzen');
+  expect(formatValueWithUnit(1, 'latido', 'es')).toBe('1 latido');
+  expect(formatValueWithUnit(7, '-mal', 'de')).toBe('7-mal');
+  expect(formatValueWithUnit(1, 'veces', 'es')).toBe('1 vez');
+  expect(formatValueWithUnit(12, 'veces', 'es')).toBe('12 veces');
 });
 
-test('localizeDisplayNickname translates default explorer names across enabled languages', async () => {
-  const { localizeDisplayNickname } = await import(
-    pathToFileURL(path.join(root, 'utils/userMemory.ts')).href
+test('localizeDisplayNickname translates default explorer names across enabled languages', () => {
+  expect(localizeDisplayNickname('Curiosity Explorer #929', 'es')).toBe(
+    'Explorador Curioso #929',
   );
-
-  assert.equal(localizeDisplayNickname('Curiosity Explorer #929', 'es'), 'Explorador Curioso #929');
-  assert.equal(localizeDisplayNickname('Curiosity Explorer #929', 'de'), 'Wissensentdecker #929');
-  assert.equal(localizeDisplayNickname('Explorador Curioso #929', 'tr'), 'Merak Kaşifi #929');
+  expect(localizeDisplayNickname('Curiosity Explorer #929', 'de')).toBe('Wissensentdecker #929');
+  expect(localizeDisplayNickname('Explorador Curioso #929', 'tr')).toBe('Merak Kaşifi #929');
 });
 
-test('getGeminiModelCandidates prioritizes active Gemini 3.6/3.5/2.5 chain and drops deprecated 2.0-flash', async () => {
-  const { getGeminiModelCandidates } = await import(
-    pathToFileURL(path.join(root, 'lib/aiCardGenerator.ts')).href
-  );
-
+test('getGeminiModelCandidates prioritizes active Gemini 3.6/3.5/2.5 chain and drops deprecated 2.0-flash', () => {
   const candidates = getGeminiModelCandidates();
-  assert.ok(candidates.includes('gemini-3.6-flash'));
-  assert.ok(candidates.includes('gemini-3.5-flash-lite'));
-  assert.ok(candidates.includes('gemini-2.5-flash-lite'));
-  assert.ok(!candidates.some((m: string) => /^gemini-2\.0-flash/i.test(m)));
+  expect(candidates).toContain('gemini-3.6-flash');
+  expect(candidates).toContain('gemini-3.5-flash-lite');
+  expect(candidates).toContain('gemini-2.5-flash-lite');
+  expect(candidates.some((m: string) => /^gemini-2\.0-flash/i.test(m))).toBe(false);
 });
 
 test('translate route source wires getGeminiModelCandidates, full fields, and upsertFactTranslationsServer', () => {
   const routePath = path.join(root, 'app/api/facts/translate/route.ts');
   const source = fs.readFileSync(routePath, 'utf8');
-  assert.match(source, /getGeminiModelCandidates/);
-  assert.match(source, /isGeminiModelNotFound/);
-  assert.match(source, /upsertFactTranslationsServer/);
-  for (const field of ['title', 'factText', 'deepDiveDetail', 'detail', 'question', 'unit', 'tag', 'sourceName']) {
-    assert.ok(source.includes(field), `translate route should include field ${field}`);
+  expect(source).toMatch(/getGeminiModelCandidates/);
+  expect(source).toMatch(/isGeminiModelNotFound/);
+  expect(source).toMatch(/upsertFactTranslationsServer/);
+  for (const field of [
+    'title',
+    'factText',
+    'deepDiveDetail',
+    'detail',
+    'question',
+    'unit',
+    'tag',
+    'sourceName',
+  ]) {
+    expect(source, `translate route should include field ${field}`).toContain(field);
   }
 });
