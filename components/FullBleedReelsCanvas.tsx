@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useReducedMotion } from 'framer-motion';
+import MediaMotionToggle from '@/components/MediaMotionToggle';
 import type { CategoryId } from '@/types/fact';
 import { resolveTopicMotif, type TopicMotif } from '@/utils/topicMotif';
+import { prefersReducedMotionNow, usePrefersReducedMotion } from '@/utils/usePrefersReducedMotion';
 
 interface FullBleedReelsCanvasProps {
   category: CategoryId | 'vocabulary';
@@ -15,6 +16,8 @@ interface FullBleedReelsCanvasProps {
   topicText?: string;
   sketchType?: string;
   tag?: string;
+  showMotionControl?: boolean;
+  motionControlClassName?: string;
 }
 
 type Particle = { x: number; y: number; vx: number; vy: number; r: number; a: number; life: number };
@@ -37,19 +40,33 @@ export default function FullBleedReelsCanvas({
   category,
   accentColor,
   isActive = true,
+  lang,
   onInteract,
   topicText = '',
   sketchType,
   tag,
+  showMotionControl = true,
+  motionControlClassName = 'absolute right-3 top-3 z-20',
 }: FullBleedReelsCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = usePrefersReducedMotion();
+  const [userPaused, setUserPaused] = useState<boolean | null>(null);
   const [boostUntil, setBoostUntil] = useState(0);
   const particlesRef = useRef<Particle[]>([]);
   const ripplesRef = useRef<Array<{ x: number; y: number; t: number }>>([]);
   const tRef = useRef(0);
   const rafRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      setUserPaused(null);
+    }
+  }, [reduceMotion]);
+
+  const effectiveReducedMotion = reduceMotion || prefersReducedMotionNow();
+  const isPaused = userPaused !== null ? userPaused : effectiveReducedMotion;
+  const shouldAnimate = isActive && !isPaused;
 
   const motif: TopicMotif = useMemo(
     () =>
@@ -99,12 +116,10 @@ export default function FullBleedReelsCanvas({
       canvas.style.width = `${rect.width}px`;
       canvas.style.height = `${rect.height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      spawnParticles(rect.width, rect.height, reduceMotion ? 18 : 56);
+      spawnParticles(rect.width, rect.height, effectiveReducedMotion ? 18 : 56);
     };
 
     resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(wrap);
 
     const drawBackground = (w: number, h: number) => {
       const g = ctx.createLinearGradient(0, 0, w, h);
@@ -851,14 +866,14 @@ export default function FullBleedReelsCanvas({
     };
 
     const tick = (now: number) => {
-      if (!running) return;
+      if (!running || !shouldAnimate) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const rect = wrap.getBoundingClientRect();
       const w = rect.width;
       const h = rect.height;
       const boosting = now < boostUntil;
-      const speed = reduceMotion ? 0.15 : boosting ? 2.4 : 1;
+      const speed = boosting ? 2.4 : 1;
       tRef.current += dt * speed;
       const t = tRef.current;
 
@@ -888,7 +903,7 @@ export default function FullBleedReelsCanvas({
         ctx.stroke();
       }
 
-      if (isActive) rafRef.current = requestAnimationFrame(tick);
+      if (shouldAnimate) rafRef.current = requestAnimationFrame(tick);
     };
 
     const drawStaticFrame = () => {
@@ -897,14 +912,22 @@ export default function FullBleedReelsCanvas({
       drawMotif(rect.width, rect.height, tRef.current, 0);
     };
 
-    if (isActive) {
+    const ro = new ResizeObserver(() => {
+      resize();
+      if (!shouldAnimate) {
+        drawStaticFrame();
+      }
+    });
+    ro.observe(wrap);
+
+    if (shouldAnimate) {
       rafRef.current = requestAnimationFrame(tick);
     } else {
       drawStaticFrame();
     }
 
     const onThemeChange = () => {
-      if (!isActive) {
+      if (!shouldAnimate) {
         drawStaticFrame();
       }
     };
@@ -919,10 +942,10 @@ export default function FullBleedReelsCanvas({
       ro.disconnect();
       cancelAnimationFrame(rafRef.current);
     };
-  }, [accentColor, boostUntil, category, isActive, motif, reduceMotion, spawnParticles]);
+  }, [accentColor, boostUntil, category, effectiveReducedMotion, motif, shouldAnimate, spawnParticles]);
 
   const handlePointer = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isActive) return;
+    if (!shouldAnimate) return;
     const rect = wrapRef.current?.getBoundingClientRect();
     if (!rect) return;
     ripplesRef.current.push({ x: e.clientX - rect.left, y: e.clientY - rect.top, t: performance.now() });
@@ -936,10 +959,20 @@ export default function FullBleedReelsCanvas({
       data-testid="full-bleed-reels-canvas"
       data-category={category === 'vocabulary' ? 'vocabulary' : category}
       data-motif={motif}
+      data-paused={isPaused ? 'true' : 'false'}
       onPointerDown={handlePointer}
-      className="pointer-events-auto absolute inset-0 z-0 overflow-hidden"
+      className="pointer-events-auto absolute inset-0 overflow-hidden"
     >
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
+      <canvas ref={canvasRef} className="absolute inset-0 z-0 h-full w-full" aria-hidden="true" />
+      {showMotionControl ? (
+        <MediaMotionToggle
+          paused={isPaused}
+          onToggle={() => setUserPaused(!isPaused)}
+          lang={lang}
+          testId="canvas-motion-toggle"
+          className={motionControlClassName}
+        />
+      ) : null}
     </div>
   );
 }

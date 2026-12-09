@@ -68,7 +68,13 @@
         "unit": "",
         "correctValue": 1971
       }
-    }
+    },
+    "seriesSlug": "philosophy-series-1",
+    "relatedSlugs": [
+      "if-every-plank-changes-is-it-still-the-same-ship",
+      "order-three-landmark-arguments-in-the-philosophy-of-mind",
+      "working-memorys-magical-limit"
+    ]
   },
   {
     "id": "philosophy-02",
@@ -139,7 +145,13 @@
         "unit": "%",
         "correctValue": 100
       }
-    }
+    },
+    "seriesSlug": "philosophy-series-1",
+    "relatedSlugs": [
+      "using-radical-doubt-to-find-one-certainty",
+      "designing-justice-behind-a-veil-of-ignorance",
+      "why-unfinished-tasks-stay-on-your-mind"
+    ]
   },
   {
     "id": "philosophy-03",
@@ -210,6 +222,633 @@
         "unit": "",
         "correctValue": 1641
       }
-    }
+    },
+    "seriesSlug": "philosophy-series-1",
+    "relatedSlugs": [
+      "why-occams-razor-favors-fewer-assumptions-not-blind-simplicity",
+      "if-every-plank-changes-is-it-still-the-same-ship",
+      "why-word-reading-outraces-color-naming"
+    ]
+  },
+  {
+    "id": "philosophy-04",
+    "category": "philosophy",
+    "accentColor": "#a855f7",
+    "iconName": "Scale",
+    "emoji": "🪒",
+    "readingTimeSec": 25,
+    "visualQuery": "minimalist geometric balance razor logic philosophy",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Stanford Encyclopedia of Philosophy / Simplicity",
+    "sourceUrl": "https://plato.stanford.edu/entries/simplicity/",
+    "tr": {
+      "title": "Ockham’ın Usturası Neden En Az Varsayımlı Açıklamayı Seçer?",
+      "slug": "ockhamin-usturasi-neden-en-az-varsayimli-aciklamayi-secer",
+      "factText": "Ockham’ın Usturası, aynı veriyi eşit derecede açıklayan hipotezler arasında gereksiz ek varsayımlar üretmeyeni tercih etme ilkesidir.",
+      "deepDiveDetail": "14. yüzyıl filozofu William of Ockham’a atfedilen tutumluluk ilkesi, \"en basit cevap her zaman doğrudur\" demez; kanıt gerektiren fazladan varsayım eklemekten kaçınmayı öğütler.",
+      "sourceHint": "Stanford Encyclopedia of Philosophy",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Simplicity",
+      "sourceUrl": "https://plato.stanford.edu/entries/simplicity/",
+      "tag": "Epistemoloji",
+      "quiz": {
+        "question": "Ockham’ın Usturası bilimsel yöntemde nasıl doğru uygulanır?",
+        "options": [
+          "Aynı kanıtları eşit açıklayan teorilerden daha az ek varsayım gerektireni seçerek",
+          "Karmaşık olan her bilimsel teoriyi otomatik reddederek",
+          "Deney yapmadan yalnızca sezgisel cevabı kabul ederek"
+        ],
+        "correctIndex": 0,
+        "explanation": "İlke, yalnızca açıklayıcı güçleri eşit olan hipotezler arasında gereksiz varsayımları eler."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Filozof William of Ockham yaklaşık hangi yılda doğdu?",
+        "min": 1100,
+        "max": 1500,
+        "step": 5,
+        "unit": "yılı",
+        "correctValue": 1287
+      }
+    },
+    "en": {
+      "title": "Why Occam’s Razor Favors Fewer Assumptions—Not Blind Simplicity",
+      "slug": "why-occams-razor-favors-fewer-assumptions-not-blind-simplicity",
+      "factText": "Occam’s Razor advises preferring the explanation that introduces the fewest unproven assumptions when competing theories fit the evidence equally well.",
+      "deepDiveDetail": "Parsimony never overrides empirical data—it simply trims unnecessary extra entities when explanatory power is tied.",
+      "sourceHint": "Stanford Encyclopedia of Philosophy",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Simplicity",
+      "sourceUrl": "https://plato.stanford.edu/entries/simplicity/",
+      "tag": "Epistemology",
+      "quiz": {
+        "question": "When does Occam’s Razor properly apply in scientific reasoning?",
+        "options": [
+          "When two theories explain the evidence equally well, prefer the one with fewer extra assumptions",
+          "Whenever a complex theory is harder to memorize",
+          "To replace experimental evidence with intuition"
+        ],
+        "correctIndex": 0,
+        "explanation": "Parsimony is a tie-breaker against unnecessary assumptions, not a substitute for evidence."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Around which year was the medieval philosopher William of Ockham born?",
+        "min": 1100,
+        "max": 1500,
+        "step": 5,
+        "unit": "",
+        "correctValue": 1287
+      }
+    },
+    "seriesSlug": "philosophy-series-1",
+    "relatedSlugs": [
+      "why-platos-cave-prisoners-mistake-shadows-for-reality",
+      "using-radical-doubt-to-find-one-certainty",
+      "why-people-notice-far-less-about-your-mistakes-than-you-think"
+    ]
+  },
+  {
+    "id": "philosophy-05",
+    "category": "philosophy",
+    "accentColor": "#a855f7",
+    "iconName": "Scale",
+    "emoji": "🕯️",
+    "readingTimeSec": 25,
+    "visualQuery": "shadows on cave wall candlelight philosophy",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Stanford Encyclopedia of Philosophy / Plato",
+    "sourceUrl": "https://plato.stanford.edu/entries/plato-metaphysics/",
+    "tr": {
+      "title": "Platon’un Mağarasında Gölgeler Neden Gerçeklik Sanılır?",
+      "slug": "platonun-magarasinda-golgeler-neden-gerceklik-sanilir",
+      "factText": "Platon’un Devlet eserindeki Mağara Alegorisi, yalnızca alışık olduğu gölgeleri gören bir zihnin daha geniş hakikatle karşılaştığında neden direndiğini sorgular.",
+      "deepDiveDetail": "Güneş ışığına çıkan tutsağın gözlerinin önce kamaşması, alışılmış inançları sorgulamanın ve yeni bir bakış açısına alışmanın zorluğunu simgeler.",
+      "sourceHint": "SEP — Plato",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Plato",
+      "sourceUrl": "https://plato.stanford.edu/entries/plato-metaphysics/",
+      "tag": "Antik Felsefe",
+      "quiz": {
+        "question": "Platon’un Mağara Alegorisi’nde mağaradan çıkıp güneş ışığına alışma süreci neyi simgeler?",
+        "options": [
+          "Alışılmış inançları sorgulayıp eleştirel bilgiye ulaşmanın zorluğunu",
+          "Görme duyusunun karanlıkta tamamen yok olmasını",
+          "Ateşin güneşten daha parlak olmasını"
+        ],
+        "correctIndex": 0,
+        "explanation": "Alegori, eğitim ve felsefi sorgulamanın konforlu yanılsamalardan çıkış süreci olduğunu vurgular."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Platon’un Mağara Alegorisi’ni içeren Devlet diyaloğu yaklaşık MÖ kaç yılında yazıldı?",
+        "min": 200,
+        "max": 550,
+        "step": 5,
+        "unit": "MÖ",
+        "correctValue": 375
+      }
+    },
+    "en": {
+      "title": "Why Plato’s Cave Prisoners Mistake Shadows for Reality",
+      "slug": "why-platos-cave-prisoners-mistake-shadows-for-reality",
+      "factText": "In The Republic, Plato’s Allegory of the Cave asks why minds raised on shadows resist the blinding light of deeper inquiry.",
+      "deepDiveDetail": "Stepping into sunlight hurts at first—illustrating why questioning inherited assumptions feels uncomfortable.",
+      "sourceHint": "SEP — Plato",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Plato",
+      "sourceUrl": "https://plato.stanford.edu/entries/plato-metaphysics/",
+      "tag": "Ancient Philosophy",
+      "quiz": {
+        "question": "What does the dazzling sunlight outside Plato’s cave symbolize?",
+        "options": [
+          "The challenging process of moving from unexamined habit to reasoned understanding",
+          "The superiority of darkness over vision",
+          "A warning against all education"
+        ],
+        "correctIndex": 0,
+        "explanation": "Plato used light to represent intellectual clarity gained through questioning appearances."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Around which year BCE did Plato write The Republic containing the Allegory of the Cave?",
+        "min": 200,
+        "max": 550,
+        "step": 5,
+        "unit": "BCE",
+        "correctValue": 375
+      }
+    },
+    "seriesSlug": "philosophy-series-1",
+    "relatedSlugs": [
+      "why-falsifiability-separates-science-from-untestable-claims",
+      "why-occams-razor-favors-fewer-assumptions-not-blind-simplicity",
+      "why-spaced-repetition-beats-marathon-cramming"
+    ]
+  },
+  {
+    "id": "philosophy-06",
+    "category": "philosophy",
+    "accentColor": "#a855f7",
+    "iconName": "Scale",
+    "emoji": "🦢",
+    "readingTimeSec": 25,
+    "visualQuery": "black swan water reflection philosophy science",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Stanford Encyclopedia of Philosophy / Karl Popper",
+    "sourceUrl": "https://plato.stanford.edu/entries/popper/",
+    "tr": {
+      "title": "Bir Teoriyi Bilimsel Kılan Şey Yanlışlanabilmesidir",
+      "slug": "bir-teoriyi-bilimsel-kilan-sey-yanlislanabilmesidir",
+      "factText": "Karl Popper, binlerce beyaz kuğu görmenin \"tüm kuğular beyazdır\" iddiasını kesinleştiremeyeceğini, oysa tek bir siyah kuğunun onu çürütebileceğini savundu.",
+      "deepDiveDetail": "Yanlışlanabilirlik ölçütüne göre bilimsel bir iddia, hangi gözlem gerçekleşirse hatalı sayılacağını önceden açıkça belirtmelidir.",
+      "sourceHint": "SEP — Karl Popper",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Karl Popper",
+      "sourceUrl": "https://plato.stanford.edu/entries/popper/",
+      "tag": "Bilim Felsefesi",
+      "quiz": {
+        "question": "Karl Popper’a göre bir hipotezi bilimsel yapan temel özellik nedir?",
+        "options": [
+          "Gözlem veya deneyle yanlışlanabilecek riskli öngörülerde bulunması",
+          "Hiçbir koşulda çürütülememesi",
+          "Yüzyıllardır herkes tarafından kabul edilmesi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Gerçek bilimsel kuramlar kendilerini testlere açık bırakır ve çürütülebilir öngörüler üretir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Karl Popper’ın \"Bilimsel Araştırmanın Mantığı\" eseri ilk kez hangi yılda yayımlandı?",
+        "min": 1900,
+        "max": 1980,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1934
+      }
+    },
+    "en": {
+      "title": "Why Falsifiability Separates Science From Untestable Claims",
+      "slug": "why-falsifiability-separates-science-from-untestable-claims",
+      "factText": "Karl Popper argued that no number of white swans proves all swans are white—yet a single black swan can decisively refute the claim.",
+      "deepDiveDetail": "Under Popper’s criterion, a scientific theory must make bold predictions that could, in principle, be proven wrong by observation.",
+      "sourceHint": "SEP — Karl Popper",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Karl Popper",
+      "sourceUrl": "https://plato.stanford.edu/entries/popper/",
+      "tag": "Philosophy of Science",
+      "quiz": {
+        "question": "According to Karl Popper, what makes a hypothesis genuinely scientific?",
+        "options": [
+          "It makes testable predictions that could potentially be proven false",
+          "It can explain every conceivable outcome without ever failing",
+          "It has been believed for centuries"
+        ],
+        "correctIndex": 0,
+        "explanation": "Falsifiability forces theories to stick their necks out against empirical reality."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Karl Popper first publish \"The Logic of Scientific Discovery\"?",
+        "min": 1900,
+        "max": 1980,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1934
+      }
+    },
+    "seriesSlug": "philosophy-series-2",
+    "relatedSlugs": [
+      "does-ancient-stoicism-really-tell-you-to-feel-no-emotions",
+      "why-platos-cave-prisoners-mistake-shadows-for-reality",
+      "why-losing-hurts-roughly-twice-as-much-as-winning-feels-good"
+    ]
+  },
+  {
+    "id": "philosophy-07",
+    "category": "philosophy",
+    "accentColor": "#a855f7",
+    "iconName": "Scale",
+    "emoji": "🗿",
+    "readingTimeSec": 23,
+    "visualQuery": "ancient marble bust stoic philosophy calm",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Stanford Encyclopedia of Philosophy / Stoicism",
+    "sourceUrl": "https://plato.stanford.edu/entries/stoicism/",
+    "mythFact": {
+      "claim": "Ancient Stoic philosophy teaches people to suppress all emotions and feel neither joy nor love.",
+      "claim_en": "Ancient Stoic philosophy teaches people to suppress all emotions and feel neither joy nor love.",
+      "claim_tr": "Antik Stoacı felsefe, insanların tüm duygularını bastırıp ne sevinç ne de sevgi hissetmemesini öğütler.",
+      "verdict": "myth",
+      "explanation": "Stoics distinguished destructive impulses from healthy emotions (eupatheiai) such as joy, gratitude, and affection—aiming for reasoned composure rather than robotic numbness.",
+      "explanation_en": "Stoics distinguished destructive impulses from healthy emotions (eupatheiai) such as joy, gratitude, and affection—aiming for reasoned composure rather than robotic numbness.",
+      "explanation_tr": "Stoacılar yıkıcı öfke ve panik ile \"eupatheiai\" dedikleri sağlıklı duyguları (sevinç, şükran, şefkat) birbirinden ayırır; duygusuzluk değil bilinçli denge hedefler."
+    },
+    "tr": {
+      "title": "Stoacılık Gerçekten Hiç Duygu Hissetmemek mi Demektir?",
+      "slug": "stoacilik-gercekten-hic-duygu-hissetmemek-mi-demektir",
+      "factText": "Gündelik dildeki kullanımının aksine antik Stoacılık duyguları yok etmeyi değil, yıkıcı tepkileri akıl süzgecinden geçirmeyi öğretir.",
+      "deepDiveDetail": "Marcus Aurelius ve Seneca, dostluk, şükran ve insanlığa sevgi gibi olumlu duyguları (eupatheiai) erdemli yaşamın parçası saydı.",
+      "sourceHint": "SEP — Stoicism",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Stoicism",
+      "sourceUrl": "https://plato.stanford.edu/entries/stoicism/",
+      "tag": "Felsefe Miti",
+      "quiz": {
+        "question": "Antik Stoacılar hangi duyguları erdemli yaşamın sağlıklı parçası olarak gördü?",
+        "options": [
+          "Sevinç, şükran ve bilinçli şefkat gibi sağlıklı duyguları (eupatheiai)",
+          "Öfke ve intikam duygularını",
+          "Hiçbir duyguyu kabul etmediler"
+        ],
+        "correctIndex": 0,
+        "explanation": "Stoacılık hissizlik değil, yıkıcı dürtüler yerine akılcı ve yapıcı duygular geliştirmektir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Kıbrıslı Zenon, Atina’da Stoa okulunu yaklaşık MÖ hangi yılda kurdu?",
+        "min": 150,
+        "max": 500,
+        "step": 5,
+        "unit": "MÖ",
+        "correctValue": 300
+      }
+    },
+    "en": {
+      "title": "Does Ancient Stoicism Really Tell You to Feel No Emotions?",
+      "slug": "does-ancient-stoicism-really-tell-you-to-feel-no-emotions",
+      "factText": "Unlike the modern lowercase word \"stoic,\" ancient Stoics cultivated joy, gratitude, and affection while taming destructive impulses.",
+      "deepDiveDetail": "Thinkers like Seneca and Marcus Aurelius prized healthy rational feelings (eupatheiai) and focused on what lies within our control.",
+      "sourceHint": "SEP — Stoicism",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Stoicism",
+      "sourceUrl": "https://plato.stanford.edu/entries/stoicism/",
+      "tag": "Philosophy Myth",
+      "quiz": {
+        "question": "How did ancient Stoics actually view human emotions?",
+        "options": [
+          "They valued healthy feelings like joy and gratitude while restraining destructive passions",
+          "They demanded complete emotional numbness",
+          "They encouraged acting purely on sudden anger"
+        ],
+        "correctIndex": 0,
+        "explanation": "Stoic ethics targets emotional wisdom and composure, not apathy."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Around which year BCE did Zeno of Citium found the Stoic school in Athens?",
+        "min": 150,
+        "max": 500,
+        "step": 5,
+        "unit": "BCE",
+        "correctValue": 300
+      }
+    },
+    "seriesSlug": "philosophy-series-2",
+    "relatedSlugs": [
+      "was-epicurus-actually-a-philosopher-of-luxury-and-excess",
+      "why-falsifiability-separates-science-from-untestable-claims",
+      "do-humans-really-leave-most-of-their-brain-unused"
+    ]
+  },
+  {
+    "id": "philosophy-08",
+    "category": "philosophy",
+    "accentColor": "#a855f7",
+    "iconName": "Scale",
+    "emoji": "🍽️",
+    "readingTimeSec": 23,
+    "visualQuery": "ancient greek garden olive tree calm philosophy",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Stanford Encyclopedia of Philosophy / Epicurus",
+    "sourceUrl": "https://plato.stanford.edu/entries/epicurus/",
+    "mythFact": {
+      "claim": "Epicurus advocated lavish luxury, nonstop feasts, and reckless indulgence as the path to happiness.",
+      "claim_en": "Epicurus advocated lavish luxury, nonstop feasts, and reckless indulgence as the path to happiness.",
+      "claim_tr": "Epikür, mutluluğa giden yolun lüks ziyafetlerden ve sınırsız tüketimden geçtiğini savunuyordu.",
+      "verdict": "myth",
+      "explanation": "Epicurus actually lived on bread, water, and occasional cheese with close friends—teaching that lasting pleasure comes from tranquility (ataraxia) and modest desires, not excess.",
+      "explanation_en": "Epicurus actually lived on bread, water, and occasional cheese with close friends—teaching that lasting pleasure comes from tranquility (ataraxia) and modest desires, not excess.",
+      "explanation_tr": "Epikür gerçekte ekmek, su ve zaman zaman peynirle sade bir yaşam sürdü; kalıcı hazzın aşırılıkta değil kaygıdan uzak huzur (ataraxia) ve dostlukta olduğunu öğretti."
+    },
+    "tr": {
+      "title": "Epikür Gerçekten Lüks ve Aşırılık Filozofu muydu?",
+      "slug": "epikur-gercekten-luks-ve-asirilik-filozofu-muydu",
+      "factText": "Modern \"epiküryen\" sözcüğü gurme lüksü çağrıştırsa da Epikür’ün kendisi sade yaşamı, dostluğu ve dinginliği savunuyordu.",
+      "deepDiveDetail": "Epikür’e göre gereksiz lüks arzuları beraberinde kaygı getirir; en yüksek haz, bedensel acının ve zihinsel huzursuzluğun yokluğudur.",
+      "sourceHint": "SEP — Epicurus",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Epicurus",
+      "sourceUrl": "https://plato.stanford.edu/entries/epicurus/",
+      "tag": "Felsefe Miti",
+      "quiz": {
+        "question": "Epikür’e göre en kalıcı mutluluğun (ataraxia) anahtarı neydi?",
+        "options": [
+          "Sade arzular, kaygıdan uzak zihin dinginliği ve güvenilir dostluklar",
+          "Sınırsız servet ve şölenler",
+          "Toplumdan ve arkadaşlardan tamamen kopmak"
+        ],
+        "correctIndex": 0,
+        "explanation": "Epikür aşırılığın sonradan acı getirdiğini belirterek ölçülü ve huzurlu bir yaşamı savundu."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Epikür, Atina’da ünlü \"Bahçe\" okulunu yaklaşık MÖ kaç yılında kurdu?",
+        "min": 150,
+        "max": 450,
+        "step": 1,
+        "unit": "MÖ",
+        "correctValue": 306
+      }
+    },
+    "en": {
+      "title": "Was Epicurus Actually a Philosopher of Luxury and Excess?",
+      "slug": "was-epicurus-actually-a-philosopher-of-luxury-and-excess",
+      "factText": "Despite the modern word \"epicurean,\" Epicurus preached simple meals, deep friendship, and freedom from anxiety.",
+      "deepDiveDetail": "Epicurus warned that chasing luxury breeds craving and stress; his ideal pleasure was ataraxia—a calm, untroubled mind.",
+      "sourceHint": "SEP — Epicurus",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Epicurus",
+      "sourceUrl": "https://plato.stanford.edu/entries/epicurus/",
+      "tag": "Philosophy Myth",
+      "quiz": {
+        "question": "What did Epicurus identify as the highest form of pleasure?",
+        "options": [
+          "Tranquility of mind, modest needs, and close friendship",
+          "Extravagant banquets and material luxury",
+          "Complete isolation from other people"
+        ],
+        "correctIndex": 0,
+        "explanation": "Epicurus favored simple, sustainable contentment over indulgence."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Around which year BCE did Epicurus establish his famous Garden school in Athens?",
+        "min": 150,
+        "max": 450,
+        "step": 1,
+        "unit": "BCE",
+        "correctValue": 306
+      }
+    },
+    "seriesSlug": "philosophy-series-2",
+    "relatedSlugs": [
+      "order-three-cornerstones-of-moral-and-political-philosophy",
+      "does-ancient-stoicism-really-tell-you-to-feel-no-emotions",
+      "are-people-really-left-brained-or-right-brained"
+    ]
+  },
+  {
+    "id": "philosophy-09",
+    "category": "philosophy",
+    "accentColor": "#a855f7",
+    "iconName": "Scale",
+    "emoji": "⏳",
+    "readingTimeSec": 25,
+    "visualQuery": "classical philosophy books ethics timeline",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Stanford Encyclopedia of Philosophy / Ethics",
+    "sourceUrl": "https://plato.stanford.edu/entries/aristotle-ethics/",
+    "timelineEvents": [
+      {
+        "year": "340 BCE",
+        "sortYear": -340,
+        "title": "Aristotle develops Virtue Ethics in the Nicomachean Ethics",
+        "title_en": "Aristotle develops Virtue Ethics in the Nicomachean Ethics",
+        "title_tr": "Aristoteles Nikomakhos’a Etik ile Erdem Etiğini sistemleştirdi",
+        "detail": "Framed ethics around character habits and human flourishing.",
+        "detail_en": "Framed ethics around character habits and human flourishing.",
+        "detail_tr": "Etiği karakter alışkanlıkları ve insanın serpilmesi etrafında kurdu."
+      },
+      {
+        "year": "1785",
+        "sortYear": 1785,
+        "title": "Immanuel Kant publishes Groundwork of the Metaphysics of Morals",
+        "title_en": "Immanuel Kant publishes Groundwork of the Metaphysics of Morals",
+        "title_tr": "Immanuel Kant Ahlak Metafiziğinin Temellendirilmesi’ni yayımladı",
+        "detail": "Introduced the Categorical Imperative and duty-based ethics.",
+        "detail_en": "Introduced the Categorical Imperative and duty-based ethics.",
+        "detail_tr": "Koşulsuz buyruk ve ödev ahlakı ilkelerini ortaya koydu."
+      },
+      {
+        "year": "1971",
+        "sortYear": 1971,
+        "title": "John Rawls publishes A Theory of Justice",
+        "title_en": "John Rawls publishes A Theory of Justice",
+        "title_tr": "John Rawls Bir Adalet Kuramı’nı yayımladı",
+        "detail": "Revived political philosophy through the Veil of Ignorance.",
+        "detail_en": "Revived political philosophy through the Veil of Ignorance.",
+        "detail_tr": "Bilgisizlik Peçesi düşünce deneyiyle modern siyaset felsefesini canlandırdı."
+      }
+    ],
+    "tr": {
+      "title": "Ahlak ve Adalet Felsefesinin Üç Temel Eserini Sırala",
+      "slug": "ahlak-ve-adalet-felsefesinin-uc-temel-eserini-sirala",
+      "factText": "Aristoteles’in erdem etiğinden Kant’ın ödev ahlakına ve Rawls’un adalet kuramına kadar etik düşüncesi üç büyük eksende gelişti.",
+      "deepDiveDetail": "Erdem etiği karakteri, ödev etiği evrensel ilkeleri, Rawls ise adil kurumların tasarımını merkeze alır.",
+      "sourceHint": "SEP — Ethics",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Ethics",
+      "sourceUrl": "https://plato.stanford.edu/entries/aristotle-ethics/",
+      "tag": "Etik Zaman Çizelgesi",
+      "quiz": {
+        "question": "Aristoteles’in Nikomakhos’a Etik eserinde merkeze aldığı temel kavram nedir?",
+        "options": [
+          "Karakter erdemleri ve insanın serpilmesi (eudaimonia)",
+          "Yalnızca yazılı ceza kanunları",
+          "Doğal bilim deneyleri"
+        ],
+        "correctIndex": 0,
+        "explanation": "Aristoteles etiği, pratik bilgelik ve dengeli alışkanlıklarla geliştirilen erdemli yaşam olarak tanımlar."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Immanuel Kant \"Ahlak Metafiziğinin Temellendirilmesi\" eserini hangi yılda yayımladı?",
+        "min": 1700,
+        "max": 1850,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1785
+      }
+    },
+    "en": {
+      "title": "Order Three Cornerstones of Moral and Political Philosophy",
+      "slug": "order-three-cornerstones-of-moral-and-political-philosophy",
+      "factText": "From Aristotle’s virtue ethics to Kant’s duty ethics and Rawls’s theory of justice, moral philosophy evolved across three major frameworks.",
+      "deepDiveDetail": "Virtue ethics asks what character to build, deontology asks which duties are universal, and Rawls asks what institutions fair people would choose.",
+      "sourceHint": "SEP — Ethics",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Ethics",
+      "sourceUrl": "https://plato.stanford.edu/entries/aristotle-ethics/",
+      "tag": "Ethics Timeline",
+      "quiz": {
+        "question": "What sits at the center of Aristotle’s Nicomachean Ethics?",
+        "options": [
+          "Cultivating virtuous character habits toward human flourishing (eudaimonia)",
+          "Maximizing short-term material wealth",
+          "Avoiding all civic participation"
+        ],
+        "correctIndex": 0,
+        "explanation": "Aristotle viewed ethics as practical wisdom expressed through balanced character traits."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Immanuel Kant publish Groundwork of the Metaphysics of Morals?",
+        "min": 1700,
+        "max": 1850,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1785
+      }
+    },
+    "seriesSlug": "philosophy-series-2",
+    "relatedSlugs": [
+      "order-three-landmark-arguments-in-the-philosophy-of-mind",
+      "was-epicurus-actually-a-philosopher-of-luxury-and-excess",
+      "order-three-milestones-that-built-experimental-psychology"
+    ]
+  },
+  {
+    "id": "philosophy-10",
+    "category": "philosophy",
+    "accentColor": "#a855f7",
+    "iconName": "Scale",
+    "emoji": "🧠",
+    "readingTimeSec": 25,
+    "visualQuery": "mind consciousness philosophy logic books",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Stanford Encyclopedia of Philosophy / Philosophy of Mind",
+    "sourceUrl": "https://plato.stanford.edu/entries/chinese-room/",
+    "timelineEvents": [
+      {
+        "year": "1641",
+        "sortYear": 1641,
+        "title": "René Descartes publishes Meditations on First Philosophy",
+        "title_en": "René Descartes publishes Meditations on First Philosophy",
+        "title_tr": "René Descartes İlk Felsefe Üzerine Meditasyonlar’ı yayımladı",
+        "detail": "Framed the modern mind-body problem with substance dualism.",
+        "detail_en": "Framed the modern mind-body problem with substance dualism.",
+        "detail_tr": "Zihin-beden ikiliğiyle modern zihin felsefesi tartışmasını başlattı."
+      },
+      {
+        "year": "1974",
+        "sortYear": 1974,
+        "title": "Thomas Nagel asks \"What Is It Like to Be a Bat?\"",
+        "title_en": "Thomas Nagel asks \"What Is It Like to Be a Bat?\"",
+        "title_tr": "Thomas Nagel \"Yarasa Olmak Nasıl Bir Şeydir?\" makalesini yayımladı",
+        "detail": "Highlighted the subjective character of conscious experience.",
+        "detail_en": "Highlighted the subjective character of conscious experience.",
+        "detail_tr": "Öznel bilinç deneyiminin (qualia) fiziksel açıklamaya direncini vurguladı."
+      },
+      {
+        "year": "1980",
+        "sortYear": 1980,
+        "title": "John Searle introduces the Chinese Room argument",
+        "title_en": "John Searle introduces the Chinese Room argument",
+        "title_tr": "John Searle Çin Odası düşünce deneyini ortaya attı",
+        "detail": "Challenged whether symbol manipulation alone equals true understanding.",
+        "detail_en": "Challenged whether symbol manipulation alone equals true understanding.",
+        "detail_tr": "Sırf kurala göre sembol işlemenin gerçek anlama olup olmadığını sorguladı."
+      }
+    ],
+    "tr": {
+      "title": "Zihin ve Bilinç Tartışmasının Üç İkonik Anını Sırala",
+      "slug": "zihin-ve-bilinc-tartismasinin-uc-ikonik-anini-sirala",
+      "factText": "Descartes’ın zihin-beden sorusundan Nagel’ın yarasasına ve Searle’ün Çin Odası’na kadar bilinç, felsefenin en çetin bilmecesi oldu.",
+      "deepDiveDetail": "Çin Odası argümanı bugün yapay zekâ çağında yeniden gündemde: sözdizimi kurallarını uygulamak gerçek anlama mıdır?",
+      "sourceHint": "SEP — Chinese Room",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Philosophy of Mind",
+      "sourceUrl": "https://plato.stanford.edu/entries/chinese-room/",
+      "tag": "Zihin Zaman Çizelgesi",
+      "quiz": {
+        "question": "John Searle’ün Çin Odası düşünce deneyi neyi sorgular?",
+        "options": [
+          "Kurala dayalı sembol işlemenin tek başına gerçek bilinçli anlama sağlayıp sağlamadığını",
+          "Çince karakterlerin kaç çizgiden oluştuğunu",
+          "İnsanların yabancı dil öğrenip öğrenemeyeceğini"
+        ],
+        "correctIndex": 0,
+        "explanation": "Searle, sözdizimi işlemenin tek başına anlambilim doğurmadığını savunur."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "John Searle ünlü Çin Odası argümanını hangi yılda yayımladı?",
+        "min": 1950,
+        "max": 2010,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1980
+      }
+    },
+    "en": {
+      "title": "Order Three Landmark Arguments in the Philosophy of Mind",
+      "slug": "order-three-landmark-arguments-in-the-philosophy-of-mind",
+      "factText": "From Descartes’s Meditations to Nagel’s bat and Searle’s Chinese Room, philosophers probed what makes consciousness and meaning real.",
+      "deepDiveDetail": "Searle’s Chinese Room remains central to AI debates today: does following formal symbol rules ever amount to genuine understanding?",
+      "sourceHint": "SEP — Chinese Room",
+      "sourceName": "Stanford Encyclopedia of Philosophy / Philosophy of Mind",
+      "sourceUrl": "https://plato.stanford.edu/entries/chinese-room/",
+      "tag": "Mind Timeline",
+      "quiz": {
+        "question": "What core question does John Searle’s Chinese Room thought experiment raise?",
+        "options": [
+          "Whether rule-based symbol manipulation alone produces genuine understanding",
+          "Whether computers can store Chinese fonts",
+          "Whether humans can learn languages after childhood"
+        ],
+        "correctIndex": 0,
+        "explanation": "Searle argued that syntax alone does not automatically generate semantic comprehension."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did John Searle publish the Chinese Room argument?",
+        "min": 1950,
+        "max": 2010,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1980
+      }
+    },
+    "seriesSlug": "philosophy-series-2",
+    "relatedSlugs": [
+      "designing-justice-behind-a-veil-of-ignorance",
+      "order-three-cornerstones-of-moral-and-political-philosophy",
+      "order-three-discoveries-that-transformed-sleep-science"
+    ]
   }
 ]
