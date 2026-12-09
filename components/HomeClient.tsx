@@ -692,6 +692,7 @@ export default function HomeClient({
   const [activeTab, setActiveTab] = useState<DockTabId>('explore');
   const [visitedTabs, setVisitedTabs] = useState<Partial<Record<DockTabId, true>>>({});
   const [notebookFocus, setNotebookFocus] = useState(0);
+  const [settingsFocus, setSettingsFocus] = useState(0);
   const [chromeBlocked, setChromeBlocked] = useState(false);
   const [suppressInitialFactSync, setSuppressInitialFactSync] = useState(false);
   const [activeQuiz, setActiveQuiz] = useState<ActiveQuizSession | null>(null);
@@ -2486,6 +2487,7 @@ export default function HomeClient({
       const detail = (event as CustomEvent<{ tab?: string; section?: string }>).detail;
       if (detail?.tab !== 'diploma') return;
       if (detail.section === 'vocab') setNotebookFocus((current) => current + 1);
+      if (detail.section === 'settings') setSettingsFocus((current) => current + 1);
       setActiveQuiz(null);
       setActiveDetailCard(null);
       setStoryShareFact(null);
@@ -2767,14 +2769,7 @@ export default function HomeClient({
     setActiveTab('explore');
   };
 
-  const handleToggleNotifications = async () => {
-    if (typeof window !== 'undefined' && 'Notification' in window && !memory.notificationsEnabled) {
-      try {
-        await Notification.requestPermission();
-      } catch {
-        // Ignore browser notification permission rejection
-      }
-    }
+  const handleToggleNotifications = () => {
     setMemory((prev) => toggleUserNotifications(prev));
   };
 
@@ -3829,6 +3824,7 @@ export default function HomeClient({
               open
               presentation="page"
               notebookFocus={notebookFocus}
+              settingsFocus={settingsFocus}
               lang={lang}
               memory={memory}
               allFacts={allFacts}

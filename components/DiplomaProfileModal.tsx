@@ -35,6 +35,7 @@ import {
 import { applyAppearance, type AppearanceMode } from '@/lib/theme';
 import { logoutSession } from '@/lib/authClient';
 import { motionSpring, motionTiming } from '@/lib/motion';
+import { fetchProfileFromApi, getOrCreateDeviceId } from '@/lib/telemetry';
 import { applyGoogleConsentChoice } from '@/utils/consent';
 import { generateDiplomaCertificateImage } from '@/utils/diplomaCanvasGenerator';
 import type { FactCard } from '@/utils/factsData';
@@ -59,6 +60,7 @@ interface DiplomaProfileModalProps {
   allFacts: FactCard[];
   presentation?: 'modal' | 'page';
   notebookFocus?: number;
+  settingsFocus?: number;
   onUpdateNickname: (nick: string) => void;
   onToggleNotifications: () => void;
   onSelectCategoryFromConstellation: (category: CategoryId) => void;
@@ -85,6 +87,7 @@ export default function DiplomaProfileModal({
   allFacts,
   presentation = 'modal',
   notebookFocus = 0,
+  settingsFocus = 0,
   onUpdateNickname,
   onToggleNotifications,
   onSelectCategoryFromConstellation,
@@ -112,6 +115,8 @@ export default function DiplomaProfileModal({
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [likedIds, setLikedIds] = useState<string[]>([]);
   const [authEmail, setAuthEmail] = useState<string | null>(null);
+  const [weeklyDigestOptIn, setWeeklyDigestOptIn] = useState(false);
+  const [weeklyDigestSaving, setWeeklyDigestSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const offline = useVerifiedOfflineStatus();
   const [nickFocus, setNickFocus] = useState(0);
@@ -130,6 +135,11 @@ export default function DiplomaProfileModal({
     if (notebookFocus <= 0) return;
     setPane('saved');
   }, [notebookFocus]);
+
+  useEffect(() => {
+    if (settingsFocus <= 0) return;
+    setSettingsOpen(true);
+  }, [settingsFocus]);
 
   useEffect(() => {
     setPaintedDark(document.documentElement.classList.contains('dark'));
@@ -170,6 +180,24 @@ export default function DiplomaProfileModal({
       window.removeEventListener('storage', readAuthEmail);
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open && !settingsOpen) return;
+    if (!authEmail) {
+      setWeeklyDigestOptIn(false);
+      return;
+    }
+    let cancelled = false;
+    void fetchProfileFromApi().then((profile) => {
+      if (cancelled || !profile) return;
+      if (typeof profile.weeklyDigestOptIn === 'boolean') {
+        setWeeklyDigestOptIn(profile.weeklyDigestOptIn);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, settingsOpen, authEmail]);
 
   useEffect(() => {
     setIsStandalone(checkIsStandalone());
@@ -244,6 +272,52 @@ export default function DiplomaProfileModal({
     setCookieChoice(choice);
     saveUserMemory({ ...withAppearance(memory), cookieAccepted: true });
     window.dispatchEvent(new CustomEvent(COOKIE_CHOICE_EVENT, { detail: choice }));
+  };
+
+  const handleToggleWeeklyDigest = async () => {
+    if (weeklyDigestSaving || !authEmail) return;
+    onButtonPop();
+    const prev = weeklyDigestOptIn;
+    const next = !prev;
+    setWeeklyDigestOptIn(next);
+    setWeeklyDigestSaving(true);
+    try {
+      const deviceId = getOrCreateDeviceId();
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        cache: 'no-store',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceId,
+          weeklyDigestOptIn: next,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`profile_http_${res.status}`);
+      }
+      const json = (await res.json()) as {
+        ok?: boolean;
+        profile?: { weeklyDigestOptIn?: boolean } | null;
+      };
+      if (!json.ok) {
+        throw new Error('profile_not_ok');
+      }
+      const confirmed =
+        typeof json.profile?.weeklyDigestOptIn === 'boolean'
+          ? json.profile.weeklyDigestOptIn
+          : next;
+      setWeeklyDigestOptIn(confirmed);
+      setToast({
+        message: confirmed ? copy.weeklyDigestSavedOn : copy.weeklyDigestSavedOff,
+        testId: 'weekly-digest-status-toast',
+      });
+    } catch {
+      setWeeklyDigestOptIn(prev);
+      setToast({ message: copy.error, testId: 'weekly-digest-error-toast' });
+    } finally {
+      setWeeklyDigestSaving(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -688,6 +762,8 @@ export default function DiplomaProfileModal({
         memory={memory}
         appearance={appearance}
         hapticsOn={hapticsOn}
+        weeklyDigestOptIn={weeklyDigestOptIn}
+        weeklyDigestSaving={weeklyDigestSaving}
         cookieChoice={cookieChoice}
         authEmail={authEmail}
         signingOut={signingOut}
@@ -711,6 +787,7 @@ export default function DiplomaProfileModal({
           onButtonPop();
           void onToggleNotifications();
         }}
+        onToggleWeeklyDigest={() => void handleToggleWeeklyDigest()}
         onCookie={chooseCookie}
         onConnect={() => {
           onButtonPop();

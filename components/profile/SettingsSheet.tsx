@@ -20,6 +20,8 @@ interface SettingsSheetProps {
   memory: UserMemoryState;
   appearance: AppearanceMode;
   hapticsOn: boolean;
+  weeklyDigestOptIn: boolean;
+  weeklyDigestSaving: boolean;
   cookieChoice: 'granted' | 'denied' | 'unknown';
   authEmail: string | null;
   signingOut: boolean;
@@ -32,6 +34,7 @@ interface SettingsSheetProps {
   onToggleSound: () => void;
   onToggleHaptics: () => void;
   onToggleNotifications: () => void;
+  onToggleWeeklyDigest: () => void;
   onCookie: (choice: 'granted' | 'denied') => void;
   onConnect: () => void;
   onLogout: () => void;
@@ -67,13 +70,17 @@ function Segment({
 
 function SwitchRow({
   label,
+  hint,
   on,
+  disabled,
   onClick,
   testId,
   icon,
 }: {
   label: string;
+  hint?: string;
   on: boolean;
+  disabled?: boolean;
   onClick: () => void;
   testId?: string;
   icon?: React.ReactNode;
@@ -84,17 +91,21 @@ function SwitchRow({
       type="button"
       role="switch"
       aria-checked={copyOn}
+      disabled={disabled}
       data-testid={testId}
       onClick={onClick}
-      className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-2 text-left"
+      className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left disabled:opacity-60"
     >
-      <span className="cik-headline inline-flex items-center gap-2 text-cik-text">
-        {icon}
-        {label}
+      <span className="flex min-w-0 items-center gap-2.5">
+        {icon ? <span className="shrink-0 text-cik-text">{icon}</span> : null}
+        <span className="min-w-0">
+          <span className="cik-headline block text-cik-text">{label}</span>
+          {hint ? <span className="cik-caption-2 block text-cik-text-2">{hint}</span> : null}
+        </span>
       </span>
-      <span className={`relative h-8 w-12 shrink-0 rounded-pill ${copyOn ? 'bg-cik-cta' : 'bg-cik-line'}`}>
+      <span className={`relative h-8 w-12 shrink-0 rounded-pill transition-colors ${copyOn ? 'bg-cik-cta' : 'bg-cik-line'}`}>
         <span
-          className={`absolute top-1 h-6 w-6 rounded-pill bg-cik-surface shadow-e1 ${copyOn ? 'right-1' : 'left-1'}`}
+          className={`absolute top-1 h-6 w-6 rounded-pill bg-cik-surface shadow-e1 transition-all ${copyOn ? 'right-1' : 'left-1'}`}
         />
       </span>
     </button>
@@ -107,6 +118,8 @@ export default function SettingsSheet({
   memory,
   appearance,
   hapticsOn,
+  weeklyDigestOptIn,
+  weeklyDigestSaving,
   cookieChoice,
   authEmail,
   signingOut,
@@ -119,6 +132,7 @@ export default function SettingsSheet({
   onToggleSound,
   onToggleHaptics,
   onToggleNotifications,
+  onToggleWeeklyDigest,
   onCookie,
   onConnect,
   onLogout,
@@ -130,6 +144,7 @@ export default function SettingsSheet({
   const t = translations[lang];
   const copy = profileCopy(lang);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [guestDigestPrompt, setGuestDigestPrompt] = useState(false);
   const [mounted, setMounted] = useState(false);
   const privacyHref = lang === 'en' ? '/privacy?lang=en&from=profile' : '/privacy?from=profile';
   const contactHref = lang === 'en' ? '/contact?lang=en&from=profile' : '/contact?from=profile';
@@ -152,8 +167,15 @@ export default function SettingsSheet({
     return () => document.removeEventListener('keydown', onKey);
   }, [open, confirmReset]);
 
+  useEffect(() => {
+    if (authEmail || !open) {
+      setGuestDigestPrompt(false);
+    }
+  }, [authEmail, open]);
+
   const closeAll = () => {
     setConfirmReset(false);
+    setGuestDigestPrompt(false);
     onClose();
   };
 
@@ -207,6 +229,50 @@ export default function SettingsSheet({
                   )
                 }
               />
+            </div>
+            <div className="border-t border-cik-line">
+              <SwitchRow
+                label={copy.weeklyDigest}
+                hint={copy.weeklyDigestHint}
+                on={Boolean(authEmail) && weeklyDigestOptIn}
+                disabled={weeklyDigestSaving}
+                onClick={() => {
+                  if (!authEmail) {
+                    setGuestDigestPrompt(true);
+                    return;
+                  }
+                  setGuestDigestPrompt(false);
+                  onToggleWeeklyDigest();
+                }}
+                testId="settings-weekly-digest-btn"
+                icon={
+                  Boolean(authEmail) && weeklyDigestOptIn ? (
+                    <MailCheck size={20} strokeWidth={2} aria-hidden="true" className="text-cik-cta" />
+                  ) : (
+                    <Mail size={20} strokeWidth={2} aria-hidden="true" />
+                  )
+                }
+              />
+              {guestDigestPrompt && !authEmail ? (
+                <div
+                  role="status"
+                  data-testid="settings-weekly-digest-guest-prompt"
+                  className="mx-4 mb-3 flex flex-col gap-2.5 rounded-xl border border-cik-line bg-cik-surface-2 p-3"
+                >
+                  <p className="cik-footnote text-cik-text">{copy.weeklyDigestGuestPrompt}</p>
+                  <Button
+                    data-testid="settings-weekly-digest-connect-btn"
+                    onClick={() => {
+                      closeAll();
+                      onConnect();
+                    }}
+                    className="w-full"
+                  >
+                    <Mail size={18} strokeWidth={2} aria-hidden="true" />
+                    <span>{copy.connect}</span>
+                  </Button>
+                </div>
+              ) : null}
             </div>
           </section>
 

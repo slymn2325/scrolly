@@ -1,37 +1,66 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, ChevronRight } from 'lucide-react';
 import type { Language } from '@/i18n/translations';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import { deriveLiveNotifications, type LiveNotificationItem } from '@/lib/notifications';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
+import { getDueLocalSrsItems, SRS_UPDATED_EVENT } from '@/utils/srsQueue';
+import { loadUserMemory } from '@/utils/userMemory';
 import NotificationsSheet, { NotificationBadgeIcon } from '@/components/NotificationsSheet';
 
-const READ_KEY = 'scrolly_notif_read_v1';
+const READ_IDS_KEY = 'scrolly_notif_read_ids_v1';
+const MAX_STORED_READ_IDS = 100;
 
-export type HomeNote = { id: string; title: string; body: string; icon: string; when: string };
-
-export function buildHomeNotes(lang: Language): HomeNote[] {
-  if (lang === 'en') {
-    return [
-      { id: 'streak', title: 'Streak reminder', body: 'Open one card today to keep your streak.', icon: '/assets/fluent/fire.png', when: '2h ago' },
-      { id: 'league', title: 'League update', body: 'Your weekly league can move after the next quiz.', icon: '/assets/fluent/trophy.png', when: '5h ago' },
-      { id: 'badge', title: 'Badge', body: 'New explorer badges unlock from category streaks.', icon: '/assets/fluent/sports-medal.png', when: '1d ago' },
-      { id: 'duel', title: 'Duel result', body: 'Scrolla results land here after a match.', icon: '/assets/fluent/crossed-swords.png', when: '3d ago' },
-      { id: 'sets', title: 'New card sets', body: 'Fresh fact sets are in Explore.', icon: '/assets/fluent/sparkles.png', when: '1w ago' },
-      { id: 'vocab', title: 'Word Lab', body: 'New B1–C2 vocabulary cards are ready to practice.', icon: '/assets/fluent/books.png', when: '1w ago' },
-      { id: 'daily', title: 'Daily Sprint', body: 'Complete today’s 5-card sprint to lock bonus XP.', icon: '/assets/fluent/direct-hit.png', when: '2w ago' },
-    ];
+function readStoredReadIds(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.localStorage.getItem(READ_IDS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(
+      parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    );
+  } catch {
+    return new Set();
   }
-  return [
-    { id: 'streak', title: 'Seri hatırlatması', body: 'Serini korumak için bugün bir kart aç.', icon: '/assets/fluent/fire.png', when: '2 sa önce' },
-    { id: 'league', title: 'Lig hareketi', body: 'Haftalık ligin sonraki quizden sonra değişebilir.', icon: '/assets/fluent/trophy.png', when: '5 sa önce' },
-    { id: 'badge', title: 'Rozet', body: 'Kategori serileri yeni rozet açar.', icon: '/assets/fluent/sports-medal.png', when: '1 gün önce' },
-    { id: 'duel', title: 'Düello sonucu', body: 'Scrolla maç sonucu burada görünür.', icon: '/assets/fluent/crossed-swords.png', when: '3 gün önce' },
-    { id: 'sets', title: 'Yeni kart setleri', body: 'Keşfet akışına yeni setler eklendi.', icon: '/assets/fluent/sparkles.png', when: '1 hf önce' },
-    { id: 'vocab', title: 'Kelime Laboratuvarı', body: 'Yeni B1–C2 İngilizce kelime kartları seni bekliyor.', icon: '/assets/fluent/books.png', when: '1 hf önce' },
-    { id: 'daily', title: 'Günlük Sprint', body: 'Bonus XP için bugünün 5 kartlık sprintini tamamla.', icon: '/assets/fluent/direct-hit.png', when: '2 hf önce' },
-  ];
+}
+
+function writeStoredReadIds(ids: ReadonlySet<string>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const list = Array.from(ids).slice(-MAX_STORED_READ_IDS);
+    window.localStorage.setItem(READ_IDS_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore private-mode storage failures.
+  }
+}
+
+function buildClientFallbackNotifications(lang: Language): LiveNotificationItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const memory = loadUserMemory();
+    const dueVocab = getDueLocalSrsItems('vocab');
+    const latestDueVocabAt =
+      dueVocab.length > 0 ? dueVocab[dueVocab.length - 1]?.nextReviewAt ?? null : null;
+
+    return deriveLiveNotifications({
+      lang,
+      streak: memory.streakDays,
+      lastActiveDate: memory.lastActiveDate || null,
+      lastVisitDate: memory.lastVisitDate || null,
+      lastDailyQuizDate: memory.lastDailyQuizDate || null,
+      xp: memory.xp,
+      seenCount: memory.seenIds.length,
+      badges: memory.badges,
+      dueVocabCount: dueVocab.length,
+      latestDueVocabAt,
+    });
+  } catch {
+    return [];
+  }
 }
 
 export default function NotificationsBell({
@@ -43,25 +72,65 @@ export default function NotificationsBell({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [allRead, setAllRead] = useState(false);
+  const [notes, setNotes] = useState<LiveNotificationItem[]>([]);
+  const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const activeUiLang = normalizeEnabledLanguage(uiLang) ?? lang;
   const noteLang: Language = activeUiLang === 'tr' ? 'tr' : 'en';
   const chrome = getUiChromeCopy(activeUiLang);
-  const notes = buildHomeNotes(noteLang);
-  const unread = allRead ? 0 : notes.length;
-  const label =
-    unread > 0 ? `${chrome.notifications} (${unread})` : chrome.notifications;
+
+  const loadLiveNotifications = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/notifications?lang=${noteLang}`, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        setNotes(buildClientFallbackNotifications(noteLang));
+        return;
+      }
+      const json = (await res.json()) as {
+        ok?: boolean;
+        source?: string;
+        items?: LiveNotificationItem[];
+      };
+      if (json.ok && json.source === 'postgres' && Array.isArray(json.items)) {
+        setNotes(json.items);
+        return;
+      }
+      setNotes(buildClientFallbackNotifications(noteLang));
+    } catch {
+      setNotes(buildClientFallbackNotifications(noteLang));
+    }
+  }, [noteLang]);
 
   useEffect(() => {
-    try {
-      setAllRead(window.localStorage.getItem(READ_KEY) != null);
-    } catch {
-      setAllRead(false);
-    }
+    setReadIds(readStoredReadIds());
   }, []);
+
+  useEffect(() => {
+    void loadLiveNotifications();
+  }, [loadLiveNotifications]);
+
+  useEffect(() => {
+    if (menuOpen || sheetOpen) {
+      void loadLiveNotifications();
+    }
+  }, [menuOpen, sheetOpen, loadLiveNotifications]);
+
+  useEffect(() => {
+    const onRefresh = () => {
+      void loadLiveNotifications();
+    };
+    window.addEventListener('scrolly-auth-changed', onRefresh);
+    window.addEventListener(SRS_UPDATED_EVENT, onRefresh);
+    return () => {
+      window.removeEventListener('scrolly-auth-changed', onRefresh);
+      window.removeEventListener(SRS_UPDATED_EVENT, onRefresh);
+    };
+  }, [loadLiveNotifications]);
 
   useEffect(() => {
     const onChromeBlock = (event: Event) => {
@@ -93,14 +162,39 @@ export default function NotificationsBell({
     };
   }, [menuOpen]);
 
-  const markAll = () => {
-    setAllRead(true);
-    try {
-      window.localStorage.setItem(READ_KEY, '1');
-    } catch {
-      // Ignore private-mode storage failures. The badge still clears for this visit.
-    }
+  const markRead = (id: string) => {
+    setReadIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      writeStoredReadIds(next);
+      return next;
+    });
   };
+
+  const markAll = () => {
+    if (notes.length === 0) return;
+    setReadIds((prev) => {
+      const next = new Set(prev);
+      for (const note of notes) {
+        next.add(note.id);
+      }
+      writeStoredReadIds(next);
+      return next;
+    });
+  };
+
+  const handleManageDigest = () => {
+    setMenuOpen(false);
+    setSheetOpen(false);
+    window.dispatchEvent(
+      new CustomEvent('scrolly-open-tab', { detail: { tab: 'diploma', section: 'settings' } })
+    );
+  };
+
+  const unread = notes.filter((note) => !readIds.has(note.id)).length;
+  const label =
+    unread > 0 ? `${chrome.notifications} (${unread})` : chrome.notifications;
 
   return (
     <>
@@ -117,7 +211,10 @@ export default function NotificationsBell({
         >
           <Bell size={18} strokeWidth={2} aria-hidden="true" className="h-[18px] w-[18px] lg:h-5 lg:w-5" />
           {unread > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-cik-cta px-1 text-[10px] font-semibold leading-none text-cik-on-cta">
+            <span
+              data-testid="home-bell-unread-badge"
+              className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-cik-cta px-1 text-[10px] font-semibold leading-none text-cik-on-cta"
+            >
               {unread > 9 ? '9+' : unread}
             </span>
           )}
@@ -148,65 +245,101 @@ export default function NotificationsBell({
               onTouchMove={(e) => e.stopPropagation()}
               className="scrollbar-thin overscroll-contain pointer-events-auto absolute right-0 top-full z-[90] mt-2 max-h-[70dvh] w-80 max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-2.5 text-cik-text shadow-2xl outline-none ring-0 focus:outline-none focus:ring-0"
             >
-            <div className="flex items-center justify-between gap-2 border-b border-cik-line px-2 pb-2 pt-1">
-              <span className="text-xs font-extrabold">{chrome.notifications}</span>
+              <div className="flex items-center justify-between gap-2 border-b border-cik-line px-2 pb-2 pt-1">
+                <span className="text-xs font-extrabold">{chrome.notifications}</span>
+                {notes.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={markAll}
+                    disabled={unread === 0}
+                    className="text-[11px] font-bold text-cik-cta hover:underline focus:outline-none disabled:text-cik-text-2 disabled:no-underline"
+                  >
+                    {chrome.markAllRead}
+                  </button>
+                ) : null}
+              </div>
+
+              {notes.length === 0 ? (
+                <div
+                  data-testid="notifications-dropdown-empty"
+                  className="px-3 py-5 text-center"
+                >
+                  <p className="text-xs font-bold text-cik-text">
+                    {noteLang === 'tr' ? 'Bildirim yok' : 'Nothing new'}
+                  </p>
+                  <p className="mt-1 text-[11px] text-cik-text-2">
+                    {noteLang === 'tr'
+                      ? 'Seri, kelime tekrarı ve Günlük Sprint hatırlatmaları burada görünür.'
+                      : 'Streak, Word Lab review, and Daily Sprint reminders will appear here.'}
+                  </p>
+                </div>
+              ) : (
+                <ul className="mt-1.5 flex flex-col gap-1">
+                  {notes.map((note) => {
+                    const isRead = readIds.has(note.id);
+                    return (
+                      <li key={note.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!isRead) markRead(note.id);
+                          }}
+                          className={`flex w-full items-start gap-2.5 rounded-xl px-2 py-2 text-left transition-colors ${
+                            isRead
+                              ? 'opacity-75 hover:bg-cik-surface-2'
+                              : 'bg-cik-surface-2 hover:bg-cik-surface'
+                          }`}
+                        >
+                          <span className="relative mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cik-line bg-cik-surface">
+                            <NotificationBadgeIcon id={note.kind} size={14} />
+                            {!isRead ? (
+                              <span
+                                aria-hidden="true"
+                                className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-cik-cta"
+                              />
+                            ) : null}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <p
+                                className={`min-w-0 truncate text-xs font-bold ${
+                                  isRead ? 'text-cik-text-2' : 'text-cik-text'
+                                }`}
+                              >
+                                {note.title}
+                              </p>
+                              <time
+                                dateTime={note.timestamp}
+                                className="shrink-0 text-[10px] font-semibold text-cik-text-3"
+                              >
+                                {note.when}
+                              </time>
+                            </div>
+                            <p className="mt-0.5 truncate text-[11px] text-cik-text-2">
+                              {note.body}
+                            </p>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
               <button
                 type="button"
-                onClick={markAll}
-                className="text-[11px] font-bold text-cik-cta hover:underline focus:outline-none"
+                data-testid="notifications-see-all-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  requestAnimationFrame(() => setSheetOpen(true));
+                }}
+                className="mt-1.5 flex w-full items-center justify-between rounded-xl border-t border-cik-line px-2.5 py-2.5 text-xs font-extrabold text-cik-cta hover:bg-cik-surface-2 focus:outline-none"
               >
-                {chrome.markAllRead}
+                <span>{`${chrome.seeAll} →`}</span>
+                <ChevronRight size={14} strokeWidth={2.5} aria-hidden="true" />
               </button>
             </div>
-
-            <ul className="mt-1.5 flex flex-col gap-1">
-              {notes.map((note) => (
-                <li
-                  key={note.id}
-                  className={`flex items-start gap-2.5 rounded-xl px-2 py-2 transition-colors ${
-                    allRead
-                      ? 'opacity-75 hover:bg-cik-surface-2'
-                      : 'bg-cik-surface-2 hover:bg-cik-surface'
-                  }`}
-                >
-                  <span className="relative mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cik-line bg-cik-surface">
-                    <NotificationBadgeIcon id={note.id} size={14} />
-                    {!allRead ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-cik-cta"
-                      />
-                    ) : null}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <p className="min-w-0 truncate text-xs font-bold text-cik-text">{note.title}</p>
-                      <time className="shrink-0 text-[10px] font-semibold text-cik-text-3">
-                        {note.when}
-                      </time>
-                    </div>
-                    <p className="mt-0.5 truncate text-[11px] text-cik-text-2">
-                      {note.body}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <button
-              type="button"
-              data-testid="notifications-see-all-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                setMenuOpen(false);
-                requestAnimationFrame(() => setSheetOpen(true));
-              }}
-              className="mt-1.5 flex w-full items-center justify-between rounded-xl border-t border-cik-line px-2.5 py-2.5 text-xs font-extrabold text-cik-cta hover:bg-cik-surface-2 focus:outline-none"
-            >
-              <span>{`${chrome.seeAll} →`}</span>
-              <ChevronRight size={14} strokeWidth={2.5} aria-hidden="true" />
-            </button>
-          </div>
           </>
         ) : null}
       </div>
@@ -216,9 +349,11 @@ export default function NotificationsBell({
         lang={noteLang}
         uiLang={activeUiLang}
         notes={notes}
-        allRead={allRead}
+        readIds={readIds}
         onClose={() => setSheetOpen(false)}
+        onMarkRead={markRead}
         onMarkAll={markAll}
+        onManageDigest={handleManageDigest}
       />
     </>
   );

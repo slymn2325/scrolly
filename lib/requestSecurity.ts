@@ -40,7 +40,10 @@ export function timingSafeStringEqual(a: string, b: string): boolean {
   return timingSafeEqual(digestA, digestB);
 }
 
-export function signScopedToken(scope: 'device' | 'actor', value: string): string {
+export function signScopedToken(
+  scope: 'device' | 'actor' | 'digest_unsubscribe',
+  value: string
+): string {
   const sig = createHmac('sha256', getSigningSecret())
     .update(`scrolly:${scope}:${value}`)
     .digest('base64url');
@@ -48,7 +51,7 @@ export function signScopedToken(scope: 'device' | 'actor', value: string): strin
 }
 
 export function verifyScopedToken(
-  scope: 'device' | 'actor',
+  scope: 'device' | 'actor' | 'digest_unsubscribe',
   cookieValue: string | null | undefined
 ): string | null {
   const raw = String(cookieValue || '').trim();

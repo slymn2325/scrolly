@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSessionUserFromRequest, syncAuthenticatedUserFromProfile } from '@/lib/auth';
+import { getPool, hasDatabaseUrl } from '@/lib/db';
 import {
   getProfileByDeviceId,
   isValidDeviceId,
@@ -216,6 +217,19 @@ export async function POST(request: Request) {
     });
 
     if (sessionUser && !isReset) {
+      if (typeof rawWeeklyDigestOptIn === 'boolean' && hasDatabaseUrl()) {
+        await getPool()
+          .query(
+            `UPDATE profiles
+             SET weekly_digest_opt_in = $1,
+                 updated_at = NOW()
+             WHERE user_id = $2`,
+            [rawWeeklyDigestOptIn, sessionUser.id]
+          )
+          .catch((err) => {
+            console.warn('[API /api/profile POST] Weekly digest multi-device sync skipped:', err);
+          });
+      }
       const snapshot: LocalMemorySnapshot = {
         nickname: typeof body.username === 'string' ? body.username : undefined,
         // Ignore client xp/weeklyXp/dailyBestScore/lastDailyQuizDate/streak during profile sync.

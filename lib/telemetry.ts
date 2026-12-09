@@ -383,6 +383,7 @@ export interface RemoteProfileSnapshot {
   categoryWeights: Record<string, number>;
   categoryAccuracy: Record<string, { attempts: number; totalPct: number }>;
   badges: string[];
+  weeklyDigestOptIn?: boolean;
   updatedAt: string;
 }
 
@@ -422,6 +423,7 @@ export async function syncProfileToApi(payload: {
   categoryWeights?: Record<string, number>;
   categoryAccuracy?: Record<string, { attempts: number; totalPct: number }>;
   badges?: string[];
+  weeklyDigestOptIn?: boolean;
   reset?: boolean;
 }): Promise<RemoteProfileSnapshot | null> {
   if (typeof window === 'undefined') return null;
