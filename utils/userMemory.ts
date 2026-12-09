@@ -2,7 +2,7 @@ import type { CategoryId, Language } from '@/i18n/translations';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { isAppearanceMode, resolveDocumentDark, type AppearanceMode } from '@/lib/theme';
 import { cryptoRandomUuid } from '@/utils/cryptoRandom';
-import { LEAGUE_SHIELD_MAP, type LeagueTierId } from '@/utils/icons8Assets';
+import { LEAGUE_SHIELD_MAP, type LeagueTierId } from '@/utils/fluentAssets';
 
 export type { AppearanceMode };
 

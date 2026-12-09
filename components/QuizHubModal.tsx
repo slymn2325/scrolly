@@ -31,7 +31,7 @@ import type { DailyTripleBundle } from '@/lib/dailyTriple';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { LocalizedContent } from '@/types/fact';
 import { sheetTransition } from '@/lib/motion';
-import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
+import { STATE_ILLUSTRATION_PATHS } from '@/utils/fluentAssets';
 import { useEscapeClose } from '@/utils/useEscapeClose';
 import { normalizeCategoryAccuracy, type UserMemoryState } from '@/utils/userMemory';
 

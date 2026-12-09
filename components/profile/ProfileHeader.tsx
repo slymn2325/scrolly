@@ -9,7 +9,7 @@ import { profileCopy } from '@/components/profile/copy';
 import type { Language } from '@/i18n/translations';
 import { translations } from '@/i18n/translations';
 import { motionSpring, motionTiming } from '@/lib/motion';
-import { UI_ICON_PATHS } from '@/utils/icons8Assets';
+import { UI_ICON_PATHS } from '@/utils/fluentAssets';
 import { getLeagueInfo, localizeDisplayNickname, type UserMemoryState } from '@/utils/userMemory';
 
 interface ProfileHeaderProps {

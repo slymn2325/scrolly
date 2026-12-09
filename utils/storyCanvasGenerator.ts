@@ -7,7 +7,7 @@ import {
   CATEGORY_ILLUSTRATION_MAP,
   loadImageElement,
   UI_ICON_PATHS,
-} from '@/utils/icons8Assets';
+} from '@/utils/fluentAssets';
 
 export interface GeneratedCanvasAsset {
   blob: Blob;

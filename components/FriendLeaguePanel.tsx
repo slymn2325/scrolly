@@ -23,7 +23,7 @@ import type {
 } from '@/lib/friendLeagues';
 import { getOrCreateDeviceId } from '@/lib/telemetry';
 import { copyTextToClipboard } from '@/utils/clipboard';
-import { UI_ICON_PATHS } from '@/utils/icons8Assets';
+import { UI_ICON_PATHS } from '@/utils/fluentAssets';
 import { extractInviteCode } from '@/utils/inviteCode';
 
 interface FriendLeaguePanelProps {

@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { type Language, translations } from '@/i18n/translations';
-import { DOCK_ICON_MAP, UI_ICON_PATHS } from '@/utils/icons8Assets';
+import { DOCK_ICON_MAP, UI_ICON_PATHS } from '@/utils/fluentAssets';
 import {
   fetchLeaderboardEntries,
   type LeaderboardEntry,

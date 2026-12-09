@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
+import { STATE_ILLUSTRATION_PATHS } from '@/utils/fluentAssets';
 import './globals.css';
 
 interface GlobalErrorProps {

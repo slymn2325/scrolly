@@ -40,7 +40,7 @@ import {
   getOrCreateScrollaPlayerId,
   sendScrollaReaction,
 } from '@/utils/duelLobby';
-import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
+import { STATE_ILLUSTRATION_PATHS } from '@/utils/fluentAssets';
 import { useEscapeClose } from '@/utils/useEscapeClose';
 
 interface ShareResultModalProps {

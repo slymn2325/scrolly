@@ -1,4 +1,4 @@
-import { LEAGUE_SHIELD_MAP, type LeagueTierId } from '@/utils/icons8Assets';
+import { LEAGUE_SHIELD_MAP, type LeagueTierId } from '@/utils/fluentAssets';
 import { getOrCreateDeviceId } from '@/lib/telemetry';
 import {
   deriveExplorerTagFromId,

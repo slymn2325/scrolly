@@ -1,6 +1,5 @@
 /**
  * Fluent 3D emoji paths (MIT). Renamed from icons8Assets.
- * Callers that W8 does not own still import the compatibility shim at ./icons8Assets.
  */
 import type { CategoryId } from '@/types/fact';
 

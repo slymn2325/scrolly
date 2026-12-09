@@ -72,7 +72,7 @@ import {
   startScrollaRoom,
   joinScrollaRoom,
 } from '@/utils/duelLobby';
-import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
+import { STATE_ILLUSTRATION_PATHS } from '@/utils/fluentAssets';
 import { extractInviteCode } from '@/utils/inviteCode';
 import { useEscapeClose } from '@/utils/useEscapeClose';
 

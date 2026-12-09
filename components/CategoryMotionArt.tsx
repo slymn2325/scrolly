@@ -5,7 +5,7 @@ import { motion, useInView, useReducedMotion } from 'framer-motion';
 import FullBleedReelsCanvas from '@/components/FullBleedReelsCanvas';
 import type { EnabledLanguageCode } from '@/lib/languages';
 import type { CategoryId } from '@/types/fact';
-import { CATEGORY_ILLUSTRATION_MAP, CATEGORY_SUB_ICON_MAP } from '@/utils/icons8Assets';
+import { CATEGORY_ILLUSTRATION_MAP, CATEGORY_SUB_ICON_MAP } from '@/utils/fluentAssets';
 
 interface CategoryMotionArtProps {
   factId?: string;

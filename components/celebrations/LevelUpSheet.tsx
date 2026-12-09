@@ -7,7 +7,7 @@ import LeagueBadge from '@/components/cikartma/LeagueBadge';
 import { translations, type Language, type TranslationDict } from '@/i18n/translations';
 import { sheetTransition } from '@/lib/motion';
 import { getLeagueInfo } from '@/utils/userMemory';
-import { UI_ICON_PATHS, type LeagueTierId } from '@/utils/icons8Assets';
+import { UI_ICON_PATHS, type LeagueTierId } from '@/utils/fluentAssets';
 
 const TIER_XP: Record<LeagueTierId, number> = {
   bronze: 0,

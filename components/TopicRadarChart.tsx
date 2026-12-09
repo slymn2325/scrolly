@@ -11,7 +11,7 @@ import {
 } from '@/i18n/translations';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { FactCard } from '@/types/fact';
-import { UI_ICON_PATHS } from '@/utils/icons8Assets';
+import { UI_ICON_PATHS } from '@/utils/fluentAssets';
 import {
   getTopCategory,
   normalizeCategoryAccuracy,

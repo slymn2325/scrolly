@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import TopicRadarChart from '@/components/TopicRadarChart';
 import { profileCopy } from '@/components/profile/copy';
 import { type CategoryId, type Language, translations } from '@/i18n/translations';
-import { UI_ICON_PATHS } from '@/utils/icons8Assets';
+import { UI_ICON_PATHS } from '@/utils/fluentAssets';
 import { getLeagueInfo, getTodayDateString, type UserMemoryState } from '@/utils/userMemory';
 import type { FactCard } from '@/utils/factsData';
 

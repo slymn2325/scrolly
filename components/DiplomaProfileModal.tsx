@@ -38,7 +38,7 @@ import { motionSpring, motionTiming } from '@/lib/motion';
 import { applyGoogleConsentChoice } from '@/utils/consent';
 import { generateDiplomaCertificateImage } from '@/utils/diplomaCanvasGenerator';
 import type { FactCard } from '@/utils/factsData';
-import { UI_ICON_PATHS } from '@/utils/icons8Assets';
+import { UI_ICON_PATHS } from '@/utils/fluentAssets';
 import { loadLikedFactIds, removeLikedFact } from '@/utils/likedFacts';
 import { loadSavedFactIds, removeSavedFact, SAVED_FACTS_UPDATED_EVENT } from '@/utils/savedFacts';
 import { getDueLocalSrsItems, loadLocalSrsQueue, SRS_UPDATED_EVENT } from '@/utils/srsQueue';

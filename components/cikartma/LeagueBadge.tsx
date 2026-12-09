@@ -1,6 +1,6 @@
 import React from 'react';
 import { translations, type Language } from '@/i18n/translations';
-import type { LeagueTierId } from '@/utils/icons8Assets';
+import type { LeagueTierId } from '@/utils/fluentAssets';
 
 interface LeagueBadgeProps {
   tier: LeagueTierId;

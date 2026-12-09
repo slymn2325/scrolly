@@ -16,7 +16,7 @@ import StickerSlap from '@/components/celebrations/StickerSlap';
 import { translations, type Language } from '@/i18n/translations';
 import { vibrateSuccess } from '@/utils/haptics';
 import { getLeagueInfo, XP_GAINED_EVENT, type XpGainedDetail } from '@/utils/userMemory';
-import type { LeagueTierId } from '@/utils/icons8Assets';
+import type { LeagueTierId } from '@/utils/fluentAssets';
 
 const LEAGUE_RANK: Record<LeagueTierId, number> = {
   bronze: 0,

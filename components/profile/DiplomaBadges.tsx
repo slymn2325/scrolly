@@ -6,7 +6,7 @@ import Button from '@/components/cikartma/Button';
 import LeagueBadge from '@/components/cikartma/LeagueBadge';
 import { profileCopy } from '@/components/profile/copy';
 import { CATEGORIES, getCategoryMeta, type CategoryId, type Language, translations } from '@/i18n/translations';
-import { UI_ICON_PATHS } from '@/utils/icons8Assets';
+import { UI_ICON_PATHS } from '@/utils/fluentAssets';
 import { getLeagueInfo, type UserMemoryState } from '@/utils/userMemory';
 import type { FactCard } from '@/utils/factsData';
 

@@ -1,6 +1,6 @@
 import { CATEGORIES, type CategoryId, getCategoryMeta, type Language, translations } from '@/i18n/translations';
 import type { FactCard } from '@/types/fact';
-import { loadImageElement, UI_ICON_PATHS } from '@/utils/icons8Assets';
+import { loadImageElement, UI_ICON_PATHS } from '@/utils/fluentAssets';
 import { drawSoyulanS, type GeneratedCanvasAsset } from '@/utils/storyCanvasGenerator';
 import { getLeagueInfo, type UserMemoryState } from '@/utils/userMemory';
 
