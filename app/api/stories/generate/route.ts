@@ -46,17 +46,19 @@ export async function POST(request: Request) {
   const quotaCheck = await checkAiGenerationAllowed(user.id);
   if (!quotaCheck.ok) {
     const isCircuitBreaker = quotaCheck.error === 'daily_circuit_breaker';
+    const upgradeRequired = !isCircuitBreaker && quotaCheck.quota.plan === 'starter';
     return NextResponse.json(
       {
         ok: false,
         error: quotaCheck.error,
         quota: quotaCheck.quota,
+        upgradeRequired,
         messageTr: isCircuitBreaker
           ? 'Günlük AI kapasitesi doldu, manuel editörle devam edebilirsin.'
-          : 'Starter plan aylık 2 AI üretim hakkın doldu. Manuel kart ekleyerek ücretsiz devam edebilirsin.',
+          : 'Starter plan aylık 2 AI üretim hakkın doldu. Studio Pro’ya geçebilir veya manuel kart ekleyerek devam edebilirsin.',
         messageEn: isCircuitBreaker
           ? 'Daily AI capacity is full — you can continue creating cards manually.'
-          : 'Monthly Starter limit (2 AI generations) reached. Continue creating cards manually for free.',
+          : 'Monthly Starter limit (2 AI generations) reached. Upgrade to Studio Pro or continue creating cards manually.',
       },
       { status: 429, headers: NO_STORE_HEADERS }
     );

@@ -6,9 +6,13 @@ import type { StoryRecord } from '@/types/story';
 
 interface EmbedStoryClientProps {
   story: StoryRecord;
+  canHideBranding?: boolean;
 }
 
-export default function EmbedStoryClient({ story }: EmbedStoryClientProps) {
+export default function EmbedStoryClient({
+  story,
+  canHideBranding = false,
+}: EmbedStoryClientProps) {
   const handleCompleteStory = useCallback(() => {
     void fetch(`/api/stories/${encodeURIComponent(story.id)}`, {
       method: 'POST',
@@ -29,6 +33,7 @@ export default function EmbedStoryClient({ story }: EmbedStoryClientProps) {
           theme={story.theme}
           ctaConfig={story.ctaConfig}
           brandTheme={story.brandTheme}
+          canHideBranding={canHideBranding}
           cards={story.cards}
           onCompleteStory={handleCompleteStory}
         />

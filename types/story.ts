@@ -98,14 +98,29 @@ export interface StoryDraft {
   ctaConfig?: StoryCtaConfig;
 }
 
+export type StoryPlan = 'starter' | 'pro';
+export type SubscriptionStatus = 'active' | 'past_due' | 'canceled' | 'expired';
+
+export interface StoryNewsletterLead {
+  id: string;
+  storyId: string;
+  ownerUserId: string;
+  email: string;
+  subscriberDomain: string;
+  slideIndex: number;
+  createdAt: string;
+}
+
 export interface StoryQuotaSummary {
-  plan: 'starter';
+  plan: StoryPlan;
   aiMonthlyLimit: number;
   aiMonthlyUsed: number;
   aiMonthlyRemaining: number;
   activeStoriesLimit: number;
   activeStoriesCount: number;
   dailyGlobalRemaining: number;
+  subscriptionStatus?: SubscriptionStatus | null;
+  currentPeriodEnd?: string | null;
 }
 
 export const STORY_ACCENT_PRESETS: ReadonlyArray<{ id: string; label: string; hex: string }> = [

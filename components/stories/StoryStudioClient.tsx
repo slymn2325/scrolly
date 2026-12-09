@@ -13,13 +13,16 @@ import {
   Code2,
   Copy,
   CopyPlus,
+  CreditCard,
   ExternalLink,
   FolderKanban,
   Globe,
   HelpCircle,
   ImagePlus,
   Loader2,
+  Lock,
   LogOut,
+  Mail,
   Moon,
   Palette,
   Plus,
@@ -31,6 +34,8 @@ import {
   Type,
   Wand2,
 } from 'lucide-react';
+import NewsletterLeadsDrawer from '@/components/stories/NewsletterLeadsDrawer';
+import ProUpgradeModal, { type UpgradeTriggerReason } from '@/components/stories/ProUpgradeModal';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import { logoutSession } from '@/lib/authClient';
 import { writeLanguageCookie } from '@/lib/locale';
@@ -213,6 +218,8 @@ function makeEmptyCard(lang: StoryLanguage, idx: number): StoryCardItem {
 interface StoryStudioClientProps {
   user: AuthUserDto;
   initialLanguage?: StoryLanguage;
+  initialCountry?: string | null;
+  initialUpgradeOpen?: boolean;
   onLanguageChange?: (nextLang: StoryLanguage) => void;
   onSignedOut?: () => void;
 }
@@ -220,6 +227,8 @@ interface StoryStudioClientProps {
 export default function StoryStudioClient({
   user,
   initialLanguage = 'tr',
+  initialCountry = null,
+  initialUpgradeOpen = false,
   onLanguageChange,
   onSignedOut,
 }: StoryStudioClientProps) {
@@ -275,7 +284,17 @@ export default function StoryStudioClient({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorUpgradeAction, setErrorUpgradeAction] = useState<boolean>(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState<boolean>(initialUpgradeOpen);
+  const [upgradeReason, setUpgradeReason] = useState<UpgradeTriggerReason | null>(
+    initialUpgradeOpen ? 'landing_pro' : null
+  );
+  const [portalBusy, setPortalBusy] = useState<boolean>(false);
+  const [leadsDrawerStory, setLeadsDrawerStory] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [publishedResult, setPublishedResult] = useState<{
     id: string;
     embedUrl: string;
@@ -284,6 +303,45 @@ export default function StoryStudioClient({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const isTr = language === 'tr';
+  const isPro = quota.plan === 'pro';
+
+  const openUpgradeModal = useCallback((reason: UpgradeTriggerReason) => {
+    setUpgradeReason(reason);
+    setUpgradeModalOpen(true);
+  }, []);
+
+  const handleOpenBillingPortal = async () => {
+    setPortalBusy(true);
+    setErrorMsg(null);
+    setErrorUpgradeAction(false);
+    try {
+      const res = await fetch('/api/billing/portal', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        portalUrl?: string;
+      };
+      if (!res.ok || !data.ok || !data.portalUrl) {
+        setErrorMsg(
+          isTr
+            ? 'Abonelik yönetim portalı şu an açılamadı.'
+            : 'Billing management portal is currently unavailable.'
+        );
+        return;
+      }
+      window.location.assign(data.portalUrl);
+    } catch {
+      setErrorMsg(
+        isTr
+          ? 'Bağlantı hatası: fatura portalı açılamadı.'
+          : 'Network error while opening billing portal.'
+      );
+    } finally {
+      setPortalBusy(false);
+    }
+  };
   const activePreviewIndex = useMemo(() => {
     if (cards.length === 0) return 0;
     const idx = cards.findIndex((c) => c.id === selectedCardId);
@@ -345,6 +403,19 @@ export default function StoryStudioClient({
     void searchStudioGifChoices('cosmos science');
   }, [loadDashboard, searchStudioGifChoices]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('billing') === 'success') {
+      setStatusMsg(
+        isTr
+          ? 'Ödeme alındı! Studio Pro yetkilerin güncelleniyor...'
+          : 'Payment received! Refreshing your Studio Pro entitlements...'
+      );
+      void loadDashboard();
+    }
+  }, [isTr, loadDashboard]);
+
   const handleLanguageSwitch = (nextLang: StoryLanguage) => {
     setLanguage(nextLang);
     writeLanguageCookie(nextLang);
@@ -390,6 +461,7 @@ export default function StoryStudioClient({
 
     setGenerating(true);
     setErrorMsg(null);
+    setErrorUpgradeAction(false);
     setStatusMsg(null);
     try {
       const res = await fetch('/api/stories/generate', {
@@ -424,6 +496,8 @@ export default function StoryStudioClient({
 
       if (!res.ok || !data.ok || !data.draft) {
         const friendly = isTr ? data.messageTr : data.messageEn;
+        const isAiLimit = data.error === 'monthly_ai_quota_exceeded';
+        setErrorUpgradeAction(isAiLimit);
         setErrorMsg(
           friendly ||
             (isTr
@@ -470,6 +544,7 @@ export default function StoryStudioClient({
 
     setPublishing(true);
     setErrorMsg(null);
+    setErrorUpgradeAction(false);
     setStatusMsg(null);
     try {
       const targetUrl = editingStoryId
@@ -514,10 +589,11 @@ export default function StoryStudioClient({
 
       if (!res.ok || !data.ok || !data.id || !data.embedUrl || !data.iframeCode) {
         if (data.error === 'story_limit_reached') {
+          setErrorUpgradeAction(true);
           setErrorMsg(
             isTr
-              ? 'Başlangıç planında maksimum 3 yayında hikâye sınırına ulaştın. Hikâyelerim sekmesinden birini silebilir veya mevcut hikâyeni güncelleyebilirsin.'
-              : 'Starter limit of 3 active stories reached. Delete an older story in My Stories or edit an existing one.'
+              ? 'Başlangıç planında maksimum 3 yayında hikâye sınırına ulaştın. Sınırsız hikâye için Studio Pro’ya geçebilir veya mevcut hikâyeni güncelleyebilirsin.'
+              : 'Starter limit of 3 active stories reached. Upgrade to Studio Pro for unlimited embeds or delete an older story.'
           );
           setInspectorTab('stories');
           return;
@@ -886,17 +962,52 @@ export default function StoryStudioClient({
           <div className="flex flex-wrap items-center gap-2">
             <div
               data-testid="studio-quota-pill"
-              className="scrolly-glass-pill inline-flex items-center gap-2 rounded-pill bg-cik-surface px-3 py-1.5 text-xs font-extrabold text-cik-text"
+              className="scrolly-glass-pill inline-flex items-center gap-2 rounded-pill bg-cik-surface py-1 pl-3 pr-1.5 text-xs font-extrabold text-cik-text"
             >
-              <span className="text-cik-cta">
-                {quota.aiMonthlyRemaining}/{quota.aiMonthlyLimit}{' '}
-                {isTr ? 'AI Hakkı' : 'AI Left'}
-              </span>
-              <span className="text-cik-text-3">·</span>
-              <span className="text-cik-text-2">
-                {quota.activeStoriesCount}/{quota.activeStoriesLimit}{' '}
-                {isTr ? 'Yayında' : 'Live'}
-              </span>
+              {isPro ? (
+                <>
+                  <span className="rounded-pill bg-cik-mint px-2 py-0.5 text-[11px] font-extrabold text-cik-mint-text">
+                    Studio Pro
+                  </span>
+                  <span className="tabular-nums text-cik-text-2">
+                    {quota.activeStoriesCount} {isTr ? 'Yayında' : 'Live'}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="studio-manage-billing-btn"
+                    disabled={portalBusy}
+                    onClick={handleOpenBillingPortal}
+                    className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-bg-elevated px-2.5 py-1 text-[11px] font-extrabold text-cik-text transition hover:border-cik-cta hover:text-cik-cta disabled:opacity-50"
+                  >
+                    {portalBusy ? (
+                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <CreditCard className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    <span>{isTr ? 'Abonelik' : 'Billing'}</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="tabular-nums text-cik-cta">
+                    {quota.aiMonthlyRemaining}/{quota.aiMonthlyLimit}{' '}
+                    {isTr ? 'AI Hakkı' : 'AI Left'}
+                  </span>
+                  <span className="text-cik-text-3">·</span>
+                  <span className="tabular-nums text-cik-text-2">
+                    {quota.activeStoriesCount}/{quota.activeStoriesLimit}{' '}
+                    {isTr ? 'Yayında' : 'Live'}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="studio-upgrade-pill-btn"
+                    onClick={() => openUpgradeModal('quota_pill')}
+                    className="scrolly-tactile rounded-pill bg-cik-cta px-3 py-1 text-[11px] font-extrabold text-cik-on-cta"
+                  >
+                    {isTr ? 'Yükselt' : 'Upgrade'}
+                  </button>
+                </>
+              )}
             </div>
 
             <div className="scrolly-glass-pill inline-flex rounded-pill bg-cik-surface p-0.5">
@@ -997,9 +1108,19 @@ export default function StoryStudioClient({
         {errorMsg ? (
           <div
             role="alert"
-            className="mb-3 rounded-2xl border border-cik-rose-text/20 bg-cik-rose px-4 py-3 text-xs font-bold text-cik-rose-text"
+            className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cik-rose-text/20 bg-cik-rose px-4 py-3 text-xs font-bold text-cik-rose-text"
           >
-            {errorMsg}
+            <span>{errorMsg}</span>
+            {errorUpgradeAction && !isPro ? (
+              <button
+                type="button"
+                data-testid="studio-error-upgrade-btn"
+                onClick={() => openUpgradeModal('story_limit')}
+                className="scrolly-tactile shrink-0 rounded-pill bg-cik-cta px-3.5 py-1.5 text-xs font-extrabold text-cik-on-cta"
+              >
+                {isTr ? 'Studio Pro’ya Geç' : 'Upgrade to Pro'}
+              </button>
+            ) : null}
           </div>
         ) : null}
         {statusMsg ? (
@@ -1135,6 +1256,17 @@ export default function StoryStudioClient({
                         : 'Generate GIF Deck (1 Credit)'}
                   </span>
                 </button>
+                {!isPro && quota.aiMonthlyRemaining <= 0 ? (
+                  <button
+                    type="button"
+                    data-testid="studio-ai-upgrade-btn"
+                    onClick={() => openUpgradeModal('ai_limit')}
+                    className="scrolly-tactile inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-pill bg-cik-cta px-4 text-xs font-extrabold text-cik-on-cta"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{isTr ? 'Sınırsız AI için Pro’ya Geç' : 'Upgrade to Pro for Unlimited AI'}</span>
+                  </button>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -1302,8 +1434,9 @@ export default function StoryStudioClient({
                 sourceUrl={sourceUrl || null}
                 language={language}
                 theme={theme}
-                ctaConfig={ctaConfig}
+                ctaConfig={isPro ? ctaConfig : { ...ctaConfig, enabled: false }}
                 brandTheme={brandTheme}
+                canHideBranding={isPro}
                 cards={cards}
                 activeCardIndex={activePreviewIndex}
                 onActiveCardChange={(idx) => {
@@ -2004,34 +2137,46 @@ export default function StoryStudioClient({
                 {/* Studio Pro: Final Slide CTA Config */}
                 <div className="space-y-3 border-t border-cik-line pt-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="cik-caption-1 text-cik-text-2">
-                      {isTr ? 'Son Slayt CTA (Studio Pro)' : 'Final Slide CTA (Studio Pro)'}
+                    <span className="cik-caption-1 inline-flex items-center gap-1.5 text-cik-text-2">
+                      {!isPro ? (
+                        <Lock className="h-3.5 w-3.5 text-cik-text-3" aria-hidden="true" />
+                      ) : null}
+                      <span>{isTr ? 'Son Slayt CTA (Studio Pro)' : 'Final Slide CTA'}</span>
                     </span>
                     <button
                       type="button"
                       role="switch"
-                      aria-checked={Boolean(ctaConfig.enabled)}
+                      aria-checked={isPro && Boolean(ctaConfig.enabled)}
                       data-testid="studio-pro-cta-toggle"
-                      onClick={() =>
-                        setCtaConfig((prev) => ({ ...prev, enabled: !prev.enabled }))
-                      }
-                      className={`rounded-pill px-3 py-1 text-[11px] font-extrabold transition ${
-                        ctaConfig.enabled
+                      onClick={() => {
+                        if (!isPro) {
+                          openUpgradeModal('final_cta');
+                          return;
+                        }
+                        setCtaConfig((prev) => ({ ...prev, enabled: !prev.enabled }));
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-pill px-3 py-1 text-[11px] font-extrabold transition ${
+                        isPro && ctaConfig.enabled
                           ? 'bg-cik-mint text-cik-mint-text'
                           : 'border border-cik-line bg-cik-surface text-cik-text-2'
                       }`}
                     >
-                      {ctaConfig.enabled
-                        ? isTr
-                          ? 'Açık'
-                          : 'Enabled'
-                        : isTr
-                          ? 'Kapalı'
-                          : 'Off'}
+                      {!isPro ? (
+                        <>
+                          <Lock className="h-3 w-3" aria-hidden="true" />
+                          <span>Pro</span>
+                        </>
+                      ) : ctaConfig.enabled ? (
+                        isTr ? 'Açık' : 'Enabled'
+                      ) : isTr ? (
+                        'Kapalı'
+                      ) : (
+                        'Off'
+                      )}
                     </button>
                   </div>
 
-                  {ctaConfig.enabled ? (
+                  {isPro && ctaConfig.enabled ? (
                     <div className="space-y-2 rounded-2xl border border-cik-line bg-cik-surface-2 p-3">
                       <div className="grid grid-cols-2 gap-1.5">
                         <button
@@ -2130,33 +2275,47 @@ export default function StoryStudioClient({
                     />
                   </div>
                   <div className="flex items-center justify-between gap-2 rounded-2xl border border-cik-line bg-cik-surface-2 px-3 py-2">
-                    <span className="text-xs font-bold text-cik-text">
-                      {isTr ? 'Scrolly.live alt bilgisini gizle' : 'Hide Scrolly.live footer'}
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-cik-text">
+                      {!isPro ? (
+                        <Lock className="h-3.5 w-3.5 text-cik-text-3" aria-hidden="true" />
+                      ) : null}
+                      <span>
+                        {isTr ? 'Scrolly.live alt bilgisini gizle' : 'Hide Scrolly.live footer'}
+                      </span>
                     </span>
                     <button
                       type="button"
                       role="switch"
-                      aria-checked={Boolean(brandTheme.hideBranding)}
+                      aria-checked={isPro && Boolean(brandTheme.hideBranding)}
                       data-testid="studio-hide-branding-toggle"
-                      onClick={() =>
+                      onClick={() => {
+                        if (!isPro) {
+                          openUpgradeModal('hide_branding');
+                          return;
+                        }
                         setBrandTheme((prev) => ({
                           ...prev,
                           hideBranding: !prev.hideBranding,
-                        }))
-                      }
-                      className={`shrink-0 rounded-pill px-3 py-1 text-[11px] font-extrabold transition ${
-                        brandTheme.hideBranding
+                        }));
+                      }}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-pill px-3 py-1 text-[11px] font-extrabold transition ${
+                        isPro && brandTheme.hideBranding
                           ? 'bg-cik-mint text-cik-mint-text'
                           : 'border border-cik-line bg-cik-surface text-cik-text-2'
                       }`}
                     >
-                      {brandTheme.hideBranding
-                        ? isTr
-                          ? 'Özel Marka'
-                          : 'Hidden'
-                        : isTr
-                          ? 'Görünür'
-                          : 'Visible'}
+                      {!isPro ? (
+                        <>
+                          <Lock className="h-3 w-3" aria-hidden="true" />
+                          <span>Pro</span>
+                        </>
+                      ) : brandTheme.hideBranding ? (
+                        isTr ? 'Özel Marka' : 'Hidden'
+                      ) : isTr ? (
+                        'Görünür'
+                      ) : (
+                        'Visible'
+                      )}
                     </button>
                   </div>
                 </div>
@@ -2243,17 +2402,38 @@ export default function StoryStudioClient({
 
                   {allowEmbed ? (
                     <label className="block space-y-1">
-                      <span className="text-[11px] font-bold text-cik-text-2">
-                        {isTr
-                          ? 'İzinli Embed Domainleri (opsiyonel)'
-                          : 'Allowed Embed Domains (optional)'}
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-cik-text-2">
+                        {!isPro ? (
+                          <Lock className="h-3 w-3 text-cik-text-3" aria-hidden="true" />
+                        ) : null}
+                        <span>
+                          {isTr
+                            ? 'İzinli Embed Domainleri (Studio Pro)'
+                            : 'Allowed Embed Domains (Studio Pro)'}
+                        </span>
                       </span>
                       <input
                         type="text"
                         data-testid="studio-allowed-domains-input"
-                        value={allowedDomainsInput}
-                        onChange={(e) => setAllowedDomainsInput(e.target.value)}
-                        placeholder="ornek.com, blog.ornek.com"
+                        readOnly={!isPro}
+                        value={isPro ? allowedDomainsInput : ''}
+                        onClick={() => {
+                          if (!isPro) openUpgradeModal('embed_domains');
+                        }}
+                        onChange={(e) => {
+                          if (!isPro) {
+                            openUpgradeModal('embed_domains');
+                            return;
+                          }
+                          setAllowedDomainsInput(e.target.value);
+                        }}
+                        placeholder={
+                          isPro
+                            ? 'ornek.com, blog.ornek.com'
+                            : isTr
+                              ? 'Alan adı kilidi için Studio Pro’ya geç'
+                              : 'Upgrade to Studio Pro to lock embed domains'
+                        }
                         className="w-full rounded-xl border border-cik-line bg-cik-bg-elevated px-3 py-2 text-xs font-semibold text-cik-text placeholder:text-cik-text-3"
                       />
                       <span className="block text-[10px] font-semibold text-cik-text-3">
@@ -2439,6 +2619,22 @@ export default function StoryStudioClient({
                               )}
                               <span>{isTr ? 'Embed Kopyala' : 'Copy Embed'}</span>
                             </button>
+                            <button
+                              type="button"
+                              data-testid={`studio-leads-btn-${story.id}`}
+                              onClick={() =>
+                                setLeadsDrawerStory({ id: story.id, title: story.title })
+                              }
+                              className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 text-[11px] font-extrabold text-cik-text hover:bg-cik-cta/10 hover:text-cik-cta"
+                            >
+                              <Mail className="h-3 w-3" aria-hidden="true" />
+                              <span>
+                                {isTr ? 'Aboneler' : 'Leads'}
+                                {story.analytics?.newsletterSignups
+                                  ? ` (${story.analytics.newsletterSignups})`
+                                  : ''}
+                              </span>
+                            </button>
                             <a
                               href={`/embed/${encodeURIComponent(story.id)}`}
                               target="_blank"
@@ -2467,6 +2663,22 @@ export default function StoryStudioClient({
           </div>
         </aside>
       </div>
+
+      <ProUpgradeModal
+        open={upgradeModalOpen}
+        language={language}
+        initialCountry={initialCountry}
+        reason={upgradeReason}
+        onClose={() => setUpgradeModalOpen(false)}
+      />
+
+      <NewsletterLeadsDrawer
+        open={Boolean(leadsDrawerStory)}
+        storyId={leadsDrawerStory?.id ?? null}
+        storyTitle={leadsDrawerStory?.title ?? ''}
+        language={language}
+        onClose={() => setLeadsDrawerStory(null)}
+      />
     </div>
   );
 }

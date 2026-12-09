@@ -31,6 +31,7 @@ interface ScrollyStoryPlayerProps {
   theme: StoryTheme;
   ctaConfig?: StoryCtaConfig;
   brandTheme?: StoryBrandTheme;
+  canHideBranding?: boolean;
   cards: StoryCardItem[];
   activeCardIndex?: number;
   onActiveCardChange?: (index: number) => void;
@@ -51,6 +52,7 @@ export default function ScrollyStoryPlayer({
   theme,
   ctaConfig,
   brandTheme,
+  canHideBranding = false,
   cards,
   activeCardIndex,
   onActiveCardChange,
@@ -882,7 +884,7 @@ export default function ScrollyStoryPlayer({
           <span>{language === 'tr' ? 'Önceki' : 'Prev'}</span>
         </button>
 
-        {brandTheme?.hideBranding ? (
+        {canHideBranding && brandTheme?.hideBranding ? (
           <span className="truncate text-[11px] font-bold tracking-tight text-cik-text-2">
             {brandTheme.brandName || ''}
           </span>
@@ -891,6 +893,7 @@ export default function ScrollyStoryPlayer({
             href="https://scrolly.live"
             target="_blank"
             rel="noopener noreferrer"
+            data-testid="story-powered-by-link"
             className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold tracking-tight text-cik-text-2 transition-colors hover:text-cik-cta"
           >
             <span className="truncate">Powered by Scrolly.live</span>

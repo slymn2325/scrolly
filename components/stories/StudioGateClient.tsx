@@ -21,6 +21,7 @@ export default function StudioGateClient({
   const [checkingSession, setCheckingSession] = useState<boolean>(true);
   const [sessionUser, setSessionUser] = useState<AuthUserDto | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [pendingProUpgrade, setPendingProUpgrade] = useState<boolean>(false);
   const [sidebarMem, setSidebarMem] = useState<{
     xp: number;
     streakDays: number;
@@ -114,15 +115,25 @@ export default function StudioGateClient({
           <StoryStudioClient
             user={sessionUser}
             initialLanguage={language}
+            initialCountry={initialCountry}
+            initialUpgradeOpen={pendingProUpgrade}
             onLanguageChange={handleLanguageChange}
-            onSignedOut={() => setSessionUser(null)}
+            onSignedOut={() => {
+              setPendingProUpgrade(false);
+              setSessionUser(null);
+            }}
           />
         ) : (
           <StudioLandingView
             language={language}
             initialCountry={initialCountry}
+            isAuthenticated={Boolean(sessionUser)}
             onChangeLanguage={handleLanguageChange}
             onOpenAuthModal={() => setAuthModalOpen(true)}
+            onStartProCheckout={() => {
+              setPendingProUpgrade(true);
+              setAuthModalOpen(true);
+            }}
           />
         )}
       </div>

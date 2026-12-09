@@ -96,8 +96,11 @@ export async function proxy(request: NextRequest) {
     const isIframeCompletionPost =
       request.method === 'POST' &&
       PUBLIC_STORY_COMPLETE_POST_RE.test(request.nextUrl.pathname);
+    const isBillingWebhookPost =
+      request.method === 'POST' &&
+      request.nextUrl.pathname === '/api/billing/webhook';
 
-    if (!isIframeCompletionPost) {
+    if (!isIframeCompletionPost && !isBillingWebhookPost) {
       const verdict = verifySameOriginRequest(request);
       if (!verdict.ok) {
         return NextResponse.json(

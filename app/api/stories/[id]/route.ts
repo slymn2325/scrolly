@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
+import { normalizeLeadEmail, recordStoryNewsletterLead } from '@/lib/leads';
 import { isLocalHostname } from '@/lib/originPolicy';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import { enforceSameOrigin, readJsonBodyWithLimit } from '@/lib/requestSecurity';
@@ -154,10 +155,12 @@ export async function POST(
   if (typeof rawMeta.ctaUrl === 'string') {
     safeMeta.ctaUrl = sanitizeDisplayText(rawMeta.ctaUrl, 240);
   }
+  let validatedLeadEmail: string | null = null;
   if (typeof rawMeta.email === 'string') {
-    const cleanEmail = rawMeta.email.trim().toLowerCase().slice(0, 120);
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      safeMeta.subscriberDomain = cleanEmail.split('@')[1] || '';
+    const normalized = normalizeLeadEmail(rawMeta.email);
+    if (normalized) {
+      validatedLeadEmail = normalized.email;
+      safeMeta.subscriberDomain = normalized.subscriberDomain;
       safeMeta.subscribed = true;
     }
   }
@@ -196,6 +199,19 @@ export async function POST(
         { status: 404, headers: NO_STORE_HEADERS }
       );
     }
+
+    if (explicitEventType === 'newsletter_signup' && validatedLeadEmail) {
+      const story = await getStoryById(id, { incrementViews: false, publicOnly: true });
+      if (story?.ownerUserId) {
+        await recordStoryNewsletterLead({
+          storyId: story.id,
+          ownerUserId: story.ownerUserId,
+          email: validatedLeadEmail,
+          slideIndex,
+        });
+      }
+    }
+
     return NextResponse.json({ ok: true, eventType: explicitEventType }, { headers: NO_STORE_HEADERS });
   } catch (err) {
     console.error('[POST /api/stories/[id]] Failed:', err);

@@ -13,17 +13,16 @@ import {
   Loader2,
   MailCheck,
   Newspaper,
-  Send,
   Sparkles,
   TrendingUp,
   Wand2,
-  X,
 } from 'lucide-react';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import {
   currencyForCountry,
   resolveCountryFromClient,
   resolveRegionalPricing,
+  type RegionalCurrencyCode,
 } from '@/lib/regionalPricing';
 import {
   DEFAULT_STORY_THEME,
@@ -34,15 +33,19 @@ import {
 interface StudioLandingViewProps {
   language: StoryLanguage;
   initialCountry?: string | null;
+  isAuthenticated?: boolean;
   onChangeLanguage: (lang: StoryLanguage) => void;
   onOpenAuthModal: () => void;
+  onStartProCheckout?: (countryCode: string, currency: RegionalCurrencyCode) => void;
 }
 
 export default function StudioLandingView({
   language,
   initialCountry = null,
+  isAuthenticated = false,
   onChangeLanguage,
   onOpenAuthModal,
+  onStartProCheckout,
 }: StudioLandingViewProps) {
   const isTr = language === 'tr';
   const [detectedCountry, setDetectedCountry] = useState<string>(
@@ -66,68 +69,56 @@ export default function StudioLandingView({
     [detectedCountry, language, currencyMode]
   );
 
-  const [waitlistOpen, setWaitlistOpen] = useState(false);
-  const [waitlistName, setWaitlistName] = useState('');
-  const [waitlistEmail, setWaitlistEmail] = useState('');
-  const [waitlistOrg, setWaitlistOrg] = useState('');
-  const [waitlistBusy, setWaitlistBusy] = useState(false);
-  const [waitlistError, setWaitlistError] = useState<string | null>(null);
-  const [waitlistDone, setWaitlistDone] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!waitlistOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setWaitlistOpen(false);
+  const handleProUpgradeClick = async () => {
+    setCheckoutError(null);
+    if (!isAuthenticated) {
+      if (onStartProCheckout) {
+        onStartProCheckout(pricing.countryCode, pricing.currency);
+      } else {
+        onOpenAuthModal();
       }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [waitlistOpen]);
-
-  const handleSubmitWaitlist = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!waitlistName.trim()) {
-      setWaitlistError(isTr ? 'Lütfen adını gir.' : 'Please enter your name.');
-      return;
-    }
-    const email = waitlistEmail.trim().toLowerCase();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      setWaitlistError(isTr ? 'Geçerli bir e-posta adresi girin.' : 'Enter a valid email address.');
       return;
     }
 
-    setWaitlistBusy(true);
-    setWaitlistError(null);
+    setCheckoutBusy(true);
     try {
-      const res = await fetch('/api/contact', {
+      const res = await fetch('/api/billing/checkout', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: waitlistName.trim() || 'Pro Studio Lead',
-          email,
-          subject: isTr ? 'Reklam & İş Birliği' : 'Advertising & Partnership',
-          message: `[Scrolly Studio Pro Waitlist - $4.99/mo (${pricing.proFormatted})]\nOrganization: ${
-            waitlistOrg.trim() || '-'
-          }\nRegion: ${pricing.countryCode} (${pricing.currency})\nLanguage: ${language}`,
-          lang: language,
+          countryCode: pricing.countryCode,
+          currency: pricing.currency,
+          language,
         }),
       });
-      if (!res.ok) {
-        setWaitlistError(
-          isTr ? 'Kayıt gönderilemedi, lütfen tekrar dene.' : 'Could not submit waitlist request.'
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        checkoutUrl?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok || !data.checkoutUrl) {
+        setCheckoutError(
+          data.error === 'billing_not_configured'
+            ? isTr
+              ? 'Ödeme sağlayıcısı bu ortamda henüz yapılandırılmamış.'
+              : 'Billing checkout provider is not configured in this environment yet.'
+            : isTr
+              ? 'Ödeme oturumu başlatılamadı. Lütfen tekrar dene.'
+              : 'Could not start checkout session. Please try again.'
         );
         return;
       }
-      setWaitlistDone(true);
+      window.location.assign(data.checkoutUrl);
     } catch {
-      setWaitlistError(
-        isTr ? 'Ağ hatası oluştu, lütfen tekrar dene.' : 'Network error while submitting request.'
+      setCheckoutError(
+        isTr ? 'Ağ hatası oluştu, lütfen tekrar dene.' : 'Network error while opening checkout.'
       );
     } finally {
-      setWaitlistBusy(false);
+      setCheckoutBusy(false);
     }
   };
 
@@ -541,11 +532,11 @@ export default function StudioLandingView({
             <div className="scrolly-glass-surface flex flex-col justify-between rounded-3xl p-6">
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-pill bg-cik-surface-2 px-3 py-1 text-xs font-extrabold text-cik-text">
-                    Pro
+                  <span className="rounded-pill bg-cik-cta/10 px-3 py-1 text-xs font-extrabold text-cik-cta">
+                    Studio Pro
                   </span>
-                  <span className="rounded-pill bg-cik-butter px-2.5 py-1 text-[11px] font-extrabold text-cik-butter-text">
-                    {isTr ? 'Yakında · Bekleme Listesi' : 'Coming Soon · Waitlist'}
+                  <span className="rounded-pill bg-cik-mint px-2.5 py-1 text-[11px] font-extrabold text-cik-mint-text">
+                    {isTr ? 'Hemen Aktif' : 'Available Now'}
                   </span>
                 </div>
                 <div>
@@ -582,140 +573,42 @@ export default function StudioLandingView({
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
-                    <span>{isTr ? 'Özel Markalı Oynatıcı (Scrolly rozetini kaldır)' : 'White-label player (no Scrolly badge)'}</span>
+                    <span>{isTr ? 'Özel Markalı Oynatıcı (Scrolly rozetini kaldır)' : 'White-label player (hide Scrolly.live badge)'}</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-cik-mint-text" aria-hidden="true" />
-                    <span>{isTr ? 'Özel marka logosu, renk teması & gelişmiş analitik' : 'Custom logo, palette & completion analytics'}</span>
+                    <span>{isTr ? 'Bülten Abone Kasası & CSV dışa aktarım' : 'Newsletter Lead Vault with CSV export'}</span>
                   </li>
                 </ul>
               </div>
 
-              <button
-                type="button"
-                data-testid="pricing-pro-waitlist-btn"
-                onClick={() => {
-                  setWaitlistDone(false);
-                  setWaitlistError(null);
-                  setWaitlistOpen(true);
-                }}
-                className="scrolly-tactile mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-5 text-sm font-extrabold text-cik-text hover:bg-cik-cta/10 hover:text-cik-cta"
-              >
-                <span>{isTr ? 'Pro Bekleme Listesine Katıl' : 'Join Pro Waitlist'}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
+              <div className="mt-6 space-y-2">
+                {checkoutError ? (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-cik-rose-text/20 bg-cik-rose px-3 py-2 text-xs font-bold text-cik-rose-text"
+                  >
+                    {checkoutError}
+                  </p>
+                ) : null}
+                <button
+                  type="button"
+                  data-testid="pricing-pro-checkout-btn"
+                  disabled={checkoutBusy}
+                  onClick={handleProUpgradeClick}
+                  className="scrolly-tactile inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-5 text-sm font-extrabold text-cik-on-cta shadow-sticker disabled:opacity-60"
+                >
+                  {checkoutBusy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : null}
+                  <span>{isTr ? 'Studio Pro’ya Geç' : 'Upgrade to Studio Pro'}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         </section>
       </main>
-
-      {/* Pro Waitlist Modal */}
-      {waitlistOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={isTr ? 'Pro Bekleme Listesi' : 'Pro Waitlist'}
-          className="cik-scrim pointer-events-auto fixed inset-0 z-[100] flex items-center justify-center p-4"
-          onClick={() => setWaitlistOpen(false)}
-        >
-          <div
-            className="pointer-events-auto relative z-10 w-full max-w-md rounded-3xl border border-cik-line bg-cik-bg-elevated p-6 text-cik-text shadow-e3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              aria-label={isTr ? 'Kapat' : 'Close'}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setWaitlistOpen(false);
-              }}
-              className="pointer-events-auto absolute right-4 top-4 z-20 flex h-10 w-10 cursor-pointer items-center justify-center rounded-pill bg-cik-surface-2 text-cik-text hover:bg-cik-surface"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-
-            <h3 className="cik-title-2 pr-10 tabular-nums text-cik-text">
-              {isTr
-                ? `Pro Plan (${pricing.proFormatted}/ay) Bekleme Listesi`
-                : `Join the Pro (${pricing.proFormatted}/mo) Waitlist`}
-            </h3>
-            <p className="cik-subhead mt-1 text-cik-text-2">
-              {isTr
-                ? 'Özel Markalı Oynatıcı ve sınırsız AI erişimi açıldığında ilk haberi alın.'
-                : 'Get early access when white-label players and unlimited AI open.'}
-            </p>
-
-            {waitlistDone ? (
-              <div className="mt-5 space-y-3 rounded-2xl bg-cik-mint p-4 text-cik-mint-text">
-                <p className="text-sm font-extrabold">
-                  {isTr
-                    ? 'Talebin alındı! Pro plan açıldığında seninle iletişime geçeceğiz.'
-                    : "You're on the waitlist! We will reach out as soon as Pro launches."}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setWaitlistOpen(false)}
-                  className="inline-flex min-h-10 items-center rounded-pill bg-cik-bg-elevated px-4 text-xs font-extrabold text-cik-text"
-                >
-                  {isTr ? 'Tamam' : 'Done'}
-                </button>
-              </div>
-            ) : (
-              <form noValidate onSubmit={handleSubmitWaitlist} className="mt-4 space-y-3">
-                {waitlistError ? (
-                  <p
-                    role="alert"
-                    className="rounded-xl border border-cik-rose-text/25 bg-cik-rose px-3 py-2 text-xs font-bold text-cik-rose-text"
-                  >
-                    {waitlistError}
-                  </p>
-                ) : null}
-                <input
-                  type="text"
-                  value={waitlistName}
-                  onChange={(e) => {
-                    setWaitlistName(e.target.value);
-                    if (waitlistError) setWaitlistError(null);
-                  }}
-                  placeholder={isTr ? 'Adınız' : 'Your name'}
-                  className="w-full rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-sm font-semibold text-cik-text placeholder:text-cik-text-3"
-                />
-                <input
-                  type="email"
-                  value={waitlistEmail}
-                  onChange={(e) => {
-                    setWaitlistEmail(e.target.value);
-                    if (waitlistError) setWaitlistError(null);
-                  }}
-                  placeholder="name@company.com"
-                  className="w-full rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-sm font-semibold text-cik-text placeholder:text-cik-text-3"
-                />
-                <input
-                  type="text"
-                  value={waitlistOrg}
-                  onChange={(e) => setWaitlistOrg(e.target.value)}
-                  placeholder={isTr ? 'Yayın / Site / Şirket (opsiyonel)' : 'Publication / Website (optional)'}
-                  className="w-full rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-sm font-semibold text-cik-text placeholder:text-cik-text-3"
-                />
-                <button
-                  type="submit"
-                  disabled={waitlistBusy}
-                  className="scrolly-tactile inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-5 text-sm font-extrabold text-cik-on-cta shadow-sticker disabled:opacity-50"
-                >
-                  {waitlistBusy ? (
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Send className="h-4 w-4" aria-hidden="true" />
-                  )}
-                  <span>{isTr ? 'Listeye Katıl' : 'Join Waitlist'}</span>
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

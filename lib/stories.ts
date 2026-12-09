@@ -1,5 +1,7 @@
 import { randomInt } from 'node:crypto';
+import { getUserSubscription, isSubscriptionEntitledToPro, isUserPro } from '@/lib/billing';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import { deleteMemoryLeadsForStory } from '@/lib/leads';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import {
   DEFAULT_STORY_THEME,
@@ -21,6 +23,36 @@ import { PUBLIC_SITE_ORIGIN } from '@/utils/viralShare';
 
 export const STARTER_MONTHLY_AI_LIMIT = 2;
 export const STARTER_ACTIVE_STORIES_LIMIT = 3;
+export const PRO_MONTHLY_AI_LIMIT = 999;
+export const PRO_ACTIVE_STORIES_LIMIT = 999;
+
+export function enforcePlanStoryEntitlements(
+  isPro: boolean,
+  input: {
+    ctaConfig: StoryCtaConfig;
+    brandTheme: StoryBrandTheme;
+    allowedEmbedDomains: string[];
+  }
+): {
+  ctaConfig: StoryCtaConfig;
+  brandTheme: StoryBrandTheme;
+  allowedEmbedDomains: string[];
+} {
+  if (isPro) {
+    return input;
+  }
+  const nextBrandTheme: StoryBrandTheme = { ...input.brandTheme };
+  delete nextBrandTheme.hideBranding;
+  const nextCtaConfig: StoryCtaConfig = {
+    ...input.ctaConfig,
+    enabled: false,
+  };
+  return {
+    ctaConfig: nextCtaConfig,
+    brandTheme: nextBrandTheme,
+    allowedEmbedDomains: [],
+  };
+}
 
 const STORY_ID_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 const STORY_ID_REGEX = /^[a-zA-Z0-9_-]{4,40}$/;
@@ -444,6 +476,11 @@ export async function getStoryQuotaSummary(userId: string): Promise<StoryQuotaSu
   const userBucket = currentMonthBucketKey(userId);
   const globalBucket = currentGlobalDayBucketKey();
   const dailyMax = getMaxDailyAiGenerations();
+  const subscription = await getUserSubscription(userId);
+  const proActive = isSubscriptionEntitledToPro(subscription);
+  const plan = proActive ? 'pro' : 'starter';
+  const aiMonthlyLimit = proActive ? PRO_MONTHLY_AI_LIMIT : STARTER_MONTHLY_AI_LIMIT;
+  const activeStoriesLimit = proActive ? PRO_ACTIVE_STORIES_LIMIT : STARTER_ACTIVE_STORIES_LIMIT;
 
   if (!hasDatabaseUrl()) {
     const usage = getMemoryStoryUsageMap();
@@ -453,13 +490,15 @@ export async function getStoryQuotaSummary(userId: string): Promise<StoryQuotaSu
     const aiMonthlyUsed = Math.max(0, usage.get(userBucket) ?? 0);
     const dailyUsed = Math.max(0, usage.get(globalBucket) ?? 0);
     return {
-      plan: 'starter',
-      aiMonthlyLimit: STARTER_MONTHLY_AI_LIMIT,
+      plan,
+      aiMonthlyLimit,
       aiMonthlyUsed,
-      aiMonthlyRemaining: Math.max(0, STARTER_MONTHLY_AI_LIMIT - aiMonthlyUsed),
-      activeStoriesLimit: STARTER_ACTIVE_STORIES_LIMIT,
+      aiMonthlyRemaining: Math.max(0, aiMonthlyLimit - aiMonthlyUsed),
+      activeStoriesLimit,
       activeStoriesCount: stories.length,
       dailyGlobalRemaining: Math.max(0, dailyMax - dailyUsed),
+      subscriptionStatus: subscription?.status ?? null,
+      currentPeriodEnd: subscription?.currentPeriodEnd ?? null,
     };
   }
 
@@ -485,13 +524,15 @@ export async function getStoryQuotaSummary(userId: string): Promise<StoryQuotaSu
   const activeStoriesCount = Math.max(0, Number(countRes.rows[0]?.total) || 0);
 
   return {
-    plan: 'starter',
-    aiMonthlyLimit: STARTER_MONTHLY_AI_LIMIT,
+    plan,
+    aiMonthlyLimit,
     aiMonthlyUsed,
-    aiMonthlyRemaining: Math.max(0, STARTER_MONTHLY_AI_LIMIT - aiMonthlyUsed),
-    activeStoriesLimit: STARTER_ACTIVE_STORIES_LIMIT,
+    aiMonthlyRemaining: Math.max(0, aiMonthlyLimit - aiMonthlyUsed),
+    activeStoriesLimit,
     activeStoriesCount,
     dailyGlobalRemaining: Math.max(0, dailyMax - dailyUsed),
+    subscriptionStatus: subscription?.status ?? null,
+    currentPeriodEnd: subscription?.currentPeriodEnd ?? null,
   };
 }
 
@@ -600,17 +641,22 @@ export async function createStory(input: {
   }
 
   const quota = await getStoryQuotaSummary(ownerUserId);
-  if (quota.activeStoriesCount >= STARTER_ACTIVE_STORIES_LIMIT) {
+  if (quota.activeStoriesCount >= quota.activeStoriesLimit) {
     return { ok: false, error: 'story_limit_reached' };
   }
 
   const sourceUrl = sanitizeStoryHttpUrl(input.sourceUrl);
   const theme = sanitizeStoryTheme(input.theme);
-  const ctaConfig = sanitizeStoryCtaConfig(input.ctaConfig);
-  const brandTheme = sanitizeStoryBrandTheme(input.brandTheme);
+  const enforced = enforcePlanStoryEntitlements(quota.plan === 'pro', {
+    ctaConfig: sanitizeStoryCtaConfig(input.ctaConfig),
+    brandTheme: sanitizeStoryBrandTheme(input.brandTheme),
+    allowedEmbedDomains: sanitizeAllowedEmbedDomains(input.allowedEmbedDomains),
+  });
+  const ctaConfig = enforced.ctaConfig;
+  const brandTheme = enforced.brandTheme;
   const isPublic = input.isPublic === false ? false : true;
   const allowEmbed = input.allowEmbed === false ? false : true;
-  const allowedEmbedDomains = sanitizeAllowedEmbedDomains(input.allowedEmbedDomains);
+  const allowedEmbedDomains = enforced.allowedEmbedDomains;
   const nowIso = new Date().toISOString();
 
   if (!hasDatabaseUrl()) {
@@ -718,28 +764,34 @@ export async function updateStory(
   const hasIsPublicPatch = typeof patch.isPublic === 'boolean';
   const hasAllowEmbedPatch = typeof patch.allowEmbed === 'boolean';
   const hasAllowedDomainsPatch = patch.allowedEmbedDomains !== undefined;
+  const ownerIsPro = await isUserPro(ownerUserId);
 
   if (!hasDatabaseUrl()) {
     const map = getMemoryStoriesMap();
     const existing = map.get(id);
     if (!existing) return { ok: false, error: 'not_found' };
     if (existing.ownerUserId !== ownerUserId) return { ok: false, error: 'forbidden' };
+    const enforced = enforcePlanStoryEntitlements(ownerIsPro, {
+      ctaConfig: hasCtaPatch ? sanitizeStoryCtaConfig(patch.ctaConfig) : existing.ctaConfig ?? {},
+      brandTheme: hasBrandPatch
+        ? sanitizeStoryBrandTheme(patch.brandTheme)
+        : existing.brandTheme ?? {},
+      allowedEmbedDomains: hasAllowedDomainsPatch
+        ? sanitizeAllowedEmbedDomains(patch.allowedEmbedDomains)
+        : existing.allowedEmbedDomains ?? [],
+    });
     const updated: StoryRecord = {
       ...existing,
       title,
       sourceUrl,
       language,
       theme,
-      ctaConfig: hasCtaPatch ? sanitizeStoryCtaConfig(patch.ctaConfig) : existing.ctaConfig ?? {},
-      brandTheme: hasBrandPatch
-        ? sanitizeStoryBrandTheme(patch.brandTheme)
-        : existing.brandTheme ?? {},
+      ctaConfig: enforced.ctaConfig,
+      brandTheme: enforced.brandTheme,
       cards,
       isPublic: hasIsPublicPatch ? Boolean(patch.isPublic) : existing.isPublic !== false,
       allowEmbed: hasAllowEmbedPatch ? Boolean(patch.allowEmbed) : existing.allowEmbed !== false,
-      allowedEmbedDomains: hasAllowedDomainsPatch
-        ? sanitizeAllowedEmbedDomains(patch.allowedEmbedDomains)
-        : existing.allowedEmbedDomains ?? [],
+      allowedEmbedDomains: enforced.allowedEmbedDomains,
       updatedAt: new Date().toISOString(),
     };
     map.set(id, updated);
@@ -767,21 +819,26 @@ export async function updateStory(
     return { ok: false, error: 'forbidden' };
   }
 
-  const nextCtaConfig = hasCtaPatch
-    ? sanitizeStoryCtaConfig(patch.ctaConfig)
-    : sanitizeStoryCtaConfig(existingRes.rows[0].cta_config);
-  const nextBrandTheme = hasBrandPatch
-    ? sanitizeStoryBrandTheme(patch.brandTheme)
-    : sanitizeStoryBrandTheme(existingRes.rows[0].brand_theme);
+  const enforced = enforcePlanStoryEntitlements(ownerIsPro, {
+    ctaConfig: hasCtaPatch
+      ? sanitizeStoryCtaConfig(patch.ctaConfig)
+      : sanitizeStoryCtaConfig(existingRes.rows[0].cta_config),
+    brandTheme: hasBrandPatch
+      ? sanitizeStoryBrandTheme(patch.brandTheme)
+      : sanitizeStoryBrandTheme(existingRes.rows[0].brand_theme),
+    allowedEmbedDomains: hasAllowedDomainsPatch
+      ? sanitizeAllowedEmbedDomains(patch.allowedEmbedDomains)
+      : sanitizeAllowedEmbedDomains(existingRes.rows[0].allowed_embed_domains),
+  });
+  const nextCtaConfig = enforced.ctaConfig;
+  const nextBrandTheme = enforced.brandTheme;
   const nextIsPublic = hasIsPublicPatch
     ? Boolean(patch.isPublic)
     : existingRes.rows[0].is_public !== false;
   const nextAllowEmbed = hasAllowEmbedPatch
     ? Boolean(patch.allowEmbed)
     : existingRes.rows[0].allow_embed !== false;
-  const nextAllowedDomains = hasAllowedDomainsPatch
-    ? sanitizeAllowedEmbedDomains(patch.allowedEmbedDomains)
-    : sanitizeAllowedEmbedDomains(existingRes.rows[0].allowed_embed_domains);
+  const nextAllowedDomains = enforced.allowedEmbedDomains;
 
   const res = await pool.query<StoryDbRow>(
     `UPDATE stories
@@ -833,6 +890,7 @@ export async function deleteStory(
     if (!existing) return { ok: false, error: 'not_found' };
     if (existing.ownerUserId !== ownerUserId) return { ok: false, error: 'forbidden' };
     map.delete(id);
+    deleteMemoryLeadsForStory(id);
     return { ok: true };
   }
 
