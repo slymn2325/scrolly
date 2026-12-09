@@ -2597,7 +2597,7 @@ export default function HomeClient({
       questionCount: results.length,
       answers: results,
     };
-    void import('@/utils/supabaseLeaderboard').then(({ submitQuizScoreToLeaderboard }) => {
+    void import('@/utils/leaderboardClient').then(({ submitQuizScoreToLeaderboard }) => {
       submitQuizScoreToLeaderboard(scorePayload);
     });
 

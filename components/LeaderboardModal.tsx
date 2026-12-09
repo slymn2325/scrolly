@@ -25,8 +25,8 @@ import {
   fetchLeaderboardEntries,
   type LeaderboardEntry,
   type LeaderboardTab,
-  subscribeLeaderboardRealtime,
-} from '@/utils/supabaseLeaderboard';
+  pollLeaderboardUpdates,
+} from '@/utils/leaderboardClient';
 import { useEscapeClose } from '@/utils/useEscapeClose';
 import { getLeagueInfo } from '@/utils/userMemory';
 
@@ -161,7 +161,7 @@ export default function LeaderboardModal({
           dailyBestScore,
           streakDays
         );
-        const live = Boolean(result.isLiveBackend ?? result.isLiveSupabase);
+        const live = Boolean(result.isLiveBackend);
         LEADERBOARD_SWR_CACHE.set(activeTab, {
           entries: result.entries,
           isLiveBackend: live,
@@ -190,7 +190,7 @@ export default function LeaderboardModal({
     } else {
       void loadLeaderboard(false);
     }
-    const unsub = subscribeLeaderboardRealtime(() => {
+    const unsub = pollLeaderboardUpdates(() => {
       void loadLeaderboard(true);
     });
     return () => unsub();
@@ -319,7 +319,7 @@ export default function LeaderboardModal({
                 className={isLiveBackend ? 'text-cik-mint-text' : 'text-cik-butter-text'}
                 aria-hidden="true"
               />
-              <span>{isLiveBackend ? t.lbLiveSupabase : t.leaderboardTitle}</span>
+              <span>{isLiveBackend ? t.lbLiveBackend : t.leaderboardTitle}</span>
               <span className="cik-tabular inline-flex items-center gap-1 rounded-pill bg-cik-surface px-2 py-1">
                 <Users size={16} strokeWidth={2} aria-hidden="true" />
                 {entries.length}

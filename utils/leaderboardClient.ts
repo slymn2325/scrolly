@@ -21,7 +21,6 @@ export interface LeaderboardEntry {
 
 export interface LeaderboardFetchResult {
   entries: LeaderboardEntry[];
-  isLiveSupabase: boolean;
   isLiveBackend: boolean;
 }
 
@@ -64,10 +63,6 @@ export const WEEKLY_LEAGUE_TIERS: WeeklyLeagueTierMeta[] = [
     label: { tr: 'Elmas Üstat', en: 'Diamond Grandmaster' },
   },
 ];
-
-export function isSupabaseConfigured(): boolean {
-  return true;
-}
 
 function avatarForScore(xp: number, streak: number): string {
   if (xp >= 2800) return '💎';
@@ -264,7 +259,6 @@ export async function fetchLeaderboardEntries(
       entries: assignRanksAndZones(
         deduplicateLeaderboardRows([myFallbackRow], myDeviceId)
       ),
-      isLiveSupabase: false,
       isLiveBackend: false,
     };
   }
@@ -280,7 +274,6 @@ export async function fetchLeaderboardEntries(
         entries: assignRanksAndZones(
           deduplicateLeaderboardRows([myFallbackRow], myDeviceId)
         ),
-        isLiveSupabase: false,
         isLiveBackend: false,
       };
     }
@@ -307,7 +300,6 @@ export async function fetchLeaderboardEntries(
         entries: assignRanksAndZones(
           deduplicateLeaderboardRows([myFallbackRow], myDeviceId)
         ),
-        isLiveSupabase: isPostgresLive,
         isLiveBackend: isPostgresLive,
       };
     }
@@ -336,7 +328,6 @@ export async function fetchLeaderboardEntries(
       entries: assignRanksAndZones(
         deduplicateLeaderboardRows(mapped, myDeviceId)
       ),
-      isLiveSupabase: isPostgresLive,
       isLiveBackend: isPostgresLive,
     };
   } catch {
@@ -344,7 +335,6 @@ export async function fetchLeaderboardEntries(
       entries: assignRanksAndZones(
         deduplicateLeaderboardRows([myFallbackRow], myDeviceId)
       ),
-      isLiveSupabase: false,
       isLiveBackend: false,
     };
   }
@@ -390,7 +380,7 @@ export async function submitQuizScoreToLeaderboard(params: {
   }
 }
 
-export function subscribeLeaderboardRealtime(onUpdate: () => void): () => void {
+export function pollLeaderboardUpdates(onUpdate: () => void): () => void {
   if (typeof window === 'undefined') {
     return () => {};
   }
