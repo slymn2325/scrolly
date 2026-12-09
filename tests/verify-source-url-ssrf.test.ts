@@ -187,10 +187,10 @@ test('verifySourceUrlLive blocks redirects to HTTP, private hosts, private DNS, 
     return [{ address: PUBLIC_IP, family: 4 }];
   });
 
-  const fetchedUrls: string[] = [];
+  const fetchedUrls = new Set<string>();
   t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    fetchedUrls.push(url);
+    fetchedUrls.add(url);
     if (url === 'https://public.example/to-http') {
       return new Response(null, { status: 302, headers: { location: 'http://public.example/article' } });
     }
@@ -216,17 +216,17 @@ test('verifySourceUrlLive blocks redirects to HTTP, private hosts, private DNS, 
   const httpRedirect = await verifySourceUrlLive('https://public.example/to-http', 2000);
   assert.equal(httpRedirect.ok, false);
   assert.equal(httpRedirect.reason, 'unsupported_protocol');
-  assert.ok(!fetchedUrls.includes('http://public.example/article'));
+  assert.equal(fetchedUrls.has('http://public.example/article'), false);
 
   const loopbackRedirect = await verifySourceUrlLive('https://public.example/to-loopback', 2000);
   assert.equal(loopbackRedirect.ok, false);
   assert.equal(loopbackRedirect.reason, 'blocked_private_host');
-  assert.ok(!fetchedUrls.includes('https://127.0.0.1/secret'));
+  assert.equal(fetchedUrls.has('https://127.0.0.1/secret'), false);
 
   const privateDnsRedirect = await verifySourceUrlLive('https://public.example/to-private-dns', 2000);
   assert.equal(privateDnsRedirect.ok, false);
   assert.equal(privateDnsRedirect.reason, 'blocked_private_ip');
-  assert.ok(!fetchedUrls.includes('https://internal-dns.example/secret'));
+  assert.equal(fetchedUrls.has('https://internal-dns.example/secret'), false);
 
   const rootRedirect = await verifySourceUrlLive('https://public.example/to-root', 2000);
   assert.equal(rootRedirect.ok, false);
