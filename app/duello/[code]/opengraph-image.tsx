@@ -1,6 +1,5 @@
 import { duelOgImage, VIRAL_OG_SIZE } from '@/lib/viralOgCard';
-import { loadDuelInvite } from '@/lib/duelInvite';
-import { duelInviteTitle } from '@/utils/viralShare';
+import { loadDuelInvite, resolveDuelInviteCopy } from '@/lib/duelInvite';
 
 export const alt = 'Scrolly düello daveti';
 export const size = VIRAL_OG_SIZE;
@@ -13,5 +12,9 @@ interface OgProps {
 export default async function DuelloOpenGraphImage({ params }: OgProps) {
   const { code } = await params;
   const invite = await loadDuelInvite(code);
-  return duelOgImage(duelInviteTitle(invite?.hostName || '', 'tr'), 'tr');
+  const copy = resolveDuelInviteCopy(invite, 'tr');
+  return duelOgImage(copy.title, 'tr', {
+    kicker: copy.ogKicker,
+    subtitle: copy.ogSubtitle,
+  });
 }

@@ -17,7 +17,11 @@ import { Button, Toast } from '@/components/cikartma';
 import LazyAuthPrompt from '@/components/LazyAuthPrompt';
 import MemoryQuizCard from '@/components/MemoryQuizCard';
 import { hydrateLocalMemoryFromAuthUser } from '@/lib/authClient';
-import type { ChallengeQuestionSnapshot, ChallengeRecord } from '@/types/challenge';
+import type {
+  ChallengeAttemptRecord,
+  ChallengeQuestionSnapshot,
+  ChallengeRecord,
+} from '@/types/challenge';
 import { syncProfileToApi, trackEvent } from '@/lib/telemetry';
 import type { VocabularyCard } from '@/types/vocabulary';
 import { copyTextToClipboard } from '@/utils/clipboard';
@@ -33,6 +37,7 @@ interface ChallengeArenaClientProps {
   challenge: ChallengeRecord;
   questions: QuizQuestionItem[];
   vocabularyPool: VocabularyCard[];
+  initialAttempts?: ChallengeAttemptRecord[];
 }
 
 interface ChallengerOutcome {
@@ -49,6 +54,7 @@ export default function ChallengeArenaClient({
   challenge,
   questions,
   vocabularyPool,
+  initialAttempts = [],
 }: ChallengeArenaClientProps) {
   const lang = challenge.lang;
   const isEn = lang === 'en';
@@ -56,6 +62,8 @@ export default function ChallengeArenaClient({
   const [nickname, setNickname] = useState('');
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [myOutcome, setMyOutcome] = useState<ChallengerOutcome | null>(null);
+  const [attempts, setAttempts] = useState<ChallengeAttemptRecord[]>(initialAttempts);
+  const [savingAttempt, setSavingAttempt] = useState(false);
   const [rematchUrl, setRematchUrl] = useState<string | null>(null);
   const [creatingRematch, setCreatingRematch] = useState(false);
   const [rematchCopied, setRematchCopied] = useState(false);
@@ -118,7 +126,9 @@ export default function ChallengeArenaClient({
     earnedXp: number,
     elapsedSec: number,
     _usedQuestionIds: string[],
-    usedSnapshots?: ChallengeQuestionSnapshot[]
+    usedSnapshots?: ChallengeQuestionSnapshot[],
+    _awardedStepXp?: number,
+    selectedOptionIndices?: (number | null)[]
   ) => {
     const mem = loadUserMemory();
     const finalName =
@@ -159,6 +169,54 @@ export default function ChallengeArenaClient({
       snapshots: usedSnapshots,
     });
     setStage('result');
+
+    // Persist server-graded attempt to /api/challenges/[code]/attempts
+    if (Array.isArray(selectedOptionIndices) && selectedOptionIndices.length > 0) {
+      setSavingAttempt(true);
+      void fetch(`/api/challenges/${encodeURIComponent(challenge.code)}/attempts`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          challengerNickname: finalName,
+          selectedOptionIndices,
+          elapsedSec,
+          lang,
+        }),
+      })
+        .then(async (res) => {
+          const data = (await res.json().catch(() => null)) as {
+            ok?: boolean;
+            attempt?: ChallengeAttemptRecord;
+            attempts?: ChallengeAttemptRecord[];
+          } | null;
+          if (res.ok && data?.ok) {
+            if (Array.isArray(data.attempts)) {
+              setAttempts(data.attempts);
+            }
+            if (data.attempt) {
+              const verified = data.attempt;
+              setMyOutcome((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      score: verified.score,
+                      correct: verified.correctCount,
+                      total: verified.totalQuestions,
+                      results: verified.answers,
+                    }
+                  : prev
+              );
+            }
+          }
+        })
+        .catch(() => {
+          // Keep local outcome if offline
+        })
+        .finally(() => {
+          setSavingAttempt(false);
+        });
+    }
   };
 
   const handleCreateRematch = async () => {
@@ -399,6 +457,47 @@ export default function ChallengeArenaClient({
             </div>
           </div>
 
+          {(attempts.length > 0 || savingAttempt) && (
+            <section
+              data-testid="challenge-leaderboard"
+              className="rounded-cik-lg border border-cik-line bg-cik-surface p-4 shadow-e1"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="cik-headline flex items-center gap-2 text-cik-text">
+                  <Trophy size={16} strokeWidth={2} className="text-cik-cta" aria-hidden="true" />
+                  <span>{isEn ? 'Challenger Leaderboard' : 'Meydan Okuma Sıralaması'}</span>
+                </h2>
+                <span className="cik-caption-2 cik-tabular rounded-pill bg-cik-surface-2 px-2.5 py-0.5 text-cik-text-2">
+                  {attempts.length} {isEn ? 'attempts' : 'deneme'}
+                </span>
+              </div>
+              {savingAttempt && attempts.length === 0 ? (
+                <p className="cik-footnote mt-2 text-cik-text-2">
+                  {isEn ? 'Saving verified score...' : 'Doğrulanmış skor kaydediliyor...'}
+                </p>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  {attempts.slice(0, 10).map((entry, idx) => (
+                    <div
+                      key={`${entry.id}-${idx}`}
+                      className="flex items-center justify-between gap-2 rounded-cik-md border border-cik-line bg-cik-surface-2 px-3 py-2"
+                    >
+                      <span className="cik-footnote flex min-w-0 items-center gap-2 text-cik-text">
+                        <span className="cik-tabular w-6 font-mono text-cik-text-2">
+                          #{idx + 1}
+                        </span>
+                        <span className="truncate font-semibold">{entry.challengerNickname}</span>
+                      </span>
+                      <span className="cik-caption-1 cik-tabular shrink-0 font-bold text-cik-cta">
+                        {entry.score} XP · {entry.correctCount}/{entry.totalQuestions}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
           <div className="flex flex-col gap-2.5 rounded-cik-lg border border-cik-line bg-cik-surface p-4 shadow-e1">
             <Button
               data-testid="challenge-rematch-btn"
@@ -586,6 +685,39 @@ export default function ChallengeArenaClient({
             </Button>
           </form>
         </section>
+
+        {attempts.length > 0 && (
+          <section
+            data-testid="challenge-leaderboard"
+            className="rounded-cik-lg border border-cik-line bg-cik-surface p-5 shadow-e1"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="cik-headline flex items-center gap-2 text-cik-text">
+                <Trophy size={16} strokeWidth={2} className="text-cik-cta" aria-hidden="true" />
+                <span>{isEn ? 'Challenger Leaderboard' : 'Meydan Okuma Sıralaması'}</span>
+              </h2>
+              <span className="cik-caption-2 cik-tabular rounded-pill bg-cik-surface-2 px-2.5 py-0.5 text-cik-text-2">
+                {attempts.length} {isEn ? 'attempts' : 'deneme'}
+              </span>
+            </div>
+            <div className="mt-3 space-y-2">
+              {attempts.slice(0, 10).map((entry, idx) => (
+                <div
+                  key={`${entry.id}-${idx}`}
+                  className="flex items-center justify-between gap-2 rounded-cik-md border border-cik-line bg-cik-surface-2 px-3 py-2"
+                >
+                  <span className="cik-footnote flex min-w-0 items-center gap-2 text-cik-text">
+                    <span className="cik-tabular w-6 font-mono text-cik-text-2">#{idx + 1}</span>
+                    <span className="truncate font-semibold">{entry.challengerNickname}</span>
+                  </span>
+                  <span className="cik-caption-1 cik-tabular shrink-0 font-bold text-cik-cta">
+                    {entry.score} XP · {entry.correctCount}/{entry.totalQuestions}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </main>
   );

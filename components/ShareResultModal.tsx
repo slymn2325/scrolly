@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { animate, motion, useReducedMotion } from 'framer-motion';
-import confetti from 'canvas-confetti';
+import { fireAccessibleConfetti } from '@/utils/confetti';
 import {
   ArrowRight,
   Award,
@@ -40,9 +40,9 @@ import { copyTextToClipboard } from '@/utils/clipboard';
 import { buildDailyResultShareText, duelInviteUrl } from '@/utils/viralShare';
 import {
   createScrollaRoom,
-  fetchScrollaRoom,
   getOrCreateScrollaPlayerId,
   sendScrollaReaction,
+  subscribeToScrollaRoom,
 } from '@/utils/duelLobby';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
 import { useEscapeClose } from '@/utils/useEscapeClose';
@@ -339,28 +339,15 @@ export default function ShareResultModal({
     };
   }, [badgeCategory, challengerNickname, createdRoomCode, effectiveQuestionIds]);
 
-  // Poll live 1v1 Scrolla room for opponent completion and reaction GIFs
+  // Subscribe to live 1v1 Scrolla room via SSE (with 2.5s ETag polling fallback) for opponent completion and reaction GIFs
   useEffect(() => {
     if (!isRealServerDuel || !duelConfig?.duelId) return;
     const roomCode = duelConfig.duelId;
-    let cancelled = false;
-
-    const pullRoom = async () => {
-      const res = await fetchScrollaRoom(roomCode, activePlayerId);
-      if (!cancelled && res.ok && res.room) {
-        setPolledRoom(res.room);
-      }
-    };
-
-    void pullRoom();
-    const timer = setInterval(() => {
-      void pullRoom();
-    }, 1500);
-
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
+    return subscribeToScrollaRoom(roomCode, activePlayerId, {
+      onRoom: (nextRoom) => {
+        setPolledRoom(nextRoom);
+      },
+    });
   }, [activePlayerId, duelConfig?.duelId, isRealServerDuel]);
 
   const handleSendReaction = async (gif: ReactionGifSelection) => {
@@ -388,18 +375,14 @@ export default function ShareResultModal({
   };
 
   useEffect(() => {
-    try {
-      const style = getComputedStyle(document.documentElement);
-      const token = (name: string) => style.getPropertyValue(name).trim();
-      confetti({
-        particleCount: 24,
-        spread: 75,
-        origin: { y: 0.55 },
-        colors: [token('--accent-primary') || '#4F46E5', token('--accent-success') || '#059669', token('--accent-amber') || '#D97706', '#6366F1'].filter(Boolean),
-      });
-    } catch {
-      // Ignore confetti errors in headless environments
-    }
+    const style = getComputedStyle(document.documentElement);
+    const token = (name: string) => style.getPropertyValue(name).trim();
+    fireAccessibleConfetti({
+      particleCount: 24,
+      spread: 75,
+      origin: { y: 0.55 },
+      colors: [token('--accent-primary') || '#4F46E5', token('--accent-success') || '#059669', token('--accent-amber') || '#D97706', '#6366F1'].filter(Boolean),
+    });
   }, []);
 
   const handleCopy = async () => {

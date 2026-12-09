@@ -19,19 +19,14 @@ jobs:
       - name: Setup Node.js 22
         uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version-file: 'package.json'
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
       - name: Validate scripts & fact JSON shards
-        run: |
-          node --check scripts/generateFacts.mjs
-          node --check scripts/scientificFactReservoir.mjs
-          node --check scripts/seedVocabularyFacts.mjs
-          node scripts/generateFacts.mjs --dry-run
-          node --input-type=module -e "import fs from 'node:fs'; for (const f of ['space.json','nature.json','human_body.json','history.json','science.json','records.json','statistics.json','facts.json']) { const d = JSON.parse(fs.readFileSync('public/data/facts/' + f, 'utf8')); if (!Array.isArray(d) || d.length === 0) throw new Error(f); } for (const g of ['data/factsGenerated.json','data/vocabularyGenerated.json']) { const d = JSON.parse(fs.readFileSync(g, 'utf8')); if (!Array.isArray(d)) throw new Error(g); }"
+        run: node scripts/validate-ci.mjs
 
       - name: TypeScript type check
         run: npx tsc --noEmit
@@ -39,8 +34,8 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-      - name: Contrast and theme checks
-        run: npm run test:contrast
+      - name: Run test suite
+        run: npm test
 
       - name: Sentry scrubbing and API 503 contract checks
         run: npm run test:sentry-api
