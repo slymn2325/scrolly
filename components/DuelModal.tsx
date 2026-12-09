@@ -1012,7 +1012,7 @@ export default function DuelModal({
     const origin =
       typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live';
     return duelInviteUrl(room.code, lang === 'en' ? 'en' : 'tr', origin);
-  }, [botLocalRoom, room]);
+  }, [botLocalRoom, lang, room]);
 
   const handleCopyDuel = async () => {
     if (!duelUrl) return;

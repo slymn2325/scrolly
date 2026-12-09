@@ -6,9 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "NODE_OPTIONS='--max-old-space-size=384' next start -p $PORT",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "seo:audit": "node scripts/seoAudit.mjs",
     "test:contrast": "node --experimental-strip-types --test tests/contrast.test.ts",
+    "test:eslint": "node --experimental-strip-types --test tests/eslint-guardrails.test.ts",
     "generate-facts": "node scripts/generate-facts.mjs",
     "seed:vocab": "node scripts/seed-polyglot-vocab.mjs"
   },
@@ -23,6 +24,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "^16.5.1",
     "@types/canvas-confetti": "^1.6.4",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.23.1",
@@ -30,6 +32,7 @@
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.20",
     "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "postcss": "^8.5.33",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.6.3",

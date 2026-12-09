@@ -548,7 +548,6 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     activeCategory,
     activeSuperGroup,
     filteredVocabPool,
-    vocabPool,
     dueSrsItems,
     effectiveUiLang,
   ]);

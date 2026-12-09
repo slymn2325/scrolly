@@ -2068,7 +2068,7 @@ export default function HomeClient({
     }
   };
 
-  const handleToggleDarkMode = () => {
+  const handleToggleDarkMode = useCallback(() => {
     vibrateTap(12);
     playPop(soundEnabled);
     const prefersDark =
@@ -2083,9 +2083,9 @@ export default function HomeClient({
       saveUserMemory(updated);
       return updated;
     });
-  };
+  }, [soundEnabled]);
 
-  const handleToggleSound = () => {
+  const handleToggleSound = useCallback(() => {
     vibrateTap(12);
     setMemory((prev) => {
       const nextSound = !prev.soundEnabled;
@@ -2094,7 +2094,7 @@ export default function HomeClient({
       if (nextSound) playPop(true);
       return updated;
     });
-  };
+  }, []);
 
   useEffect(() => {
     const onTheme = () => handleToggleDarkMode();
