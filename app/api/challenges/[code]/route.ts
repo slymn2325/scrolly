@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
   challengePublicUrl,
+  getChallengeAttempts,
   getChallengeByCode,
   isValidChallengeCode,
 } from '@/lib/challenges';
@@ -41,8 +42,9 @@ export async function GET(
         { status: 404, headers: NO_STORE_HEADERS }
       );
     }
+    const attempts = await getChallengeAttempts(challenge.code, 50);
     return NextResponse.json(
-      { ok: true, url: challengePublicUrl(challenge.code), challenge },
+      { ok: true, url: challengePublicUrl(challenge.code), challenge, attempts },
       { headers: NO_STORE_HEADERS }
     );
   } catch (err) {

@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
-import { getSessionUserFromRequest } from '@/lib/auth';
+import {
+  getPendingMergeSessionFromRequest,
+  getSessionUserFromRequest,
+  hasPendingMergeCookieInRequest,
+  PENDING_MERGE_COOKIE_NAME,
+  shouldUseSecureCookie,
+} from '@/lib/auth';
 import { getProfileByDeviceId, isValidDeviceId } from '@/lib/dbActions';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import { readSignedDeviceIdFromRequest, setSignedDeviceCookie } from '@/lib/requestSecurity';
@@ -28,13 +34,43 @@ export async function GET(request: Request) {
 
   try {
     const user = await getSessionUserFromRequest(request);
-    const payload: AuthSessionResponse = {
-      ok: true,
-      authenticated: Boolean(user),
-      guestId,
-      user,
-    };
+    const pendingMerge = user ? null : await getPendingMergeSessionFromRequest(request);
+
+    const payload: AuthSessionResponse = user
+      ? {
+          ok: true,
+          authenticated: true,
+          guestId,
+          user,
+        }
+      : pendingMerge
+        ? {
+            ok: true,
+            authenticated: false,
+            guestId,
+            user: null,
+            pendingMergeChoice: true,
+            existingAccountSummary: pendingMerge.existingAccountSummary,
+            guestSummary: pendingMerge.guestSummary,
+          }
+        : {
+            ok: true,
+            authenticated: false,
+            guestId,
+            user: null,
+          };
+
     const response = NextResponse.json(payload, { status: 200, headers: NO_STORE_HEADERS });
+
+    if ((user || !pendingMerge) && hasPendingMergeCookieInRequest(request)) {
+      response.cookies.set(PENDING_MERGE_COOKIE_NAME, '', {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: shouldUseSecureCookie(request),
+        path: '/',
+        maxAge: 0,
+      });
+    }
 
     if (guestId && !boundDeviceId) {
       const existing = await getProfileByDeviceId(guestId).catch(() => ({

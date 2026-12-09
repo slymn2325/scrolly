@@ -10,10 +10,12 @@
     "seo:audit": "node scripts/seoAudit.mjs",
     "test:contrast": "node --experimental-strip-types --test tests/contrast.test.ts",
     "test:rate-limit": "node --experimental-strip-types --test tests/rate-limit.test.ts",
+    "test:sentry-api": "node --experimental-strip-types --test tests/sentry-and-api-503.test.ts",
     "generate-facts": "node scripts/generate-facts.mjs",
     "seed:vocab": "node scripts/seed-polyglot-vocab.mjs"
   },
   "dependencies": {
+    "@sentry/nextjs": "^11.25.0",
     "canvas-confetti": "^1.9.3",
     "framer-motion": "^11.11.17",
     "ioredis": "^6.1.1",

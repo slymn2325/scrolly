@@ -3,6 +3,7 @@ import { getDatabaseStatusReport } from '@/lib/db';
 import { triggerCardGenerationJob, triggerGifQueueJob } from '@/lib/herokuCardScheduler';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import { verifyAdminBearerSecret } from '@/lib/requestSecurity';
+import { apiServiceUnavailableResponse, captureServerMessage } from '@/lib/sentryServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +43,19 @@ export async function GET(request: Request) {
         : undefined;
 
     const report = await getDatabaseStatusReport();
+    if (!report.ok) {
+      captureServerMessage('Database health check reported degraded status', {
+        component: 'health',
+        operation: 'GET /api/db-status',
+        route: '/api/db-status',
+        level: 'error',
+        extra: {
+          databaseConfigured: report.databaseConfigured,
+          source: report.source,
+          error: report.error ?? 'unknown',
+        },
+      });
+    }
     if (!isAdmin) {
       return NextResponse.json(
         {
@@ -62,10 +76,11 @@ export async function GET(request: Request) {
       headers: NO_STORE_HEADERS,
     });
   } catch (err) {
-    console.error('[GET /api/db-status] Failed:', err);
-    return NextResponse.json(
-      { ok: false, error: 'status_unavailable' },
-      { status: 503, headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/db-status',
+      method: 'GET',
+      errorCode: 'status_unavailable',
+      error: err,
+    });
   }
 }
