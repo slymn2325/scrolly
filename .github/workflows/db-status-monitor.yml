@@ -1,0 +1,36 @@
+name: Database Health Monitor
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-db-status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Check /api/db-status health endpoint
+        env:
+          HEALTH_CHECK_URL: ${{ vars.DB_STATUS_URL || 'https://scrolly.live/api/db-status' }}
+          ALERT_WEBHOOK_URL: ${{ secrets.UPTIME_ALERT_WEBHOOK_URL }}
+        run: |
+          BODY_FILE=$(mktemp)
+          HTTP_STATUS=$(curl -sS -o "$BODY_FILE" -w "%{http_code}" --max-time 15 "$HEALTH_CHECK_URL" || echo "000")
+          BODY=$(cat "$BODY_FILE")
+          echo "GET $HEALTH_CHECK_URL -> HTTP $HTTP_STATUS"
+          echo "Body: $BODY"
+
+          if [ "$HTTP_STATUS" != "200" ]; then
+            echo "::error::/api/db-status degraded with HTTP $HTTP_STATUS"
+            if [ -n "$ALERT_WEBHOOK_URL" ]; then
+              curl -sS -X POST "$ALERT_WEBHOOK_URL" \
+                -H "Content-Type: application/json" \
+                -d "{\"text\":\"[Scrolly Alert] /api/db-status returned HTTP ${HTTP_STATUS}\"}" || true
+            fi
+            exit 1
+          fi
