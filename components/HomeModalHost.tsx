@@ -53,12 +53,14 @@ export default function HomeModalHost({
     isDark,
     toastMessage,
     authPromptOpen,
+    pendingMerge,
     authNudgeOpen,
     authTrigger,
     showWelcome,
   } = useUserProgressState();
   const {
     closeAuthPrompt,
+    clearPendingMerge,
     dismissAuthNudge,
     openAuthFromNudge,
     handleAuthenticated,
@@ -146,6 +148,8 @@ export default function HomeModalHost({
           lang={lang}
           darkMode={isDark}
           currentXp={memory.xp}
+          pendingMerge={pendingMerge}
+          onPendingMergeCleared={clearPendingMerge}
           onCloseModal={closeAuthPrompt}
           onDismissNudge={dismissAuthNudge}
           onOpenModalFromNudge={openAuthFromNudge}

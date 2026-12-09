@@ -4,7 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Bell, ChevronRight } from 'lucide-react';
 import type { Language } from '@/i18n/translations';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
-import { getUiChromeCopy } from '@/lib/uiChromeCopy';
+import { formatNotificationsAriaLabel, getUiChromeCopy } from '@/lib/uiChromeCopy';
+import IconButton from '@/components/cikartma/IconButton';
 import NotificationsSheet, { NotificationBadgeIcon } from '@/components/NotificationsSheet';
 import { useOverlayState } from '@/contexts/OverlayCoordinatorProvider';
 
@@ -53,8 +54,7 @@ export default function NotificationsBell({
   const chrome = getUiChromeCopy(activeUiLang);
   const notes = buildHomeNotes(noteLang);
   const unread = allRead ? 0 : notes.length;
-  const label =
-    unread > 0 ? `${chrome.notifications} (${unread})` : chrome.notifications;
+  const label = formatNotificationsAriaLabel(activeUiLang, unread);
 
   useEffect(() => {
     try {
@@ -103,23 +103,19 @@ export default function NotificationsBell({
   return (
     <>
       <div ref={rootRef} className="relative shrink-0">
-        <button
+        <IconButton
           ref={buttonRef}
-          type="button"
+          unstyled
+          label={label}
+          badge={unread > 0 ? (unread > 9 ? '9+' : unread) : undefined}
           data-testid="home-bell-btn"
-          aria-label={label}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((prev) => !prev)}
-          className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text shadow-sm transition-colors hover:bg-cik-surface-2 lg:h-9 lg:w-9"
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-cik-line bg-cik-surface text-cik-text shadow-sm transition-colors hover:bg-cik-surface-2 lg:h-9 lg:w-9"
         >
           <Bell size={18} strokeWidth={2} aria-hidden="true" className="h-[18px] w-[18px] lg:h-5 lg:w-5" />
-          {unread > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-cik-cta px-1 text-[10px] font-semibold leading-none text-cik-on-cta">
-              {unread > 9 ? '9+' : unread}
-            </span>
-          )}
-        </button>
+        </IconButton>
 
         {menuOpen ? (
           <>

@@ -5,7 +5,6 @@ import DesktopLeftNav from '@/components/DesktopLeftNav';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import HomeModalHost from '@/components/HomeModalHost';
 import HomeTabStage, { type ActiveDetailCard } from '@/components/HomeTabStage';
-import { isFirstVisitProfile } from '@/components/onboarding/firstVisit';
 import { checkIsStandalone, type BeforeInstallPromptEvent } from '@/components/PwaInstallPrompt';
 import type { TikTokFeedHandle } from '@/components/TikTokFeed';
 import {
@@ -56,7 +55,7 @@ function HomeShell({
     authUser,
     isDark,
     clientHydrated,
-    miniOnboardingDismissed,
+    hasCardInteraction,
     showWelcome,
     showQuizDot,
   } = useUserProgressState();
@@ -146,19 +145,13 @@ function HomeShell({
     (session.activeTab === 'explore' || session.activeTab === 'language') &&
     !session.activeQuiz &&
     !isExploreSubPageOpen;
-  const isOnboardingSheetOpen =
-    showExploreFeed &&
-    !showWelcome &&
-    !chromeBlocked &&
-    !miniOnboardingDismissed &&
-    isFirstVisitProfile(memory.xp);
   const cookieBannerVisible =
     clientHydrated &&
+    hasCardInteraction &&
     !memory.cookieAccepted &&
     session.activeTab === 'explore' &&
     !session.activeQuiz &&
     !showWelcome &&
-    !isOnboardingSheetOpen &&
     !isExploreSubPageOpen &&
     !chromeBlocked;
 
@@ -340,7 +333,6 @@ function HomeShell({
               ambientAccent={ambientAccent}
               showExploreFeed={showExploreFeed}
               isExploreSubPageOpen={isExploreSubPageOpen}
-              isOnboardingSheetOpen={isOnboardingSheetOpen}
               cookieBannerVisible={cookieBannerVisible}
               desktopCategoryOpen={desktopCategoryOpen}
               langModalOpen={langModalOpen}
@@ -396,10 +388,9 @@ function HomeShell({
               }}
               onResetMemory={session.handleResetMemory}
               onRequestPwaInstall={handleRequestPwaInstall}
-              onCloseShareModal={() => {
-                session.setShareModalData(null);
-                session.setActiveTab('explore');
-              }}
+              onShareNicknameInteract={session.handleShareNicknameInteract}
+              onUpdateNicknameFromShare={session.handleUpdateNicknameFromShare}
+              onCloseShareModal={session.handleCloseShareModal}
               onCloseOverlayToExplore={session.closeOverlayToExplore}
               onDockSelectTab={session.handleDockSelectTab}
             />

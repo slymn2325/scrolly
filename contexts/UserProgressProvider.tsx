@@ -40,7 +40,7 @@ import {
   resolveDocumentDark,
   type AppearanceMode,
 } from '@/lib/theme';
-import type { AuthUserDto } from '@/types/auth';
+import type { AccountProgressSummary, AuthUserDto } from '@/types/auth';
 import type { FactCard } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
 import { applyGoogleConsentChoice } from '@/utils/consent';
@@ -125,12 +125,6 @@ function removeStorageFlag(key: string): void {
   } catch {
     // Ignore private-mode storage failures
   }
-}
-
-export function consumeNicknamePrompt(isGeneric: boolean): boolean {
-  if (readStorageFlag(NICKNAME_ASKED_KEY)) return false;
-  writeStorageFlag(NICKNAME_ASKED_KEY);
-  return isGeneric;
 }
 
 function isAuthNudgeCoolingDown(): boolean {
@@ -218,9 +212,14 @@ export interface UserProgressStateValue {
   toastMessage: string | null;
   clientHydrated: boolean;
   authPromptOpen: boolean;
+  pendingMerge: {
+    existingAccountSummary: AccountProgressSummary;
+    guestSummary: AccountProgressSummary;
+  } | null;
   authNudgeOpen: boolean;
   authTrigger: AuthTriggerSource | string;
   miniOnboardingDismissed: boolean;
+  hasCardInteraction: boolean;
   showWelcome: boolean;
   dailyCompleted: boolean;
   showQuizDot: boolean;
@@ -250,11 +249,13 @@ export interface UserProgressActionsValue {
   seriesCompleted: (seriesKey: string, xpAwarded: number) => void;
   toggleNotifications: () => Promise<void>;
   updateNickname: (nick: string) => void;
+  updateNicknameFromShare: (chosenNickname: string) => void;
   removeFavorite: (factId: string, allFacts: FactCard[]) => void;
   resetMemory: () => UserMemoryState;
   triggerGuestAuthNudge: (source: AuthTriggerSource) => void;
   openAuthPrompt: (trigger?: AuthTriggerSource | string) => void;
   closeAuthPrompt: () => void;
+  clearPendingMerge: () => void;
   dismissAuthNudge: () => void;
   setAuthNudgeOpen: React.Dispatch<React.SetStateAction<boolean>>;
   openAuthFromNudge: () => void;
@@ -267,6 +268,7 @@ export interface UserProgressActionsValue {
   declineCookies: () => void;
   dismissCookies: () => void;
   dismissMiniOnboarding: () => void;
+  markFirstCardInteraction: () => void;
   completeWelcome: (chosenNickname?: string) => void;
   setShowWelcome: React.Dispatch<React.SetStateAction<boolean>>;
   playButtonPop: () => void;
@@ -290,9 +292,11 @@ const DEFAULT_USER_STATE: UserProgressStateValue = {
   toastMessage: null,
   clientHydrated: false,
   authPromptOpen: false,
+  pendingMerge: null,
   authNudgeOpen: false,
   authTrigger: 'manual',
   miniOnboardingDismissed: true,
+  hasCardInteraction: false,
   showWelcome: false,
   dailyCompleted: false,
   showQuizDot: true,
@@ -317,11 +321,13 @@ const DEFAULT_USER_ACTIONS: UserProgressActionsValue = {
   seriesCompleted: () => {},
   toggleNotifications: async () => {},
   updateNickname: () => {},
+  updateNicknameFromShare: () => {},
   removeFavorite: () => {},
   resetMemory: () => getDefaultUserState('tr'),
   triggerGuestAuthNudge: () => {},
   openAuthPrompt: () => {},
   closeAuthPrompt: () => {},
+  clearPendingMerge: () => {},
   dismissAuthNudge: () => {},
   setAuthNudgeOpen: () => {},
   openAuthFromNudge: () => {},
@@ -330,6 +336,7 @@ const DEFAULT_USER_ACTIONS: UserProgressActionsValue = {
   declineCookies: () => {},
   dismissCookies: () => {},
   dismissMiniOnboarding: () => {},
+  markFirstCardInteraction: () => {},
   completeWelcome: () => {},
   setShowWelcome: () => {},
   playButtonPop: () => {},
@@ -375,9 +382,14 @@ export function UserProgressProvider({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [clientHydrated, setClientHydrated] = useState(false);
   const [authPromptOpen, setAuthPromptOpen] = useState(false);
+  const [pendingMerge, setPendingMerge] = useState<{
+    existingAccountSummary: AccountProgressSummary;
+    guestSummary: AccountProgressSummary;
+  } | null>(null);
   const [authNudgeOpen, setAuthNudgeOpen] = useState(false);
   const [authTrigger, setAuthTrigger] = useState<AuthTriggerSource | string>('manual');
   const [miniOnboardingDismissed, setMiniOnboardingDismissed] = useState(true);
+  const [hasCardInteraction, setHasCardInteraction] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
 
   const hasHydratedRef = useRef(false);
@@ -490,6 +502,7 @@ export function UserProgressProvider({
         const sessionRes = await fetchSession();
         if (cancelled) return;
         if (sessionRes.authenticated && sessionRes.user) {
+          setPendingMerge(null);
           const user = sessionRes.user;
           setAuthUser(user);
           skipNextProfileSyncRef.current = true;
@@ -498,6 +511,18 @@ export function UserProgressProvider({
           setSavedVocabWords(loadSavedVocabNotebook().map((entry) => entry.word.toLowerCase()));
           setLikedRevision((prev) => prev + 1);
           return;
+        }
+        if (
+          sessionRes.pendingMergeChoice &&
+          sessionRes.existingAccountSummary &&
+          sessionRes.guestSummary
+        ) {
+          setPendingMerge({
+            existingAccountSummary: sessionRes.existingAccountSummary,
+            guestSummary: sessionRes.guestSummary,
+          });
+          setAuthPromptOpen(true);
+          setAuthNudgeOpen(false);
         }
 
         const remote = await fetchProfileFromApi();
@@ -818,9 +843,19 @@ export function UserProgressProvider({
     setMemory((prev) => boostCategoryWeight(prev, fact.category, 1));
   }, []);
 
-  const guessLocked = useCallback((factId: string) => {
-    setLockedFactIds((prev) => (prev[factId] ? prev : { ...prev, [factId]: true }));
+  const markFirstCardInteraction = useCallback(() => {
+    setHasCardInteraction(true);
+    writeStorageFlag(MINI_ONBOARDING_DISMISSED_KEY);
+    setMiniOnboardingDismissed(true);
   }, []);
+
+  const guessLocked = useCallback(
+    (factId: string) => {
+      markFirstCardInteraction();
+      setLockedFactIds((prev) => (prev[factId] ? prev : { ...prev, [factId]: true }));
+    },
+    [markFirstCardInteraction]
+  );
 
   const guessReward = useCallback(
     (xpAmount: number, accurate: boolean, category?: CategoryId, accuracyPct?: number) => {
@@ -966,6 +1001,31 @@ export function UserProgressProvider({
     setMemory((prev) => updateUserNickname(prev, nick));
   }, []);
 
+  const updateNicknameFromShare = useCallback((chosenNickname: string) => {
+    writeStorageFlag(WELCOME_DISMISS_KEY);
+    writeStorageFlag(NICKNAME_ASKED_KEY);
+    const cleanNick = chosenNickname.trim().slice(0, 24);
+    if (!cleanNick) return;
+    setMemory((prev) => updateUserNickname(prev, cleanNick));
+    const cur = memoryRef.current;
+    void syncProfileToApi({
+      username: cleanNick,
+      xp: cur.xp,
+      weeklyXp: cur.weeklyXp,
+      dailyBestScore: cur.dailyBestScore,
+      lastDailyQuizDate: cur.lastDailyQuizDate,
+      streak: cur.streakDays,
+      lastVisitDate: cur.lastVisitDate,
+      seenIds: cur.seenIds,
+      favoriteIds: cur.favoriteIds,
+      likedIds: loadLikedFactIds(),
+      vocabNotebook: loadSavedVocabNotebook(),
+      categoryWeights: cur.categoryWeights,
+      categoryAccuracy: cur.categoryAccuracy,
+      badges: cur.badges,
+    });
+  }, []);
+
   const removeFavorite = useCallback((factId: string, allFacts: FactCard[]) => {
     const fact = allFacts.find((f) => f.id === factId);
     if (!fact) {
@@ -1016,6 +1076,7 @@ export function UserProgressProvider({
 
     setMemory(fresh);
     setMiniOnboardingDismissed(false);
+    setHasCardInteraction(false);
     setAuthNudgeOpen(false);
     setSavedIds([]);
     setSavedVocabWords([]);
@@ -1066,6 +1127,10 @@ export function UserProgressProvider({
     setAuthPromptOpen(false);
   }, []);
 
+  const clearPendingMerge = useCallback(() => {
+    setPendingMerge(null);
+  }, []);
+
   const dismissAuthNudge = useCallback(() => {
     persistAuthNudgeDismissed();
     setAuthNudgeOpen(false);
@@ -1082,6 +1147,7 @@ export function UserProgressProvider({
       mode?: 'merge' | 'keep_existing',
       options?: { resetDeviceId?: boolean }
     ) => {
+      setPendingMerge(null);
       let freshDeviceId: string | undefined;
       if (options?.resetDeviceId) {
         const reset = resetTelemetryClientState();
@@ -1242,9 +1308,11 @@ export function UserProgressProvider({
       toastMessage,
       clientHydrated,
       authPromptOpen,
+      pendingMerge,
       authNudgeOpen,
       authTrigger,
       miniOnboardingDismissed,
+      hasCardInteraction,
       showWelcome,
       dailyCompleted,
       showQuizDot,
@@ -1261,9 +1329,11 @@ export function UserProgressProvider({
       toastMessage,
       clientHydrated,
       authPromptOpen,
+      pendingMerge,
       authNudgeOpen,
       authTrigger,
       miniOnboardingDismissed,
+      hasCardInteraction,
       showWelcome,
       dailyCompleted,
       showQuizDot,
@@ -1290,11 +1360,13 @@ export function UserProgressProvider({
       seriesCompleted,
       toggleNotifications,
       updateNickname,
+      updateNicknameFromShare,
       removeFavorite,
       resetMemory,
       triggerGuestAuthNudge,
       openAuthPrompt,
       closeAuthPrompt,
+      clearPendingMerge,
       dismissAuthNudge,
       setAuthNudgeOpen,
       openAuthFromNudge,
@@ -1303,6 +1375,7 @@ export function UserProgressProvider({
       declineCookies,
       dismissCookies,
       dismissMiniOnboarding,
+      markFirstCardInteraction,
       completeWelcome,
       setShowWelcome,
       playButtonPop,
@@ -1330,11 +1403,13 @@ export function UserProgressProvider({
       seriesCompleted,
       toggleNotifications,
       updateNickname,
+      updateNicknameFromShare,
       removeFavorite,
       resetMemory,
       triggerGuestAuthNudge,
       openAuthPrompt,
       closeAuthPrompt,
+      clearPendingMerge,
       dismissAuthNudge,
       openAuthFromNudge,
       handleAuthenticated,
@@ -1342,6 +1417,7 @@ export function UserProgressProvider({
       declineCookies,
       dismissCookies,
       dismissMiniOnboarding,
+      markFirstCardInteraction,
       completeWelcome,
       playButtonPop,
       playSuccessSound,

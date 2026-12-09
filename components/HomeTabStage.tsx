@@ -126,7 +126,6 @@ export interface HomeTabStageProps {
   ambientAccent: string | null;
   showExploreFeed: boolean;
   isExploreSubPageOpen: boolean;
-  isOnboardingSheetOpen: boolean;
   cookieBannerVisible: boolean;
   desktopCategoryOpen: boolean;
   langModalOpen: boolean;
@@ -182,6 +181,8 @@ export interface HomeTabStageProps {
   onSelectCategoryFromConstellation: (cat: CategoryFilter) => void;
   onResetMemory: () => void;
   onRequestPwaInstall: () => void;
+  onShareNicknameInteract: () => void;
+  onUpdateNicknameFromShare: (nickname: string) => void;
   onCloseShareModal: () => void;
   onCloseOverlayToExplore: () => void;
   onDockSelectTab: (tab: DockTabId) => void;
@@ -194,7 +195,6 @@ export default function HomeTabStage({
   ambientAccent,
   showExploreFeed,
   isExploreSubPageOpen,
-  isOnboardingSheetOpen,
   cookieBannerVisible,
   desktopCategoryOpen,
   langModalOpen,
@@ -242,6 +242,8 @@ export default function HomeTabStage({
   onSelectCategoryFromConstellation,
   onResetMemory,
   onRequestPwaInstall,
+  onShareNicknameInteract,
+  onUpdateNicknameFromShare,
   onCloseShareModal,
   onCloseOverlayToExplore,
   onDockSelectTab,
@@ -452,14 +454,11 @@ export default function HomeTabStage({
                         activeCategory={activeCategory}
                         activeSuperGroup={activeSuperGroup}
                         vocabLevelFilter={vocabLevelFilter}
-                        isExploreVisible={
-                          showExploreFeed && !showWelcome && !isOnboardingSheetOpen
-                        }
+                        isExploreVisible={showExploreFeed && !showWelcome}
                         isOverlayOpen={
                           desktopCategoryOpen ||
                           langModalOpen ||
                           chromeBlocked ||
-                          isOnboardingSheetOpen ||
                           isDetailFlipped
                         }
                         suppressUrlSync={suppressInitialFactSync}
@@ -827,6 +826,8 @@ export default function HomeTabStage({
             duelConfig={shareModalData.duelConfig}
             quizMode={shareModalData.quizMode}
             quizDate={shareModalData.quizDate}
+            onNicknameInteract={onShareNicknameInteract}
+            onUpdateNickname={onUpdateNicknameFromShare}
             onButtonPop={playButtonPop}
             onClose={onCloseShareModal}
           />

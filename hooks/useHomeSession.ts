@@ -12,7 +12,6 @@ import type { QuizModeChoice } from '@/components/QuizHubModal';
 import { useLocaleState } from '@/contexts/LocaleProvider';
 import { useOverlayActions } from '@/contexts/OverlayCoordinatorProvider';
 import {
-  consumeNicknamePrompt,
   useUserProgressActions,
   useUserProgressState,
 } from '@/contexts/UserProgressProvider';
@@ -30,7 +29,6 @@ import {
   getLeagueInfo,
   getTodayDateString,
   getTopCategory,
-  isGenericDefaultNickname,
   saveUserMemory,
   type UserMemoryState,
 } from '@/utils/userMemory';
@@ -77,6 +75,7 @@ export function useHomeSession({
   const {
     setMemory,
     getMemorySnapshot,
+    updateNicknameFromShare,
     resetMemory,
     triggerGuestAuthNudge,
     setAuthNudgeOpen,
@@ -104,6 +103,7 @@ export function useHomeSession({
   const [incomingLeagueCode, setIncomingLeagueCode] = useState<string | null>(null);
   const [notebookFocus, setNotebookFocus] = useState(0);
   const [clientResetEpoch, setClientResetEpoch] = useState(0);
+  const nicknameInteractedInShareRef = useRef(false);
 
   const topCategory = useMemo(() => getTopCategory(memory.categoryWeights), [memory.categoryWeights]);
 
@@ -507,6 +507,7 @@ export function useHomeSession({
               },
             }));
 
+      nicknameInteractedInShareRef.current = false;
       setActiveQuiz(null);
       setShareModalData({
         results,
@@ -519,11 +520,6 @@ export function useHomeSession({
         quizMode: finishedSession?.mode,
         quizDate: finishedSession?.quizDate,
       });
-
-      if (consumeNicknamePrompt(isGenericDefaultNickname(updated.nickname))) {
-        setShowWelcome(true);
-      }
-      triggerGuestAuthNudge('quiz');
     },
     [
       activeQuiz,
@@ -533,11 +529,31 @@ export function useHomeSession({
       playLeagueCelebrationSound,
       seedFact.category,
       setMemory,
-      setShowWelcome,
       topCategory,
-      triggerGuestAuthNudge,
     ]
   );
+
+  const handleShareNicknameInteract = useCallback(() => {
+    nicknameInteractedInShareRef.current = true;
+  }, []);
+
+  const handleUpdateNicknameFromShare = useCallback(
+    (chosenNickname: string) => {
+      nicknameInteractedInShareRef.current = true;
+      updateNicknameFromShare(chosenNickname);
+    },
+    [updateNicknameFromShare]
+  );
+
+  const handleCloseShareModal = useCallback(() => {
+    const interactedWithNickname = nicknameInteractedInShareRef.current;
+    nicknameInteractedInShareRef.current = false;
+    setShareModalData(null);
+    setActiveTab('explore');
+    if (!interactedWithNickname) {
+      triggerGuestAuthNudge('quiz');
+    }
+  }, [triggerGuestAuthNudge]);
 
   const handleSkipQuiz = useCallback(() => {
     vibrateTap(12);
@@ -757,6 +773,9 @@ export function useHomeSession({
     handleStartQuizMode,
     handleStartDuel,
     handleQuizComplete,
+    handleShareNicknameInteract,
+    handleUpdateNicknameFromShare,
+    handleCloseShareModal,
     handleSkipQuiz,
     handleDockSelectTab,
     closeOverlayToExplore,

@@ -295,8 +295,13 @@ export function useFeedDeck({
   onCategorySelected,
 }: UseFeedDeckOptions) {
   const { nativeLang, targetLang, cefrLevel, hasHydratedLocale } = useLocaleState();
-  const { setMemory, getMemorySnapshot, setSeedFactForTelemetry, playButtonPop } =
-    useUserProgressActions();
+  const {
+    setMemory,
+    getMemorySnapshot,
+    setSeedFactForTelemetry,
+    markFirstCardInteraction,
+    playButtonPop,
+  } = useUserProgressActions();
 
   const allFactsRef = useRef<FactCard[]>(initialFacts);
   const [allFacts, setAllFacts] = useState<FactCard[]>(initialFacts);
@@ -1059,12 +1064,18 @@ export function useFeedDeck({
     [feedRef, setSeedFact]
   );
 
-  const handleSlideIndexChange = useCallback((idx: number) => {
-    activeSlideIndexRef.current = idx;
-    setExploreSlideIndex(idx);
-    setMaxSwipedCards((prev) => Math.max(prev, idx));
-    persistFeedSession(activeCategoryRef.current, deckFactsRef.current, idx);
-  }, []);
+  const handleSlideIndexChange = useCallback(
+    (idx: number) => {
+      activeSlideIndexRef.current = idx;
+      setExploreSlideIndex(idx);
+      setMaxSwipedCards((prev) => Math.max(prev, idx));
+      if (idx > 0) {
+        markFirstCardInteraction();
+      }
+      persistFeedSession(activeCategoryRef.current, deckFactsRef.current, idx);
+    },
+    [markFirstCardInteraction]
+  );
 
   const handleActiveSlideChange = useCallback((slide: FeedSlideItem | null) => {
     setActiveSlide(slide);
