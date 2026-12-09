@@ -1,5 +1,6 @@
 import type { Language } from '@/i18n/translations';
 import duplicateSlugToKeeper from '@/lib/duplicateSlugs.json';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { CategoryId, FactCard, FactQuizContent, GuessChallenge, LocalizedContent } from '@/types/fact';
 
 const RETIRED_DUPLICATE_SLUGS = new Set(Object.keys(duplicateSlugToKeeper));
@@ -258,18 +259,22 @@ export function factHreflangLanguages(
 }
 
 export function buildFactHref(slug: string, lang?: string): string {
-  const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
+  const safeLang: EnabledLanguageCode = normalizeEnabledLanguage(lang) ?? 'tr';
   const cleanSlug = encodeURIComponent(String(slug || '').trim());
-  return safeLang === 'en' ? `/en/fact/${cleanSlug}` : `/fact/${cleanSlug}`;
+  if (safeLang === 'tr') return `/fact/${cleanSlug}`;
+  if (safeLang === 'en') return `/en/fact/${cleanSlug}`;
+  return `/${safeLang}/fact/${cleanSlug}`;
 }
 
 export function buildCategoryHref(slug: string, lang?: string): string {
-  const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
+  const safeLang: EnabledLanguageCode = normalizeEnabledLanguage(lang) ?? 'tr';
   const cleanSlug = encodeURIComponent(String(slug || '').trim());
-  return safeLang === 'en' ? `/en/category/${cleanSlug}` : `/category/${cleanSlug}`;
+  if (safeLang === 'tr') return `/category/${cleanSlug}`;
+  if (safeLang === 'en') return `/en/category/${cleanSlug}`;
+  return `/${safeLang}/category/${cleanSlug}`;
 }
 
-export function getFactUrl(fact: FactCard, lang?: Language): string {
+export function getFactUrl(fact: FactCard, lang?: Language | EnabledLanguageCode): string {
   return buildFactHref(getFactPrimarySlug(fact), lang);
 }
 
