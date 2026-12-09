@@ -1,4 +1,5 @@
-import { getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
+import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { detectMediaProvider } from '@/lib/mediaProvider';
 import type { FactCard } from '@/types/fact';
 import { staticPosterUrl } from '@/utils/cardMediaUrl';
@@ -313,7 +314,8 @@ function drawStoryTextBlock(
 
 export async function generateStoryCardImage(
   fact: FactCard,
-  lang: Language
+  lang: Language,
+  uiStrings?: UiStrings
 ): Promise<GeneratedCanvasAsset> {
   const width = 1080;
   const height = 1920;
@@ -326,7 +328,7 @@ export async function generateStoryCardImage(
     throw new Error('2D Canvas context unavailable');
   }
 
-  const t = translations[lang];
+  const t = uiStrings ?? getSyncUiStrings(lang);
   const catMeta = getCategoryMeta(fact.category);
   const localized = fact[lang];
   const accentHex = resolveEditorialAccent(fact.accentColor || catMeta.accentColor);

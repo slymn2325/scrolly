@@ -24,11 +24,11 @@ import GiphyReactionPicker, {
   type GiphyReactionItemDisplay,
   type ReactionGifSelection,
 } from '@/components/GiphyReactionPicker';
+import { useUiStrings } from '@/i18n/I18nContext';
 import {
   type CategoryId,
   getCategoryMeta,
   type Language,
-  translations,
 } from '@/i18n/translations';
 import { isShortRoomCode, type ScrollaRoom } from '@/lib/duelStore';
 import type { ChallengeQuestionSnapshot } from '@/types/challenge';
@@ -93,7 +93,7 @@ export default function ShareResultModal({
   const [localReactions, setLocalReactions] = useState<GiphyReactionItemDisplay[]>([]);
   const [authEmail, setAuthEmail] = useState<string | null>(null);
   const pendingRoomRef = useRef<Promise<string | null> | null>(null);
-  const t = translations[lang];
+  const t = useUiStrings(lang);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

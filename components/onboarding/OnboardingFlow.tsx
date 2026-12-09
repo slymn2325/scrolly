@@ -3,7 +3,9 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls } from 'framer-motion';
-import { translations, type CategoryFilter, type Language, type TranslationDict } from '@/i18n/translations';
+import { useUiStrings } from '@/i18n/I18nContext';
+import type { UiStrings } from '@/i18n/lazyLoader';
+import { type CategoryFilter, type Language } from '@/i18n/translations';
 import Button from '@/components/cikartma/Button';
 import { sheetDismiss, sheetTransition } from '@/lib/motion';
 import type { ConsentChoice } from '@/utils/consent';
@@ -34,7 +36,7 @@ export default function OnboardingFlow({
   onSelectCategory,
   onConsent,
 }: OnboardingFlowProps) {
-  const copy = translations[lang];
+  const copy = useUiStrings(lang);
   const titleId = useId();
   const reduced = usePrefersReducedMotion();
   const dragControls = useDragControls();
@@ -190,7 +192,7 @@ export default function OnboardingFlow({
   );
 }
 
-function stepTitle(step: StepIndex, copy: TranslationDict): string {
+function stepTitle(step: StepIndex, copy: UiStrings): string {
   switch (step) {
     case 0:
       return copy.onboardingStep1Title;
@@ -205,7 +207,7 @@ function stepTitle(step: StepIndex, copy: TranslationDict): string {
   }
 }
 
-function stepBody(step: StepIndex, copy: TranslationDict): string {
+function stepBody(step: StepIndex, copy: UiStrings): string {
   switch (step) {
     case 0:
       return copy.onboardingStep1Body;

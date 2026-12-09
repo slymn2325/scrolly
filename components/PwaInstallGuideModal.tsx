@@ -2,7 +2,8 @@
 
 import { ArrowLeft, PlusSquare, Share, Smartphone, Sparkles } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { translations, type Language } from '@/i18n/translations';
+import { useUiStrings } from '@/i18n/I18nContext';
+import { type Language } from '@/i18n/translations';
 import { motionTiming } from '@/lib/motion';
 import { useEscapeClose } from '@/utils/useEscapeClose';
 
@@ -33,7 +34,7 @@ export default function PwaInstallGuideModal({
 
   useEscapeClose(open, onClose);
 
-  const t = translations[lang];
+  const t = useUiStrings(lang);
   const steps = [
     {
       num: '1',

@@ -16,7 +16,7 @@ import SavedList from '@/components/profile/SavedList';
 import SettingsSheet from '@/components/profile/SettingsSheet';
 import StatsSummary from '@/components/profile/StatsSummary';
 import StickerAlbum from '@/components/profile/StickerAlbum';
-import { profileCopy } from '@/components/profile/copy';
+import { useProfileCopy } from '@/components/profile/copy';
 import {
   COOKIE_CHOICE_EVENT,
   paintAppearance,
@@ -27,10 +27,10 @@ import {
   writeHapticsEnabled,
 } from '@/components/profile/persist';
 import { useEscapeClose } from '@/utils/useEscapeClose';
+import { useUiStrings } from '@/i18n/I18nContext';
 import {
   type CategoryId,
   type Language,
-  translations,
 } from '@/i18n/translations';
 import { applyAppearance, type AppearanceMode } from '@/lib/theme';
 import { logoutSession } from '@/lib/authClient';
@@ -118,8 +118,8 @@ export default function DiplomaProfileModal({
   const [paintedDark, setPaintedDark] = useState(false);
   const scrollBodyRef = useRef<HTMLDivElement>(null);
   const appearanceRef = useRef<AppearanceMode | null>(memory.appearance ?? null);
-  const t = translations[uiLang];
-  const copy = profileCopy(uiLang);
+  const t = useUiStrings(uiLang);
+  const copy = useProfileCopy(uiLang);
   const league = getLeagueInfo(memory.xp, uiLang);
 
   useEffect(() => {
@@ -287,7 +287,7 @@ export default function DiplomaProfileModal({
     onButtonPop();
     setExportingDiploma(true);
     try {
-      const asset = await generateDiplomaCertificateImage(memory, allFacts, uiLang);
+      const asset = await generateDiplomaCertificateImage(memory, allFacts, uiLang, t);
       triggerDiplomaDownload(asset.dataUrl);
     } catch {
       setToast({ message: copy.error });
@@ -301,7 +301,7 @@ export default function DiplomaProfileModal({
     onButtonPop();
     setExportingDiploma(true);
     try {
-      const asset = await generateDiplomaCertificateImage(memory, allFacts, uiLang);
+      const asset = await generateDiplomaCertificateImage(memory, allFacts, uiLang, t);
       if (
         typeof navigator.canShare === 'function' &&
         navigator.canShare({ files: [asset.file] }) &&

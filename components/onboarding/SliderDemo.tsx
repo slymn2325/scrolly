@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useUiStrings } from '@/i18n/I18nContext';
 import type { Language } from '@/i18n/translations';
-import { translations } from '@/i18n/translations';
 import { usePrefersReducedMotion } from '@/components/onboarding/usePrefersReducedMotion';
 
 const MIN = 0;
@@ -14,7 +14,7 @@ interface SliderDemoProps {
 }
 
 export default function SliderDemo({ lang }: SliderDemoProps) {
-  const copy = translations[lang];
+  const copy = useUiStrings(lang);
   const reduced = usePrefersReducedMotion();
   const trackRef = useRef<HTMLDivElement>(null);
   const [value, setValue] = useState(REST);

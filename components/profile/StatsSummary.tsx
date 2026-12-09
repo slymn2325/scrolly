@@ -2,8 +2,10 @@
 
 import React, { useMemo } from 'react';
 import TopicRadarChart from '@/components/TopicRadarChart';
-import { profileCopy } from '@/components/profile/copy';
-import { type CategoryId, type Language, translations } from '@/i18n/translations';
+import { useProfileCopy } from '@/components/profile/copy';
+import { useI18n } from '@/i18n/I18nContext';
+import { type CategoryId, type Language } from '@/i18n/translations';
+import { getLanguageMeta } from '@/lib/languages';
 import { UI_ICON_PATHS } from '@/utils/icons8Assets';
 import { getLeagueInfo, getTodayDateString, type UserMemoryState } from '@/utils/userMemory';
 import type { FactCard } from '@/utils/factsData';
@@ -53,15 +55,15 @@ export default function StatsSummary({
   onExploreCategory,
   onButtonPop,
 }: StatsSummaryProps) {
-  const t = translations[lang];
-  const copy = profileCopy(lang);
+  const { t, lang: activeUiLang } = useI18n(lang);
+  const copy = useProfileCopy(lang);
   const league = getLeagueInfo(memory.xp, lang);
   const today = getTodayDateString();
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => shiftDay(today, index - 6)), [today]);
   const active = streakSet(memory.streakDays, memory.lastActiveDate || memory.lastVisitDate);
   const goal = league.nextMinXp ?? Math.max(memory.weeklyXp, 1);
   const weeklyPct = Math.max(4, Math.min(100, Math.round((memory.weeklyXp / goal) * 100)));
-  const locale = lang === 'tr' ? 'tr-TR' : 'en-US';
+  const locale = getLanguageMeta(activeUiLang)?.bcp47 ?? (lang === 'tr' ? 'tr-TR' : 'en-US');
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
 
   const cards = [

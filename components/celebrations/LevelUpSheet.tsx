@@ -4,7 +4,9 @@ import React, { useEffect, useId, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import Button from '@/components/cikartma/Button';
 import LeagueBadge from '@/components/cikartma/LeagueBadge';
-import { translations, type Language, type TranslationDict } from '@/i18n/translations';
+import { useUiStrings } from '@/i18n/I18nContext';
+import type { UiStrings } from '@/i18n/lazyLoader';
+import { type Language } from '@/i18n/translations';
 import { sheetTransition } from '@/lib/motion';
 import { getLeagueInfo } from '@/utils/userMemory';
 import { UI_ICON_PATHS, type LeagueTierId } from '@/utils/icons8Assets';
@@ -28,7 +30,7 @@ interface LevelUpSheetProps {
 }
 
 export default function LevelUpSheet({ moment, lang, onClose }: LevelUpSheetProps) {
-  const copy = translations[lang];
+  const copy = useUiStrings(lang);
   const open = moment !== null;
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -112,7 +114,7 @@ export default function LevelUpSheet({ moment, lang, onClose }: LevelUpSheetProp
   );
 }
 
-function momentTitle(moment: LevelUpMoment, copy: TranslationDict): string {
+function momentTitle(moment: LevelUpMoment, copy: UiStrings): string {
   switch (moment.kind) {
     case 'league':
       return copy.leagueUpTitle;

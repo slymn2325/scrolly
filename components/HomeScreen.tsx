@@ -52,8 +52,9 @@ export default async function HomeScreen({ lang }: { lang: 'tr' | 'en' }) {
     fetchVocabularyWithSourceServer(),
   ]);
   const initialUiLang: EnabledLanguageCode =
-    normalizeEnabledLanguage(cookieStore.get(UI_LANG_COOKIE_NAME)?.value) ||
     normalizeEnabledLanguage(hdrs.get('x-scrolly-lang')) ||
+    normalizeEnabledLanguage(hdrs.get('x-middleware-request-x-scrolly-lang')) ||
+    normalizeEnabledLanguage(cookieStore.get(UI_LANG_COOKIE_NAME)?.value) ||
     normalizeEnabledLanguage(cookieStore.get(LANG_COOKIE_NAME)?.value) ||
     lang;
   const initialUiStrings =

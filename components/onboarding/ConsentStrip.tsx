@@ -2,8 +2,8 @@
 
 import React, { useId, useState } from 'react';
 import Link from 'next/link';
+import { useUiStrings } from '@/i18n/I18nContext';
 import type { Language } from '@/i18n/translations';
-import { translations } from '@/i18n/translations';
 import type { ConsentChoice } from '@/utils/consent';
 
 interface ConsentStripProps {
@@ -13,7 +13,7 @@ interface ConsentStripProps {
 }
 
 export default function ConsentStrip({ lang, accepted, onChoice }: ConsentStripProps) {
-  const copy = translations[lang];
+  const copy = useUiStrings(lang);
   const detailsId = useId();
   const [open, setOpen] = useState(false);
 

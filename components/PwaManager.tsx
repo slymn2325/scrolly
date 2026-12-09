@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { Wifi, WifiOff } from 'lucide-react';
-import { type Language, translations } from '@/i18n/translations';
+import { useUiStrings } from '@/i18n/I18nContext';
+import { type Language } from '@/i18n/translations';
 import { useVerifiedOfflineStatus } from '@/utils/networkStatus';
 
 interface PwaManagerProps {
@@ -24,7 +25,7 @@ export default function PwaManager({ lang }: PwaManagerProps) {
     }
   }, []);
 
-  const t = translations[lang];
+  const t = useUiStrings(lang);
 
   if (!isOnline) {
     return (

@@ -17,8 +17,9 @@ import CardMediaStage from '@/components/CardMediaStage';
 import CategoryMotionArt from '@/components/CategoryMotionArt';
 import FactIcon from '@/components/FactIcon';
 import MediaAttributionBadge from '@/components/MediaAttributionBadge';
-import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
-import { getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import { useUiStrings } from '@/i18n/I18nContext';
+import { type UiStrings } from '@/i18n/lazyLoader';
+import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { trackEvent } from '@/lib/telemetry';
@@ -243,7 +244,8 @@ export default function FactDetailPage({
   const uiDir = getLanguageMeta(activeUiLang)?.dir ?? 'ltr';
   const chrome = getUiChromeCopy(activeUiLang);
   const sectionCopy = DETAIL_SECTION_COPY[activeUiLang] ?? DETAIL_SECTION_COPY.en;
-  const t = uiStrings ?? getSyncUiStrings(activeUiLang) ?? translations[baseLang];
+  const contextUiStrings = useUiStrings(activeUiLang);
+  const t = uiStrings ?? contextUiStrings;
   const localized = useMemo(
     () => resolveClientFactContent(fact, activeUiLang, translatedContent),
     [fact, activeUiLang, translatedContent]

@@ -456,7 +456,7 @@ export default function LanguagePickerBar({
             {selection.uiLang.toUpperCase()}
           </span>
           <span aria-hidden="true" className="text-cik-cta">
-            →
+            {(uiMeta?.dir ?? 'ltr') === 'rtl' ? '←' : '→'}
           </span>
           <span className="rounded-md bg-cik-surface px-1.5 py-0.5 font-extrabold uppercase ring-1 ring-cik-line">
             {selection.targetLang.toUpperCase()}

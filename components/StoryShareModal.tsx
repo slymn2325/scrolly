@@ -283,7 +283,7 @@ export default function StoryShareModal({
 
     const frameId = window.requestAnimationFrame(() => {
       void import('@/utils/storyCanvasGenerator')
-        .then(({ generateStoryCardImage }) => generateStoryCardImage(localizedFact, baseLang))
+        .then(({ generateStoryCardImage }) => generateStoryCardImage(localizedFact, baseLang, t))
         .then((res) => {
           if (cancelled) {
             if (res.dataUrl.startsWith('blob:')) URL.revokeObjectURL(res.dataUrl);

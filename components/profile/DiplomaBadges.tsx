@@ -4,8 +4,9 @@ import React from 'react';
 import { Download, Share } from 'lucide-react';
 import Button from '@/components/cikartma/Button';
 import LeagueBadge from '@/components/cikartma/LeagueBadge';
-import { profileCopy } from '@/components/profile/copy';
-import { CATEGORIES, getCategoryMeta, type CategoryId, type Language, translations } from '@/i18n/translations';
+import { useProfileCopy } from '@/components/profile/copy';
+import { useUiStrings } from '@/i18n/I18nContext';
+import { CATEGORIES, getCategoryMeta, type CategoryId, type Language } from '@/i18n/translations';
 import { UI_ICON_PATHS } from '@/utils/icons8Assets';
 import { getLeagueInfo, type UserMemoryState } from '@/utils/userMemory';
 import type { FactCard } from '@/utils/factsData';
@@ -29,8 +30,8 @@ export default function DiplomaBadges({
   onDownload,
   onShare,
 }: DiplomaBadgesProps) {
-  const t = translations[lang];
-  const copy = profileCopy(lang);
+  const t = useUiStrings(lang);
+  const copy = useProfileCopy(lang);
   const league = getLeagueInfo(memory.xp, lang);
   const categories = CATEGORIES.filter((category) => category.id !== 'all');
 

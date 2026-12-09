@@ -5,9 +5,9 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { Pencil } from 'lucide-react';
 import IconButton from '@/components/cikartma/IconButton';
 import LeagueBadge from '@/components/cikartma/LeagueBadge';
-import { profileCopy } from '@/components/profile/copy';
+import { useProfileCopy } from '@/components/profile/copy';
+import { useUiStrings } from '@/i18n/I18nContext';
 import type { Language } from '@/i18n/translations';
-import { translations } from '@/i18n/translations';
 import { motionSpring, motionTiming } from '@/lib/motion';
 import { UI_ICON_PATHS } from '@/utils/icons8Assets';
 import { getLeagueInfo, localizeDisplayNickname, type UserMemoryState } from '@/utils/userMemory';
@@ -76,8 +76,8 @@ function XpRing({
 }
 
 export default function ProfileHeader({ lang, memory, focusNonce, onUpdateNickname }: ProfileHeaderProps) {
-  const t = translations[lang];
-  const copy = profileCopy(lang);
+  const t = useUiStrings(lang);
+  const copy = useProfileCopy(lang);
   const league = getLeagueInfo(memory.xp, lang);
   const level = Math.max(1, Math.floor(Math.max(0, memory.xp) / 200) + 1);
   const levelText = lang === 'tr' ? `Sv. ${level}` : `Lv. ${level}`;

@@ -19,13 +19,12 @@ import {
 import CategoryIcon from '@/components/CategoryIcon';
 import DailyTripleGame from '@/components/DailyTripleGame';
 import { IconButton } from '@/components/cikartma';
-import { getSyncUiStrings } from '@/i18n/lazyLoader';
+import { useUiStrings } from '@/i18n/I18nContext';
 import {
   CATEGORIES,
   getCategoryMeta,
   type CategoryId,
   type Language,
-  translations,
 } from '@/i18n/translations';
 import type { DailyTripleBundle } from '@/lib/dailyTriple';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
@@ -90,7 +89,7 @@ export default function QuizHubModal({
   onButtonPop,
 }: QuizHubModalProps) {
   const activeUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
-  const t = getSyncUiStrings(activeUiLang) ?? translations[lang];
+  const t = useUiStrings(activeUiLang);
   const isPage = presentation === 'page';
   const reduced = useReducedMotion() === true;
   const clampedRecent = Math.min(5, Math.max(0, recentCount));

@@ -1,4 +1,5 @@
-import { CATEGORIES, type CategoryId, getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
+import { CATEGORIES, type CategoryId, getCategoryMeta, type Language } from '@/i18n/translations';
 import type { FactCard } from '@/types/fact';
 import { loadImageElement, UI_ICON_PATHS } from '@/utils/icons8Assets';
 import { drawSoyulanS, type GeneratedCanvasAsset } from '@/utils/storyCanvasGenerator';
@@ -49,7 +50,8 @@ function drawRoundedRect(
 export async function generateDiplomaCertificateImage(
   memory: UserMemoryState,
   allFacts: FactCard[],
-  lang: Language
+  lang: Language,
+  uiStrings?: UiStrings
 ): Promise<GeneratedCanvasAsset> {
   const WIDTH = 1600;
   const HEIGHT = 1120;
@@ -62,7 +64,7 @@ export async function generateDiplomaCertificateImage(
     throw new Error('2D canvas context unavailable');
   }
 
-  const t = translations[lang];
+  const t = uiStrings ?? getSyncUiStrings(lang);
   const league = getLeagueInfo(memory.xp, lang);
   const categoryList = CATEGORIES.filter((c) => c.id !== 'all');
 

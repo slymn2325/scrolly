@@ -1,7 +1,8 @@
 import React from 'react';
 import Script from 'next/script';
-import type { Language } from '@/i18n/translations';
+import { getUiDirection } from '@/i18n/lazyLoader';
 import { fontVariableClassName } from '@/lib/fonts';
+import type { EnabledLanguageCode } from '@/lib/languages';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
 
 const RAW_GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || 'GTM-TQ6VVKM7';
@@ -27,12 +28,16 @@ gtag('consent', 'default', {
 });
 try {
   var searchStr = window.location.search || '';
-  var hasLangEn = /(?:^|[?&])lang=en(?:&|$)/.test(searchStr);
-  var hasLangTr = /(?:^|[?&])lang=tr(?:&|$)/.test(searchStr);
-  if (hasLangEn || window.location.pathname === '/en' || window.location.pathname.indexOf('/en/') === 0) {
-    document.documentElement.lang = 'en';
-  } else if (hasLangTr) {
-    document.documentElement.lang = 'tr';
+  var pathname = window.location.pathname || '';
+  var queryMatch = /(?:^|[?&])lang=(tr|en|es|de|fr|it|pt|ja|ko|ar|ru|zh)(?:&|$)/i.exec(searchStr);
+  var pathMatch = /^\\/(tr|en|es|de|fr|it|pt|ja|ko|ar|ru|zh)(?:\\/|$)/i.exec(pathname);
+  var resolvedLang = (pathMatch && pathMatch[1]) || (queryMatch && queryMatch[1]) || '';
+  if (resolvedLang) {
+    resolvedLang = resolvedLang.toLowerCase();
+    document.documentElement.lang = resolvedLang;
+    document.documentElement.dir = resolvedLang === 'ar' ? 'rtl' : 'ltr';
+  } else if (document.documentElement.lang === 'ar') {
+    document.documentElement.dir = 'rtl';
   }
   var root = document.documentElement;
   function scrollyApplyTheme() {
@@ -69,14 +74,16 @@ try {
 `.trim();
 
 interface RootHtmlShellProps {
-  lang: Language;
+  lang: EnabledLanguageCode;
+  dir?: 'ltr' | 'rtl';
   jsonLd?: Record<string, unknown>;
   children: React.ReactNode;
 }
 
-export default function RootHtmlShell({ lang, jsonLd, children }: RootHtmlShellProps) {
+export default function RootHtmlShell({ lang, dir, jsonLd, children }: RootHtmlShellProps) {
+  const resolvedDir = dir ?? getUiDirection(lang);
   return (
-    <html lang={lang} className={fontVariableClassName} suppressHydrationWarning>
+    <html lang={lang} dir={resolvedDir} className={fontVariableClassName} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

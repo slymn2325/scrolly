@@ -2,8 +2,8 @@
 
 import React, { useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { useUiStrings } from '@/i18n/I18nContext';
 import type { Language } from '@/i18n/translations';
-import { translations } from '@/i18n/translations';
 import { pressTransition } from '@/lib/motion';
 
 export type ProfilePane = 'ozet' | 'album' | 'saved' | 'diploma';
@@ -17,12 +17,12 @@ interface ProfileTabsProps {
 const PANES: ProfilePane[] = ['ozet', 'album', 'saved', 'diploma'];
 
 export default function ProfileTabs({ lang, pane, onSelect }: ProfileTabsProps) {
-  const t = translations[lang];
+  const t = useUiStrings(lang);
   const reduced = useReducedMotion() === true;
   const listRef = useRef<HTMLDivElement>(null);
   const labels: Record<ProfilePane, string> = {
-    ozet: lang === 'tr' ? 'Özet & Tekrar Kuyruğu' : 'Summary & Review Queue',
-    album: lang === 'tr' ? 'Albüm / Rozetler' : 'Album / Badges',
+    ozet: t.profileTabSummary,
+    album: t.profileTabAlbum,
     saved: t.profileTabSaved,
     diploma: t.profileTabDiploma,
   };

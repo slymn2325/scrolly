@@ -1,127 +1,124 @@
+import { useUiStrings } from '@/i18n/I18nContext';
+import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import type { Language } from '@/i18n/translations';
 
-const copy = {
-  tr: {
-    appearance: 'Görünüm',
-    light: 'Açık',
-    dark: 'Koyu',
-    system: 'Sistem',
-    language: 'Dil',
-    turkish: 'Türkçe',
-    english: 'English',
-    sound: 'Ses',
-    haptics: 'Titreşim',
-    on: 'Açık',
-    off: 'Kapalı',
-    cookies: 'Çerez tercihleri',
-    cookiesOn: 'Kabul edildi',
-    cookiesOff: 'Reddedildi',
-    account: 'Hesap',
-    connected: 'E-posta bağlı',
-    signOut: 'Çıkış yap',
-    connect: 'E-posta ile bağla',
-    connectBody: 'XP, seri ve defterini yedekle.',
-    resetTitle: 'Hafızayı sıfırla?',
-    resetBody: 'Okuma geçmişin ve kayıtların silinir.',
-    resetConfirm: 'Sıfırla',
-    cancel: 'Vazgeç',
-    legal: 'Yasal',
-    privacy: 'Gizlilik',
-    contact: 'İletişim',
-    about: 'Hakkımızda',
-    terms: 'Koşullar',
-    version: 'Sürüm',
-    albumEmptyTitle: 'Albüm boş',
-    albumEmptyBody: 'Henüz toplanan çıkartma yok.',
-    backToFeed: 'Akışa dön',
-    savedFilter: 'Kayıtlı',
-    likedFilter: 'Beğenilen',
-    vocabFilter: 'Kelime defteri',
-    remove: 'Kaldır',
-    undo: 'Geri al',
-    removed: 'Kaldırıldı.',
-    scrolla: 'Scrolla',
-    weeklyXp: 'Haftalık XP',
-    streakCalendar: 'Seri takvimi',
-    editNick: 'Takma adı düzenle',
-    xpRing: 'XP halkası',
-    locked: 'Kilitli',
-    error: 'Bir şeyler ters gitti. Tekrar dene.',
-    offline: 'Çevrimdışısın. Kaydettiğin kartlar burada.',
-    vocabEmpty: 'Henüz kelime kaydetmedin. Kelime kartlarında Kaydet’e dokun.',
-    editFromHeader: 'Takma adını üstten düzenle',
-    themeToLight: 'Açık tema',
-    themeToDark: 'Koyu tema',
-    soundOn: 'Sesi kapat',
-    soundOff: 'Sesi aç',
-  },
-  en: {
-    appearance: 'Appearance',
-    light: 'Light',
-    dark: 'Dark',
-    system: 'System',
-    language: 'Language',
-    turkish: 'Türkçe',
-    english: 'English',
-    sound: 'Sound',
-    haptics: 'Vibration',
-    on: 'On',
-    off: 'Off',
-    cookies: 'Cookie choices',
-    cookiesOn: 'Accepted',
-    cookiesOff: 'Declined',
-    account: 'Account',
-    connected: 'Email connected',
-    signOut: 'Sign out',
-    connect: 'Connect email',
-    connectBody: 'Back up XP, streak, and your notebook.',
-    resetTitle: 'Reset memory?',
-    resetBody: 'Your reading history and saved cards will be cleared.',
-    resetConfirm: 'Reset',
-    cancel: 'Cancel',
-    legal: 'Legal',
-    privacy: 'Privacy',
-    contact: 'Contact',
-    about: 'About',
-    terms: 'Terms',
-    version: 'Version',
-    albumEmptyTitle: 'Album is empty',
-    albumEmptyBody: 'No stickers collected yet.',
-    backToFeed: 'Back to feed',
-    savedFilter: 'Saved',
-    likedFilter: 'Liked',
-    vocabFilter: 'Word notebook',
-    remove: 'Remove',
-    undo: 'Undo',
-    removed: 'Removed.',
-    scrolla: 'Scrolla',
-    weeklyXp: 'Weekly XP',
-    streakCalendar: 'Streak calendar',
-    editNick: 'Edit nickname',
-    xpRing: 'XP ring',
-    locked: 'Locked',
-    error: 'Something went wrong. Try again.',
-    offline: "You're offline. Your saved cards are here.",
-    vocabEmpty: 'No saved words yet. Tap Save on a vocabulary card.',
-    editFromHeader: 'Edit your nickname from the header',
-    themeToLight: 'Light theme',
-    themeToDark: 'Dark theme',
-    soundOn: 'Mute',
-    soundOff: 'Sound on',
-  },
-} as const;
+export interface ProfileCopy {
+  appearance: string;
+  light: string;
+  dark: string;
+  system: string;
+  language: string;
+  turkish: string;
+  english: string;
+  sound: string;
+  haptics: string;
+  on: string;
+  off: string;
+  cookies: string;
+  cookiesOn: string;
+  cookiesOff: string;
+  account: string;
+  connected: string;
+  signOut: string;
+  connect: string;
+  connectBody: string;
+  resetTitle: string;
+  resetBody: string;
+  resetConfirm: string;
+  cancel: string;
+  legal: string;
+  privacy: string;
+  contact: string;
+  about: string;
+  terms: string;
+  version: string;
+  albumEmptyTitle: string;
+  albumEmptyBody: string;
+  backToFeed: string;
+  savedFilter: string;
+  likedFilter: string;
+  vocabFilter: string;
+  remove: string;
+  undo: string;
+  removed: string;
+  scrolla: string;
+  weeklyXp: string;
+  streakCalendar: string;
+  editNick: string;
+  xpRing: string;
+  locked: string;
+  error: string;
+  offline: string;
+  vocabEmpty: string;
+  editFromHeader: string;
+  themeToLight: string;
+  themeToDark: string;
+  soundOn: string;
+  soundOff: string;
+}
 
-export type ProfileCopy = (typeof copy)[Language];
+export function profileCopyFromUiStrings(t: UiStrings): ProfileCopy {
+  return {
+    appearance: t.profileAppearance,
+    light: t.profileLight,
+    dark: t.profileDark,
+    system: t.profileSystem,
+    language: t.profileLanguage,
+    turkish: t.profileTurkish,
+    english: t.profileEnglish,
+    sound: t.profileSound,
+    haptics: t.profileHaptics,
+    on: t.profileOn,
+    off: t.profileOff,
+    cookies: t.profileCookies,
+    cookiesOn: t.profileCookiesOn,
+    cookiesOff: t.profileCookiesOff,
+    account: t.profileAccount,
+    connected: t.profileConnected,
+    signOut: t.profileSignOut,
+    connect: t.profileConnect,
+    connectBody: t.profileConnectBody,
+    resetTitle: t.profileResetTitle,
+    resetBody: t.profileResetBody,
+    resetConfirm: t.profileResetConfirm,
+    cancel: t.profileCancel,
+    legal: t.profileLegal,
+    privacy: t.profilePrivacy,
+    contact: t.profileContact,
+    about: t.profileAbout,
+    terms: t.profileTerms,
+    version: t.profileVersion,
+    albumEmptyTitle: t.profileAlbumEmptyTitle,
+    albumEmptyBody: t.profileAlbumEmptyBody,
+    backToFeed: t.profileBackToFeed,
+    savedFilter: t.profileSavedFilter,
+    likedFilter: t.profileLikedFilter,
+    vocabFilter: t.profileVocabFilter,
+    remove: t.profileRemove,
+    undo: t.profileUndo,
+    removed: t.profileRemoved,
+    scrolla: t.profileScrolla,
+    weeklyXp: t.profileWeeklyXp,
+    streakCalendar: t.profileStreakCalendar,
+    editNick: t.profileEditNick,
+    xpRing: t.profileXpRing,
+    locked: t.profileLocked,
+    error: t.profileError,
+    offline: t.profileOffline,
+    vocabEmpty: t.profileVocabEmpty,
+    editFromHeader: t.profileEditFromHeader,
+    themeToLight: t.profileThemeToLight,
+    themeToDark: t.profileThemeToDark,
+    soundOn: t.profileSoundMute,
+    soundOff: t.profileSoundUnmute,
+  };
+}
 
-export function profileCopy(lang: Language): ProfileCopy {
-  switch (lang) {
-    case 'tr':
-      return copy.tr;
-    case 'en':
-      return copy.en;
-    default: {
-      const neverLang: never = lang;
-      return neverLang;
-    }
-  }
+export function useProfileCopy(fallbackLang?: Language | string): ProfileCopy {
+  const t = useUiStrings(fallbackLang);
+  return profileCopyFromUiStrings(t);
+}
+
+export function profileCopy(lang: Language | string): ProfileCopy {
+  return profileCopyFromUiStrings(getSyncUiStrings(lang));
 }

@@ -257,7 +257,7 @@ export default function ExploreTopHeader({
             {activeUiLang.toUpperCase()}
           </span>
           <span aria-hidden="true" className="pointer-events-none text-cik-cta">
-            →
+            {uiDir === 'rtl' ? '←' : '→'}
           </span>
           <span className="pointer-events-none rounded-md bg-cik-surface px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-cik-text ring-1 ring-cik-line">
             {targetLang.toUpperCase()}

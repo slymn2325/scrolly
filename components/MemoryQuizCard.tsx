@@ -16,11 +16,11 @@ import {
 } from 'lucide-react';
 import type { DuelChallengeConfig } from '@/components/DuelModal';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
+import { useUiStrings } from '@/i18n/I18nContext';
 import {
   type CategoryFilter,
   getCategoryMeta,
   type Language,
-  translations,
   VOCABULARY_META,
 } from '@/i18n/translations';
 import type { VocabPartOfSpeech, VocabularyCard } from '@/types/vocabulary';
@@ -381,7 +381,7 @@ export default function MemoryQuizCard({
     });
   }, [questions, duelConfig, quizMode, vocabularyPool]);
 
-  const t = translations[lang];
+  const t = useUiStrings(lang);
   const currentEntry = effectiveQuestions[currentIndex];
   const localized = currentEntry?.[lang];
   const catMeta = currentEntry

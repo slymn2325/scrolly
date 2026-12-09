@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
-import { type Language, translations } from '@/i18n/translations';
+import { useUiStrings } from '@/i18n/I18nContext';
+import { type Language } from '@/i18n/translations';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/fluentAssets';
 import { motionTiming } from '@/lib/motion';
 import { useVerifiedOfflineStatus } from '@/utils/networkStatus';
@@ -27,7 +28,7 @@ export default function OfflineManager({ lang }: OfflineManagerProps) {
   const isOffline = useVerifiedOfflineStatus();
   const [dismissed, setDismissed] = useState(false);
   const reduced = useReducedMotion() === true;
-  const t = translations[lang];
+  const t = useUiStrings(lang);
 
   useEffect(() => {
     setDismissed(false);

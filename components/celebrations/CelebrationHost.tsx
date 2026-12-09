@@ -13,7 +13,8 @@ import {
 } from '@/components/celebrations/storage';
 import StickerFly from '@/components/celebrations/StickerFly';
 import StickerSlap from '@/components/celebrations/StickerSlap';
-import { translations, type Language } from '@/i18n/translations';
+import { useUiStrings } from '@/i18n/I18nContext';
+import { type Language } from '@/i18n/translations';
 import { vibrateSuccess } from '@/utils/haptics';
 import { getLeagueInfo, XP_GAINED_EVENT, type XpGainedDetail } from '@/utils/userMemory';
 import type { LeagueTierId } from '@/utils/icons8Assets';
@@ -61,7 +62,7 @@ function celebrateHaptic(): void {
 }
 
 export default function CelebrationHost({ lang }: CelebrationHostProps) {
-  const copy = translations[lang];
+  const copy = useUiStrings(lang);
   const [mounted, setMounted] = useState(false);
   const [firstOpen, setFirstOpen] = useState(false);
   const [slapOpen, setSlapOpen] = useState(false);

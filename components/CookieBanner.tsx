@@ -3,7 +3,8 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { type Language, translations } from '@/i18n/translations';
+import { useUiStrings } from '@/i18n/I18nContext';
+import { type Language } from '@/i18n/translations';
 import { motionTiming } from '@/lib/motion';
 
 interface CookieBannerProps {
@@ -25,13 +26,13 @@ export default function CookieBanner({
   onDecline,
   onDismiss: _onDismiss,
 }: CookieBannerProps) {
-  const t = translations[lang];
+  const t = useUiStrings(lang);
   const reduced = useReducedMotion() === true;
   const [showChoices, setShowChoices] = useState(false);
   const [bottomPx, setBottomPx] = useState(80);
-  const acceptLabel = lang === 'tr' ? 'Kabul et' : 'Accept';
-  const settingsLabel = lang === 'tr' ? 'Ayarlar' : 'Settings';
-  const declineLabel = lang === 'tr' ? 'Reddet' : 'Decline';
+  const acceptLabel = t.onboardingConsentAccept;
+  const settingsLabel = t.onboardingConsentSettings;
+  const declineLabel = t.onboardingConsentDecline;
 
   useEffect(() => {
     if (!visible) {

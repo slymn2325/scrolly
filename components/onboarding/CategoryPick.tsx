@@ -2,11 +2,11 @@
 
 import React, { useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
+import { useI18n } from '@/i18n/I18nContext';
 import {
   getCategoriesBySuperGroup,
   getCategoryLabel,
   SUPER_GROUPS,
-  translations,
   type CategoryFilter,
   type CategorySuperGroupId,
   type Language,
@@ -22,9 +22,8 @@ interface CategoryPickProps {
 
 export default function CategoryPick({ lang, selected, onSelect }: CategoryPickProps) {
   const [activeGroup, setActiveGroup] = useState<CategorySuperGroupId>('all');
-  const uiLang: EnabledLanguageCode = normalizeEnabledLanguage(lang) ?? 'en';
-  const legacyLang: Language = uiLang === 'tr' ? 'tr' : 'en';
-  const copy = translations[legacyLang];
+  const { t: copy, lang: contextLang } = useI18n(lang);
+  const uiLang: EnabledLanguageCode = normalizeEnabledLanguage(contextLang) ?? normalizeEnabledLanguage(lang) ?? 'en';
 
   const visibleCategories = useMemo(
     () => getCategoriesBySuperGroup(activeGroup),

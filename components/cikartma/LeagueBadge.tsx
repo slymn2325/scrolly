@@ -1,5 +1,9 @@
+'use client';
+
 import React from 'react';
-import { translations, type Language } from '@/i18n/translations';
+import { useUiStrings } from '@/i18n/I18nContext';
+import type { UiStrings } from '@/i18n/lazyLoader';
+import type { Language } from '@/i18n/translations';
 import type { LeagueTierId } from '@/utils/icons8Assets';
 
 interface LeagueBadgeProps {
@@ -8,8 +12,7 @@ interface LeagueBadgeProps {
   lang?: Language;
 }
 
-function leagueLabel(tier: LeagueTierId, lang: Language): string {
-  const copy = translations[lang];
+function leagueLabel(tier: LeagueTierId, copy: UiStrings): string {
   switch (tier) {
     case 'bronze':
       return copy.leagueBronze;
@@ -29,10 +32,11 @@ function leagueLabel(tier: LeagueTierId, lang: Language): string {
 }
 
 export default function LeagueBadge({ tier, size = 48, lang = 'tr' }: LeagueBadgeProps) {
+  const copy = useUiStrings(lang);
   return (
     <img
       src={`/brand/leagues/${tier}.svg`}
-      alt={leagueLabel(tier, lang)}
+      alt={leagueLabel(tier, copy)}
       width={size}
       height={size}
       className="object-contain"

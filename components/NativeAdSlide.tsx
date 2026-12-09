@@ -4,7 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowDown, BookOpen, Compass, Info, Megaphone, Sparkles } from 'lucide-react';
-import { type Language, translations } from '@/i18n/translations';
+import { useUiStrings } from '@/i18n/I18nContext';
+import { type Language } from '@/i18n/translations';
 import { getTotalCardsViewed } from '@/utils/userMemory';
 
 const ADSENSE_CLIENT_ID = 'ca-pub-1368005726792126';
@@ -63,7 +64,7 @@ export default function NativeAdSlide({
   cookieBannerVisible = false,
   onSkip,
 }: NativeAdSlideProps) {
-  const t = translations[lang];
+  const t = useUiStrings(lang);
   const tip = LAB_GUIDE_TIPS[adIndex % LAB_GUIDE_TIPS.length][lang];
   const insRef = useRef<HTMLModElement | null>(null);
   const pushedSlotKeyRef = useRef<string | null>(null);

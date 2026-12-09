@@ -3,7 +3,8 @@
 import React from 'react';
 import { ArrowDown, ListChecks } from 'lucide-react';
 import { Button } from '@/components/cikartma';
-import { type Language, translations } from '@/i18n/translations';
+import { useUiStrings } from '@/i18n/I18nContext';
+import { type Language } from '@/i18n/translations';
 
 interface QuizCtaSlideProps {
   lang: Language;
@@ -20,7 +21,7 @@ export default function QuizCtaSlide({
   onOpenQuizHub,
   onSkipNext,
 }: QuizCtaSlideProps) {
-  const t = translations[lang];
+  const t = useUiStrings(lang);
   const ready = Math.min(5, recentReadCount);
 
   return (

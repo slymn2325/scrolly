@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import EmptyState from '@/components/cikartma/EmptyState';
-import { profileCopy } from '@/components/profile/copy';
+import { useProfileCopy } from '@/components/profile/copy';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { motionSpring, motionTiming } from '@/lib/motion';
 import type { FactCard } from '@/utils/factsData';
@@ -16,7 +16,7 @@ interface StickerAlbumProps {
 }
 
 export default function StickerAlbum({ lang, seenIds, allFacts, onBackToFeed }: StickerAlbumProps) {
-  const copy = profileCopy(lang);
+  const copy = useProfileCopy(lang);
   const reduced = useReducedMotion() === true;
   const knownRef = useRef<Set<string> | null>(null);
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());

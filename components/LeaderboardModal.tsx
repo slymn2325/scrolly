@@ -19,7 +19,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { type Language, translations } from '@/i18n/translations';
+import { useUiStrings } from '@/i18n/I18nContext';
+import { type Language } from '@/i18n/translations';
 import { DOCK_ICON_MAP, UI_ICON_PATHS } from '@/utils/icons8Assets';
 import {
   fetchLeaderboardEntries,
@@ -70,7 +71,7 @@ export default function LeaderboardModal({
 }: LeaderboardModalProps) {
   const isPage = presentation === 'page';
   const activeVisible = isVisible ?? open;
-  const t = translations[lang];
+  const t = useUiStrings(lang);
   const initialTab: ActiveLeaderboardSubTab = initialLeagueCode ? 'friends' : 'weekly';
   const [activeTab, setActiveTab] = useState<ActiveLeaderboardSubTab>(initialTab);
   const initialCached =

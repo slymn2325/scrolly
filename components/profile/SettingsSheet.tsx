@@ -6,10 +6,10 @@ import Link from 'next/link';
 import { AlertTriangle, Bell, BellOff, LogOut, Mail, MailCheck } from 'lucide-react';
 import Button from '@/components/cikartma/Button';
 import Sheet from '@/components/cikartma/Sheet';
-import { profileCopy } from '@/components/profile/copy';
+import { useProfileCopy } from '@/components/profile/copy';
+import { useUiStrings } from '@/i18n/I18nContext';
 import type { AppearanceMode } from '@/lib/theme';
 import type { Language } from '@/i18n/translations';
-import { translations } from '@/i18n/translations';
 import type { UserMemoryState } from '@/utils/userMemory';
 
 const APP_VERSION = '1.0.0';
@@ -127,8 +127,8 @@ export default function SettingsSheet({
   onPwa,
   onNavigate,
 }: SettingsSheetProps) {
-  const t = translations[lang];
-  const copy = profileCopy(lang);
+  const t = useUiStrings(lang);
+  const copy = useProfileCopy(lang);
   const [confirmReset, setConfirmReset] = useState(false);
   const [mounted, setMounted] = useState(false);
   const privacyHref = lang === 'en' ? '/privacy?lang=en&from=profile' : '/privacy?from=profile';

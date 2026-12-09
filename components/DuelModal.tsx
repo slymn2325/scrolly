@@ -32,12 +32,12 @@ import GiphyReactionPicker, {
   type GiphyReactionItemDisplay,
   type ReactionGifSelection,
 } from '@/components/GiphyReactionPicker';
+import { useUiStrings } from '@/i18n/I18nContext';
 import {
   CATEGORIES,
   CATEGORY_SELECTOR_OPTIONS,
   type CategoryFilter,
   type Language,
-  translations,
 } from '@/i18n/translations';
 import {
   getArenaRoundRemainingSec,
@@ -268,7 +268,7 @@ export default function DuelModal({
   onClose,
   onButtonPop,
 }: DuelModalProps) {
-  const t = translations[lang];
+  const t = useUiStrings(lang);
   const isPage = presentation === 'page';
 
   const [nickname, setNickname] = useState<string>(defaultNickname || t.duelDefaultName);

@@ -82,6 +82,16 @@ export function getSyncUiStrings(lang: string): UiStrings {
   return localeCache.get(code) ?? (translations.en as UiStrings);
 }
 
+export function seedUiStrings(lang: string, strings: Partial<Record<string, string>> | UiStrings | null | undefined): UiStrings {
+  const code = normalizeEnabledLanguage(lang) ?? 'en';
+  if (!strings) {
+    return getSyncUiStrings(code);
+  }
+  const merged = mergeWithFallback(strings as Record<string, unknown>);
+  localeCache.set(code, merged);
+  return merged;
+}
+
 export async function loadUiStrings(
   lang: string,
   overrides?: Partial<Record<string, string>> | null

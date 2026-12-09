@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import IconButton from '@/components/cikartma/IconButton';
-import { translations, type Language } from '@/i18n/translations';
+import { useUiStrings } from '@/i18n/I18nContext';
 import { sheetDismiss, sheetTransition } from '@/lib/motion';
 
 interface SheetProps {
@@ -28,8 +28,8 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
   const startedOnHandleRef = useRef(false);
   const dragControls = useDragControls();
   const reduced = useReducedMotion() === true;
+  const t = useUiStrings();
   const [mounted, setMounted] = useState(false);
-  const [lang, setLang] = useState<Language>('tr');
   const [dragY, setDragY] = useState(0);
   const [isTouchDragging, setIsTouchDragging] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
@@ -52,7 +52,6 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
       startedOnHandleRef.current = false;
       return;
     }
-    setLang(document.documentElement.lang === 'en' ? 'en' : 'tr');
   }, [open]);
 
   useEffect(() => {
@@ -131,7 +130,7 @@ export default function Sheet({ open, title, onClose, children, closeLabel }: Sh
 
   if (!mounted) return null;
 
-  const resolvedClose = closeLabel ?? translations[lang].sheetClose;
+  const resolvedClose = closeLabel ?? t.sheetClose;
 
   const beginSwipe = (clientY: number, fromHandle: boolean) => {
     const scrollTop = scrollBodyRef.current?.scrollTop ?? 0;

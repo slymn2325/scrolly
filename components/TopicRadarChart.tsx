@@ -3,11 +3,11 @@
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Compass, Sparkles, Target } from 'lucide-react';
+import { useI18n } from '@/i18n/I18nContext';
 import {
   type CategoryId,
   getCategoryMeta,
   type Language,
-  translations,
 } from '@/i18n/translations';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { FactCard } from '@/types/fact';
@@ -199,8 +199,8 @@ export default function TopicRadarChart({
   onButtonPop,
 }: TopicRadarChartProps) {
   const safeLang: Language = lang === 'en' ? 'en' : 'tr';
-  const langCode = normalizeEnabledLanguage(lang) ?? safeLang;
-  const t = translations[safeLang];
+  const { t, lang: activeUiLang } = useI18n(safeLang);
+  const langCode = normalizeEnabledLanguage(activeUiLang) ?? safeLang;
   const radarCopy = getRadarCopy(langCode);
   const reduced = useReducedMotion() === true;
 

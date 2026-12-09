@@ -42,15 +42,16 @@ import {
   type CefrLevelFilter,
   type LanguagePairSelection,
 } from '@/components/LanguagePickerBar';
+import { I18nProvider } from '@/i18n/I18nContext';
 import {
   getSyncUiStrings,
   getUiDirection,
   loadUiStrings,
+  seedUiStrings,
   type UiStrings,
 } from '@/i18n/lazyLoader';
 import {
   SUPER_GROUPS,
-  translations,
   type CategoryFilter,
   type CategoryId,
   type CategorySuperGroupId,
@@ -630,8 +631,10 @@ export default function HomeClient({
   const [uiLang, setUiLang] = useState<EnabledLanguageCode>(resolvedInitialUiLang);
   const uiLangRef = useRef<EnabledLanguageCode>(resolvedInitialUiLang);
   uiLangRef.current = uiLang;
-  const [uiStrings, setUiStrings] = useState<UiStrings>(
-    () => initialUiStrings ?? getSyncUiStrings(resolvedInitialUiLang)
+  const [uiStrings, setUiStrings] = useState<UiStrings>(() =>
+    initialUiStrings
+      ? seedUiStrings(resolvedInitialUiLang, initialUiStrings)
+      : getSyncUiStrings(resolvedInitialUiLang)
   );
   const [nativeLang, setNativeLang] = useState<EnabledLanguageCode>(resolvedInitialUiLang);
   const [targetLang, setTargetLang] = useState<EnabledLanguageCode>(() =>
@@ -2883,9 +2886,8 @@ export default function HomeClient({
   );
 
   const handleRequestPwaInstall = useCallback(() => {
-    const activeLang = memoryRef.current.lang === 'en' ? 'en' : 'tr';
     if (checkIsStandalone()) {
-      showToast(translations[activeLang].pwaAlreadyInstalledToast);
+      showToast(getSyncUiStrings(uiLangRef.current).pwaAlreadyInstalledToast);
       return;
     }
     const promptEvt = deferredPwaPromptRef.current;
@@ -3162,6 +3164,7 @@ export default function HomeClient({
       : 0;
 
   return (
+    <I18nProvider lang={uiLang} strings={uiStrings}>
     <ErrorBoundary
       fallbackTitle={
         lang === 'tr' ? 'Keşif akışı geçici olarak yenilendi' : 'Discovery feed temporarily reset'
@@ -4054,5 +4057,6 @@ export default function HomeClient({
       </AnimatePresence>
     </div>
     </ErrorBoundary>
+    </I18nProvider>
   );
 }

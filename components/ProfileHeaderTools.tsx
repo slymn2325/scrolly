@@ -3,9 +3,9 @@
 import React from 'react';
 import { Moon, Settings, Sun, Volume2, VolumeX } from 'lucide-react';
 import IconButton from '@/components/cikartma/IconButton';
-import { profileCopy } from '@/components/profile/copy';
+import { useProfileCopy } from '@/components/profile/copy';
+import { useUiStrings } from '@/i18n/I18nContext';
 import type { Language } from '@/i18n/translations';
-import { translations } from '@/i18n/translations';
 
 interface ProfileHeaderToolsProps {
   lang: Language;
@@ -26,8 +26,8 @@ export default function ProfileHeaderTools({
   onToggleTheme,
   onToggleSound,
 }: ProfileHeaderToolsProps) {
-  const t = translations[lang];
-  const copy = profileCopy(lang);
+  const t = useUiStrings(lang);
+  const copy = useProfileCopy(lang);
 
   return (
     <div className="flex shrink-0 items-center gap-2">

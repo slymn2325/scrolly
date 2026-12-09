@@ -335,9 +335,19 @@ html.scrolly-doc-scroll body {
   mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
 }
 
+[dir="rtl"] .mask-fade-x {
+  -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 22px), transparent 100%);
+}
+
 .mask-fade-x-left {
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 100%);
   mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 100%);
+}
+
+[dir="rtl"] .mask-fade-x-left {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 24px, #000 100%);
+  mask-image: linear-gradient(to left, transparent 0, #000 24px, #000 100%);
 }
 
 .mask-fade-x-both {
