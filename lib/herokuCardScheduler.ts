@@ -12,7 +12,14 @@ import {
   VALID_SKETCH_TYPES,
   verifySourceUrlLive,
 } from '@/lib/aiCardGenerator';
-import { ensureSchema, getPool, hasDatabaseUrl, loadSeedFactsFromDisk } from '@/lib/db';
+import {
+  ensureSchema,
+  getPool,
+  hasDatabaseUrl,
+  invalidateFactsSnapshotCache,
+  invalidateVocabularySnapshotCache,
+  loadSeedFactsFromDisk,
+} from '@/lib/db';
 import {
   hasConfiguredGifProviderKeys,
   isRenderableGifImageUrl,
@@ -1187,7 +1194,10 @@ export async function runCardGenerationJob(options?: {
         baseline.existingSlugs.add(clean.slug);
         baseline.existingTitles.push(clean.title_en, clean.title_tr);
         baseline.existingSummaries.push(clean.summary_en, clean.summary_tr);
-        if ((res.rowCount ?? 0) > 0) insertedFacts += 1;
+        if ((res.rowCount ?? 0) > 0) {
+          insertedFacts += 1;
+          invalidateFactsSnapshotCache();
+        }
       }
 
       for (const pair of targetPairs) {
@@ -1273,7 +1283,10 @@ export async function runCardGenerationJob(options?: {
 
         existingPairWords.push(vocab.word.toLowerCase());
         baseline.existingVocabByPair.set(pairKey, existingPairWords);
-        if ((res.rowCount ?? 0) > 0) insertedVocab += 1;
+        if ((res.rowCount ?? 0) > 0) {
+          insertedVocab += 1;
+          invalidateVocabularySnapshotCache();
+        }
       }
 
       batchesCompleted = 1;
