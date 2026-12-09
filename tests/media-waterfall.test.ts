@@ -71,6 +71,16 @@ register(`data:text/javascript,${encodeURIComponent(loaderSource)}`, pathToFileU
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function parseRequestUrl(input: string | URL | Request): URL | null {
+  try {
+    if (input instanceof URL) return input;
+    if (typeof input === 'string') return new URL(input);
+    return new URL(input.url);
+  } catch {
+    return null;
+  }
+}
+
 const { attachAutoMediaToCards, fetchCleanTextFromPublicUrl } = await import(
   pathToFileURL(path.join(root, 'lib/storyGenerator.ts')).href
 );
@@ -168,11 +178,11 @@ test('attachAutoMediaToCards runs cards concurrently, deduplicates URLs determin
     let giphyCallCount = 0;
 
     globalThis.fetch = (async (input: string | URL | Request) => {
-      const url = String(input);
-      if (url.includes('api.giphy.com')) {
+      const parsedUrl = parseRequestUrl(input);
+      if (parsedUrl?.hostname === 'api.giphy.com') {
         const callId = ++giphyCallCount;
         await sleep(PER_CALL_DELAY_MS);
-        const q = new URL(url).searchParams.get('q') || 'science';
+        const q = parsedUrl.searchParams.get('q') || 'science';
         // Intentionally return a shared URL first + query-specific unique URLs so dedup must run deterministically
         return new Response(
           JSON.stringify({
@@ -283,8 +293,9 @@ test('attachAutoMediaToCards runs cards concurrently, deduplicates URLs determin
     const dbExhausted = setupStubDb({ gifQuotaUsed: 90, gifQuotaLimit: 90 });
     let quotaGatedGiphyCalls = 0;
     globalThis.fetch = (async (input: string | URL | Request) => {
-      const url = String(input);
-      if (url.includes('api.giphy.com') && (url.includes('limit=16') || url.includes('limit=20'))) {
+      const parsedUrl = parseRequestUrl(input);
+      const limit = parsedUrl?.searchParams.get('limit');
+      if (parsedUrl?.hostname === 'api.giphy.com' && (limit === '16' || limit === '20')) {
         quotaGatedGiphyCalls += 1;
       }
       return new Response(JSON.stringify({ data: [], query: { pages: {} } }), {
@@ -369,9 +380,9 @@ test('matchMedia3Layer parallel mode runs Wave 1 concurrently, triggers Wave 2 o
     const denseCalls: Array<{ provider: string; timeMs: number }> = [];
 
     globalThis.fetch = (async (input: string | URL | Request) => {
-      const url = String(input);
+      const hostname = parseRequestUrl(input)?.hostname;
       const now = performance.now();
-      if (url.includes('api.giphy.com')) {
+      if (hostname === 'api.giphy.com') {
         denseCalls.push({ provider: 'giphy', timeMs: now });
         await sleep(120);
         return new Response(
@@ -399,7 +410,7 @@ test('matchMedia3Layer parallel mode runs Wave 1 concurrently, triggers Wave 2 o
           { status: 200, headers: { 'content-type': 'application/json' } }
         );
       }
-      if (url.includes('api.pexels.com')) {
+      if (hostname === 'api.pexels.com') {
         denseCalls.push({ provider: 'pexels', timeMs: now });
         await sleep(120);
         return new Response(JSON.stringify({ videos: [], photos: [] }), {
@@ -407,7 +418,7 @@ test('matchMedia3Layer parallel mode runs Wave 1 concurrently, triggers Wave 2 o
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('pixabay.com')) {
+      if (hostname === 'pixabay.com') {
         denseCalls.push({ provider: 'pixabay', timeMs: now });
         await sleep(120);
         return new Response(JSON.stringify({ hits: [] }), {
@@ -415,7 +426,7 @@ test('matchMedia3Layer parallel mode runs Wave 1 concurrently, triggers Wave 2 o
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('images-api.nasa.gov')) {
+      if (hostname === 'images-api.nasa.gov') {
         denseCalls.push({ provider: 'nasa', timeMs: now });
         await sleep(120);
         return new Response(JSON.stringify({ collection: { items: [] } }), {
@@ -458,9 +469,9 @@ test('matchMedia3Layer parallel mode runs Wave 1 concurrently, triggers Wave 2 o
     const sparseCalls: Record<string, number[]> = { giphy: [], pexels: [], pixabay: [], nasa: [] };
 
     globalThis.fetch = (async (input: string | URL | Request) => {
-      const url = String(input);
+      const hostname = parseRequestUrl(input)?.hostname;
       const now = performance.now();
-      if (url.includes('api.giphy.com')) {
+      if (hostname === 'api.giphy.com') {
         sparseCalls.giphy.push(now);
         await sleep(80);
         return new Response(JSON.stringify({ data: [] }), {
@@ -468,7 +479,7 @@ test('matchMedia3Layer parallel mode runs Wave 1 concurrently, triggers Wave 2 o
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('api.pexels.com')) {
+      if (hostname === 'api.pexels.com') {
         sparseCalls.pexels.push(now);
         await sleep(80);
         return new Response(JSON.stringify({ videos: [], photos: [] }), {
@@ -476,7 +487,7 @@ test('matchMedia3Layer parallel mode runs Wave 1 concurrently, triggers Wave 2 o
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('pixabay.com')) {
+      if (hostname === 'pixabay.com') {
         sparseCalls.pixabay.push(now);
         await sleep(80);
         return new Response(JSON.stringify({ hits: [] }), {
@@ -484,7 +495,7 @@ test('matchMedia3Layer parallel mode runs Wave 1 concurrently, triggers Wave 2 o
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('images-api.nasa.gov')) {
+      if (hostname === 'images-api.nasa.gov') {
         sparseCalls.nasa.push(now);
         await sleep(80);
         return new Response(JSON.stringify({ collection: { items: [] } }), {
@@ -527,25 +538,25 @@ test('matchMedia3Layer parallel mode runs Wave 1 concurrently, triggers Wave 2 o
     // Case C: Immediate flush on HTTP 429 rate limit
     const dbRateLimit = setupStubDb();
     globalThis.fetch = (async (input: string | URL | Request) => {
-      const url = String(input);
-      if (url.includes('api.giphy.com')) {
+      const hostname = parseRequestUrl(input)?.hostname;
+      if (hostname === 'api.giphy.com') {
         return new Response('rate limited', { status: 429 });
       }
-      if (url.includes('api.pexels.com')) {
+      if (hostname === 'api.pexels.com') {
         await sleep(50);
         return new Response(JSON.stringify({ videos: [], photos: [] }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('pixabay.com')) {
+      if (hostname === 'pixabay.com') {
         await sleep(50);
         return new Response(JSON.stringify({ hits: [] }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('images-api.nasa.gov')) {
+      if (hostname === 'images-api.nasa.gov') {
         await sleep(50);
         return new Response(JSON.stringify({ collection: { items: [] } }), {
           status: 200,
@@ -593,8 +604,8 @@ test('searchNasaCandidates resolves NASA video MP4 manifests concurrently and ca
 
   try {
     globalThis.fetch = (async (input: string | URL | Request) => {
-      const url = String(input);
-      if (url.includes('images-api.nasa.gov/search')) {
+      const parsedUrl = parseRequestUrl(input);
+      if (parsedUrl?.hostname === 'images-api.nasa.gov' && parsedUrl.pathname === '/search') {
         const items = [1, 2, 3, 4, 5, 6].map((n) => ({
           href: `https://images-assets.nasa.gov/video/nasa_vid_${n}/collection.json`,
           data: [
@@ -618,10 +629,14 @@ test('searchNasaCandidates resolves NASA video MP4 manifests concurrently and ca
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('images-assets.nasa.gov/video/') && url.endsWith('collection.json')) {
+      if (
+        parsedUrl?.hostname === 'images-assets.nasa.gov' &&
+        parsedUrl.pathname.startsWith('/video/') &&
+        parsedUrl.pathname.endsWith('collection.json')
+      ) {
         manifestFetches += 1;
         await sleep(MANIFEST_DELAY_MS);
-        const match = /video\/([^/]+)\//.exec(url);
+        const match = /\/video\/([^/]+)\//.exec(parsedUrl.pathname);
         const id = match?.[1] || 'vid';
         if (id === 'nasa_vid_3') {
           // Simulate one manifest failure to verify previewLink fallback
