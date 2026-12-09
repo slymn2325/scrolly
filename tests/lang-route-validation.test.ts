@@ -1,17 +1,26 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { notFoundMock, permanentRedirectMock } = vi.hoisted(() => ({
+const { notFoundMock, permanentRedirectMock, resolveFactByKartSlugMock } = vi.hoisted(() => ({
   notFoundMock: vi.fn(() => {
     throw new Error('NEXT_NOT_FOUND');
   }),
   permanentRedirectMock: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
   }),
+  resolveFactByKartSlugMock: vi.fn(async (slug: string) =>
+    slug === 'blue-whale-heartbeat'
+      ? { entry: { kartSlug: 'blue-whale-heartbeat' } }
+      : null,
+  ),
 }));
 
 vi.mock('next/navigation', () => ({
   notFound: notFoundMock,
   permanentRedirect: permanentRedirectMock,
+}));
+
+vi.mock('@/lib/turkishSeoServer', () => ({
+  resolveFactByKartSlug: resolveFactByKartSlugMock,
 }));
 
 vi.mock('@/components/FactDetailPageContent', () => ({
@@ -48,6 +57,7 @@ import type { FactCard } from '@/types/fact';
 beforeEach(() => {
   notFoundMock.mockClear();
   permanentRedirectMock.mockClear();
+  resolveFactByKartSlugMock.mockClear();
 });
 
 describe('[lang] route validation and dynamic rendering guards', () => {
@@ -75,7 +85,13 @@ describe('[lang] route validation and dynamic rendering guards', () => {
       MultilingualFactPage({
         params: Promise.resolve({ lang: 'tr', slug: 'blue-whale-heartbeat' }),
       }),
-    ).rejects.toThrow('NEXT_REDIRECT:/fact/blue-whale-heartbeat');
+    ).rejects.toThrow('NEXT_REDIRECT:/kart/blue-whale-heartbeat');
+
+    await expect(
+      MultilingualFactPage({
+        params: Promise.resolve({ lang: 'tr', slug: 'unknown-fact-slug' }),
+      }),
+    ).rejects.toThrow('NEXT_NOT_FOUND');
 
     await expect(
       MultilingualFactPage({
@@ -128,7 +144,7 @@ describe('[lang] route validation and dynamic rendering guards', () => {
         params: Promise.resolve({ lang: 'tr', category: 'space' }),
         searchParams: Promise.resolve({}),
       }),
-    ).rejects.toThrow('NEXT_REDIRECT:/category/space');
+    ).rejects.toThrow('NEXT_REDIRECT:/kategori/uzay');
 
     await expect(
       MultilingualCategoryPage({
@@ -156,7 +172,7 @@ describe('language helpers and thin-guarded hreflang', () => {
   });
 
   test('buildFactPathForLang and buildThinGuardedFactHreflang emit canonical URLs only for translated locales', () => {
-    expect(buildFactPathForLang('sample-fact', 'tr')).toBe('/fact/sample-fact');
+    expect(buildFactPathForLang('sample-fact', 'tr')).toBe('/kart/sample-fact');
     expect(buildFactPathForLang('sample-fact', 'en')).toBe('/en/fact/sample-fact');
     expect(buildFactPathForLang('sample-fact', 'es')).toBe('/es/fact/sample-fact');
 
@@ -194,10 +210,10 @@ describe('language helpers and thin-guarded hreflang', () => {
 
     const hreflang = buildThinGuardedFactHreflang(fact, 'sample-fact');
     expect(hreflang).toEqual({
-      tr: 'https://scrolly.live/fact/sample-fact',
+      tr: 'https://scrolly.live/kart/tr-title',
       en: 'https://scrolly.live/en/fact/sample-fact',
       es: 'https://scrolly.live/es/fact/sample-fact',
-      'x-default': 'https://scrolly.live/fact/sample-fact',
+      'x-default': 'https://scrolly.live/kart/tr-title',
     });
   });
 });

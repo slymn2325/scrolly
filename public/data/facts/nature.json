@@ -66,7 +66,14 @@
     },
     "sourceName": "Nature Ecology & Evolution",
     "sourceUrl": "https://www.nature.com/articles/s41559-019-0812-7",
-    "visualQuery": "antarctic ocean ice"
+    "visualQuery": "antarctic ocean ice",
+    "cardType": "fact",
+    "seriesSlug": "nature-series-1",
+    "relatedSlugs": [
+      "trees-communicate-underground-wood-wide-web",
+      "saguaro-cactus-expands-like-accordion-to-store-water",
+      "designing-justice-behind-a-veil-of-ignorance"
+    ]
   },
   {
     "id": "nature-02",
@@ -135,7 +142,14 @@
     },
     "sourceName": "Nature Journal / Suzanne Simard",
     "sourceUrl": "https://www.nature.com/articles/41557",
-    "visualQuery": "sunlit green forest"
+    "visualQuery": "sunlit green forest",
+    "cardType": "fact",
+    "seriesSlug": "nature-series-1",
+    "relatedSlugs": [
+      "greenland-shark-eye-lens-radiocarbon-400-years",
+      "antarctic-icefish-has-transparent-blood-zero-hemoglobin",
+      "if-every-plank-changes-is-it-still-the-same-ship"
+    ]
   },
   {
     "id": "nature-03",
@@ -204,7 +218,60 @@
     },
     "sourceName": "Science (AAAS)",
     "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/27516602/",
-    "visualQuery": "shark deep ocean"
+    "visualQuery": "shark deep ocean",
+    "cardType": "timeline",
+    "timelineEvents": [
+      {
+        "id": "g1",
+        "year": "c. 1620",
+        "sortYear": 1620,
+        "title": "Estimated birth era of the oldest sampled Greenland shark",
+        "title_en": "Estimated birth era of the oldest sampled Greenland shark",
+        "title_tr": "Örneklenen en yaşlı Grönland köpekbalığının tahmini doğum dönemi",
+        "detail": "Radiocarbon dating placed the 5-meter female’s age at roughly 392 ± 120 years.",
+        "detail_en": "Radiocarbon dating placed the 5-meter female’s age at roughly 392 ± 120 years.",
+        "detail_tr": "Radyokarbon analizi 5 metrelik dişinin yaşını yaklaşık 392 ± 120 yıl olarak hesapladı."
+      },
+      {
+        "id": "g2",
+        "year": "1955",
+        "sortYear": 1955,
+        "title": "Nuclear bomb pulse creates a marine radiocarbon marker",
+        "title_en": "Nuclear bomb pulse creates a marine radiocarbon marker",
+        "title_tr": "Nükleer testler denizlerde radyokarbon zaman işareti bıraktı",
+        "detail": "Atmospheric carbon-14 spikes entered ocean food webs, giving biologists a precise mid-century clock.",
+        "detail_en": "Atmospheric carbon-14 spikes entered ocean food webs, giving biologists a precise mid-century clock.",
+        "detail_tr": "Atmosferdeki karbon-14 artışı deniz besin zincirine geçerek biyologlara kesin bir zaman ölçeği sundu."
+      },
+      {
+        "id": "g3",
+        "year": "2016",
+        "sortYear": 2016,
+        "title": "Science study dates eye-lens proteins across 28 sharks",
+        "title_en": "Science study dates eye-lens proteins across 28 sharks",
+        "title_tr": "Science dergisi 28 köpekbalığının göz merceğini tarihlendirdi",
+        "detail": "Julius Nielsen’s team proved Greenland sharks are the longest-lived known vertebrates on Earth.",
+        "detail_en": "Julius Nielsen’s team proved Greenland sharks are the longest-lived known vertebrates on Earth.",
+        "detail_tr": "Julius Nielsen ekibi, Grönland köpekbalığının bilinen en uzun ömürlü omurgalı olduğunu kanıtladı."
+      },
+      {
+        "id": "g4",
+        "year": "2024",
+        "sortYear": 2024,
+        "title": "First chromosome-level Greenland shark genome sequenced",
+        "title_en": "First chromosome-level Greenland shark genome sequenced",
+        "title_tr": "Grönland köpekbalığının ilk kapsamlı genomu dizilendi",
+        "detail": "Researchers identified expanded DNA-repair gene families linked to extreme longevity.",
+        "detail_en": "Researchers identified expanded DNA-repair gene families linked to extreme longevity.",
+        "detail_tr": "Araştırmacılar aşırı uzun ömürle ilişkili genişlemiş DNA onarım gen ailelerini tespit etti."
+      }
+    ],
+    "seriesSlug": "nature-series-1",
+    "relatedSlugs": [
+      "honeybees-can-recognize-human-faces",
+      "trees-communicate-underground-wood-wide-web",
+      "using-radical-doubt-to-find-one-certainty"
+    ]
   },
   {
     "id": "nature-04",
@@ -255,7 +322,14 @@
     },
     "sourceName": "Journal of Experimental Biology",
     "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/16326952/",
-    "visualQuery": "honeybee pollen flower"
+    "visualQuery": "honeybee pollen flower",
+    "cardType": "fact",
+    "seriesSlug": "nature-series-1",
+    "relatedSlugs": [
+      "alpine-swift-flies-nonstop-for-200-days-without-landing",
+      "greenland-shark-eye-lens-radiocarbon-400-years",
+      "why-occams-razor-favors-fewer-assumptions-not-blind-simplicity"
+    ]
   },
   {
     "id": "nature-05",
@@ -324,7 +398,14 @@
     },
     "sourceName": "Nature Communications",
     "sourceUrl": "https://www.nature.com/articles/ncomms3543",
-    "visualQuery": "bird flying sky"
+    "visualQuery": "bird flying sky",
+    "cardType": "fact",
+    "seriesSlug": "nature-series-1",
+    "relatedSlugs": [
+      "koala-fingerprints-nearly-identical-to-humans",
+      "honeybees-can-recognize-human-faces",
+      "why-platos-cave-prisoners-mistake-shadows-for-reality"
+    ]
   },
   {
     "id": "nature-06",
@@ -375,7 +456,23 @@
     },
     "sourceName": "University of Adelaide Anatomy Study",
     "sourceUrl": "https://www.snopes.com/fact-check/koala-fingerprints-crime-scene/",
-    "visualQuery": "koala eucalyptus tree"
+    "visualQuery": "koala eucalyptus tree",
+    "cardType": "myth_fact",
+    "mythFact": {
+      "claim": "Only humans and other primates possess ridge-patterned fingerprints.",
+      "claim_en": "Only humans and other primates possess ridge-patterned fingerprints.",
+      "claim_tr": "Yalnızca insanlar ve diğer primatlar kabartılı parmak izlerine sahiptir.",
+      "verdict": "myth",
+      "explanation": "Koalas independently evolved ridge-patterned fingerprints so similar to human prints that they are difficult to distinguish even under a microscope.",
+      "explanation_en": "Koalas independently evolved ridge-patterned fingerprints so similar to human prints that they are difficult to distinguish even under a microscope.",
+      "explanation_tr": "Koalalar, primatlardan bağımsız olarak mikroskop altında bile insan parmak izinden zor ayırt edilen kabartılı parmak izleri evrimleştirmiştir."
+    },
+    "seriesSlug": "nature-series-2",
+    "relatedSlugs": [
+      "dolphins-call-each-other-by-signature-whistles",
+      "alpine-swift-flies-nonstop-for-200-days-without-landing",
+      "why-falsifiability-separates-science-from-untestable-claims"
+    ]
   },
   {
     "id": "nature-07",
@@ -426,7 +523,14 @@
     },
     "sourceName": "PNAS / University of St Andrews",
     "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/23878217/",
-    "visualQuery": "dolphins jumping ocean"
+    "visualQuery": "dolphins jumping ocean",
+    "cardType": "fact",
+    "seriesSlug": "nature-series-2",
+    "relatedSlugs": [
+      "sea-otters-hold-hands-while-sleeping",
+      "koala-fingerprints-nearly-identical-to-humans",
+      "does-ancient-stoicism-really-tell-you-to-feel-no-emotions"
+    ]
   },
   {
     "id": "nature-08",
@@ -477,7 +581,14 @@
     },
     "sourceName": "Monterey Bay Aquarium",
     "sourceUrl": "https://www.montereybayaquarium.org/animals/animals-a-to-z/sea-otter",
-    "visualQuery": "sea otter water"
+    "visualQuery": "sea otter water",
+    "cardType": "fact",
+    "seriesSlug": "nature-series-2",
+    "relatedSlugs": [
+      "worlds-largest-living-organism-is-an-underground-fungus",
+      "dolphins-call-each-other-by-signature-whistles",
+      "was-epicurus-actually-a-philosopher-of-luxury-and-excess"
+    ]
   },
   {
     "id": "nature-09",
@@ -528,7 +639,23 @@
     },
     "sourceName": "USDA Forest Service",
     "sourceUrl": "https://www.scientificamerican.com/article/strange-but-true-largest-organism-is-fungus/",
-    "visualQuery": "forest moss mushrooms"
+    "visualQuery": "forest moss mushrooms",
+    "cardType": "myth_fact",
+    "mythFact": {
+      "claim": "Earth’s largest single living organism by area is either a blue whale or a giant sequoia tree.",
+      "claim_en": "Earth’s largest single living organism by area is either a blue whale or a giant sequoia tree.",
+      "claim_tr": "Dünya’da alan bakımından yaşayan en büyük tek canlı ya mavi balina ya da dev sekoya ağacıdır.",
+      "verdict": "myth",
+      "explanation": "A single underground Armillaria ostoyae honey fungus colony in Oregon spans roughly 9.6 square kilometers—far wider than any whale or tree.",
+      "explanation_en": "A single underground Armillaria ostoyae honey fungus colony in Oregon spans roughly 9.6 square kilometers—far wider than any whale or tree.",
+      "explanation_tr": "Oregon’daki tek bir yeraltı Armillaria ostoyae bal mantarı kolonisi yaklaşık 9,6 kilometrekarelik alana yayılır."
+    },
+    "seriesSlug": "nature-series-2",
+    "relatedSlugs": [
+      "saguaro-cactus-expands-like-accordion-to-store-water",
+      "sea-otters-hold-hands-while-sleeping",
+      "order-three-cornerstones-of-moral-and-political-philosophy"
+    ]
   },
   {
     "id": "nature-10",
@@ -579,6 +706,13 @@
     },
     "sourceName": "National Park Service (Saguaro)",
     "sourceUrl": "https://www.nps.gov/sagu/learn/nature/saguaro.htm",
-    "visualQuery": "saguaro cactus desert"
+    "visualQuery": "saguaro cactus desert",
+    "cardType": "fact",
+    "seriesSlug": "nature-series-2",
+    "relatedSlugs": [
+      "antarctic-icefish-has-transparent-blood-zero-hemoglobin",
+      "worlds-largest-living-organism-is-an-underground-fungus",
+      "order-three-landmark-arguments-in-the-philosophy-of-mind"
+    ]
   }
 ]
