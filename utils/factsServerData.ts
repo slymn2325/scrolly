@@ -1,4 +1,14 @@
 import generatedFactsRaw from '@/data/factsGenerated.json';
+import esTranslations from '@/data/fact-translations/es.json';
+import deTranslations from '@/data/fact-translations/de.json';
+import frTranslations from '@/data/fact-translations/fr.json';
+import itTranslations from '@/data/fact-translations/it.json';
+import ptTranslations from '@/data/fact-translations/pt.json';
+import jaTranslations from '@/data/fact-translations/ja.json';
+import koTranslations from '@/data/fact-translations/ko.json';
+import arTranslations from '@/data/fact-translations/ar.json';
+import ruTranslations from '@/data/fact-translations/ru.json';
+import zhTranslations from '@/data/fact-translations/zh.json';
 import spaceFacts from '@/public/data/facts/space.json';
 import natureFacts from '@/public/data/facts/nature.json';
 import humanBodyFacts from '@/public/data/facts/human_body.json';
@@ -16,13 +26,88 @@ import geographyFacts from '@/public/data/facts/geography.json';
 import mythologyFacts from '@/public/data/facts/mythology.json';
 import etymologyFacts from '@/public/data/facts/etymology.json';
 import everydayPhysicsFacts from '@/public/data/facts/everyday_physics.json';
-import type { CategoryId, FactCard } from '@/types/fact';
+import { ENABLED_LANG_CODES, type EnabledLanguageCode } from '@/lib/languages';
+import type { CategoryId, FactCard, LocalizedContent } from '@/types/fact';
 import {
   enrichFactWithGuessChallenge,
   getFactPrimarySlug,
   interleaveFactsByCategory,
   isRetiredDuplicateFact,
 } from '@/utils/factsData';
+
+export type LocaleOverlayMap = Partial<
+  Record<EnabledLanguageCode, Record<string, Partial<LocalizedContent>>>
+>;
+
+const OVERLAY_LANG_CODES: EnabledLanguageCode[] = ENABLED_LANG_CODES.filter(
+  (code) => code !== 'tr' && code !== 'en'
+);
+
+const STATIC_LOCALE_OVERLAYS: LocaleOverlayMap = {
+  es: esTranslations as Record<string, Partial<LocalizedContent>>,
+  de: deTranslations as Record<string, Partial<LocalizedContent>>,
+  fr: frTranslations as Record<string, Partial<LocalizedContent>>,
+  it: itTranslations as Record<string, Partial<LocalizedContent>>,
+  pt: ptTranslations as Record<string, Partial<LocalizedContent>>,
+  ja: jaTranslations as Record<string, Partial<LocalizedContent>>,
+  ko: koTranslations as Record<string, Partial<LocalizedContent>>,
+  ar: arTranslations as Record<string, Partial<LocalizedContent>>,
+  ru: ruTranslations as Record<string, Partial<LocalizedContent>>,
+  zh: zhTranslations as Record<string, Partial<LocalizedContent>>,
+};
+
+export function mergeFactWithLocaleOverlays(
+  fact: FactCard,
+  overlays: LocaleOverlayMap
+): FactCard {
+  const primarySlug = getFactPrimarySlug(fact);
+  const candidateKeys = [
+    primarySlug,
+    fact.slug,
+    fact.en?.slug,
+    fact.tr?.slug,
+    fact.id,
+  ].filter((k): k is string => typeof k === 'string' && k.trim().length > 0);
+
+  let mergedTranslations: FactCard['translations'] | undefined;
+  for (const lang of OVERLAY_LANG_CODES) {
+    const langMap = overlays[lang];
+    if (!langMap) continue;
+    let matched: Partial<LocalizedContent> | undefined;
+    for (const key of candidateKeys) {
+      const entry = langMap[key];
+      if (
+        entry &&
+        typeof entry === 'object' &&
+        typeof entry.title === 'string' &&
+        entry.title.trim().length > 0 &&
+        typeof entry.factText === 'string' &&
+        entry.factText.trim().length > 0
+      ) {
+        matched = entry;
+        break;
+      }
+    }
+    if (matched) {
+      if (!mergedTranslations) {
+        mergedTranslations = { ...(fact.translations ?? {}) };
+      }
+      if (!mergedTranslations[lang]) {
+        mergedTranslations[lang] = matched;
+      }
+    }
+  }
+
+  if (!mergedTranslations) return fact;
+  return {
+    ...fact,
+    translations: mergedTranslations,
+  };
+}
+
+function prepareStaticFact(fact: FactCard): FactCard {
+  return mergeFactWithLocaleOverlays(enrichFactWithGuessChallenge(fact), STATIC_LOCALE_OVERLAYS);
+}
 
 const VALID_FACT_CATEGORIES = new Set<CategoryId>([
   'space',
@@ -59,23 +144,23 @@ function normalizeFactCategory(rawCategory: unknown): CategoryId {
 }
 
 const BASE_SHARDED: Record<CategoryId, FactCard[]> = {
-  space: (spaceFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  nature: (natureFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  human_body: (humanBodyFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  history: (historyFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  science: (scienceFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  records: (recordsFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  statistics: (statisticsFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  psychology: (psychologyFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  tech_ai: (techAiFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  economics: (economicsFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  art_design: (artDesignFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  philosophy: (philosophyFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  food_science: (foodScienceFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  geography: (geographyFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  mythology: (mythologyFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  etymology: (etymologyFacts as FactCard[]).map(enrichFactWithGuessChallenge),
-  everyday_physics: (everydayPhysicsFacts as FactCard[]).map(enrichFactWithGuessChallenge),
+  space: (spaceFacts as FactCard[]).map(prepareStaticFact),
+  nature: (natureFacts as FactCard[]).map(prepareStaticFact),
+  human_body: (humanBodyFacts as FactCard[]).map(prepareStaticFact),
+  history: (historyFacts as FactCard[]).map(prepareStaticFact),
+  science: (scienceFacts as FactCard[]).map(prepareStaticFact),
+  records: (recordsFacts as FactCard[]).map(prepareStaticFact),
+  statistics: (statisticsFacts as FactCard[]).map(prepareStaticFact),
+  psychology: (psychologyFacts as FactCard[]).map(prepareStaticFact),
+  tech_ai: (techAiFacts as FactCard[]).map(prepareStaticFact),
+  economics: (economicsFacts as FactCard[]).map(prepareStaticFact),
+  art_design: (artDesignFacts as FactCard[]).map(prepareStaticFact),
+  philosophy: (philosophyFacts as FactCard[]).map(prepareStaticFact),
+  food_science: (foodScienceFacts as FactCard[]).map(prepareStaticFact),
+  geography: (geographyFacts as FactCard[]).map(prepareStaticFact),
+  mythology: (mythologyFacts as FactCard[]).map(prepareStaticFact),
+  etymology: (etymologyFacts as FactCard[]).map(prepareStaticFact),
+  everyday_physics: (everydayPhysicsFacts as FactCard[]).map(prepareStaticFact),
 };
 
 const SHARDED_BY_CATEGORY: Record<CategoryId, FactCard[]> = {
@@ -120,7 +205,7 @@ if (Array.isArray(generatedFactsRaw)) {
       return;
     }
     const category = normalizeFactCategory(raw.category);
-    const enriched = enrichFactWithGuessChallenge({
+    const enriched = prepareStaticFact({
       ...raw,
       category,
       slug: getFactPrimarySlug(raw),

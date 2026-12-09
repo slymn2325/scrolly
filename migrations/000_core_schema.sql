@@ -73,6 +73,33 @@ CREATE INDEX IF NOT EXISTS idx_fact_events_slug_type
 CREATE INDEX IF NOT EXISTS idx_fact_events_device
   ON fact_events (device_id, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS idx_fact_events_device_slug_type
+  ON fact_events (device_id, fact_slug, event_type);
+
+CREATE TABLE IF NOT EXISTS growth_events (
+  id BIGSERIAL PRIMARY KEY,
+  device_id TEXT NOT NULL,
+  user_id TEXT,
+  event_slug TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'general',
+  event_type TEXT NOT NULL,
+  meta JSONB DEFAULT '{}'::jsonb,
+  acquisition_source TEXT,
+  acquisition_medium TEXT,
+  acquisition_campaign TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_growth_events_created_type
+  ON growth_events (created_at DESC, event_type);
+
+CREATE INDEX IF NOT EXISTS idx_growth_events_device_slug_type
+  ON growth_events (device_id, event_slug, event_type);
+
+CREATE INDEX IF NOT EXISTS idx_growth_events_user_id
+  ON growth_events (user_id, created_at DESC)
+  WHERE user_id IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
@@ -93,6 +120,13 @@ CREATE TABLE IF NOT EXISTS users (
   category_accuracy JSONB DEFAULT '{}'::jsonb,
   badges JSONB DEFAULT '[]'::jsonb,
   linked_device_ids JSONB DEFAULT '[]'::jsonb,
+  acquisition_source TEXT,
+  acquisition_medium TEXT,
+  acquisition_campaign TEXT,
+  acquisition_ref TEXT,
+  landing_path TEXT,
+  referrer_host TEXT,
+  first_touch_attribution JSONB,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -118,6 +152,16 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
 ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 ALTER TABLE users ADD COLUMN IF NOT EXISTS canonical_email TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS guest_merged_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS acquisition_source TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS acquisition_medium TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS acquisition_campaign TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS acquisition_ref TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS landing_path TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS referrer_host TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS first_touch_attribution JSONB;
+
+CREATE INDEX IF NOT EXISTS idx_users_created_source
+  ON users (created_at DESC, acquisition_source);
 
 UPDATE users
 SET canonical_email = LOWER(TRIM(email))
@@ -197,6 +241,14 @@ CREATE TABLE IF NOT EXISTS profiles (
   category_weights JSONB DEFAULT '{}'::jsonb,
   category_accuracy JSONB DEFAULT '{}'::jsonb,
   badges JSONB DEFAULT '[]'::jsonb,
+  acquisition_source TEXT,
+  acquisition_medium TEXT,
+  acquisition_campaign TEXT,
+  acquisition_ref TEXT,
+  landing_path TEXT,
+  referrer_host TEXT,
+  first_touch_attribution JSONB,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -213,8 +265,19 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS vocab_notebook JSONB DEFAULT '[]':
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS category_weights JSONB DEFAULT '{}'::jsonb;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS category_accuracy JSONB DEFAULT '{}'::jsonb;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS badges JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS acquisition_source TEXT;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS acquisition_medium TEXT;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS acquisition_campaign TEXT;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS acquisition_ref TEXT;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS landing_path TEXT;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS referrer_host TEXT;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS first_touch_attribution JSONB;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
 ALTER TABLE profiles ALTER COLUMN streak SET DEFAULT 0;
 ALTER TABLE profiles ALTER COLUMN username SET DEFAULT '';
+
+CREATE INDEX IF NOT EXISTS idx_profiles_created_source
+  ON profiles (created_at DESC, acquisition_source);
 
 CREATE INDEX IF NOT EXISTS idx_profiles_xp
   ON profiles (xp DESC);
@@ -301,6 +364,38 @@ ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS kicked_ids JSONB DEFAULT '[]'::j
 ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS kicked_actor_keys JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS starts_at TIMESTAMPTZ;
 ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS answer_key JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE duel_rooms ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE INDEX IF NOT EXISTS idx_duel_rooms_public_lobby
+  ON duel_rooms (is_public, status, updated_at DESC)
+  WHERE is_public = TRUE;
+
+CREATE TABLE IF NOT EXISTS duel_match_history (
+  id BIGSERIAL PRIMARY KEY,
+  room_code TEXT NOT NULL UNIQUE,
+  mode TEXT NOT NULL DEFAULT '1v1',
+  category TEXT NOT NULL DEFAULT 'all',
+  question_count INT NOT NULL DEFAULT 5,
+  host_id TEXT NOT NULL,
+  winner_id TEXT,
+  winner_name TEXT,
+  participants JSONB NOT NULL DEFAULT '[]'::jsonb,
+  participant_ids TEXT[] NOT NULL DEFAULT '{}'::text[],
+  participant_actor_keys TEXT[] NOT NULL DEFAULT '{}'::text[],
+  started_at TIMESTAMPTZ,
+  finished_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_duel_match_history_finished_at
+  ON duel_match_history (finished_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_duel_match_history_participant_ids
+  ON duel_match_history USING GIN (participant_ids);
+
+CREATE INDEX IF NOT EXISTS idx_duel_match_history_actor_keys
+  ON duel_match_history USING GIN (participant_actor_keys);
 
 CREATE TABLE IF NOT EXISTS vocabulary_cards (
   id TEXT PRIMARY KEY,
@@ -407,6 +502,23 @@ ALTER TABLE challenges ADD COLUMN IF NOT EXISTS questions_snapshot JSONB NOT NUL
 CREATE INDEX IF NOT EXISTS idx_challenges_created_at
   ON challenges (created_at DESC);
 
+CREATE TABLE IF NOT EXISTS challenge_attempts (
+  id BIGSERIAL PRIMARY KEY,
+  challenge_code TEXT NOT NULL REFERENCES challenges(code) ON DELETE CASCADE,
+  challenger_nickname TEXT NOT NULL,
+  actor_key TEXT,
+  score INT NOT NULL DEFAULT 0,
+  correct_count INT NOT NULL DEFAULT 0,
+  total_questions INT NOT NULL DEFAULT 5,
+  elapsed_sec INT NOT NULL DEFAULT 0,
+  selected_option_indices JSONB NOT NULL DEFAULT '[]'::jsonb,
+  answers JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_challenge_attempts_code_score
+  ON challenge_attempts (challenge_code, score DESC, elapsed_sec ASC, created_at ASC);
+
 CREATE TABLE IF NOT EXISTS daily_guess_attempts (
   id BIGSERIAL PRIMARY KEY,
   guess_date TEXT NOT NULL,
@@ -467,6 +579,12 @@ CREATE INDEX IF NOT EXISTS idx_studio_pro_waitlist_canonical_email
 
 CREATE INDEX IF NOT EXISTS idx_studio_pro_waitlist_created_at
   ON studio_pro_waitlist (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS ai_daily_usage (
+  bucket_key TEXT PRIMARY KEY,
+  count INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE OR REPLACE VIEW fact_engagement_summary AS
 SELECT

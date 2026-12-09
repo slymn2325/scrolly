@@ -4,6 +4,7 @@ import { register } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { Pool } from 'pg';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -283,6 +284,7 @@ test('SQL migrations reconcile all core tables and run idempotently twice under 
     'facts',
     'fact_guess_buckets',
     'fact_events',
+    'growth_events',
     'users',
     'user_sessions',
     'guest_merges',
@@ -291,11 +293,13 @@ test('SQL migrations reconcile all core tables and run idempotently twice under 
     'user_srs_queue',
     'quiz_submissions',
     'duel_rooms',
+    'duel_match_history',
     'vocabulary_cards',
     'contact_messages',
     'fact_likes',
     'scheduler_state',
     'challenges',
+    'challenge_attempts',
     'daily_guess_attempts',
     'friend_leagues',
     'friend_league_members',
@@ -303,6 +307,7 @@ test('SQL migrations reconcile all core tables and run idempotently twice under 
     'story_usage',
     'story_events',
     'studio_pro_waitlist',
+    'ai_daily_usage',
     'fact_engagement_summary',
   ]) {
     assert.ok(
@@ -314,7 +319,7 @@ test('SQL migrations reconcile all core tables and run idempotently twice under 
   const sim = createSimulatedDbPool();
 
   // First run applies all tracked SQL migrations and seeds content
-  const firstRun = await migrationsMod.runDatabaseMigrations(sim.pool as any, {
+  const firstRun = await migrationsMod.runDatabaseMigrations(sim.pool as unknown as Pool, {
     migrationsDir: path.join(root, 'migrations'),
     lockTimeoutMs: 15_000,
     statementTimeoutMs: 60_000,
@@ -337,7 +342,7 @@ test('SQL migrations reconcile all core tables and run idempotently twice under 
   assert.ok(advisoryUnlockIdx > advisoryLockIdx, 'pg_advisory_unlock must run before release');
 
   // Second run is a fast idempotent no-op
-  const secondRun = await migrationsMod.runDatabaseMigrations(sim.pool as any, {
+  const secondRun = await migrationsMod.runDatabaseMigrations(sim.pool as unknown as Pool, {
     migrationsDir: path.join(root, 'migrations'),
   });
 
@@ -365,7 +370,7 @@ test('ensureSchema runs zero DDL and zero advisory locks in production and cache
 
     assert.equal(dbMod.shouldAutoMigrateOnBoot(), false);
 
-    globalThis.__scrollyPgPool = sim.pool as any;
+    globalThis.__scrollyPgPool = sim.pool as unknown as Pool;
     globalThis.__scrollySchemaReadyPromise = undefined;
 
     await dbMod.ensureSchema();
@@ -408,7 +413,7 @@ test('scheduler stop hook and instrumentation graceful shutdown stop timers and 
     process.env.DATABASE_URL = 'postgres://user:pass@localhost:5432/scrolly';
     delete process.env.NEXT_PHASE;
 
-    globalThis.__scrollyPgPool = sim.pool as any;
+    globalThis.__scrollyPgPool = sim.pool as unknown as Pool;
     globalThis.__scrollyShutdownPromise = undefined;
 
     schedulerMod.stopHerokuCardScheduler();

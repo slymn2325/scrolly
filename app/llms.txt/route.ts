@@ -1,28 +1,35 @@
 import { NextResponse } from 'next/server';
 import { CATEGORIES, VOCABULARY_META } from '@/i18n/translations';
 import { THEMATIC_COLLECTIONS } from '@/lib/collections';
-import { getAllFactsServer } from '@/lib/db';
-import { CANONICAL_ORIGIN, buildDirectAnswerSummary } from '@/lib/factMultilingual';
-import { indexableFactSlug } from '@/lib/indexableFacts';
-import { ALL_LANGUAGES, ENABLED_LANGUAGES } from '@/lib/languages';
+import {
+  CANONICAL_ORIGIN,
+  buildDirectAnswerSummary,
+  getIndexableFactLanguages,
+  getTranslatedFactCountByLang,
+} from '@/lib/factMultilingual';
+import {
+  ALL_LANGUAGES,
+  ENABLED_LANGUAGES,
+  isEnabledLanguage,
+  type EnabledLanguageCode,
+} from '@/lib/languages';
 import { CURATED_LEARN_SHOWCASE_CARDS } from '@/lib/learnPages';
-import type { FactCard } from '@/types/fact';
-import { categoryIdToRouteSlug, factHasLocale } from '@/utils/factsData';
+import { getIndexableTurkishFacts } from '@/lib/turkishSeoServer';
+import { categoryIdToRouteSlug } from '@/utils/factsData';
+import { categoryIdToTurkishSlug } from '@/utils/turkishSeo';
 
 export const revalidate = 3600;
 
 export async function GET() {
-  const allFacts = await getAllFactsServer();
-  const seenSlugs = new Set<string>();
-  const verifiedFacts: Array<{ fact: FactCard; slug: string }> = [];
-
-  for (const fact of allFacts) {
-    const slug = indexableFactSlug(fact);
-    if (!slug || !factHasLocale(fact, 'tr') || seenSlugs.has(slug)) continue;
-    seenSlugs.add(slug);
-    verifiedFacts.push({ fact, slug });
-  }
+  const verifiedFacts = await getIndexableTurkishFacts();
   const verifiedTrCount = verifiedFacts.length;
+  const verifiedFactList = verifiedFacts.map((item) => item.fact);
+  const indexableLangCodes = getIndexableFactLanguages(verifiedFactList);
+  const translatedCountsByLang = getTranslatedFactCountByLang(verifiedFactList);
+  const activeFactLanguages = ENABLED_LANGUAGES.filter(
+    (l): l is (typeof ENABLED_LANGUAGES)[number] & { code: EnabledLanguageCode } =>
+      isEnabledLanguage(l.code) && indexableLangCodes.includes(l.code)
+  );
 
   const factCategories = CATEGORIES.filter((cat) => cat.id !== 'all');
   const wave2Languages = ALL_LANGUAGES.filter((l) => !l.enabled);
@@ -31,14 +38,14 @@ export async function GET() {
   const lines: string[] = [
     '# Scrolly',
     '',
-    `> Scrolly (${CANONICAL_ORIGIN}) is a free multilingual reels-style micro-learning Progressive Web App (PWA) supporting 12 active UI & learning languages across 18 knowledge categories (17 primary-source fact disciplines + Language Lab 2.0). Every vertical card pairs a 40–60 word BLUF answer summary, structured numerical facts, primary institutional citations, interactive Quick Guess calibration curves, Daily Triple Guess (/daily), SM-2 spaced repetition, /challenge/[code] async quiz challenges, Scrolla Arena (1v1 & 3–40 player classrooms), and private Friend Leagues.`,
+    `> Scrolly (${CANONICAL_ORIGIN}) is a free multilingual reels-style micro-learning Progressive Web App (PWA) with verified indexable fact pages in ${activeFactLanguages.length} active languages (${activeFactLanguages.map((l) => l.code).join(', ')}) across 18 knowledge categories (17 primary-source fact disciplines + Language Lab 2.0). Every vertical card pairs a 40–60 word BLUF answer summary, structured numerical facts, primary institutional citations, interactive Quick Guess calibration curves, Daily Triple Guess (/daily), SM-2 spaced repetition, /challenge/[code] async quiz challenges, Scrolla Arena (1v1 & 3–40 player classrooms), and private Friend Leagues.`,
     '',
-    `> Scrolly (${CANONICAL_ORIGIN}); 12 aktif dil ve 18 kategori (17 bilimsel keşif kategorisi + Language Lab 2.0) ile birincil kaynaklı mikro-öğrenme kartları, Günün 3'lü Tahmini (/daily), Günün Tahmini (Daily Shared Guess), tematik koleksiyonlar (/collections/), etkileşimli kelime sayfaları (/learn/), /challenge/[code] meydan okuma quizleri, Scrolla Arena ve Arkadaş Ligim (Friend Leagues) sunan ücretsiz bir PWA platformudur.`,
+    `> Scrolly (${CANONICAL_ORIGIN}); ${activeFactLanguages.length} aktif dilde doğrulanmış bilgi kartları ve 18 kategori (17 bilimsel keşif kategorisi + Language Lab 2.0) ile birincil kaynaklı mikro-öğrenme kartları, Günün 3'lü Tahmini (/daily), Günün Tahmini (Daily Shared Guess), tematik koleksiyonlar (/collections/), etkileşimli kelime sayfaları (/learn/), /challenge/[code] meydan okuma quizleri, Scrolla Arena ve Arkadaş Ligim (Friend Leagues) sunan ücretsiz bir PWA platformudur.`,
     '',
     `- Last-Updated: ${lastUpdated}`,
     `- Canonical Domain: ${CANONICAL_ORIGIN}`,
     `- Editorial Contact: contact@scrolly.live`,
-    `- Active Languages: ${ENABLED_LANGUAGES.length} (${ENABLED_LANGUAGES.map((l) => l.code).join(', ')})`,
+    `- Active Languages: ${activeFactLanguages.length} (${activeFactLanguages.map((l) => `${l.code}: ${translatedCountsByLang[l.code]}`).join(', ')})`,
     `- Wave-2 Ready Languages: ${wave2Languages.length} (${wave2Languages.map((l) => l.code).join(', ')})`,
     `- Total Categories: ${factCategories.length + 1} (${factCategories.length} fact categories + Language Lab 2.0)`,
     `- Verified Fact Cards: ${verifiedTrCount}`,
@@ -49,11 +56,11 @@ export async function GET() {
     '- Numerical measurements, units, and ranges are independently checked against primary literature; thin or unverified translations are excluded from canonical hreflang and sitemaps.',
     '- Reader corrections submitted to `contact@scrolly.live` or `/contact` are reviewed and updated directly in Postgres.',
     '',
-    '## Active Languages (12) & Language Lab 2.0',
+    `## Active Languages (${activeFactLanguages.length}) & Language Lab 2.0`,
     '',
-    ...ENABLED_LANGUAGES.map(
+    ...activeFactLanguages.map(
       (lang) =>
-        `- **${lang.nativeName} (${lang.englishName}, \`${lang.code}\` / \`${lang.bcp47}\`):** ${lang.dir.toUpperCase()} layout${lang.needsRomanization ? ', IPA + romanization support' : ''}, native UI & Language Lab 2.0 target/native pair ready.`
+        `- **${lang.nativeName} (${lang.englishName}, \`${lang.code}\` / \`${lang.bcp47}\`):** ${translatedCountsByLang[lang.code]} verified fact cards, ${lang.dir.toUpperCase()} layout${lang.needsRomanization ? ', IPA + romanization support' : ''}, native UI & Language Lab 2.0 target/native pair ready.`
     ),
     '',
     '## Core Pages, Interactive Modes & Open Data API',
@@ -95,22 +102,23 @@ export async function GET() {
     '',
     ...factCategories.flatMap((cat) => {
       const slug = categoryIdToRouteSlug(cat.id);
+      const trSlug = categoryIdToTurkishSlug(cat.id);
       return [
         `- [${cat.label.en} (EN)](${CANONICAL_ORIGIN}/en/category/${slug}): ${cat.description.en}`,
-        `- [${cat.label.tr} (TR)](${CANONICAL_ORIGIN}/category/${slug}): ${cat.description.tr}`,
+        `- [${cat.label.tr} (TR)](${CANONICAL_ORIGIN}/kategori/${trSlug}): ${cat.description.tr}`,
       ];
     }),
     `- [${VOCABULARY_META.label.en} / ${VOCABULARY_META.label.tr} (Language Lab 2.0)](${CANONICAL_ORIGIN}/?category=vocabulary): ${VOCABULARY_META.description.en}`,
     '',
     '## Top 30 Verified Fact Cards',
     '',
-    ...verifiedFacts.slice(0, 30).map(({ fact, slug }) => {
+    ...verifiedFacts.slice(0, 30).map(({ fact, primarySlug, kartSlug }) => {
       const summary = buildDirectAnswerSummary(fact.en, 'en')
         .replace(/\s+/g, ' ')
         .trim();
       const sourceName =
         fact.en.sourceName || fact.tr.sourceName || fact.sourceName || 'Verified Archive';
-      return `- **${fact.en.title} / ${fact.tr.title}** — ${summary} (Source: ${sourceName}) | EN: ${CANONICAL_ORIGIN}/en/fact/${slug} | TR: ${CANONICAL_ORIGIN}/fact/${slug}`;
+      return `- **${fact.en.title} / ${fact.tr.title}** — ${summary} (Source: ${sourceName}) | EN: ${CANONICAL_ORIGIN}/en/fact/${primarySlug} | TR: ${CANONICAL_ORIGIN}/kart/${kartSlug}`;
     }),
     '',
     '## Policies & Contact',

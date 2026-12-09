@@ -56,6 +56,8 @@ export async function register() {
     return;
   }
   registerShutdownHandlers();
+  const { getSigningSecret } = await import('@/lib/requestSecurity');
+  getSigningSecret();
   const { ensureSchema } = await import('@/lib/db');
   const { captureServerException } = await import('@/lib/sentryServer');
   void ensureSchema().catch((err) => {

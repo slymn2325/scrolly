@@ -129,7 +129,21 @@ function readFactJsonArraySafe(filePath: string): FactCard[] {
   }
 }
 
-export function loadSeedFactsFromDisk(): FactCard[] {
+export interface SeedFactsCache {
+  facts: FactCard[];
+  byKey: ReadonlyMap<string, FactCard>;
+  byId: ReadonlyMap<string, FactCard>;
+}
+
+declare global {
+  var __scrollySeedFactsCache: SeedFactsCache | undefined;
+}
+
+export function getSeedFactsCache(): SeedFactsCache {
+  if (globalThis.__scrollySeedFactsCache) {
+    return globalThis.__scrollySeedFactsCache;
+  }
+
   const cwd = process.cwd();
   const shardCards: FactCard[] = [];
 
@@ -147,6 +161,8 @@ export function loadSeedFactsFromDisk(): FactCard[] {
 
   const merged: FactCard[] = [];
   const seenKeys = new Set<string>();
+  const byKey = new Map<string, FactCard>();
+  const byId = new Map<string, FactCard>();
 
   for (const rawCard of [...baseFacts, ...generatedFacts]) {
     const enriched = enrichFactWithGuessChallenge(rawCard);
@@ -162,14 +178,44 @@ export function loadSeedFactsFromDisk(): FactCard[] {
     if (keys.some((k) => seenKeys.has(k))) continue;
     keys.forEach((k) => seenKeys.add(k));
 
-    merged.push({
+    const normalized: FactCard = {
       ...enriched,
       slug: primarySlug,
       sketchType: enriched.sketchType || enriched.id,
-    });
+    };
+    merged.push(normalized);
+
+    if (normalized.en?.slug && !byKey.has(normalized.en.slug)) {
+      byKey.set(normalized.en.slug, normalized);
+    }
+    if (normalized.tr?.slug && !byKey.has(normalized.tr.slug)) {
+      byKey.set(normalized.tr.slug, normalized);
+    }
+    if (normalized.id && !byKey.has(normalized.id)) {
+      byKey.set(normalized.id, normalized);
+    }
+    if (normalized.id && !byId.has(normalized.id)) {
+      byId.set(normalized.id, normalized);
+    }
   }
 
-  return merged;
+  Object.freeze(merged);
+
+  const cached: SeedFactsCache = {
+    facts: merged,
+    byKey,
+    byId,
+  };
+  globalThis.__scrollySeedFactsCache = cached;
+  return cached;
+}
+
+export function getSeedFactLookupMap(): ReadonlyMap<string, FactCard> {
+  return getSeedFactsCache().byKey;
+}
+
+export function loadSeedFactsFromDisk(): FactCard[] {
+  return getSeedFactsCache().facts;
 }
 
 async function indexExists(executor: QueryExecutor, indexName: string): Promise<boolean> {
