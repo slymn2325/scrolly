@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
 import StudioGateClient from '@/components/stories/StudioGateClient';
+import { getSyncUiStrings } from '@/i18n/lazyLoader';
 import {
   LANG_COOKIE_NAME,
   UI_LANG_COOKIE_NAME,
@@ -55,16 +56,12 @@ async function resolveStudioRequestLocale(
 
 export async function generateMetadata({ searchParams }: StudioPageProps): Promise<Metadata> {
   const { language } = await resolveStudioRequestLocale(searchParams);
-  const isEn = language === 'en';
+  const t = getSyncUiStrings(language);
   const canonicalUrl = 'https://scrolly.live/studio';
 
   return {
-    title: isEn
-      ? 'Scrolly Creator Studio — Interactive Story & Embed Builder | Scrolly'
-      : 'Scrolly Hikâye Stüdyosu — Etkileşimli Hikâye & Embed Platformu | Scrolly',
-    description: isEn
-      ? 'Build and preview swipeable interactive stories with Quick Guess cards and 1-line <iframe> embeds right in your browser—no sign-in required to start.'
-      : 'Durağan makale URL’lerini veya metinleri 30 saniyede GIF destekli, Quick Guess etkileşimli hikâyelere dönüştürün ve sitenize tek satır <iframe> ile gömün.',
+    title: t.studioMetaTitle,
+    description: t.studioMetaDescription,
     alternates: {
       canonical: canonicalUrl,
       languages: {

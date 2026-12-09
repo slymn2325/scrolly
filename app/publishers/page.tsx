@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
 import PublishersPageClient from '@/components/stories/PublishersPageClient';
+import { getSyncUiStrings } from '@/i18n/lazyLoader';
 import {
   LANG_COOKIE_NAME,
   UI_LANG_COOKIE_NAME,
@@ -55,16 +56,12 @@ async function resolvePublishersRequestLocale(
 
 export async function generateMetadata({ searchParams }: PublishersPageProps): Promise<Metadata> {
   const { language } = await resolvePublishersRequestLocale(searchParams);
-  const isEn = language === 'en';
+  const t = getSyncUiStrings(language);
   const canonicalUrl = 'https://scrolly.live/publishers';
 
   return {
-    title: isEn
-      ? 'Scrolly for Publishers, Newsletters & EdTech Teams | Pricing & Embeds'
-      : 'Yayıncılar, Bültenler & EdTech Ekipleri İçin Scrolly | Fiyatlandırma & Embed',
-    description: isEn
-      ? 'Turn static articles into swipeable, GIF-backed interactive stories with 1-line embeds. Compare Starter and Pro plans or join the Pro waitlist.'
-      : 'Durağan makaleleri 30 saniyede kaydırılabilir etkileşimli hikâyelere dönüştürün. Başlangıç ve Pro planlarını inceleyin veya Pro bekleme listesine katılın.',
+    title: t.publishersMetaTitle,
+    description: t.publishersMetaDescription,
     alternates: {
       canonical: canonicalUrl,
       languages: {

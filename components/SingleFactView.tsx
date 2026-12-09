@@ -3,7 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import confetti from 'canvas-confetti';
+import MainLandmark from '@/components/cikartma/MainLandmark';
+import { fireAccessibleConfetti } from '@/utils/confetti';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -12,6 +13,7 @@ import {
   Brain,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Clock,
   Compass,
@@ -19,12 +21,14 @@ import {
   ExternalLink,
   Eye,
   Flame,
+  Globe,
   Heart,
   HelpCircle,
   Home,
   Layers,
   Lightbulb,
   Loader2,
+  Lock,
   MessageCircle,
   Microscope,
   Play,
@@ -45,7 +49,12 @@ import SiteTrustFooter from '@/components/SiteTrustFooter';
 import StickyAdBanner from '@/components/StickyAdBanner';
 import type { UiStrings } from '@/i18n/lazyLoader';
 import { discoveryCtaLabel, getCategoryMeta, type Language, translations } from '@/i18n/translations';
-import { getLanguageMeta, type EnabledLanguageCode } from '@/lib/languages';
+import {
+  ENABLED_LANGUAGES,
+  getLanguageMeta,
+  normalizeEnabledLanguage,
+  type EnabledLanguageCode,
+} from '@/lib/languages';
 import { detectMediaProvider, mediaCreditLine } from '@/lib/mediaProvider';
 import { formatValueWithUnit } from '@/lib/formatUnit';
 import { fetchTopicGifFromApi, syncProfileToApi, trackEvent } from '@/lib/telemetry';
@@ -53,21 +62,22 @@ import { writeLanguageCookie } from '@/lib/locale';
 import { createScrollaRoom, getOrCreateScrollaPlayerId } from '@/utils/duelLobby';
 import {
   buildCategoryHref,
-  buildFactHref,
   categoryIdToRouteSlug,
   type FactCard,
   type LocalizedContent,
   getFactPrimarySlug,
+  getFactUrl,
+  maskFactAnswerSpoiler,
 } from '@/utils/factsData';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
 import {
-  CATEGORY_ILLUSTRATION_MAP,
   CATEGORY_SUB_ICON_MAP,
   UI_ICON_PATHS,
 } from '@/utils/fluentAssets';
 import { safeExternalHref } from '@/utils/phoneticDisplay';
 import { prepareQuizOptions } from '@/utils/recommendation';
 import { playCelebration, playDing, playPop, playWrong } from '@/utils/soundEngine';
+import { SPOILER_MASK } from '@/utils/spoilerMask';
 import {
   buildFactDetailArticle,
   buildStructuredDetailHighlights,
@@ -80,20 +90,25 @@ import {
   type UserMemoryState,
 } from '@/utils/userMemory';
 
-const SAFE_LANG_FACT_PREFIX: Record<EnabledLanguageCode, string> = {
-  tr: '/tr/fact/',
-  en: '/en/fact/',
-  es: '/es/fact/',
-  de: '/de/fact/',
-  fr: '/fr/fact/',
-  it: '/it/fact/',
-  pt: '/pt/fact/',
-  ja: '/ja/fact/',
-  ko: '/ko/fact/',
-  ar: '/ar/fact/',
-  ru: '/ru/fact/',
-  zh: '/zh/fact/',
-};
+function renderMaskedCopy(maskedText: string, keyPrefix: string): React.ReactNode {
+  if (!maskedText.includes(SPOILER_MASK)) {
+    return maskedText;
+  }
+  const parts = maskedText.split(SPOILER_MASK);
+  return parts.map((part, idx) => (
+    <React.Fragment key={`${keyPrefix}-${idx}`}>
+      {part}
+      {idx < parts.length - 1 ? (
+        <span
+          data-testid="spoiler-mask-badge"
+          className="mx-0.5 inline-flex items-center rounded-pill border border-cik-cta/30 bg-cik-pink px-2.5 py-0.5 align-middle text-xs font-extrabold tracking-wide text-cik-cta"
+        >
+          {SPOILER_MASK}
+        </span>
+      ) : null}
+    </React.Fragment>
+  ));
+}
 
 interface SingleFactViewProps {
   fact: FactCard;
@@ -208,10 +223,15 @@ export default function SingleFactView({
   const [adDismissed, setAdDismissed] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [creatingScrolla, setCreatingScrolla] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [studyNotesOpen, setStudyNotesOpen] = useState(false);
 
   const [resolvedGifUrl, setResolvedGifUrl] = useState<string | null>(fact.gifUrl || null);
   const [gifFailed, setGifFailed] = useState(false);
   const trackedDetailViewRef = useRef(false);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
+  const keyMetricCardRef = useRef<HTMLDivElement | null>(null);
+  const firstGuessControlRef = useRef<HTMLInputElement | HTMLButtonElement | null>(null);
 
   const primarySlug = getFactPrimarySlug(fact);
   const categorySlug = categoryIdToRouteSlug(fact.category);
@@ -222,11 +242,34 @@ export default function SingleFactView({
     setQuizXpAwarded(false);
     setGuessRevealed(false);
     setGuessSelectedBinary(null);
+    setLangMenuOpen(false);
+    setStudyNotesOpen(false);
   }, [initialLang, primarySlug]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.documentElement.dir = getLanguageMeta(lang)?.dir ?? 'ltr';
   }, [lang]);
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(event.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLangMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [langMenuOpen]);
 
   useEffect(() => {
     const state = loadUserMemory();
@@ -235,7 +278,7 @@ export default function SingleFactView({
     setUserNickname(state.nickname);
     setIsFavorite(state.favoriteIds.includes(fact.id));
     if (!hasExplicitLang && (state.lang === 'tr' || state.lang === 'en')) {
-      setLang(state.lang);
+      setLang(state.lang === 'en' ? 'en' : 'tr');
     }
     if (!trackedDetailViewRef.current) {
       trackedDetailViewRef.current = true;
@@ -288,11 +331,10 @@ export default function SingleFactView({
   );
   const catMeta = getCategoryMeta(fact.category);
   const catLabel = catMeta.label[lang] ?? catMeta.label[baseUiLang];
-  const catIllustration = CATEGORY_ILLUSTRATION_MAP[fact.category];
-  const catSubIcon = CATEGORY_SUB_ICON_MAP[fact.category];
   const resolvedSourceName =
     content.sourceName || fact.sourceName || content.sourceHint;
   const resolvedSourceUrl = safeExternalHref(content.sourceUrl || fact.sourceUrl);
+  const lastVerifiedDate = (fact.createdAt || '2026-01-01').slice(0, 10);
   const mediaCredit = mediaCreditLine(
     detectMediaProvider({
       gifUrl: resolvedGifUrl || fact.gifUrl,
@@ -436,19 +478,40 @@ export default function SingleFactView({
     return combined;
   }, [directAnswerSummary, lang, initialLang, content.factText, content.deepDiveDetail]);
 
-  const handleLangSwitch = (targetLang: Language) => {
-    const safeLang: 'tr' | 'en' = targetLang === 'en' ? 'en' : 'tr';
+  const maskedBlufLeadText = useMemo(
+    () =>
+      maskFactAnswerSpoiler(
+        blufLeadText,
+        content.guessChallenge,
+        guessRevealed,
+        baseUiLang
+      ),
+    [blufLeadText, content.guessChallenge, guessRevealed, baseUiLang]
+  );
+
+  const bothChallengesFinished = hasAnswered && (!guessQaAnswer || guessRevealed);
+
+  useEffect(() => {
+    if (bothChallengesFinished) {
+      setStudyNotesOpen(true);
+    }
+  }, [bothChallengesFinished]);
+
+  const handleLangSwitch = (targetLang: EnabledLanguageCode) => {
+    const nextLang = normalizeEnabledLanguage(targetLang) ?? 'tr';
     vibrateTap(12);
     playPop(soundEnabled);
-    writeLanguageCookie(safeLang);
+    writeLanguageCookie(nextLang);
     if (typeof document !== 'undefined') {
-      document.documentElement.lang = safeLang;
+      document.documentElement.lang = nextLang;
+      document.documentElement.dir = getLanguageMeta(nextLang)?.dir ?? 'ltr';
     }
-    setLang(safeLang);
+    setLang(nextLang);
     setSelectedOption(null);
+    setLangMenuOpen(false);
     const state = loadUserMemory();
-    saveUserMemory({ ...state, lang: safeLang });
-    router.push(buildFactHref(primarySlug, safeLang));
+    saveUserMemory({ ...state, lang: nextLang === 'tr' ? 'tr' : 'en' });
+    router.push(getFactUrl(fact, nextLang));
   };
 
   const handleToggleSound = () => {
@@ -485,6 +548,20 @@ export default function SingleFactView({
     setIsFavorite(updated.favoriteIds.includes(fact.id));
     setUserXp(updated.xp);
     syncMemorySnapshot(updated);
+  };
+
+  const handleRevealDetailGuess = () => {
+    if (guessRevealed) return;
+    vibrateTap(12);
+    playPop(soundEnabled);
+    setGuessRevealed(true);
+  };
+
+  const handleJumpToGuess = () => {
+    vibrateTap(10);
+    playPop(soundEnabled);
+    keyMetricCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    firstGuessControlRef.current?.focus({ preventScroll: true });
   };
 
   const handleLockDetailGuess = (binaryIdx?: number) => {
@@ -527,19 +604,15 @@ export default function SingleFactView({
         setQuizXpAwarded(true);
         syncMemorySnapshot(updated);
       }
-      try {
-        const colors = ['--cik-cta', '--cik-mint', '--cik-butter']
-          .map((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim())
-          .filter(Boolean);
-        confetti({
-          particleCount: 45,
-          spread: 60,
-          origin: { y: 0.72 },
-          ...(colors.length > 0 ? { colors } : {}),
-        });
-      } catch {
-        // Ignore confetti errors in headless browsers
-      }
+      const colors = ['--cik-cta', '--cik-mint', '--cik-butter']
+        .map((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim())
+        .filter(Boolean);
+      fireAccessibleConfetti({
+        particleCount: 45,
+        spread: 60,
+        origin: { y: 0.72 },
+        ...(colors.length > 0 ? { colors } : {}),
+      });
     } else {
       playWrong(soundEnabled);
       if (!quizXpAwarded) {
@@ -582,11 +655,16 @@ export default function SingleFactView({
     router.push(`/?fact=${encodeURIComponent(primarySlug)}`);
   };
 
-  const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
-  const pageDir = getLanguageMeta(lang)?.dir ?? 'ltr';
-  const categoryHref = buildCategoryHref(categorySlug, safeLang);
-  const canonicalPath = buildFactHref(primarySlug, safeLang);
-  const feedOpenHref = `/?fact=${encodeURIComponent(primarySlug)}`;
+  const activeLangMeta = getLanguageMeta(lang);
+  const pageDir = activeLangMeta?.dir ?? 'ltr';
+  const categoryHref = buildCategoryHref(categorySlug, lang);
+  const canonicalPath = getFactUrl(fact, lang);
+  const safeLangParam = encodeURIComponent(normalizeEnabledLanguage(lang) ?? 'tr');
+  const homeHref = lang === 'tr' ? '/' : lang === 'en' ? '/en' : `/?lang=${safeLangParam}`;
+  const feedOpenHref =
+    lang === 'tr'
+      ? `/?fact=${encodeURIComponent(primarySlug)}`
+      : `/?fact=${encodeURIComponent(primarySlug)}&lang=${safeLangParam}`;
   const optionLetters = ['A', 'B', 'C'] as const;
 
   return (
@@ -612,27 +690,67 @@ export default function SingleFactView({
               <span>{userXp} XP</span>
             </span>
 
-            {/* TR | EN Switcher */}
-            <div className="inline-flex items-center rounded-pill border border-cik-line bg-cik-surface p-0.5 shadow-e1">
-              {(['tr', 'en'] as Language[]).map((code) => {
-                const active = lang === code;
-                return (
-                  <motion.button
-                    key={code}
-                    type="button"
-                    whileTap={{ scale: 0.94 }}
-                    onClick={() => handleLangSwitch(code)}
-                    data-testid={`seo-lang-${code}`}
-                    className={`rounded-pill px-2.5 py-1 text-xs font-extrabold uppercase ${
-                      active
-                        ? 'bg-cik-cta text-cik-on-cta'
-                        : 'text-cik-text hover:text-cik-text'
-                    }`}
-                  >
-                    {code.toUpperCase()}
-                  </motion.button>
-                );
-              })}
+            {/* 12-Locale Switcher */}
+            <div ref={langMenuRef} className="relative">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={() => {
+                  vibrateTap(10);
+                  setLangMenuOpen((open) => !open);
+                }}
+                aria-haspopup="menu"
+                aria-expanded={langMenuOpen}
+                aria-label={lang === 'tr' ? 'Dil seçin' : 'Select language'}
+                data-testid="locale-switcher-trigger"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-3 py-1.5 text-xs font-bold text-cik-text shadow-e1 hover:bg-cik-butter"
+              >
+                <Globe className="h-3.5 w-3.5 text-cik-text-2" aria-hidden="true" />
+                <span>{activeLangMeta?.nativeName ?? lang.toUpperCase()}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-cik-text-2 transition-transform ${
+                    langMenuOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </motion.button>
+
+              {langMenuOpen ? (
+                <div
+                  role="menu"
+                  aria-label={lang === 'tr' ? 'Diller' : 'Languages'}
+                  data-testid="locale-switcher-menu"
+                  className="absolute end-0 top-full z-50 mt-2 max-h-80 w-48 overflow-y-auto rounded-2xl border border-cik-line bg-cik-surface p-1.5 shadow-e1"
+                >
+                  {ENABLED_LANGUAGES.map((item) => {
+                    const active = lang === item.code;
+                    return (
+                      <button
+                        key={item.code}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        onClick={() => handleLangSwitch(item.code as EnabledLanguageCode)}
+                        data-testid={`seo-lang-${item.code}`}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold transition-colors ${
+                          active
+                            ? 'bg-cik-cta text-cik-on-cta'
+                            : 'text-cik-text hover:bg-cik-surface-2'
+                        }`}
+                      >
+                        <span className="truncate">{item.nativeName}</span>
+                        <span
+                          className={`text-[10px] font-black uppercase ${
+                            active ? 'text-cik-on-cta/85' : 'text-cik-text-2'
+                          }`}
+                        >
+                          {item.code}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
             </div>
 
             {/* Sound Toggle */}
@@ -654,14 +772,14 @@ export default function SingleFactView({
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-[42.5rem] px-4 pt-6">
+      <MainLandmark className="mx-auto max-w-[42.5rem] px-4 pt-6">
         {/* Semantic Breadcrumb Navigation */}
         <nav
           aria-label="Breadcrumb"
           className="mb-4 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text"
         >
           <Link
-            href="/"
+            href={homeHref}
             className="inline-flex items-center gap-1 hover:text-cik-cta hover:underline"
           >
             <Home className="h-3.5 w-3.5" />
@@ -758,94 +876,10 @@ export default function SingleFactView({
                 data-geo-summary="true"
                 className="cik-body mt-3 text-cik-text"
               >
-                <span>{blufLeadText}</span>
-                {resolvedSourceUrl ? (
-                  <>
-                    {' '}
-                    <cite className="not-italic">
-                      <a
-                        href={resolvedSourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        data-testid="bluf-primary-source-link"
-                        className="inline-flex items-center gap-1 font-extrabold text-cik-cta underline underline-offset-2"
-                      >
-                        <span>({resolvedSourceName || (lang === 'tr' ? 'Birincil Kaynak' : 'Primary Source')})</span>
-                        <ExternalLink className="inline h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      </a>
-                    </cite>
-                  </>
-                ) : resolvedSourceName ? (
-                  <cite className="ml-1 not-italic font-bold text-cik-text-2">
-                    ({resolvedSourceName})
-                  </cite>
-                ) : null}
+                <span>{renderMaskedCopy(maskedBlufLeadText, 'bluf')}</span>
               </p>
             </div>
           </div>
-
-          {/* Structured Numerical Facts & Primary Citation (<dl>) */}
-          <dl
-            data-testid="structured-numerical-facts"
-            className="relative z-10 mt-5 grid gap-2.5 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <div className="rounded-xl bg-cik-surface-2 px-3 py-2.5">
-              <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
-                {lang === 'tr' ? 'Kategori' : 'Topic'}
-              </dt>
-              <dd className="mt-0.5 text-sm font-extrabold text-cik-text">
-                {catLabel}
-              </dd>
-            </div>
-            {guessQaAnswer ? (
-              <div className="rounded-xl bg-cik-surface-2 px-3 py-2.5">
-                <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
-                  {lang === 'tr' ? 'Doğrulanmış Değer' : 'Verified Number'}
-                </dt>
-                <dd className="mt-0.5 text-sm font-extrabold text-cik-cta">
-                  {guessQaAnswer.answer}
-                  {guessQaAnswer.type === 'slider' ? (
-                    <span className="block text-xs font-semibold text-cik-text-2">
-                      {guessQaAnswer.unit
-                        ? `${formatValueWithUnit(guessQaAnswer.min, guessQaAnswer.unit, baseUiLang)} – ${formatValueWithUnit(guessQaAnswer.max, guessQaAnswer.unit, baseUiLang)}`
-                        : `${guessQaAnswer.min} – ${guessQaAnswer.max}`}
-                    </span>
-                  ) : null}
-                </dd>
-              </div>
-            ) : null}
-            <div className={`rounded-xl bg-cik-surface-2 px-3 py-2.5 ${!guessQaAnswer ? 'lg:col-span-2' : ''}`}>
-              <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
-                {t.seoVerifiedSource}
-              </dt>
-              <dd className="mt-0.5 text-sm font-extrabold text-cik-text">
-                <cite className="not-italic">
-                  {resolvedSourceUrl ? (
-                    <a
-                      href={resolvedSourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-cik-cta underline underline-offset-2"
-                    >
-                      {resolvedSourceName}
-                    </a>
-                  ) : (
-                    resolvedSourceName
-                  )}
-                </cite>
-              </dd>
-            </div>
-            <div className="rounded-xl bg-cik-surface-2 px-3 py-2.5">
-              <dt className="cik-caption-2 font-black uppercase tracking-wider text-cik-text-2">
-                {lang === 'tr' ? 'Son Doğrulama Tarihi' : 'Last Verified'}
-              </dt>
-              <dd className="mt-0.5 text-sm font-extrabold text-cik-text">
-                <time dateTime={(fact.createdAt || '2026-01-01').slice(0, 10)}>
-                  {(fact.createdAt || '2026-01-01').slice(0, 10)}
-                </time>
-              </dd>
-            </div>
-          </dl>
 
           {/* Interactive Bounded Visual Showcase: Cached GIF + Motion Canvas + SVG/PNG Illustration */}
           <div
@@ -861,6 +895,7 @@ export default function SingleFactView({
               emoji={fact.emoji}
               lang={baseUiLang}
               variant="hero"
+              showMotionControl={!(resolvedGifUrl && !gifFailed)}
               topicText={`${content.title} ${content.factText} ${content.tag || ''}`}
               tag={content.tag}
               onButtonPop={() => playPop(soundEnabled)}
@@ -887,7 +922,7 @@ export default function SingleFactView({
               className="pointer-events-none absolute inset-0 z-content bg-cik-bg/20"
             />
 
-            {/* Top HUD Pills */}
+            {/* Top HUD Pill */}
             <div className="pointer-events-none relative z-10 flex items-center justify-between gap-2 p-3.5">
               <span className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 cik-caption-2 font-extrabold text-cik-text backdrop-blur-md">
                 {resolvedGifUrl && !gifFailed ? (
@@ -902,40 +937,6 @@ export default function SingleFactView({
                   </>
                 )}
               </span>
-
-              {fact.visualQuery && (
-                <span className="hidden rounded-pill border border-cik-line bg-cik-surface px-2.5 py-1 cik-caption-2 font-bold uppercase tracking-wider text-cik-text backdrop-blur-md sm:inline-flex">
-                  {fact.visualQuery}
-                </span>
-              )}
-            </div>
-
-            {/* Bottom HUD: Category Illustration + Hook */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 p-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-cik-line bg-cik-surface p-1.5 backdrop-blur-md">
-                  <img
-                    src={catIllustration}
-                    alt={catMeta.label[lang]}
-                    className="h-9 w-9 object-contain drop-shadow"
-                  />
-                </div>
-                <div className="min-w-0 text-cik-text">
-                  <p className="cik-caption-2 font-black uppercase tracking-wider text-cik-butter-text">
-                    {fact.emoji ?? catMeta.emoji} {detailHighlights.topicTag}
-                  </p>
-                  <p className="line-clamp-1 text-xs font-bold text-cik-text sm:text-sm">
-                    {detailHighlights.sourceNote}
-                  </p>
-                </div>
-              </div>
-
-              <img
-                src={catSubIcon}
-                alt=""
-                aria-hidden="true"
-                className="hidden h-9 w-9 shrink-0 object-contain opacity-90 drop-shadow sm:block"
-              />
             </div>
           </div>
 
@@ -948,6 +949,8 @@ export default function SingleFactView({
           >
             {/* Card 1: Interactive Key Number / Guess Challenge */}
             <div
+              id="key-metric-guess"
+              ref={keyMetricCardRef}
               className={`rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-sm ${
                 insightAlreadyVisible ? 'col-span-full' : 'sm:col-span-1'
               }`}
@@ -974,13 +977,30 @@ export default function SingleFactView({
                         {guessQaAnswer.options.map((opt, bIdx) => (
                           <button
                             key={opt}
+                            ref={
+                              bIdx === 0
+                                ? (el) => {
+                                    firstGuessControlRef.current = el;
+                                  }
+                                : undefined
+                            }
                             type="button"
                             onClick={() => handleLockDetailGuess(bIdx)}
-                            className="rounded-xl border border-cik-line bg-cik-butter px-2.5 py-1.5 text-left text-xs font-bold text-cik-butter-text transition hover:brightness-95"
+                            className="rounded-xl border border-cik-line bg-cik-butter px-2.5 py-1.5 text-left text-xs font-bold text-cik-butter-text transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cik-focus"
                           >
                             {opt}
                           </button>
                         ))}
+                        <div className="pt-1 text-end">
+                          <button
+                            type="button"
+                            onClick={handleRevealDetailGuess}
+                            data-testid="detail-guess-skip-reveal-btn"
+                            className="text-xs font-semibold text-cik-text-2 underline underline-offset-2 transition-colors hover:text-cik-cta"
+                          >
+                            {lang === 'tr' ? 'Cevabı göster' : 'Reveal answer'}
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <div className="mt-2.5 space-y-2">
@@ -993,6 +1013,9 @@ export default function SingleFactView({
                           </span>
                         </div>
                         <input
+                          ref={(el) => {
+                            firstGuessControlRef.current = el;
+                          }}
                           type="range"
                           min={guessQaAnswer.min}
                           max={guessQaAnswer.max}
@@ -1000,16 +1023,38 @@ export default function SingleFactView({
                           value={sliderGuessVal}
                           onChange={(e) => setSliderGuessVal(Number(e.target.value))}
                           aria-label={guessQaAnswer.prompt}
-                          className="w-full accent-cik-cta"
+                          className="w-full accent-cik-cta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cik-focus"
                         />
-                        <button
-                          type="button"
-                          onClick={() => handleLockDetailGuess()}
-                          data-testid="detail-guess-reveal-btn"
-                          className="w-full rounded-xl bg-cik-cta px-3 py-1.5 text-xs font-extrabold text-cik-on-cta shadow-sm hover:brightness-105"
-                        >
-                          {lang === 'tr' ? 'Tahmini Kilitle' : 'Lock Guess'}
-                        </button>
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-cik-text-2">
+                          <span>
+                            {guessQaAnswer.unit
+                              ? formatValueWithUnit(guessQaAnswer.min, guessQaAnswer.unit, baseUiLang)
+                              : guessQaAnswer.min}
+                          </span>
+                          <span>
+                            {guessQaAnswer.unit
+                              ? formatValueWithUnit(guessQaAnswer.max, guessQaAnswer.unit, baseUiLang)
+                              : guessQaAnswer.max}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => handleLockDetailGuess()}
+                            data-testid="detail-guess-reveal-btn"
+                            className="flex-1 rounded-xl bg-cik-cta px-3 py-2 text-xs font-extrabold text-cik-on-cta shadow-sm hover:brightness-105"
+                          >
+                            {lang === 'tr' ? 'Tahmini Kilitle' : 'Lock Guess'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleRevealDetailGuess}
+                            data-testid="detail-guess-skip-reveal-btn"
+                            className="whitespace-nowrap text-xs font-semibold text-cik-text-2 underline underline-offset-2 transition-colors hover:text-cik-cta"
+                          >
+                            {lang === 'tr' ? 'Cevabı göster' : 'Reveal answer'}
+                          </button>
+                        </div>
                       </div>
                     )
                   ) : (
@@ -1122,7 +1167,15 @@ export default function SingleFactView({
                     key={`${index}-${paragraph.slice(0, 24)}`}
                     className="mt-3 text-sm leading-relaxed text-cik-text first:mt-0 sm:cik-subhead"
                   >
-                    {paragraph}
+                    {renderMaskedCopy(
+                      maskFactAnswerSpoiler(
+                        paragraph,
+                        content.guessChallenge,
+                        guessRevealed,
+                        baseUiLang
+                      ),
+                      `long-${index}`
+                    )}
                   </p>
                 ))}
               </div>
@@ -1154,14 +1207,22 @@ export default function SingleFactView({
                     </h3>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed text-cik-text sm:cik-subhead">
-                    {card.body}
+                    {renderMaskedCopy(
+                      maskFactAnswerSpoiler(
+                        card.body,
+                        content.guessChallenge,
+                        guessRevealed,
+                        baseUiLang
+                      ),
+                      `card-${card.id}`
+                    )}
                   </p>
                 </div>
               ))}
             </div>
           </section>
 
-          {/* Clickable Verified Source Card */}
+          {/* Single Unified Verified Source Card */}
           {resolvedSourceUrl ? (
             <a
               href={resolvedSourceUrl}
@@ -1187,9 +1248,16 @@ export default function SingleFactView({
                     <ShieldCheck className="h-3.5 w-3.5" />
                     <span>{t.seoVerifiedSource}</span>
                   </div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-sm font-bold text-cik-text">
-                    <BookOpen className="h-3.5 w-3.5 shrink-0 text-cik-butter-text" />
-                    <cite className="not-italic">{resolvedSourceName}</cite>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-bold text-cik-text">
+                    <span className="inline-flex items-center gap-1.5">
+                      <BookOpen className="h-3.5 w-3.5 shrink-0 text-cik-butter-text" />
+                      <cite className="not-italic">{resolvedSourceName}</cite>
+                    </span>
+                    <span aria-hidden="true" className="text-cik-mint-text/60">•</span>
+                    <span className="text-xs font-semibold text-cik-mint-text">
+                      {lang === 'tr' ? 'Son Doğrulama' : 'Last Verified'}{' '}
+                      <time dateTime={lastVerifiedDate}>{lastVerifiedDate}</time>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1211,9 +1279,16 @@ export default function SingleFactView({
                   <div className="cik-caption-2 font-extrabold uppercase tracking-wider text-cik-mint-text">
                     {t.seoVerifiedSource}
                   </div>
-                  <div className="flex items-center gap-1.5 text-sm font-bold text-cik-text">
-                    <BookOpen className="h-3.5 w-3.5 shrink-0 text-cik-butter-text" />
-                    <cite className="not-italic">{resolvedSourceName}</cite>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-bold text-cik-text">
+                    <span className="inline-flex items-center gap-1.5">
+                      <BookOpen className="h-3.5 w-3.5 shrink-0 text-cik-butter-text" />
+                      <cite className="not-italic">{resolvedSourceName}</cite>
+                    </span>
+                    <span aria-hidden="true" className="text-cik-mint-text/60">•</span>
+                    <span className="text-xs font-semibold text-cik-mint-text">
+                      {lang === 'tr' ? 'Son Doğrulama' : 'Last Verified'}{' '}
+                      <time dateTime={lastVerifiedDate}>{lastVerifiedDate}</time>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1226,7 +1301,7 @@ export default function SingleFactView({
           ) : null}
         </motion.article>
 
-        {/* Gamified Primary CTAs: Scrolla Challenge + Open in Feed */}
+        {/* Gamified Primary CTAs: Open in Feed + Scrolla 1v1 Duel */}
         <div className="mt-6 rounded-sticker border border-cik-line bg-cik-pink p-5 text-center shadow-e1">
           <p className="inline-flex items-center justify-center gap-1.5 text-xs font-black uppercase tracking-wider text-cik-cta">
             <img
@@ -1238,14 +1313,24 @@ export default function SingleFactView({
               decoding="async"
               className="h-3.5 w-3.5 shrink-0 object-contain"
             />
-            <span>{lang === 'tr' ? 'Scrolla Arena & Etkileşimli Akış' : 'Scrolla Arena & Interactive Feed'}</span>
+            <span>{t.factConversionBannerTitle}</span>
           </p>
-          <p className="mt-1 text-sm font-medium text-cik-text">
-            {lang === 'tr'
-              ? 'Bu konudan 6 haneli Scrolla 1v1 odası kur ya da kartı tam ekran keşif akışında aç!'
-              : 'Launch a 6-character Scrolla 1v1 duel from this topic or open it in the full-screen feed!'}
+          <p className="mx-auto mt-1 max-w-xl text-sm font-medium text-cik-text">
+            {t.factConversionBannerSubtitle}
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            <Link href={feedOpenHref} onClick={() => playPop(soundEnabled)}>
+              <motion.span
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.94 }}
+                data-testid="seo-explore-cta"
+                className="cik-headline inline-flex min-h-12 items-center gap-2 rounded-pill bg-cik-cta px-6 py-3 text-cik-on-cta shadow-sticker hover:brightness-105"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                <span>{t.factOpenInFeedCta}</span>
+              </motion.span>
+            </Link>
+
             <motion.button
               type="button"
               whileHover={{ scale: 1.02 }}
@@ -1253,45 +1338,26 @@ export default function SingleFactView({
               disabled={creatingScrolla}
               onClick={handleScrollaChallenge}
               data-testid="scrolla-challenge-cta"
-              className="cik-headline inline-flex min-h-12 items-center gap-2 rounded-pill bg-cik-cta px-6 py-3 text-cik-on-cta shadow-sticker disabled:opacity-40"
+              className="inline-flex min-h-12 items-center gap-2 rounded-pill border-2 border-cik-line bg-cik-surface px-5 py-3 font-display text-sm font-bold text-cik-text shadow-sm hover:bg-cik-surface-2 disabled:opacity-40 sm:text-base"
             >
               {creatingScrolla ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin text-cik-cta" />
               ) : (
-                <Swords className="h-4 w-4" />
+                <Swords className="h-4 w-4 text-cik-cta" />
               )}
               <span>
-                {creatingScrolla
-                  ? lang === 'tr'
-                    ? 'Scrolla Odası Kuruluyor...'
-                    : 'Opening Scrolla Room...'
-                  : lang === 'tr'
-                    ? "Scrolla'da Meydan Oku"
-                    : 'Challenge in Scrolla'}
+                {creatingScrolla ? t.factCreatingScrollaCta : t.factChallengeInScrollaCta}
               </span>
-              <span className="rounded-pill bg-cik-surface px-2 py-0.5 cik-caption-2 font-black uppercase">
+              <span className="rounded-pill bg-cik-pink px-2 py-0.5 cik-caption-2 font-black uppercase text-cik-berry">
                 1v1
               </span>
             </motion.button>
-
-            <Link href={feedOpenHref} onClick={() => playPop(soundEnabled)}>
-              <motion.span
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.94 }}
-                data-testid="seo-explore-cta"
-                className="inline-flex min-h-12 items-center gap-2 rounded-pill border-2 border-cik-line bg-cik-surface px-5 py-3 font-display text-sm font-bold text-cik-cta shadow-sm hover:bg-cik-pink sm:text-base"
-              >
-                <Play className="h-4 w-4 fill-current text-cik-cta" />
-                <span>
-                  {lang === 'tr' ? 'Bu Kartı Akışta Aç →' : 'Open in Interactive Feed →'}
-                </span>
-              </motion.span>
-            </Link>
-
+          </div>
+          <div className="mt-3 flex justify-center">
             <Link
               href={categoryHref}
               onClick={() => playPop(soundEnabled)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 py-2.5 text-xs font-extrabold text-cik-cta hover:bg-cik-pink sm:text-sm"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 py-1.5 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2 sm:text-sm"
             >
               <span>{catMeta.emoji}</span>
               <span>
@@ -1483,22 +1549,41 @@ export default function SingleFactView({
           </div>
         </div>
 
-        {/* Compact GEO Question & Answer Knowledge Cards */}
-        <section
-          aria-labelledby="fact-qa-heading"
-          className="mt-6 rounded-sticker border border-cik-line bg-cik-surface p-5 shadow-sm sm:p-6"
+        {/* Collapsed Study Notes & Answer Key Panel */}
+        <details
+          data-testid="study-notes-panel"
+          open={studyNotesOpen}
+          onToggle={(event) => setStudyNotesOpen(event.currentTarget.open)}
+          className="group mt-6 rounded-sticker border border-cik-line bg-cik-surface p-5 shadow-sm sm:p-6"
         >
-          <h2
-            id="fact-qa-heading"
-            className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg"
+          <summary
+            data-testid="study-notes-summary"
+            className="flex cursor-pointer list-none items-center justify-between gap-3 font-display text-base font-bold text-cik-text sm:text-lg [&::-webkit-details-marker]:hidden"
           >
-            <HelpCircle className="h-5 w-5 text-cik-cta" />
-            <span>
-              {lang === 'tr'
-                ? 'Hızlı Soru & Cevap Kartları'
-                : 'Quick Q&A Knowledge Cards'}
+            <span className="flex items-center gap-2">
+              <HelpCircle className="h-5 w-5 text-cik-cta" />
+              <span>
+                {lang === 'tr'
+                  ? 'Çalışma Notları & Cevap Anahtarı'
+                  : 'Study Notes & Answer Key'}
+              </span>
             </span>
-          </h2>
+            <span className="inline-flex items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface-2 px-3 py-1 text-xs font-bold text-cik-text-2">
+              <span>
+                {studyNotesOpen
+                  ? lang === 'tr'
+                    ? 'Gizle'
+                    : 'Hide'
+                  : lang === 'tr'
+                    ? 'Cevapları Göster'
+                    : 'Show Answers'}
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${studyNotesOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </span>
+          </summary>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {guessQaAnswer && (
@@ -1509,9 +1594,21 @@ export default function SingleFactView({
                 <p className="mt-1 text-xs font-extrabold text-cik-text">
                   {guessQaAnswer.prompt}
                 </p>
-                <p className="mt-2 inline-block rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-butter-text shadow-sm">
-                  {guessQaAnswer.answer}
-                </p>
+                {guessRevealed ? (
+                  <p className="mt-2 inline-block rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-butter-text shadow-sm">
+                    {guessQaAnswer.answer}
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleJumpToGuess}
+                    data-testid="qa-guess-locked-btn"
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-pill bg-cik-surface px-3 py-1 text-xs font-extrabold text-cik-cta shadow-sm transition hover:bg-cik-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cik-focus"
+                  >
+                    <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{t.factGuessToUnlock}</span>
+                  </button>
+                )}
               </div>
             )}
 
@@ -1531,7 +1628,7 @@ export default function SingleFactView({
               </p>
             </div>
           </div>
-        </section>
+        </details>
 
         {/* Big Main Discovery CTA */}
         <div className="mt-7 text-center">
@@ -1564,7 +1661,6 @@ export default function SingleFactView({
             <div className="grid gap-3 sm:grid-cols-2">
               {relatedFacts.map((rel) => {
                 const relMeta = getCategoryMeta(rel.category);
-                const relSlug = getFactPrimarySlug(rel);
                 const relTranslated =
                   lang !== 'tr' &&
                   lang !== 'en' &&
@@ -1572,15 +1668,7 @@ export default function SingleFactView({
                   rel.translations?.[lang]?.factText
                     ? rel.translations[lang]
                     : null;
-                const safeTranslatedPrefix = Object.prototype.hasOwnProperty.call(
-                  SAFE_LANG_FACT_PREFIX,
-                  lang
-                )
-                  ? SAFE_LANG_FACT_PREFIX[lang]
-                  : '/fact/';
-                const relHref = relTranslated
-                  ? `${safeTranslatedPrefix}${encodeURIComponent(relSlug)}`
-                  : buildFactHref(relSlug, safeLang);
+                const relHref = getFactUrl(rel, lang);
                 const relTitle = relTranslated?.title || rel[baseUiLang].title;
                 const relFactText = relTranslated?.factText || rel[baseUiLang].factText;
                 const relSubIcon = CATEGORY_SUB_ICON_MAP[rel.category];
@@ -1625,7 +1713,7 @@ export default function SingleFactView({
             </div>
           </section>
         )}
-      </main>
+      </MainLandmark>
 
       <SiteTrustFooter lang={baseUiLang} />
 

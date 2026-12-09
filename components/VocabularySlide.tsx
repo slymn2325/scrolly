@@ -15,6 +15,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import AccessibleLoopVideo from '@/components/AccessibleLoopVideo';
 import CategoryMotionArt from '@/components/CategoryMotionArt';
 import {
   highlightTargetWordInSentence,
@@ -28,10 +29,9 @@ import LanguagePickerBar, {
 } from '@/components/LanguagePickerBar';
 import IconButton from '@/components/cikartma/IconButton';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
+import { getSyncUiStrings } from '@/i18n/lazyLoader';
 import {
-  FEED_EXPERIENCE_COPY,
   getCategoryMeta,
-  translations,
   type Language,
 } from '@/i18n/translations';
 import {
@@ -40,6 +40,7 @@ import {
   normalizeEnabledLanguage,
   type EnabledLanguageCode,
 } from '@/lib/languages';
+import { getLangDirProps } from '@/lib/locale';
 import { motionTiming } from '@/lib/motion';
 import { fetchCardMediaFromApi, trackEvent } from '@/lib/telemetry';
 import { SHORT_EXAM_BADGE } from '@/lib/uiChromeCopy';
@@ -480,7 +481,7 @@ function toast(text: string) {
   window.dispatchEvent(new CustomEvent('scrolly-toast', { detail: { text } }));
 }
 
-export default function VocabularySlide({
+const VocabularySlide = React.memo(function VocabularySlide({
   card,
   vocabPool,
   lang,
@@ -500,7 +501,6 @@ export default function VocabularySlide({
 }: VocabularySlideProps) {
   const reduced = useReducedMotion() === true;
   const rootRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
 
   const [storedPrefs, setStoredPrefs] = useState<LanguagePairSelection>(() =>
     readStoredLanguagePreferences(propUiLang ?? lang)
@@ -527,14 +527,23 @@ export default function VocabularySlide({
   const filterNativeLang: EnabledLanguageCode =
     normalizeEnabledLanguage(propNativeLang) ?? storedPrefs.nativeLang ?? effectiveUiLang;
 
-  const copy = FEED_EXPERIENCE_COPY[lang];
+  const t = getSyncUiStrings(effectiveUiLang);
+  const copy = t;
   const slideCopy = SLIDE_UI_COPY[effectiveUiLang] ?? SLIDE_UI_COPY.en;
-  const t = translations[lang];
 
   const targetMeta = useMemo(
     () => getLanguageMeta(cardTargetLang),
     [cardTargetLang]
   );
+  const targetLangProps = useMemo(
+    () => getLangDirProps(card.targetLang, cardTargetLang),
+    [card.targetLang, cardTargetLang]
+  );
+  const nativeLangProps = useMemo(
+    () => getLangDirProps(card.nativeLang, cardNativeLang),
+    [card.nativeLang, cardNativeLang]
+  );
+  const englishLangProps = useMemo(() => getLangDirProps('en'), []);
 
   const [saved, setSaved] = useState(false);
   const [liked, setLiked] = useState(false);
@@ -640,16 +649,6 @@ export default function VocabularySlide({
   }, [isActive]);
 
   const shouldPlayVideo = isActive && isVisibleInViewport;
-
-  useEffect(() => {
-    const node = videoRef.current;
-    if (!node) return;
-    if (shouldPlayVideo) {
-      void node.play().catch(() => undefined);
-    } else {
-      node.pause();
-    }
-  }, [shouldPlayVideo, videoFailed]);
 
   useEffect(() => {
     if (!isActive) {
@@ -966,8 +965,7 @@ export default function VocabularySlide({
       {/* Layer 1: Fullscreen 9:16 Immersive Media + CategoryMotionArt dark gradient fallback */}
       <div
         data-testid="vocab-media-stage"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-black"
+        className="pointer-events-none absolute inset-0 overflow-hidden bg-black"
       >
         <CategoryMotionArt
           category="etymology"
@@ -977,30 +975,31 @@ export default function VocabularySlide({
           variant="hero"
           isActive={shouldPlayVideo}
           lang={effectiveUiLang}
+          showMotionControl={!mp4Url && !imgUrl}
+          motionControlClassName="absolute right-3 top-[calc(max(env(safe-area-inset-top),12px)+92px)] z-20 lg:right-4 lg:top-4"
           topicText={card.word}
           tag={examTag}
         />
 
         {mp4Url ? (
-          <video
-            ref={videoRef}
+          <AccessibleLoopVideo
             src={mp4Url}
             poster={posterUrl}
-            autoPlay={shouldPlayVideo}
-            muted
-            loop
-            playsInline
+            active={shouldPlayVideo}
+            lang={effectiveUiLang}
             onError={() => setVideoFailed(true)}
-            className="absolute inset-0 z-[1] h-full w-full object-cover"
+            buttonClassName="absolute right-3 top-[calc(max(env(safe-area-inset-top),12px)+92px)] z-20 lg:right-4 lg:top-4"
+            className="pointer-events-none absolute inset-0 z-[1] h-full w-full object-cover"
           />
         ) : imgUrl ? (
           <img
             src={imgUrl}
             alt={card.word}
+            aria-hidden="true"
             loading={priority ? 'eager' : 'lazy'}
             decoding="async"
             onError={() => setImgFailed(true)}
-            className="absolute inset-0 z-[1] h-full w-full object-cover"
+            className="pointer-events-none absolute inset-0 z-[1] h-full w-full object-cover"
           />
         ) : null}
       </div>
@@ -1083,6 +1082,7 @@ export default function VocabularySlide({
             {synonyms.map((syn) => (
               <span
                 key={syn}
+                {...targetLangProps}
                 className="rounded-pill border border-zinc-100/15 bg-black/45 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-200 backdrop-blur-md"
               >
                 ≈ {syn}
@@ -1092,7 +1092,7 @@ export default function VocabularySlide({
 
           <h2
             data-testid="vocab-word"
-            dir={targetMeta?.dir ?? 'ltr'}
+            {...targetLangProps}
             className="font-display text-3xl font-extrabold leading-tight tracking-tight text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] sm:text-5xl"
           >
             {card.word}
@@ -1164,7 +1164,7 @@ export default function VocabularySlide({
               <div className="flex items-start justify-between gap-2">
                 <p
                   data-testid="vocab-context-sentence"
-                  dir={targetMeta?.dir ?? 'ltr'}
+                  {...targetLangProps}
                   className="text-sm font-semibold leading-snug text-white sm:text-base"
                 >
                   {highlightTargetWordInSentence(card.exampleEn, card.word)}
@@ -1216,13 +1216,16 @@ export default function VocabularySlide({
                   data-testid="vocab-native-translation"
                   className="mt-2 space-y-0.5 border-t border-zinc-100/15 pt-2 text-xs"
                 >
-                  <p className="text-sm font-extrabold text-cik-butter">{shortMeaning}</p>
-                  {card.exampleTr ? <p className="text-zinc-200">{card.exampleTr}</p> : null}
+                  <p {...nativeLangProps} className="text-sm font-extrabold text-cik-butter">{shortMeaning}</p>
+                  {card.exampleTr ? <p {...nativeLangProps} className="text-zinc-200">{card.exampleTr}</p> : null}
                   {card.definitionEn && card.definitionEn !== shortMeaning ? (
-                    <p className="text-zinc-300">{card.definitionEn}</p>
+                    <p {...englishLangProps} className="text-zinc-300">{card.definitionEn}</p>
                   ) : null}
                   {nuanceText ? (
-                    <p className="pt-1 line-clamp-2 text-[11px] font-medium leading-snug text-zinc-300">
+                    <p
+                      {...nativeLangProps}
+                      className="pt-1 line-clamp-2 text-[11px] font-medium leading-snug text-zinc-300"
+                    >
                       {nuanceText}
                     </p>
                   ) : null}
@@ -1390,7 +1393,7 @@ export default function VocabularySlide({
                     <span className="rounded-pill bg-cik-butter px-2 py-0.5 text-[11px] font-extrabold text-cik-butter-text">
                       +15 XP
                     </span>
-                    <span className="text-xs font-extrabold text-cik-text-2">{card.word}</span>
+                    <span {...targetLangProps} className="text-xs font-extrabold text-cik-text-2">{card.word}</span>
                   </div>
                   <p className="mt-1 text-sm font-extrabold text-cik-text">{slideCopy.quizPrompt}</p>
                 </div>
@@ -1426,6 +1429,7 @@ export default function VocabularySlide({
                       onClick={() => handleQuizPick(idx)}
                       data-testid={`vocab-quiz-option-${idx}`}
                       data-option-text={opt}
+                      {...nativeLangProps}
                       className={`flex min-h-11 w-full items-center justify-center rounded-cik-md border px-3 py-2 text-center text-xs font-bold transition sm:text-sm ${style}`}
                     >
                       {opt}
@@ -1450,7 +1454,7 @@ export default function VocabularySlide({
                     >
                       {wasCorrect === false ? slideCopy.wrongBanner : slideCopy.correctBanner}
                     </p>
-                    <p className="mt-1 text-sm font-extrabold">{shortMeaning}</p>
+                    <p {...nativeLangProps} className="mt-1 text-sm font-extrabold">{shortMeaning}</p>
                     {wasCorrect !== false ? (
                       <p className="mt-0.5 text-xs font-semibold opacity-90">
                         {slideCopy.correctNote}
@@ -1531,4 +1535,6 @@ export default function VocabularySlide({
       </AnimatePresence>
     </div>
   );
-}
+});
+
+export default VocabularySlide;

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { usePathname } from 'next/navigation';
 
 const DOCUMENT_SCROLL_ROUTES = new Set([
@@ -39,11 +40,13 @@ export default function DocScrollFrame({ children }: { children: React.ReactNode
   }, [documentScroll]);
 
   return (
-    <div
-      data-doc-scroll={documentScroll ? 'true' : 'false'}
-      className="min-h-[100dvh] w-full"
-    >
-      {children}
-    </div>
+    <MotionConfig reducedMotion="user">
+      <div
+        data-doc-scroll={documentScroll ? 'true' : 'false'}
+        className="min-h-[100dvh] w-full"
+      >
+        {children}
+      </div>
+    </MotionConfig>
   );
 }

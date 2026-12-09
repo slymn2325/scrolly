@@ -1,3 +1,4 @@
+import type { FirstTouchAttribution } from '@/lib/attribution';
 import type { SavedVocabularyEntry } from '@/types/vocabulary';
 
 export interface LocalMemorySnapshot {
@@ -17,9 +18,12 @@ export interface LocalMemorySnapshot {
   badges?: string[];
 }
 
+export type AccountPlan = 'starter' | 'pro';
+
 export interface AuthUserDto {
   id: string;
   email: string;
+  plan?: AccountPlan;
   nickname: string;
   xp: number;
   weeklyXp: number;
@@ -37,6 +41,13 @@ export interface AuthUserDto {
   linkedDeviceIds: string[];
   /** ISO timestamp once guest progress was merged; further merges are no-ops. */
   guestMergedAt?: string | null;
+  acquisitionSource?: string | null;
+  acquisitionMedium?: string | null;
+  acquisitionCampaign?: string | null;
+  acquisitionRef?: string | null;
+  landingPath?: string | null;
+  referrerHost?: string | null;
+  firstTouchAttribution?: FirstTouchAttribution | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -46,6 +57,9 @@ export interface AuthSessionResponse {
   authenticated: boolean;
   guestId: string | null;
   user: AuthUserDto | null;
+  pendingMergeChoice?: boolean;
+  existingAccountSummary?: AccountProgressSummary;
+  guestSummary?: AccountProgressSummary;
 }
 
 export interface RequestOtpPayload {
