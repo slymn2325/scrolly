@@ -411,6 +411,13 @@ export default function DesktopLeftNav({
             >
               {activeUiLang === 'en' ? 'Contact' : 'İletişim'}
             </Link>
+            <Link
+              href={activeUiLang === 'en' ? '/publishers?lang=en' : '/publishers'}
+              data-testid="desktop-footer-publishers-link"
+              className="hover:text-cik-cta hover:underline"
+            >
+              {activeUiLang === 'en' ? 'Publishers' : 'Yayıncılar'}
+            </Link>
           </nav>
         </div>
       )}

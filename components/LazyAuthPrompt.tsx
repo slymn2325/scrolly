@@ -60,6 +60,9 @@ export type AuthTriggerSource =
   | 'leaderboard'
   | 'duel'
   | 'profile'
+  | 'studio_publish'
+  | 'studio_ai'
+  | 'studio_gif'
   | 'manual';
 
 interface LazyAuthPromptProps {
@@ -82,6 +85,21 @@ interface LazyAuthPromptProps {
 }
 
 function getContextualReason(trigger: string | undefined, lang: Language): string {
+  if (trigger === 'studio_publish') {
+    return lang === 'tr'
+      ? 'Taslağın güvenle saklandı. Yayınlamak, embed kodu almak ve AI kredilerini açmak için e-postanla giriş yap.'
+      : 'Your draft is saved locally. Sign in with Email OTP to publish, get embed codes, and unlock AI credits.';
+  }
+  if (trigger === 'studio_ai') {
+    return lang === 'tr'
+      ? 'Taslağın korundu. URL veya metinden AI ile kart üretmek ve yayınlamak için giriş yap.'
+      : 'Your draft is safe. Sign in to unlock AI deck generation credits and publishing.';
+  }
+  if (trigger === 'studio_gif') {
+    return lang === 'tr'
+      ? 'Taslağın korundu. Stüdyo GIF aramasını kullanmak ve hikâyeni yayınlamak için giriş yap.'
+      : 'Your draft is safe. Sign in to unlock Studio GIF search and publishing.';
+  }
   if (trigger === 'quiz') {
     return lang === 'tr'
       ? 'Quiz skorun ve XP ilerlemen tüm cihazlarında saklansın.'
