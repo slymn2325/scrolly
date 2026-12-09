@@ -89,7 +89,14 @@ export default function DesktopLeftNav({
   const chrome = getUiChromeCopy(activeUiLang);
   const t = uiStrings ?? getSyncUiStrings(activeUiLang);
   const highlightedTab =
-    activeRoute === 'home' ? (activeTab === 'language' ? 'explore' : activeTab) : null;
+    activeRoute === 'home'
+      ? activeTab === 'language'
+        ? 'explore'
+        : activeTab
+      : activeRoute === 'daily'
+        ? 'quiz'
+        : null;
+  const useEnglishHref = activeUiLang !== 'tr';
   const locale = activeUiLang;
   const displayAccountLabel = accountLabel
     ? localizeDisplayNickname(accountLabel, activeUiLang)
@@ -170,7 +177,7 @@ export default function DesktopLeftNav({
     return (
       <Link
         key={item.id}
-        href={activeUiLang === 'en' ? item.hrefEn : item.hrefTr}
+        href={useEnglishHref ? item.hrefEn : item.hrefTr}
         data-testid={`desktop-nav-${item.id}`}
         aria-current={active ? 'page' : undefined}
         title={label}
@@ -206,7 +213,7 @@ export default function DesktopLeftNav({
       {isCollapsed ? (
         <div className="mb-4 flex flex-col items-center gap-2">
           <Link
-            href={activeUiLang === 'en' ? '/en' : '/'}
+            href={useEnglishHref ? '/en' : '/'}
             title="Scrolly"
             className="flex items-center justify-center rounded-xl p-1"
           >
@@ -239,7 +246,7 @@ export default function DesktopLeftNav({
         </div>
       ) : (
         <div className="mb-5 flex items-center justify-between gap-2 px-1.5">
-          <Link href={activeUiLang === 'en' ? '/en' : '/'} className="flex min-w-0 items-center gap-2.5">
+          <Link href={useEnglishHref ? '/en' : '/'} className="flex min-w-0 items-center gap-2.5">
             <BrandLogo size={36} id="desktop-nav-brand" />
             <div className="min-w-0">
               <p className="font-display text-base font-extrabold tracking-tight text-cik-text">Scrolly</p>
@@ -282,7 +289,7 @@ export default function DesktopLeftNav({
         {PRIMARY_TABS.map((item) => renderPrimaryItem(item))}
 
         <Link
-          href={activeUiLang === 'en' ? '/studio?lang=en' : '/studio'}
+          href={useEnglishHref ? '/studio?lang=en' : '/studio'}
           data-testid="desktop-nav-create"
           aria-current={studioActive ? 'page' : undefined}
           title={chrome.creatorStudio}

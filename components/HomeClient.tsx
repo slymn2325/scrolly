@@ -11,13 +11,14 @@ import { vocabCardToFactCard } from '@/utils/duelLobby';
 import DeferredAdSense from '@/components/DeferredAdSense';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { applyGoogleConsentChoice } from '@/utils/consent';
-import type { DuelChallengeConfig } from '@/components/DuelModal';
+import DuelModal, { type DuelChallengeConfig } from '@/components/DuelModal';
+import DiplomaProfileModal from '@/components/DiplomaProfileModal';
+import LeaderboardModal from '@/components/LeaderboardModal';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
 import ExploreTopHeader from '@/components/ExploreTopHeader';
 import IosFloatingIslandDock, { type DockTabId } from '@/components/IosFloatingIslandDock';
 import LanguagePickerModal from '@/components/LanguagePickerModal';
 import type { AuthTriggerSource } from '@/components/LazyAuthPrompt';
-import { isFirstVisitProfile } from '@/components/onboarding/firstVisit';
 import { GUESS_CORRECT_EVENT } from '@/components/celebrations/events';
 import { clearCelebrationFlags } from '@/components/celebrations/storage';
 import type { ActiveQuizMode } from '@/components/MemoryQuizCard';
@@ -29,7 +30,7 @@ import PwaInstallPrompt, {
   clearPwaDismissed,
   type BeforeInstallPromptEvent,
 } from '@/components/PwaInstallPrompt';
-import type { QuizModeChoice } from '@/components/QuizHubModal';
+import QuizHubModal, { type QuizModeChoice } from '@/components/QuizHubModal';
 import TikTokFeed, {
   type FeedSlideItem,
   type TikTokFeedHandle,
@@ -56,7 +57,7 @@ import {
   type CategorySuperGroupId,
   type Language,
 } from '@/i18n/translations';
-import type { AuthUserDto } from '@/types/auth';
+import type { AccountProgressSummary, AuthUserDto } from '@/types/auth';
 import type { ChallengeQuestionSnapshot } from '@/types/challenge';
 import type { LocalizedContent } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
@@ -75,6 +76,7 @@ import {
   type DailyTripleBundle,
 } from '@/lib/dailyTriple';
 import { isShortRoomCode, normalizeRoomCode } from '@/lib/duelStore';
+import { resolveInitialHomeTab } from '@/lib/homeTab';
 import {
   getDefaultTargetLang,
   normalizeEnabledLanguage,
@@ -158,7 +160,6 @@ import {
   getTodayDateString,
   getTopCategory,
   getTotalCardsViewed,
-  isGenericDefaultNickname,
   loadUserMemory,
   localizeDisplayNickname,
   markFactIdSeen,
@@ -202,22 +203,6 @@ function StageLoadingSkeleton() {
 }
 
 const MemoryQuizCard = dynamic(() => import('@/components/MemoryQuizCard'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const LeaderboardModal = dynamic(() => import('@/components/LeaderboardModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const QuizHubModal = dynamic(() => import('@/components/QuizHubModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const DuelModal = dynamic(() => import('@/components/DuelModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const DiplomaProfileModal = dynamic(() => import('@/components/DiplomaProfileModal'), {
   ssr: false,
   loading: () => <StageLoadingSkeleton />,
 });
@@ -295,12 +280,6 @@ function clearValuePropDismissed(): void {
   removeStorageFlag(VALUE_PROP_DISMISSED_KEY);
 }
 
-function consumeNicknamePrompt(isGeneric: boolean): boolean {
-  if (readStorageFlag(NICKNAME_ASKED_KEY)) return false;
-  writeStorageFlag(NICKNAME_ASKED_KEY);
-  return isGeneric;
-}
-
 function isAuthNudgeCoolingDown(): boolean {
   if (typeof window === 'undefined') return true;
   try {
@@ -341,6 +320,7 @@ interface HomeClientProps {
   initialLang?: 'tr' | 'en';
   initialUiLang?: EnabledLanguageCode;
   initialUiStrings?: UiStrings;
+  initialTab?: DockTabId;
 }
 
 type RemoteProfileWithLang = NonNullable<Awaited<ReturnType<typeof fetchProfileFromApi>>> & {
@@ -621,6 +601,7 @@ export default function HomeClient({
   initialLang = 'tr',
   initialUiLang,
   initialUiStrings,
+  initialTab = 'explore',
 }: HomeClientProps) {
   const resolvedInitialUiLang: EnabledLanguageCode =
     normalizeEnabledLanguage(initialUiLang) ?? initialLang;
@@ -689,7 +670,7 @@ export default function HomeClient({
   const pendingToastRef = useRef<string | null>(null);
   const toastFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [activeTab, setActiveTab] = useState<DockTabId>('explore');
+  const [activeTab, setActiveTab] = useState<DockTabId>(initialTab);
   const [visitedTabs, setVisitedTabs] = useState<Partial<Record<DockTabId, true>>>({});
   const [notebookFocus, setNotebookFocus] = useState(0);
   const [chromeBlocked, setChromeBlocked] = useState(false);
@@ -727,11 +708,23 @@ export default function HomeClient({
   const authUserRef = useRef<AuthUserDto | null>(null);
   authUserRef.current = authUser;
   const [authPromptOpen, setAuthPromptOpen] = useState(false);
+  const [pendingMerge, setPendingMerge] = useState<{
+    existingAccountSummary: AccountProgressSummary;
+    guestSummary: AccountProgressSummary;
+  } | null>(null);
   const [authNudgeOpen, setAuthNudgeOpen] = useState(false);
   const [authTrigger, setAuthTrigger] = useState<AuthTriggerSource | string>('manual');
   const [miniOnboardingDismissed, setMiniOnboardingDismissed] = useState(true);
+  const [hasCardInteraction, setHasCardInteraction] = useState(false);
   const [clientHydrated, setClientHydrated] = useState(false);
   const guestSaveNudgeShownRef = useRef(false);
+  const nicknameInteractedInShareRef = useRef(false);
+
+  const handleFirstCardInteraction = useCallback(() => {
+    setHasCardInteraction(true);
+    persistMiniOnboardingDismissed();
+    setMiniOnboardingDismissed(true);
+  }, []);
 
   const dismissCardOverlays = useCallback(() => {
     setActiveDetailCard(null);
@@ -860,19 +853,13 @@ export default function HomeClient({
       const roomParam = searchParams.get('room');
       const leagueParam = searchParams.get('league')?.trim().toUpperCase() ?? null;
       openQuizParam = searchParams.get('openQuiz');
-      const rawMode = searchParams.get('mode')?.toLowerCase() ?? null;
       const rawTab = searchParams.get('tab')?.toLowerCase() ?? null;
-      if (rawTab === 'quiz' || rawMode === 'daily') resolvedTab = 'quiz';
-      else if (rawTab === 'leaderboard') resolvedTab = 'leaderboard';
-      else if (rawTab === 'duel') resolvedTab = 'duel';
-      else if (rawTab === 'profile' || rawTab === 'diploma') resolvedTab = 'diploma';
-      else if (rawTab === 'language' || rawTab === 'dil') {
-        resolvedTab = 'explore';
-        if (!requestedCategory) requestedCategory = 'vocabulary';
+      resolvedTab = resolveInitialHomeTab(searchParams).explicitTab;
+      if ((rawTab === 'language' || rawTab === 'dil') && !requestedCategory) {
+        requestedCategory = 'vocabulary';
       }
 
       if (leagueParam && /^[A-Z0-9]{6,8}$/.test(leagueParam)) {
-        resolvedTab = 'leaderboard';
         setIncomingLeagueCode(leagueParam);
       }
 
@@ -882,7 +869,6 @@ export default function HomeClient({
         roomCodeCandidate = normalizeRoomCode(duelParam);
       }
       if (roomCodeCandidate) {
-        resolvedTab = 'duel';
         setIncomingRoomCode(roomCodeCandidate);
         setIncomingDuel(null);
         setActiveQuiz(null);
@@ -1253,6 +1239,7 @@ export default function HomeClient({
         const sessionRes = await fetchSession();
         if (cancelled) return;
         if (sessionRes.authenticated && sessionRes.user) {
+          setPendingMerge(null);
           const user = sessionRes.user;
           setAuthUser(user);
           skipNextProfileSyncRef.current = true;
@@ -1261,6 +1248,18 @@ export default function HomeClient({
           setSavedVocabWords(loadSavedVocabNotebook().map((entry) => entry.word.toLowerCase()));
           setLikedRevision((prev) => prev + 1);
           return;
+        }
+        if (
+          sessionRes.pendingMergeChoice &&
+          sessionRes.existingAccountSummary &&
+          sessionRes.guestSummary
+        ) {
+          setPendingMerge({
+            existingAccountSummary: sessionRes.existingAccountSummary,
+            guestSummary: sessionRes.guestSummary,
+          });
+          setAuthPromptOpen(true);
+          setAuthNudgeOpen(false);
         }
 
         const remote = await fetchProfileFromApi();
@@ -2272,8 +2271,9 @@ export default function HomeClient({
   );
 
   const handleGuessLocked = useCallback((factId: string) => {
+    handleFirstCardInteraction();
     setLockedFactIds((prev) => (prev[factId] ? prev : { ...prev, [factId]: true }));
-  }, []);
+  }, [handleFirstCardInteraction]);
 
   const handleGuessReward = useCallback(
     (xpAmount: number, accurate: boolean, category?: CategoryId, accuracyPct?: number) => {
@@ -2544,7 +2544,8 @@ export default function HomeClient({
     elapsedSec: number,
     usedQuestionIds: string[],
     usedSnapshots?: ChallengeQuestionSnapshot[],
-    alreadyAwardedStepXp = 0
+    alreadyAwardedStepXp = 0,
+    selectedOptionIndices?: (number | null)[]
   ) => {
     vibrateSuccess();
 
@@ -2613,7 +2614,8 @@ export default function HomeClient({
       void import('@/utils/duelLobby').then(({ completeScrollaRoom }) => {
         void completeScrollaRoom(duelRoomId, duelPlayerId, totalBonusXp, {
           elapsedSec,
-          answers: results,
+          selectedOptionIndices,
+          lang,
         });
       });
     }
@@ -2646,6 +2648,7 @@ export default function HomeClient({
             },
           }));
 
+    nicknameInteractedInShareRef.current = false;
     setActiveQuiz(null);
     setShareModalData({
       results,
@@ -2658,12 +2661,6 @@ export default function HomeClient({
       quizMode: finishedSession?.mode,
       quizDate: finishedSession?.quizDate,
     });
-
-    if (consumeNicknamePrompt(isGenericDefaultNickname(updated.nickname))) {
-      setShowWelcome(true);
-    }
-
-    triggerGuestAuthNudge('quiz');
   };
 
   const refreshExploreDeck = useCallback((shuffle = true) => {
@@ -2816,6 +2813,7 @@ export default function HomeClient({
 
     setMemory(fresh);
     setMiniOnboardingDismissed(false);
+    setHasCardInteraction(false);
     setValuePropDismissed(false);
     setAuthNudgeOpen(false);
     setSavedIds([]);
@@ -2915,19 +2913,13 @@ export default function HomeClient({
 
   const isExploreSubPageOpen = Boolean(shareModalData || showPwaGuideModal);
   const showExploreFeed = (activeTab === 'explore' || activeTab === 'language') && !activeQuiz && !isExploreSubPageOpen;
-  const isOnboardingSheetOpen =
-    showExploreFeed &&
-    !showWelcome &&
-    !chromeBlocked &&
-    !miniOnboardingDismissed &&
-    isFirstVisitProfile(memory.xp);
   const cookieBannerVisible =
     clientHydrated &&
+    hasCardInteraction &&
     !memory.cookieAccepted &&
     activeTab === 'explore' &&
     !activeQuiz &&
     !showWelcome &&
-    !isOnboardingSheetOpen &&
     !isExploreSubPageOpen &&
     !chromeBlocked;
 
@@ -3004,36 +2996,6 @@ export default function HomeClient({
   useEffect(() => {
     setVisitedTabs((prev) => (prev[activeTab] ? prev : { ...prev, [activeTab]: true }));
   }, [activeTab]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    let cancelled = false;
-    const warmChunks = () => {
-      if (cancelled) return;
-      void Promise.allSettled([
-        import('@/components/QuizHubModal'),
-        import('@/components/LeaderboardModal'),
-        import('@/components/DuelModal'),
-        import('@/components/DiplomaProfileModal'),
-      ]);
-    };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === 'function') {
-      const idleId = w.requestIdleCallback(warmChunks, { timeout: 1400 });
-      return () => {
-        cancelled = true;
-        w.cancelIdleCallback?.(idleId);
-      };
-    }
-    const tid = window.setTimeout(warmChunks, 700);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(tid);
-    };
-  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -3396,12 +3358,11 @@ export default function HomeClient({
                             cardsSinceLastQuiz={memory.cardsSinceLastQuiz}
                             totalCardsViewed={Math.max(memory.totalSwipes, getTotalCardsViewed())}
                             cookieBannerVisible={cookieBannerVisible}
-                            isExploreVisible={showExploreFeed && !showWelcome && !isOnboardingSheetOpen}
+                            isExploreVisible={showExploreFeed && !showWelcome}
                             isOverlayOpen={
                               desktopCategoryOpen ||
                               langModalOpen ||
                               chromeBlocked ||
-                              isOnboardingSheetOpen ||
                               isDetailFlipped
                             }
                             suppressUrlSync={suppressInitialFactSync}
@@ -3415,6 +3376,7 @@ export default function HomeClient({
                             onChangeLanguagePair={handleChangeLanguagePair}
                             onToggleDarkMode={handleToggleDarkMode}
                             onToggleSound={handleToggleSound}
+                            onCardExpand={handleFirstCardInteraction}
                             onFlipCard={handleFlipCard}
                             onBeforeSlideNavigate={dismissCardOverlays}
                             onOpenDetail={(fact, resolvedGifUrl) =>
@@ -3452,6 +3414,9 @@ export default function HomeClient({
                               activeSlideIndexRef.current = idx;
                               setExploreSlideIndex(idx);
                               setMaxSwipedCards((prev) => Math.max(prev, idx));
+                              if (idx > 0) {
+                                handleFirstCardInteraction();
+                              }
                               persistFeedSession(activeCategoryRef.current, deckFactsRef.current, idx);
                             }}
                             onActiveFactChange={setActiveFact}
@@ -3889,10 +3854,43 @@ export default function HomeClient({
             duelConfig={shareModalData.duelConfig}
             quizMode={shareModalData.quizMode}
             quizDate={shareModalData.quizDate}
+            onNicknameInteract={() => {
+              nicknameInteractedInShareRef.current = true;
+            }}
+            onUpdateNickname={(chosenNickname) => {
+              nicknameInteractedInShareRef.current = true;
+              persistWelcomeDismissed();
+              writeStorageFlag(NICKNAME_ASKED_KEY);
+              const cleanNick = chosenNickname.trim().slice(0, 24);
+              if (!cleanNick) return;
+              setMemory((prev) => updateUserNickname(prev, cleanNick));
+              const cur = memoryRef.current;
+              void syncProfileToApi({
+                username: cleanNick,
+                xp: cur.xp,
+                weeklyXp: cur.weeklyXp,
+                dailyBestScore: cur.dailyBestScore,
+                lastDailyQuizDate: cur.lastDailyQuizDate,
+                streak: cur.streakDays,
+                lastVisitDate: cur.lastVisitDate,
+                seenIds: cur.seenIds,
+                favoriteIds: cur.favoriteIds,
+                likedIds: loadLikedFactIds(),
+                vocabNotebook: loadSavedVocabNotebook(),
+                categoryWeights: cur.categoryWeights,
+                categoryAccuracy: cur.categoryAccuracy,
+                badges: cur.badges,
+              });
+            }}
             onButtonPop={() => playPop(soundEnabled)}
             onClose={() => {
+              const interactedWithNickname = nicknameInteractedInShareRef.current;
+              nicknameInteractedInShareRef.current = false;
               setShareModalData(null);
               setActiveTab('explore');
+              if (!interactedWithNickname) {
+                triggerGuestAuthNudge('quiz');
+              }
             }}
           />
         )}
@@ -4004,6 +4002,8 @@ export default function HomeClient({
         lang={lang}
         darkMode={isDark}
         currentXp={memory.xp}
+        pendingMerge={pendingMerge}
+        onPendingMergeCleared={() => setPendingMerge(null)}
         onCloseModal={() => setAuthPromptOpen(false)}
         onDismissNudge={() => {
           persistAuthNudgeDismissed();
@@ -4014,6 +4014,7 @@ export default function HomeClient({
           setAuthPromptOpen(true);
         }}
         onAuthenticated={(user, mode, options) => {
+          setPendingMerge(null);
           let freshDeviceId: string | undefined;
           if (options?.resetDeviceId) {
             const reset = resetTelemetryClientState();
