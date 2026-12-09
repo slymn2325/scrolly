@@ -6,6 +6,7 @@ import type { Language } from '@/i18n/translations';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import NotificationsSheet, { NotificationBadgeIcon } from '@/components/NotificationsSheet';
+import { useOverlayState } from '@/contexts/OverlayCoordinatorProvider';
 
 const READ_KEY = 'scrolly_notif_read_v1';
 
@@ -63,14 +64,11 @@ export default function NotificationsBell({
     }
   }, []);
 
+  const { chromeBlocked } = useOverlayState();
+
   useEffect(() => {
-    const onChromeBlock = (event: Event) => {
-      const open = Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open);
-      if (open) setMenuOpen(false);
-    };
-    window.addEventListener('scrolly-chrome-block', onChromeBlock as EventListener);
-    return () => window.removeEventListener('scrolly-chrome-block', onChromeBlock as EventListener);
-  }, []);
+    if (chromeBlocked) setMenuOpen(false);
+  }, [chromeBlocked]);
 
   useEffect(() => {
     if (!menuOpen) return;

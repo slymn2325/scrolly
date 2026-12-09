@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { type Language } from '@/i18n/translations';
+import { useOverlayState } from '@/contexts/OverlayCoordinatorProvider';
 import { motionTiming } from '@/lib/motion';
 
 const ADSENSE_CLIENT_ID = 'ca-pub-1368005726792126';
@@ -32,7 +33,7 @@ export default function StickyAdBanner({
   const [isOnline, setIsOnline] = useState(true);
   const [adStatus, setAdStatus] = useState<'idle' | 'filled' | 'unfilled' | 'failed'>('idle');
   const [lift, setLift] = useState(16);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const { chromeBlocked: sheetOpen } = useOverlayState();
 
   const shouldAttemptLiveAd =
     visible &&
@@ -67,17 +68,10 @@ export default function StickyAdBanner({
     measure();
     const observer = new MutationObserver(measure);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-cik-cookie'] });
-    const onChrome = (event: Event) => {
-      const detail = (event as CustomEvent<{ open?: boolean }>).detail;
-      setSheetOpen(Boolean(detail?.open));
-      measure();
-    };
-    window.addEventListener('scrolly-chrome-block', onChrome as EventListener);
     return () => {
       observer.disconnect();
-      window.removeEventListener('scrolly-chrome-block', onChrome as EventListener);
     };
-  }, [visible]);
+  }, [visible, sheetOpen]);
 
   useEffect(() => {
     const insEl = insRef.current;

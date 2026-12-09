@@ -27,6 +27,7 @@ import LanguagePickerBar, {
   type LanguagePairSelection,
 } from '@/components/LanguagePickerBar';
 import IconButton from '@/components/cikartma/IconButton';
+import { useCardOverlayDismiss } from '@/contexts/OverlayCoordinatorProvider';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import {
   FEED_EXPERIENCE_COPY,
@@ -659,6 +660,11 @@ export default function VocabularySlide({
     }
   }, [isActive]);
 
+  useCardOverlayDismiss(() => {
+    setIsQuizOpen(false);
+    setIsPairSwitcherOpen(false);
+  });
+
   useEffect(() => {
     const onCloseOverlays = () => {
       setIsQuizOpen(false);
@@ -670,11 +676,9 @@ export default function VocabularySlide({
         setIsPairSwitcherOpen(false);
       }
     };
-    window.addEventListener('scrolly-close-card-overlays', onCloseOverlays);
     window.addEventListener('scrolly-collapse-active-drawer', onCloseOverlays);
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      window.removeEventListener('scrolly-close-card-overlays', onCloseOverlays);
       window.removeEventListener('scrolly-collapse-active-drawer', onCloseOverlays);
       window.removeEventListener('keydown', onKeyDown);
     };

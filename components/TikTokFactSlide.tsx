@@ -21,15 +21,19 @@ import { ClilHighlightText, ClilWordDrawer } from '@/components/ClilWordDrawer';
 import IconButton from '@/components/cikartma/IconButton';
 import GuessWidget from '@/components/GuessWidget';
 import RelatedFactChain from '@/components/RelatedFactChain';
-import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
-import { getCategoryMeta, type Language } from '@/i18n/translations';
+import { getSyncUiStrings } from '@/i18n/lazyLoader';
+import { getCategoryMeta } from '@/i18n/translations';
+import { useHomeNavigationActions } from '@/contexts/HomeNavigationContext';
+import { useLocaleState } from '@/contexts/LocaleProvider';
+import { useCardOverlayDismiss, useChromeBlock } from '@/contexts/OverlayCoordinatorProvider';
+import { useUserProgressActions, useUserProgressState } from '@/contexts/UserProgressProvider';
 import MediaAttributionBadge from '@/components/MediaAttributionBadge';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import { detectMediaProvider } from '@/lib/mediaProvider';
 import { trackEvent, fetchCardMediaFromApi } from '@/lib/telemetry';
-import type { CategoryId, FactCard, LocalizedContent } from '@/types/fact';
+import type { FactCard } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
 import { cryptoRandomInt } from '@/utils/cryptoRandom';
 import { motionSpring } from '@/lib/motion';
@@ -153,39 +157,13 @@ function isImageCachedInBrowser(url: string | null): boolean {
 
 interface TikTokFactSlideProps {
   fact: FactCard;
-  lang: Language;
-  uiLang?: EnabledLanguageCode | string;
-  nativeLang?: EnabledLanguageCode | string;
-  uiStrings?: UiStrings;
-  translatedContent?: Partial<LocalizedContent> | null;
-  isTranslating?: boolean;
   allFacts?: FactCard[];
-  seenIds?: string[];
   vocabPool?: VocabularyCard[];
   isSrsReview?: boolean;
   srsBadgeLabel?: string;
-  darkMode?: boolean;
-  isFavorite: boolean;
   isFirstCard?: boolean;
   isActive?: boolean;
-  isGuessLocked?: boolean;
   cookieBannerVisible?: boolean;
-  onFlip: (fact: FactCard) => void;
-  onDoubleTapLike: (fact: FactCard) => void;
-  onDwellRead: (fact: FactCard) => void;
-  onNextSlide: () => void;
-  onOpenDuel: (fact: FactCard) => void;
-  onOpenDetail?: (fact: FactCard, resolvedGifUrl?: string | null) => void;
-  onOpenStoryShare: (fact: FactCard) => void;
-  onGuessReward: (xp: number, accurate: boolean, category?: CategoryId, accuracyPct?: number) => void;
-  onGuessLocked?: (factId: string) => void;
-  onToggleFavorite: (fact: FactCard) => void;
-  onButtonPop: () => void;
-  onEarnXp?: (xp: number, source?: string) => void;
-  onSuccessSound?: () => void;
-  onWrongSound?: () => void;
-  onSelectRelatedFact?: (fact: FactCard) => void;
-  onSeriesCompleted?: (seriesKey: string, xpAwarded: number) => void;
 }
 
 interface HeartBurst {
@@ -196,40 +174,48 @@ interface HeartBurst {
 
 export default function TikTokFactSlide({
   fact,
-  lang,
-  uiLang,
-  nativeLang,
-  uiStrings,
-  translatedContent,
-  isTranslating = false,
   allFacts,
-  seenIds,
   vocabPool,
   isSrsReview = false,
   srsBadgeLabel,
-  darkMode: _darkMode = true,
-  isFavorite,
   isFirstCard = false,
   isActive = true,
-  isGuessLocked = false,
   cookieBannerVisible = false,
-  onFlip: _onFlip,
-  onDoubleTapLike,
-  onDwellRead,
-  onNextSlide: _onNextSlide,
-  onOpenDuel,
-  onOpenDetail,
-  onOpenStoryShare,
-  onGuessReward,
-  onGuessLocked,
-  onToggleFavorite,
-  onButtonPop,
-  onEarnXp: _onEarnXp,
-  onSuccessSound: _onSuccessSound,
-  onWrongSound: _onWrongSound,
-  onSelectRelatedFact,
-  onSeriesCompleted,
 }: TikTokFactSlideProps) {
+  const {
+    lang,
+    uiLang,
+    nativeLang,
+    uiStrings,
+    factTranslations,
+    translatingFactKeys,
+  } = useLocaleState();
+  const { memory, mergedSavedFactIds, lockedFactIds } = useUserProgressState();
+  const {
+    doubleTapLike: onDoubleTapLike,
+    dwellRead: onDwellRead,
+    guessReward: onGuessReward,
+    guessLocked: onGuessLocked,
+    toggleFavorite: onToggleFavorite,
+    playButtonPop: onButtonPop,
+    seriesCompleted: onSeriesCompleted,
+  } = useUserProgressActions();
+  const {
+    openDuelFromCard: onOpenDuel,
+    openDetail: onOpenDetail,
+    openStoryShare: onOpenStoryShare,
+    selectRelatedFact: onSelectRelatedFact,
+  } = useHomeNavigationActions();
+
+  const seenIds = memory.seenIds;
+  const isFavorite = mergedSavedFactIds.includes(fact.id);
+  const isGuessLocked = Boolean(lockedFactIds[fact.id]);
+  const effectiveUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
+  const translatedContent =
+    factTranslations[`${fact.id}::${effectiveUiLang}`] ??
+    fact.translations?.[effectiveUiLang] ??
+    null;
+  const isTranslating = Boolean(translatingFactKeys[`${fact.id}::${effectiveUiLang}`]);
   const [isFlipped, setIsFlipped] = useState(false);
   const [isFlipping, setIsFlipping] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -296,7 +282,6 @@ export default function TikTokFactSlide({
   const visibleEnterTimeRef = useRef<number | null>(null);
   const hasSentDwellEventRef = useRef<boolean>(false);
 
-  const effectiveUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
   const chrome = getUiChromeCopy(effectiveUiLang);
   const effectiveNativeLang: EnabledLanguageCode =
     normalizeEnabledLanguage(nativeLang) ?? effectiveUiLang;
@@ -592,25 +577,14 @@ export default function TikTokFactSlide({
       window.removeEventListener('scrolly-collapse-active-drawer', handleCollapseDrawer);
   }, [isActive]);
 
-  useEffect(() => {
-    const handleCloseOverlays = () => {
-      setIsExpanded(false);
-      setCardOverlay(null);
-      setIsFlipped(false);
-    };
-    window.addEventListener('scrolly-close-card-overlays', handleCloseOverlays);
-    return () =>
-      window.removeEventListener('scrolly-close-card-overlays', handleCloseOverlays);
-  }, []);
+  useCardOverlayDismiss(() => {
+    setIsExpanded(false);
+    setCardOverlay(null);
+    setIsFlipped(false);
+  });
 
-  // Detail must sit above feed HUD/dock (separate stacking contexts). Broadcast so chrome disables hits.
-  useEffect(() => {
-    const open = Boolean(isFlipped && isActive);
-    window.dispatchEvent(new CustomEvent('scrolly-chrome-block', { detail: { open } }));
-    return () => {
-      window.dispatchEvent(new CustomEvent('scrolly-chrome-block', { detail: { open: false } }));
-    };
-  }, [isFlipped, isActive]);
+  // Detail must sit above feed HUD/dock (separate stacking contexts). Register chrome block.
+  useChromeBlock(Boolean(isFlipped && isActive), 'fact-slide-flip');
 
   useEffect(() => {
     return () => {

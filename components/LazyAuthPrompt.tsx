@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Language } from '@/i18n/translations';
+import { useChromeBlock } from '@/contexts/OverlayCoordinatorProvider';
 import { mergeGuestToUser, requestEmailOtp, verifyEmailOtp } from '@/lib/authClient';
 import type { AccountProgressSummary, AuthUserDto, GuestMergeMode } from '@/types/auth';
 import { useEscapeClose } from '@/utils/useEscapeClose';
@@ -208,13 +209,7 @@ export default function LazyAuthPrompt({
     setMounted(true);
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    window.dispatchEvent(new CustomEvent('scrolly-chrome-block', { detail: { open: true } }));
-    return () => {
-      window.dispatchEvent(new CustomEvent('scrolly-chrome-block', { detail: { open: false } }));
-    };
-  }, [open]);
+  useChromeBlock(open, 'lazy-auth-prompt');
 
   useEffect(() => {
     if (!nudgeOpen || open || nudgePlacement !== 'page-top') return;

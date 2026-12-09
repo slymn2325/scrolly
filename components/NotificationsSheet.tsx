@@ -8,6 +8,7 @@ import type { EnabledLanguageCode } from '@/lib/languages';
 import EmptyState from '@/components/cikartma/EmptyState';
 import Sheet from '@/components/cikartma/Sheet';
 import type { HomeNote } from '@/components/NotificationsBell';
+import { useChromeBlock } from '@/contexts/OverlayCoordinatorProvider';
 
 export function NotificationBadgeIcon({
   id,
@@ -68,13 +69,7 @@ export default function NotificationsSheet({
     setPermission(Notification.permission);
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    window.dispatchEvent(new CustomEvent('scrolly-chrome-block', { detail: { open: true } }));
-    return () => {
-      window.dispatchEvent(new CustomEvent('scrolly-chrome-block', { detail: { open: false } }));
-    };
-  }, [open]);
+  useChromeBlock(open, 'notifications-sheet');
 
   const enableReminders = () => {
     if (typeof Notification === 'undefined') return;

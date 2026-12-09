@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BookmarkPlus, Check, Sparkles, Volume2, X } from 'lucide-react';
+import { useCardOverlayDismiss } from '@/contexts/OverlayCoordinatorProvider';
 import {
   getLanguageMeta,
   normalizeEnabledLanguage,
@@ -507,6 +508,8 @@ export function ClilWordDrawer({
     setImgFailed(false);
   }, [card]);
 
+  useCardOverlayDismiss(onClose, isOpen);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -517,11 +520,9 @@ export function ClilWordDrawer({
     };
     const onCloseOverlays = () => onClose();
     window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('scrolly-close-card-overlays', onCloseOverlays);
     window.addEventListener('scrolly-collapse-active-drawer', onCloseOverlays);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('scrolly-close-card-overlays', onCloseOverlays);
       window.removeEventListener('scrolly-collapse-active-drawer', onCloseOverlays);
     };
   }, [isOpen, onClose]);

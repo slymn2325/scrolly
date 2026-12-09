@@ -26,6 +26,7 @@ import {
 } from '@/utils/viralShare';
 import type { GeneratedCanvasAsset } from '@/utils/storyCanvasGenerator';
 import { useEscapeClose } from '@/utils/useEscapeClose';
+import { useChromeBlock } from '@/contexts/OverlayCoordinatorProvider';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -203,13 +204,7 @@ export default function StoryShareModal({
     };
   }, [open, fact]);
 
-  useEffect(() => {
-    if (!open) return;
-    window.dispatchEvent(new CustomEvent('scrolly-chrome-block', { detail: { open: true } }));
-    return () => {
-      window.dispatchEvent(new CustomEvent('scrolly-chrome-block', { detail: { open: false } }));
-    };
-  }, [open]);
+  useChromeBlock(open, 'story-share-modal');
 
   useEffect(() => {
     if (!open || !mounted) return;
