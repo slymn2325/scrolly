@@ -2538,7 +2538,8 @@ export default function HomeClient({
     elapsedSec: number,
     usedQuestionIds: string[],
     usedSnapshots?: ChallengeQuestionSnapshot[],
-    alreadyAwardedStepXp = 0
+    alreadyAwardedStepXp = 0,
+    selectedOptionIndices?: (number | null)[]
   ) => {
     vibrateSuccess();
 
@@ -2607,7 +2608,8 @@ export default function HomeClient({
       void import('@/utils/duelLobby').then(({ completeScrollaRoom }) => {
         void completeScrollaRoom(duelRoomId, duelPlayerId, totalBonusXp, {
           elapsedSec,
-          answers: results,
+          selectedOptionIndices,
+          lang,
         });
       });
     }
