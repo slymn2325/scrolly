@@ -49,7 +49,7 @@ interface ShareResultModalProps {
   badgeCategory: CategoryId;
   earnedXp: number;
   elapsedSec?: number;
-  quizMode?: 'memory' | 'daily' | 'weekly' | 'duel' | 'vocabulary';
+  quizMode?: 'memory' | 'daily' | 'weekly' | 'duel' | 'vocabulary' | 'srs_review';
   quizDate?: string;
   challengerNickname?: string;
   playerId?: string;
@@ -525,7 +525,11 @@ export default function ShareResultModal({
         ? t.quizResultWeekly
         : quizMode === 'vocabulary'
           ? t.quizResultWordLab
-          : t.quizResultMemory;
+          : quizMode === 'srs_review'
+            ? lang === 'tr'
+              ? 'Tekrar Oturumu Tamamlandı'
+              : 'Due Reviews Complete'
+            : t.quizResultMemory;
 
   return (
     <div

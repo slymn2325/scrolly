@@ -65,6 +65,7 @@ interface DiplomaProfileModalProps {
   onRemoveFavorite: (factId: string) => void;
   onResetMemory: () => void;
   onRequestPwaInstall?: () => void;
+  onStartSrsReview?: () => void;
   onClose: () => void;
   onButtonPop: () => void;
   onCelebrateLeague: () => void;
@@ -91,6 +92,7 @@ export default function DiplomaProfileModal({
   onRemoveFavorite,
   onResetMemory,
   onRequestPwaInstall,
+  onStartSrsReview,
   onClose,
   onButtonPop,
   onCelebrateLeague,
@@ -429,16 +431,29 @@ export default function DiplomaProfileModal({
 
           <button
             type="button"
+            data-testid="profile-start-srs-review-btn"
             onClick={() => {
               onButtonPop();
-              onClose();
+              if (srsStats.dueCount > 0 && onStartSrsReview) {
+                onStartSrsReview();
+              } else {
+                onClose();
+              }
             }}
-            className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-4 text-xs font-bold text-cik-text transition-colors hover:border-indigo-300 hover:text-cik-cta dark:hover:border-indigo-500/40"
+            className={
+              srsStats.dueCount > 0 && onStartSrsReview
+                ? 'mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-cik-cta px-4 text-xs font-bold text-cik-on-cta transition-colors hover:bg-cik-cta-pressed'
+                : 'mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-cik-line bg-cik-surface-2 px-4 text-xs font-bold text-cik-text transition-colors hover:border-indigo-300 hover:text-cik-cta dark:hover:border-indigo-500/40'
+            }
           >
             <span>
-              {uiLang === 'tr'
-                ? 'Akışa Dön ve Tekrarları Çöz'
-                : 'Back to Feed & Review Cards'}
+              {srsStats.dueCount > 0 && onStartSrsReview
+                ? uiLang === 'tr'
+                  ? 'Tekrarları Şimdi Başlat'
+                  : 'Start Due Reviews'
+                : uiLang === 'tr'
+                  ? 'Akışa Dön ve Tekrarları Çöz'
+                  : 'Back to Feed & Review Cards'}
             </span>
             <ArrowRight size={14} aria-hidden="true" />
           </button>

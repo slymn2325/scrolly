@@ -8,6 +8,7 @@ import CookieBanner from '@/components/CookieBanner';
 import Skeleton from '@/components/cikartma/Skeleton';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { vocabCardToFactCard } from '@/utils/duelLobby';
+import { getDueLocalSrsItems, recordSrsReviewAndSync } from '@/utils/srsQueue';
 import DeferredAdSense from '@/components/DeferredAdSense';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { applyGoogleConsentChoice } from '@/utils/consent';
@@ -2452,6 +2453,61 @@ export default function HomeClient({
           });
           return;
         }
+        if (choice === 'srs_review') {
+          const vocabPool =
+            vocabAlreadyLoaded.length > 0 ? vocabAlreadyLoaded : getVocabularyFacts();
+          const dueItems = getDueLocalSrsItems();
+          const factByKey = new Map<string, (typeof pool)[number]>();
+          for (const fact of pool) {
+            factByKey.set(fact.id, fact);
+            if (fact.slug) factByKey.set(fact.slug, fact);
+            if (fact.en?.slug) factByKey.set(fact.en.slug, fact);
+            if (fact.tr?.slug) factByKey.set(fact.tr.slug, fact);
+          }
+          const vocabByKey = new Map<string, VocabularyCard>();
+          for (const card of vocabPool) {
+            vocabByKey.set(card.id, card);
+            if (card.word) vocabByKey.set(card.word, card);
+          }
+
+          const srsQuestions: Array<{
+            fact: (typeof pool)[number];
+            srsItem: { itemType: 'fact' | 'vocab'; itemId: string };
+          }> = [];
+          const usedFactIds = new Set<string>();
+
+          for (const item of dueItems) {
+            if (srsQuestions.length >= 10) break;
+            if (item.itemType === 'vocab') {
+              const matchedCard = vocabByKey.get(item.itemId);
+              if (matchedCard && !usedFactIds.has(matchedCard.id)) {
+                usedFactIds.add(matchedCard.id);
+                srsQuestions.push({
+                  fact: vocabCardToFactCard(matchedCard, vocabPool),
+                  srsItem: { itemType: 'vocab', itemId: item.itemId },
+                });
+              }
+            } else {
+              const matchedFact = factByKey.get(item.itemId);
+              if (matchedFact && !usedFactIds.has(matchedFact.id)) {
+                usedFactIds.add(matchedFact.id);
+                srsQuestions.push({
+                  fact: matchedFact,
+                  srsItem: { itemType: 'fact', itemId: item.itemId },
+                });
+              }
+            }
+          }
+
+          if (srsQuestions.length > 0) {
+            setActiveQuiz({
+              key: `srs-review-${Date.now()}`,
+              mode: 'srs_review',
+              questions: srsQuestions,
+            });
+            return;
+          }
+        }
         const { generateMemoryQuizFromRecent } = await import('@/utils/recommendation');
         const memQuestions = generateMemoryQuizFromRecent(recentIds, pool, seed);
         setActiveQuiz({
@@ -2477,7 +2533,11 @@ export default function HomeClient({
         return;
       }
       const choice: QuizModeChoice =
-        mode === 'daily' || mode === 'weekly' || mode === 'vocabulary' || mode === 'memory'
+        mode === 'daily' ||
+        mode === 'weekly' ||
+        mode === 'vocabulary' ||
+        mode === 'memory' ||
+        mode === 'srs_review'
           ? mode
           : 'memory';
       startQuizModeRef.current(choice);
@@ -2545,7 +2605,7 @@ export default function HomeClient({
     const finishedSession = activeQuiz;
     const quizMode = finishedSession?.mode ?? 'memory';
     const storageQuizMode: 'memory' | 'daily' | 'weekly' | 'duel' =
-      quizMode === 'vocabulary' ? 'memory' : quizMode;
+      quizMode === 'vocabulary' || quizMode === 'srs_review' ? 'memory' : quizMode;
     const duelConfig = finishedSession?.duelConfig ?? null;
     const isRealServerDuel = Boolean(
       duelConfig?.duelId && isShortRoomCode(duelConfig.duelId) && !duelConfig.isBotPractice
@@ -3710,6 +3770,11 @@ export default function HomeClient({
                     addUserXp(prev, xpDelta, sourceCat ? `quiz_step:${sourceCat}` : 'quiz_step')
                   );
                 }}
+                onAnswer={({ itemId, itemType, isCorrect }) => {
+                  if (activeQuiz.mode === 'srs_review') {
+                    void recordSrsReviewAndSync(itemType, itemId, isCorrect ? 4 : 1);
+                  }
+                }}
                 onComplete={handleQuizComplete}
                 onSkip={() => {
                   vibrateTap(12);
@@ -3859,6 +3924,7 @@ export default function HomeClient({
               }}
               onResetMemory={handleResetMemory}
               onRequestPwaInstall={handleRequestPwaInstall}
+              onStartSrsReview={() => handleStartQuizMode('srs_review')}
               onClose={closeOverlayToExplore}
               onButtonPop={() => playPop(soundEnabled)}
               onCelebrateLeague={() => playLeagueCelebration(soundEnabled)}
