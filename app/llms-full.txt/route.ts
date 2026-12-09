@@ -1,17 +1,17 @@
 import { NextResponse } from 'next/server';
 import { CATEGORIES, VOCABULARY_META, getCategoryMeta } from '@/i18n/translations';
 import { THEMATIC_COLLECTIONS } from '@/lib/collections';
-import { getAllFactsServer } from '@/lib/db';
 import {
   CANONICAL_ORIGIN,
   buildFactCanonicalUrlForLang,
   getEnabledTranslatedLangsForFact,
 } from '@/lib/factMultilingual';
-import { indexableFactSlug } from '@/lib/indexableFacts';
 import { ENABLED_LANGUAGES } from '@/lib/languages';
 import { CURATED_LEARN_SHOWCASE_CARDS } from '@/lib/learnPages';
+import { getIndexableTurkishFacts } from '@/lib/turkishSeoServer';
 import type { FactCard } from '@/types/fact';
-import { categoryIdToRouteSlug, factHasLocale } from '@/utils/factsData';
+import { categoryIdToRouteSlug } from '@/utils/factsData';
+import { categoryIdToTurkishSlug } from '@/utils/turkishSeo';
 
 export const revalidate = 3600;
 
@@ -36,17 +36,7 @@ function formatGuessAnswer(fact: FactCard, lang: 'tr' | 'en'): string | null {
 }
 
 export async function GET() {
-  const rawFacts = await getAllFactsServer();
-  const seenSlugs = new Set<string>();
-  const canonicalFacts: Array<{ fact: FactCard; primarySlug: string }> = [];
-  for (const fact of rawFacts) {
-    const primarySlug = indexableFactSlug(fact);
-    if (!primarySlug || !factHasLocale(fact, 'tr') || seenSlugs.has(primarySlug)) {
-      continue;
-    }
-    seenSlugs.add(primarySlug);
-    canonicalFacts.push({ fact, primarySlug });
-  }
+  const canonicalFacts = await getIndexableTurkishFacts();
   const generatedAt = new Date().toISOString();
   const factCategories = CATEGORIES.filter((cat) => cat.id !== 'all');
 
@@ -78,7 +68,7 @@ export async function GET() {
     '',
     ...factCategories.map(
       (cat) =>
-        `- **${cat.label.en} / ${cat.label.tr}** (${CANONICAL_ORIGIN}/category/${categoryIdToRouteSlug(cat.id)}, ${CANONICAL_ORIGIN}/en/category/${categoryIdToRouteSlug(cat.id)})`
+        `- **${cat.label.en} / ${cat.label.tr}** (${CANONICAL_ORIGIN}/kategori/${categoryIdToTurkishSlug(cat.id)}, ${CANONICAL_ORIGIN}/en/category/${categoryIdToRouteSlug(cat.id)})`
     ),
     `- **${VOCABULARY_META.label.en} / ${VOCABULARY_META.label.tr}** (${CANONICAL_ORIGIN}/?category=vocabulary)`,
     '',
@@ -113,10 +103,10 @@ export async function GET() {
     '',
   ];
 
-  canonicalFacts.forEach(({ fact, primarySlug }, index) => {
+  canonicalFacts.forEach(({ fact, primarySlug, kartSlug }, index) => {
     const catMeta = getCategoryMeta(fact.category);
-    const catRouteSlug = categoryIdToRouteSlug(fact.category);
-    const canonicalUrl = `${CANONICAL_ORIGIN}/fact/${primarySlug}`;
+    const catTurkishSlug = categoryIdToTurkishSlug(fact.category);
+    const canonicalUrl = `${CANONICAL_ORIGIN}/kart/${kartSlug}`;
     const openDataUrl = `${CANONICAL_ORIGIN}/api/public/facts/${encodeURIComponent(primarySlug)}.json`;
     const activeLangs = getEnabledTranslatedLangsForFact(fact);
     const sourceName =
@@ -143,12 +133,12 @@ export async function GET() {
     if (activeLangs.length > 2) {
       const extraUrls = activeLangs
         .filter((code) => code !== 'tr' && code !== 'en')
-        .map((code) => `${code}: ${buildFactCanonicalUrlForLang(primarySlug, code)}`)
+        .map((code) => `${code}: ${buildFactCanonicalUrlForLang(primarySlug, code, kartSlug)}`)
         .join(' | ');
       lines.push(`- **Additional Translated URLs:** ${extraUrls}`);
     }
     lines.push(
-      `- **Category:** ${catMeta.label.tr} / ${catMeta.label.en} (${CANONICAL_ORIGIN}/category/${catRouteSlug})`
+      `- **Category:** ${catMeta.label.tr} / ${catMeta.label.en} (${CANONICAL_ORIGIN}/kategori/${catTurkishSlug})`
     );
     lines.push(
       `- **Verified Source:** ${sourceName}${sourceUrl ? ` (${sourceUrl})` : ''}`

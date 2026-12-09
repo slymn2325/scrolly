@@ -107,6 +107,27 @@ test('assertPublicHttpTarget rejects malformed, credentialed, non-standard port,
     () => assertPublicHttpTarget('https://example.com:8443/page', { lookupImpl: publicLookup }),
     /port_not_allowed/
   );
+  await assert.rejects(
+    () =>
+      assertPublicHttpTarget('http://example.com/page', {
+        requireHttps: true,
+        lookupImpl: publicLookup,
+      }),
+    /unsupported_protocol/
+  );
+  await assert.rejects(
+    () =>
+      assertPublicHttpTarget('https://example.com:80/page', {
+        requireHttps: true,
+        lookupImpl: publicLookup,
+      }),
+    /port_not_allowed/
+  );
+  const httpsTarget = await assertPublicHttpTarget('https://example.com:443/page', {
+    requireHttps: true,
+    lookupImpl: publicLookup,
+  });
+  assert.equal(httpsTarget.hostname, 'example.com');
 
   for (const blockedUrl of [
     'http://localhost/admin',
