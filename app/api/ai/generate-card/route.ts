@@ -18,6 +18,12 @@ import {
   type MediaMatchResult,
 } from '@/lib/mediaMatcher';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
+import {
+  createRequestBudget,
+  isTimeoutError,
+  mapWithConcurrency,
+  raceWithTimeout,
+} from '@/lib/requestBudget';
 import { readJsonBodyWithLimit } from '@/lib/requestSecurity';
 import type { CategoryId } from '@/types/fact';
 
@@ -26,6 +32,11 @@ export const dynamic = 'force-dynamic';
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, max-age=0',
 };
+
+const GENERATE_CARD_BUDGET_MS = 24_000;
+const MEDIA_MATCH_CONCURRENCY = 3;
+const MEDIA_MATCH_PER_CARD_CAP_MS = 5_000;
+const MEDIA_MATCH_MIN_BUDGET_MS = 1_500;
 
 const VALID_CARD_TYPES = new Set<UnifiedCardType>(['fact', 'language', 'myth_fact', 'timeline']);
 
@@ -109,7 +120,36 @@ async function loadDbDedupContext(
   }
 }
 
+function dedupeBatchMedia<T extends { media?: MediaMatchResult }>(items: T[]): T[] {
+  const usedUrls = new Set<string>();
+  return items.map((item) => {
+    const media = item.media;
+    if (!media?.primary?.url) return item;
+    if (!usedUrls.has(media.primary.url)) {
+      usedUrls.add(media.primary.url);
+      return item;
+    }
+    const replacement = media.alternatives.find((alt) => alt.url && !usedUrls.has(alt.url)) ?? null;
+    if (replacement) {
+      usedUrls.add(replacement.url);
+      return {
+        ...item,
+        media: {
+          ...media,
+          primary: replacement,
+          alternatives: [
+            media.primary,
+            ...media.alternatives.filter((alt) => alt.url !== replacement.url),
+          ],
+        },
+      };
+    }
+    return item;
+  });
+}
+
 export async function POST(request: Request) {
+  const budget = createRequestBudget(GENERATE_CARD_BUDGET_MS);
   const auth = await resolveStudioOrSecretAuth(request);
   if (!auth.ok) return auth.response;
 
@@ -189,56 +229,70 @@ export async function POST(request: Request) {
       existingWords: dedup.existingWords,
       allowNeedsReview: !saveToDb,
       useSearchGrounding: !sourceUrl && !sourceText,
+      budget,
     });
 
     if (!generated.ok) {
-      const status = generated.error && CLIENT_ERROR_CODES.has(generated.error) ? 400 : 422;
+      const isTimeout = generated.error === 'request_timeout' || budget.isExpired();
+      const status = isTimeout
+        ? 504
+        : generated.error && CLIENT_ERROR_CODES.has(generated.error)
+          ? 400
+          : 422;
       return NextResponse.json(
         {
           ok: false,
-          error: generated.error || 'generation_failed',
+          error: isTimeout ? 'request_timeout' : generated.error || 'generation_failed',
           rejectedCount: generated.rejectedCount,
         },
         { status, headers: NO_STORE_HEADERS }
       );
     }
 
-    const batchUsedUrls: string[] = [];
-    const enrichedFacts: Array<GeneratedFactPayload & { media?: MediaMatchResult }> = [];
-    const enrichedLanguage: Array<GeneratedLanguagePayload & { media?: MediaMatchResult }> = [];
+    const dbSaveReserveMs = saveToDb ? 2_500 : 500;
 
-    for (const fact of generated.facts) {
-      let media: MediaMatchResult | undefined;
-      if (shouldMatchMedia) {
-        media = await matchMedia3Layer({
-          emotionQuery: fact.visual_intent_queries.emotionQuery,
-          actionQuery: fact.visual_intent_queries.actionQuery,
-          cinematicQuery: fact.visual_intent_queries.cinematicQuery,
-          title: fact.title_en,
-          summary: fact.summary_en,
-          category: fact.category,
-          excludeUrls: batchUsedUrls,
-        });
-        if (media.primary?.url) batchUsedUrls.push(media.primary.url);
-      }
-      enrichedFacts.push({ ...fact, ...(media ? { media } : {}) });
-    }
+    const rawEnrichedFacts: Array<GeneratedFactPayload & { media?: MediaMatchResult }> =
+      await mapWithConcurrency(generated.facts, MEDIA_MATCH_CONCURRENCY, async (fact) => {
+        if (!shouldMatchMedia) return { ...fact };
+        const mediaTimeoutMs = budget.clampTimeoutMs(MEDIA_MATCH_PER_CARD_CAP_MS, dbSaveReserveMs);
+        if (mediaTimeoutMs < MEDIA_MATCH_MIN_BUDGET_MS) return { ...fact };
 
-    for (const langCard of generated.languageCards) {
-      let media: MediaMatchResult | undefined;
-      if (shouldMatchMedia) {
-        media = await matchMedia3Layer({
-          emotionQuery: langCard.visualIntentQueries.emotionQuery,
-          actionQuery: langCard.visualIntentQueries.actionQuery,
-          cinematicQuery: langCard.visualIntentQueries.cinematicQuery,
-          word: langCard.targetLang === 'en' ? langCard.word : undefined,
-          summary: langCard.definitionTarget,
-          excludeUrls: batchUsedUrls,
-        });
-        if (media.primary?.url) batchUsedUrls.push(media.primary.url);
-      }
-      enrichedLanguage.push({ ...langCard, ...(media ? { media } : {}) });
-    }
+        const raced = await raceWithTimeout(
+          matchMedia3Layer({
+            emotionQuery: fact.visual_intent_queries.emotionQuery,
+            actionQuery: fact.visual_intent_queries.actionQuery,
+            cinematicQuery: fact.visual_intent_queries.cinematicQuery,
+            title: fact.title_en,
+            summary: fact.summary_en,
+            category: fact.category,
+            strategy: 'parallel',
+          }),
+          mediaTimeoutMs
+        );
+        return raced.timedOut ? { ...fact } : { ...fact, media: raced.value };
+      });
+    const enrichedFacts = dedupeBatchMedia(rawEnrichedFacts);
+
+    const rawEnrichedLanguage: Array<GeneratedLanguagePayload & { media?: MediaMatchResult }> =
+      await mapWithConcurrency(generated.languageCards, MEDIA_MATCH_CONCURRENCY, async (langCard) => {
+        if (!shouldMatchMedia) return { ...langCard };
+        const mediaTimeoutMs = budget.clampTimeoutMs(MEDIA_MATCH_PER_CARD_CAP_MS, dbSaveReserveMs);
+        if (mediaTimeoutMs < MEDIA_MATCH_MIN_BUDGET_MS) return { ...langCard };
+
+        const raced = await raceWithTimeout(
+          matchMedia3Layer({
+            emotionQuery: langCard.visualIntentQueries.emotionQuery,
+            actionQuery: langCard.visualIntentQueries.actionQuery,
+            cinematicQuery: langCard.visualIntentQueries.cinematicQuery,
+            word: langCard.targetLang === 'en' ? langCard.word : undefined,
+            summary: langCard.definitionTarget,
+            strategy: 'parallel',
+          }),
+          mediaTimeoutMs
+        );
+        return raced.timedOut ? { ...langCard } : { ...langCard, media: raced.value };
+      });
+    const enrichedLanguage = dedupeBatchMedia(rawEnrichedLanguage);
 
     let savedCount = 0;
     let dbRowGuardPaused = false;
@@ -420,8 +474,9 @@ export async function POST(request: Request) {
       { headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    const code = err instanceof Error ? err.message : 'generation_failed';
-    const status = CLIENT_ERROR_CODES.has(code) ? 400 : 500;
+    const timedOut = isTimeoutError(err);
+    const code = timedOut ? 'request_timeout' : err instanceof Error ? err.message : 'generation_failed';
+    const status = timedOut ? 504 : CLIENT_ERROR_CODES.has(code) ? 400 : 500;
     console.error('[POST /api/ai/generate-card] Error:', code);
     return NextResponse.json(
       { ok: false, error: code },

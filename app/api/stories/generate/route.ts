@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
+import { createRequestBudget, isTimeoutError } from '@/lib/requestBudget';
 import { enforceSameOrigin, readJsonBodyWithLimit } from '@/lib/requestSecurity';
 import { checkAiGenerationAllowed, consumeAiGenerationCredit } from '@/lib/stories';
 import { generateStoryDraft } from '@/lib/storyGenerator';
@@ -23,6 +24,7 @@ const CLIENT_INPUT_ERRORS = new Set([
 ]);
 
 export async function POST(request: Request) {
+  const budget = createRequestBudget(22_000);
   const originErr = enforceSameOrigin(request);
   if (originErr) return originErr;
 
@@ -108,6 +110,7 @@ export async function POST(request: Request) {
       content,
       language,
       cardCount,
+      budget,
     });
     const updatedQuota = await consumeAiGenerationCredit(user.id);
     return NextResponse.json(
@@ -120,8 +123,13 @@ export async function POST(request: Request) {
       { headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    const code = err instanceof Error ? err.message : 'generation_failed';
-    const status = CLIENT_INPUT_ERRORS.has(code) ? 400 : 422;
+    const timedOut = isTimeoutError(err);
+    const code = timedOut
+      ? 'request_timeout'
+      : err instanceof Error
+        ? err.message
+        : 'generation_failed';
+    const status = timedOut ? 504 : CLIENT_INPUT_ERRORS.has(code) ? 400 : 422;
     return NextResponse.json(
       { ok: false, error: code },
       { status, headers: NO_STORE_HEADERS }

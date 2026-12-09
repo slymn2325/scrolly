@@ -13,6 +13,11 @@ import {
 import { isSearchOrAiBot } from '@/lib/locale';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
+import {
+  createRequestBudget,
+  isTimeoutError,
+  type RequestBudget,
+} from '@/lib/requestBudget';
 import { enforceSameOrigin, readJsonBodyWithLimit } from '@/lib/requestSecurity';
 import type { FactCard, LocalizedContent } from '@/types/fact';
 import { getFactPrimarySlug } from '@/utils/factsData';
@@ -23,7 +28,9 @@ const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, max-age=0',
 };
 
-const LLM_TIMEOUT_MS = 20_000;
+const TRANSLATE_TOTAL_BUDGET_MS = 18_000;
+const TRANSLATE_MODEL_ATTEMPT_CAP_MS = 9_000;
+const TRANSLATE_MIN_ATTEMPT_MS = 1_500;
 
 type TranslatedFactPayload = Partial<LocalizedContent> & {
   detail?: string;
@@ -31,14 +38,20 @@ type TranslatedFactPayload = Partial<LocalizedContent> & {
   unit?: string;
 };
 
-interface TranslateGeminiResult {
-  payload: TranslatedFactPayload;
-  model: string;
-}
+type TranslateGeminiOutcome =
+  | {
+      ok: true;
+      payload: TranslatedFactPayload;
+      model: string;
+    }
+  | {
+      ok: false;
+      timedOut: boolean;
+    };
 
 declare global {
   var __scrollyFactTranslationMemoryCache: Map<string, TranslatedFactPayload> | undefined;
-  var __scrollyFactTranslateInFlight: Map<string, Promise<TranslateGeminiResult | null>> | undefined;
+  var __scrollyFactTranslateInFlight: Map<string, Promise<TranslateGeminiOutcome>> | undefined;
 }
 
 function getMemoryTranslationCache(): Map<string, TranslatedFactPayload> {
@@ -48,11 +61,11 @@ function getMemoryTranslationCache(): Map<string, TranslatedFactPayload> {
   return globalThis.__scrollyFactTranslationMemoryCache;
 }
 
-function getInFlightTranslateMap(): Map<string, Promise<TranslateGeminiResult | null>> {
+function getInFlightTranslateMap(): Map<string, Promise<TranslateGeminiOutcome>> {
   if (!globalThis.__scrollyFactTranslateInFlight) {
     globalThis.__scrollyFactTranslateInFlight = new Map<
       string,
-      Promise<TranslateGeminiResult | null>
+      Promise<TranslateGeminiOutcome>
     >();
   }
   return globalThis.__scrollyFactTranslateInFlight;
@@ -306,8 +319,9 @@ async function translateFactViaGemini(
   fact: FactCard,
   targetLang: EnabledLanguageCode,
   canonicalSlug: string,
-  token: string
-): Promise<TranslateGeminiResult | null> {
+  token: string,
+  budget: RequestBudget = createRequestBudget(TRANSLATE_TOTAL_BUDGET_MS)
+): Promise<TranslateGeminiOutcome> {
   const meta = getLanguageMeta(targetLang);
   const languageLabel = meta
     ? `${meta.englishName} (${meta.nativeName}, BCP-47: ${meta.bcp47})`
@@ -365,8 +379,16 @@ async function translateFactViaGemini(
 
   const customEndpoint = String(process.env.AI_MODELS_ENDPOINT || '').trim();
   const modelCandidates = getGeminiModelCandidates();
+  let sawTimeout = false;
 
   for (const modelName of modelCandidates) {
+    const attemptTimeoutMs = budget.clampTimeoutMs(TRANSLATE_MODEL_ATTEMPT_CAP_MS);
+    if (attemptTimeoutMs < TRANSLATE_MIN_ATTEMPT_MS) {
+      sawTimeout = true;
+      break;
+    }
+
+    const { signal, cleanup } = budget.createAttemptSignal(TRANSLATE_MODEL_ATTEMPT_CAP_MS);
     try {
       let contentText = '';
       if (customEndpoint) {
@@ -377,7 +399,7 @@ async function translateFactViaGemini(
             Accept: 'application/json',
             'Content-Type': 'application/json',
           },
-          signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+          signal,
           body: JSON.stringify({
             model: modelName,
             response_format: { type: 'json_object' },
@@ -416,7 +438,7 @@ async function translateFactViaGemini(
             'Content-Type': 'application/json',
             'x-goog-api-key': token,
           },
-          signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+          signal,
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
@@ -458,14 +480,19 @@ async function translateFactViaGemini(
         continue;
       }
       const sanitized = sanitizeTranslatedPayload(parsed, fact, canonicalSlug);
-      if (sanitized) return { payload: sanitized, model: modelName };
+      if (sanitized) return { ok: true, payload: sanitized, model: modelName };
     } catch (err) {
+      if (isTimeoutError(err)) {
+        sawTimeout = true;
+      }
       console.warn(`[POST /api/facts/translate] model=${modelName} error:`, err);
       continue;
+    } finally {
+      cleanup();
     }
   }
 
-  return null;
+  return { ok: false, timedOut: sawTimeout || budget.isExpired(TRANSLATE_MIN_ATTEMPT_MS) };
 }
 
 export async function POST(request: Request) {
@@ -619,23 +646,30 @@ export async function POST(request: Request) {
     const inFlightMap = getInFlightTranslateMap();
     let pending = inFlightMap.get(cacheKey);
     if (!pending) {
-      pending = translateFactViaGemini(fact, targetLang, canonicalSlug, token).finally(() => {
+      const translateBudget = createRequestBudget(TRANSLATE_TOTAL_BUDGET_MS);
+      pending = translateFactViaGemini(
+        fact,
+        targetLang,
+        canonicalSlug,
+        token,
+        translateBudget
+      ).finally(() => {
         inFlightMap.delete(cacheKey);
       });
       inFlightMap.set(cacheKey, pending);
     }
 
     const translatedResult = await pending;
-    if (!translatedResult) {
+    if (!translatedResult.ok) {
       return NextResponse.json(
         {
           ok: false,
-          error: 'translation_failed',
+          error: translatedResult.timedOut ? 'translation_timeout' : 'translation_failed',
           slug: canonicalSlug,
           targetLang,
           fallback: fact.en,
         },
-        { status: 502, headers: NO_STORE_HEADERS }
+        { status: translatedResult.timedOut ? 504 : 502, headers: NO_STORE_HEADERS }
       );
     }
 

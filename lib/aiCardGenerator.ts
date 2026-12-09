@@ -16,6 +16,13 @@ import {
 import { isBlockedMediaHost } from '@/lib/mediaProxyPolicy';
 import { extractPlainTextFromHtml } from '@/lib/htmlText';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
+import {
+  createRequestBudget,
+  isTimeoutError,
+  mapWithConcurrency,
+  RequestTimeoutError,
+  type RequestBudget,
+} from '@/lib/requestBudget';
 import { enforceSameOrigin, timingSafeStringEqual } from '@/lib/requestSecurity';
 import type { AuthUserDto } from '@/types/auth';
 import type {
@@ -142,8 +149,12 @@ export function isGeminiModelNotFound(status: number, rawBody?: string): boolean
 const SOURCE_FETCH_TIMEOUT_MS = 6000;
 const SOURCE_FETCH_MAX_TEXT_BYTES = 16 * 1024;
 const SOURCE_HTML_MAX_DOWNLOAD_BYTES = 256 * 1024;
-const SOURCE_VERIFY_TIMEOUT_MS = 5000;
-const LLM_REQUEST_TIMEOUT_MS = 35_000;
+const SOURCE_VERIFY_TIMEOUT_MS = 3500;
+const LLM_REQUEST_TIMEOUT_MS = 10_000;
+const AI_CARD_REQUEST_BUDGET_MS = 24_000;
+const LLM_MIN_ATTEMPT_BUDGET_MS = 2_000;
+const LLM_RETRY_MIN_BUDGET_MS = 5_000;
+const SOURCE_VERIFY_CONCURRENCY = 3;
 
 export interface GenerateCardInput {
   cardType: UnifiedCardType;
@@ -164,6 +175,7 @@ export interface GenerateCardInput {
   skipUrlVerify?: boolean;
   allowNeedsReview?: boolean;
   useSearchGrounding?: boolean;
+  budget?: RequestBudget;
 }
 
 export interface GeneratedFactPayload {
@@ -439,15 +451,21 @@ export function isRootOrGenericUrl(urlStr: string): boolean {
 
 export async function verifySourceUrlLive(
   urlStr: string,
-  timeoutMs = SOURCE_VERIFY_TIMEOUT_MS
+  timeoutMs = SOURCE_VERIFY_TIMEOUT_MS,
+  parentSignal?: AbortSignal
 ): Promise<{ ok: boolean; status: number; finalUrl: string; reason?: string }> {
   const cleanUrl = String(urlStr || '').trim();
   if (!/^https:\/\/[^\s]+$/i.test(cleanUrl) || isRootOrGenericUrl(cleanUrl)) {
     return { ok: false, status: 0, finalUrl: cleanUrl, reason: 'root-or-invalid-url' };
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, 5000));
+  const effectiveTimeoutMs = Math.min(Math.floor(timeoutMs), 5000);
+  if (effectiveTimeoutMs <= 0 || parentSignal?.aborted) {
+    return { ok: false, status: 0, finalUrl: cleanUrl, reason: 'request_timeout' };
+  }
+
+  const attemptBudget = createRequestBudget(effectiveTimeoutMs, { parentSignal });
+  const { signal, cleanup } = attemptBudget.createAttemptSignal(effectiveTimeoutMs);
   const headers = {
     'User-Agent': 'ScrollyFactVerifier/1.0 (+https://scrolly.live)',
     Accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
@@ -457,14 +475,14 @@ export async function verifySourceUrlLive(
     let res = await fetch(cleanUrl, {
       method: 'HEAD',
       redirect: 'follow',
-      signal: controller.signal,
+      signal,
       headers,
     });
     if (res.status === 405 || res.status === 403 || res.status === 501) {
       res = await fetch(cleanUrl, {
         method: 'GET',
         redirect: 'follow',
-        signal: controller.signal,
+        signal,
         headers,
       });
     }
@@ -486,10 +504,10 @@ export async function verifySourceUrlLive(
       ok: false,
       status: 0,
       finalUrl: cleanUrl,
-      reason: err instanceof Error ? err.message : 'network-error',
+      reason: isTimeoutError(err) ? 'request_timeout' : err instanceof Error ? err.message : 'network-error',
     };
   } finally {
-    clearTimeout(timer);
+    cleanup();
   }
 }
 
@@ -596,73 +614,97 @@ function truncateUtf8ToBytes(text: string, maxBytes: number): string {
   return buf.subarray(0, maxBytes).toString('utf8').replace(/\uFFFD+$/g, '').trim();
 }
 
-export async function fetchAndSanitizeSourceUrl(rawUrl: string): Promise<{
+export async function fetchAndSanitizeSourceUrl(
+  rawUrl: string,
+  options?: { budget?: RequestBudget }
+): Promise<{
   finalUrl: string;
   hostLabel: string;
   pageTitle: string;
   text: string;
 }> {
+  const fetchBudget = options?.budget
+    ? options.budget.createSubBudget(SOURCE_FETCH_TIMEOUT_MS)
+    : createRequestBudget(SOURCE_FETCH_TIMEOUT_MS);
+
+  if (fetchBudget.isExpired()) {
+    throw new RequestTimeoutError('request_timeout');
+  }
+
   let currentUrl = await assertPublicHttpTarget(rawUrl);
-  const deadline = Date.now() + SOURCE_FETCH_TIMEOUT_MS;
 
   for (let hop = 0; hop <= 3; hop += 1) {
-    const remainingMs = Math.max(800, deadline - Date.now());
-    const res = await fetch(currentUrl.toString(), {
-      method: 'GET',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(Math.min(SOURCE_FETCH_TIMEOUT_MS, remainingMs)),
-      headers: {
-        Accept: 'text/html, text/plain;q=0.9, application/xhtml+xml;q=0.8',
-        'User-Agent': 'ScrollyCardGenerator/1.0 (+https://scrolly.live)',
-      },
-    });
-
-    if (res.status >= 300 && res.status < 400) {
-      const location = res.headers.get('location');
-      if (!location || hop === 3) throw new Error('too_many_redirects');
-      const nextUrl = new URL(location, currentUrl);
-      currentUrl = await assertPublicHttpTarget(nextUrl.toString());
-      continue;
+    if (fetchBudget.isExpired()) {
+      throw new RequestTimeoutError('request_timeout');
     }
 
-    if (!res.ok) {
-      throw new Error(`source_http_${res.status}`);
+    const { signal, cleanup } = fetchBudget.createAttemptSignal(fetchBudget.remainingMs());
+    try {
+      const res = await fetch(currentUrl.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        signal,
+        headers: {
+          Accept: 'text/html, text/plain;q=0.9, application/xhtml+xml;q=0.8',
+          'User-Agent': 'ScrollyCardGenerator/1.0 (+https://scrolly.live)',
+        },
+      });
+
+      if (res.status >= 300 && res.status < 400) {
+        await res.body?.cancel().catch(() => {});
+        const location = res.headers.get('location');
+        if (!location || hop === 3) throw new Error('too_many_redirects');
+        const nextUrl = new URL(location, currentUrl);
+        currentUrl = await assertPublicHttpTarget(nextUrl.toString());
+        continue;
+      }
+
+      if (!res.ok) {
+        throw new Error(`source_http_${res.status}`);
+      }
+
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (
+        contentType &&
+        !contentType.includes('text/html') &&
+        !contentType.includes('text/plain') &&
+        !contentType.includes('application/xhtml+xml')
+      ) {
+        throw new Error('unsupported_content_type');
+      }
+
+      const rawBody = await readBoundedBytesText(res, SOURCE_HTML_MAX_DOWNLOAD_BYTES);
+      let pageTitle = '';
+      let stripped = rawBody;
+      if (!contentType.includes('text/plain')) {
+        const extracted = extractPlainTextFromHtml(rawBody);
+        pageTitle = sanitizeDisplayText(decodeHtmlEntities(extracted.rawTitle), 140);
+        stripped = extracted.plainText;
+      }
+
+      const cleanText = truncateUtf8ToBytes(
+        decodeHtmlEntities(stripped).replace(/\s+/g, ' ').trim(),
+        SOURCE_FETCH_MAX_TEXT_BYTES
+      );
+
+      if (cleanText.length < 60) {
+        throw new Error('insufficient_source_text');
+      }
+
+      return {
+        finalUrl: currentUrl.toString(),
+        hostLabel: currentUrl.hostname.replace(/^www\./i, ''),
+        pageTitle,
+        text: cleanText,
+      };
+    } catch (err) {
+      if (isTimeoutError(err)) {
+        throw new RequestTimeoutError('request_timeout');
+      }
+      throw err;
+    } finally {
+      cleanup();
     }
-
-    const contentType = (res.headers.get('content-type') || '').toLowerCase();
-    if (
-      contentType &&
-      !contentType.includes('text/html') &&
-      !contentType.includes('text/plain') &&
-      !contentType.includes('application/xhtml+xml')
-    ) {
-      throw new Error('unsupported_content_type');
-    }
-
-    const rawBody = await readBoundedBytesText(res, SOURCE_HTML_MAX_DOWNLOAD_BYTES);
-    let pageTitle = '';
-    let stripped = rawBody;
-    if (!contentType.includes('text/plain')) {
-      const extracted = extractPlainTextFromHtml(rawBody);
-      pageTitle = sanitizeDisplayText(decodeHtmlEntities(extracted.rawTitle), 140);
-      stripped = extracted.plainText;
-    }
-
-    const cleanText = truncateUtf8ToBytes(
-      decodeHtmlEntities(stripped).replace(/\s+/g, ' ').trim(),
-      SOURCE_FETCH_MAX_TEXT_BYTES
-    );
-
-    if (cleanText.length < 60) {
-      throw new Error('insufficient_source_text');
-    }
-
-    return {
-      finalUrl: currentUrl.toString(),
-      hostLabel: currentUrl.hostname.replace(/^www\./i, ''),
-      pageTitle,
-      text: cleanText,
-    };
   }
 
   throw new Error('source_fetch_failed');
@@ -715,6 +757,8 @@ async function callStructuredLlm(params: {
   systemPrompt: string;
   userPrompt: string;
   useSearchGrounding?: boolean;
+  budget?: RequestBudget;
+  reserveMs?: number;
 }): Promise<{
   ok: boolean;
   model: string;
@@ -733,36 +777,57 @@ async function callStructuredLlm(params: {
     };
   }
 
+  const budget = params.budget ?? createRequestBudget(AI_CARD_REQUEST_BUDGET_MS);
+  const reserveMs = params.reserveMs ?? 0;
   const customEndpoint = String(process.env.AI_MODELS_ENDPOINT || '').trim();
   const modelCandidates = getGeminiModelCandidates();
   const defaultModel = getDefaultGeminiModel();
 
   let lastError = 'generation_failed';
+  let sawTimeout = false;
 
   for (const modelName of modelCandidates) {
+    if (budget.clampTimeoutMs(LLM_REQUEST_TIMEOUT_MS, reserveMs) < LLM_MIN_ATTEMPT_BUDGET_MS) {
+      sawTimeout = true;
+      break;
+    }
+
     for (let attempt = 1; attempt <= 2; attempt += 1) {
+      const attemptTimeoutMs = budget.clampTimeoutMs(LLM_REQUEST_TIMEOUT_MS, reserveMs);
+      if (attemptTimeoutMs < LLM_MIN_ATTEMPT_BUDGET_MS) {
+        sawTimeout = true;
+        break;
+      }
+
       try {
         if (customEndpoint) {
-          const response = await fetch(customEndpoint, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              Accept: 'application/json',
-              'Content-Type': 'application/json',
-            },
-            signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS),
-            body: JSON.stringify({
-              model: modelName,
-              response_format: { type: 'json_object' },
-              temperature: 0.65,
-              max_tokens: 16384,
-              messages: [
-                { role: 'system', content: params.systemPrompt },
-                { role: 'user', content: params.userPrompt },
-              ],
-            }),
-          });
-          const rawText = (await response.text()).trim();
+          const { signal, cleanup } = budget.createAttemptSignal(LLM_REQUEST_TIMEOUT_MS, reserveMs);
+          let response: Response;
+          let rawText: string;
+          try {
+            response = await fetch(customEndpoint, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+              },
+              signal,
+              body: JSON.stringify({
+                model: modelName,
+                response_format: { type: 'json_object' },
+                temperature: 0.65,
+                max_tokens: 16384,
+                messages: [
+                  { role: 'system', content: params.systemPrompt },
+                  { role: 'user', content: params.userPrompt },
+                ],
+              }),
+            });
+            rawText = (await response.text()).trim();
+          } finally {
+            cleanup();
+          }
           const data = rawText ? (JSON.parse(rawText) as { choices?: Array<{ message?: { content?: string } }> }) : null;
           const content = String(data?.choices?.[0]?.message?.content || '').trim();
           const payload = extractJsonCandidate(content);
@@ -778,6 +843,10 @@ async function callStructuredLlm(params: {
         } else {
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
           const sendGemini = async (withSearch: boolean, withJsonMime: boolean) => {
+            const subTimeoutMs = budget.clampTimeoutMs(LLM_REQUEST_TIMEOUT_MS, reserveMs);
+            if (subTimeoutMs < LLM_MIN_ATTEMPT_BUDGET_MS) {
+              throw new RequestTimeoutError('request_timeout');
+            }
             const generationConfig: Record<string, unknown> = {
               temperature: 0.65,
               maxOutputTokens: 16384,
@@ -793,18 +862,23 @@ async function callStructuredLlm(params: {
             if (withSearch) {
               body.tools = [{ google_search: {} }];
             }
-            const res = await fetch(endpoint, {
-              method: 'POST',
-              headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'x-goog-api-key': token,
-              },
-              signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS),
-              body: JSON.stringify(body),
-            });
-            const rawText = (await res.text()).trim();
-            return { res, rawText };
+            const { signal, cleanup } = budget.createAttemptSignal(LLM_REQUEST_TIMEOUT_MS, reserveMs);
+            try {
+              const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                  Accept: 'application/json',
+                  'Content-Type': 'application/json',
+                  'x-goog-api-key': token,
+                },
+                signal,
+                body: JSON.stringify(body),
+              });
+              const rawText = (await res.text()).trim();
+              return { res, rawText };
+            } finally {
+              cleanup();
+            }
           };
 
           let { res, rawText } = await sendGemini(
@@ -817,7 +891,12 @@ async function callStructuredLlm(params: {
             break;
           }
 
-          if (!res.ok && params.useSearchGrounding && /google_search|tools|Tool/i.test(rawText)) {
+          if (
+            !res.ok &&
+            params.useSearchGrounding &&
+            /google_search|tools|Tool/i.test(rawText) &&
+            budget.clampTimeoutMs(LLM_REQUEST_TIMEOUT_MS, reserveMs) >= LLM_MIN_ATTEMPT_BUDGET_MS
+          ) {
             ({ res, rawText } = await sendGemini(false, true));
           }
 
@@ -837,7 +916,11 @@ async function callStructuredLlm(params: {
           let payload = extractJsonCandidate(text);
           let groundedUrls = extractGroundedUrls(candidate);
 
-          if (res.ok && !payload) {
+          if (
+            res.ok &&
+            !payload &&
+            budget.clampTimeoutMs(LLM_REQUEST_TIMEOUT_MS, reserveMs) >= LLM_MIN_ATTEMPT_BUDGET_MS
+          ) {
             ({ res, rawText } = await sendGemini(false, true));
             try {
               parsedResp = rawText ? JSON.parse(rawText) : null;
@@ -867,16 +950,30 @@ async function callStructuredLlm(params: {
           }
         }
       } catch (err) {
+        if (isTimeoutError(err)) {
+          sawTimeout = true;
+          lastError = 'request_timeout';
+          break;
+        }
         lastError = redactSecrets(err instanceof Error ? err.message : String(err));
       }
 
       if (attempt < 2) {
-        await sleep(600 * attempt);
+        if (budget.clampTimeoutMs(LLM_REQUEST_TIMEOUT_MS, reserveMs) < LLM_RETRY_MIN_BUDGET_MS) {
+          break;
+        }
+        await sleep(Math.min(600 * attempt, Math.max(0, budget.remainingMs() - reserveMs - LLM_MIN_ATTEMPT_BUDGET_MS)));
       }
     }
   }
 
-  return { ok: false, model: modelCandidates[0] || defaultModel, payload: null, groundedUrls: [], error: lastError };
+  return {
+    ok: false,
+    model: modelCandidates[0] || defaultModel,
+    payload: null,
+    groundedUrls: [],
+    error: sawTimeout || budget.isExpired(reserveMs) ? 'request_timeout' : lastError,
+  };
 }
 
 function normalizeSlug(rawSlug: unknown, fallbackTitle: string): string {
@@ -1414,6 +1511,7 @@ async function validateFactCandidate(
     existingSummaries: string[];
     skipUrlVerify: boolean;
     allowNeedsReview: boolean;
+    budget?: RequestBudget;
   }
 ): Promise<GeneratedFactPayload | null> {
   if (!raw || typeof raw !== 'object') return null;
@@ -1492,7 +1590,10 @@ async function validateFactCandidate(
         ? 'verified'
         : 'needs_review';
   } else {
-    const check = await verifySourceUrlLive(chosenSourceUrl, SOURCE_VERIFY_TIMEOUT_MS);
+    const verifyTimeoutMs = options.budget
+      ? options.budget.clampTimeoutMs(SOURCE_VERIFY_TIMEOUT_MS)
+      : SOURCE_VERIFY_TIMEOUT_MS;
+    const check = await verifySourceUrlLive(chosenSourceUrl, verifyTimeoutMs);
     if (check.ok) {
       verifiedUrl = check.finalUrl;
       verificationStatus = 'verified';
@@ -1612,6 +1713,7 @@ async function validateFactCandidate(
 export async function generateUnifiedCards(
   input: GenerateCardInput
 ): Promise<GenerateCardsResult> {
+  const budget = input.budget ?? createRequestBudget(AI_CARD_REQUEST_BUDGET_MS);
   const cardType: UnifiedCardType =
     input.cardType === 'language' ||
     input.cardType === 'myth_fact' ||
@@ -1625,7 +1727,7 @@ export async function generateUnifiedCards(
   let resolvedSourceUrl = input.sourceUrl?.trim() || undefined;
 
   if (resolvedSourceUrl && !sourceText) {
-    const extracted = await fetchAndSanitizeSourceUrl(resolvedSourceUrl);
+    const extracted = await fetchAndSanitizeSourceUrl(resolvedSourceUrl, { budget });
     resolvedSourceUrl = extracted.finalUrl;
     sourceText = extracted.text;
     sourceExtracted = {
@@ -1654,7 +1756,12 @@ export async function generateUnifiedCards(
       existingWords: input.existingWords ?? [],
     });
 
-    const llm = await callStructuredLlm({ systemPrompt, userPrompt, useSearchGrounding: false });
+    const llm = await callStructuredLlm({
+      systemPrompt,
+      userPrompt,
+      useSearchGrounding: false,
+      budget,
+    });
     if (!llm.ok || !llm.payload) {
       return {
         ok: false,
@@ -1735,6 +1842,8 @@ export async function generateUnifiedCards(
     systemPrompt,
     userPrompt,
     useSearchGrounding: useSearch,
+    budget,
+    reserveMs: input.skipUrlVerify ? 0 : 2_500,
   });
 
   if (!llm.ok || !llm.payload) {
@@ -1756,30 +1865,57 @@ export async function generateUnifiedCards(
       ? llm.payload.facts
       : [];
 
+  const boundedCandidates = rawCards.slice(0, Math.max(count + 2, 6));
+  const validatedCandidates = await mapWithConcurrency(
+    boundedCandidates,
+    SOURCE_VERIFY_CONCURRENCY,
+    async (candidate) =>
+      validateFactCandidate(candidate, cardType, {
+        fallbackCategory,
+        groundedUrls: llm.groundedUrls,
+        providedSourceUrl: resolvedSourceUrl,
+        existingSlugs,
+        existingTitles,
+        existingSummaries,
+        skipUrlVerify: Boolean(input.skipUrlVerify),
+        allowNeedsReview: Boolean(input.allowNeedsReview),
+        budget,
+      })
+  );
+
   const facts: GeneratedFactPayload[] = [];
   let rejectedCount = 0;
 
-  for (const candidate of rawCards) {
-    const valid = await validateFactCandidate(candidate, cardType, {
-      fallbackCategory,
-      groundedUrls: llm.groundedUrls,
-      providedSourceUrl: resolvedSourceUrl,
-      existingSlugs,
-      existingTitles,
-      existingSummaries,
-      skipUrlVerify: Boolean(input.skipUrlVerify),
-      allowNeedsReview: Boolean(input.allowNeedsReview),
-    });
-
+  for (const valid of validatedCandidates) {
     if (!valid) {
       rejectedCount += 1;
       continue;
     }
 
-    existingSlugs.add(valid.slug);
-    existingTitles.push(valid.title_en, valid.title_tr);
-    existingSummaries.push(valid.summary_en, valid.summary_tr);
-    facts.push(valid);
+    const batchDup = isNearDuplicateFactText(
+      {
+        titleEn: valid.title_en,
+        titleTr: valid.title_tr,
+        summaryEn: valid.summary_en,
+        summaryTr: valid.summary_tr,
+      },
+      { titles: existingTitles, summaries: existingSummaries }
+    );
+    if (batchDup.duplicate) {
+      rejectedCount += 1;
+      continue;
+    }
+
+    let finalSlug = valid.slug;
+    if (existingSlugs.has(finalSlug)) {
+      finalSlug = `${finalSlug}-${Date.now().toString(36).slice(-4)}`;
+    }
+    const dedupedCard = finalSlug === valid.slug ? valid : { ...valid, slug: finalSlug };
+
+    existingSlugs.add(dedupedCard.slug);
+    existingTitles.push(dedupedCard.title_en, dedupedCard.title_tr);
+    existingSummaries.push(dedupedCard.summary_en, dedupedCard.summary_tr);
+    facts.push(dedupedCard);
     if (facts.length >= count) break;
   }
 
@@ -1791,6 +1927,6 @@ export async function generateUnifiedCards(
     languageCards: [],
     ...(sourceExtracted ? { sourceExtracted } : {}),
     rejectedCount,
-    ...(facts.length === 0 ? { error: 'no_valid_cards_generated' } : {}),
+    ...(facts.length === 0 ? { error: budget.isExpired() ? 'request_timeout' : 'no_valid_cards_generated' } : {}),
   };
 }

@@ -8,6 +8,11 @@ import {
 } from '@/lib/mediaProxyPolicy';
 import { isAllowedOriginUrl } from '@/lib/originPolicy';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
+import {
+  createRequestBudget,
+  isTimeoutError,
+  RequestTimeoutError,
+} from '@/lib/requestBudget';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +23,8 @@ const NO_STORE_HEADERS = {
 const MAX_PROXY_MEDIA_BYTES = 15 * 1024 * 1024; // 15 MB
 const MAX_CONCURRENT_PROXY_STREAMS = 20;
 const MAX_REDIRECT_HOPS = 3;
-const UPSTREAM_TIMEOUT_MS = 8000;
+const UPSTREAM_HEADER_TIMEOUT_MS = 8_000;
+const STREAM_IDLE_TIMEOUT_MS = 8_000;
 
 let activeProxyStreams = 0;
 
@@ -65,16 +71,50 @@ function buildCorsHeaders(request: Request): Record<string, string> {
 function createByteLimitedStream(
   body: ReadableStream<Uint8Array>,
   maxBytes: number,
-  onRelease: () => void
+  onRelease: () => void,
+  idleTimeoutMs = STREAM_IDLE_TIMEOUT_MS
 ): ReadableStream<Uint8Array> {
   const reader = body.getReader();
   let totalBytes = 0;
+  let activeIdleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearIdleTimer = () => {
+    if (activeIdleTimer !== null) {
+      clearTimeout(activeIdleTimer);
+      activeIdleTimer = null;
+    }
+  };
+
+  const readChunkWithIdleTimeout = async (): Promise<ReadableStreamReadResult<Uint8Array>> => {
+    let timedOut = false;
+    return new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
+      activeIdleTimer = setTimeout(() => {
+        timedOut = true;
+        activeIdleTimer = null;
+        void reader.cancel('stream_idle_timeout').catch(() => {});
+        reject(new RequestTimeoutError('stream_idle_timeout'));
+      }, idleTimeoutMs);
+
+      reader.read().then(
+        (result) => {
+          if (timedOut) return;
+          clearIdleTimer();
+          resolve(result);
+        },
+        (err) => {
+          if (timedOut) return;
+          clearIdleTimer();
+          reject(err);
+        }
+      );
+    });
+  };
 
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
         while (true) {
-          const { done, value } = await reader.read();
+          const { done, value } = await readChunkWithIdleTimeout();
           if (done) {
             onRelease();
             controller.close();
@@ -94,11 +134,13 @@ function createByteLimitedStream(
           return;
         }
       } catch (err) {
+        clearIdleTimer();
         onRelease();
         controller.error(err);
       }
     },
     async cancel(reason) {
+      clearIdleTimer();
       await reader.cancel(reason).catch(() => {});
       onRelease();
     },
@@ -143,14 +185,20 @@ function buildDownloadFilename(
 }
 
 async function fetchWithSafeRedirects(
-  initialUrl: URL
+  initialUrl: URL,
+  headerTimeoutMs = UPSTREAM_HEADER_TIMEOUT_MS
 ): Promise<
   | { ok: true; response: Response; finalUrl: URL }
   | { ok: false; status: number; error: string }
 > {
+  const headerBudget = createRequestBudget(headerTimeoutMs);
   let currentUrl = initialUrl;
 
   for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
+    if (headerBudget.isExpired()) {
+      return { ok: false, status: 504, error: 'upstream_timeout' };
+    }
+
     const safeUrl = safeMediaFetchUrl(currentUrl);
     if (!safeUrl) {
       return { ok: false, status: 403, error: 'forbidden_url' };
@@ -161,14 +209,36 @@ async function fetchWithSafeRedirects(
       return { ok: false, status: 403, error: 'forbidden_url' };
     }
 
-    const res = await fetch(safeUrl, {
-      method: 'GET',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      headers: {
-        Accept: 'image/gif,image/webp,image/png,image/jpeg,video/mp4,*/*;q=0.8',
-      },
-    });
+    if (headerBudget.isExpired()) {
+      return { ok: false, status: 504, error: 'upstream_timeout' };
+    }
+
+    const { signal, cleanup } = headerBudget.createAttemptSignal(
+      headerBudget.remainingMs(),
+      0,
+      'upstream_timeout'
+    );
+
+    let res: Response;
+    try {
+      res = await fetch(safeUrl, {
+        method: 'GET',
+        redirect: 'manual',
+        signal,
+        headers: {
+          Accept: 'image/gif,image/webp,image/png,image/jpeg,video/mp4,*/*;q=0.8',
+        },
+      });
+    } catch (err) {
+      cleanup();
+      if (isTimeoutError(err)) {
+        return { ok: false, status: 504, error: 'upstream_timeout' };
+      }
+      throw err;
+    }
+
+    // Response headers arrived — clear the header deadline so body streaming is governed by the per-chunk idle timeout.
+    cleanup();
 
     if (res.status >= 300 && res.status < 400) {
       await res.body?.cancel().catch(() => {});
@@ -347,7 +417,8 @@ export async function GET(request: Request) {
       const limitedStream = createByteLimitedStream(
         upstream.body,
         MAX_PROXY_MEDIA_BYTES,
-        releaseSlot
+        releaseSlot,
+        STREAM_IDLE_TIMEOUT_MS
       );
       return new NextResponse(limitedStream, { status: 200, headers });
     }
@@ -366,6 +437,12 @@ export async function GET(request: Request) {
     }
   } catch (err) {
     releaseSlot();
+    if (isTimeoutError(err)) {
+      return NextResponse.json(
+        { ok: false, error: 'upstream_timeout' },
+        { status: 504, headers: NO_STORE_HEADERS }
+      );
+    }
     console.error('[API /api/media-proxy] Upstream error:', err);
     return NextResponse.json(
       { ok: false, error: 'proxy_fetch_failed' },

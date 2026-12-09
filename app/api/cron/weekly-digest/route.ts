@@ -16,6 +16,7 @@ import {
   type EnabledLanguageCode,
 } from '@/lib/languages';
 import { getEmailFromAddress } from '@/lib/mailer';
+import { createRequestBudget } from '@/lib/requestBudget';
 import { timingSafeStringEqual } from '@/lib/requestSecurity';
 import type { FactCard } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
@@ -25,6 +26,11 @@ import { PUBLIC_SITE_ORIGIN } from '@/utils/viralShare';
 export const dynamic = 'force-dynamic';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
+const WEEKLY_DIGEST_LOCK_KEY = 87201402;
+const DIGEST_BATCH_BUDGET_MS = 20_000;
+const DIGEST_CONCURRENCY = 5;
+const DIGEST_SEND_TIMEOUT_MS = 5_000;
+const DIGEST_MIN_REMAINING_MS = 1_500;
 
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, max-age=0',
@@ -383,6 +389,7 @@ async function sendViaResend(params: {
   subject: string;
   html: string;
   text: string;
+  signal?: AbortSignal;
 }): Promise<{ ok: boolean; error?: string }> {
   const apiKey = (process.env.RESEND_API_KEY || '').trim();
   if (!apiKey) {
@@ -399,7 +406,7 @@ async function sendViaResend(params: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      signal: AbortSignal.timeout(10_000),
+      signal: params.signal ?? AbortSignal.timeout(DIGEST_SEND_TIMEOUT_MS),
       body: JSON.stringify({
         from: stripHeaderBreaks(getEmailFromAddress()),
         to: [stripHeaderBreaks(params.to)],
@@ -475,128 +482,193 @@ async function handleWeeklyDigest(request: Request) {
   try {
     await ensureSchema();
     const pool = getPool();
-    const forceClause = force
-      ? ''
-      : `AND (p.weekly_digest_last_sent_at IS NULL OR p.weekly_digest_last_sent_at < NOW() - INTERVAL '6 days')`;
+    const lockClient = dryRun ? null : await pool.connect();
+    let lockAcquired = false;
 
-    const res = await pool.query<{
-      device_id: string;
-      email: string;
-      ui_lang: string | null;
-      native_lang: string | null;
-      active_target_lang: string | null;
-    }>(
-      `SELECT p.device_id,
-              LOWER(TRIM(u.email)) AS email,
-              p.ui_lang,
-              p.native_lang,
-              p.active_target_lang
-       FROM profiles p
-       INNER JOIN users u ON u.id = p.user_id
-       WHERE p.weekly_digest_opt_in = TRUE
-         AND u.email IS NOT NULL
-         AND TRIM(u.email) <> ''
-         ${forceClause}
-       ORDER BY p.updated_at DESC
-       LIMIT 500`
-    );
-
-    const byEmail = new Map<string, OptedInRecipient>();
-    for (const row of res.rows) {
-      const email = String(row.email || '').trim().toLowerCase();
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
-      const uiLang =
-        normalizeEnabledLanguage(row.ui_lang) ??
-        normalizeEnabledLanguage(row.native_lang) ??
-        'tr';
-      const targetLang =
-        normalizeEnabledLanguage(row.active_target_lang) ?? getDefaultTargetLang(uiLang);
-
-      const existing = byEmail.get(email);
-      if (existing) {
-        existing.deviceIds.push(row.device_id);
-      } else {
-        byEmail.set(email, {
-          email,
-          uiLang,
-          targetLang,
-          deviceIds: [row.device_id],
-        });
+    try {
+      if (lockClient) {
+        const lockRes = await lockClient.query<{ locked: boolean }>(
+          'SELECT pg_try_advisory_lock($1) AS locked',
+          [WEEKLY_DIGEST_LOCK_KEY]
+        );
+        lockAcquired = Boolean(lockRes.rows[0]?.locked);
+        if (!lockAcquired) {
+          return NextResponse.json(
+            {
+              ok: false,
+              skipped: true,
+              error: 'weekly_digest_locked',
+            },
+            { status: 409, headers: NO_STORE_HEADERS }
+          );
+        }
       }
-    }
 
-    const recipients = Array.from(byEmail.values());
-    if (dryRun) {
+      const batchBudget = createRequestBudget(DIGEST_BATCH_BUDGET_MS);
+      const forceClause = force
+        ? ''
+        : `AND (p.weekly_digest_last_sent_at IS NULL OR p.weekly_digest_last_sent_at < NOW() - INTERVAL '6 days')`;
+
+      const res = await pool.query<{
+        device_id: string;
+        email: string;
+        ui_lang: string | null;
+        native_lang: string | null;
+        active_target_lang: string | null;
+      }>(
+        `SELECT p.device_id,
+                LOWER(TRIM(u.email)) AS email,
+                p.ui_lang,
+                p.native_lang,
+                p.active_target_lang
+         FROM profiles p
+         INNER JOIN users u ON u.id = p.user_id
+         WHERE p.weekly_digest_opt_in = TRUE
+           AND u.email IS NOT NULL
+           AND TRIM(u.email) <> ''
+           ${forceClause}
+         ORDER BY p.updated_at DESC
+         LIMIT 500`
+      );
+
+      const byEmail = new Map<string, OptedInRecipient>();
+      for (const row of res.rows) {
+        const email = String(row.email || '').trim().toLowerCase();
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
+        const uiLang =
+          normalizeEnabledLanguage(row.ui_lang) ??
+          normalizeEnabledLanguage(row.native_lang) ??
+          'tr';
+        const targetLang =
+          normalizeEnabledLanguage(row.active_target_lang) ?? getDefaultTargetLang(uiLang);
+
+        const existing = byEmail.get(email);
+        if (existing) {
+          existing.deviceIds.push(row.device_id);
+        } else {
+          byEmail.set(email, {
+            email,
+            uiLang,
+            targetLang,
+            deviceIds: [row.device_id],
+          });
+        }
+      }
+
+      const recipients = Array.from(byEmail.values());
+      if (dryRun) {
+        return NextResponse.json(
+          {
+            ok: true,
+            dryRun: true,
+            eligibleCount: recipients.length,
+            sentCount: 0,
+            failedCount: 0,
+            factCount: topFacts.length,
+          },
+          { headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const emailCacheByLangPair = new Map<
+        string,
+        Promise<{ subject: string; html: string; text: string }>
+      >();
+
+      const getRenderedEmail = (uiLang: EnabledLanguageCode, targetLang: EnabledLanguageCode) => {
+        const pairKey = `${uiLang}->${targetLang}`;
+        let pending = emailCacheByLangPair.get(pairKey);
+        if (!pending) {
+          pending = selectWeeklyVocabCard(uiLang, targetLang).then((vocab) =>
+            buildWeeklyDigestEmail({
+              lang: uiLang,
+              facts: topFacts,
+              vocab,
+            })
+          );
+          emailCacheByLangPair.set(pairKey, pending);
+        }
+        return pending;
+      };
+
+      let sentCount = 0;
+      let failedCount = 0;
+      let nextIndex = 0;
+      let stoppedEarly = false;
+
+      const workerCount = Math.max(1, Math.min(DIGEST_CONCURRENCY, recipients.length));
+      const runWorker = async () => {
+        while (true) {
+          const currentIndex = nextIndex;
+          if (currentIndex >= recipients.length) return;
+          if (batchBudget.isExpired(DIGEST_MIN_REMAINING_MS)) {
+            stoppedEarly = true;
+            return;
+          }
+          nextIndex += 1;
+
+          const recipient = recipients[currentIndex];
+          const rendered = await getRenderedEmail(recipient.uiLang, recipient.targetLang);
+
+          if (batchBudget.isExpired(DIGEST_MIN_REMAINING_MS)) {
+            stoppedEarly = true;
+            return;
+          }
+
+          const { signal, cleanup } = batchBudget.createAttemptSignal(DIGEST_SEND_TIMEOUT_MS);
+          let delivery: { ok: boolean; error?: string };
+          try {
+            delivery = await sendViaResend({
+              to: recipient.email,
+              subject: rendered.subject,
+              html: rendered.html,
+              text: rendered.text,
+              signal,
+            });
+          } finally {
+            cleanup();
+          }
+
+          if (delivery.ok) {
+            await pool.query(
+              `UPDATE profiles
+               SET weekly_digest_last_sent_at = NOW()
+               WHERE device_id = ANY($1::text[])`,
+              [recipient.deviceIds]
+            );
+            sentCount += 1;
+          } else {
+            failedCount += 1;
+          }
+        }
+      };
+
+      await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+
+      const processedCount = sentCount + failedCount;
       return NextResponse.json(
         {
           ok: true,
-          dryRun: true,
+          dryRun: false,
           eligibleCount: recipients.length,
-          sentCount: 0,
-          failedCount: 0,
+          sentCount,
+          failedCount,
+          remainingCount: Math.max(0, recipients.length - processedCount),
+          stoppedEarly,
           factCount: topFacts.length,
         },
         { headers: NO_STORE_HEADERS }
       );
-    }
-
-    const emailCacheByLangPair = new Map<
-      string,
-      { subject: string; html: string; text: string }
-    >();
-
-    let sentCount = 0;
-    let failedCount = 0;
-    const sentDeviceIds: string[] = [];
-
-    for (const recipient of recipients) {
-      const pairKey = `${recipient.uiLang}->${recipient.targetLang}`;
-      let rendered = emailCacheByLangPair.get(pairKey);
-      if (!rendered) {
-        const vocab = await selectWeeklyVocabCard(recipient.uiLang, recipient.targetLang);
-        rendered = buildWeeklyDigestEmail({
-          lang: recipient.uiLang,
-          facts: topFacts,
-          vocab,
-        });
-        emailCacheByLangPair.set(pairKey, rendered);
-      }
-
-      const delivery = await sendViaResend({
-        to: recipient.email,
-        subject: rendered.subject,
-        html: rendered.html,
-        text: rendered.text,
-      });
-
-      if (delivery.ok) {
-        sentCount += 1;
-        sentDeviceIds.push(...recipient.deviceIds);
-      } else {
-        failedCount += 1;
+    } finally {
+      if (lockClient) {
+        if (lockAcquired) {
+          await lockClient
+            .query('SELECT pg_advisory_unlock($1)', [WEEKLY_DIGEST_LOCK_KEY])
+            .catch(() => {});
+        }
+        lockClient.release();
       }
     }
-
-    if (sentDeviceIds.length > 0) {
-      await pool.query(
-        `UPDATE profiles
-         SET weekly_digest_last_sent_at = NOW()
-         WHERE device_id = ANY($1::text[])`,
-        [sentDeviceIds]
-      );
-    }
-
-    return NextResponse.json(
-      {
-        ok: true,
-        dryRun: false,
-        eligibleCount: recipients.length,
-        sentCount,
-        failedCount,
-        factCount: topFacts.length,
-      },
-      { headers: NO_STORE_HEADERS }
-    );
   } catch (err) {
     console.error('[API /api/cron/weekly-digest] Failed:', err);
     return NextResponse.json(
