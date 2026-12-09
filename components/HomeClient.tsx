@@ -11,7 +11,9 @@ import { vocabCardToFactCard } from '@/utils/duelLobby';
 import DeferredAdSense from '@/components/DeferredAdSense';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { applyGoogleConsentChoice } from '@/utils/consent';
-import type { DuelChallengeConfig } from '@/components/DuelModal';
+import DuelModal, { type DuelChallengeConfig } from '@/components/DuelModal';
+import DiplomaProfileModal from '@/components/DiplomaProfileModal';
+import LeaderboardModal from '@/components/LeaderboardModal';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
 import ExploreTopHeader from '@/components/ExploreTopHeader';
 import IosFloatingIslandDock, { type DockTabId } from '@/components/IosFloatingIslandDock';
@@ -28,7 +30,7 @@ import PwaInstallPrompt, {
   clearPwaDismissed,
   type BeforeInstallPromptEvent,
 } from '@/components/PwaInstallPrompt';
-import type { QuizModeChoice } from '@/components/QuizHubModal';
+import QuizHubModal, { type QuizModeChoice } from '@/components/QuizHubModal';
 import TikTokFeed, {
   type FeedSlideItem,
   type TikTokFeedHandle,
@@ -74,6 +76,7 @@ import {
   type DailyTripleBundle,
 } from '@/lib/dailyTriple';
 import { isShortRoomCode, normalizeRoomCode } from '@/lib/duelStore';
+import { resolveInitialHomeTab } from '@/lib/homeTab';
 import {
   getDefaultTargetLang,
   normalizeEnabledLanguage,
@@ -203,22 +206,6 @@ const MemoryQuizCard = dynamic(() => import('@/components/MemoryQuizCard'), {
   ssr: false,
   loading: () => <StageLoadingSkeleton />,
 });
-const LeaderboardModal = dynamic(() => import('@/components/LeaderboardModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const QuizHubModal = dynamic(() => import('@/components/QuizHubModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const DuelModal = dynamic(() => import('@/components/DuelModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
-const DiplomaProfileModal = dynamic(() => import('@/components/DiplomaProfileModal'), {
-  ssr: false,
-  loading: () => <StageLoadingSkeleton />,
-});
 const ShareResultModal = dynamic(() => import('@/components/ShareResultModal'), { ssr: false });
 const WelcomeExploreModal = dynamic(() => import('@/components/WelcomeExploreModal'), { ssr: false });
 const MiniOnboardingHint = dynamic(() => import('@/components/MiniOnboardingHint'), { ssr: false });
@@ -333,6 +320,7 @@ interface HomeClientProps {
   initialLang?: 'tr' | 'en';
   initialUiLang?: EnabledLanguageCode;
   initialUiStrings?: UiStrings;
+  initialTab?: DockTabId;
 }
 
 type RemoteProfileWithLang = NonNullable<Awaited<ReturnType<typeof fetchProfileFromApi>>> & {
@@ -613,6 +601,7 @@ export default function HomeClient({
   initialLang = 'tr',
   initialUiLang,
   initialUiStrings,
+  initialTab = 'explore',
 }: HomeClientProps) {
   const resolvedInitialUiLang: EnabledLanguageCode =
     normalizeEnabledLanguage(initialUiLang) ?? initialLang;
@@ -681,7 +670,7 @@ export default function HomeClient({
   const pendingToastRef = useRef<string | null>(null);
   const toastFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [activeTab, setActiveTab] = useState<DockTabId>('explore');
+  const [activeTab, setActiveTab] = useState<DockTabId>(initialTab);
   const [visitedTabs, setVisitedTabs] = useState<Partial<Record<DockTabId, true>>>({});
   const [notebookFocus, setNotebookFocus] = useState(0);
   const [chromeBlocked, setChromeBlocked] = useState(false);
@@ -864,19 +853,13 @@ export default function HomeClient({
       const roomParam = searchParams.get('room');
       const leagueParam = searchParams.get('league')?.trim().toUpperCase() ?? null;
       openQuizParam = searchParams.get('openQuiz');
-      const rawMode = searchParams.get('mode')?.toLowerCase() ?? null;
       const rawTab = searchParams.get('tab')?.toLowerCase() ?? null;
-      if (rawTab === 'quiz' || rawMode === 'daily') resolvedTab = 'quiz';
-      else if (rawTab === 'leaderboard') resolvedTab = 'leaderboard';
-      else if (rawTab === 'duel') resolvedTab = 'duel';
-      else if (rawTab === 'profile' || rawTab === 'diploma') resolvedTab = 'diploma';
-      else if (rawTab === 'language' || rawTab === 'dil') {
-        resolvedTab = 'explore';
-        if (!requestedCategory) requestedCategory = 'vocabulary';
+      resolvedTab = resolveInitialHomeTab(searchParams).explicitTab;
+      if ((rawTab === 'language' || rawTab === 'dil') && !requestedCategory) {
+        requestedCategory = 'vocabulary';
       }
 
       if (leagueParam && /^[A-Z0-9]{6,8}$/.test(leagueParam)) {
-        resolvedTab = 'leaderboard';
         setIncomingLeagueCode(leagueParam);
       }
 
@@ -886,7 +869,6 @@ export default function HomeClient({
         roomCodeCandidate = normalizeRoomCode(duelParam);
       }
       if (roomCodeCandidate) {
-        resolvedTab = 'duel';
         setIncomingRoomCode(roomCodeCandidate);
         setIncomingDuel(null);
         setActiveQuiz(null);
@@ -3008,36 +2990,6 @@ export default function HomeClient({
   useEffect(() => {
     setVisitedTabs((prev) => (prev[activeTab] ? prev : { ...prev, [activeTab]: true }));
   }, [activeTab]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    let cancelled = false;
-    const warmChunks = () => {
-      if (cancelled) return;
-      void Promise.allSettled([
-        import('@/components/QuizHubModal'),
-        import('@/components/LeaderboardModal'),
-        import('@/components/DuelModal'),
-        import('@/components/DiplomaProfileModal'),
-      ]);
-    };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === 'function') {
-      const idleId = w.requestIdleCallback(warmChunks, { timeout: 1400 });
-      return () => {
-        cancelled = true;
-        w.cancelIdleCallback?.(idleId);
-      };
-    }
-    const tid = window.setTimeout(warmChunks, 700);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(tid);
-    };
-  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
