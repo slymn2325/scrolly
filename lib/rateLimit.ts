@@ -109,6 +109,28 @@ function pruneAndCapStore(store: Map<string, Bucket>, now: number): void {
   }
 }
 
+export function peekRateLimit(
+  key: string,
+  maxRequests: number
+): { allowed: boolean; retryAfterSec: number } {
+  const store = getRateLimitStore();
+  const now = Date.now();
+  const existing = store.get(key);
+
+  if (!existing || now >= existing.resetAt) {
+    return { allowed: true, retryAfterSec: 0 };
+  }
+
+  if (existing.count >= maxRequests) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+    };
+  }
+
+  return { allowed: true, retryAfterSec: 0 };
+}
+
 export function checkRateLimit(
   key: string,
   maxRequests: number,

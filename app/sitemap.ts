@@ -68,6 +68,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: STATIC_COPY_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,
+      alternates: {
+        languages: {
+          tr: `${CANONICAL_ORIGIN}/studio`,
+          en: `${CANONICAL_ORIGIN}/studio?lang=en`,
+          'x-default': `${CANONICAL_ORIGIN}/studio`,
+        },
+      },
     },
     {
       url: `${CANONICAL_ORIGIN}/about`,

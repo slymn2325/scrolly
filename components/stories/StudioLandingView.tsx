@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
+import { savePendingGuestDraft } from '@/lib/guestPreviewDraft';
 import {
   currencyForCountry,
   resolveCountryFromClient,
@@ -28,8 +29,48 @@ import {
 import {
   DEFAULT_STORY_THEME,
   LANDING_DEMO_CARDS,
+  type StoryDraft,
   type StoryLanguage,
 } from '@/types/story';
+
+const SAMPLE_PREVIEW_URL = 'https://science.nasa.gov/venus/venus-facts/';
+const SAMPLE_PREVIEW_TEXT_TR =
+  'Venüs kendi ekseni etrafında 243 Dünya günü süren bir dönüş yaparken Güneş çevresindeki yörüngesini 225 Dünya gününde tamamlar. Nötron yıldızları saniyede 700 defaya kadar dönebilir. Denizel fitoplanktonlar Dünya oksijeninin yaklaşık %50-80 oranındaki kısmını üretir. Antik Roma betonu sönmemiş kireç sayesinde suyla temas ettiğinde çatlaklarını kendi kendine onarabilir. İnsan korneası damarsız tek şeffaf dokudur ve oksijeni doğrudan havadan alır.';
+const SAMPLE_PREVIEW_TEXT_EN =
+  'Venus takes 243 Earth days to rotate once on its axis, making its day longer than its 225-day orbit around the Sun. Millisecond pulsars can spin up to 700 times per second. Oceanic phytoplankton produce roughly 50 to 80 percent of Earth’s oxygen. Ancient Roman marine concrete self-heals hairline cracks through hot-mixed lime clasts. The human cornea contains no blood vessels and absorbs oxygen directly from air.';
+
+function mapPreviewErrorMessage(code: string | undefined, isTr: boolean): string {
+  switch (code) {
+    case 'invalid_url':
+    case 'unsupported_protocol':
+    case 'credentials_not_allowed':
+    case 'port_not_allowed':
+      return isTr
+        ? 'Lütfen geçerli bir herkese açık https:// veya http:// makale adresi girin.'
+        : 'Please enter a valid public https:// or http:// article URL.';
+    case 'blocked_private_host':
+    case 'blocked_private_ip':
+      return isTr
+        ? 'Özel ağ veya yerel adresler güvenlik nedeniyle engellendi. Herkese açık bir makale URL’si deneyin.'
+        : 'Private or local network URLs are blocked for security. Please try a public article URL.';
+    case 'dns_resolution_failed':
+      return isTr
+        ? 'Bu alan adına ulaşılamadı. Başka bir herkese açık makale bağlantısı deneyin.'
+        : 'Could not reach that domain. Try another public article URL.';
+    case 'content_too_short':
+      return isTr
+        ? 'Lütfen en az birkaç cümlelik (40+ karakter) metin yapıştırın.'
+        : 'Please paste at least a short paragraph (40+ characters).';
+    case 'empty_content':
+      return isTr
+        ? 'Önizleme üretmek için bir makale bağlantısı veya metin girin.'
+        : 'Enter a public article URL or paste text to generate a preview.';
+    default:
+      return isTr
+        ? 'Önizleme şu anda üretilemedi. Bağlantıyı kontrol edin veya Metin Yapıştır modunu deneyin.'
+        : 'Could not generate preview right now. Check the URL or try Paste Text mode.';
+  }
+}
 
 interface StudioLandingViewProps {
   language: StoryLanguage;
@@ -73,6 +114,84 @@ export default function StudioLandingView({
   const [waitlistBusy, setWaitlistBusy] = useState(false);
   const [waitlistError, setWaitlistError] = useState<string | null>(null);
   const [waitlistDone, setWaitlistDone] = useState(false);
+
+  const [sandboxMode, setSandboxMode] = useState<'url' | 'text'>('url');
+  const [sandboxUrl, setSandboxUrl] = useState('');
+  const [sandboxText, setSandboxText] = useState('');
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewRateLimited, setPreviewRateLimited] = useState(false);
+  const [guestDraft, setGuestDraft] = useState<StoryDraft | null>(null);
+  const [guestPreviewRunCount, setGuestPreviewRunCount] = useState(0);
+
+  const handleGenerateGuestPreview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const content = (sandboxMode === 'url' ? sandboxUrl : sandboxText).trim();
+    if (!content) {
+      setPreviewRateLimited(false);
+      setPreviewError(mapPreviewErrorMessage('empty_content', isTr));
+      return;
+    }
+
+    setPreviewBusy(true);
+    setPreviewError(null);
+    setPreviewRateLimited(false);
+
+    try {
+      const res = await fetch('/api/stories/preview', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          inputType: sandboxMode,
+          content,
+          language,
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        messageTr?: string;
+        messageEn?: string;
+        draft?: StoryDraft;
+      };
+
+      if (res.status === 429) {
+        setPreviewRateLimited(true);
+        setPreviewError(
+          (isTr ? data.messageTr : data.messageEn) ||
+            (isTr
+              ? 'Ücretsiz misafir önizleme hakkını kullandın. Ayda 2 ücretsiz AI hikâye için giriş yap.'
+              : 'You have used your free guest preview. Sign in for 2 free AI stories/month on Starter.')
+        );
+        return;
+      }
+
+      if (!res.ok || !data.ok || !data.draft || !Array.isArray(data.draft.cards) || data.draft.cards.length === 0) {
+        setPreviewError(mapPreviewErrorMessage(data.error, isTr));
+        return;
+      }
+
+      setGuestDraft(data.draft);
+      setGuestPreviewRunCount((c) => c + 1);
+    } catch {
+      setPreviewError(
+        isTr
+          ? 'Ağ hatası oluştu, lütfen tekrar deneyin.'
+          : 'Network error while generating preview. Please try again.'
+      );
+    } finally {
+      setPreviewBusy(false);
+    }
+  };
+
+  const handleSaveAndEmbed = () => {
+    if (guestDraft) {
+      savePendingGuestDraft(guestDraft);
+    }
+    onOpenAuthModal();
+  };
 
   useEffect(() => {
     if (!waitlistOpen) return;
@@ -281,28 +400,188 @@ export default function StudioLandingView({
                 : 'Convert long reads into tactile vertical story decks with auto-matched visuals, Quick Guess checks, and clean embeddable players.'}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                data-testid="landing-hero-cta-btn"
-                onClick={onOpenAuthModal}
-                className="scrolly-tactile inline-flex min-h-12 items-center gap-2 rounded-pill bg-cik-cta px-6 text-sm font-extrabold text-cik-on-cta shadow-sticker"
-              >
-                <span>{isTr ? 'Ücretsiz Stüdyoya Gir' : 'Enter Free Studio'}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
+            {/* Inline Guest URL & Text Preview Sandbox */}
+            <form
+              noValidate
+              onSubmit={handleGenerateGuestPreview}
+              data-testid="landing-guest-sandbox"
+              className="rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-e2"
+            >
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div
+                  role="tablist"
+                  aria-label={isTr ? 'Önizleme giriş modu' : 'Preview input mode'}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={sandboxMode === 'url'}
+                    data-testid="sandbox-mode-url"
+                    onClick={() => {
+                      setSandboxMode('url');
+                      setPreviewError(null);
+                      setPreviewRateLimited(false);
+                    }}
+                    className={`rounded-pill px-3.5 py-1.5 text-xs font-extrabold transition ${
+                      sandboxMode === 'url'
+                        ? 'bg-cik-cta text-cik-on-cta shadow-sm'
+                        : 'bg-cik-surface-2 text-cik-text-2 hover:text-cik-text'
+                    }`}
+                  >
+                    {isTr ? 'Makale URL' : 'Article URL'}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={sandboxMode === 'text'}
+                    data-testid="sandbox-mode-text"
+                    onClick={() => {
+                      setSandboxMode('text');
+                      setPreviewError(null);
+                      setPreviewRateLimited(false);
+                    }}
+                    className={`rounded-pill px-3.5 py-1.5 text-xs font-extrabold transition ${
+                      sandboxMode === 'text'
+                        ? 'bg-cik-cta text-cik-on-cta shadow-sm'
+                        : 'bg-cik-surface-2 text-cik-text-2 hover:text-cik-text'
+                    }`}
+                  >
+                    {isTr ? 'Metin Yapıştır' : 'Paste Text'}
+                  </button>
+                </div>
 
-              <a
-                href="#pricing"
-                className="scrolly-glass-pill scrolly-tactile inline-flex min-h-12 items-center gap-2 rounded-pill bg-cik-surface px-5 text-sm font-extrabold text-cik-text hover:bg-cik-surface-2"
-              >
+                <button
+                  type="button"
+                  data-testid="sandbox-fill-sample-btn"
+                  onClick={() => {
+                    if (sandboxMode === 'url') {
+                      setSandboxUrl(SAMPLE_PREVIEW_URL);
+                    } else {
+                      setSandboxText(isTr ? SAMPLE_PREVIEW_TEXT_TR : SAMPLE_PREVIEW_TEXT_EN);
+                    }
+                    setPreviewError(null);
+                    setPreviewRateLimited(false);
+                  }}
+                  className="text-xs font-bold text-cik-cta hover:underline"
+                >
+                  {isTr ? 'Örnek doldur' : 'Fill sample'}
+                </button>
+              </div>
+
+              {sandboxMode === 'url' ? (
+                <div className="mb-3 flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center">
+                  <input
+                    type="url"
+                    data-testid="sandbox-url-input"
+                    aria-label={isTr ? 'Makale URL' : 'Article URL'}
+                    value={sandboxUrl}
+                    onChange={(e) => {
+                      setSandboxUrl(e.target.value);
+                      if (previewError) setPreviewError(null);
+                    }}
+                    placeholder={SAMPLE_PREVIEW_URL}
+                    className="min-w-0 flex-1 rounded-pill border border-cik-line bg-cik-surface-2 px-4 py-2.5 text-sm font-semibold text-cik-text placeholder:text-cik-text-3 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-cta/25"
+                  />
+                  <button
+                    type="submit"
+                    disabled={previewBusy}
+                    data-testid="landing-generate-preview-btn"
+                    className="scrolly-tactile inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-pill bg-cik-cta px-5 text-sm font-extrabold text-cik-on-cta shadow-sticker disabled:opacity-60"
+                  >
+                    {previewBusy ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span>
+                      {previewBusy
+                        ? isTr
+                          ? 'Üretiliyor...'
+                          : 'Generating...'
+                        : isTr
+                          ? 'Canlı Önizleme Üret'
+                          : 'Generate Live Preview'}
+                    </span>
+                  </button>
+                </div>
+              ) : (
+                <div className="mb-3 space-y-2.5">
+                  <textarea
+                    rows={3}
+                    data-testid="sandbox-text-input"
+                    aria-label={isTr ? 'Makale veya bülten metni' : 'Article or newsletter text'}
+                    value={sandboxText}
+                    onChange={(e) => {
+                      setSandboxText(e.target.value);
+                      if (previewError) setPreviewError(null);
+                    }}
+                    placeholder={
+                      isTr
+                        ? 'Makale, bülten veya ders notunu buraya yapıştırın (en az 40 karakter)...'
+                        : 'Paste an article, newsletter excerpt, or study notes here (40+ chars)...'
+                    }
+                    className="w-full rounded-2xl border border-cik-line bg-cik-surface-2 px-4 py-2.5 text-sm font-semibold text-cik-text placeholder:text-cik-text-3 focus:border-cik-cta focus:outline-none focus:ring-2 focus:ring-cik-cta/25"
+                  />
+                  <button
+                    type="submit"
+                    disabled={previewBusy}
+                    data-testid="landing-generate-preview-btn"
+                    className="scrolly-tactile inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill bg-cik-cta px-5 text-sm font-extrabold text-cik-on-cta shadow-sticker disabled:opacity-60 sm:w-auto"
+                  >
+                    {previewBusy ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span>
+                      {previewBusy
+                        ? isTr
+                          ? 'Üretiliyor...'
+                          : 'Generating...'
+                        : isTr
+                          ? 'Canlı Önizleme Üret'
+                          : 'Generate Live Preview'}
+                    </span>
+                  </button>
+                </div>
+              )}
+
+              {previewError ? (
+                <div
+                  role="alert"
+                  data-testid="sandbox-preview-error"
+                  className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cik-rose-text/25 bg-cik-rose px-3.5 py-2.5 text-xs font-bold text-cik-rose-text"
+                >
+                  <span>{previewError}</span>
+                  {previewRateLimited ? (
+                    <button
+                      type="button"
+                      onClick={handleSaveAndEmbed}
+                      className="rounded-pill bg-cik-cta px-3 py-1 text-[11px] font-extrabold text-cik-on-cta"
+                    >
+                      {isTr ? 'Ücretsiz Giriş Yap' : 'Sign In Free'}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-semibold text-cik-text-2">
                 <span>
+                  {isTr
+                    ? '1 ücretsiz anlık önizleme · Kayıt gerekmez'
+                    : '1 free instant preview · No signup required'}
+                </span>
+                <a
+                  href="#pricing"
+                  className="font-extrabold text-cik-cta underline underline-offset-2 hover:opacity-85"
+                >
                   {isTr
                     ? `Planları Gör (${pricing.starterFormatted} Başlangıç)`
                     : `View Pricing (${pricing.starterFormatted} Starter)`}
-                </span>
-              </a>
-            </div>
+                </a>
+              </div>
+            </form>
 
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1 text-xs font-bold text-cik-text-2">
               <span className="inline-flex items-center gap-1.5">
@@ -320,31 +599,65 @@ export default function StudioLandingView({
             </div>
           </div>
 
-          {/* Interactive Live Demo Player */}
+          {/* Interactive Live Demo / Guest Preview Player */}
           <div className="scrolly-glass-surface rounded-[30px] p-3.5">
-            <div className="mb-2.5 flex items-center justify-between px-1">
+            <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
               <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-cik-text">
                 <BookOpenCheck className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
-                <span>{isTr ? 'Canlı İnteraktif Demo (Tıkla & Kaydır)' : 'Live Interactive Demo'}</span>
+                <span>
+                  {guestDraft
+                    ? isTr
+                      ? `Canlı Önizlemen (${guestDraft.cards.length} Kart)`
+                      : `Your Live Preview (${guestDraft.cards.length} Cards)`
+                    : isTr
+                      ? 'Canlı İnteraktif Demo (Tıkla & Kaydır)'
+                      : 'Live Interactive Demo'}
+                </span>
               </span>
-              <span className="rounded-pill bg-cik-cta/10 px-2.5 py-0.5 text-[11px] font-extrabold text-cik-cta">
-                {isTr ? '3 Kart · Görsel + Tahmin' : '3 Cards · Visual + Guess'}
+              <span
+                className={`rounded-pill px-2.5 py-0.5 text-[11px] font-extrabold ${
+                  guestDraft
+                    ? 'bg-cik-mint text-cik-mint-text'
+                    : 'bg-cik-cta/10 text-cik-cta'
+                }`}
+              >
+                {guestDraft
+                  ? isTr
+                    ? 'Gömmeye Hazır'
+                    : 'Ready to Embed'
+                  : isTr
+                    ? '3 Kart · Görsel + Tahmin'
+                    : '3 Cards · Visual + Guess'}
               </span>
             </div>
-            <div data-testid="landing-live-demo" className="h-[540px] w-full">
+            <div data-testid="landing-live-demo" className="h-[520px] w-full">
               <ScrollyStoryPlayer
-                storyId={`landing-demo-${language}`}
+                key={guestDraft ? `guest-preview-${guestPreviewRunCount}` : `landing-demo-${language}`}
+                storyId={guestDraft ? `guest-preview-${guestPreviewRunCount}` : `landing-demo-${language}`}
                 title={
-                  isTr
-                    ? 'Demo: Kozmik Zaman & İnteraktif Medya'
-                    : 'Demo: Cosmic Time & Interactive Media'
+                  guestDraft
+                    ? guestDraft.title
+                    : isTr
+                      ? 'Demo: Kozmik Zaman & İnteraktif Medya'
+                      : 'Demo: Cosmic Time & Interactive Media'
                 }
-                sourceUrl="https://scrolly.live"
-                language={language}
+                sourceUrl={guestDraft ? guestDraft.sourceUrl : 'https://scrolly.live'}
+                language={guestDraft ? guestDraft.language : language}
                 theme={DEFAULT_STORY_THEME}
-                cards={LANDING_DEMO_CARDS[language]}
+                ctaConfig={guestDraft?.ctaConfig}
+                cards={guestDraft ? guestDraft.cards : LANDING_DEMO_CARDS[language]}
               />
             </div>
+
+            <button
+              type="button"
+              data-testid="landing-hero-cta-btn"
+              onClick={handleSaveAndEmbed}
+              className="scrolly-tactile mt-3.5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-pill bg-cik-cta px-5 text-sm font-extrabold text-cik-on-cta shadow-sticker"
+            >
+              <span>{isTr ? 'Kaydet & Embed Kodunu Al' : 'Save & Get Embed Code'}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
         </section>
 

@@ -589,6 +589,7 @@ export async function generateStoryDraft(input: {
   content: string;
   language: StoryLanguage;
   cardCount?: number;
+  skipLlm?: boolean;
 }): Promise<{
   mode: 'llm' | 'structured_fallback';
   draft: StoryDraft;
@@ -614,13 +615,15 @@ export async function generateStoryDraft(input: {
     }
   }
 
-  const llmResult = await callConfiguredLlm({
-    sourceText: cleanText,
-    pageTitle,
-    sourceLabel,
-    language,
-    cardCount,
-  });
+  const llmResult = input.skipLlm
+    ? null
+    : await callConfiguredLlm({
+        sourceText: cleanText,
+        pageTitle,
+        sourceLabel,
+        language,
+        cardCount,
+      });
 
   const suggestedCta = sourceUrl
     ? {

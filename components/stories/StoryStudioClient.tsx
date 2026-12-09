@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import { logoutSession } from '@/lib/authClient';
+import { consumePendingGuestDraft } from '@/lib/guestPreviewDraft';
 import { writeLanguageCookie } from '@/lib/locale';
 import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
 import {
@@ -344,6 +345,35 @@ export default function StoryStudioClient({
     void loadDashboard();
     void searchStudioGifChoices('cosmos science');
   }, [loadDashboard, searchStudioGifChoices]);
+
+  useEffect(() => {
+    const pendingDraft = consumePendingGuestDraft();
+    if (!pendingDraft) return;
+    setEditingStoryId(null);
+    setTitle(pendingDraft.title);
+    setSourceUrl(pendingDraft.sourceUrl ?? '');
+    if (pendingDraft.sourceUrl) {
+      setInputType('url');
+      setUrlInputContent(pendingDraft.sourceUrl);
+    }
+    setCards(pendingDraft.cards);
+    setSelectedCardId(pendingDraft.cards[0]?.id ?? '');
+    if (pendingDraft.ctaConfig) {
+      setCtaConfig((prev) => ({
+        ...prev,
+        ...pendingDraft.ctaConfig,
+      }));
+    }
+    if (pendingDraft.language !== language) {
+      setLanguage(pendingDraft.language);
+      onLanguageChange?.(pendingDraft.language);
+    }
+    setStatusMsg(
+      pendingDraft.language === 'tr'
+        ? 'Önizleme taslağın Stüdyo’ya aktarıldı! Şimdi kartları düzenleyip tek tıkla yayınlayabilirsin.'
+        : 'Your preview draft is loaded in Studio! Customize cards and publish to get your embed code.'
+    );
+  }, []);
 
   const handleLanguageSwitch = (nextLang: StoryLanguage) => {
     setLanguage(nextLang);

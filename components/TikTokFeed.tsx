@@ -1547,11 +1547,11 @@ const isBlockingOverlayDomOpen = (): boolean =>
             <span>{effectiveUiLang === 'tr' ? "3'lü" : '3x'}</span>
           </Link>
           <Link
-            href="/studio"
+            href={effectiveUiLang === 'en' ? '/studio?lang=en' : '/studio'}
             data-testid="hud-create-studio-link"
             aria-label={chrome.creatorStudio}
             title={chrome.creatorStudio}
-            className="scrolly-tactile hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface/95 text-cik-cta shadow-e1 backdrop-blur-md hover:bg-cik-surface-2 md:inline-flex lg:hidden"
+            className="scrolly-tactile inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-line bg-cik-surface/95 text-cik-cta shadow-e1 backdrop-blur-md hover:bg-cik-surface-2 lg:hidden"
           >
             <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
           </Link>

@@ -240,6 +240,26 @@ export function shouldUseSecureCookie(request?: Request): boolean {
   return true;
 }
 
+export function readSessionTokenFromCookieValue(
+  rawCookieValue: string | null | undefined
+): string | null {
+  if (!rawCookieValue) return null;
+  let raw = rawCookieValue.trim();
+  if (!raw) return null;
+  try {
+    raw = decodeURIComponent(raw);
+  } catch {
+    // keep raw
+  }
+  // Prefer HMAC-signed cookies; accept unsigned only outside production for migration.
+  const unsigned = unsignSessionToken(raw);
+  if (unsigned) return unsigned;
+  if (process.env.NODE_ENV !== 'production' && !raw.includes('.')) {
+    return raw;
+  }
+  return null;
+}
+
 export function readSessionCookieFromRequest(request: Request): string | null {
   const cookieHeader = request.headers.get('cookie');
   if (!cookieHeader) return null;
@@ -248,20 +268,7 @@ export function readSessionCookieFromRequest(request: Request): string | null {
   for (const part of parts) {
     const trimmed = part.trim();
     if (trimmed.startsWith(prefix)) {
-      let raw = trimmed.slice(prefix.length).trim();
-      if (!raw) return null;
-      try {
-        raw = decodeURIComponent(raw);
-      } catch {
-        // keep raw
-      }
-      // Prefer HMAC-signed cookies; accept unsigned only outside production for migration.
-      const unsigned = unsignSessionToken(raw);
-      if (unsigned) return unsigned;
-      if (process.env.NODE_ENV !== 'production' && !raw.includes('.')) {
-        return raw;
-      }
-      return null;
+      return readSessionTokenFromCookieValue(trimmed.slice(prefix.length));
     }
   }
   return null;

@@ -23,12 +23,14 @@ export default function SiteTrustFooter({
 
   const trustLinks = isEn
     ? [
+        { href: '/studio?lang=en', label: 'Creator Studio', testId: 'footer-studio-link' },
         { href: `/about${langSuffix}`, label: 'About' },
         { href: `/privacy${langSuffix}`, label: 'Privacy' },
         { href: `/terms${langSuffix}`, label: 'Terms' },
         { href: `/contact${langSuffix}`, label: 'Contact' },
       ]
     : [
+        { href: '/studio', label: 'Hikâye Stüdyosu', testId: 'footer-studio-link' },
         { href: '/hakkimizda', label: 'Hakkımızda' },
         { href: '/gizlilik-politikasi', label: 'Gizlilik Politikası' },
         { href: '/kullanim-kosullari', label: 'Kullanım Koşulları' },
@@ -66,7 +68,12 @@ export default function SiteTrustFooter({
 
           <nav aria-label={isEn ? 'Legal' : 'Yasal'} className="cik-footnote flex flex-wrap items-center gap-x-4 gap-y-2">
             {trustLinks.map((item) => (
-              <Link key={item.href} href={item.href} className="text-cik-cta">
+              <Link
+                key={item.href}
+                href={item.href}
+                data-testid={'testId' in item ? item.testId : undefined}
+                className="text-cik-cta"
+              >
                 {item.label}
               </Link>
             ))}

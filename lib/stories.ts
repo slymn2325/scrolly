@@ -495,6 +495,30 @@ export async function getStoryQuotaSummary(userId: string): Promise<StoryQuotaSu
   };
 }
 
+export async function getDailyGlobalAiRemaining(): Promise<number> {
+  const globalBucket = currentGlobalDayBucketKey();
+  const dailyMax = getMaxDailyAiGenerations();
+
+  if (!hasDatabaseUrl()) {
+    const usage = getMemoryStoryUsageMap();
+    const dailyUsed = Math.max(0, usage.get(globalBucket) ?? 0);
+    return Math.max(0, dailyMax - dailyUsed);
+  }
+
+  try {
+    await ensureSchema();
+    const pool = getPool();
+    const res = await pool.query<{ count: number }>(
+      `SELECT count FROM story_usage WHERE bucket_key = $1 LIMIT 1`,
+      [globalBucket]
+    );
+    const dailyUsed = Math.max(0, Number(res.rows[0]?.count) || 0);
+    return Math.max(0, dailyMax - dailyUsed);
+  } catch {
+    return 0;
+  }
+}
+
 export async function checkAiGenerationAllowed(
   userId: string
 ): Promise<

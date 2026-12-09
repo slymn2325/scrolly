@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
 import LazyAuthPrompt from '@/components/LazyAuthPrompt';
 import StoryStudioClient from '@/components/stories/StoryStudioClient';
@@ -14,12 +13,15 @@ import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
 
 export default function StudioGateClient({
   initialCountry = null,
+  initialLanguage = 'tr',
+  initialSessionUser = null,
 }: {
   initialCountry?: string | null;
+  initialLanguage?: StoryLanguage;
+  initialSessionUser?: AuthUserDto | null;
 }) {
-  const [language, setLanguage] = useState<StoryLanguage>('tr');
-  const [checkingSession, setCheckingSession] = useState<boolean>(true);
-  const [sessionUser, setSessionUser] = useState<AuthUserDto | null>(null);
+  const [language, setLanguage] = useState<StoryLanguage>(initialLanguage);
+  const [sessionUser, setSessionUser] = useState<AuthUserDto | null>(initialSessionUser);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [sidebarMem, setSidebarMem] = useState<{
     xp: number;
@@ -33,12 +35,10 @@ export default function StudioGateClient({
     const queryLang = new URLSearchParams(window.location.search).get('lang');
     const cookieLang = readLanguageCookie();
     const mem = loadUserMemory();
-    const memLang = mem.lang;
-    const docLang = document.documentElement.lang === 'en' ? 'en' : 'tr';
     const resolved: StoryLanguage =
       queryLang === 'en' || queryLang === 'tr'
         ? queryLang
-        : cookieLang || memLang || docLang || 'tr';
+        : cookieLang || (mem.lang === 'en' || mem.lang === 'tr' ? mem.lang : initialLanguage);
     setLanguage(resolved);
     document.documentElement.lang = resolved;
     setSidebarMem({
@@ -47,7 +47,7 @@ export default function StudioGateClient({
       nickname: mem.nickname || null,
       darkMode: document.documentElement.classList.contains('dark'),
     });
-  }, []);
+  }, [initialLanguage]);
 
   const handleLanguageChange = useCallback((nextLang: StoryLanguage) => {
     setLanguage(nextLang);
@@ -64,7 +64,6 @@ export default function StudioGateClient({
   const refreshSession = useCallback(async () => {
     const res = await fetchSession();
     setSessionUser(res.authenticated && res.user ? res.user : null);
-    setCheckingSession(false);
   }, []);
 
   useEffect(() => {
@@ -74,7 +73,6 @@ export default function StudioGateClient({
       const detail = (event as CustomEvent<{ user?: AuthUserDto | null }>).detail;
       if (detail && 'user' in detail) {
         setSessionUser(detail.user ?? null);
-        setCheckingSession(false);
       } else {
         void refreshSession();
       }
@@ -103,14 +101,7 @@ export default function StudioGateClient({
       />
 
       <div className="min-w-0 flex-1 overflow-x-hidden">
-        {checkingSession ? (
-          <main className="flex min-h-[100dvh] items-center justify-center bg-cik-bg text-cik-text">
-            <div className="flex items-center gap-2.5 rounded-xl border border-cik-line bg-cik-surface px-4 py-2.5 text-xs font-bold text-cik-text-2 shadow-sm">
-              <Loader2 className="h-4 w-4 animate-spin text-cik-cta" aria-hidden="true" />
-              <span>{language === 'tr' ? 'Stüdyo hazırlanıyor...' : 'Loading Studio...'}</span>
-            </div>
-          </main>
-        ) : sessionUser ? (
+        {sessionUser ? (
           <StoryStudioClient
             user={sessionUser}
             initialLanguage={language}

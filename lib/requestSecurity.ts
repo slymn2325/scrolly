@@ -5,8 +5,10 @@ import { verifySameOriginRequest } from '@/lib/originPolicy';
 
 export const DEVICE_COOKIE_NAME = 'scrolly_device';
 export const DUEL_ACTOR_COOKIE_NAME = 'scrolly_actor';
+export const GUEST_PREVIEW_COOKIE_NAME = 'scrolly_guest_preview';
 export const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 365 days
 export const DUEL_ACTOR_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+export const GUEST_PREVIEW_COOKIE_MAX_AGE = 60 * 60 * 24; // 24 hours
 
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, max-age=0',
@@ -40,7 +42,7 @@ export function timingSafeStringEqual(a: string, b: string): boolean {
   return timingSafeEqual(digestA, digestB);
 }
 
-export function signScopedToken(scope: 'device' | 'actor', value: string): string {
+export function signScopedToken(scope: 'device' | 'actor' | 'preview', value: string): string {
   const sig = createHmac('sha256', getSigningSecret())
     .update(`scrolly:${scope}:${value}`)
     .digest('base64url');
@@ -48,7 +50,7 @@ export function signScopedToken(scope: 'device' | 'actor', value: string): strin
 }
 
 export function verifyScopedToken(
-  scope: 'device' | 'actor',
+  scope: 'device' | 'actor' | 'preview',
   cookieValue: string | null | undefined
 ): string | null {
   const raw = String(cookieValue || '').trim();
@@ -143,6 +145,37 @@ export function setSignedDuelActorCookie(
     secure: shouldUseSecureCookie(request),
     path: '/',
     maxAge: DUEL_ACTOR_COOKIE_MAX_AGE,
+  });
+}
+
+export function readSignedPreviewIdFromRequest(request: Request): string | null {
+  const raw = readCookieValue(request, GUEST_PREVIEW_COOKIE_NAME);
+  if (!raw) return null;
+  const verified = verifyScopedToken('preview', raw);
+  if (!verified) return null;
+  const clean = verified.trim();
+  if (clean.length < 8 || clean.length > 128) return null;
+  return clean;
+}
+
+export function mintGuestPreviewId(): string {
+  return randomBytes(16).toString('base64url');
+}
+
+export function setSignedPreviewCookie(
+  response: NextResponse,
+  previewId: string,
+  request: Request,
+  maxAgeSeconds = GUEST_PREVIEW_COOKIE_MAX_AGE
+): void {
+  const clean = previewId.trim().slice(0, 128);
+  if (clean.length < 8) return;
+  response.cookies.set(GUEST_PREVIEW_COOKIE_NAME, signScopedToken('preview', clean), {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: shouldUseSecureCookie(request),
+    path: '/',
+    maxAge: maxAgeSeconds,
   });
 }
 
