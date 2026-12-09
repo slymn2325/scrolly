@@ -1,3 +1,32 @@
+export const HTML_NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: '&',
+  quot: '"',
+  apos: "'",
+  lt: '<',
+  gt: '>',
+  nbsp: ' ',
+};
+
+export function decodeHtmlEntities(input: string): string {
+  return input.replace(
+    /&(?:#x([0-9a-f]+)|#(\d+)|(amp|quot|apos|lt|gt|nbsp));/gi,
+    (match, hex, dec, named) => {
+      if (hex) {
+        const code = Number.parseInt(hex, 16);
+        return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+      }
+      if (dec) {
+        const code = Number.parseInt(dec, 10);
+        return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+      }
+      if (named) {
+        return HTML_NAMED_ENTITIES[named.toLowerCase()] ?? match;
+      }
+      return match;
+    }
+  );
+}
+
 const RAW_SKIP_TAGS = new Set(['script', 'style', 'noscript']);
 const CONTAINER_SKIP_TAGS = new Set(['svg', 'nav', 'footer', 'template', 'iframe']);
 

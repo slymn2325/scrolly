@@ -1,6 +1,6 @@
-import dns from 'node:dns/promises';
 import { NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
+import { extractJsonObjectFromText } from '@/lib/jsonExtract';
 import {
   getDefaultTargetLang,
   getLanguageMeta,
@@ -13,9 +13,7 @@ import {
   sanitizeVisualIntentQuery,
   type VisualIntentQueries,
 } from '@/lib/mediaMatcher';
-import { isBlockedMediaHost } from '@/lib/mediaProxyPolicy';
-import { extractPlainTextFromHtml } from '@/lib/htmlText';
-import { sanitizeDisplayText } from '@/lib/originPolicy';
+import { fetchPublicUrlText, truncateUtf8ToBytes } from '@/lib/publicUrlFetcher';
 import { enforceSameOrigin, timingSafeStringEqual } from '@/lib/requestSecurity';
 import type { AuthUserDto } from '@/types/auth';
 import type {
@@ -493,206 +491,27 @@ export async function verifySourceUrlLive(
   }
 }
 
-const HTML_NAMED_ENTITIES: Record<string, string> = {
-  amp: '&',
-  quot: '"',
-  apos: "'",
-  lt: '<',
-  gt: '>',
-  nbsp: ' ',
-};
-
-function decodeHtmlEntities(input: string): string {
-  return input.replace(
-    /&(?:#x([0-9a-f]+)|#(\d+)|(amp|quot|apos|lt|gt|nbsp));/gi,
-    (match, hex, dec, named) => {
-      if (hex) {
-        const code = Number.parseInt(hex, 16);
-        return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
-      }
-      if (dec) {
-        const code = Number.parseInt(dec, 10);
-        return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
-      }
-      if (named) {
-        return HTML_NAMED_ENTITIES[named.toLowerCase()] ?? match;
-      }
-      return match;
-    }
-  );
-}
-
-async function assertPublicHttpTarget(rawUrl: string): Promise<URL> {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    throw new Error('invalid_source_url');
-  }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error('unsupported_protocol');
-  }
-  if (parsed.username !== '' || parsed.password !== '') {
-    throw new Error('credentials_not_allowed');
-  }
-  if (parsed.port !== '' && parsed.port !== '80' && parsed.port !== '443') {
-    throw new Error('port_not_allowed');
-  }
-  if (isBlockedMediaHost(parsed.hostname)) {
-    throw new Error('blocked_private_host');
-  }
-
-  const lookupResults = await dns.lookup(parsed.hostname, { all: true }).catch(() => null);
-  if (!lookupResults || lookupResults.length === 0) {
-    throw new Error('dns_resolution_failed');
-  }
-  for (const record of lookupResults) {
-    if (isBlockedMediaHost(record.address)) {
-      throw new Error('blocked_private_ip');
-    }
-  }
-  return parsed;
-}
-
-async function readBoundedBytesText(response: Response, maxBytes: number): Promise<string> {
-  if (!response.body) {
-    return (await response.text()).slice(0, maxBytes);
-  }
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value || value.byteLength === 0) continue;
-    const remaining = maxBytes - total;
-    if (remaining <= 0) {
-      await reader.cancel().catch(() => {});
-      break;
-    }
-    if (value.byteLength > remaining) {
-      chunks.push(value.subarray(0, remaining));
-      total += remaining;
-      await reader.cancel().catch(() => {});
-      break;
-    }
-    chunks.push(value);
-    total += value.byteLength;
-  }
-
-  const combined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder('utf-8', { fatal: false }).decode(combined);
-}
-
-function truncateUtf8ToBytes(text: string, maxBytes: number): string {
-  const buf = Buffer.from(text, 'utf8');
-  if (buf.byteLength <= maxBytes) return text;
-  return buf.subarray(0, maxBytes).toString('utf8').replace(/\uFFFD+$/g, '').trim();
-}
-
 export async function fetchAndSanitizeSourceUrl(rawUrl: string): Promise<{
   finalUrl: string;
   hostLabel: string;
   pageTitle: string;
   text: string;
 }> {
-  let currentUrl = await assertPublicHttpTarget(rawUrl);
-  const deadline = Date.now() + SOURCE_FETCH_TIMEOUT_MS;
-
-  for (let hop = 0; hop <= 3; hop += 1) {
-    const remainingMs = Math.max(800, deadline - Date.now());
-    const res = await fetch(currentUrl.toString(), {
-      method: 'GET',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(Math.min(SOURCE_FETCH_TIMEOUT_MS, remainingMs)),
-      headers: {
-        Accept: 'text/html, text/plain;q=0.9, application/xhtml+xml;q=0.8',
-        'User-Agent': 'ScrollyCardGenerator/1.0 (+https://scrolly.live)',
-      },
-    });
-
-    if (res.status >= 300 && res.status < 400) {
-      const location = res.headers.get('location');
-      if (!location || hop === 3) throw new Error('too_many_redirects');
-      const nextUrl = new URL(location, currentUrl);
-      currentUrl = await assertPublicHttpTarget(nextUrl.toString());
-      continue;
-    }
-
-    if (!res.ok) {
-      throw new Error(`source_http_${res.status}`);
-    }
-
-    const contentType = (res.headers.get('content-type') || '').toLowerCase();
-    if (
-      contentType &&
-      !contentType.includes('text/html') &&
-      !contentType.includes('text/plain') &&
-      !contentType.includes('application/xhtml+xml')
-    ) {
-      throw new Error('unsupported_content_type');
-    }
-
-    const rawBody = await readBoundedBytesText(res, SOURCE_HTML_MAX_DOWNLOAD_BYTES);
-    let pageTitle = '';
-    let stripped = rawBody;
-    if (!contentType.includes('text/plain')) {
-      const extracted = extractPlainTextFromHtml(rawBody);
-      pageTitle = sanitizeDisplayText(decodeHtmlEntities(extracted.rawTitle), 140);
-      stripped = extracted.plainText;
-    }
-
-    const cleanText = truncateUtf8ToBytes(
-      decodeHtmlEntities(stripped).replace(/\s+/g, ' ').trim(),
-      SOURCE_FETCH_MAX_TEXT_BYTES
-    );
-
-    if (cleanText.length < 60) {
-      throw new Error('insufficient_source_text');
-    }
-
-    return {
-      finalUrl: currentUrl.toString(),
-      hostLabel: currentUrl.hostname.replace(/^www\./i, ''),
-      pageTitle,
-      text: cleanText,
-    };
-  }
-
-  throw new Error('source_fetch_failed');
-}
-
-function extractJsonCandidate(rawText: string): Record<string, unknown> | null {
-  const input = String(rawText || '').trim();
-  if (!input) return null;
-  const stripped = input.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-  try {
-    const parsed = JSON.parse(stripped) as unknown;
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    // scan embedded JSON braces
-  }
-  const firstBrace = input.indexOf('{');
-  const lastBrace = input.lastIndexOf('}');
-  if (firstBrace !== -1 && lastBrace > firstBrace) {
-    try {
-      const parsed = JSON.parse(input.slice(firstBrace, lastBrace + 1)) as unknown;
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-        ? (parsed as Record<string, unknown>)
-        : null;
-    } catch {
-      return null;
-    }
-  }
-  return null;
+  return fetchPublicUrlText(rawUrl, {
+    timeoutMode: 'total_deadline',
+    timeoutMs: SOURCE_FETCH_TIMEOUT_MS,
+    maxRedirectHops: 3,
+    maxDownloadBytes: SOURCE_HTML_MAX_DOWNLOAD_BYTES,
+    maxTextBytes: SOURCE_FETCH_MAX_TEXT_BYTES,
+    minTextLength: 60,
+    userAgent: 'ScrollyCardGenerator/1.0 (+https://scrolly.live)',
+    errors: {
+      invalidUrl: 'invalid_source_url',
+      httpPrefix: 'source_http_',
+      insufficientText: 'insufficient_source_text',
+      fetchFailed: 'source_fetch_failed',
+    },
+  });
 }
 
 function extractGroundedUrls(candidate: unknown): string[] {
@@ -765,7 +584,7 @@ async function callStructuredLlm(params: {
           const rawText = (await response.text()).trim();
           const data = rawText ? (JSON.parse(rawText) as { choices?: Array<{ message?: { content?: string } }> }) : null;
           const content = String(data?.choices?.[0]?.message?.content || '').trim();
-          const payload = extractJsonCandidate(content);
+          const payload = extractJsonObjectFromText(content);
           if (response.ok && payload) {
             return { ok: true, model: modelName, payload, groundedUrls: [] };
           }
@@ -834,7 +653,7 @@ async function callStructuredLlm(params: {
             .map((p) => p.text)
             .join('\n')
             .trim();
-          let payload = extractJsonCandidate(text);
+          let payload = extractJsonObjectFromText(text);
           let groundedUrls = extractGroundedUrls(candidate);
 
           if (res.ok && !payload) {
@@ -850,7 +669,7 @@ async function callStructuredLlm(params: {
               .map((p) => p.text)
               .join('\n')
               .trim();
-            payload = extractJsonCandidate(fallbackText);
+            payload = extractJsonObjectFromText(fallbackText);
             if (groundedUrls.length === 0) {
               groundedUrls = extractGroundedUrls(fallbackCand);
             }

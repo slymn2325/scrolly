@@ -1,9 +1,8 @@
-import dns from 'node:dns/promises';
 import { getDefaultGeminiModel, getGeminiModelCandidates } from '@/lib/aiCardGenerator';
 import { sanitizeVisualQuery, searchStudioGifs } from '@/lib/gifService';
-import { isBlockedMediaHost } from '@/lib/mediaProxyPolicy';
-import { extractPlainTextFromHtml } from '@/lib/htmlText';
+import { extractJsonObjectFromText } from '@/lib/jsonExtract';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
+import { fetchPublicUrlText } from '@/lib/publicUrlFetcher';
 import { buildSpecificGifQuery, resolveServerGifForQuery } from '@/lib/serverGifMatcher';
 import { sanitizeStoryCards } from '@/lib/stories';
 import {
@@ -18,197 +17,27 @@ const MAX_REDIRECT_HOPS = 3;
 const FETCH_TIMEOUT_MS = 10_000;
 const LLM_TIMEOUT_MS = 22_000;
 
-const HTML_NAMED_ENTITIES: Record<string, string> = {
-  amp: '&',
-  quot: '"',
-  apos: "'",
-  lt: '<',
-  gt: '>',
-  nbsp: ' ',
-};
-
-function decodeHtmlEntitiesOnce(input: string): string {
-  return input.replace(
-    /&(?:#x([0-9a-f]+)|#(\d+)|(amp|quot|apos|lt|gt|nbsp));/gi,
-    (match, hex, dec, named) => {
-      if (hex) {
-        const code = Number.parseInt(hex, 16);
-        return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
-      }
-      if (dec) {
-        const code = Number.parseInt(dec, 10);
-        return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
-      }
-      if (named) {
-        return HTML_NAMED_ENTITIES[named.toLowerCase()] ?? match;
-      }
-      return match;
-    }
-  );
-}
-
-async function assertPublicHttpTarget(rawUrl: string): Promise<URL> {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    throw new Error('invalid_url');
-  }
-
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error('unsupported_protocol');
-  }
-  if (parsed.username !== '' || parsed.password !== '') {
-    throw new Error('credentials_not_allowed');
-  }
-  if (parsed.port !== '' && parsed.port !== '80' && parsed.port !== '443') {
-    throw new Error('port_not_allowed');
-  }
-  if (isBlockedMediaHost(parsed.hostname)) {
-    throw new Error('blocked_private_host');
-  }
-
-  // Resolve DNS records and block any private/loopback/link-local IP resolution (SSRF protection).
-  const lookupResults = await dns.lookup(parsed.hostname, { all: true }).catch(() => null);
-  if (!lookupResults || lookupResults.length === 0) {
-    throw new Error('dns_resolution_failed');
-  }
-  for (const record of lookupResults) {
-    if (isBlockedMediaHost(record.address)) {
-      throw new Error('blocked_private_ip');
-    }
-  }
-
-  return parsed;
-}
-
-async function readResponseTextBounded(response: Response, maxBytes: number): Promise<string> {
-  if (!response.body) {
-    return (await response.text()).slice(0, maxBytes);
-  }
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value || value.byteLength === 0) continue;
-    const remaining = maxBytes - total;
-    if (remaining <= 0) {
-      await reader.cancel().catch(() => {});
-      break;
-    }
-    if (value.byteLength > remaining) {
-      chunks.push(value.subarray(0, remaining));
-      total += remaining;
-      await reader.cancel().catch(() => {});
-      break;
-    }
-    chunks.push(value);
-    total += value.byteLength;
-  }
-
-  const combined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder('utf-8', { fatal: false }).decode(combined);
-}
-
-function extractTitleAndTextFromHtml(rawHtml: string): { pageTitle: string; cleanText: string } {
-  const { rawTitle, plainText } = extractPlainTextFromHtml(rawHtml);
-  const pageTitle = sanitizeDisplayText(decodeHtmlEntitiesOnce(rawTitle), 140);
-  const decoded = decodeHtmlEntitiesOnce(plainText).replace(/\s+/g, ' ').trim();
-  return {
-    pageTitle,
-    cleanText: decoded.slice(0, 12_000),
-  };
-}
-
 export async function fetchCleanTextFromPublicUrl(rawUrl: string): Promise<{
   finalUrl: string;
   hostLabel: string;
   pageTitle: string;
   text: string;
 }> {
-  let currentUrl = await assertPublicHttpTarget(rawUrl);
-
-  for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
-    const response = await fetch(currentUrl.toString(), {
-      method: 'GET',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: {
-        Accept: 'text/html, text/plain;q=0.9, application/xhtml+xml;q=0.8',
-        'User-Agent': 'ScrollyStudioBot/1.0 (+https://scrolly.live)',
-      },
-    });
-
-    if (response.status >= 300 && response.status < 400) {
-      const location = response.headers.get('location');
-      if (!location || hop === MAX_REDIRECT_HOPS) {
-        throw new Error('too_many_redirects');
-      }
-      const nextUrl = new URL(location, currentUrl);
-      currentUrl = await assertPublicHttpTarget(nextUrl.toString());
-      continue;
-    }
-
-    if (!response.ok) {
-      throw new Error(`upstream_http_${response.status}`);
-    }
-
-    const contentType = (response.headers.get('content-type') || '').toLowerCase();
-    if (
-      contentType &&
-      !contentType.includes('text/html') &&
-      !contentType.includes('text/plain') &&
-      !contentType.includes('application/xhtml+xml')
-    ) {
-      throw new Error('unsupported_content_type');
-    }
-
-    const rawBody = await readResponseTextBounded(response, MAX_FETCH_BYTES);
-    const { pageTitle, cleanText } = contentType.includes('text/plain')
-      ? { pageTitle: '', cleanText: rawBody.replace(/\s+/g, ' ').trim().slice(0, 12_000) }
-      : extractTitleAndTextFromHtml(rawBody);
-
-    if (cleanText.length < 80) {
-      throw new Error('insufficient_extracted_text');
-    }
-
-    return {
-      finalUrl: currentUrl.toString(),
-      hostLabel: currentUrl.hostname.replace(/^www\./i, ''),
-      pageTitle,
-      text: cleanText,
-    };
-  }
-
-  throw new Error('fetch_failed');
-}
-
-function extractJsonObjectFromText(raw: string): Record<string, unknown> | null {
-  const cleaned = raw
-    .trim()
-    .replace(/^```json\s*/i, '')
-    .replace(/^```\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim();
-  const firstBrace = cleaned.indexOf('{');
-  const lastBrace = cleaned.lastIndexOf('}');
-  if (firstBrace < 0 || lastBrace <= firstBrace) return null;
-  try {
-    const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as unknown;
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
+  return fetchPublicUrlText(rawUrl, {
+    timeoutMode: 'per_hop',
+    timeoutMs: FETCH_TIMEOUT_MS,
+    maxRedirectHops: MAX_REDIRECT_HOPS,
+    maxDownloadBytes: MAX_FETCH_BYTES,
+    maxTextChars: 12_000,
+    minTextLength: 80,
+    userAgent: 'ScrollyStudioBot/1.0 (+https://scrolly.live)',
+    errors: {
+      invalidUrl: 'invalid_url',
+      httpPrefix: 'upstream_http_',
+      insufficientText: 'insufficient_extracted_text',
+      fetchFailed: 'fetch_failed',
+    },
+  });
 }
 
 async function callConfiguredLlm(params: {
