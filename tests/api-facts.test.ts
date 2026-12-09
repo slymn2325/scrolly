@@ -16,9 +16,9 @@ test('GET /api/facts returns seeded disk facts, vocabulary, and pagination metad
   const prevDbUrl = process.env.DATABASE_URL;
   delete process.env.DATABASE_URL;
   try {
-    const res = await GET(makeFactsRequest('?limit=10&offset=0', '198.51.100.41'));
+    const res = await GET(makeFactsRequest('?limit=10&offset=0&includeVocabulary=1', '198.51.100.41'));
     assert.equal(res.status, 200);
-    assert.equal(res.headers.get('cache-control'), 'no-store, max-age=0');
+    assert.equal(res.headers.get('cache-control'), 'public, s-maxage=60, stale-while-revalidate=300');
 
     const body = (await res.json()) as {
       source: string;

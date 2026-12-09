@@ -9,6 +9,11 @@ export interface SkipToContentLinkProps {
   className?: string;
 }
 
+const SKIP_TO_CONTENT_LABELS: Record<'tr' | 'en', string> = {
+  tr: 'İçeriğe geç',
+  en: 'Skip to content',
+};
+
 function resolveSkipLang(raw?: string | null): 'tr' | 'en' {
   if (raw && raw.trim().toLowerCase().startsWith('tr')) {
     return 'tr';
@@ -51,7 +56,7 @@ export default function SkipToContentLink({
     return () => observer.disconnect();
   }, []);
 
-  const label = activeLang === 'tr' ? 'İçeriğe geç' : 'Skip to content';
+  const label = SKIP_TO_CONTENT_LABELS[activeLang];
 
   const handleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (typeof document === 'undefined') return;
