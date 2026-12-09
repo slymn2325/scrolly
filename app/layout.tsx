@@ -5,7 +5,11 @@ import RootHtmlShell from '@/components/RootHtmlShell';
 import { getAllFactsServer } from '@/lib/db';
 import { getIndexableFactLanguages } from '@/lib/factMultilingual';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
-import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import {
+  getDirectionForLocale,
+  normalizeAppLocale,
+  type AppLocale,
+} from '@/lib/locale';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -61,8 +65,8 @@ export const viewport: Viewport = {
   ],
 };
 
-function buildRootSchemaJsonLd(inLanguage: EnabledLanguageCode[]) {
-  const activeLanguages: EnabledLanguageCode[] =
+function buildRootSchemaJsonLd(inLanguage: AppLocale[]) {
+  const activeLanguages: AppLocale[] =
     inLanguage.length > 0 ? inLanguage : ['tr', 'en'];
   return {
     '@context': 'https://schema.org',
@@ -144,11 +148,11 @@ function buildRootSchemaJsonLd(inLanguage: EnabledLanguageCode[]) {
   };
 }
 
-async function documentLang(): Promise<EnabledLanguageCode> {
+async function documentLang(): Promise<AppLocale> {
   const headerList = await headers();
   const requested =
     headerList.get('x-scrolly-lang') || headerList.get('x-middleware-request-x-scrolly-lang');
-  return normalizeEnabledLanguage(requested) ?? 'tr';
+  return normalizeAppLocale(requested) ?? 'tr';
 }
 
 export default async function RootLayout({
@@ -157,10 +161,11 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const [lang, allFacts] = await Promise.all([documentLang(), getAllFactsServer()]);
+  const dir = getDirectionForLocale(lang);
   const activeFactLangs = getIndexableFactLanguages(allFacts);
   const rootSchemaJsonLd = buildRootSchemaJsonLd(activeFactLangs);
   return (
-    <RootHtmlShell lang={lang} jsonLd={rootSchemaJsonLd}>
+    <RootHtmlShell lang={lang} dir={dir} jsonLd={rootSchemaJsonLd}>
       <DocScrollFrame>{children}</DocScrollFrame>
     </RootHtmlShell>
   );

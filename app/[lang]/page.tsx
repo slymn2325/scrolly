@@ -6,6 +6,7 @@ import HomeScreen from '@/components/HomeScreen';
 import { getAllFactsServer } from '@/lib/db';
 import { getIndexableFactLanguages, resolveFactLocalizedContent } from '@/lib/factMultilingual';
 import { buildFeedRouteMetadata } from '@/lib/homeMetadata';
+import { resolveInitialHomeTab } from '@/lib/homeTab';
 import { isEnabledLanguage } from '@/lib/languages';
 import { staticPosterUrl } from '@/utils/cardMediaUrl';
 import { getFactPrimarySlug, interleaveFactsByCategory } from '@/utils/factsData';
@@ -60,6 +61,7 @@ function preloadFirstPoster(src: string | null, alt: string) {
 
 export default async function LocalizedHomePage({
   params,
+  searchParams,
 }: LocalizedHomePageProps) {
   const { lang: rawLang } = await params;
   const cleanLang = rawLang.trim().toLowerCase();
@@ -73,14 +75,20 @@ export default async function LocalizedHomePage({
     permanentRedirect('/en');
   }
 
-  const facts = interleaveFactsByCategory(await getAllFactsServer());
-  const first = facts[0];
-  const firstAlt = first
-    ? resolveFactLocalizedContent(first, cleanLang, getFactPrimarySlug(first)).content.title
-    : '';
-  preloadFirstPoster(
-    first ? staticPosterUrl(first.gifUrl, first.posterUrl) : null,
-    firstAlt
+  const query = await searchParams.catch(
+    () => ({} as Record<string, string | string[] | undefined>)
   );
-  return <HomeScreen lang={cleanLang} />;
+  const { tab: initialTab } = resolveInitialHomeTab(query);
+  if (initialTab === 'explore') {
+    const facts = interleaveFactsByCategory(await getAllFactsServer());
+    const first = facts[0];
+    const firstAlt = first
+      ? resolveFactLocalizedContent(first, cleanLang, getFactPrimarySlug(first)).content.title
+      : '';
+    preloadFirstPoster(
+      first ? staticPosterUrl(first.gifUrl, first.posterUrl) : null,
+      firstAlt
+    );
+  }
+  return <HomeScreen lang={cleanLang} initialTab={initialTab} />;
 }

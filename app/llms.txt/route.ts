@@ -1,14 +1,12 @@
 import { NextResponse } from 'next/server';
 import { CATEGORIES, VOCABULARY_META } from '@/i18n/translations';
 import { THEMATIC_COLLECTIONS } from '@/lib/collections';
-import { getAllFactsServer } from '@/lib/db';
 import {
   CANONICAL_ORIGIN,
   buildDirectAnswerSummary,
   getIndexableFactLanguages,
   getTranslatedFactCountByLang,
 } from '@/lib/factMultilingual';
-import { indexableFactSlug } from '@/lib/indexableFacts';
 import {
   ALL_LANGUAGES,
   ENABLED_LANGUAGES,
@@ -16,22 +14,14 @@ import {
   type EnabledLanguageCode,
 } from '@/lib/languages';
 import { CURATED_LEARN_SHOWCASE_CARDS } from '@/lib/learnPages';
-import type { FactCard } from '@/types/fact';
-import { categoryIdToRouteSlug, factHasLocale } from '@/utils/factsData';
+import { getIndexableTurkishFacts } from '@/lib/turkishSeoServer';
+import { categoryIdToRouteSlug } from '@/utils/factsData';
+import { categoryIdToTurkishSlug } from '@/utils/turkishSeo';
 
 export const revalidate = 3600;
 
 export async function GET() {
-  const allFacts = await getAllFactsServer();
-  const seenSlugs = new Set<string>();
-  const verifiedFacts: Array<{ fact: FactCard; slug: string }> = [];
-
-  for (const fact of allFacts) {
-    const slug = indexableFactSlug(fact);
-    if (!slug || !factHasLocale(fact, 'tr') || seenSlugs.has(slug)) continue;
-    seenSlugs.add(slug);
-    verifiedFacts.push({ fact, slug });
-  }
+  const verifiedFacts = await getIndexableTurkishFacts();
   const verifiedTrCount = verifiedFacts.length;
   const verifiedFactList = verifiedFacts.map((item) => item.fact);
   const indexableLangCodes = getIndexableFactLanguages(verifiedFactList);
@@ -112,22 +102,23 @@ export async function GET() {
     '',
     ...factCategories.flatMap((cat) => {
       const slug = categoryIdToRouteSlug(cat.id);
+      const trSlug = categoryIdToTurkishSlug(cat.id);
       return [
         `- [${cat.label.en} (EN)](${CANONICAL_ORIGIN}/en/category/${slug}): ${cat.description.en}`,
-        `- [${cat.label.tr} (TR)](${CANONICAL_ORIGIN}/category/${slug}): ${cat.description.tr}`,
+        `- [${cat.label.tr} (TR)](${CANONICAL_ORIGIN}/kategori/${trSlug}): ${cat.description.tr}`,
       ];
     }),
     `- [${VOCABULARY_META.label.en} / ${VOCABULARY_META.label.tr} (Language Lab 2.0)](${CANONICAL_ORIGIN}/?category=vocabulary): ${VOCABULARY_META.description.en}`,
     '',
     '## Top 30 Verified Fact Cards',
     '',
-    ...verifiedFacts.slice(0, 30).map(({ fact, slug }) => {
+    ...verifiedFacts.slice(0, 30).map(({ fact, primarySlug, kartSlug }) => {
       const summary = buildDirectAnswerSummary(fact.en, 'en')
         .replace(/\s+/g, ' ')
         .trim();
       const sourceName =
         fact.en.sourceName || fact.tr.sourceName || fact.sourceName || 'Verified Archive';
-      return `- **${fact.en.title} / ${fact.tr.title}** — ${summary} (Source: ${sourceName}) | EN: ${CANONICAL_ORIGIN}/en/fact/${slug} | TR: ${CANONICAL_ORIGIN}/fact/${slug}`;
+      return `- **${fact.en.title} / ${fact.tr.title}** — ${summary} (Source: ${sourceName}) | EN: ${CANONICAL_ORIGIN}/en/fact/${primarySlug} | TR: ${CANONICAL_ORIGIN}/kart/${kartSlug}`;
     }),
     '',
     '## Policies & Contact',

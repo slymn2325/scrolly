@@ -34,6 +34,7 @@ import {
   getTurkishFactHref,
   getTurkishWordHref,
 } from '@/utils/turkishSeo';
+import type { DockTabId } from '@/utils/fluentAssets';
 
 const TRUST_LINKS = [
   { hrefTr: '/?tab=quiz&mode=daily', hrefEn: '/en?tab=quiz&mode=daily', tr: "Günün 3'lü Tahmini", en: 'Daily Triple Guess' },
@@ -50,7 +51,13 @@ const MAIN_HUB_DIRECTORY = [
   { href: '/kategori/kelime-laboratuvari', label: 'Kelime Laboratuvarı (Word Lab)' },
 ] as const;
 
-export default async function HomeScreen({ lang }: { lang: EnabledLanguageCode }) {
+export default async function HomeScreen({
+  lang,
+  initialTab = 'explore',
+}: {
+  lang: EnabledLanguageCode;
+  initialTab?: DockTabId;
+}) {
   const [cookieStore, hdrs, allFacts, { vocabulary: rawVocabulary }] = await Promise.all([
     cookies(),
     headers(),
@@ -120,6 +127,7 @@ export default async function HomeScreen({ lang }: { lang: EnabledLanguageCode }
         initialLang={legacyInitialLang}
         initialUiLang={initialUiLang}
         initialUiStrings={initialUiStrings}
+        initialTab={initialTab}
       />
       <nav aria-label="Site Directory" className="sr-only">
         <h2>Scrolly Platform &amp; Editorial Index</h2>

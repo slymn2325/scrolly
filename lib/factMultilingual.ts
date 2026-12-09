@@ -10,6 +10,7 @@ import {
 } from '@/lib/languages';
 import type { FactCard, LocalizedContent } from '@/types/fact';
 import { factHasLocale } from '@/utils/factsData';
+import { categoryIdToTurkishSlug, getTurkishFactSlug } from '@/utils/turkishSeo';
 
 export const CANONICAL_ORIGIN = 'https://scrolly.live';
 
@@ -105,19 +106,24 @@ export function getIndexableFactLanguages(facts: FactCard[]): EnabledLanguageCod
 
 export function buildFactPathForLang(
   primarySlug: string,
-  lang: EnabledLanguageCode
+  lang: EnabledLanguageCode,
+  kartSlug?: string
 ): string {
+  if (lang === 'tr') {
+    const cleanKartSlug = encodeURIComponent(String(kartSlug || primarySlug || '').trim());
+    return `/kart/${cleanKartSlug}`;
+  }
   const cleanSlug = encodeURIComponent(String(primarySlug || '').trim());
-  if (lang === 'tr') return `/fact/${cleanSlug}`;
   if (lang === 'en') return `/en/fact/${cleanSlug}`;
   return `/${lang}/fact/${cleanSlug}`;
 }
 
 export function buildFactCanonicalUrlForLang(
   primarySlug: string,
-  lang: EnabledLanguageCode
+  lang: EnabledLanguageCode,
+  kartSlug?: string
 ): string {
-  return `${CANONICAL_ORIGIN}${buildFactPathForLang(primarySlug, lang)}`;
+  return `${CANONICAL_ORIGIN}${buildFactPathForLang(primarySlug, lang, kartSlug)}`;
 }
 
 /**
@@ -126,14 +132,16 @@ export function buildFactCanonicalUrlForLang(
  */
 export function buildThinGuardedFactHreflang(
   fact: FactCard,
-  primarySlug: string
+  primarySlug: string,
+  kartSlug?: string
 ): Record<string, string> | undefined {
   const available = getEnabledTranslatedLangsForFact(fact);
   if (available.length < 2) return undefined;
 
+  const resolvedKartSlug = kartSlug || getTurkishFactSlug(fact);
   const map: Record<string, string> = {};
   for (const code of available) {
-    map[code] = buildFactCanonicalUrlForLang(primarySlug, code);
+    map[code] = buildFactCanonicalUrlForLang(primarySlug, code, resolvedKartSlug);
   }
   const xDefault = map.tr ?? map.en;
   if (xDefault) {
@@ -212,13 +220,15 @@ export function buildCategoryPathForLang(
   lang: EnabledLanguageCode,
   page = 1
 ): string {
+  if (lang === 'tr') {
+    const turkishSlug = categoryIdToTurkishSlug(categorySlug);
+    return `/kategori/${encodeURIComponent(turkishSlug)}`;
+  }
   const cleanSlug = encodeURIComponent(String(categorySlug || '').trim());
   const base =
-    lang === 'tr'
-      ? `/category/${cleanSlug}`
-      : lang === 'en'
-        ? `/en/category/${cleanSlug}`
-        : `/${lang}/category/${cleanSlug}`;
+    lang === 'en'
+      ? `/en/category/${cleanSlug}`
+      : `/${lang}/category/${cleanSlug}`;
   return page > 1 ? `${base}?page=${page}` : base;
 }
 
