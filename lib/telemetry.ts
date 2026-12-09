@@ -372,6 +372,7 @@ export async function fetchPaginatedFactsFromApi(options?: {
   offset?: number;
   limit?: number;
   category?: string;
+  includeVocabulary?: boolean;
 }): Promise<PaginatedFactsResult | null> {
   if (typeof window === 'undefined') return null;
   const offset = Math.max(0, options?.offset ?? 0);
@@ -385,11 +386,13 @@ export async function fetchPaginatedFactsFromApi(options?: {
   if (category && category !== 'all' && category !== 'vocabulary') {
     params.set('category', category);
   }
+  if (options?.includeVocabulary === true) {
+    params.set('includeVocabulary', '1');
+  }
 
   try {
     const res = await fetch(`/api/facts?${params.toString()}`, {
       method: 'GET',
-      cache: 'no-store',
     });
     if (res.ok) {
       const data = (await res.json()) as Partial<PaginatedFactsResult> & { vocabulary?: unknown };

@@ -1250,9 +1250,6 @@ export default function HomeClient({
         if (!loadedAnyPage) {
           loadedAnyPage = true;
           setUsingLocalFallback(false);
-          if (pageRes.vocabulary && pageRes.vocabulary.length > 0) {
-            setDbVocabulary(pageRes.vocabulary);
-          }
         }
         workingPool = applyFactBatch(pageRes.facts) ?? workingPool;
         offset += pageRes.facts.length;

@@ -4,6 +4,7 @@ import { cache } from 'react';
 import { Pool } from 'pg';
 import type { Language } from '@/i18n/translations';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
+import { FeedSnapshotCache } from '@/lib/feedSnapshotCache';
 import { formatValueWithUnit } from '@/lib/formatUnit';
 import type {
   CategoryId,
@@ -208,9 +209,20 @@ const CATEGORY_VISUAL_DEFAULTS: Record<
   },
 };
 
+interface SeedFactsCache {
+  facts: FactCard[];
+  byKey: ReadonlyMap<string, FactCard>;
+  byId: ReadonlyMap<string, FactCard>;
+}
+
+const FEED_SNAPSHOT_TTL_MS = 60_000;
+
 declare global {
   var __scrollyPgPool: Pool | undefined;
   var __scrollySchemaReadyPromise: Promise<void> | undefined;
+  var __scrollySeedFactsCache: SeedFactsCache | undefined;
+  var __scrollyFactsSnapshotCache: FeedSnapshotCache<ServerFactsFetchResult> | undefined;
+  var __scrollyVocabularySnapshotCache: FeedSnapshotCache<ServerVocabularyFetchResult> | undefined;
 }
 
 /** Stable Postgres advisory-lock key for one-time schema/index migrations (not per-request). */
@@ -357,7 +369,11 @@ function readFactJsonArraySafe(filePath: string): FactCard[] {
   }
 }
 
-export function loadSeedFactsFromDisk(): FactCard[] {
+function getSeedFactsCache(): SeedFactsCache {
+  if (globalThis.__scrollySeedFactsCache) {
+    return globalThis.__scrollySeedFactsCache;
+  }
+
   const cwd = process.cwd();
   const shardCards: FactCard[] = [];
 
@@ -375,6 +391,8 @@ export function loadSeedFactsFromDisk(): FactCard[] {
 
   const merged: FactCard[] = [];
   const seenKeys = new Set<string>();
+  const byKey = new Map<string, FactCard>();
+  const byId = new Map<string, FactCard>();
 
   for (const rawCard of [...baseFacts, ...generatedFacts]) {
     const enriched = enrichFactWithGuessChallenge(rawCard);
@@ -390,14 +408,44 @@ export function loadSeedFactsFromDisk(): FactCard[] {
     if (keys.some((k) => seenKeys.has(k))) continue;
     keys.forEach((k) => seenKeys.add(k));
 
-    merged.push({
+    const normalized: FactCard = {
       ...enriched,
       slug: primarySlug,
       sketchType: enriched.sketchType || enriched.id,
-    });
+    };
+    merged.push(normalized);
+
+    if (normalized.en?.slug && !byKey.has(normalized.en.slug)) {
+      byKey.set(normalized.en.slug, normalized);
+    }
+    if (normalized.tr?.slug && !byKey.has(normalized.tr.slug)) {
+      byKey.set(normalized.tr.slug, normalized);
+    }
+    if (normalized.id && !byKey.has(normalized.id)) {
+      byKey.set(normalized.id, normalized);
+    }
+    if (normalized.id && !byId.has(normalized.id)) {
+      byId.set(normalized.id, normalized);
+    }
   }
 
-  return merged;
+  Object.freeze(merged);
+
+  const cached: SeedFactsCache = {
+    facts: merged,
+    byKey,
+    byId,
+  };
+  globalThis.__scrollySeedFactsCache = cached;
+  return cached;
+}
+
+export function getSeedFactLookupMap(): ReadonlyMap<string, FactCard> {
+  return getSeedFactsCache().byKey;
+}
+
+export function loadSeedFactsFromDisk(): FactCard[] {
+  return getSeedFactsCache().facts;
 }
 
 export async function seedInitialFactsIfEmpty(pool: Pool): Promise<void> {
@@ -2073,15 +2121,33 @@ function parseStringArray(raw: unknown): string[] | undefined {
   return out.length > 0 ? out : undefined;
 }
 
-export function mapDbRowToFactCard(row: DbFactRow, preloadedSeedFacts?: FactCard[]): FactCard {
-  const staticFacts = preloadedSeedFacts ?? loadSeedFactsFromDisk();
-  const staticMatch = staticFacts.find(
-    (item) =>
-      item.en.slug === row.slug ||
-      item.tr.slug === row.slug ||
-      item.id === row.slug ||
-      item.id === row.sketch_type
-  );
+export function mapDbRowToFactCard(
+  row: DbFactRow,
+  preloadedSeedFacts?: FactCard[] | ReadonlyMap<string, FactCard>
+): FactCard {
+  const seedCache = getSeedFactsCache();
+  let staticMatch: FactCard | undefined;
+  if (!preloadedSeedFacts || preloadedSeedFacts === seedCache.facts) {
+    staticMatch =
+      (row.slug ? seedCache.byKey.get(row.slug) : undefined) ??
+      (row.sketch_type ? seedCache.byId.get(row.sketch_type) : undefined);
+  } else if (preloadedSeedFacts instanceof Map) {
+    staticMatch =
+      (row.slug ? preloadedSeedFacts.get(row.slug) : undefined) ??
+      (row.sketch_type ? preloadedSeedFacts.get(row.sketch_type) : undefined);
+  } else if (Array.isArray(preloadedSeedFacts)) {
+    staticMatch = preloadedSeedFacts.find(
+      (item) =>
+        item.en.slug === row.slug ||
+        item.tr.slug === row.slug ||
+        item.id === row.slug ||
+        item.id === row.sketch_type
+    );
+  } else {
+    staticMatch =
+      (row.slug ? preloadedSeedFacts.get(row.slug) : undefined) ??
+      (row.sketch_type ? preloadedSeedFacts.get(row.sketch_type) : undefined);
+  }
 
   const likesCount = Math.max(0, Number(row.likes_count ?? 0));
   const createdAt =
@@ -2349,62 +2415,103 @@ function buildStaticServerEntries(seedFacts = loadSeedFactsFromDisk()): ServerFa
   }));
 }
 
+function getFactsSnapshotCache(): FeedSnapshotCache<ServerFactsFetchResult> {
+  if (!globalThis.__scrollyFactsSnapshotCache) {
+    globalThis.__scrollyFactsSnapshotCache = new FeedSnapshotCache<ServerFactsFetchResult>({
+      ttlMs: FEED_SNAPSHOT_TTL_MS,
+      shouldCache: (result) => !hasDatabaseUrl() || result.source === 'postgres',
+    });
+  }
+  return globalThis.__scrollyFactsSnapshotCache;
+}
+
+function getVocabularySnapshotCache(): FeedSnapshotCache<ServerVocabularyFetchResult> {
+  if (!globalThis.__scrollyVocabularySnapshotCache) {
+    globalThis.__scrollyVocabularySnapshotCache = new FeedSnapshotCache<ServerVocabularyFetchResult>({
+      ttlMs: FEED_SNAPSHOT_TTL_MS,
+      shouldCache: (result) => !hasDatabaseUrl() || result.source === 'postgres',
+    });
+  }
+  return globalThis.__scrollyVocabularySnapshotCache;
+}
+
+export function invalidateFactsSnapshotCache(): void {
+  globalThis.__scrollyFactsSnapshotCache?.invalidate();
+}
+
+export function invalidateVocabularySnapshotCache(): void {
+  globalThis.__scrollyVocabularySnapshotCache?.invalidate();
+}
+
+export function invalidateFeedSnapshotCaches(): void {
+  invalidateFactsSnapshotCache();
+  invalidateVocabularySnapshotCache();
+}
+
+async function loadFactsWithSourceUncached(): Promise<ServerFactsFetchResult> {
+  const seedCache = getSeedFactsCache();
+  const staticEntries = buildStaticServerEntries(seedCache.facts);
+
+  if (!hasDatabaseUrl()) {
+    Object.freeze(staticEntries);
+    return Object.freeze({ source: 'local' as const, entries: staticEntries });
+  }
+
+  try {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      await ensureSchema();
+    }
+    const pool = getPool();
+    const result = await pool.query<DbFactRow>(
+      'SELECT * FROM facts ORDER BY created_at DESC, id DESC'
+    );
+
+    if (result.rows.length === 0) {
+      Object.freeze(staticEntries);
+      return Object.freeze({ source: 'postgres' as const, entries: staticEntries });
+    }
+
+    const seenKeys = new Set<string>();
+    const combined: ServerFactEntry[] = [];
+
+    for (const row of result.rows) {
+      const card = mapDbRowToFactCard(row, seedCache.facts);
+      if (isRetiredDuplicateFact(card)) continue;
+      const updatedAt = parseTimestamp(row.created_at ?? card.createdAt);
+      const keys = [
+        row.slug,
+        getFactPrimarySlug(card),
+        card.id,
+        card.en.slug,
+        card.tr.slug,
+      ].filter(Boolean);
+      keys.forEach((k) => seenKeys.add(k));
+      combined.push({ fact: card, updatedAt });
+    }
+
+    for (const entry of staticEntries) {
+      const f = entry.fact;
+      if (isRetiredDuplicateFact(f)) continue;
+      const keys = [getFactPrimarySlug(f), f.id, f.en.slug, f.tr.slug].filter(Boolean);
+      const alreadyPresent = keys.some((k) => seenKeys.has(k));
+      if (!alreadyPresent) {
+        keys.forEach((k) => seenKeys.add(k));
+        combined.push(entry);
+      }
+    }
+
+    Object.freeze(combined);
+    return Object.freeze({ source: 'postgres' as const, entries: combined });
+  } catch (err) {
+    console.error('[lib/db] fetchFactsWithSourceServer fallback to static facts:', err);
+    Object.freeze(staticEntries);
+    return Object.freeze({ source: 'local' as const, entries: staticEntries });
+  }
+}
+
 export const fetchFactsWithSourceServer = cache(
   async (): Promise<ServerFactsFetchResult> => {
-    const seedFacts = loadSeedFactsFromDisk();
-    const staticEntries = buildStaticServerEntries(seedFacts);
-
-    if (!hasDatabaseUrl()) {
-      return { source: 'local', entries: staticEntries };
-    }
-
-    try {
-      if (process.env.NEXT_PHASE !== 'phase-production-build') {
-        await ensureSchema();
-      }
-      const pool = getPool();
-      const result = await pool.query<DbFactRow>(
-        'SELECT * FROM facts ORDER BY created_at DESC, id DESC'
-      );
-
-      if (result.rows.length === 0) {
-        return { source: 'postgres', entries: staticEntries };
-      }
-
-      const seenKeys = new Set<string>();
-      const combined: ServerFactEntry[] = [];
-
-      for (const row of result.rows) {
-        const card = mapDbRowToFactCard(row, seedFacts);
-        if (isRetiredDuplicateFact(card)) continue;
-        const updatedAt = parseTimestamp(row.created_at ?? card.createdAt);
-        const keys = [
-          row.slug,
-          getFactPrimarySlug(card),
-          card.id,
-          card.en.slug,
-          card.tr.slug,
-        ].filter(Boolean);
-        keys.forEach((k) => seenKeys.add(k));
-        combined.push({ fact: card, updatedAt });
-      }
-
-      for (const entry of staticEntries) {
-        const f = entry.fact;
-        if (isRetiredDuplicateFact(f)) continue;
-        const keys = [getFactPrimarySlug(f), f.id, f.en.slug, f.tr.slug].filter(Boolean);
-        const alreadyPresent = keys.some((k) => seenKeys.has(k));
-        if (!alreadyPresent) {
-          keys.forEach((k) => seenKeys.add(k));
-          combined.push(entry);
-        }
-      }
-
-      return { source: 'postgres', entries: combined };
-    } catch (err) {
-      console.error('[lib/db] fetchFactsWithSourceServer fallback to static facts:', err);
-      return { source: 'local', entries: staticEntries };
-    }
+    return getFactsSnapshotCache().getOrLoad(loadFactsWithSourceUncached);
   }
 );
 
@@ -2669,11 +2776,12 @@ export interface ServerVocabularyFetchResult {
 }
 
 /**
- * Reads fresh vocabulary cards on every call (no cross-request cache) so cards written by the
- * scheduled generator appear without redeploying. Postgres rows win over static cards that share
- * the same lowercase word or id.
+ * Reads vocabulary cards via the shared 60-second in-process TTL snapshot cache with
+ * single-flight coalescing. Call `invalidateVocabularySnapshotCache()` after writes so newly
+ * generated cards appear immediately without redeploying. Postgres rows win over static cards
+ * that share the same lowercase word or id.
  */
-export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabularyFetchResult> {
+async function loadVocabularyWithSourceUncached(): Promise<ServerVocabularyFetchResult> {
   const staticCards = getVocabularyFacts();
   const staticByWord = new Map<string, VocabularyCard>();
   for (const card of staticCards) {
@@ -2709,11 +2817,12 @@ export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabular
         ...(gifQuery ? { gifQuery } : {}),
       });
     }
+    Object.freeze(merged);
     return merged;
   };
 
   if (!hasDatabaseUrl()) {
-    return { source: 'local', vocabulary: mergeCards([]) };
+    return Object.freeze({ source: 'local' as const, vocabulary: mergeCards([]) });
   }
 
   try {
@@ -2736,11 +2845,15 @@ export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabular
     const dbCards = res.rows
       .map(mapDbVocabularyRow)
       .filter((card): card is VocabularyCard => card !== null);
-    return { source: 'postgres', vocabulary: mergeCards(dbCards) };
+    return Object.freeze({ source: 'postgres' as const, vocabulary: mergeCards(dbCards) });
   } catch (err) {
     console.error('[lib/db] fetchVocabularyWithSourceServer fallback to static vocabulary:', err);
-    return { source: 'local', vocabulary: mergeCards([]) };
+    return Object.freeze({ source: 'local' as const, vocabulary: mergeCards([]) });
   }
+}
+
+export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabularyFetchResult> {
+  return getVocabularySnapshotCache().getOrLoad(loadVocabularyWithSourceUncached);
 }
 
 // =========================================================================
