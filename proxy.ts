@@ -70,7 +70,7 @@ export function isSingleSegmentIpaPath(pathname: string): boolean {
   return looksLikeIpaPhonetic(`/${trimmed}`);
 }
 
-const PUBLIC_STORY_COMPLETE_POST_RE = /^\/api\/stories\/[a-zA-Z0-9_-]{4,40}$/u;
+const PUBLIC_STORY_COMPLETE_POST_RE = /^\/api\/stories\/[a-zA-Z0-9_-]{4,40}(?:\/subscribers)?$/u;
 const EMBED_STORY_PATH_RE = /^\/embed\/([^/]+)$/u;
 
 function setUiLangCookie(

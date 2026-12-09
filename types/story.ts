@@ -35,7 +35,16 @@ export interface StoryAnalyticsSummary {
   ctaClicks: number;
   ctaClickRate: number;
   newsletterSignups: number;
+  subscribersCount?: number;
   slideDropoff: StorySlideDropoffItem[];
+}
+
+export interface StorySubscriberRecord {
+  id: string;
+  storyId: string;
+  email: string;
+  sourceSlideIndex: number;
+  subscribedAt: string;
 }
 
 export interface StoryTheme {

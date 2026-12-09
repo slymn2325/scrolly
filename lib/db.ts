@@ -1242,6 +1242,20 @@ export async function ensureSchema(): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_story_events_story_created
           ON story_events (story_id, created_at DESC);
       `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS story_subscribers (
+          id BIGSERIAL PRIMARY KEY,
+          story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+          email TEXT NOT NULL,
+          source_slide_index INT NOT NULL DEFAULT 0,
+          subscribed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          UNIQUE (story_id, email)
+        );
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_story_subscribers_story_subscribed
+          ON story_subscribers (story_id, subscribed_at DESC);
+      `);
 
       // Auto-recover crashed dyno locks left behind after unexpected restarts
       await pool.query(`

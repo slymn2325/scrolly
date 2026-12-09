@@ -2,11 +2,13 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   ArrowUpRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  Loader2,
   Mail,
   RotateCcw,
   Sparkles,
@@ -62,6 +64,8 @@ export default function ScrollyStoryPlayer({
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterSubmitted, setNewsletterSubmitted] = useState(false);
+  const [newsletterSubmitting, setNewsletterSubmitting] = useState(false);
+  const [newsletterError, setNewsletterError] = useState<string | null>(null);
   const [answersByCardId, setAnswersByCardId] = useState<
     Record<
       string,
@@ -119,6 +123,8 @@ export default function ScrollyStoryPlayer({
     setExpandedCardId(null);
     setNewsletterEmail('');
     setNewsletterSubmitted(false);
+    setNewsletterSubmitting(false);
+    setNewsletterError(null);
     hasReportedCompletionRef.current = false;
     viewedSlidesRef.current = new Set();
   }, [storyId]);
@@ -736,39 +742,132 @@ export default function ScrollyStoryPlayer({
                                   </p>
                                 ) : (
                                   <form
-                                    onSubmit={(e) => {
+                                    onSubmit={async (e) => {
                                       e.preventDefault();
-                                      if (!newsletterEmail.trim()) return;
-                                      setNewsletterSubmitted(true);
-                                      emitStoryEvent('newsletter_signup', idx, {
-                                        email: newsletterEmail.trim(),
-                                      });
-                                    }}
-                                    className="flex gap-1.5"
-                                  >
-                                    <input
-                                      type="email"
-                                      required
-                                      value={newsletterEmail}
-                                      onChange={(e) => setNewsletterEmail(e.target.value)}
-                                      placeholder={
-                                        ctaConfig.placeholder ||
-                                        (language === 'tr'
-                                          ? 'E-posta adresin...'
-                                          : 'Your email address...')
+                                      const trimmedEmail = newsletterEmail.trim();
+                                      if (!trimmedEmail || newsletterSubmitting) return;
+
+                                      if (isDemoOrPreviewStoryId(storyId)) {
+                                        setNewsletterError(null);
+                                        setNewsletterSubmitted(true);
+                                        onStoryEvent?.({
+                                          eventType: 'newsletter_signup',
+                                          slideIndex: idx,
+                                          meta: { subscribed: true },
+                                        });
+                                        return;
                                       }
-                                      className="min-w-0 flex-1 rounded-pill border border-cik-line bg-cik-bg-elevated px-3 py-1.5 text-xs font-semibold text-cik-text"
-                                    />
-                                    <button
-                                      type="submit"
-                                      className="scrolly-tactile story-accent-bg inline-flex shrink-0 items-center gap-1 rounded-pill px-3 py-1.5 text-xs font-extrabold text-cik-on-cta"
-                                    >
-                                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                                      <span>
-                                        {ctaConfig.label ||
-                                          (language === 'tr' ? 'Abone Ol' : 'Subscribe')}
-                                      </span>
-                                    </button>
+
+                                      setNewsletterSubmitting(true);
+                                      setNewsletterError(null);
+                                      try {
+                                        const res = await fetch(
+                                          `/api/stories/${encodeURIComponent(storyId as string)}/subscribers`,
+                                          {
+                                            method: 'POST',
+                                            credentials: 'omit',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({
+                                              email: trimmedEmail,
+                                              slideIndex: idx,
+                                            }),
+                                          }
+                                        );
+                                        if (res.ok) {
+                                          setNewsletterSubmitted(true);
+                                          onStoryEvent?.({
+                                            eventType: 'newsletter_signup',
+                                            slideIndex: idx,
+                                            meta: { subscribed: true },
+                                          });
+                                          return;
+                                        }
+                                        let errorCode = '';
+                                        try {
+                                          const errData = (await res.json()) as { error?: string };
+                                          errorCode = String(errData?.error || '');
+                                        } catch {
+                                          // Ignore non-JSON error responses
+                                        }
+                                        if (res.status === 429 || errorCode === 'rate_limited') {
+                                          setNewsletterError(
+                                            language === 'tr'
+                                              ? 'Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar dene.'
+                                              : 'Too many attempts. Please wait a moment and try again.'
+                                          );
+                                        } else if (res.status === 400 && errorCode === 'invalid_email') {
+                                          setNewsletterError(
+                                            language === 'tr'
+                                              ? 'Lütfen geçerli bir e-posta adresi gir.'
+                                              : 'Please enter a valid email address.'
+                                          );
+                                        } else {
+                                          setNewsletterError(
+                                            language === 'tr'
+                                              ? 'Kaydedilemedi. Lütfen tekrar dene.'
+                                              : 'Could not save your subscription. Please try again.'
+                                          );
+                                        }
+                                      } catch {
+                                        setNewsletterError(
+                                          language === 'tr'
+                                            ? 'Bağlantı hatası. Lütfen tekrar dene.'
+                                            : 'Network error. Please try again.'
+                                        );
+                                      } finally {
+                                        setNewsletterSubmitting(false);
+                                      }
+                                    }}
+                                    className="space-y-1.5"
+                                  >
+                                    <div className="flex gap-1.5">
+                                      <input
+                                        type="email"
+                                        required
+                                        disabled={newsletterSubmitting}
+                                        value={newsletterEmail}
+                                        onChange={(e) => {
+                                          setNewsletterEmail(e.target.value);
+                                          if (newsletterError) setNewsletterError(null);
+                                        }}
+                                        placeholder={
+                                          ctaConfig.placeholder ||
+                                          (language === 'tr'
+                                            ? 'E-posta adresin...'
+                                            : 'Your email address...')
+                                        }
+                                        className="min-w-0 flex-1 rounded-pill border border-cik-line bg-cik-bg-elevated px-3 py-1.5 text-xs font-semibold text-cik-text disabled:opacity-60"
+                                      />
+                                      <button
+                                        type="submit"
+                                        disabled={newsletterSubmitting}
+                                        className="scrolly-tactile story-accent-bg inline-flex shrink-0 items-center gap-1 rounded-pill px-3 py-1.5 text-xs font-extrabold text-cik-on-cta disabled:opacity-70"
+                                      >
+                                        {newsletterSubmitting ? (
+                                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                        ) : (
+                                          <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                                        )}
+                                        <span>
+                                          {newsletterSubmitting
+                                            ? language === 'tr'
+                                              ? 'Kaydediliyor...'
+                                              : 'Saving...'
+                                            : ctaConfig.label ||
+                                              (language === 'tr' ? 'Abone Ol' : 'Subscribe')}
+                                        </span>
+                                      </button>
+                                    </div>
+                                    {newsletterError ? (
+                                      <p
+                                        role="alert"
+                                        data-testid="newsletter-error"
+                                        className="flex items-center gap-1 text-[11px] font-bold text-cik-rose-text"
+                                      >
+                                        <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                        <span>{newsletterError}</span>
+                                      </p>
+                                    ) : null}
                                   </form>
                                 )
                               ) : safeFinalCtaUrl ? (

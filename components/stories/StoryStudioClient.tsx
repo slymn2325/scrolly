@@ -29,9 +29,11 @@ import {
   Sun,
   Trash2,
   Type,
+  Users,
   Wand2,
 } from 'lucide-react';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
+import StorySubscribersDrawer from '@/components/stories/StorySubscribersDrawer';
 import { logoutSession } from '@/lib/authClient';
 import { writeLanguageCookie } from '@/lib/locale';
 import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
@@ -273,6 +275,10 @@ export default function StoryStudioClient({
   const [generating, setGenerating] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [subscribersDrawerStory, setSubscribersDrawerStory] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -615,6 +621,9 @@ export default function StoryStudioClient({
           setEditingStoryId(null);
           setPublishedResult(null);
         }
+        if (subscribersDrawerStory?.id === storyId) {
+          setSubscribersDrawerStory(null);
+        }
         setStatusMsg(isTr ? 'Hikâye silindi.' : 'Story deleted.');
       }
     } catch {
@@ -623,6 +632,31 @@ export default function StoryStudioClient({
       setDeletingId(null);
     }
   };
+
+  const handleSubscriberCountChange = useCallback((storyId: string, nextCount: number) => {
+    setMyStories((prev) =>
+      prev.map((story) => {
+        if (story.id !== storyId) return story;
+        const analytics = story.analytics ?? {
+          totalSlideViews: 0,
+          guessAttempts: 0,
+          guessParticipationRate: 0,
+          ctaClicks: 0,
+          ctaClickRate: 0,
+          newsletterSignups: nextCount,
+          subscribersCount: nextCount,
+          slideDropoff: [],
+        };
+        return {
+          ...story,
+          analytics: {
+            ...analytics,
+            subscribersCount: nextCount,
+          },
+        };
+      })
+    );
+  }, []);
 
   const handleResetNewDraft = () => {
     setEditingStoryId(null);
@@ -2439,6 +2473,27 @@ export default function StoryStudioClient({
                               )}
                               <span>{isTr ? 'Embed Kopyala' : 'Copy Embed'}</span>
                             </button>
+                            <button
+                              type="button"
+                              data-testid={`studio-subscribers-btn-${story.id}`}
+                              onClick={() =>
+                                setSubscribersDrawerStory({ id: story.id, title: story.title })
+                              }
+                              className={`inline-flex items-center gap-1 rounded-pill px-2.5 py-1 text-[11px] font-extrabold transition-colors ${
+                                subscribersDrawerStory?.id === story.id
+                                  ? 'bg-cik-cta text-cik-on-cta'
+                                  : 'border border-cik-line bg-cik-surface text-cik-text hover:bg-cik-cta/10'
+                              }`}
+                            >
+                              <Users className="h-3 w-3" aria-hidden="true" />
+                              <span>
+                                {isTr ? 'Aboneler' : 'Subscribers'} (
+                                {story.analytics?.subscribersCount ??
+                                  story.analytics?.newsletterSignups ??
+                                  0}
+                                )
+                              </span>
+                            </button>
                             <a
                               href={`/embed/${encodeURIComponent(story.id)}`}
                               target="_blank"
@@ -2467,6 +2522,16 @@ export default function StoryStudioClient({
           </div>
         </aside>
       </div>
+
+      {subscribersDrawerStory ? (
+        <StorySubscribersDrawer
+          storyId={subscribersDrawerStory.id}
+          storyTitle={subscribersDrawerStory.title}
+          language={language}
+          onClose={() => setSubscribersDrawerStory(null)}
+          onSubscriberCountChange={handleSubscriberCountChange}
+        />
+      ) : null}
     </div>
   );
 }
