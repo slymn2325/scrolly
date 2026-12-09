@@ -66,7 +66,14 @@
     },
     "sourceName": "NASA Planetary Fact Sheet",
     "sourceUrl": "https://science.nasa.gov/venus/facts/",
-    "visualQuery": "venus planet space"
+    "visualQuery": "venus planet space",
+    "cardType": "fact",
+    "seriesSlug": "space-series-1",
+    "relatedSlugs": [
+      "magnetar-magnetic-field-stretches-atoms-into-needles",
+      "diamond-rain-on-neptune-and-uranus",
+      "birthday-paradox-23-people-exceeds-50-percent"
+    ]
   },
   {
     "id": "space-02",
@@ -135,7 +142,14 @@
     },
     "sourceName": "NASA Goddard Space Flight Center",
     "sourceUrl": "https://svs.gsfc.nasa.gov/10232",
-    "visualQuery": "neutron star magnetic"
+    "visualQuery": "neutron star magnetic",
+    "cardType": "fact",
+    "seriesSlug": "space-series-1",
+    "relatedSlugs": [
+      "raindrops-on-saturns-moon-titan-fall-6-times-slower",
+      "a-day-on-venus-is-longer-than-a-year",
+      "survivorship-bias-abraham-wald-ww2-planes"
+    ]
   },
   {
     "id": "space-03",
@@ -204,7 +218,14 @@
     },
     "sourceName": "NASA Solar System Exploration",
     "sourceUrl": "https://science.nasa.gov/saturn/moons/titan/",
-    "visualQuery": "saturn moon titan"
+    "visualQuery": "saturn moon titan",
+    "cardType": "fact",
+    "seriesSlug": "space-series-1",
+    "relatedSlugs": [
+      "footprints-on-the-moon-last-millions-of-years",
+      "magnetar-magnetic-field-stretches-atoms-into-needles",
+      "monty-hall-problem-switching-doubles-odds"
+    ]
   },
   {
     "id": "space-04",
@@ -255,7 +276,14 @@
     },
     "sourceName": "NASA Apollo Archive",
     "sourceUrl": "https://starchild.gsfc.nasa.gov/docs/StarChild/space_level2/apollo11.html",
-    "visualQuery": "astronaut moon footprint"
+    "visualQuery": "astronaut moon footprint",
+    "cardType": "fact",
+    "seriesSlug": "space-series-1",
+    "relatedSlugs": [
+      "sun-holds-99-percent-of-solar-system-mass",
+      "raindrops-on-saturns-moon-titan-fall-6-times-slower",
+      "benfords-law-30-percent-of-numbers-start-with-one"
+    ]
   },
   {
     "id": "space-05",
@@ -324,7 +352,14 @@
     },
     "sourceName": "NASA Solar System Exploration",
     "sourceUrl": "https://science.nasa.gov/sun/facts/",
-    "visualQuery": "solar flare sun"
+    "visualQuery": "solar flare sun",
+    "cardType": "fact",
+    "seriesSlug": "space-series-1",
+    "relatedSlugs": [
+      "cold-welding-in-outer-space",
+      "footprints-on-the-moon-last-millions-of-years",
+      "simpsons-paradox-trend-reverses-when-groups-combine"
+    ]
   },
   {
     "id": "space-06",
@@ -375,7 +410,14 @@
     },
     "sourceName": "European Space Agency (ESA)",
     "sourceUrl": "https://en.wikipedia.org/wiki/Cold_welding",
-    "visualQuery": "spacecraft satellite orbit"
+    "visualQuery": "spacecraft satellite orbit",
+    "cardType": "fact",
+    "seriesSlug": "space-series-1",
+    "relatedSlugs": [
+      "center-of-milky-way-contains-raspberry-flavor-molecule",
+      "sun-holds-99-percent-of-solar-system-mass",
+      "bayes-theorem-base-rate-fallacy-99-percent-test"
+    ]
   },
   {
     "id": "space-07",
@@ -426,7 +468,14 @@
     },
     "sourceName": "Max Planck Institute for Radio Astronomy",
     "sourceUrl": "https://en.wikipedia.org/wiki/Ethyl_formate",
-    "visualQuery": "colorful space nebula"
+    "visualQuery": "colorful space nebula",
+    "cardType": "fact",
+    "seriesSlug": "space-series-1",
+    "relatedSlugs": [
+      "saturn-is-less-dense-than-water",
+      "cold-welding-in-outer-space",
+      "gamblers-fallacy-coins-have-no-memory"
+    ]
   },
   {
     "id": "space-08",
@@ -477,7 +526,23 @@
     },
     "sourceName": "NASA Saturn Fact Sheet",
     "sourceUrl": "https://science.nasa.gov/saturn/facts/",
-    "visualQuery": "saturn planet rings"
+    "visualQuery": "saturn planet rings",
+    "cardType": "myth_fact",
+    "mythFact": {
+      "claim": "Saturn’s average density is lower than that of liquid water.",
+      "claim_en": "Saturn’s average density is lower than that of liquid water.",
+      "claim_tr": "Satürn’ün ortalama yoğunluğu sıvı suyun yoğunluğundan daha düşüktür.",
+      "verdict": "fact",
+      "explanation": "Composed primarily of hydrogen and helium, Saturn has a mean density of about 0.687 g/cm³—less than water’s 1.0 g/cm³.",
+      "explanation_en": "Composed primarily of hydrogen and helium, Saturn has a mean density of about 0.687 g/cm³—less than water’s 1.0 g/cm³.",
+      "explanation_tr": "Büyük ölçüde hidrojen ve helyumdan oluşan Satürn’ün ortalama yoğunluğu yaklaşık 0,687 g/cm³’tür; yani suyun 1,0 g/cm³ yoğunluğundan düşüktür."
+    },
+    "seriesSlug": "space-series-2",
+    "relatedSlugs": [
+      "sunsets-on-mars-appear-blue",
+      "center-of-milky-way-contains-raspberry-flavor-molecule",
+      "average-trap-zero-pilots-fit-the-average-cockpit"
+    ]
   },
   {
     "id": "space-09",
@@ -528,7 +593,23 @@
     },
     "sourceName": "NASA Mars Curiosity Observations",
     "sourceUrl": "https://science.nasa.gov/image-article/apod-2015-may-12-two-worlds-one-sun/",
-    "visualQuery": "mars sunset horizon"
+    "visualQuery": "mars sunset horizon",
+    "cardType": "myth_fact",
+    "mythFact": {
+      "claim": "Because Mars is the Red Planet, sunsets on Mars glow bright red just like sunsets on Earth.",
+      "claim_en": "Because Mars is the Red Planet, sunsets on Mars glow bright red just like sunsets on Earth.",
+      "claim_tr": "Mars Kızıl Gezegen olduğu için Mars’taki gün batımları da tıpkı Dünya’daki gibi parlak kırmızı renkte görünür.",
+      "verdict": "myth",
+      "explanation": "Fine Martian dust scatters red light during the day but scatters blue light forward near the Sun at low angles, giving Martian sunsets a cool blue glow.",
+      "explanation_en": "Fine Martian dust scatters red light during the day but scatters blue light forward near the Sun at low angles, giving Martian sunsets a cool blue glow.",
+      "explanation_tr": "İnce Mars tozu gündüz kırmızı ışığı saçarken, Güneş ufka indiğinde mavi ışığı ileri yönde saçar; bu yüzden Mars’ta gün batımları mavi tonda görünür."
+    },
+    "seriesSlug": "space-series-2",
+    "relatedSlugs": [
+      "voyager-1-signals-from-over-24-billion-km-away",
+      "saturn-is-less-dense-than-water",
+      "correlation-does-not-imply-causation-ice-cream-sunburn"
+    ]
   },
   {
     "id": "space-10",
@@ -579,7 +660,60 @@
     },
     "sourceName": "NASA Jet Propulsion Laboratory",
     "sourceUrl": "https://science.nasa.gov/mission/voyager/where-are-voyager-1-and-voyager-2-now/",
-    "visualQuery": "voyager space probe"
+    "visualQuery": "voyager space probe",
+    "cardType": "timeline",
+    "timelineEvents": [
+      {
+        "id": "v1",
+        "year": "1977",
+        "sortYear": 1977,
+        "title": "Voyager 1 launches from Cape Canaveral",
+        "title_en": "Voyager 1 launches from Cape Canaveral",
+        "title_tr": "Voyager 1 Cape Canaveral’dan fırlatıldı",
+        "detail": "Launched 16 days after Voyager 2 on a faster trajectory toward the outer planets.",
+        "detail_en": "Launched 16 days after Voyager 2 on a faster trajectory toward the outer planets.",
+        "detail_tr": "Voyager 2’den 16 gün sonra dış gezegenlere daha hızlı bir yörüngeyle yola çıktı."
+      },
+      {
+        "id": "v2",
+        "year": "1979",
+        "sortYear": 1979,
+        "title": "Jupiter flyby reveals active volcanoes on Io",
+        "title_en": "Jupiter flyby reveals active volcanoes on Io",
+        "title_tr": "Jüpiter yakın geçişinde Io’daki aktif yanardağlar keşfedildi",
+        "detail": "Voyager 1 captured the first evidence of active volcanism beyond Earth.",
+        "detail_en": "Voyager 1 captured the first evidence of active volcanism beyond Earth.",
+        "detail_tr": "Dünya dışındaki ilk aktif volkanizma kanıtı Voyager 1 kameralarıyla görüntülendi."
+      },
+      {
+        "id": "v3",
+        "year": "1990",
+        "sortYear": 1990,
+        "title": "Turns back to capture the Pale Blue Dot portrait",
+        "title_en": "Turns back to capture the Pale Blue Dot portrait",
+        "title_tr": "Geriye dönüp Soluk Mavi Nokta fotoğrafını çekti",
+        "detail": "From 6 billion kilometers away, Earth appeared as a fraction of a single pixel.",
+        "detail_en": "From 6 billion kilometers away, Earth appeared as a fraction of a single pixel.",
+        "detail_tr": "6 milyar kilometre uzaklıktan Dünya tek bir pikselin küçücük bir parçası olarak göründü."
+      },
+      {
+        "id": "v4",
+        "year": "2012",
+        "sortYear": 2012,
+        "title": "Crosses the heliopause into interstellar space",
+        "title_en": "Crosses the heliopause into interstellar space",
+        "title_tr": "Helyopozu aşarak yıldızlararası uzaya girdi",
+        "detail": "Voyager 1 became the first human-made spacecraft to leave the Sun’s magnetic bubble.",
+        "detail_en": "Voyager 1 became the first human-made spacecraft to leave the Sun’s magnetic bubble.",
+        "detail_tr": "Güneş’in manyetik balonunu aşan ilk insan yapımı uzay aracı oldu."
+      }
+    ],
+    "seriesSlug": "space-series-2",
+    "relatedSlugs": [
+      "olympus-mons-three-times-everest",
+      "sunsets-on-mars-appear-blue",
+      "empirical-rule-68-95-99-7-normal-distribution"
+    ]
   },
   {
     "id": "space-olympus-mons",
@@ -651,7 +785,14 @@
     },
     "sourceName": "NASA Science — Mars Exploration",
     "sourceUrl": "https://science.nasa.gov/mars/facts/",
-    "visualQuery": "mars volcano olympus"
+    "visualQuery": "mars volcano olympus",
+    "cardType": "fact",
+    "seriesSlug": "space-series-2",
+    "relatedSlugs": [
+      "teaspoon-of-neutron-star-weight",
+      "voyager-1-signals-from-over-24-billion-km-away",
+      "birthday-paradox-23-people-exceeds-50-percent"
+    ]
   },
   {
     "id": "space-neutron-teaspoon",
@@ -722,7 +863,14 @@
     },
     "sourceName": "NASA Imagine the Universe — Neutron Stars",
     "sourceUrl": "https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html",
-    "visualQuery": "neutron star space"
+    "visualQuery": "neutron star space",
+    "cardType": "fact",
+    "seriesSlug": "space-series-2",
+    "relatedSlugs": [
+      "diamond-rain-on-neptune-and-uranus",
+      "olympus-mons-three-times-everest",
+      "survivorship-bias-abraham-wald-ww2-planes"
+    ]
   },
   {
     "id": "space-diamond-rain",
@@ -793,6 +941,13 @@
     },
     "sourceName": "Nature Physics — diamond formation in compressed hydrocarbons",
     "sourceUrl": "https://www.nature.com/articles/nphys4257",
-    "visualQuery": "neptune planet diamond"
+    "visualQuery": "neptune planet diamond",
+    "cardType": "fact",
+    "seriesSlug": "space-series-2",
+    "relatedSlugs": [
+      "a-day-on-venus-is-longer-than-a-year",
+      "teaspoon-of-neutron-star-weight",
+      "monty-hall-problem-switching-doubles-odds"
+    ]
   }
 ]

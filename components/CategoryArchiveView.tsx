@@ -23,16 +23,16 @@ import {
 } from '@/i18n/translations';
 import { CATEGORY_PAGE_SIZE, categoryPagePath, categoryPageUrl } from '@/lib/categoryPages';
 import { getFactsByCategoryServer } from '@/lib/db';
+import { buildThinGuardedCategoryHreflang } from '@/lib/factMultilingual';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
 import { fitDocumentTitle } from '@/utils/factSeo';
 import {
   buildCategoryHref,
-  buildFactHref,
   CATEGORY_ROUTE_SLUGS,
   categoryIdToRouteSlug,
   categoryRouteSlugToId,
-  getFactPrimarySlug,
+  getFactUrl,
   isRetiredDuplicateFact,
 } from '@/utils/factsData';
 import { CATEGORY_ILLUSTRATION_MAP, CATEGORY_SUB_ICON_MAP } from '@/utils/fluentAssets';
@@ -68,9 +68,18 @@ export async function buildCategoryMetadata(
 
   const catMeta = getCategoryMeta(categoryId);
   const canonicalSlug = categoryIdToRouteSlug(categoryId);
+  const fetchedCategoryFacts = await getFactsByCategoryServer(categoryId);
+  const categoryFacts = fetchedCategoryFacts.filter(
+    (fact) => !isRetiredDuplicateFact(fact)
+  );
   const trUrl = categoryPageUrl(canonicalSlug, 'tr', page);
   const enUrl = categoryPageUrl(canonicalSlug, 'en', page);
   const canonicalUrl = lang === 'en' ? enUrl : trUrl;
+  const languages = buildThinGuardedCategoryHreflang(categoryFacts, canonicalSlug, page) ?? {
+    tr: trUrl,
+    en: enUrl,
+    'x-default': trUrl,
+  };
   const description = CATEGORY_DESCRIPTIONS[categoryId][lang];
   const pageLabel = page > 1 ? ` (${page})` : '';
   const title = selectCategoryTitle(catMeta.label[lang], lang, pageLabel);
@@ -81,11 +90,7 @@ export async function buildCategoryMetadata(
     description,
     alternates: {
       canonical: canonicalUrl,
-      languages: {
-        tr: trUrl,
-        en: enUrl,
-        'x-default': trUrl,
-      },
+      languages,
     },
     openGraph: {
       title,
@@ -171,7 +176,7 @@ export default async function CategoryArchiveView({
         itemListElement: schemaListFacts.map((fact, idx) => ({
           '@type': 'ListItem',
           position: idx + 1,
-          url: `https://scrolly.live${buildFactHref(getFactPrimarySlug(fact), lang)}`,
+          url: `https://scrolly.live${getFactUrl(fact, lang)}`,
           name: fact[lang].title,
         })),
       },
@@ -358,8 +363,7 @@ export default async function CategoryArchiveView({
             <div className="grid gap-4 sm:grid-cols-2">
               {pageFacts.map((fact) => {
                 const factContent = fact[lang];
-                const primarySlug = getFactPrimarySlug(fact);
-                const factHref = buildFactHref(primarySlug, lang);
+                const factHref = getFactUrl(fact, lang);
                 const sourceName =
                   factContent.sourceName ||
                   fact.sourceName ||
