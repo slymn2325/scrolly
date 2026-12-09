@@ -1,4 +1,9 @@
 import type { CategoryFilter } from '@/i18n/translations';
+import {
+  sanitizeAttribution,
+  toDbAttributionFields,
+  type FirstTouchAttribution,
+} from '@/lib/attribution';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
 import { getMemoryDuelMap } from '@/lib/duelServer';
 import {
@@ -43,6 +48,14 @@ export interface PersistedProfileDto {
   learningLangs?: EnabledLanguageCode[];
   activeTargetLang?: EnabledLanguageCode | null;
   weeklyDigestOptIn?: boolean;
+  acquisitionSource?: string | null;
+  acquisitionMedium?: string | null;
+  acquisitionCampaign?: string | null;
+  acquisitionRef?: string | null;
+  landingPath?: string | null;
+  referrerHost?: string | null;
+  firstTouchAttribution?: FirstTouchAttribution | null;
+  createdAt?: string;
   updatedAt: string;
 }
 
@@ -69,6 +82,7 @@ export interface ProfileUpsertInput {
   learningLangs?: string[];
   activeTargetLang?: string | null;
   weeklyDigestOptIn?: boolean;
+  attribution?: FirstTouchAttribution | null;
   reset?: boolean;
   existingProfile?: PersistedProfileDto | null;
 }
@@ -116,10 +130,31 @@ const VALID_CATEGORY_IDS = new Set<CategoryId>([
   'everyday_physics',
 ]);
 
+export interface MemoryGrowthEvent {
+  deviceId: string;
+  userId: string | null;
+  eventSlug: string;
+  category: string;
+  eventType: string;
+  meta: Record<string, unknown>;
+  acquisitionSource: string | null;
+  acquisitionMedium: string | null;
+  acquisitionCampaign: string | null;
+  createdAt: string;
+}
+
 declare global {
   var __scrollyMemoryProfiles: Map<string, PersistedProfileDto> | undefined;
   var __scrollyMemoryQuizSubmissions: MemoryQuizSubmission[] | undefined;
+  var __scrollyMemoryGrowthEvents: MemoryGrowthEvent[] | undefined;
   var __scrollyRecentSubmissions: Map<string, number> | undefined;
+}
+
+export function getMemoryGrowthEvents(): MemoryGrowthEvent[] {
+  if (!globalThis.__scrollyMemoryGrowthEvents) {
+    globalThis.__scrollyMemoryGrowthEvents = [];
+  }
+  return globalThis.__scrollyMemoryGrowthEvents;
 }
 
 export function getMemoryProfileMap(): Map<string, PersistedProfileDto> {
@@ -594,6 +629,14 @@ export async function getProfileByDeviceId(
     learning_langs: unknown;
     active_target_lang: string | null;
     weekly_digest_opt_in: boolean | null;
+    acquisition_source: string | null;
+    acquisition_medium: string | null;
+    acquisition_campaign: string | null;
+    acquisition_ref: string | null;
+    landing_path: string | null;
+    referrer_host: string | null;
+    first_touch_attribution: unknown;
+    created_at: Date | string | null;
     updated_at: Date | string | null;
   }>(
     `SELECT device_id, user_id, username, handle, xp, weekly_xp, daily_best_score,
@@ -601,6 +644,8 @@ export async function getProfileByDeviceId(
             seen_ids, favorite_ids, liked_ids, vocab_notebook,
             category_weights, category_accuracy, badges,
             ui_lang, native_lang, learning_langs, active_target_lang, weekly_digest_opt_in,
+            acquisition_source, acquisition_medium, acquisition_campaign, acquisition_ref,
+            landing_path, referrer_host, first_touch_attribution, created_at,
             updated_at
      FROM profiles
      WHERE device_id = $1`,
@@ -640,6 +685,19 @@ export async function getProfileByDeviceId(
       learningLangs,
       activeTargetLang,
       weeklyDigestOptIn: Boolean(row.weekly_digest_opt_in),
+      acquisitionSource: row.acquisition_source ?? null,
+      acquisitionMedium: row.acquisition_medium ?? null,
+      acquisitionCampaign: row.acquisition_campaign ?? null,
+      acquisitionRef: row.acquisition_ref ?? null,
+      landingPath: row.landing_path ?? null,
+      referrerHost: row.referrer_host ?? null,
+      firstTouchAttribution: sanitizeAttribution(row.first_touch_attribution),
+      createdAt:
+        row.created_at instanceof Date
+          ? row.created_at.toISOString()
+          : row.created_at
+            ? String(row.created_at)
+            : undefined,
       updatedAt:
         row.updated_at instanceof Date
           ? row.updated_at.toISOString()
@@ -662,6 +720,8 @@ export async function upsertProfileState(
   if (input.reset) {
     const username = sanitizeUsername(input.username);
     const handle = sanitizeHandle(input.handle);
+    const prevMem = memOnly ? getMemoryProfileMap().get(cleanId) ?? null : null;
+    const incomingAttr = toDbAttributionFields(input.attribution);
     const resetProfile: PersistedProfileDto = {
       deviceId: cleanId,
       userId: null,
@@ -685,6 +745,14 @@ export async function upsertProfileState(
       learningLangs: ['en'],
       activeTargetLang: 'en',
       weeklyDigestOptIn: false,
+      acquisitionSource: prevMem?.acquisitionSource ?? incomingAttr.acquisitionSource,
+      acquisitionMedium: prevMem?.acquisitionMedium ?? incomingAttr.acquisitionMedium,
+      acquisitionCampaign: prevMem?.acquisitionCampaign ?? incomingAttr.acquisitionCampaign,
+      acquisitionRef: prevMem?.acquisitionRef ?? incomingAttr.acquisitionRef,
+      landingPath: prevMem?.landingPath ?? incomingAttr.landingPath,
+      referrerHost: prevMem?.referrerHost ?? incomingAttr.referrerHost,
+      firstTouchAttribution: prevMem?.firstTouchAttribution ?? incomingAttr.firstTouchAttribution,
+      createdAt: prevMem?.createdAt ?? new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
 
@@ -702,6 +770,8 @@ export async function upsertProfileState(
         seen_ids, favorite_ids, liked_ids, vocab_notebook,
         category_weights, category_accuracy, badges,
         ui_lang, native_lang, learning_langs, active_target_lang, weekly_digest_opt_in,
+        acquisition_source, acquisition_medium, acquisition_campaign, acquisition_ref,
+        landing_path, referrer_host, first_touch_attribution,
         updated_at
       ) VALUES (
         $1, NULL, $2, $3, 0, 0, 0,
@@ -709,6 +779,7 @@ export async function upsertProfileState(
         '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb,
         '{}'::jsonb, '{}'::jsonb, '[]'::jsonb,
         NULL, NULL, '{"en"}'::text[], 'en', FALSE,
+        $4, $5, $6, $7, $8, $9, $10::jsonb,
         NOW()
       )
       ON CONFLICT (device_id) DO UPDATE SET
@@ -734,9 +805,27 @@ export async function upsertProfileState(
         learning_langs = '{"en"}'::text[],
         active_target_lang = 'en',
         weekly_digest_opt_in = FALSE,
+        acquisition_source = COALESCE(profiles.acquisition_source, EXCLUDED.acquisition_source),
+        acquisition_medium = COALESCE(profiles.acquisition_medium, EXCLUDED.acquisition_medium),
+        acquisition_campaign = COALESCE(profiles.acquisition_campaign, EXCLUDED.acquisition_campaign),
+        acquisition_ref = COALESCE(profiles.acquisition_ref, EXCLUDED.acquisition_ref),
+        landing_path = COALESCE(profiles.landing_path, EXCLUDED.landing_path),
+        referrer_host = COALESCE(profiles.referrer_host, EXCLUDED.referrer_host),
+        first_touch_attribution = COALESCE(profiles.first_touch_attribution, EXCLUDED.first_touch_attribution),
         updated_at = NOW()
       RETURNING updated_at`,
-      [cleanId, username, handle]
+      [
+        cleanId,
+        username,
+        handle,
+        incomingAttr.acquisitionSource,
+        incomingAttr.acquisitionMedium,
+        incomingAttr.acquisitionCampaign,
+        incomingAttr.acquisitionRef,
+        incomingAttr.landingPath,
+        incomingAttr.referrerHost,
+        incomingAttr.firstTouchAttribution ? JSON.stringify(incomingAttr.firstTouchAttribution) : null,
+      ]
     );
     resetProfile.updatedAt =
       res.rows[0]?.updated_at instanceof Date
@@ -839,6 +928,16 @@ export async function upsertProfileState(
       ? input.weeklyDigestOptIn
       : Boolean(prev?.weeklyDigestOptIn);
 
+  const incomingAttr = toDbAttributionFields(input.attribution);
+  const nextAcquisitionSource = prev?.acquisitionSource ?? incomingAttr.acquisitionSource;
+  const nextAcquisitionMedium = prev?.acquisitionMedium ?? incomingAttr.acquisitionMedium;
+  const nextAcquisitionCampaign = prev?.acquisitionCampaign ?? incomingAttr.acquisitionCampaign;
+  const nextAcquisitionRef = prev?.acquisitionRef ?? incomingAttr.acquisitionRef;
+  const nextLandingPath = prev?.landingPath ?? incomingAttr.landingPath;
+  const nextReferrerHost = prev?.referrerHost ?? incomingAttr.referrerHost;
+  const nextFirstTouchAttribution =
+    prev?.firstTouchAttribution ?? incomingAttr.firstTouchAttribution;
+
   const nextProfile: PersistedProfileDto = {
     deviceId: cleanId,
     userId: nextUserId,
@@ -862,6 +961,14 @@ export async function upsertProfileState(
     learningLangs: nextLearningLangs,
     activeTargetLang: nextActiveTargetLang,
     weeklyDigestOptIn: nextWeeklyDigestOptIn,
+    acquisitionSource: nextAcquisitionSource,
+    acquisitionMedium: nextAcquisitionMedium,
+    acquisitionCampaign: nextAcquisitionCampaign,
+    acquisitionRef: nextAcquisitionRef,
+    landingPath: nextLandingPath,
+    referrerHost: nextReferrerHost,
+    firstTouchAttribution: nextFirstTouchAttribution,
+    createdAt: prev?.createdAt ?? new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
 
@@ -879,6 +986,8 @@ export async function upsertProfileState(
       seen_ids, favorite_ids, liked_ids, vocab_notebook,
       category_weights, category_accuracy, badges,
       ui_lang, native_lang, learning_langs, active_target_lang, weekly_digest_opt_in,
+      acquisition_source, acquisition_medium, acquisition_campaign, acquisition_ref,
+      landing_path, referrer_host, first_touch_attribution,
       updated_at
     ) VALUES (
       $1, $2, $3, $4, $5, $6, $7,
@@ -886,6 +995,7 @@ export async function upsertProfileState(
       $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb,
       $15::jsonb, $16::jsonb, $17::jsonb,
       $18, $19, $20::text[], $21, $22,
+      $23, $24, $25, $26, $27, $28, $29::jsonb,
       NOW()
     )
     ON CONFLICT (device_id) DO UPDATE SET
@@ -925,6 +1035,13 @@ export async function upsertProfileState(
       learning_langs = EXCLUDED.learning_langs,
       active_target_lang = COALESCE(EXCLUDED.active_target_lang, profiles.active_target_lang),
       weekly_digest_opt_in = EXCLUDED.weekly_digest_opt_in,
+      acquisition_source = COALESCE(profiles.acquisition_source, EXCLUDED.acquisition_source),
+      acquisition_medium = COALESCE(profiles.acquisition_medium, EXCLUDED.acquisition_medium),
+      acquisition_campaign = COALESCE(profiles.acquisition_campaign, EXCLUDED.acquisition_campaign),
+      acquisition_ref = COALESCE(profiles.acquisition_ref, EXCLUDED.acquisition_ref),
+      landing_path = COALESCE(profiles.landing_path, EXCLUDED.landing_path),
+      referrer_host = COALESCE(profiles.referrer_host, EXCLUDED.referrer_host),
+      first_touch_attribution = COALESCE(profiles.first_touch_attribution, EXCLUDED.first_touch_attribution),
       updated_at = NOW()`,
     [
       cleanId,
@@ -949,6 +1066,13 @@ export async function upsertProfileState(
       nextLearningLangs,
       nextActiveTargetLang,
       nextWeeklyDigestOptIn,
+      incomingAttr.acquisitionSource,
+      incomingAttr.acquisitionMedium,
+      incomingAttr.acquisitionCampaign,
+      incomingAttr.acquisitionRef,
+      incomingAttr.landingPath,
+      incomingAttr.referrerHost,
+      incomingAttr.firstTouchAttribution ? JSON.stringify(incomingAttr.firstTouchAttribution) : null,
     ]
   );
 

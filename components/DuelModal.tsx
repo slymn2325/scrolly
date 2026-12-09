@@ -32,12 +32,18 @@ import GiphyReactionPicker, {
   type GiphyReactionItemDisplay,
   type ReactionGifSelection,
 } from '@/components/GiphyReactionPicker';
+import type { AppLocale } from '@/lib/locale';
+import {
+  formatUiString,
+  getSyncUiStrings,
+  loadUiStrings,
+  type UiStrings,
+} from '@/i18n/lazyLoader';
 import {
   CATEGORIES,
   CATEGORY_SELECTOR_OPTIONS,
   type CategoryFilter,
   type Language,
-  translations,
 } from '@/i18n/translations';
 import {
   getArenaRoundRemainingSec,
@@ -96,6 +102,8 @@ export interface DuelChallengeConfig {
 interface DuelModalProps {
   open: boolean;
   lang: Language;
+  uiLang?: AppLocale | string;
+  uiStrings?: UiStrings;
   defaultNickname?: string;
   playerId?: string;
   userXp?: number;
@@ -168,10 +176,10 @@ function clearPersistedDuelLobby(): void {
   }
 }
 
-function createSimulatedBotPlayer(lang: Language): ScrollaPlayer {
+function createSimulatedBotPlayer(): ScrollaPlayer {
   return {
     id: BOT_PLAYER_ID,
-    name: lang === 'tr' ? 'Scrolla Bot (Test)' : 'Scrolla Bot (Test)',
+    name: 'Scrolla Bot (Test)',
     emoji: '🤖',
     ready: true,
     score: null,
@@ -258,6 +266,8 @@ async function createArenaAwareRoom(params: {
 export default function DuelModal({
   open,
   lang,
+  uiLang,
+  uiStrings: propUiStrings,
   defaultNickname,
   playerId: propPlayerId,
   userXp = 0,
@@ -273,7 +283,27 @@ export default function DuelModal({
   onClose,
   onButtonPop,
 }: DuelModalProps) {
-  const t = translations[lang];
+  const effectiveUiLang = uiLang ?? lang;
+  const [loadedStrings, setLoadedStrings] = useState<UiStrings | null>(null);
+  useEffect(() => {
+    if (propUiStrings) {
+      setLoadedStrings(null);
+      return;
+    }
+    if (effectiveUiLang === 'tr' || effectiveUiLang === 'en') {
+      setLoadedStrings(null);
+      return;
+    }
+    let cancelled = false;
+    void loadUiStrings(effectiveUiLang).then((strings) => {
+      if (!cancelled) setLoadedStrings(strings);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveUiLang, propUiStrings]);
+
+  const t = propUiStrings ?? loadedStrings ?? getSyncUiStrings(effectiveUiLang);
   const isPage = presentation === 'page';
 
   const [nickname, setNickname] = useState<string>(defaultNickname || t.duelDefaultName);
@@ -388,11 +418,11 @@ export default function DuelModal({
     if (isBotPractice && room.players.length < 2) {
       return {
         ...room,
-        players: [...room.players, createSimulatedBotPlayer(lang)],
+        players: [...room.players, createSimulatedBotPlayer()],
       };
     }
     return room;
-  }, [botLocalRoom, isBotPractice, lang, room]);
+  }, [botLocalRoom, isBotPractice, room]);
 
   const applyRoomSync = useCallback(
     (nextRoom: ScrollaRoom, serverNowMs?: number, options?: { fromMutation?: boolean }) => {
@@ -425,11 +455,7 @@ export default function DuelModal({
       const extracted = extractInviteCode(rawCode, 'duel');
       const code = normalizeRoomCode(extracted || rawCode);
       if (!isShortRoomCode(code)) {
-        setErrorMsg(
-          lang === 'tr'
-            ? 'Geçerli 6 haneli bir oda kodu veya davet linki gir (ör. K8M2P9).'
-            : 'Enter a valid 6-character room code or invite URL (e.g. K8M2P9).'
-        );
+        setErrorMsg(t.duelErrInvalidCode);
         return;
       }
 
@@ -446,25 +472,13 @@ export default function DuelModal({
 
       if (!res.ok || !res.room) {
         if (res.error === 'kicked_by_host') {
-          setErrorMsg(
-            lang === 'tr'
-              ? 'Lobi lideri seni bu odadan çıkardı.'
-              : 'The room leader removed you from this room.'
-          );
+          setErrorMsg(t.duelErrKicked);
         } else if (res.error === 'room_full') {
-          setErrorMsg(
-            lang === 'tr' ? 'Bu Scrolla odası kapasitesine ulaştı.' : 'This Scrolla room is already full.'
-          );
+          setErrorMsg(t.duelErrRoomFull);
         } else if (res.error === 'match_already_started') {
-          setErrorMsg(
-            lang === 'tr' ? 'Bu maç çoktan başladı.' : 'This match has already started.'
-          );
+          setErrorMsg(t.duelErrMatchStarted);
         } else {
-          setErrorMsg(
-            lang === 'tr'
-              ? 'Oda bulunamadı veya süresi doldu.'
-              : 'Room not found or expired.'
-          );
+          setErrorMsg(t.duelErrRoomNotFound);
         }
         return;
       }
@@ -475,7 +489,16 @@ export default function DuelModal({
       applyRoomSync(res.room, res.serverNowMs, { fromMutation: true });
       setPhase('lobby');
     },
-    [applyRoomSync, cleanName, lang, myPlayerId]
+    [
+      applyRoomSync,
+      cleanName,
+      myPlayerId,
+      t.duelErrInvalidCode,
+      t.duelErrKicked,
+      t.duelErrMatchStarted,
+      t.duelErrRoomFull,
+      t.duelErrRoomNotFound,
+    ]
   );
 
   // Initialize modal fields strictly when opening (never reset nickname or active lobby while polling/re-rendering)
@@ -617,7 +640,6 @@ export default function DuelModal({
   useEffect(() => {
     if (!open || phase !== 'lobby' || !room?.code || botLocalRoom) return;
     const roomCode = room.code;
-
     return subscribeToScrollaRoom(roomCode, myPlayerId, {
       shouldSkipPoll: () => busyActionRef.current === 'ready' || busyActionRef.current === 'start',
       onKicked: () => {
@@ -629,18 +651,14 @@ export default function DuelModal({
         setCountdownSec(null);
         autoJoinedCodeRef.current = null;
         onClearRoomCode?.();
-        setErrorMsg(
-          lang === 'tr'
-            ? 'Lobi lideri seni odadan çıkardı.'
-            : 'You were removed by the room leader.'
-        );
+        setErrorMsg(t.duelErrRemovedByHost);
       },
       onRoom: (nextRoom, serverNowMs) => {
         if (busyActionRef.current === 'ready' || busyActionRef.current === 'start') return;
         applyRoomSync(nextRoom, serverNowMs);
       },
     });
-  }, [open, phase, room?.code, botLocalRoom, myPlayerId, applyRoomSync, lang, onClearRoomCode]);
+  }, [open, phase, room?.code, botLocalRoom, myPlayerId, applyRoomSync, onClearRoomCode, t.duelErrRemovedByHost]);
 
   // Synchronized 5-second server-timestamp countdown & live Arena round timer
   useEffect(() => {
@@ -770,7 +788,7 @@ export default function DuelModal({
             finishedAt: null,
             joinedAt: nowIso,
           },
-          createSimulatedBotPlayer(lang),
+          createSimulatedBotPlayer(),
         ],
         kickedIds: [],
         status: 'lobby',
@@ -800,11 +818,7 @@ export default function DuelModal({
     setBusyAction(null);
 
     if (!res.ok || !res.room) {
-      setErrorMsg(
-        lang === 'tr'
-          ? 'Oda kurulamadı, lütfen tekrar dene.'
-          : 'Could not create room, please retry.'
-      );
+      setErrorMsg(t.duelErrCreateFailed);
       return;
     }
 
@@ -909,11 +923,7 @@ export default function DuelModal({
       const everyoneReady =
         activeRoom.players.length === 2 && activeRoom.players.every((p) => p.ready);
       if (!everyoneReady) {
-        setErrorMsg(
-          lang === 'tr'
-            ? 'Başlamak için önce "Hazır Ol" butonuna bas.'
-            : 'Press "Ready Up" first to start.'
-        );
+        setErrorMsg(t.duelErrReadyFirst);
         return;
       }
       const startsAt = new Date(Date.now() + 5000).toISOString();
@@ -937,13 +947,9 @@ export default function DuelModal({
     } else if (res.error) {
       setErrorMsg(
         res.error === 'players_not_ready'
-          ? lang === 'tr'
-            ? 'İki oyuncu da Hazır Ol basmalı.'
-            : 'Both players must press Ready Up.'
+          ? t.duelErrBothMustReady
           : res.error === 'waiting_for_opponent'
-            ? lang === 'tr'
-              ? 'Başlamak için en az 2 oyuncu katılmalı.'
-              : 'At least 2 players must join to start.'
+            ? t.duelErrMinPlayers
             : res.error
       );
     }
@@ -1027,7 +1033,7 @@ export default function DuelModal({
     const origin =
       typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live';
     return duelInviteUrl(room.code, lang === 'en' ? 'en' : 'tr', origin);
-  }, [botLocalRoom, room]);
+  }, [botLocalRoom, lang, room]);
 
   const handleCopyDuel = async () => {
     if (!duelUrl) return;
@@ -1141,9 +1147,9 @@ export default function DuelModal({
         url: duelUrl || 'https://scrolly.live',
       });
       if (result.method === 'shared') {
-        setPodiumShareMsg(lang === 'tr' ? '9:16 Podyum paylaşıldı ✓' : '9:16 Podium shared ✓');
+        setPodiumShareMsg(t.duelPodiumShared);
       } else if (result.method === 'downloaded') {
-        setPodiumShareMsg(lang === 'tr' ? '9:16 Podyum indirildi ✓' : '9:16 Podium downloaded ✓');
+        setPodiumShareMsg(t.duelPodiumDownloaded);
       }
     } finally {
       setSharingPodium(false);
@@ -1151,9 +1157,20 @@ export default function DuelModal({
   };
 
   const challengeText = activeRoom
-    ? lang === 'tr'
-      ? `⚔️ ${cleanName} seni ${activeIsArena ? `Scrolla Arena (${effectiveMaxPlayers} kişilik)` : 'Scrolla 1v1'} odasına çağırıyor! Oda Kodu: ${activeRoom.code} (${activeRoom.questionCount} soru)\n${duelUrl}`
-      : `⚔️ ${cleanName} challenged you to ${activeIsArena ? `Scrolla Arena (up to ${effectiveMaxPlayers} players)` : 'Scrolla 1v1'}! Room Code: ${activeRoom.code} (${activeRoom.questionCount} qs)\n${duelUrl}`
+    ? activeIsArena
+      ? formatUiString(t.duelChallengeArena, {
+          name: cleanName,
+          max: effectiveMaxPlayers,
+          code: activeRoom.code,
+          count: activeRoom.questionCount,
+          url: duelUrl,
+        })
+      : formatUiString(t.duelChallenge1v1, {
+          name: cleanName,
+          code: activeRoom.code,
+          count: activeRoom.questionCount,
+          url: duelUrl,
+        })
     : '';
 
   const reduced = useReducedMotion() === true;
@@ -1216,7 +1233,7 @@ export default function DuelModal({
                       {t.duelTitle}
                     </h2>
                     <span className="cik-caption-2 rounded-xl bg-cik-cta px-2.5 py-0.5 text-cik-on-cta">
-                      {lang === 'tr' ? 'Canlı' : 'Live'}
+                      {t.duelLiveBadge}
                     </span>
                   </div>
                   <p className="mt-0.5 text-sm text-cik-text-2">
@@ -1244,7 +1261,7 @@ export default function DuelModal({
                 {/* Room Mode Toggle: 1v1 Duel vs Scrolla Arena (3-40 Players) */}
                 <div>
                   <p className="text-xs font-extrabold text-cik-text-2">
-                    {lang === 'tr' ? 'Oyun Modu' : 'Room Mode'}
+                    {t.duelRoomModeLabel}
                   </p>
                   <div data-testid="duel-mode-picker" className="mt-2 grid grid-cols-2 gap-2">
                     <button
@@ -1260,9 +1277,9 @@ export default function DuelModal({
                           : 'border-cik-line bg-cik-bg-elevated text-cik-text'
                       }`}
                     >
-                      <span className="text-xs font-black">1v1 {lang === 'tr' ? 'Düello' : 'Duel'}</span>
+                      <span className="text-xs font-black">{t.duelMode1v1Title}</span>
                       <span className={`text-[11px] font-semibold ${roomMode === '1v1' ? 'text-cik-on-cta/90' : 'text-cik-text-2'}`}>
-                        {lang === 'tr' ? '2 oyuncu · Birebir yarış' : '2 players · Head-to-head'}
+                        {t.duelMode1v1Desc}
                       </span>
                     </button>
                     <button
@@ -1280,7 +1297,7 @@ export default function DuelModal({
                     >
                       <span className="text-xs font-black">Scrolla Arena</span>
                       <span className={`text-[11px] font-semibold ${roomMode === 'arena' ? 'text-cik-on-cta/90' : 'text-cik-text-2'}`}>
-                        {lang === 'tr' ? '3–40 oyuncu · Sınıf & Yayın' : '3–40 players · Classroom & Live'}
+                        {t.duelModeArenaDesc}
                       </span>
                     </button>
                   </div>
@@ -1290,7 +1307,7 @@ export default function DuelModal({
                   <div className="space-y-3 rounded-2xl border border-cik-line bg-cik-surface-2 p-3.5">
                     <div>
                       <div className="flex items-center justify-between text-xs font-extrabold text-cik-text-2">
-                        <span>{lang === 'tr' ? 'Maksimum Oyuncu (3–40)' : 'Max Players (3–40)'}</span>
+                        <span>{t.duelArenaMaxPlayers}</span>
                         <span className="font-mono text-cik-cta">{arenaMaxPlayers}</span>
                       </div>
                       <div data-testid="arena-max-players" className="mt-2 grid grid-cols-4 gap-2">
@@ -1317,7 +1334,7 @@ export default function DuelModal({
                         min={3}
                         max={40}
                         value={arenaMaxPlayers}
-                        aria-label={lang === 'tr' ? 'Maksimum oyuncu sayısı' : 'Maximum players'}
+                        aria-label={t.duelArenaMaxPlayersAria}
                         onChange={(e) => setArenaMaxPlayers(Number(e.target.value))}
                         className="mt-2 w-full accent-cik-cta"
                       />
@@ -1325,7 +1342,7 @@ export default function DuelModal({
 
                     <div>
                       <p className="text-xs font-extrabold text-cik-text-2">
-                        {lang === 'tr' ? 'Tur Süresi (Saniye)' : 'Seconds Per Round'}
+                        {t.duelArenaRoundSeconds}
                       </p>
                       <div data-testid="arena-round-seconds" className="mt-2 grid grid-cols-4 gap-2">
                         {ARENA_ROUND_SEC_PRESETS.map((sec) => (
@@ -1374,7 +1391,7 @@ export default function DuelModal({
                     htmlFor="duel-category-trigger"
                     className="block text-xs font-extrabold text-cik-text-2"
                   >
-                    {lang === 'tr' ? 'Konu Seç' : 'Arena Topic'}
+                    {t.duelArenaTopicLabel}
                   </label>
                   <div ref={topicDropdownRef} data-testid="duel-category-picker" className="relative mt-2">
                     <button
@@ -1410,7 +1427,7 @@ export default function DuelModal({
                     {topicMenuOpen && (
                       <div
                         role="menu"
-                        aria-label={lang === 'tr' ? 'Konu Seç' : 'Arena Topic'}
+                        aria-label={t.duelArenaTopicLabel}
                         data-testid="duel-category-menu"
                         className="absolute left-0 top-full z-40 mt-2 max-h-64 w-full overflow-y-auto rounded-2xl border border-cik-line bg-cik-bg-elevated/95 p-1.5 shadow-e3 backdrop-blur-md"
                       >
@@ -1455,7 +1472,7 @@ export default function DuelModal({
 
                 <div>
                   <p className="text-xs font-extrabold text-cik-text-2">
-                    {lang === 'tr' ? 'Soru Sayısı' : 'Question Count'}
+                    {t.duelQuestionCountLabel}
                   </p>
                   <div data-testid="duel-count-picker" className="mt-2 grid grid-cols-4 gap-2">
                     {DUEL_QUESTION_COUNTS.map((count) => {
@@ -1485,12 +1502,10 @@ export default function DuelModal({
                 <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5">
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-cik-text">
-                      {lang === 'tr' ? 'Herkese Açık Hızlı Eşleşme' : 'Public Quick-Match Lobby'}
+                      {t.duelPublicLobbyToggleTitle}
                     </p>
                     <p className="text-[11px] text-cik-text-2">
-                      {lang === 'tr'
-                        ? 'Oda kodu olmadan diğer oyuncular açık lobiler listesinde görebilir.'
-                        : 'Let other players discover and join without needing a room code.'}
+                      {t.duelPublicLobbyToggleDesc}
                     </p>
                   </div>
                   <input
@@ -1516,13 +1531,7 @@ export default function DuelModal({
                   >
                     <Swords className="h-4 w-4 shrink-0" />
                     <span>
-                      {busyAction === 'create'
-                        ? lang === 'tr'
-                          ? 'Oda kuruluyor...'
-                          : 'Creating room...'
-                        : lang === 'tr'
-                          ? 'Scrolla Odası Kur'
-                          : 'Create Scrolla Room'}
+                      {busyAction === 'create' ? t.duelCreatingRoomBtn : t.duelCreateRoomBtn}
                     </span>
                   </motion.button>
                 </div>
@@ -1533,9 +1542,7 @@ export default function DuelModal({
                   <section className="space-y-4 rounded-2xl border border-cik-line bg-cik-surface p-6 shadow-sm">
                     <p className="font-display text-lg font-bold text-cik-text">{t.duelJoinTitle}</p>
                     <p className="text-xs leading-relaxed text-cik-text-2">
-                      {lang === 'tr'
-                        ? 'Arkadaşının paylaştığı 6 haneli oda kodunu veya davet linkini yapıştırarak anında masaya otur.'
-                        : 'Paste the 6-character room code or invite link shared by your opponent to join right away.'}
+                      {t.duelJoinHelp}
                     </p>
                     <div className="flex flex-wrap items-stretch gap-2 sm:flex-nowrap">
                       <input
@@ -1571,9 +1578,7 @@ export default function DuelModal({
                             }
                           }
                         }}
-                        placeholder={
-                          lang === 'tr' ? '6 haneli kod veya link' : '6-digit code or link'
-                        }
+                        placeholder={t.duelJoinInputPlaceholder}
                         maxLength={300}
                         data-testid="duel-join-code-input"
                         aria-label={t.duelJoinTitle}
@@ -1594,7 +1599,7 @@ export default function DuelModal({
                         }`}
                       >
                         <LogIn size={18} strokeWidth={2} aria-hidden="true" />
-                        <span>{lang === 'tr' ? 'Katıl' : 'Join'}</span>
+                        <span>{t.duelJoinActionBtn}</span>
                       </button>
                     </div>
                   </section>
@@ -1606,7 +1611,7 @@ export default function DuelModal({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-bold uppercase tracking-wide text-cik-cta">
-                        {lang === 'tr' ? 'Açık Lobiler (Hızlı Eşleşme)' : 'Open Quick-Match Lobbies'}
+                        {t.duelOpenLobbiesTitle}
                       </p>
                       <button
                         type="button"
@@ -1619,18 +1624,16 @@ export default function DuelModal({
                         }}
                         className="text-[11px] font-bold text-cik-text-2 underline-offset-2 hover:text-cik-text hover:underline"
                       >
-                        {lang === 'tr' ? 'Yenile' : 'Refresh'}
+                        {t.duelOpenLobbiesRefresh}
                       </button>
                     </div>
                     {loadingPublicRooms ? (
                       <p className="text-xs text-cik-text-2">
-                        {lang === 'tr' ? 'Açık lobiler yükleniyor...' : 'Loading open lobbies...'}
+                        {t.duelOpenLobbiesLoading}
                       </p>
                     ) : publicRooms.length === 0 ? (
                       <p className="text-xs text-cik-text-2">
-                        {lang === 'tr'
-                          ? 'Şu anda açık lobi yok. Yukarıdan "Herkese Açık" seçeneğiyle ilk odayı sen kur!'
-                          : 'No open lobbies right now. Toggle Public Quick-Match to host the first one!'}
+                        {t.duelOpenLobbiesEmpty}
                       </p>
                     ) : (
                       <div className="space-y-2">
@@ -1650,7 +1653,7 @@ export default function DuelModal({
                                 </p>
                                 <p className="text-[11px] text-cik-text-2">
                                   {pub.players.length}/{maxCap} · {pub.questionCount}{' '}
-                                  {lang === 'tr' ? 'soru' : 'qs'} · #{pub.code}
+                                  {t.duelOpenLobbiesQuestionsShort} · #{pub.code}
                                 </p>
                               </div>
                               <button
@@ -1659,7 +1662,7 @@ export default function DuelModal({
                                 onClick={() => void joinRoomByCode(pub.code)}
                                 className="shrink-0 rounded-xl bg-cik-cta px-3 py-1.5 text-xs font-bold text-cik-on-cta disabled:opacity-50"
                               >
-                                {lang === 'tr' ? 'Katıl' : 'Join'}
+                                {t.duelOpenLobbiesJoinBtn}
                               </button>
                             </div>
                           );
@@ -1675,7 +1678,7 @@ export default function DuelModal({
                       className="space-y-2.5 rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm"
                     >
                       <p className="text-xs font-bold uppercase tracking-wide text-cik-text-2">
-                        {lang === 'tr' ? 'Son Maç Geçmişi' : 'Recent Match History'}
+                        {t.duelMatchHistoryTitle}
                       </p>
                       <div className="space-y-2">
                         {matchHistory.map((item) => (
@@ -1690,7 +1693,7 @@ export default function DuelModal({
                               <p className="text-[11px] text-cik-text-2">
                                 {item.mode === 'arena' ? 'Arena' : '1v1'} ·{' '}
                                 {item.participants.length}{' '}
-                                {lang === 'tr' ? 'oyuncu' : 'players'}
+                                {t.duelMatchHistoryPlayersLabel}
                               </p>
                             </div>
                             <span className="shrink-0 font-mono font-black text-cik-cta">
@@ -1704,45 +1707,33 @@ export default function DuelModal({
 
                   <section className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
                     <p className="text-xs font-bold uppercase tracking-wide text-cik-cta">
-                      {lang === 'tr' ? 'Nasıl Çalışır?' : 'How It Works'}
+                      {t.duelHowItWorksTitle}
                     </p>
                     <ol className="mt-3 space-y-2.5 text-xs leading-relaxed text-cik-text-2">
                       <li className="flex items-start gap-2.5">
                         <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
                           1
                         </span>
-                        <span>
-                          {lang === 'tr'
-                            ? '1v1 Düello veya 3–40 kişilik canlı Arena odasını konu ve soru sayısıyla kur.'
-                            : 'Create a 1v1 Duel or 3–40 player Arena room with your chosen topic and question count.'}
-                        </span>
+                        <span>{t.duelHowItWorksStep1}</span>
                       </li>
                       <li className="flex items-start gap-2.5">
                         <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
                           2
                         </span>
-                        <span>
-                          {lang === 'tr'
-                            ? '6 haneli kodu veya davet linkini paylaş; tüm oyuncular aynı soru paketini çözer.'
-                            : 'Share the 6-digit code or link so every player answers the exact same curated pack.'}
-                        </span>
+                        <span>{t.duelHowItWorksStep2}</span>
                       </li>
                       <li className="flex items-start gap-2.5">
                         <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
                           3
                         </span>
-                        <span>
-                          {lang === 'tr'
-                            ? 'Hız ve doğru yanıt puanları toplanır; maç sonunda canlı podyum ve 9:16 Story kartı oluşur.'
-                            : 'Speed and accuracy earn XP; a live podium and 9:16 Story card unlock at finish.'}
-                        </span>
+                        <span>{t.duelHowItWorksStep3}</span>
                       </li>
                     </ol>
                   </section>
 
                   <section className="rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
                     <p className="text-xs font-bold uppercase tracking-wide text-cik-text-2">
-                      {lang === 'tr' ? 'Arena Profilin' : 'Your Arena Stats'}
+                      {t.duelArenaStatsTitle}
                     </p>
                     <div className="mt-3 grid grid-cols-3 gap-2.5">
                       <div className="rounded-xl border border-cik-line bg-cik-surface-2 p-3 text-center">
@@ -1750,14 +1741,14 @@ export default function DuelModal({
                         <p className="tabular-nums mt-1 text-sm font-extrabold text-cik-text">
                           {userXp.toLocaleString()}
                         </p>
-                        <p className="text-[11px] text-cik-text-2">{lang === 'tr' ? 'Toplam XP' : 'Total XP'}</p>
+                        <p className="text-[11px] text-cik-text-2">{t.duelStatTotalXp}</p>
                       </div>
                       <div className="rounded-xl border border-cik-line bg-cik-surface-2 p-3 text-center">
                         <Flame size={15} className="mx-auto text-amber-500" aria-hidden="true" />
                         <p className="tabular-nums mt-1 text-sm font-extrabold text-cik-text">
                           {streakDays}
                         </p>
-                        <p className="text-[11px] text-cik-text-2">{lang === 'tr' ? 'Seri' : 'Streak'}</p>
+                        <p className="text-[11px] text-cik-text-2">{t.duelStatStreak}</p>
                       </div>
                       <div className="rounded-xl border border-cik-line bg-cik-surface-2 p-3 text-center">
                         <Swords size={15} className="mx-auto text-emerald-600" aria-hidden="true" />
@@ -1765,7 +1756,7 @@ export default function DuelModal({
                           {weeklyXp.toLocaleString()}
                         </p>
                         <p className="text-[11px] text-cik-text-2">
-                          {lang === 'tr' ? 'Haftalık XP' : 'Weekly XP'}
+                          {t.duelStatWeeklyXp}
                         </p>
                       </div>
                     </div>
@@ -1784,13 +1775,7 @@ export default function DuelModal({
                 >
                   <div>
                     <p className="cik-footnote text-cik-text-2">
-                      {botLocalRoom && !room
-                        ? lang === 'tr'
-                          ? 'Yerel Antrenman Modu'
-                          : 'Local Practice Mode'
-                        : lang === 'tr'
-                          ? 'Scrolla Oda Kodu'
-                          : 'Scrolla Room Code'}
+                      {botLocalRoom && !room ? t.duelLocalPracticeMode : t.duelRoomCodeLabel}
                     </p>
                     <button
                       type="button"
@@ -1804,14 +1789,12 @@ export default function DuelModal({
                   <div className="text-right text-xs font-bold text-cik-text-2">
                     <p>
                       {activeIsArena ? `Arena · ${activeRoom.players.length}/${effectiveMaxPlayers}` : '1v1'} ·{' '}
-                      {activeRoom.questionCount} {lang === 'tr' ? 'soru' : 'qs'}
+                      {activeRoom.questionCount} {t.duelQuestionsShort}
                     </p>
                     <p className="cik-caption-2 uppercase">
-                      {activeIsArena ? `${effectiveRoundSeconds}s/tur · ` : ''}
+                      {activeIsArena ? `${effectiveRoundSeconds}s · ` : ''}
                       {activeRoom.category === 'all'
-                        ? lang === 'tr'
-                          ? 'Karma'
-                          : 'Mixed'
+                        ? t.duelCategoryMixed
                         : CATEGORY_SELECTOR_OPTIONS.find((c) => c.id === activeRoom.category)?.label[lang] ||
                           CATEGORIES.find((c) => c.id === activeRoom.category)?.label[lang] ||
                           activeRoom.category}
@@ -1825,9 +1808,9 @@ export default function DuelModal({
                   className="rounded-2xl border border-cik-line bg-cik-surface px-3.5 py-2.5"
                 >
                   <div className="flex items-center justify-between gap-2 cik-caption-2 font-black uppercase tracking-wider text-cik-text-3">
-                    <span>{lang === 'tr' ? 'Ortak paket' : 'Shared pack'}</span>
+                    <span>{t.duelSharedPackLabel}</span>
                     <span>
-                      {activeRoom.questionCount} {lang === 'tr' ? 'kart' : 'cards'}
+                      {activeRoom.questionCount} {t.duelCardsShort}
                     </span>
                   </div>
                   <p className="mt-1 text-xs font-bold leading-relaxed text-cik-text">
@@ -1845,7 +1828,7 @@ export default function DuelModal({
                   >
                     <p className="inline-flex items-center gap-1.5 cik-caption-2 font-black uppercase tracking-widest text-cik-on-cta">
                       <Sparkles className="h-3.5 w-3.5" />
-                      <span>{lang === 'tr' ? 'Arena Başlıyor' : 'Arena Starting'}</span>
+                      <span>{t.duelArenaStarting}</span>
                     </p>
                     <p
                       data-testid="duel-countdown-number"
@@ -1874,9 +1857,10 @@ export default function DuelModal({
                             <div className="space-y-3 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-e1">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="rounded-xl bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-                                  {lang === 'tr'
-                                    ? `Tur ${activeRound} / ${activeRoom.questionCount}`
-                                    : `Round ${activeRound} / ${activeRoom.questionCount}`}
+                                  {formatUiString(t.duelRoundProgress, {
+                                    current: activeRound,
+                                    total: activeRoom.questionCount,
+                                  })}
                                 </span>
                                 <span
                                   data-testid="arena-round-timer"
@@ -1941,9 +1925,10 @@ export default function DuelModal({
 
                               <div className="flex items-center justify-between gap-2 pt-1 text-[11px] font-bold text-cik-text-2">
                                 <span>
-                                  {lang === 'tr'
-                                    ? `Yanıtlayan: ${answeredThisRound}/${activeRoom.players.length}`
-                                    : `Answered: ${answeredThisRound}/${activeRoom.players.length}`}
+                                  {formatUiString(t.duelAnsweredCount, {
+                                    answered: answeredThisRound,
+                                    total: activeRoom.players.length,
+                                  })}
                                 </span>
                                 {isHost ? (
                                   <button
@@ -1954,12 +1939,8 @@ export default function DuelModal({
                                     className="rounded-pill bg-cik-cta px-3.5 py-1.5 text-xs font-black text-cik-on-cta shadow-sticker disabled:opacity-50"
                                   >
                                     {activeRound >= activeRoom.questionCount
-                                      ? lang === 'tr'
-                                        ? 'Final Podyumu →'
-                                        : 'Final Podium →'
-                                      : lang === 'tr'
-                                        ? 'Sonraki Tur →'
-                                        : 'Next Round →'}
+                                      ? t.duelFinalPodiumBtn
+                                      : t.duelNextRoundBtn}
                                   </button>
                                 ) : null}
                               </div>
@@ -1976,12 +1957,8 @@ export default function DuelModal({
                                 <Crown className="h-4 w-4 text-cik-cta" aria-hidden="true" />
                                 <h3 className="text-sm font-black text-cik-text">
                                   {isFinished
-                                    ? lang === 'tr'
-                                      ? 'Final Arena Podyumu'
-                                      : 'Final Arena Podium'
-                                    : lang === 'tr'
-                                      ? 'Canlı Podyum & Sıralama'
-                                      : 'Live Arena Podium'}
+                                    ? t.duelFinalArenaPodiumTitle
+                                    : t.duelLiveArenaPodiumTitle}
                                 </h3>
                               </div>
                               <span className="rounded-pill bg-cik-surface-2 px-2.5 py-1 font-mono text-[11px] font-bold text-cik-text-2">
@@ -2059,12 +2036,8 @@ export default function DuelModal({
                               <Share2 className="h-4 w-4" aria-hidden="true" />
                               <span>
                                 {sharingPodium
-                                  ? lang === 'tr'
-                                    ? '9:16 Podyum hazırlanıyor...'
-                                    : 'Preparing 9:16 Podium...'
-                                  : lang === 'tr'
-                                    ? '9:16 Podyum Story Paylaş / İndir'
-                                    : 'Share / Download 9:16 Podium'}
+                                  ? t.duelPreparingPodiumBtn
+                                  : t.duelSharePodiumBtn}
                               </span>
                             </button>
                             {podiumShareMsg ? (
@@ -2125,7 +2098,7 @@ export default function DuelModal({
                                   className="inline-flex items-center gap-1 rounded-full bg-cik-butter px-2 py-0.5 cik-caption-2 font-black text-cik-butter-text"
                                 >
                                   <Crown className="h-3 w-3" />
-                                  <span>{lang === 'tr' ? 'Lobi Lideri' : 'Room Leader'}</span>
+                                  <span>{t.duelRoomLeaderBadge}</span>
                                 </span>
                               )}
                             </div>
@@ -2133,12 +2106,12 @@ export default function DuelModal({
                               {player.ready ? (
                                 <>
                                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-cik-mint-text" aria-hidden="true" />
-                                  <span>{lang === 'tr' ? 'Hazır' : 'Ready'}</span>
+                                  <span>{t.duelPlayerReady}</span>
                                 </>
                               ) : (
                                 <>
                                   <Clock className="h-3.5 w-3.5 shrink-0 text-cik-butter-text" aria-hidden="true" />
-                                  <span>{lang === 'tr' ? 'Hazırlanıyor' : 'Getting ready'}</span>
+                                  <span>{t.duelPlayerGettingReady}</span>
                                 </>
                               )}
                             </p>
@@ -2171,13 +2144,7 @@ export default function DuelModal({
                                   : 'bg-cik-cta text-cik-on-cta shadow-sticker hover:brightness-105'
                               }`}
                             >
-                              {player.ready
-                                ? lang === 'tr'
-                                  ? 'Hazırım ✓'
-                                  : 'Ready ✓'
-                                : lang === 'tr'
-                                  ? 'Hazır Ol'
-                                  : 'Ready Up'}
+                              {player.ready ? t.duelSelfReadyBtn : t.duelSelfReadyUpBtn}
                             </button>
                           ) : (
                             <>
@@ -2189,13 +2156,7 @@ export default function DuelModal({
                                     : 'bg-cik-surface-2 text-cik-text-2'
                                 }`}
                               >
-                                {player.ready
-                                  ? lang === 'tr'
-                                    ? 'Hazır ✓'
-                                    : 'Ready ✓'
-                                  : lang === 'tr'
-                                    ? 'Bekliyor'
-                                    : 'Waiting'}
+                                {player.ready ? t.duelOpponentReady : t.duelOpponentWaiting}
                               </span>
                               {isHost && activeRoom.status === 'lobby' && (
                                 <button
@@ -2203,11 +2164,11 @@ export default function DuelModal({
                                   disabled={busyAction === `kick-${player.id}`}
                                   data-testid="duel-kick-btn"
                                   onClick={() => void handleKickOpponent(player.id)}
-                                  title={lang === 'tr' ? 'Odadan At' : 'Kick from room'}
+                                  title={t.duelKickTitle}
                                   className="inline-flex min-h-11 items-center gap-1 rounded-full border border-cik-line bg-cik-rose px-2.5 cik-caption-2 font-extrabold text-cik-rose-text hover:bg-cik-rose"
                                 >
                                   <UserMinus className="h-3.5 w-3.5" />
-                                  <span>{lang === 'tr' ? 'Odadan At' : 'Kick'}</span>
+                                  <span>{t.duelKickBtn}</span>
                                 </button>
                               )}
                             </>
@@ -2227,12 +2188,10 @@ export default function DuelModal({
                           <Users className="h-4 w-4 text-violet-500 shrink-0" />
                           <span>
                             {activeIsArena
-                              ? lang === 'tr'
-                                ? `Sınıf & canlı yayın katılımcıları bekleniyor (3–${effectiveMaxPlayers})`
-                                : `Waiting for classroom & livestream players (3–${effectiveMaxPlayers})`
-                              : lang === 'tr'
-                                ? 'Rakip bekleniyor... Davet linkini veya oda kodunu paylaş'
-                                : 'Waiting for opponent... Share invite link or room code'}
+                              ? formatUiString(t.duelWaitingArenaPlayers, {
+                                  max: effectiveMaxPlayers,
+                                })
+                              : t.duelWaitingOpponent}
                           </span>
                         </span>
                         <span className="font-mono cik-caption-2 font-black text-cik-text-2">
@@ -2248,12 +2207,14 @@ export default function DuelModal({
                   className="text-center text-xs font-extrabold text-cik-text-2"
                 >
                   {activeIsArena
-                    ? lang === 'tr'
-                      ? `Katılımcılar: ${activeRoom.players.length}/${effectiveMaxPlayers} · Hazır: ${readyCount}`
-                      : `Players: ${activeRoom.players.length}/${effectiveMaxPlayers} · Ready: ${readyCount}`
-                    : lang === 'tr'
-                      ? `Hazır oyuncular: ${readyCount}/2`
-                      : `Players ready: ${readyCount}/2`}
+                    ? formatUiString(t.duelArenaReadySummary, {
+                        current: activeRoom.players.length,
+                        max: effectiveMaxPlayers,
+                        ready: readyCount,
+                      })
+                    : formatUiString(t.duel1v1ReadySummary, {
+                        ready: readyCount,
+                      })}
                 </p>
 
                 {/* Host-only Start Button (requires 2 seated & both ready) */}
@@ -2269,20 +2230,14 @@ export default function DuelModal({
                     <Play className="h-4 w-4 shrink-0 fill-current" />
                     <span>
                       {activeRoom.status === 'countdown'
-                        ? lang === 'tr'
-                          ? `Başlıyor (${countdownSec ?? 5})...`
-                          : `Starting (${countdownSec ?? 5})...`
+                        ? formatUiString(t.duelStartingCountdownBtn, {
+                            sec: countdownSec ?? 5,
+                          })
                         : allReady
-                          ? lang === 'tr'
-                            ? 'Oyunu Başlat'
-                            : 'Start Game'
+                          ? t.duelStartGameBtn
                           : !bothSeated
-                            ? lang === 'tr'
-                              ? 'Katılımcı Bekleniyor'
-                              : 'Waiting for Players'
-                            : lang === 'tr'
-                              ? 'İki Oyuncu da Hazır Olmalı'
-                              : 'Both Players Must Be Ready'}
+                            ? t.duelWaitingForPlayersBtn
+                            : t.duelBothPlayersMustReadyBtn}
                     </span>
                   </motion.button>
                 ) : (
@@ -2294,24 +2249,18 @@ export default function DuelModal({
                       <span className="inline-flex items-center justify-center gap-1.5 tabular-nums">
                         <Rocket className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>
-                          {lang === 'tr'
-                            ? `Lobi Lideri maçı başlattı! (${countdownSec ?? 5})`
-                            : `Room Leader started the match! (${countdownSec ?? 5})`}
+                          {formatUiString(t.duelGuestLeaderStarted, {
+                            sec: countdownSec ?? 5,
+                          })}
                         </span>
                       </span>
                     ) : allReady ? (
                       <span className="inline-flex items-center justify-center gap-1.5">
                         <Crown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>
-                          {lang === 'tr'
-                            ? 'Lobi Liderinin oyunu başlatması bekleniyor...'
-                            : 'Waiting for Room Leader to start...'}
-                        </span>
+                        <span>{t.duelGuestWaitingLeader}</span>
                       </span>
-                    ) : lang === 'tr' ? (
-                      'Başlamak için "Hazır Ol" butonuna bas'
                     ) : (
-                      'Tap "Ready Up" to signal readiness'
+                      t.duelGuestTapReady
                     )}
                   </div>
                 )}
@@ -2323,7 +2272,7 @@ export default function DuelModal({
                 <div className={`space-y-4 ${isPage ? 'lg:col-span-5' : ''}`}>
                   <div className="space-y-3 rounded-2xl border border-cik-line bg-cik-surface p-5 shadow-sm">
                     <p className="text-xs font-bold uppercase tracking-wide text-cik-text-2">
-                      {lang === 'tr' ? 'Davet Bağlantısı' : 'Invite Link'}
+                      {t.duelInviteLinkTitle}
                     </p>
                     <div className="rounded-xl border border-cik-line bg-cik-surface-2 p-3">
                       <p
@@ -2388,16 +2337,10 @@ export default function DuelModal({
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <Film className="h-3.5 w-3.5 shrink-0 text-cik-cta" aria-hidden="true" />
-                        <span>{lang === 'tr' ? 'GIF ile Tepki Gönder' : 'Send Reaction GIF'}</span>
+                        <span>{t.duelSendReactionGif}</span>
                       </span>
                       <span className="cik-caption-2 font-black text-cik-cta">
-                        {showReactionDrawer
-                          ? lang === 'tr'
-                            ? 'Gizle'
-                            : 'Hide'
-                          : lang === 'tr'
-                            ? 'Aç'
-                            : 'Open'}
+                        {showReactionDrawer ? t.duelHideLabel : t.duelOpenLabel}
                       </span>
                     </button>
 
@@ -2418,7 +2361,7 @@ export default function DuelModal({
                     onClick={() => void handleLeaveLobby()}
                     className="w-full rounded-xl border border-cik-line bg-cik-surface px-4 py-2.5 text-center text-xs font-bold text-cik-text-2 transition hover:bg-cik-surface-2 hover:text-cik-text"
                   >
-                    {lang === 'tr' ? 'Odadan ayrıl ve ayarlara dön' : 'Leave room & back to setup'}
+                    {t.duelLeaveRoomBtn}
                   </button>
                 </div>
               </div>

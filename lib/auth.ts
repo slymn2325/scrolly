@@ -8,6 +8,11 @@ import {
 } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { Language } from '@/i18n/translations';
+import {
+  sanitizeAttribution,
+  toDbAttributionFields,
+  type FirstTouchAttribution,
+} from '@/lib/attribution';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
 import {
   getMemoryProfileMap,
@@ -91,7 +96,7 @@ declare global {
   var __scrollyMemoryUserActiveDate: Map<string, string> | undefined;
 }
 
-function getMemoryUsersById(): Map<string, MemoryUserRecord> {
+export function getMemoryUsersById(): Map<string, MemoryUserRecord> {
   if (!globalThis.__scrollyMemoryUsersById) {
     globalThis.__scrollyMemoryUsersById = new Map<string, MemoryUserRecord>();
   }
@@ -487,6 +492,13 @@ const USER_COLUMNS = [
   'badges',
   'linked_device_ids',
   'guest_merged_at',
+  'acquisition_source',
+  'acquisition_medium',
+  'acquisition_campaign',
+  'acquisition_ref',
+  'landing_path',
+  'referrer_host',
+  'first_touch_attribution',
   'created_at',
   'updated_at',
 ] as const;
@@ -515,6 +527,13 @@ interface DbUserRow {
   badges: unknown;
   linked_device_ids: unknown;
   guest_merged_at?: Date | string | null;
+  acquisition_source?: string | null;
+  acquisition_medium?: string | null;
+  acquisition_campaign?: string | null;
+  acquisition_ref?: string | null;
+  landing_path?: string | null;
+  referrer_host?: string | null;
+  first_touch_attribution?: unknown;
   created_at: Date | string | null;
   updated_at: Date | string | null;
 }
@@ -547,6 +566,13 @@ function mapDbUserRowToDto(row: DbUserRow): AuthUserDto {
     badges: normalizeBadgeList(row.badges),
     linkedDeviceIds: sanitizeStringArray(row.linked_device_ids, 50),
     guestMergedAt,
+    acquisitionSource: row.acquisition_source ?? null,
+    acquisitionMedium: row.acquisition_medium ?? null,
+    acquisitionCampaign: row.acquisition_campaign ?? null,
+    acquisitionRef: row.acquisition_ref ?? null,
+    landingPath: row.landing_path ?? null,
+    referrerHost: row.referrer_host ?? null,
+    firstTouchAttribution: sanitizeAttribution(row.first_touch_attribution),
     createdAt:
       row.created_at instanceof Date
         ? row.created_at.toISOString()
@@ -558,8 +584,13 @@ function mapDbUserRowToDto(row: DbUserRow): AuthUserDto {
   };
 }
 
-function createZeroStartUserRecord(email: string, id = randomUUID()): AuthUserDto {
+function createZeroStartUserRecord(
+  email: string,
+  id = randomUUID(),
+  initialAttribution?: FirstTouchAttribution | null
+): AuthUserDto {
   const nowIso = new Date().toISOString();
+  const attr = toDbAttributionFields(initialAttribution);
   return {
     id,
     email: normalizeEmail(email),
@@ -580,6 +611,13 @@ function createZeroStartUserRecord(email: string, id = randomUUID()): AuthUserDt
     badges: [],
     linkedDeviceIds: [],
     guestMergedAt: null,
+    acquisitionSource: attr.acquisitionSource,
+    acquisitionMedium: attr.acquisitionMedium,
+    acquisitionCampaign: attr.acquisitionCampaign,
+    acquisitionRef: attr.acquisitionRef,
+    landingPath: attr.landingPath,
+    referrerHost: attr.referrerHost,
+    firstTouchAttribution: attr.firstTouchAttribution,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -868,7 +906,18 @@ async function saveMergedUserToDb(
   if (!hasDatabaseUrl()) {
     const usersById = getMemoryUsersById();
     const userIdByEmail = getMemoryUserIdByEmail();
-    usersById.set(user.id, user);
+    const prevUser = usersById.get(user.id);
+    const mergedWithAttr: AuthUserDto = {
+      ...user,
+      acquisitionSource: prevUser?.acquisitionSource ?? user.acquisitionSource ?? null,
+      acquisitionMedium: prevUser?.acquisitionMedium ?? user.acquisitionMedium ?? null,
+      acquisitionCampaign: prevUser?.acquisitionCampaign ?? user.acquisitionCampaign ?? null,
+      acquisitionRef: prevUser?.acquisitionRef ?? user.acquisitionRef ?? null,
+      landingPath: prevUser?.landingPath ?? user.landingPath ?? null,
+      referrerHost: prevUser?.referrerHost ?? user.referrerHost ?? null,
+      firstTouchAttribution: prevUser?.firstTouchAttribution ?? user.firstTouchAttribution ?? null,
+    };
+    usersById.set(user.id, mergedWithAttr);
     userIdByEmail.set(user.email, user.id);
 
     if (validLinkedGuestId) {
@@ -894,6 +943,15 @@ async function saveMergedUserToDb(
             categoryWeights: { ...user.categoryWeights },
             categoryAccuracy: { ...user.categoryAccuracy },
             badges: [...user.badges],
+            acquisitionSource: existingProfile?.acquisitionSource ?? user.acquisitionSource ?? null,
+            acquisitionMedium: existingProfile?.acquisitionMedium ?? user.acquisitionMedium ?? null,
+            acquisitionCampaign: existingProfile?.acquisitionCampaign ?? user.acquisitionCampaign ?? null,
+            acquisitionRef: existingProfile?.acquisitionRef ?? user.acquisitionRef ?? null,
+            landingPath: existingProfile?.landingPath ?? user.landingPath ?? null,
+            referrerHost: existingProfile?.referrerHost ?? user.referrerHost ?? null,
+            firstTouchAttribution:
+              existingProfile?.firstTouchAttribution ?? user.firstTouchAttribution ?? null,
+            createdAt: existingProfile?.createdAt ?? new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           });
         }
@@ -904,7 +962,7 @@ async function saveMergedUserToDb(
         });
       }
     }
-    return user;
+    return usersById.get(user.id) ?? user;
   }
 
   const queryClient = options?.queryClient;
@@ -912,6 +970,7 @@ async function saveMergedUserToDb(
     await ensureSchema();
   }
   const executor = queryClient ?? getPool();
+  const attrFields = toDbAttributionFields(user.firstTouchAttribution);
   const res = await executor.query<DbUserRow>(
     `UPDATE users
      SET nickname = $2,
@@ -932,6 +991,13 @@ async function saveMergedUserToDb(
          linked_device_ids = $16::jsonb,
          guest_merged_at = COALESCE(guest_merged_at, $17::timestamptz),
          canonical_email = COALESCE(canonical_email, $18),
+         acquisition_source = COALESCE(acquisition_source, $19),
+         acquisition_medium = COALESCE(acquisition_medium, $20),
+         acquisition_campaign = COALESCE(acquisition_campaign, $21),
+         acquisition_ref = COALESCE(acquisition_ref, $22),
+         landing_path = COALESCE(landing_path, $23),
+         referrer_host = COALESCE(referrer_host, $24),
+         first_touch_attribution = COALESCE(first_touch_attribution, $25::jsonb),
          updated_at = NOW()
      WHERE id = $1
      RETURNING ${USER_SELECT_COLUMNS}`,
@@ -954,6 +1020,13 @@ async function saveMergedUserToDb(
       JSON.stringify(user.linkedDeviceIds),
       user.guestMergedAt || null,
       canonicalizeEmail(user.email),
+      user.acquisitionSource ?? attrFields.acquisitionSource,
+      user.acquisitionMedium ?? attrFields.acquisitionMedium,
+      user.acquisitionCampaign ?? attrFields.acquisitionCampaign,
+      user.acquisitionRef ?? attrFields.acquisitionRef,
+      user.landingPath ?? attrFields.landingPath,
+      user.referrerHost ?? attrFields.referrerHost,
+      attrFields.firstTouchAttribution ? JSON.stringify(attrFields.firstTouchAttribution) : null,
     ]
   );
 
@@ -1047,13 +1120,21 @@ async function saveMergedUserToDb(
          AND user_id IS NULL`,
       [allDeviceIds, user.id]
     );
+    await executor.query(
+      `UPDATE growth_events
+       SET user_id = $2
+       WHERE device_id = ANY($1::text[])
+         AND (user_id IS NULL OR user_id = $2)`,
+      [allDeviceIds, user.id]
+    );
   }
 
   return res.rows[0] ? mapDbUserRowToDto(res.rows[0]) : user;
 }
 
 async function resolveOrCreateUserByEmail(
-  email: string
+  email: string,
+  initialAttribution?: FirstTouchAttribution | null
 ): Promise<{ user: AuthUserDto; isExistingAccount: boolean }> {
   const cleanEmail = normalizeEmail(email);
   const canonical = canonicalizeEmail(cleanEmail);
@@ -1066,7 +1147,7 @@ async function resolveOrCreateUserByEmail(
       const existing = usersById.get(existingId);
       if (existing) return { user: existing, isExistingAccount: true };
     }
-    const created = createZeroStartUserRecord(cleanEmail);
+    const created = createZeroStartUserRecord(cleanEmail, randomUUID(), initialAttribution);
     usersById.set(created.id, created);
     userIdByEmail.set(canonical, created.id);
     userIdByEmail.set(cleanEmail, created.id);
@@ -1096,12 +1177,28 @@ async function resolveOrCreateUserByEmail(
   }
 
   const newId = randomUUID();
+  const attr = toDbAttributionFields(initialAttribution);
   const insertRes = await pool.query<DbUserRow>(
-    `INSERT INTO users (id, email, canonical_email)
-     VALUES ($1, $2, $3)
+    `INSERT INTO users (
+       id, email, canonical_email,
+       acquisition_source, acquisition_medium, acquisition_campaign, acquisition_ref,
+       landing_path, referrer_host, first_touch_attribution
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)
      ON CONFLICT DO NOTHING
      RETURNING ${USER_SELECT_COLUMNS}`,
-    [newId, cleanEmail, canonical]
+    [
+      newId,
+      cleanEmail,
+      canonical,
+      attr.acquisitionSource,
+      attr.acquisitionMedium,
+      attr.acquisitionCampaign,
+      attr.acquisitionRef,
+      attr.landingPath,
+      attr.referrerHost,
+      attr.firstTouchAttribution ? JSON.stringify(attr.firstTouchAttribution) : null,
+    ]
   );
   if (insertRes.rows[0]) {
     return { user: mapDbUserRowToDto(insertRes.rows[0]), isExistingAccount: false };
@@ -1511,6 +1608,7 @@ export async function verifyOtpAndCreateSession(params: {
   boundDeviceId?: string | null;
   localSnapshot?: LocalMemorySnapshot;
   lang?: Language;
+  requestAttribution?: FirstTouchAttribution | null;
 }): Promise<VerifyOtpOutcome> {
   const lang: Language = params.lang === 'en' ? 'en' : 'tr';
   const email = normalizeEmail(params.email);
@@ -1796,7 +1894,6 @@ export async function verifyOtpAndCreateSession(params: {
     }
   }
 
-  const { user: baseUser, isExistingAccount } = await resolveOrCreateUserByEmail(email);
   const cleanGuestId = isValidDeviceId(params.guestId) ? params.guestId.trim().slice(0, 128) : undefined;
   const boundMismatch = Boolean(
     params.boundDeviceId && cleanGuestId && params.boundDeviceId !== cleanGuestId
@@ -1805,6 +1902,15 @@ export async function verifyOtpAndCreateSession(params: {
     cleanGuestId && !boundMismatch
       ? await getProfileByDeviceId(cleanGuestId)
       : { profile: null };
+  const initialAttribution: FirstTouchAttribution | null =
+    (!guestProfileRes.profile?.userId ? guestProfileRes.profile?.firstTouchAttribution : null) ??
+    sanitizeAttribution(params.requestAttribution) ??
+    null;
+
+  const { user: baseUser, isExistingAccount } = await resolveOrCreateUserByEmail(
+    email,
+    initialAttribution
+  );
   const deviceOwnedByOtherUser = Boolean(
     cleanGuestId &&
       ((guestProfileRes.profile?.userId && guestProfileRes.profile.userId !== baseUser.id) ||
@@ -2681,8 +2787,13 @@ export async function syncAuthenticatedUserFromEvents(params: {
   addedFavorites?: string[];
   removedFavorites?: string[];
   addedSeenIds?: string[];
+  existingUser?: AuthUserDto | null;
+  skipProfileLinkUpdate?: boolean;
 }): Promise<void> {
-  const user = await getUserById(params.userId);
+  const user =
+    params.existingUser && params.existingUser.id === params.userId
+      ? params.existingUser
+      : await getUserById(params.userId);
   if (!user) return;
 
   const cleanDeviceId = isValidDeviceId(params.deviceId)
@@ -2789,7 +2900,7 @@ export async function syncAuthenticatedUserFromEvents(params: {
     ]
   );
 
-  if (cleanDeviceId && isValidDeviceId(cleanDeviceId)) {
+  if (!params.skipProfileLinkUpdate && cleanDeviceId && isValidDeviceId(cleanDeviceId)) {
     await pool.query(
       `UPDATE profiles SET user_id = $2 WHERE device_id = $1 AND (user_id IS NULL OR user_id = $2)`,
       [cleanDeviceId, user.id]

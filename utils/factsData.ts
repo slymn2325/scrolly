@@ -1,5 +1,6 @@
 import type { Language } from '@/i18n/translations';
 import duplicateSlugToKeeper from '@/lib/duplicateSlugs.json';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { CategoryId, FactCard, FactQuizContent, GuessChallenge, LocalizedContent } from '@/types/fact';
 
 const RETIRED_DUPLICATE_SLUGS = new Set(Object.keys(duplicateSlugToKeeper));
@@ -260,30 +261,32 @@ export function factHreflangLanguages(
 }
 
 export function buildFactHref(slug: string, lang?: string, kartSlug?: string): string {
-  const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
-  if (safeLang === 'en') {
-    const cleanSlug = encodeURIComponent(String(slug || '').trim());
-    return `/en/fact/${cleanSlug}`;
+  const safeLang: EnabledLanguageCode = normalizeEnabledLanguage(lang) ?? 'tr';
+  if (safeLang === 'tr') {
+    const cleanKartSlug = encodeURIComponent(String(kartSlug || slug || '').trim());
+    return `/kart/${cleanKartSlug}`;
   }
-  const cleanKartSlug = encodeURIComponent(String(kartSlug || slug || '').trim());
-  return `/kart/${cleanKartSlug}`;
+  const cleanSlug = encodeURIComponent(String(slug || '').trim());
+  if (safeLang === 'en') return `/en/fact/${cleanSlug}`;
+  return `/${safeLang}/fact/${cleanSlug}`;
 }
 
 export function buildCategoryHref(slug: string, lang?: string): string {
-  const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
-  if (safeLang === 'en') {
-    const cleanSlug = encodeURIComponent(String(slug || '').trim());
-    return `/en/category/${cleanSlug}`;
+  const safeLang: EnabledLanguageCode = normalizeEnabledLanguage(lang) ?? 'tr';
+  if (safeLang === 'tr') {
+    return getTurkishCategoryHref(slug);
   }
-  return getTurkishCategoryHref(slug);
+  const cleanSlug = encodeURIComponent(String(slug || '').trim());
+  if (safeLang === 'en') return `/en/category/${cleanSlug}`;
+  return `/${safeLang}/category/${cleanSlug}`;
 }
 
-export function getFactUrl(fact: FactCard, lang?: Language): string {
-  const safeLang: 'tr' | 'en' = lang === 'en' ? 'en' : 'tr';
-  if (safeLang === 'en') {
-    return buildFactHref(getFactPrimarySlug(fact), 'en');
+export function getFactUrl(fact: FactCard, lang?: Language | EnabledLanguageCode): string {
+  const safeLang: EnabledLanguageCode = normalizeEnabledLanguage(lang) ?? 'tr';
+  if (safeLang === 'tr') {
+    return getTurkishFactHref(fact);
   }
-  return getTurkishFactHref(fact);
+  return buildFactHref(getFactPrimarySlug(fact), safeLang);
 }
 
 export function getRelatedFactsFromPool(
