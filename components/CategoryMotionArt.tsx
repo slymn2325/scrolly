@@ -22,6 +22,8 @@ interface CategoryMotionArtProps {
   topicText?: string;
   tag?: string;
   gifUrl?: string | null;
+  showMotionControl?: boolean;
+  motionControlClassName?: string;
 }
 
 /** Instant SSR/frame-0 vector backdrop so the upper hero stage renders crisp geometry before canvas rAF starts. */
@@ -201,6 +203,8 @@ export default function CategoryMotionArt({
   topicText,
   tag,
   gifUrl,
+  showMotionControl = true,
+  motionControlClassName,
 }: CategoryMotionArtProps) {
   const reduceMotion = useReducedMotion();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -270,7 +274,7 @@ export default function CategoryMotionArt({
       style={{
         background: `radial-gradient(circle at 50% 34%, ${accentColor}30 0%, var(--cik-surface-2) 58%, var(--cik-bg) 100%)`,
       }}
-      className="absolute inset-0 z-0 overflow-hidden"
+      className="absolute inset-0 overflow-hidden"
     >
       <CategoryBackdropSvg category={category} accentColor={accentColor} />
       {category === 'statistics' && (
@@ -301,6 +305,8 @@ export default function CategoryMotionArt({
         topicText={topicText}
         sketchType={sketchType}
         tag={tag}
+        showMotionControl={showMotionControl}
+        motionControlClassName={motionControlClassName}
       />
     </div>
   );

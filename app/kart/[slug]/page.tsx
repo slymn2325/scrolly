@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import {
   ArrowLeft,
   ArrowRight,
@@ -339,7 +340,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[46rem] px-4 pt-6">
+        <MainLandmark className="mx-auto max-w-[46rem] px-4 pt-6">
           <nav
             aria-label="Breadcrumb"
             className="mb-4 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text-2"
@@ -532,7 +533,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
               </section>
             ) : null}
           </article>
-        </main>
+        </MainLandmark>
 
         <SiteTrustFooter lang="tr" />
       </div>

@@ -1,5 +1,11 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import {
+  ATTRIBUTION_COOKIE_MAX_AGE,
+  ATTRIBUTION_COOKIE_NAME,
+  extractAttributionFromUrlAndHeaders,
+  serializeAttributionCookie,
+} from '@/lib/attribution';
 import { ENABLED_LANG_CODES } from '@/lib/languages';
 import {
   LANG_COOKIE_NAME,
@@ -93,6 +99,16 @@ export function isSingleSegmentIpaPath(pathname: string): boolean {
 const PUBLIC_STORY_COMPLETE_POST_RE = /^\/api\/stories\/[a-zA-Z0-9_-]{4,40}$/u;
 const EMBED_STORY_PATH_RE = /^\/embed\/([^/]+)$/u;
 
+export function extractEmbedStoryId(pathname: string): string {
+  const embedMatch = EMBED_STORY_PATH_RE.exec(pathname);
+  if (!embedMatch?.[1]) return '';
+  try {
+    return decodeURIComponent(embedMatch[1]);
+  } catch {
+    return '';
+  }
+}
+
 function setUiLangCookie(
   response: NextResponse,
   request: NextRequest,
@@ -105,6 +121,28 @@ function setUiLangCookie(
     value: lang,
     path: '/',
     maxAge: LANG_COOKIE_MAX_AGE,
+    sameSite: 'lax',
+    httpOnly: false,
+    secure: request.nextUrl.protocol === 'https:',
+  });
+}
+
+function setFirstTouchAttributionCookie(
+  response: NextResponse,
+  request: NextRequest
+): void {
+  if (request.cookies.get(ATTRIBUTION_COOKIE_NAME)?.value) return;
+  const captured = extractAttributionFromUrlAndHeaders(
+    request.nextUrl,
+    request.headers.get('referer')
+  );
+  const serialized = serializeAttributionCookie(captured);
+  if (!serialized) return;
+  response.cookies.set({
+    name: ATTRIBUTION_COOKIE_NAME,
+    value: serialized,
+    path: '/',
+    maxAge: ATTRIBUTION_COOKIE_MAX_AGE,
     sameSite: 'lax',
     httpOnly: false,
     secure: request.nextUrl.protocol === 'https:',
@@ -158,8 +196,15 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(vocabDest, 301);
   }
 
+  const isBot = isSearchOrAiBot(request.headers.get('user-agent'));
+
   const redirected = await redirectEnglishQuery(request);
-  if (redirected) return redirected;
+  if (redirected) {
+    if (!isBot) {
+      setFirstTouchAttributionCookie(redirected, request);
+    }
+    return redirected;
+  }
 
   const { pathname } = request.nextUrl;
   const urlPrefixLang = urlPrefixLanguageForRequest(pathname);
@@ -168,7 +213,6 @@ export async function proxy(request: NextRequest) {
   const cookieLang =
     normalizeAppLocale(request.cookies.get(UI_LANG_COOKIE_NAME)?.value) ??
     normalizeAppLocale(request.cookies.get(LANG_COOKIE_NAME)?.value);
-  const isBot = isSearchOrAiBot(request.headers.get('user-agent'));
   const isTurkishDefaultCanonical = isTurkishDefaultCanonicalPath(pathname);
   const isTurkishCanonicalPath = pathname === '/' || isTurkishDefaultCanonical;
 
@@ -195,6 +239,7 @@ export async function proxy(request: NextRequest) {
         },
       });
       setUiLangCookie(redirectResponse, request, detectedLang);
+      setFirstTouchAttributionCookie(redirectResponse, request);
       return redirectResponse;
     }
   }
@@ -215,14 +260,14 @@ export async function proxy(request: NextRequest) {
 
   if (!isBot) {
     setUiLangCookie(response, request, detectedLang);
+    setFirstTouchAttributionCookie(response, request);
   }
 
   if (isPrivateDuelPath(pathname)) {
     response.headers.set('X-Robots-Tag', 'noindex, follow');
   }
   if (pathname === '/embed' || pathname.startsWith('/embed/')) {
-    const embedMatch = EMBED_STORY_PATH_RE.exec(pathname);
-    const storyId = embedMatch?.[1] ? decodeURIComponent(embedMatch[1]) : '';
+    const storyId = extractEmbedStoryId(pathname);
     const policy = storyId ? await getStoryEmbedPolicy(storyId).catch(() => null) : null;
     response.headers.set('Content-Security-Policy', buildEmbedContentSecurityPolicy(policy));
     if (!policy || !policy.isPublic || !policy.allowEmbed) {
