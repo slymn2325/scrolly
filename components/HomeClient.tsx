@@ -3548,10 +3548,13 @@ export default function HomeClient({
                   darkMode={isDark}
                   cookieAccepted={memory.cookieAccepted}
                   onSelectCategory={handleSelectCategory}
-                  onConsent={() => {
-                    vibrateTap(12);
-                    playPop(soundEnabled);
+                  onConsent={(choice) => {
+                    if (choice === 'granted') {
+                      vibrateTap(12);
+                      playPop(soundEnabled);
+                    }
                     setMemory((prev) => {
+                      if (prev.cookieAccepted) return prev;
                       const updated = { ...prev, cookieAccepted: true };
                       saveUserMemory(updated);
                       return updated;
