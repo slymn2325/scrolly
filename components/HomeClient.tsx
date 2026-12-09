@@ -17,7 +17,6 @@ import ExploreTopHeader from '@/components/ExploreTopHeader';
 import IosFloatingIslandDock, { type DockTabId } from '@/components/IosFloatingIslandDock';
 import LanguagePickerModal from '@/components/LanguagePickerModal';
 import type { AuthTriggerSource } from '@/components/LazyAuthPrompt';
-import { isFirstVisitProfile } from '@/components/onboarding/firstVisit';
 import { GUESS_CORRECT_EVENT } from '@/components/celebrations/events';
 import { clearCelebrationFlags } from '@/components/celebrations/storage';
 import type { ActiveQuizMode } from '@/components/MemoryQuizCard';
@@ -56,7 +55,7 @@ import {
   type CategorySuperGroupId,
   type Language,
 } from '@/i18n/translations';
-import type { AuthUserDto } from '@/types/auth';
+import type { AccountProgressSummary, AuthUserDto } from '@/types/auth';
 import type { ChallengeQuestionSnapshot } from '@/types/challenge';
 import type { LocalizedContent } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
@@ -157,7 +156,6 @@ import {
   getLeagueInfo,
   getTodayDateString,
   getTopCategory,
-  isGenericDefaultNickname,
   loadUserMemory,
   localizeDisplayNickname,
   markFactIdSeen,
@@ -292,12 +290,6 @@ function clearNicknameAsked(): void {
 
 function clearValuePropDismissed(): void {
   removeStorageFlag(VALUE_PROP_DISMISSED_KEY);
-}
-
-function consumeNicknamePrompt(isGeneric: boolean): boolean {
-  if (readStorageFlag(NICKNAME_ASKED_KEY)) return false;
-  writeStorageFlag(NICKNAME_ASKED_KEY);
-  return isGeneric;
 }
 
 function isAuthNudgeCoolingDown(): boolean {
@@ -734,11 +726,23 @@ export default function HomeClient({
   const authUserRef = useRef<AuthUserDto | null>(null);
   authUserRef.current = authUser;
   const [authPromptOpen, setAuthPromptOpen] = useState(false);
+  const [pendingMerge, setPendingMerge] = useState<{
+    existingAccountSummary: AccountProgressSummary;
+    guestSummary: AccountProgressSummary;
+  } | null>(null);
   const [authNudgeOpen, setAuthNudgeOpen] = useState(false);
   const [authTrigger, setAuthTrigger] = useState<AuthTriggerSource | string>('manual');
   const [miniOnboardingDismissed, setMiniOnboardingDismissed] = useState(true);
+  const [hasCardInteraction, setHasCardInteraction] = useState(false);
   const [clientHydrated, setClientHydrated] = useState(false);
   const guestSaveNudgeShownRef = useRef(false);
+  const nicknameInteractedInShareRef = useRef(false);
+
+  const handleFirstCardInteraction = useCallback(() => {
+    setHasCardInteraction(true);
+    persistMiniOnboardingDismissed();
+    setMiniOnboardingDismissed(true);
+  }, []);
 
   const clearDetailCloseTimer = useCallback(() => {
     if (detailCloseTimerRef.current) {
@@ -1320,6 +1324,7 @@ export default function HomeClient({
         const sessionRes = await fetchSession();
         if (cancelled) return;
         if (sessionRes.authenticated && sessionRes.user) {
+          setPendingMerge(null);
           const user = sessionRes.user;
           setAuthUser(user);
           skipNextProfileSyncRef.current = true;
@@ -1328,6 +1333,18 @@ export default function HomeClient({
           setSavedVocabWords(loadSavedVocabNotebook().map((entry) => entry.word.toLowerCase()));
           setLikedRevision((prev) => prev + 1);
           return;
+        }
+        if (
+          sessionRes.pendingMergeChoice &&
+          sessionRes.existingAccountSummary &&
+          sessionRes.guestSummary
+        ) {
+          setPendingMerge({
+            existingAccountSummary: sessionRes.existingAccountSummary,
+            guestSummary: sessionRes.guestSummary,
+          });
+          setAuthPromptOpen(true);
+          setAuthNudgeOpen(false);
         }
 
         const remote = await fetchProfileFromApi();
@@ -2346,8 +2363,9 @@ export default function HomeClient({
   );
 
   const handleGuessLocked = useCallback((factId: string) => {
+    handleFirstCardInteraction();
     setLockedFactIds((prev) => (prev[factId] ? prev : { ...prev, [factId]: true }));
-  }, []);
+  }, [handleFirstCardInteraction]);
 
   const handleGuessReward = useCallback(
     (xpAmount: number, accurate: boolean, category?: CategoryId, accuracyPct?: number) => {
@@ -2720,6 +2738,7 @@ export default function HomeClient({
             },
           }));
 
+    nicknameInteractedInShareRef.current = false;
     setActiveQuiz(null);
     setShareModalData({
       results,
@@ -2732,12 +2751,6 @@ export default function HomeClient({
       quizMode: finishedSession?.mode,
       quizDate: finishedSession?.quizDate,
     });
-
-    if (consumeNicknamePrompt(isGenericDefaultNickname(updated.nickname))) {
-      setShowWelcome(true);
-    }
-
-    triggerGuestAuthNudge('quiz');
   };
 
   const refreshExploreDeck = useCallback((shuffle = true) => {
@@ -2891,6 +2904,7 @@ export default function HomeClient({
 
     setMemory(fresh);
     setMiniOnboardingDismissed(false);
+    setHasCardInteraction(false);
     setValuePropDismissed(false);
     setAuthNudgeOpen(false);
     setSavedIds([]);
@@ -2991,19 +3005,13 @@ export default function HomeClient({
 
   const isExploreSubPageOpen = Boolean(shareModalData || showPwaGuideModal);
   const showExploreFeed = (activeTab === 'explore' || activeTab === 'language') && !activeQuiz && !isExploreSubPageOpen;
-  const isOnboardingSheetOpen =
-    showExploreFeed &&
-    !showWelcome &&
-    !chromeBlocked &&
-    !miniOnboardingDismissed &&
-    isFirstVisitProfile(memory.xp);
   const cookieBannerVisible =
     clientHydrated &&
+    hasCardInteraction &&
     !memory.cookieAccepted &&
     activeTab === 'explore' &&
     !activeQuiz &&
     !showWelcome &&
-    !isOnboardingSheetOpen &&
     !isExploreSubPageOpen &&
     !chromeBlocked;
 
@@ -3245,8 +3253,11 @@ export default function HomeClient({
     activeSlideIndexRef.current = idx;
     setExploreSlideIndex(idx);
     setMaxSwipedCards((prev) => Math.max(prev, idx));
+    if (idx > 0) {
+      handleFirstCardInteraction();
+    }
     persistFeedSession(activeCategoryRef.current, deckFactsRef.current, idx);
-  }, []);
+  }, [handleFirstCardInteraction]);
 
   const handleEarnVocabXp = useCallback((xpAmount: number) => {
     setMemory((prev) => addUserXp(prev, xpAmount, 'vocab'));
@@ -3534,12 +3545,11 @@ export default function HomeClient({
                             favoriteIds={mergedSavedFactIds}
                             cardsSinceLastQuiz={memory.cardsSinceLastQuiz}
                             cookieBannerVisible={cookieBannerVisible}
-                            isExploreVisible={showExploreFeed && !showWelcome && !isOnboardingSheetOpen}
+                            isExploreVisible={showExploreFeed && !showWelcome}
                             isOverlayOpen={
                               desktopCategoryOpen ||
                               langModalOpen ||
                               chromeBlocked ||
-                              isOnboardingSheetOpen ||
                               isDetailFlipped
                             }
                             suppressUrlSync={suppressInitialFactSync}
@@ -3553,6 +3563,7 @@ export default function HomeClient({
                             onChangeLanguagePair={handleChangeLanguagePair}
                             onToggleDarkMode={handleToggleDarkMode}
                             onToggleSound={handleToggleSound}
+                            onCardExpand={handleFirstCardInteraction}
                             onFlipCard={handleFlipCard}
                             onBeforeSlideNavigate={dismissCardOverlays}
                             onOpenDetail={handleOpenDetail}
@@ -3997,10 +4008,43 @@ export default function HomeClient({
             duelConfig={shareModalData.duelConfig}
             quizMode={shareModalData.quizMode}
             quizDate={shareModalData.quizDate}
+            onNicknameInteract={() => {
+              nicknameInteractedInShareRef.current = true;
+            }}
+            onUpdateNickname={(chosenNickname) => {
+              nicknameInteractedInShareRef.current = true;
+              persistWelcomeDismissed();
+              writeStorageFlag(NICKNAME_ASKED_KEY);
+              const cleanNick = chosenNickname.trim().slice(0, 24);
+              if (!cleanNick) return;
+              setMemory((prev) => updateUserNickname(prev, cleanNick));
+              const cur = memoryRef.current;
+              void syncProfileToApi({
+                username: cleanNick,
+                xp: cur.xp,
+                weeklyXp: cur.weeklyXp,
+                dailyBestScore: cur.dailyBestScore,
+                lastDailyQuizDate: cur.lastDailyQuizDate,
+                streak: cur.streakDays,
+                lastVisitDate: cur.lastVisitDate,
+                seenIds: cur.seenIds,
+                favoriteIds: cur.favoriteIds,
+                likedIds: loadLikedFactIds(),
+                vocabNotebook: loadSavedVocabNotebook(),
+                categoryWeights: cur.categoryWeights,
+                categoryAccuracy: cur.categoryAccuracy,
+                badges: cur.badges,
+              });
+            }}
             onButtonPop={() => playPop(soundEnabled)}
             onClose={() => {
+              const interactedWithNickname = nicknameInteractedInShareRef.current;
+              nicknameInteractedInShareRef.current = false;
               setShareModalData(null);
               setActiveTab('explore');
+              if (!interactedWithNickname) {
+                triggerGuestAuthNudge('quiz');
+              }
             }}
           />
         )}
@@ -4112,6 +4156,8 @@ export default function HomeClient({
         lang={lang}
         darkMode={isDark}
         currentXp={memory.xp}
+        pendingMerge={pendingMerge}
+        onPendingMergeCleared={() => setPendingMerge(null)}
         onCloseModal={() => setAuthPromptOpen(false)}
         onDismissNudge={() => {
           persistAuthNudgeDismissed();
@@ -4122,6 +4168,7 @@ export default function HomeClient({
           setAuthPromptOpen(true);
         }}
         onAuthenticated={(user, mode, options) => {
+          setPendingMerge(null);
           let freshDeviceId: string | undefined;
           if (options?.resetDeviceId) {
             const reset = resetTelemetryClientState();

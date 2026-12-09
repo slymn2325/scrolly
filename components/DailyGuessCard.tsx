@@ -107,12 +107,15 @@ export default function DailyGuessCard({
   const [totalParticipants, setTotalParticipants] = useState<number>(0);
   const [showFactReveal, setShowFactReveal] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [syncFailed, setSyncFailed] = useState(false);
+  const [retryingSync, setRetryingSync] = useState(false);
   const revealRef = useRef<HTMLDivElement | null>(null);
   const reduced = useReducedMotion() === true;
 
   useEffect(() => {
     setSavedAttempt(readStoredDailyGuess(dateIso, fact.id));
     setShowFactReveal(false);
+    setSyncFailed(false);
   }, [dateIso, fact.id]);
 
   useEffect(() => {
@@ -154,6 +157,50 @@ export default function DailyGuessCard({
 
   if (!challenge) return null;
 
+  const syncAttemptToServer = async (record: StoredDailyGuess) => {
+    setRetryingSync(true);
+    try {
+      const deviceId = getOrCreateDeviceId();
+      const res = await fetch('/api/daily-guess', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date: dateIso,
+          factId: fact.id,
+          deviceId,
+          accuracyPct: record.accuracyPct,
+        }),
+      });
+      if (!res.ok) {
+        setSyncFailed(true);
+        return;
+      }
+      const data = (await res.json()) as {
+        ok?: boolean;
+        topPct?: number;
+        totalParticipants?: number;
+      };
+      if (!data?.ok) {
+        setSyncFailed(true);
+        return;
+      }
+      setSyncFailed(false);
+      if (typeof data.totalParticipants === 'number') {
+        setTotalParticipants(data.totalParticipants);
+      }
+      if (typeof data.topPct === 'number') {
+        const updated = { ...record, topPct: data.topPct };
+        writeStoredDailyGuess(updated);
+        setSavedAttempt(updated);
+      }
+    } catch {
+      setSyncFailed(true);
+    } finally {
+      setRetryingSync(false);
+    }
+  };
+
   const handleAnswered = (
     xpAwarded: number,
     isAccurate: boolean,
@@ -172,6 +219,7 @@ export default function DailyGuessCard({
     };
     writeStoredDailyGuess(localRecord);
     setSavedAttempt(localRecord);
+    setSyncFailed(false);
 
     onGuessReward(xpAwarded, isAccurate, fact.category, details.accuracyPct);
     void trackEvent(getFactPrimarySlug(fact), fact.category, 'quick_guess', {
@@ -180,37 +228,7 @@ export default function DailyGuessCard({
       accuracyPct: details.accuracyPct,
     });
 
-    const deviceId = getOrCreateDeviceId();
-    void fetch('/api/daily-guess', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        date: dateIso,
-        factId: fact.id,
-        deviceId,
-        accuracyPct: details.accuracyPct,
-      }),
-    })
-      .then(async (res) => {
-        if (!res.ok) return;
-        const data = (await res.json()) as {
-          ok?: boolean;
-          topPct?: number;
-          totalParticipants?: number;
-        };
-        if (typeof data.totalParticipants === 'number') {
-          setTotalParticipants(data.totalParticipants);
-        }
-        if (typeof data.topPct === 'number') {
-          const updated = { ...localRecord, topPct: data.topPct };
-          writeStoredDailyGuess(updated);
-          setSavedAttempt(updated);
-        }
-      })
-      .catch(() => {
-        // Offline safe
-      });
+    void syncAttemptToServer(localRecord);
   };
 
   const shareText = savedAttempt
@@ -395,6 +413,34 @@ export default function DailyGuessCard({
           data-testid="daily-guess-share-box"
           className="mt-3 flex flex-col gap-2.5 rounded-xl border border-cik-line bg-cik-surface-2 p-3.5"
         >
+          {syncFailed && (
+            <div
+              role="alert"
+              data-testid="daily-guess-save-warning"
+              className="cik-caption-1 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-cik-rose px-3 py-2 text-cik-rose-text"
+            >
+              <span>
+                {isEn
+                  ? 'Saved on this device, but could not sync to the server.'
+                  : 'Tahminin bu cihaza kaydedildi ancak sunucuya gönderilemedi.'}
+              </span>
+              <button
+                type="button"
+                disabled={retryingSync}
+                data-testid="daily-guess-retry-btn"
+                onClick={() => void syncAttemptToServer(savedAttempt)}
+                className="cik-caption-2 inline-flex min-h-8 items-center rounded-pill border border-cik-line bg-cik-surface px-3 text-cik-text disabled:opacity-60"
+              >
+                {retryingSync
+                  ? isEn
+                    ? 'Retrying...'
+                    : 'Deneniyor...'
+                  : isEn
+                    ? 'Retry'
+                    : 'Tekrar dene'}
+              </button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="cik-footnote cik-tabular rounded-xl bg-cik-mint px-3 py-1 text-cik-mint-text">
               {isEn

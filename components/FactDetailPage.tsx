@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import CardMediaStage from '@/components/CardMediaStage';
 import CategoryMotionArt from '@/components/CategoryMotionArt';
+import Button from '@/components/cikartma/Button';
 import FactIcon from '@/components/FactIcon';
 import MediaAttributionBadge from '@/components/MediaAttributionBadge';
 import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
@@ -367,19 +368,18 @@ const FactDetailPage = React.memo(function FactDetailPage({
           className="mx-auto mb-2 h-1 w-9 rounded-pill bg-cik-line lg:hidden"
         />
         <div className="flex items-center justify-between gap-3">
-          <button
-            type="button"
+          <Button
+            tone="unstyled"
             onClick={() => {
               onButtonPop();
               onClose();
             }}
-            aria-label={t.tiktokBackFrontBtn}
             data-testid="detail-close-btn"
             className="inline-flex h-10 shrink-0 items-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-3.5 text-xs font-extrabold text-cik-text"
           >
-            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{chrome.backToCard}</span>
-          </button>
+          </Button>
 
           <div className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-pill bg-cik-bg px-3 py-1.5 text-xs font-extrabold text-cik-text">
             <img src={catMeta.iconPath} alt="" aria-hidden="true" className="h-4 w-4 shrink-0 object-contain" />
