@@ -93,6 +93,16 @@ export function isSingleSegmentIpaPath(pathname: string): boolean {
 const PUBLIC_STORY_COMPLETE_POST_RE = /^\/api\/stories\/[a-zA-Z0-9_-]{4,40}$/u;
 const EMBED_STORY_PATH_RE = /^\/embed\/([^/]+)$/u;
 
+export function extractEmbedStoryId(pathname: string): string {
+  const embedMatch = EMBED_STORY_PATH_RE.exec(pathname);
+  if (!embedMatch?.[1]) return '';
+  try {
+    return decodeURIComponent(embedMatch[1]);
+  } catch {
+    return '';
+  }
+}
+
 function setUiLangCookie(
   response: NextResponse,
   request: NextRequest,
@@ -221,8 +231,7 @@ export async function proxy(request: NextRequest) {
     response.headers.set('X-Robots-Tag', 'noindex, follow');
   }
   if (pathname === '/embed' || pathname.startsWith('/embed/')) {
-    const embedMatch = EMBED_STORY_PATH_RE.exec(pathname);
-    const storyId = embedMatch?.[1] ? decodeURIComponent(embedMatch[1]) : '';
+    const storyId = extractEmbedStoryId(pathname);
     const policy = storyId ? await getStoryEmbedPolicy(storyId).catch(() => null) : null;
     response.headers.set('Content-Security-Policy', buildEmbedContentSecurityPolicy(policy));
     if (!policy || !policy.isPublic || !policy.allowEmbed) {
