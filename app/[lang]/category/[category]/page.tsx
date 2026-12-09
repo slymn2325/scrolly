@@ -1,9 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
-import MultilingualCategoryArchiveView, {
-  buildMultilingualCategoryMetadata,
-} from '@/components/MultilingualCategoryArchiveView';
-import { parseCategoryPage } from '@/lib/categoryPages';
+import CategoryArchiveView, { buildCategoryMetadata } from '@/components/CategoryArchiveView';
+import { parseCategoryPage, withCategoryPageMetadata } from '@/lib/categoryPages';
 import { isEnabledLanguage } from '@/lib/languages';
 import { categoryRouteSlugToId } from '@/utils/factsData';
 
@@ -30,7 +28,7 @@ export async function generateMetadata({
   if (page === null) {
     return { title: 'Category Not Found | Scrolly' };
   }
-  return buildMultilingualCategoryMetadata(category, cleanLang, page);
+  return withCategoryPageMetadata(await buildCategoryMetadata(category, cleanLang, page));
 }
 
 export default async function MultilingualCategoryPage({
@@ -60,7 +58,7 @@ export default async function MultilingualCategoryPage({
   }
 
   return (
-    <MultilingualCategoryArchiveView
+    <CategoryArchiveView
       categorySlug={category}
       lang={cleanLang}
       page={page}

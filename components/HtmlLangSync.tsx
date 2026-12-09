@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect } from 'react';
-import type { Language } from '@/i18n/translations';
+import type { EnabledLanguageCode } from '@/lib/languages';
 
 interface HtmlLangSyncProps {
-  lang: Language;
+  lang: EnabledLanguageCode;
 }
 
 export default function HtmlLangSync({ lang }: HtmlLangSyncProps) {
