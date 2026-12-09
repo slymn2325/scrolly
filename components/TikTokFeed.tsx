@@ -226,7 +226,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     vocabLevelFilter: controlledVocabLevelFilter,
     favoriteIds,
     cardsSinceLastQuiz,
-    totalCardsViewed: _totalCardsViewed = 0,
+    totalCardsViewed = 0,
     cookieBannerVisible = false,
     isExploreVisible = true,
     isOverlayOpen = false,
@@ -308,6 +308,15 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
   const onBeforeSlideNavigateRef = useRef(onBeforeSlideNavigate);
   onBeforeSlideNavigateRef.current = onBeforeSlideNavigate;
   const [activeIndex, setActiveIndex] = useState<number>(safeInitialIndex);
+  const [hasSwipedPastFirst, setHasSwipedPastFirst] = useState<boolean>(
+    () => safeInitialIndex > 0
+  );
+  useEffect(() => {
+    if (activeIndex > 0) {
+      setHasSwipedPastFirst(true);
+    }
+  }, [activeIndex]);
+  const isReturningUser = (seenIds?.length ?? 0) > 1 || totalCardsViewed > 1;
   const [internalVocabLevelFilter, setInternalVocabLevelFilter] = useState<VocabLevelFilter>('all');
   const [internalActiveSuperGroup, setInternalActiveSuperGroup] = useState<CategorySuperGroupId>('all');
   const vocabLevelFilter = controlledVocabLevelFilter ?? internalVocabLevelFilter;
@@ -1840,6 +1849,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
                     darkMode={darkMode}
                     isFavorite={favoriteIds.includes(slide.fact.id)}
                     isFirstCard={slide.factIndex === 0}
+                    hasSwipedPastFirst={hasSwipedPastFirst || isReturningUser}
                     isActive={effectiveSlideActive}
                     isGuessLocked={Boolean(lockedFactIds?.[slide.fact.id])}
                     cookieBannerVisible={cookieBannerVisible}

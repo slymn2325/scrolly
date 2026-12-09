@@ -49,6 +49,7 @@ export interface UiChromeCopy {
   readMoreGuess: string;
   readMore: string;
   collapse: string;
+  swipeUpNext: string;
   likeLabel: string;
   saveLabel: string;
   detailLabel: string;
@@ -100,6 +101,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Devamını gör / Tahmin et ▴',
     readMore: 'Devamını gör ▴',
     collapse: 'Daralt ▾',
+    swipeUpNext: 'Sonraki kart için yukarı kaydır',
     likeLabel: 'Beğen',
     saveLabel: 'Kaydet',
     detailLabel: 'Detay',
@@ -150,6 +152,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Read more / Guess ▴',
     readMore: 'Read more ▴',
     collapse: 'Collapse ▾',
+    swipeUpNext: 'Swipe up for next card',
     likeLabel: 'Like',
     saveLabel: 'Save',
     detailLabel: 'Detail',
@@ -200,6 +203,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Ver más / Estimar ▴',
     readMore: 'Ver más ▴',
     collapse: 'Contraer ▾',
+    swipeUpNext: 'Desliza hacia arriba para la siguiente',
     likeLabel: 'Me gusta',
     saveLabel: 'Guardar',
     detailLabel: 'Detalle',
@@ -250,6 +254,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Mehr lesen / Schätzen ▴',
     readMore: 'Mehr lesen ▴',
     collapse: 'Einklappen ▾',
+    swipeUpNext: 'Für nächste Karte hochwischen',
     likeLabel: 'Gefällt mir',
     saveLabel: 'Speichern',
     detailLabel: 'Details',
@@ -300,6 +305,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Lire plus / Estimer ▴',
     readMore: 'Lire plus ▴',
     collapse: 'Réduire ▾',
+    swipeUpNext: 'Glissez vers le haut pour la suite',
     likeLabel: 'Aimer',
     saveLabel: 'Enregistrer',
     detailLabel: 'Détail',
@@ -350,6 +356,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Leggi di più / Stima ▴',
     readMore: 'Leggi di più ▴',
     collapse: 'Riduci ▾',
+    swipeUpNext: 'Scorri verso l’alto per la prossima',
     likeLabel: 'Mi piace',
     saveLabel: 'Salva',
     detailLabel: 'Dettaglio',
@@ -400,6 +407,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Ver mais / Estimar ▴',
     readMore: 'Ver mais ▴',
     collapse: 'Recolher ▾',
+    swipeUpNext: 'Deslize para cima para o próximo card',
     likeLabel: 'Curtir',
     saveLabel: 'Salvar',
     detailLabel: 'Detalhe',
@@ -450,6 +458,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: '続きを読む / 予想する ▴',
     readMore: '続きを読む ▴',
     collapse: '閉じる ▾',
+    swipeUpNext: '上にスワイプして次のカードへ',
     likeLabel: 'いいね',
     saveLabel: '保存',
     detailLabel: '詳細',
@@ -499,6 +508,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: '더 보기 / 추측하기 ▴',
     readMore: '더 보기 ▴',
     collapse: '접기 ▾',
+    swipeUpNext: '위로 스와이프해 다음 카드 보기',
     likeLabel: '좋아요',
     saveLabel: '저장',
     detailLabel: '상세',
@@ -548,6 +558,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'عرض المزيد / خمن ▴',
     readMore: 'عرض المزيد ▴',
     collapse: 'طي ▾',
+    swipeUpNext: 'اسحب للأعلى للبطاقة التالية',
     likeLabel: 'إعجاب',
     saveLabel: 'حفظ',
     detailLabel: 'التفاصيل',
@@ -597,6 +608,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Подробнее / Угадать ▴',
     readMore: 'Подробнее ▴',
     collapse: 'Свернуть ▾',
+    swipeUpNext: 'Смахните вверх для следующей карточки',
     likeLabel: 'Нравится',
     saveLabel: 'Сохранить',
     detailLabel: 'Детали',
@@ -647,6 +659,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: '展开 / 猜一猜 ▴',
     readMore: '展开详情 ▴',
     collapse: '收起 ▾',
+    swipeUpNext: '向上滑动查看下一张',
     likeLabel: '喜欢',
     saveLabel: '收藏',
     detailLabel: '详情',
