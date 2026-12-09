@@ -20,6 +20,7 @@ import {
   type CefrLevelFilter,
   type LanguagePairSelection,
 } from '@/components/LanguagePickerBar';
+import LanguageSwitchButton from '@/components/LanguageSwitchButton';
 import MythFactSlide from '@/components/MythFactSlide';
 import NotificationsBell from '@/components/NotificationsBell';
 import QuizCtaSlide from '@/components/QuizCtaSlide';
@@ -176,6 +177,7 @@ interface TikTokFeedProps {
   onChangeLanguagePair?: (next: LanguagePairSelection) => void;
   onToggleDarkMode: () => void;
   onToggleSound: () => void;
+  onCardExpand?: (fact: FactCard) => void;
   onFlipCard: (fact: FactCard) => void;
   onBeforeSlideNavigate?: () => void;
   onOpenDetail?: (fact: FactCard, resolvedGifUrl?: string | null) => void;
@@ -238,6 +240,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     onOpenLanguageModal,
     onChangeLanguagePair,
     onToggleDarkMode,
+    onCardExpand,
     onFlipCard,
     onBeforeSlideNavigate,
     onOpenDetail,
@@ -1839,6 +1842,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
                     isActive={effectiveSlideActive}
                     isGuessLocked={Boolean(lockedFactIds?.[slide.fact.id])}
                     cookieBannerVisible={cookieBannerVisible}
+                    onCardExpand={onCardExpand}
                     onFlip={onFlipCard}
                     onOpenDetail={onOpenDetail}
                     onDoubleTapLike={onDoubleTapLike}
@@ -1942,14 +1946,11 @@ function LanguageMenu({
   blocked: boolean;
   onOpenLanguageModal?: () => void;
 }) {
-  const chrome = getUiChromeCopy(uiLang);
-
   return (
-    <button
-      type="button"
-      data-testid="mobile-lang-menu-btn"
-      aria-label={chrome.langAndLearningAria}
-      title={chrome.langAndLearningAria}
+    <LanguageSwitchButton
+      variant="mobile"
+      uiLang={uiLang}
+      targetLang={targetLang}
       disabled={blocked}
       onClick={() => {
         if (blocked) return;
@@ -1959,18 +1960,6 @@ function LanguageMenu({
           window.dispatchEvent(new CustomEvent('scrolly-open-language-picker'));
         }
       }}
-      className="relative inline-flex h-9 shrink-0 items-center gap-0.5 rounded-xl border border-cik-line bg-cik-surface/95 px-1.5 text-[10px] font-extrabold tracking-wide text-cik-text shadow-e1 backdrop-blur-md transition-colors hover:bg-cik-surface-2 sm:gap-1 sm:px-2.5 sm:text-[11px]"
-    >
-      <Globe size={13} strokeWidth={2} aria-hidden="true" className="text-cik-cta sm:h-3.5 sm:w-3.5" />
-      <span>{uiLang.toUpperCase()}</span>
-      {targetLang ? (
-        <>
-          <span aria-hidden="true" className="text-cik-cta">
-            →
-          </span>
-          <span>{targetLang.toUpperCase()}</span>
-        </>
-      ) : null}
-    </button>
+    />
   );
 }

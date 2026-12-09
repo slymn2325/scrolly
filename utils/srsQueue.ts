@@ -202,12 +202,33 @@ export async function syncDueSrsItemsFromApi(
 export async function recordSrsReviewAndSync(
   itemType: SrsItemType | string,
   itemId: string,
-  qualityOrGrade: number | SrsReviewGrade
+  qualityOrGrade: number | SrsReviewGrade,
+  options?: {
+    uiLang?: string;
+    onSyncError?: () => void;
+  }
 ): Promise<SrsCardState> {
   const localResult = recordLocalSrsReview(itemType, itemId, qualityOrGrade);
   if (typeof window === 'undefined' || !itemId.trim()) {
     return localResult;
   }
+
+  const notifySyncError = (alwaysToast: boolean) => {
+    options?.onSyncError?.();
+    if (!alwaysToast && !options?.onSyncError) return;
+    const isEn = options?.uiLang
+      ? options.uiLang.toLowerCase().startsWith('en')
+      : typeof document !== 'undefined' && document.documentElement?.lang === 'en';
+    window.dispatchEvent(
+      new CustomEvent('scrolly-toast', {
+        detail: {
+          text: isEn
+            ? 'Review saved locally, but cloud sync failed. Will retry later.'
+            : 'Tekrar bu cihaza kaydedildi ancak sunucu eşitlemesi başarısız oldu.',
+        },
+      })
+    );
+  };
 
   try {
     const deviceId = getOrCreateDeviceId();
@@ -238,9 +259,12 @@ export async function recordSrsReviewAndSync(
         mergeSrsQueueItems([json.item]);
         return json.item;
       }
+    } else {
+      notifySyncError(res.status >= 500);
     }
   } catch {
     // Offline fallback stays persisted in localStorage
+    notifySyncError(false);
   }
 
   return localResult;
