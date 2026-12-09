@@ -26,7 +26,7 @@ import {
 import type { VocabPartOfSpeech, VocabularyCard } from '@/types/vocabulary';
 import type { ChallengeQuestionSnapshot } from '@/types/challenge';
 import type { FactCard, GuessChallenge } from '@/types/fact';
-import { Button } from '@/components/cikartma';
+import { Button, InlineErrorState } from '@/components/cikartma';
 import SpoilerRevealText from '@/components/SpoilerRevealText';
 import { motionSpring } from '@/lib/motion';
 import { trackEvent } from '@/lib/telemetry';
@@ -61,6 +61,8 @@ interface MemoryQuizCardProps {
     awardedStepXp?: number
   ) => void;
   onSkip: () => void;
+  onRetry?: () => void;
+  onReturnToExplore?: () => void;
 }
 
 function getDefaultDuration(mode: ActiveQuizMode): number {
@@ -294,6 +296,8 @@ export default function MemoryQuizCard({
   onStepXp,
   onComplete,
   onSkip,
+  onRetry,
+  onReturnToExplore,
 }: MemoryQuizCardProps) {
   const initialTotalSeconds = duelConfig || quizMode === 'duel' ? 60 : getDefaultDuration(quizMode);
 
@@ -655,7 +659,33 @@ export default function MemoryQuizCard({
   const reduced = useReducedMotion() === true;
 
   if (!currentEntry || !localized) {
-    return null;
+    return (
+      <div className="mx-auto w-full max-w-md py-6">
+        <InlineErrorState
+          testId="memory-quiz-error-state"
+          title={t.quizLoadErrorTitle}
+          description={t.quizLoadErrorBody}
+          retryLabel={t.errorRetryBtn}
+          onRetry={() => {
+            onButtonPop();
+            setCurrentIndex(0);
+            setSelectedOption(null);
+            setTimedOut(false);
+            setResults([]);
+            setLastGainedXp(0);
+            onRetry?.();
+          }}
+          secondaryLabel={t.quizReturnToExploreBtn}
+          onSecondaryAction={() => {
+            if (onReturnToExplore) {
+              onReturnToExplore();
+            } else {
+              onSkip();
+            }
+          }}
+        />
+      </div>
+    );
   }
 
   const timerPct = Math.min(100, Math.round((timeLeft / totalBudgetUsed) * 100));

@@ -1,12 +1,15 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { X } from 'lucide-react';
+import { WifiOff, X } from 'lucide-react';
 import { type Language, translations } from '@/i18n/translations';
-import { STATE_ILLUSTRATION_PATHS } from '@/utils/fluentAssets';
 import { motionTiming } from '@/lib/motion';
-import { useVerifiedOfflineStatus } from '@/utils/networkStatus';
+import {
+  hasCachedFactShards,
+  SCROLLY_CACHE_NAME,
+  useVerifiedOfflineController,
+} from '@/utils/networkStatus';
 
 interface OfflineManagerProps {
   lang: Language;
@@ -24,14 +27,24 @@ const PREFETCH_FACT_SHARDS = [
 ];
 
 export default function OfflineManager({ lang }: OfflineManagerProps) {
-  const isOffline = useVerifiedOfflineStatus();
+  const { isOffline, isChecking, retry } = useVerifiedOfflineController();
   const [dismissed, setDismissed] = useState(false);
+  const [hasCachedShards, setHasCachedShards] = useState<boolean>(false);
   const reduced = useReducedMotion() === true;
   const t = translations[lang];
 
+  const refreshCacheReadiness = useCallback(async () => {
+    const cached = await hasCachedFactShards(SCROLLY_CACHE_NAME);
+    setHasCachedShards(cached);
+    return cached;
+  }, []);
+
   useEffect(() => {
     setDismissed(false);
-  }, [isOffline]);
+    if (isOffline) {
+      void refreshCacheReadiness();
+    }
+  }, [isOffline, refreshCacheReadiness]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -42,9 +55,9 @@ export default function OfflineManager({ lang }: OfflineManagerProps) {
         .then((keys) =>
           Promise.all(
             keys
-              .filter((k) => k !== 'scrolly-v20261126')
-              .map((oldKey) => caches.delete(oldKey))
-          )
+              .filter((k) => k !== SCROLLY_CACHE_NAME)
+              .map((oldKey) => caches.delete(oldKey)),
+          ),
         )
         .catch(() => {});
     }
@@ -122,37 +135,62 @@ export default function OfflineManager({ lang }: OfflineManagerProps) {
     };
   }, []);
 
+  const handleRetry = useCallback(async () => {
+    const reachable = await retry();
+    if (!reachable) {
+      await refreshCacheReadiness();
+    }
+  }, [retry, refreshCacheReadiness]);
+
+  const statusText = hasCachedShards ? t.offlineReadyBanner : t.offlineLimitedBanner;
+
   return (
     <AnimatePresence>
       {isOffline && !dismissed ? (
-        <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] z-toast mx-auto flex w-full max-w-md justify-center px-4 lg:hidden">
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] z-toast mx-auto flex w-full max-w-md justify-center px-4 lg:top-4"
+        >
           <motion.div
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={motionTiming.reducedFade}
             data-testid="offline-mode-banner"
+            data-cache-ready={hasCachedShards ? 'true' : 'false'}
             className="pointer-events-auto"
           >
-            <div className="material-thick flex items-center gap-2 rounded-pill border border-cik-line py-1 pl-3 pr-1 text-cik-text shadow-e1">
-              <img
-                src={STATE_ILLUSTRATION_PATHS.offlineState}
-                alt=""
+            <div className="material-thick inline-flex items-center gap-2.5 rounded-pill border border-cik-line bg-cik-surface/90 py-1.5 pl-3.5 pr-2 text-cik-text shadow-e2 backdrop-blur-md">
+              <WifiOff
+                className="h-3.5 w-3.5 shrink-0 text-amber-500"
+                strokeWidth={2.2}
                 aria-hidden="true"
-                width={24}
-                height={24}
-                decoding="async"
-                className="h-6 w-6 shrink-0 object-contain"
               />
-              <span className="cik-caption-1">{t.offlineReadyBanner}</span>
+              <span
+                data-testid="offline-banner-text"
+                className="cik-caption-1 font-medium text-cik-text-2"
+              >
+                {statusText}
+              </span>
+              <span aria-hidden="true" className="h-3 w-px shrink-0 bg-cik-line" />
+              <button
+                type="button"
+                onClick={() => void handleRetry()}
+                disabled={isChecking}
+                data-testid="offline-banner-retry-btn"
+                className="cik-caption-1 inline-flex min-h-8 items-center rounded-pill px-1.5 font-semibold text-cik-cta transition-colors hover:opacity-80 disabled:opacity-50"
+              >
+                {t.offlineRetryBtn}
+              </button>
               <button
                 type="button"
                 onClick={() => setDismissed(true)}
-                aria-label={lang === 'tr' ? 'Kapat' : 'Dismiss'}
+                aria-label={t.offlineDismissLabel}
                 data-testid="offline-banner-close-btn"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-pill text-cik-text"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-pill text-cik-text-3 transition-colors hover:bg-cik-surface-2 hover:text-cik-text"
               >
-                <X className="h-5 w-5" aria-hidden="true" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           </motion.div>

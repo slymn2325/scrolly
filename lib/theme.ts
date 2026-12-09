@@ -33,6 +33,39 @@ export function resolveDocumentDark(input: DocumentThemeInput, prefersDark: bool
   return input.themeCustomized === true && input.darkMode === true;
 }
 
+/**
+ * Resolves the user's preferred dark mode directly from localStorage
+ * (`merak_user_state_v1`) and system `prefers-color-scheme` without
+ * relying on React context providers (safe for global-error boundaries).
+ */
+export function resolveRecoveryDarkMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  let prefersDark: boolean;
+  try {
+    prefersDark =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches;
+  } catch {
+    prefersDark = false;
+  }
+  try {
+    const raw = window.localStorage?.getItem('merak_user_state_v1');
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as Partial<DocumentThemeInput> | null;
+    if (!parsed || typeof parsed !== 'object') return false;
+    return resolveDocumentDark(
+      {
+        darkMode: parsed.darkMode === true,
+        themeCustomized: parsed.themeCustomized === true,
+        appearance: isAppearanceMode(parsed.appearance) ? parsed.appearance : undefined,
+      },
+      prefersDark,
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function applyAppearance<T extends DocumentThemeInput>(
   state: T,
   appearance: AppearanceMode,

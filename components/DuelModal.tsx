@@ -17,6 +17,7 @@ import {
   LogIn,
   MessageCircle,
   Play,
+  RefreshCw,
   Rocket,
   Share2,
   ShieldAlert,
@@ -25,6 +26,7 @@ import {
   Trophy,
   UserMinus,
   Users,
+  WifiOff,
   X,
   Zap,
 } from 'lucide-react';
@@ -291,6 +293,8 @@ export default function DuelModal({
   const [codeCopied, setCodeCopied] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pollReconnectWarning, setPollReconnectWarning] = useState(false);
+  const [reconnectingPoll, setReconnectingPoll] = useState(false);
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
   const [roundRemainingSec, setRoundRemainingSec] = useState<number>(20);
   const [selectedArenaOption, setSelectedArenaOption] = useState<Record<number, number>>({});
@@ -308,6 +312,8 @@ export default function DuelModal({
   const matchLaunchedRef = useRef<string | null>(null);
   const autoJoinedCodeRef = useRef<string | null>(null);
   const restoredLobbyRef = useRef(false);
+  const pollFailureCountRef = useRef(0);
+  const manualPollRef = useRef<(() => Promise<void>) | null>(null);
   const topicDropdownRef = useRef<HTMLDivElement>(null);
   const topicBtnRef = useRef<HTMLButtonElement>(null);
 
@@ -587,43 +593,68 @@ export default function DuelModal({
 
   // Real-time room polling every 850ms while inside server lobby/countdown (ignores stale pre-mutation responses)
   useEffect(() => {
-    if (!open || phase !== 'lobby' || !room?.code || botLocalRoom) return;
+    if (!open || phase !== 'lobby' || !room?.code || botLocalRoom) {
+      pollFailureCountRef.current = 0;
+      setPollReconnectWarning(false);
+      setReconnectingPoll(false);
+      manualPollRef.current = null;
+      return;
+    }
     let active = true;
 
-    const poll = async () => {
+    const poll = async (isManual = false) => {
       if (busyActionRef.current === 'ready' || busyActionRef.current === 'start') return;
+      if (isManual) setReconnectingPoll(true);
       const seqAtStart = mutationSeqRef.current;
-      const res = await fetchScrollaRoom(room.code, myPlayerId);
-      if (!active || seqAtStart !== mutationSeqRef.current) return;
+      try {
+        const res = await fetchScrollaRoom(room.code, myPlayerId);
+        if (!active || seqAtStart !== mutationSeqRef.current) return;
 
-      if (res.kicked) {
-        clearPersistedDuelLobby();
-        setRoom(null);
-        setIsBotPractice(false);
-        setBotLocalRoom(null);
-        setPhase('setup');
-        setCountdownSec(null);
-        autoJoinedCodeRef.current = null;
-        onClearRoomCode?.();
-        setErrorMsg(
-          lang === 'tr'
-            ? 'Lobi lideri seni odadan çıkardı.'
-            : 'You were removed by the room leader.'
-        );
-        return;
-      }
+        if (res.kicked) {
+          pollFailureCountRef.current = 0;
+          setPollReconnectWarning(false);
+          clearPersistedDuelLobby();
+          setRoom(null);
+          setIsBotPractice(false);
+          setBotLocalRoom(null);
+          setPhase('setup');
+          setCountdownSec(null);
+          autoJoinedCodeRef.current = null;
+          onClearRoomCode?.();
+          setErrorMsg(
+            lang === 'tr'
+              ? 'Lobi lideri seni odadan çıkardı.'
+              : 'You were removed by the room leader.'
+          );
+          return;
+        }
 
-      if (res.ok && res.room) {
-        applyRoomSync(res.room, res.serverNowMs);
+        if (res.ok && res.room) {
+          pollFailureCountRef.current = 0;
+          setPollReconnectWarning(false);
+          applyRoomSync(res.room, res.serverNowMs);
+        } else {
+          pollFailureCountRef.current += 1;
+          if (pollFailureCountRef.current >= 2) {
+            setPollReconnectWarning(true);
+          }
+        }
+      } finally {
+        if (isManual && active) {
+          setReconnectingPoll(false);
+        }
       }
     };
 
+    manualPollRef.current = () => poll(true);
+
     const interval = window.setInterval(() => {
-      void poll();
+      void poll(false);
     }, 850);
 
     return () => {
       active = false;
+      manualPollRef.current = null;
       window.clearInterval(interval);
     };
   }, [open, phase, room?.code, botLocalRoom, myPlayerId, applyRoomSync, lang, onClearRoomCode]);
@@ -1633,6 +1664,36 @@ export default function DuelModal({
             )}
 
             {phase === 'lobby' && activeRoom && (
+              <div className="space-y-4">
+                {pollReconnectWarning && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    data-testid="duel-reconnect-banner"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cik-line bg-cik-butter px-4 py-2.5 text-xs font-semibold text-cik-butter-text shadow-e1"
+                  >
+                    <div className="flex items-center gap-2">
+                      <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{t.duelReconnectWarning}</span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={reconnectingPoll}
+                      data-testid="duel-reconnect-btn"
+                      onClick={() => {
+                        onButtonPop();
+                        void manualPollRef.current?.();
+                      }}
+                      className="inline-flex min-h-8 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-3 py-1 text-xs font-bold text-cik-text transition-colors hover:bg-cik-surface-2 disabled:opacity-60"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${reconnectingPoll ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span>{t.duelReconnectBtn}</span>
+                    </button>
+                  </div>
+                )}
               <div className={`grid grid-cols-1 items-start gap-6 ${isPage ? 'lg:grid-cols-12' : ''}`}>
                 <div className={`space-y-4 ${isPage ? 'lg:col-span-7' : ''}`}>
                 {/* Room code badge */}
@@ -2279,6 +2340,7 @@ export default function DuelModal({
                     {lang === 'tr' ? 'Odadan ayrıl ve ayarlara dön' : 'Leave room & back to setup'}
                   </button>
                 </div>
+              </div>
               </div>
             )}
           </motion.div>

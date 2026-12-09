@@ -14,8 +14,8 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { Button, EmptyState, Skeleton } from '@/components/cikartma';
-import type { Language } from '@/i18n/translations';
+import { Button, EmptyState, InlineErrorState, Skeleton } from '@/components/cikartma';
+import { type Language, translations } from '@/i18n/translations';
 import type {
   FriendLeagueMemberEntry,
   FriendLeagueRecord,
@@ -78,6 +78,7 @@ export default function FriendLeaguePanel({
   onClearInitialLeagueCode,
 }: FriendLeaguePanelProps) {
   const isEn = lang === 'en';
+  const t = translations[lang];
   const [leagueName, setLeagueName] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [myLeagues, setMyLeagues] = useState<FriendLeagueSummary[]>([]);
@@ -96,6 +97,7 @@ export default function FriendLeaguePanel({
   } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [leaguesLoadError, setLeaguesLoadError] = useState<string | null>(null);
 
   const loadJoinedLeagues = useCallback(async () => {
     try {
@@ -104,15 +106,34 @@ export default function FriendLeaguePanel({
         `/api/friend-leagues?deviceId=${encodeURIComponent(deviceId)}`,
         { cache: 'no-store', credentials: 'same-origin' }
       );
-      if (!res.ok) return [] as FriendLeagueSummary[];
+      if (!res.ok) {
+        setLeaguesLoadError(t.friendLeagueLoadErrorBody);
+        return [] as FriendLeagueSummary[];
+      }
       const data = (await res.json()) as { ok?: boolean; leagues?: FriendLeagueSummary[] };
+      if (data.ok === false) {
+        setLeaguesLoadError(t.friendLeagueLoadErrorBody);
+        return [] as FriendLeagueSummary[];
+      }
       const list = Array.isArray(data.leagues) ? data.leagues : [];
+      setLeaguesLoadError(null);
       setMyLeagues(list);
       return list;
     } catch {
+      setLeaguesLoadError(t.friendLeagueLoadErrorBody);
       return [] as FriendLeagueSummary[];
     }
-  }, []);
+  }, [t.friendLeagueLoadErrorBody]);
+
+  const handleRetryLoadLeagues = useCallback(async () => {
+    setInitialLoading(true);
+    setLeaguesLoadError(null);
+    try {
+      await loadJoinedLeagues();
+    } finally {
+      setInitialLoading(false);
+    }
+  }, [loadJoinedLeagues]);
 
   const loadBoard = useCallback(
     async (code: string) => {
@@ -630,6 +651,16 @@ export default function FriendLeaguePanel({
             <Skeleton key={idx} className="h-16 w-full rounded-cik-lg" />
           ))}
         </div>
+      ) : leaguesLoadError && myLeagues.length === 0 ? (
+        <InlineErrorState
+          testId="friend-league-load-error"
+          title={t.friendLeagueLoadErrorTitle}
+          description={leaguesLoadError}
+          retryLabel={t.errorRetryBtn}
+          onRetry={() => void handleRetryLoadLeagues()}
+          retrying={initialLoading}
+          compact
+        />
       ) : myLeagues.length > 0 ? (
         <div className="flex flex-col gap-2.5" data-testid="friend-league-pills">
           {myLeagues.map((item) => {

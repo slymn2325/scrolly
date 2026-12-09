@@ -1,7 +1,10 @@
 'use client';
 
-import React from 'react';
-import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, Home, RotateCcw } from 'lucide-react';
+import { translations, type Language } from '@/i18n/translations';
+import { resolveRecoveryHomePath, resolveRecoveryLocale } from '@/lib/recoveryLocale';
+import { resolveRecoveryDarkMode } from '@/lib/theme';
 import './globals.css';
 
 interface GlobalErrorProps {
@@ -10,7 +13,35 @@ interface GlobalErrorProps {
   retry?: () => void;
 }
 
+const GLOBAL_ERROR_THEME_BOOTSTRAP = `
+try {
+  var raw = window.localStorage ? window.localStorage.getItem('merak_user_state_v1') : null;
+  var parsed = raw ? JSON.parse(raw) : null;
+  var appearance = parsed && parsed.appearance;
+  var osDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var wantDark = false;
+  if (appearance === 'dark') wantDark = true;
+  else if (appearance === 'light') wantDark = false;
+  else if (appearance === 'system') wantDark = !!osDark;
+  else if (parsed && parsed.themeCustomized === true && parsed.darkMode === true) wantDark = true;
+  document.documentElement.classList.toggle('dark', wantDark);
+} catch (e) {}
+`.trim();
+
 export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
+  const [lang, setLang] = useState<Language>(() => resolveRecoveryLocale());
+  const [isDark, setIsDark] = useState<boolean>(() => resolveRecoveryDarkMode());
+
+  useEffect(() => {
+    const resolvedLang = resolveRecoveryLocale();
+    const resolvedDark = resolveRecoveryDarkMode();
+    setLang(resolvedLang);
+    setIsDark(resolvedDark);
+    document.documentElement.lang = resolvedLang;
+    document.documentElement.classList.toggle('dark', resolvedDark);
+    document.documentElement.style.colorScheme = resolvedDark ? 'dark' : 'light';
+  }, []);
+
   const handleRecover = () => {
     if (typeof retry === 'function') {
       retry();
@@ -25,66 +56,112 @@ export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
     }
   };
 
+  const t = translations[lang];
+  const homePath = resolveRecoveryHomePath(lang);
   const hasMessage = error instanceof Error ? Boolean(error.message) : Boolean(error);
 
+  const palette = isDark
+    ? {
+        bg: '#090D16',
+        surface: '#111827',
+        border: '#1F2937',
+        text: '#F8FAFC',
+        textSecondary: '#94A3B8',
+        iconBg: 'rgba(79, 70, 229, 0.16)',
+        iconColor: '#818CF8',
+        ctaBg: '#6366F1',
+        ctaText: '#FFFFFF',
+      }
+    : {
+        bg: '#F8FAFC',
+        surface: '#FFFFFF',
+        border: '#E2E8F0',
+        text: '#0F172A',
+        textSecondary: '#475569',
+        iconBg: '#EEF2FF',
+        iconColor: '#4F46E5',
+        ctaBg: '#4F46E5',
+        ctaText: '#FFFFFF',
+      };
+
   return (
-    <html lang="tr">
+    <html lang={lang} className={isDark ? 'dark' : undefined} suppressHydrationWarning>
       <head>
-        <title>Scrolly — Bağlantı Aksaklığı</title>
+        <title>{t.errorPageTitle}</title>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: GLOBAL_ERROR_THEME_BOOTSTRAP,
+          }}
+        />
       </head>
       <body
-        style={{ backgroundColor: '#09090B', color: '#FFFFFF' }}
-        className="min-h-screen bg-[#09090B] text-white flex items-center justify-center p-6 font-sans"
+        data-theme={isDark ? 'dark' : 'light'}
+        style={{ backgroundColor: palette.bg, color: palette.text }}
+        className="flex min-h-screen items-center justify-center bg-cik-bg p-6 font-sans text-cik-text antialiased"
       >
-        <div
+        <main
+          role="alert"
+          data-testid="global-error-card"
           style={{
             maxWidth: '28rem',
             width: '100%',
             borderRadius: '1.5rem',
-            border: '1px solid rgba(255,255,255,0.15)',
-            backgroundColor: 'rgba(255,255,255,0.06)',
-            padding: '1.5rem',
+            border: `1px solid ${palette.border}`,
+            backgroundColor: palette.surface,
+            padding: '2rem 1.75rem',
             textAlign: 'center',
           }}
-          className="w-full max-w-md rounded-3xl border border-white/15 bg-white/5 p-6 text-center shadow-2xl backdrop-blur-xl"
+          className="w-full max-w-md rounded-sticker border border-cik-line bg-cik-surface px-7 py-8 text-center shadow-e2"
         >
-          <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl border border-amber-400/25 bg-amber-500/15 p-2.5 shadow-inner">
-            <img
-              src={STATE_ILLUSTRATION_PATHS.errorWarning}
-              alt="Bağlantı uyarısı"
-              width={64}
-              height={64}
-              decoding="async"
-              className="h-16 w-16 object-contain drop-shadow"
-            />
+          <div
+            style={{
+              backgroundColor: palette.iconBg,
+              borderColor: palette.border,
+              color: palette.iconColor,
+            }}
+            className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-cik-line bg-cik-pink text-cik-cta"
+            aria-hidden="true"
+          >
+            <AlertTriangle className="h-6 w-6" strokeWidth={2} />
           </div>
-          <h1 className="text-xl font-black tracking-tight">
-            Bir Bağlantı Aksaklığı Yaşandı
+
+          <h1 className="text-xl font-bold tracking-tight text-cik-text">
+            {t.errorGlobalHeading}
           </h1>
-          <p className="mt-2 text-sm text-white/75 leading-relaxed">
-            {hasMessage
-              ? 'Veri akışında geçici bir kesinti oluştu. Keşif moduna güvenle dönebilirsin.'
-              : 'Geçici bir sistem hatası oluştu. Sayfayı yenileyerek kaldığın yerden devam edebilirsin.'}
+
+          <p
+            style={{ color: palette.textSecondary }}
+            className="mt-2.5 text-sm leading-relaxed text-cik-text-2"
+          >
+            {hasMessage ? t.errorGlobalDescWithMessage : t.errorGlobalDescGeneric}
           </p>
-          <div className="mt-5 flex items-center justify-center gap-3">
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={handleRecover}
-              className="min-h-[44px] rounded-full bg-violet-600 px-5 py-2.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-violet-500"
+              data-testid="global-error-retry-btn"
+              style={{ backgroundColor: palette.ctaBg, color: palette.ctaText }}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-pill bg-cik-cta px-5 py-2.5 text-sm font-semibold text-cik-on-cta shadow-sm transition-colors hover:opacity-95"
             >
-              Tekrar Dene
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <span>{t.errorRetryBtn}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof window !== 'undefined') window.location.href = '/';
+            <a
+              href={homePath}
+              data-testid="global-error-home-link"
+              style={{
+                borderColor: palette.border,
+                backgroundColor: palette.surface,
+                color: palette.text,
               }}
-              className="min-h-[44px] rounded-full border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/15"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-5 py-2.5 text-sm font-semibold text-cik-text transition-colors hover:bg-cik-surface-2"
             >
-              Ana Sayfa
-            </button>
+              <Home className="h-4 w-4" aria-hidden="true" />
+              <span>{t.errorHomeBtn}</span>
+            </a>
           </div>
-        </div>
+        </main>
       </body>
     </html>
   );

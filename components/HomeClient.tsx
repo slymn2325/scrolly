@@ -3163,6 +3163,7 @@ export default function HomeClient({
 
   return (
     <ErrorBoundary
+      lang={lang}
       fallbackTitle={
         lang === 'tr' ? 'Keşif akışı geçici olarak yenilendi' : 'Discovery feed temporarily reset'
       }
@@ -3711,6 +3712,12 @@ export default function HomeClient({
                   );
                 }}
                 onComplete={handleQuizComplete}
+                onReturnToExplore={() => {
+                  vibrateTap(12);
+                  playPop(soundEnabled);
+                  setActiveQuiz(null);
+                  setActiveTab('explore');
+                }}
                 onSkip={() => {
                   vibrateTap(12);
                   playPop(soundEnabled);

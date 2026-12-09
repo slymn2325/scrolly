@@ -1,62 +1,82 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Home, RotateCcw } from 'lucide-react';
-import type { Language } from '@/i18n/translations';
-import { STATE_ILLUSTRATION_PATHS } from '@/utils/fluentAssets';
+import { AlertTriangle, Home, RotateCcw } from 'lucide-react';
+import { translations, type Language } from '@/i18n/translations';
+import { resolveRecoveryHomePath, resolveRecoveryLocale } from '@/lib/recoveryLocale';
 
 interface ErrorFallbackViewProps {
   error: Error & { digest?: string };
   reset: () => void;
   lang?: Language;
+  title?: string;
+  description?: string;
 }
 
 export default function ErrorFallbackView({
   error,
   reset,
-  lang = 'tr',
+  lang,
+  title,
+  description,
 }: ErrorFallbackViewProps) {
+  const [detectedLang, setDetectedLang] = useState<Language>(() => lang ?? resolveRecoveryLocale());
+
+  useEffect(() => {
+    if (lang) {
+      setDetectedLang(lang);
+      return;
+    }
+    setDetectedLang(resolveRecoveryLocale());
+  }, [lang]);
+
   useEffect(() => {
     console.error('[Scrolly Error Boundary]:', error);
   }, [error]);
 
-  const isEn = lang === 'en';
+  const resolvedLang = lang ?? detectedLang;
+  const t = translations[resolvedLang];
+  const homePath = resolveRecoveryHomePath(resolvedLang);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-cik-bg px-4 py-16 text-center text-cik-text">
-      <div className="w-full max-w-md rounded-sticker border border-cik-line bg-cik-surface p-5 shadow-e1">
-        <img
-          src={STATE_ILLUSTRATION_PATHS.errorWarning}
-          alt=""
-          width={72}
-          height={72}
-          decoding="async"
-          className="mx-auto h-[72px] w-[72px] object-contain"
-        />
+    <main
+      role="alert"
+      data-testid="error-fallback-view"
+      className="flex min-h-screen flex-col items-center justify-center bg-cik-bg px-4 py-16 text-center text-cik-text"
+    >
+      <div className="w-full max-w-md rounded-sticker border border-cik-line bg-cik-surface px-7 py-9 shadow-e2">
+        <div
+          className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-cik-line bg-cik-pink text-cik-cta"
+          aria-hidden="true"
+        >
+          <AlertTriangle className="h-6 w-6" strokeWidth={2} />
+        </div>
 
-        <h1 className="cik-title-1 mt-4 text-cik-text">
-          {isEn ? 'Something went wrong' : 'Bir şeyler ters gitti'}
+        <h1 className="cik-title-2 tracking-tight text-cik-text">
+          {title || t.errorFallbackTitle}
         </h1>
-        <p className="cik-body mt-3 text-cik-text-2">
-          {isEn ? 'Try again.' : 'Tekrar dene.'}
+        <p className="cik-body mx-auto mt-2.5 max-w-xs text-cik-text-2">
+          {description || t.errorFallbackDescription}
         </p>
 
-        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
+        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
           <button
             type="button"
             onClick={reset}
-            className="cik-headline inline-flex h-11 items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta"
+            data-testid="error-fallback-retry-btn"
+            className="cik-headline inline-flex h-11 items-center justify-center gap-2 rounded-pill bg-cik-cta px-5 text-cik-on-cta shadow-sm transition-colors hover:bg-accent-hover"
           >
-            <RotateCcw className="h-5 w-5" aria-hidden="true" />
-            <span>{isEn ? 'Try again' : 'Tekrar dene'}</span>
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <span>{t.errorRetryBtn}</span>
           </button>
           <Link
-            href="/"
-            className="cik-headline inline-flex h-11 items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-4 text-cik-text"
+            href={homePath}
+            data-testid="error-fallback-home-link"
+            className="cik-headline inline-flex h-11 items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-5 text-cik-text transition-colors hover:bg-cik-surface-2"
           >
-            <Home className="h-5 w-5" aria-hidden="true" />
-            <span>{isEn ? 'Home' : 'Ana sayfa'}</span>
+            <Home className="h-4 w-4" aria-hidden="true" />
+            <span>{t.errorHomeBtn}</span>
           </Link>
         </div>
       </div>

@@ -2,10 +2,14 @@
 
 import React, { Component, type ErrorInfo, type ReactNode } from 'react';
 import ErrorFallbackView from '@/components/ErrorFallbackView';
+import type { Language } from '@/i18n/translations';
+import { resolveRecoveryLocale } from '@/lib/recoveryLocale';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
+  lang?: Language;
   fallbackTitle?: string;
+  fallbackDescription?: string;
   onReset?: () => void;
 }
 
@@ -40,10 +44,14 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
     if (this.state.hasError) {
       const errorObj =
         this.state.error ?? new Error(this.props.fallbackTitle || 'Unexpected client error');
+      const resolvedLang = this.props.lang ?? resolveRecoveryLocale();
       return (
         <ErrorFallbackView
           error={errorObj}
           reset={this.handleReset}
+          lang={resolvedLang}
+          title={this.props.fallbackTitle}
+          description={this.props.fallbackDescription}
         />
       );
     }
