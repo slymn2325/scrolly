@@ -18,8 +18,8 @@ import { Button, EmptyState, InlineErrorState, Skeleton } from '@/components/cik
 import { type Language, translations } from '@/i18n/translations';
 import type {
   FriendLeagueMemberEntry,
-  FriendLeagueRecord,
   FriendLeagueSummary,
+  PublicFriendLeague,
 } from '@/lib/friendLeagues';
 import { getOrCreateDeviceId } from '@/lib/telemetry';
 import { copyTextToClipboard } from '@/utils/clipboard';
@@ -83,7 +83,7 @@ export default function FriendLeaguePanel({
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [myLeagues, setMyLeagues] = useState<FriendLeagueSummary[]>([]);
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
-  const [activeLeague, setActiveLeague] = useState<FriendLeagueRecord | null>(null);
+  const [activeLeague, setActiveLeague] = useState<PublicFriendLeague | null>(null);
   const [entries, setEntries] = useState<FriendLeagueMemberEntry[]>([]);
   const [inviteUrl, setInviteUrl] = useState<string>('');
   const [initialLoading, setInitialLoading] = useState(true);
@@ -155,7 +155,7 @@ export default function FriendLeaguePanel({
         );
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
-          league?: FriendLeagueRecord;
+          league?: PublicFriendLeague;
           inviteUrl?: string;
           entries?: FriendLeagueMemberEntry[];
         } | null;
@@ -241,7 +241,7 @@ export default function FriendLeaguePanel({
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
           error?: string;
-          league?: FriendLeagueRecord;
+          league?: PublicFriendLeague;
           leagues?: FriendLeagueSummary[];
           inviteUrl?: string;
           entries?: FriendLeagueMemberEntry[];
@@ -342,7 +342,7 @@ export default function FriendLeaguePanel({
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
         error?: string;
-        league?: FriendLeagueRecord;
+        league?: PublicFriendLeague;
         leagues?: FriendLeagueSummary[];
         inviteUrl?: string;
       } | null;
@@ -707,12 +707,7 @@ export default function FriendLeaguePanel({
             const displayXp =
               myLoadedRow?.weeklyXp ?? item.myWeeklyXp ?? userWeeklyXp ?? 0;
             const isCreator = Boolean(
-              item.isCreator ||
-                (isLoadedBoard &&
-                  (activeLeague?.isCreator ||
-                    (typeof window !== 'undefined' &&
-                      activeLeague?.creatorDeviceId &&
-                      activeLeague.creatorDeviceId === getOrCreateDeviceId())))
+              item.isCreator || (isLoadedBoard && activeLeague?.isCreator)
             );
 
             return (
