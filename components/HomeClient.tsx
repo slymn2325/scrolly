@@ -77,6 +77,7 @@ import {
 import { isShortRoomCode, normalizeRoomCode } from '@/lib/duelStore';
 import {
   getDefaultTargetLang,
+  isEnabledLanguage,
   normalizeEnabledLanguage,
   type EnabledLanguageCode,
 } from '@/lib/languages';
@@ -614,6 +615,18 @@ function promoteFactToFront(
   return [match, ...deck.filter((f) => f.id !== match.id)];
 }
 
+function extractHomePathLang(pathname: string): EnabledLanguageCode | null {
+  const trimmed = pathname.replace(/\/+$/, '');
+  if (!trimmed || trimmed === '/') return null;
+  const segment = trimmed.slice(1).toLowerCase();
+  if (segment.includes('/')) return null;
+  return isEnabledLanguage(segment) ? segment : null;
+}
+
+function isLocalizedHomePath(pathname: string): boolean {
+  return pathname === '/' || extractHomePathLang(pathname) !== null;
+}
+
 export default function HomeClient({
   initialFacts,
   initialVocabulary,
@@ -797,14 +810,16 @@ export default function HomeClient({
   useIsomorphicLayoutEffect(() => {
     const loaded = loadUserMemory();
     let urlQueryLang: string | null = null;
+    let urlPathLang: EnabledLanguageCode | null = null;
     if (typeof window !== 'undefined') {
       urlQueryLang = new URLSearchParams(window.location.search).get('lang');
-      const normalizedUrlLang = normalizeEnabledLanguage(urlQueryLang);
+      urlPathLang = extractHomePathLang(window.location.pathname);
+      const explicitUrlLang = normalizeEnabledLanguage(urlQueryLang) ?? urlPathLang;
       const cookieLang = readLanguageCookie();
-      if (normalizedUrlLang === 'en' || normalizedUrlLang === 'tr') {
-        loaded.lang = normalizedUrlLang;
+      if (explicitUrlLang === 'en' || explicitUrlLang === 'tr') {
+        loaded.lang = explicitUrlLang;
         saveUserMemory(loaded);
-      } else if (normalizedUrlLang) {
+      } else if (explicitUrlLang) {
         loaded.lang = 'en';
         saveUserMemory(loaded);
       } else if (initialLang === 'en' && cookieLang !== 'tr') {
@@ -828,6 +843,7 @@ export default function HomeClient({
     const cookieUiLang = readUiLanguageCookie();
     const resolvedClientUiLang: EnabledLanguageCode =
       normalizeEnabledLanguage(urlQueryLang) ??
+      urlPathLang ??
       cookieUiLang ??
       (initialLang === 'en' && storedPrefs.uiLang === 'tr'
         ? 'en'
@@ -1649,7 +1665,7 @@ export default function HomeClient({
       setTargetLang(nextTarget);
       setCefrLevel(detail.cefrLevel);
       const nextBaseLang: Language = detail.uiLang === 'tr' ? 'tr' : 'en';
-      writeLanguageCookie(nextBaseLang);
+      writeUiLanguageCookie(detail.uiLang);
       setMemory((prev) => {
         if (prev.lang === nextBaseLang) return prev;
         const updated = {
@@ -1666,19 +1682,11 @@ export default function HomeClient({
       }
       if (typeof window !== 'undefined') {
         const path = window.location.pathname;
-        if (path === '/' || path === '/en' || path === '/en/') {
+        if (isLocalizedHomePath(path)) {
           const nextUrl = new URL(window.location.href);
           nextUrl.searchParams.delete('fact');
-          if (detail.uiLang === 'en') {
-            nextUrl.pathname = '/en';
-            nextUrl.searchParams.delete('lang');
-          } else if (detail.uiLang === 'tr') {
-            nextUrl.pathname = '/';
-            nextUrl.searchParams.delete('lang');
-          } else {
-            nextUrl.pathname = '/';
-            nextUrl.searchParams.set('lang', detail.uiLang);
-          }
+          nextUrl.searchParams.delete('lang');
+          nextUrl.pathname = detail.uiLang === 'tr' ? '/' : `/${detail.uiLang}`;
           const nextHref = `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`;
           const curHref = `${window.location.pathname}${window.location.search}${window.location.hash}`;
           if (nextHref !== curHref) {
@@ -1953,20 +1961,11 @@ export default function HomeClient({
   const syncHomeLanguageUrl = (nextUi: EnabledLanguageCode) => {
     if (typeof window === 'undefined') return;
     const path = window.location.pathname;
-    const onHomePath = path === '/' || path === '/en' || path === '/en/';
-    if (!onHomePath) return;
+    if (!isLocalizedHomePath(path)) return;
     const url = new URL(window.location.href);
     url.searchParams.delete('fact');
-    if (nextUi === 'en') {
-      url.pathname = '/en';
-      url.searchParams.delete('lang');
-    } else if (nextUi === 'tr') {
-      url.pathname = '/';
-      url.searchParams.delete('lang');
-    } else {
-      url.pathname = '/';
-      url.searchParams.set('lang', nextUi);
-    }
+    url.searchParams.delete('lang');
+    url.pathname = nextUi === 'tr' ? '/' : `/${nextUi}`;
     if (activeCategoryRef.current === 'vocabulary' && activeSlide?.type === 'vocabulary') {
       url.searchParams.set('category', 'vocabulary');
       url.searchParams.set('vocab', activeSlide.card.id);
@@ -2030,7 +2029,6 @@ export default function HomeClient({
       return;
     }
     const baseLang: Language = 'en';
-    writeLanguageCookie(baseLang);
     setMemory((prev) => {
       if (prev.lang === baseLang) return prev;
       const updated = {

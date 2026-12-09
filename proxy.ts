@@ -27,20 +27,22 @@ function queryLanguageForRequest(request: NextRequest): AppLocale | null {
   return normalizeAppLocale(request.nextUrl.searchParams.get('lang'));
 }
 
-/** `?lang=en` on a path that already has an English URL becomes that URL. */
-function englishPathFor(pathname: string): string | null {
-  if (pathname === '/') return '/en';
+/** `?lang={code}` on a path that already has a localized URL becomes that URL. */
+function localizedPathFor(pathname: string, lang: AppLocale): string | null {
+  if (lang === 'tr') return null;
+  if (pathname === '/') return `/${lang}`;
   const fact = /^\/fact\/([^/]+)$/u.exec(pathname);
-  if (fact?.[1]) return `/en/fact/${fact[1]}`;
+  if (fact?.[1]) return `/${lang}/fact/${fact[1]}`;
   const category = /^\/category\/([^/]+)$/u.exec(pathname);
-  if (category?.[1]) return `/en/category/${category[1]}`;
+  if (category?.[1]) return `/${lang}/category/${category[1]}`;
   return null;
 }
 
-function redirectEnglishQuery(request: NextRequest): NextResponse | null {
+function redirectLocalizedQuery(request: NextRequest): NextResponse | null {
   const url = request.nextUrl;
-  if (url.searchParams.get('lang') !== 'en') return null;
-  const candidate = englishPathFor(url.pathname);
+  const queryLang = normalizeAppLocale(url.searchParams.get('lang'));
+  if (!queryLang || queryLang === 'tr') return null;
+  const candidate = localizedPathFor(url.pathname, queryLang);
   if (!candidate) return null;
   const pathname = sanitizeInternalRedirectPath(candidate, '');
   if (!pathname || !pathname.startsWith('/') || pathname.startsWith('//')) return null;
@@ -119,7 +121,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(vocabDest, 301);
   }
 
-  const redirected = redirectEnglishQuery(request);
+  const redirected = redirectLocalizedQuery(request);
   if (redirected) return redirected;
 
   const { pathname } = request.nextUrl;
@@ -152,9 +154,9 @@ export async function proxy(request: NextRequest) {
     !isBot &&
     (request.method === 'GET' || request.method === 'HEAD')
   ) {
-    if (detectedLang === 'en') {
+    if (detectedLang !== 'tr') {
       const dest = request.nextUrl.clone();
-      dest.pathname = '/en';
+      dest.pathname = `/${detectedLang}`;
       const redirectResponse = NextResponse.redirect(dest, {
         status: 307,
         headers: {

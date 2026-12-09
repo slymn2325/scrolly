@@ -10,10 +10,13 @@ import {
   CANONICAL_ORIGIN,
   buildCategoryCanonicalUrlForLang,
   buildFactCanonicalUrlForLang,
+  buildHomeCanonicalUrlForLang,
   buildThinGuardedCategoryHreflang,
   buildThinGuardedFactHreflang,
+  buildThinGuardedHomeHreflang,
   hasCategoryTranslatedContent,
   hasFactTranslatedContent,
+  hasHomeTranslatedContent,
 } from '@/lib/factMultilingual';
 import { indexableFactSlug } from '@/lib/indexableFacts';
 import { ENABLED_LANG_CODES } from '@/lib/languages';
@@ -42,27 +45,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       HOMEPAGE_COPY_UPDATED,
       ...entries.map((entry) => entry.updatedAt),
     ]) ?? HOMEPAGE_COPY_UPDATED;
-  const homeLanguages = {
-    tr: CANONICAL_ORIGIN,
-    en: `${CANONICAL_ORIGIN}/en`,
-    'x-default': CANONICAL_ORIGIN,
-  };
+  const allFacts = entries.map((entry) => entry.fact);
+  const homeLanguages = buildThinGuardedHomeHreflang(allFacts);
+  const homeRoutes: MetadataRoute.Sitemap = ENABLED_LANG_CODES.filter((code) =>
+    hasHomeTranslatedContent(allFacts, code)
+  ).map((code) => ({
+    url: buildHomeCanonicalUrlForLang(code),
+    lastModified: homeLastModified,
+    changeFrequency: 'daily' as const,
+    priority: code === 'tr' || code === 'en' ? 1.0 : 0.9,
+    alternates: { languages: homeLanguages },
+  }));
 
   const staticRoutes: MetadataRoute.Sitemap = [
-    {
-      url: CANONICAL_ORIGIN,
-      lastModified: homeLastModified,
-      changeFrequency: 'daily',
-      priority: 1.0,
-      alternates: { languages: homeLanguages },
-    },
-    {
-      url: `${CANONICAL_ORIGIN}/en`,
-      lastModified: homeLastModified,
-      changeFrequency: 'daily',
-      priority: 1.0,
-      alternates: { languages: homeLanguages },
-    },
+    ...homeRoutes,
     {
       url: `${CANONICAL_ORIGIN}/studio`,
       lastModified: STATIC_COPY_UPDATED,

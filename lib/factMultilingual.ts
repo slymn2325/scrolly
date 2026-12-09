@@ -224,6 +224,49 @@ export function buildThinGuardedCategoryHreflang(
   return map;
 }
 
+export const MIN_HOME_TRANSLATED_FACTS = 3;
+
+/**
+ * Thin-content guard for localized homepages: Turkish and English are always
+ * ready; other enabled locales require at least MIN_HOME_TRANSLATED_FACTS
+ * server-side translated fact cards before being indexed or listed in sitemaps.
+ */
+export function hasHomeTranslatedContent(
+  facts: FactCard[],
+  lang: EnabledLanguageCode
+): boolean {
+  if (lang === 'tr' || lang === 'en') return true;
+  let translatedCount = 0;
+  for (const fact of facts) {
+    if (hasFactTranslatedContent(fact, lang)) {
+      translatedCount += 1;
+      if (translatedCount >= MIN_HOME_TRANSLATED_FACTS) return true;
+    }
+  }
+  return false;
+}
+
+export function buildHomePathForLang(lang: EnabledLanguageCode): string {
+  return lang === 'tr' ? '/' : `/${lang}`;
+}
+
+export function buildHomeCanonicalUrlForLang(lang: EnabledLanguageCode): string {
+  return lang === 'tr' ? CANONICAL_ORIGIN : `${CANONICAL_ORIGIN}/${lang}`;
+}
+
+export function buildThinGuardedHomeHreflang(
+  facts: FactCard[]
+): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const code of ENABLED_LANG_CODES) {
+    if (hasHomeTranslatedContent(facts, code)) {
+      map[code] = buildHomeCanonicalUrlForLang(code);
+    }
+  }
+  map['x-default'] = CANONICAL_ORIGIN;
+  return map;
+}
+
 export function getBcp47ForLang(lang: EnabledLanguageCode): string {
   return getLanguageMeta(lang)?.bcp47 ?? (lang === 'tr' ? 'tr-TR' : 'en-US');
 }

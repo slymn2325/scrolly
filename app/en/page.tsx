@@ -14,7 +14,11 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
-  return buildFeedRouteMetadata('en', await searchParams);
+  const [resolvedSearchParams, facts] = await Promise.all([
+    searchParams,
+    getAllFactsServer(),
+  ]);
+  return buildFeedRouteMetadata('en', resolvedSearchParams, facts);
 }
 
 const CARD_IMAGE_SIZES =

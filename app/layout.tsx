@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import DocScrollFrame from '@/components/DocScrollFrame';
 import RootHtmlShell from '@/components/RootHtmlShell';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
+import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -137,11 +138,11 @@ const ROOT_SCHEMA_JSON_LD = {
   ],
 };
 
-async function documentLang(): Promise<'en' | 'tr'> {
+async function documentLang(): Promise<EnabledLanguageCode> {
   const headerList = await headers();
   const requested =
     headerList.get('x-scrolly-lang') || headerList.get('x-middleware-request-x-scrolly-lang');
-  return requested === 'en' ? 'en' : 'tr';
+  return normalizeEnabledLanguage(requested) ?? 'tr';
 }
 
 export default async function RootLayout({

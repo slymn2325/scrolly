@@ -2,12 +2,15 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import NotFoundView from '@/components/NotFoundView';
 import type { Language } from '@/i18n/translations';
+import { normalizeEnabledLanguage } from '@/lib/languages';
 
 async function requestLanguage(): Promise<Language> {
   const headerList = await headers();
   const requested =
     headerList.get('x-scrolly-lang') || headerList.get('x-middleware-request-x-scrolly-lang');
-  return requested === 'en' ? 'en' : 'tr';
+  const normalized = normalizeEnabledLanguage(requested);
+  if (!normalized || normalized === 'tr') return 'tr';
+  return 'en';
 }
 
 export async function generateMetadata(): Promise<Metadata> {

@@ -32,6 +32,7 @@ import {
   type Language,
   translations,
 } from '@/i18n/translations';
+import { isEnabledLanguage } from '@/lib/languages';
 import { applyAppearance, type AppearanceMode } from '@/lib/theme';
 import { logoutSession } from '@/lib/authClient';
 import { motionSpring, motionTiming } from '@/lib/motion';
@@ -228,9 +229,12 @@ export default function DiplomaProfileModal({
     setUiLang(nextLang);
     if (typeof window === 'undefined') return;
     const path = window.location.pathname;
-    const onEn = path === '/en' || path === '/en/';
+    const trimmedPath = path.replace(/\/+$/, '');
+    const pathSegment = trimmedPath.startsWith('/') ? trimmedPath.slice(1).toLowerCase() : '';
     const onTr = path === '/';
-    if (!onEn && !onTr) return;
+    const onEn = pathSegment === 'en';
+    const onLocalizedHome = onTr || (!pathSegment.includes('/') && isEnabledLanguage(pathSegment));
+    if (!onLocalizedHome) return;
     if ((nextLang === 'en' && onEn) || (nextLang === 'tr' && onTr)) return;
     const url = new URL(window.location.href);
     url.pathname = nextLang === 'en' ? '/en' : '/';
