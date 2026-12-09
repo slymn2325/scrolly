@@ -113,7 +113,7 @@ export default function ChallengeArenaClient({
       playPop(soundEnabled);
     }
 
-    void trackEvent(`challenge-${challenge.code}`, challenge.category, 'quiz_answer', {
+    void trackEvent(`challenge-${challenge.code}`, challenge.category, 'challenge_complete', {
       challengeCode: challenge.code,
       score: earnedXp,
       creatorScore: challenge.creatorScore,

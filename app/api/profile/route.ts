@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { resolveRequestAttribution } from '@/lib/attribution';
 import { getSessionUserFromRequest, syncAuthenticatedUserFromProfile } from '@/lib/auth';
 import {
   getProfileByDeviceId,
@@ -188,6 +189,7 @@ export async function POST(request: Request) {
       : undefined;
     const rawWeeklyDigestOptIn =
       typeof body.weeklyDigestOptIn === 'boolean' ? body.weeklyDigestOptIn : undefined;
+    const requestAttribution = resolveRequestAttribution(request, body.attribution);
 
     const result = await upsertProfileState({
       deviceId: rawDeviceId,
@@ -215,6 +217,7 @@ export async function POST(request: Request) {
       learningLangs: rawLearningLangs,
       activeTargetLang: rawTargetLang,
       weeklyDigestOptIn: rawWeeklyDigestOptIn,
+      attribution: requestAttribution,
       reset: isReset,
     });
 

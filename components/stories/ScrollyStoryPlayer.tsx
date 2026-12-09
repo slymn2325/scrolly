@@ -23,6 +23,7 @@ import {
   type StoryTheme,
 } from '@/types/story';
 import { safeExternalHref } from '@/utils/phoneticDisplay';
+import { appendUtmParams, PUBLIC_SITE_ORIGIN } from '@/utils/viralShare';
 
 interface ScrollyStoryPlayerProps {
   storyId?: string;
@@ -888,7 +889,12 @@ export default function ScrollyStoryPlayer({
           </span>
         ) : (
           <a
-            href="https://scrolly.live"
+            href={appendUtmParams(PUBLIC_SITE_ORIGIN, {
+              source: 'story_embed',
+              medium: 'embed',
+              campaign: 'powered_by',
+              ...(storyId ? { content: storyId } : {}),
+            })}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold tracking-tight text-cik-text-2 transition-colors hover:text-cik-cta"
