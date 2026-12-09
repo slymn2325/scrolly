@@ -12,6 +12,7 @@ import {
   readJsonBodyWithLimit,
   resolveAuthorizedDeviceId,
 } from '@/lib/requestSecurity';
+import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,8 +44,12 @@ export async function GET(request: Request) {
     });
     return NextResponse.json({ ok: true, leagues }, { headers: NO_STORE_HEADERS });
   } catch (err) {
-    console.warn('[GET /api/friend-leagues] Degraded cleanly:', err);
-    return NextResponse.json({ ok: true, leagues: [] }, { headers: NO_STORE_HEADERS });
+    return apiServiceUnavailableResponse({
+      route: '/api/friend-leagues',
+      method: 'GET',
+      errorCode: 'friend_leagues_unavailable',
+      error: err,
+    });
   }
 }
 
@@ -117,10 +122,11 @@ export async function POST(request: Request) {
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
-    console.error('[POST /api/friend-leagues] Failed:', err);
-    return NextResponse.json(
-      { ok: false, error: 'league_create_failed' },
-      { status: 500, headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/friend-leagues',
+      method: 'POST',
+      errorCode: 'league_create_failed',
+      error: err,
+    });
   }
 }

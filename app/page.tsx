@@ -3,6 +3,7 @@ import { preload } from 'react-dom';
 import { getImageProps } from 'next/image';
 import HomeScreen from '@/components/HomeScreen';
 import { buildFeedRouteMetadata } from '@/lib/homeMetadata';
+import { resolveInitialHomeTab } from '@/lib/homeTab';
 import { getAllFactsServer } from '@/lib/db';
 import { staticPosterUrl } from '@/utils/cardMediaUrl';
 import { interleaveFactsByCategory } from '@/utils/factsData';
@@ -42,12 +43,22 @@ function preloadFirstPoster(src: string | null, alt: string) {
   }
 }
 
-export default async function HomePage() {
-  const facts = interleaveFactsByCategory(await getAllFactsServer());
-  const first = facts[0];
-  preloadFirstPoster(
-    first ? staticPosterUrl(first.gifUrl, first.posterUrl) : null,
-    first?.tr.title ?? ''
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const query = await searchParams.catch(
+    () => ({} as Record<string, string | string[] | undefined>)
   );
-  return <HomeScreen lang="tr" />;
+  const { tab: initialTab } = resolveInitialHomeTab(query);
+  if (initialTab === 'explore') {
+    const facts = interleaveFactsByCategory(await getAllFactsServer());
+    const first = facts[0];
+    preloadFirstPoster(
+      first ? staticPosterUrl(first.gifUrl, first.posterUrl) : null,
+      first?.tr.title ?? ''
+    );
+  }
+  return <HomeScreen lang="tr" initialTab={initialTab} />;
 }

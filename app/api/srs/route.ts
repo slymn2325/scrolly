@@ -13,6 +13,7 @@ import {
   readJsonBodyWithLimit,
   resolveAuthorizedDeviceId,
 } from '@/lib/requestSecurity';
+import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 import {
   computeSm2NextState,
   gradeToQuality,
@@ -114,11 +115,12 @@ export async function GET(request: Request) {
       { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.warn('[GET /api/srs] Degraded cleanly:', err);
-    return NextResponse.json(
-      { ok: true, source: 'memory', items: [] },
-      { status: 200, headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/srs',
+      method: 'GET',
+      errorCode: 'srs_unavailable',
+      error: err,
+    });
   }
 }
 
@@ -256,11 +258,11 @@ export async function POST(request: Request) {
     applyAuthorizedDeviceCookie(response, auth, request);
     return response;
   } catch (err) {
-    console.warn('[POST /api/srs] Fallback to stateless SM-2:', err);
-    const fallbackItem = computeSm2NextState({ itemType, itemId }, qualityInput);
-    return NextResponse.json(
-      { ok: true, source: 'memory', item: fallbackItem },
-      { status: 200, headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/srs',
+      method: 'POST',
+      errorCode: 'srs_save_failed',
+      error: err,
+    });
   }
 }
