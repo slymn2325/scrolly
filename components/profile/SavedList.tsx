@@ -17,7 +17,8 @@ import {
 } from 'lucide-react';
 import EmptyState from '@/components/cikartma/EmptyState';
 import { profileCopy } from '@/components/profile/copy';
-import { FEED_EXPERIENCE_COPY, getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import { getSyncUiStrings } from '@/i18n/lazyLoader';
+import { getCategoryMeta, type Language } from '@/i18n/translations';
 import type { SavedVocabularyEntry, VocabPartOfSpeech } from '@/types/vocabulary';
 import { buildFactHref, getFactPrimarySlug, type FactCard } from '@/utils/factsData';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
@@ -150,9 +151,9 @@ export default function SavedList({
   onToast,
   onBackToFeed,
 }: SavedListProps) {
-  const t = translations[lang];
+  const t = getSyncUiStrings(lang);
   const copy = profileCopy(lang);
-  const feed = FEED_EXPERIENCE_COPY[lang];
+  const feed = t;
   const [filter, setFilter] = useState<SavedFilter>(vocabFocus > 0 ? 'vocab' : 'saved');
   const [vocabFilter, setVocabFilter] = useState<VocabMasteryFilter>('all');
   const [practiceOpen, setPracticeOpen] = useState(false);

@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, HelpCircle, RotateCw, Sparkles, Target } from 'lucide-react';
 import GuessBellCurve, { type GuessDistributionPayload } from '@/components/GuessBellCurve';
 import { getSyncUiStrings } from '@/i18n/lazyLoader';
-import { FEED_EXPERIENCE_COPY, type Language, translations } from '@/i18n/translations';
+import { type Language, translations } from '@/i18n/translations';
 import { formatValueWithUnit } from '@/lib/formatUnit';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { motionSpring, pressTransition } from '@/lib/motion';
@@ -82,7 +82,7 @@ export default function GuessWidget({
   const activeUiLang: EnabledLanguageCode = normalizeEnabledLanguage(uiLang) ?? lang;
   const baseLang: Language = activeUiLang === 'tr' ? 'tr' : 'en';
   const t = getSyncUiStrings(activeUiLang) ?? translations[baseLang];
-  const copy = FEED_EXPERIENCE_COPY[baseLang];
+  const copy = t;
   const reduced = useReducedMotion() === true;
 
   const isSlider = challenge.type === 'slider';

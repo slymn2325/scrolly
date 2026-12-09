@@ -28,10 +28,9 @@ import LanguagePickerBar, {
 } from '@/components/LanguagePickerBar';
 import IconButton from '@/components/cikartma/IconButton';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
+import { getSyncUiStrings } from '@/i18n/lazyLoader';
 import {
-  FEED_EXPERIENCE_COPY,
   getCategoryMeta,
-  translations,
   type Language,
 } from '@/i18n/translations';
 import {
@@ -527,9 +526,9 @@ export default function VocabularySlide({
   const filterNativeLang: EnabledLanguageCode =
     normalizeEnabledLanguage(propNativeLang) ?? storedPrefs.nativeLang ?? effectiveUiLang;
 
-  const copy = FEED_EXPERIENCE_COPY[lang];
+  const t = getSyncUiStrings(effectiveUiLang);
+  const copy = t;
   const slideCopy = SLIDE_UI_COPY[effectiveUiLang] ?? SLIDE_UI_COPY.en;
-  const t = translations[lang];
 
   const targetMeta = useMemo(
     () => getLanguageMeta(cardTargetLang),
