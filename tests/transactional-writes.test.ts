@@ -808,7 +808,13 @@ class TransactionalFakePgPool {
 
 const { withTransaction, upsertSrsReviewServer } = await import('@/lib/db');
 const { upsertProfileState, recordQuizSubmission } = await import('@/lib/dbActions');
-const { verifyOtpAndCreateSession, syncAuthenticatedUserFromEvents, requestOtpChallenge } = await import('@/lib/auth');
+const {
+  verifyOtpAndCreateSession,
+  syncAuthenticatedUserFromEvents,
+  requestOtpChallenge,
+  SESSION_COOKIE_NAME,
+  buildSignedSessionCookieValue,
+} = await import('@/lib/auth');
 const { POST: postEvents } = await import('@/app/api/events/route');
 const { POST: postSrs } = await import('@/app/api/srs/route');
 const { createHash } = await import('node:crypto');
@@ -1271,6 +1277,7 @@ test('in-memory fallback when DATABASE_URL is unset remains functional', async (
       headers: {
         'content-type': 'application/json',
         origin: 'http://localhost:3000',
+        cookie: `${SESSION_COOKIE_NAME}=${buildSignedSessionCookieValue(otpVerify.sessionToken!)}`,
       },
       body: JSON.stringify({
         deviceId: 'mem-device-1',

@@ -168,11 +168,13 @@ export async function POST(request: Request) {
   }
 
   const boundDeviceId = readSignedDeviceIdFromRequest(request);
-  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
-  const existing = await getProfileByDeviceId(targetDeviceId).catch(() => ({
-    persisted: false,
-    profile: null,
-  }));
+  const [sessionUser, existing] = await Promise.all([
+    getSessionUserFromRequest(request).catch(() => null),
+    getProfileByDeviceId(targetDeviceId).catch(() => ({
+      persisted: false,
+      profile: null,
+    })),
+  ]);
 
   if (
     (existing.profile?.userId && sessionUser?.id !== existing.profile.userId) ||
@@ -362,160 +364,305 @@ export async function POST(request: Request) {
     let processed = 0;
     let computedXpDelta = 0;
 
+    // Collect distinct known non-profile_sync slugs and track latestUsername from all valid events.
+    const batchSlugSet = new Set<string>();
     for (const ev of validEvents) {
       if (ev.username) latestUsername = ev.username;
+      if (ev.event_type !== 'profile_sync' && ev.fact_slug && knownSlugs.has(ev.fact_slug)) {
+        batchSlugSet.add(ev.fact_slug);
+      }
+    }
 
-      if (ev.event_type !== 'profile_sync' && ev.fact_slug) {
-        const isKnownSlug = knownSlugs.has(ev.fact_slug);
-        if (!isKnownSlug) continue;
+    const batchSlugs = Array.from(batchSlugSet);
+    if (batchSlugs.length > 0) {
+      // 1. Single pre-fetch query on fact_events using idx_fact_events_device_slug_type.
+      const existingEventsRes = await pool.query<{
+        fact_slug: string;
+        event_type: string;
+        has_qualifying_quiz: boolean;
+      }>(
+        `SELECT
+           fact_slug,
+           event_type,
+           BOOL_OR(
+             event_type = 'quiz_answer'
+             AND (meta->>'correct') = 'true'
+             AND (meta->>'award_xp') = 'true'
+           ) AS has_qualifying_quiz
+         FROM fact_events
+         WHERE device_id = $1
+           AND fact_slug = ANY($2::text[])
+         GROUP BY fact_slug, event_type`,
+        [targetDeviceId, batchSlugs]
+      );
 
-        let alreadyLikedBefore = false;
-        if (ev.event_type === 'like') {
-          const prevLike = await pool.query<{ id: number }>(
-            `SELECT id FROM fact_events
-             WHERE device_id = $1 AND fact_slug = $2 AND event_type = 'like'
-             LIMIT 1`,
-            [ev.device_id, ev.fact_slug]
-          );
-          alreadyLikedBefore = (prevLike.rowCount ?? 0) > 0;
+      const existingEventKeys = new Set<string>();
+      const existingLikedSlugs = new Set<string>();
+      const existingViewedSlugs = new Set<string>();
+      const existingQuizXpSlugs = new Set<string>();
+
+      for (const row of existingEventsRes.rows) {
+        existingEventKeys.add(`${row.fact_slug}\0${row.event_type}`);
+        if (row.event_type === 'like') {
+          existingLikedSlugs.add(row.fact_slug);
         }
-
-        let alreadySavedBefore = false;
-        if (ev.event_type === 'save') {
-          const prevSave = await pool.query<{ id: number }>(
-            `SELECT id FROM fact_events
-             WHERE device_id = $1 AND fact_slug = $2 AND event_type = 'save'
-             LIMIT 1`,
-            [ev.device_id, ev.fact_slug]
-          );
-          alreadySavedBefore = (prevSave.rowCount ?? 0) > 0;
+        if (row.event_type === 'view' || row.event_type === 'card_dwell') {
+          existingViewedSlugs.add(row.fact_slug);
         }
-
-        let alreadyViewedBefore = false;
-        if (ev.event_type === 'view' || ev.event_type === 'card_dwell') {
-          const prevView = await pool.query<{ id: number }>(
-            `SELECT id FROM fact_events
-             WHERE device_id = $1 AND fact_slug = $2 AND event_type IN ('view', 'card_dwell')
-             LIMIT 1`,
-            [ev.device_id, ev.fact_slug]
-          );
-          alreadyViewedBefore = (prevView.rowCount ?? 0) > 0;
+        if (row.event_type === 'quiz_answer' && row.has_qualifying_quiz === true) {
+          existingQuizXpSlugs.add(row.fact_slug);
         }
+      }
 
-        let eventInserted = true;
+      // 2. Walk validEvents in arrival order in memory to classify inserts, XP eligibility, and like transitions.
+      const seenConditionalKeys = new Set<string>(existingEventKeys);
+      const seenViewedSlugs = new Set<string>(existingViewedSlugs);
+      const seenQualifyingQuizSlugs = new Set<string>(existingQuizXpSlugs);
+
+      const unconditionalEvents: Array<{
+        fact_slug: string;
+        category: string;
+        event_type: string;
+        metaJson: string;
+      }> = [];
+      const conditionalEvents: Array<{
+        fact_slug: string;
+        category: string;
+        event_type: string;
+        metaJson: string;
+        potentialXp: number;
+      }> = [];
+      const likeStateBySlug = new Map<
+        string,
+        {
+          hasLikeInBatch: boolean;
+          finalState: 'liked' | 'unliked';
+          hadPriorLikeEvent: boolean;
+        }
+      >();
+
+      for (const ev of validEvents) {
+        if (ev.event_type === 'profile_sync' || !ev.fact_slug) continue;
+        if (!knownSlugs.has(ev.fact_slug)) continue;
+
         if (XP_ONCE_EVENT_TYPES.has(ev.event_type) && ev.event_type !== 'quiz_answer') {
-          const insertedEv = await pool.query<{ id: number }>(
-            `INSERT INTO fact_events (device_id, user_id, fact_slug, category, event_type, meta)
-             SELECT $1, $2, $3, $4, $5, $6::jsonb
-             WHERE NOT EXISTS (
-               SELECT 1 FROM fact_events
-               WHERE device_id = $1 AND fact_slug = $3 AND event_type = $5
-             )
-             RETURNING id`,
-            [ev.device_id, resolvedUserId, ev.fact_slug, ev.category, ev.event_type, ev.metaJson]
-          );
-          eventInserted = (insertedEv.rowCount ?? 0) > 0;
+          if (ev.event_type === 'save') {
+            addedSaves.push(ev.fact_slug);
+          } else if (ev.event_type === 'view' || ev.event_type === 'card_dwell') {
+            viewedSlugs.push(ev.fact_slug);
+          }
+
+          const key = `${ev.fact_slug}\0${ev.event_type}`;
+          if (!seenConditionalKeys.has(key)) {
+            seenConditionalKeys.add(key);
+
+            let potentialXp = 0;
+            if (ev.event_type === 'save') {
+              potentialXp = EVENT_XP_WEIGHTS.save;
+            } else if (ev.event_type === 'view' || ev.event_type === 'card_dwell') {
+              if (!seenViewedSlugs.has(ev.fact_slug)) {
+                seenViewedSlugs.add(ev.fact_slug);
+                potentialXp = EVENT_XP_WEIGHTS.view;
+              }
+            } else if (ev.event_type === 'quick_guess' || ev.event_type === 'guess') {
+              const rawAward = Number(ev.rawMeta?.xp_awarded);
+              potentialXp =
+                Number.isFinite(rawAward) && rawAward >= 0
+                  ? Math.min(20, Math.floor(rawAward))
+                  : EVENT_XP_WEIGHTS.quick_guess;
+            } else {
+              potentialXp = EVENT_XP_WEIGHTS[ev.event_type] ?? 0;
+            }
+
+            conditionalEvents.push({
+              fact_slug: ev.fact_slug,
+              category: ev.category,
+              event_type: ev.event_type,
+              metaJson: ev.metaJson,
+              potentialXp,
+            });
+          }
         } else {
-          await pool.query(
-            `INSERT INTO fact_events (device_id, user_id, fact_slug, category, event_type, meta)
-             VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
-            [ev.device_id, resolvedUserId, ev.fact_slug, ev.category, ev.event_type, ev.metaJson]
-          );
-        }
-        if (eventInserted) processed += 1;
+          unconditionalEvents.push({
+            fact_slug: ev.fact_slug,
+            category: ev.category,
+            event_type: ev.event_type,
+            metaJson: ev.metaJson,
+          });
 
-        if (ev.event_type === 'like') {
-          addedLikes.push(ev.fact_slug);
-          const inserted = await pool.query<{ id: number }>(
-            `INSERT INTO fact_likes (fact_slug, device_id)
-             VALUES ($1, $2)
-             ON CONFLICT (fact_slug, device_id) DO NOTHING
-             RETURNING id`,
-            [ev.fact_slug, ev.device_id]
-          );
-
-          if ((inserted.rowCount ?? 0) > 0) {
-            if (!alreadyLikedBefore) {
-              computedXpDelta += EVENT_XP_WEIGHTS.like;
+          if (ev.event_type === 'like') {
+            addedLikes.push(ev.fact_slug);
+            const prev = likeStateBySlug.get(ev.fact_slug);
+            if (prev) {
+              prev.hasLikeInBatch = true;
+              prev.finalState = 'liked';
+            } else {
+              likeStateBySlug.set(ev.fact_slug, {
+                hasLikeInBatch: true,
+                finalState: 'liked',
+                hadPriorLikeEvent: existingLikedSlugs.has(ev.fact_slug),
+              });
             }
-            const res = await pool.query<{ slug: string; likes_count: number }>(
-              `UPDATE facts
-               SET likes_count = COALESCE(likes_count, 0) + 1
-               WHERE slug = $1 OR sketch_type = $1
-               RETURNING slug, likes_count`,
-              [ev.fact_slug]
-            );
-            if (res.rows[0]) {
-              const count = Number(res.rows[0].likes_count ?? 0);
-              likesMap[ev.fact_slug] = count;
-              likesMap[res.rows[0].slug] = count;
+          } else if (ev.event_type === 'unlike') {
+            removedLikes.push(ev.fact_slug);
+            const prev = likeStateBySlug.get(ev.fact_slug);
+            if (prev) {
+              prev.finalState = 'unliked';
+            } else {
+              likeStateBySlug.set(ev.fact_slug, {
+                hasLikeInBatch: false,
+                finalState: 'unliked',
+                hadPriorLikeEvent: existingLikedSlugs.has(ev.fact_slug),
+              });
             }
-          }
-        } else if (ev.event_type === 'unlike') {
-          removedLikes.push(ev.fact_slug);
-          const deleted = await pool.query<{ id: number }>(
-            `DELETE FROM fact_likes
-             WHERE fact_slug = $1 AND device_id = $2
-             RETURNING id`,
-            [ev.fact_slug, ev.device_id]
-          );
-
-          if ((deleted.rowCount ?? 0) > 0) {
-            const res = await pool.query<{ slug: string; likes_count: number }>(
-              `UPDATE facts
-               SET likes_count = GREATEST(COALESCE(likes_count, 0) - 1, 0)
-               WHERE slug = $1 OR sketch_type = $1
-               RETURNING slug, likes_count`,
-              [ev.fact_slug]
-            );
-            if (res.rows[0]) {
-              const count = Number(res.rows[0].likes_count ?? 0);
-              likesMap[ev.fact_slug] = count;
-              likesMap[res.rows[0].slug] = count;
-            }
-          }
-        } else if (ev.event_type === 'save') {
-          addedSaves.push(ev.fact_slug);
-          if (!alreadySavedBefore && eventInserted) {
-            computedXpDelta += EVENT_XP_WEIGHTS.save;
-          }
-        } else if (ev.event_type === 'unsave') {
-          removedSaves.push(ev.fact_slug);
-        } else if (ev.event_type === 'view' || ev.event_type === 'card_dwell') {
-          viewedSlugs.push(ev.fact_slug);
-          if (!alreadyViewedBefore && eventInserted) {
-            computedXpDelta += EVENT_XP_WEIGHTS.view;
-          }
-        } else if (ev.event_type === 'quiz_answer') {
-          const shouldAward =
-            ev.rawMeta?.correct === true && ev.rawMeta?.award_xp === true;
-          if (shouldAward) {
-            const prevQuizXp = await pool.query<{ id: number }>(
-              `SELECT id FROM fact_events
-               WHERE device_id = $1
-                 AND fact_slug = $2
-                 AND event_type = 'quiz_answer'
-                 AND (meta->>'correct') = 'true'
-                 AND (meta->>'award_xp') = 'true'
-               LIMIT 2`,
-              [ev.device_id, ev.fact_slug]
-            );
-            if ((prevQuizXp.rowCount ?? 0) <= 1) {
+          } else if (ev.event_type === 'unsave') {
+            removedSaves.push(ev.fact_slug);
+          } else if (ev.event_type === 'quiz_answer') {
+            const shouldAward =
+              ev.rawMeta?.correct === true && ev.rawMeta?.award_xp === true;
+            if (shouldAward && !seenQualifyingQuizSlugs.has(ev.fact_slug)) {
+              seenQualifyingQuizSlugs.add(ev.fact_slug);
               computedXpDelta += EVENT_XP_WEIGHTS.quiz_answer;
             }
           }
-        } else if (ev.event_type === 'quick_guess' || ev.event_type === 'guess') {
-          if (eventInserted) {
-            const rawAward = Number(ev.rawMeta?.xp_awarded);
-            const guessXp =
-              Number.isFinite(rawAward) && rawAward >= 0
-                ? Math.min(20, Math.floor(rawAward))
-                : EVENT_XP_WEIGHTS.quick_guess;
-            computedXpDelta += guessXp;
+        }
+      }
+
+      // 3. Bulk insert unconditional fact_events rows.
+      if (unconditionalEvents.length > 0) {
+        await pool.query(
+          `INSERT INTO fact_events (device_id, user_id, fact_slug, category, event_type, meta)
+           SELECT $1, $2, u.fact_slug, u.category, u.event_type, u.meta::jsonb
+           FROM UNNEST($3::text[], $4::text[], $5::text[], $6::text[])
+             AS u(fact_slug, category, event_type, meta)`,
+          [
+            targetDeviceId,
+            resolvedUserId,
+            unconditionalEvents.map((e) => e.fact_slug),
+            unconditionalEvents.map((e) => e.category),
+            unconditionalEvents.map((e) => e.event_type),
+            unconditionalEvents.map((e) => e.metaJson),
+          ]
+        );
+        processed += unconditionalEvents.length;
+      }
+
+      // 4. Bulk conditional insert for XP_ONCE_EVENT_TYPES (excluding quiz_answer) and reconcile XP/processed.
+      if (conditionalEvents.length > 0) {
+        const insertedConditional = await pool.query<{ fact_slug: string; event_type: string }>(
+          `INSERT INTO fact_events (device_id, user_id, fact_slug, category, event_type, meta)
+           SELECT $1, $2, u.fact_slug, u.category, u.event_type, u.meta::jsonb
+           FROM UNNEST($3::text[], $4::text[], $5::text[], $6::text[])
+             AS u(fact_slug, category, event_type, meta)
+           WHERE NOT EXISTS (
+             SELECT 1 FROM fact_events fe
+             WHERE fe.device_id = $1
+               AND fe.fact_slug = u.fact_slug
+               AND fe.event_type = u.event_type
+           )
+           ON CONFLICT DO NOTHING
+           RETURNING fact_slug, event_type`,
+          [
+            targetDeviceId,
+            resolvedUserId,
+            conditionalEvents.map((e) => e.fact_slug),
+            conditionalEvents.map((e) => e.category),
+            conditionalEvents.map((e) => e.event_type),
+            conditionalEvents.map((e) => e.metaJson),
+          ]
+        );
+
+        const potentialXpByKey = new Map<string, number>();
+        for (const item of conditionalEvents) {
+          potentialXpByKey.set(`${item.fact_slug}\0${item.event_type}`, item.potentialXp);
+        }
+        for (const row of insertedConditional.rows) {
+          const key = `${row.fact_slug}\0${row.event_type}`;
+          if (potentialXpByKey.has(key)) {
+            processed += 1;
+            computedXpDelta += potentialXpByKey.get(key) ?? 0;
           }
-        } else if (eventInserted && ev.event_type !== 'expand') {
-          // Anti-replay: only award XP when the once-per-card event row was newly inserted.
-          computedXpDelta += EVENT_XP_WEIGHTS[ev.event_type] ?? 0;
+        }
+      }
+
+      // 5. Bulk fact_likes mutations based on final desired state per slug.
+      const slugsToLike: string[] = [];
+      const slugsToUnlike: string[] = [];
+      for (const [slug, state] of likeStateBySlug.entries()) {
+        if (state.finalState === 'liked') {
+          slugsToLike.push(slug);
+        } else {
+          slugsToUnlike.push(slug);
+        }
+      }
+
+      const likeDeltaSlugs: string[] = [];
+      const likeDeltas: number[] = [];
+
+      if (slugsToLike.length > 0) {
+        const insertedLikes = await pool.query<{ fact_slug: string }>(
+          `INSERT INTO fact_likes (fact_slug, device_id)
+           SELECT u.fact_slug, $2
+           FROM UNNEST($1::text[]) AS u(fact_slug)
+           ON CONFLICT (fact_slug, device_id) DO NOTHING
+           RETURNING fact_slug`,
+          [slugsToLike, targetDeviceId]
+        );
+        for (const row of insertedLikes.rows) {
+          likeDeltaSlugs.push(row.fact_slug);
+          likeDeltas.push(1);
+          const state = likeStateBySlug.get(row.fact_slug);
+          if (state && !state.hadPriorLikeEvent) {
+            computedXpDelta += EVENT_XP_WEIGHTS.like;
+          }
+        }
+      }
+
+      if (slugsToUnlike.length > 0) {
+        const deletedLikes = await pool.query<{ fact_slug: string }>(
+          `DELETE FROM fact_likes
+           WHERE device_id = $1 AND fact_slug = ANY($2::text[])
+           RETURNING fact_slug`,
+          [targetDeviceId, slugsToUnlike]
+        );
+        const deletedSlugSet = new Set(deletedLikes.rows.map((r) => r.fact_slug));
+        for (const slug of deletedSlugSet) {
+          likeDeltaSlugs.push(slug);
+          likeDeltas.push(-1);
+        }
+        // If a slug had [like, unlike] in the same batch and was NOT previously in fact_likes
+        // (so DELETE returned no row), the earlier like in the batch would have inserted and awarded XP.
+        for (const slug of slugsToUnlike) {
+          const state = likeStateBySlug.get(slug);
+          if (
+            state &&
+            state.hasLikeInBatch &&
+            !state.hadPriorLikeEvent &&
+            !deletedSlugSet.has(slug)
+          ) {
+            computedXpDelta += EVENT_XP_WEIGHTS.like;
+          }
+        }
+      }
+
+      // 6. Single set-based UPDATE facts for net likes_count changes.
+      if (likeDeltaSlugs.length > 0) {
+        const updatedFacts = await pool.query<{
+          input_slug: string;
+          slug: string;
+          likes_count: number;
+        }>(
+          `UPDATE facts AS f
+           SET likes_count = GREATEST(COALESCE(f.likes_count, 0) + v.delta, 0)
+           FROM UNNEST($1::text[], $2::int[]) AS v(input_slug, delta)
+           WHERE f.slug = v.input_slug OR f.sketch_type = v.input_slug
+           RETURNING v.input_slug, f.slug, f.likes_count`,
+          [likeDeltaSlugs, likeDeltas]
+        );
+        for (const row of updatedFacts.rows) {
+          const count = Number(row.likes_count ?? 0);
+          if (row.input_slug) likesMap[row.input_slug] = count;
+          if (row.slug) likesMap[row.slug] = count;
         }
       }
     }
@@ -631,6 +778,8 @@ export async function POST(request: Request) {
         addedFavorites: addedSaves,
         removedFavorites: removedSaves,
         addedSeenIds: viewedSlugs,
+        existingUser: sessionUser,
+        skipProfileLinkUpdate: true,
       });
     }
 
