@@ -176,6 +176,7 @@ interface TikTokFeedProps {
   onChangeLanguagePair?: (next: LanguagePairSelection) => void;
   onToggleDarkMode: () => void;
   onToggleSound: () => void;
+  onCardExpand?: (fact: FactCard) => void;
   onFlipCard: (fact: FactCard) => void;
   onBeforeSlideNavigate?: () => void;
   onOpenDetail?: (fact: FactCard, resolvedGifUrl?: string | null) => void;
@@ -238,6 +239,7 @@ const TikTokFeed = forwardRef<TikTokFeedHandle, TikTokFeedProps>(function TikTok
     onOpenLanguageModal,
     onChangeLanguagePair,
     onToggleDarkMode,
+    onCardExpand,
     onFlipCard,
     onBeforeSlideNavigate,
     onOpenDetail,
@@ -1843,6 +1845,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
                     isActive={effectiveSlideActive}
                     isGuessLocked={Boolean(lockedFactIds?.[slide.fact.id])}
                     cookieBannerVisible={cookieBannerVisible}
+                    onCardExpand={onCardExpand}
                     onFlip={onFlipCard}
                     onOpenDetail={onOpenDetail}
                     onDoubleTapLike={onDoubleTapLike}
