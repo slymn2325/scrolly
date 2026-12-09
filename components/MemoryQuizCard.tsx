@@ -66,6 +66,7 @@ interface MemoryQuizCardProps {
     usedQuestionIds: string[],
     usedSnapshots?: ChallengeQuestionSnapshot[],
     awardedStepXp?: number,
+    selectedOptionIndices?: (number | null)[],
     submittedChoices?: QuizSubmittedChoice[]
   ) => void;
   onSkip: () => void;
@@ -312,6 +313,7 @@ export default function MemoryQuizCard({
   const [timeLeft, setTimeLeft] = useState(initialTotalSeconds);
   const [totalBudgetUsed, setTotalBudgetUsed] = useState(initialTotalSeconds);
   const [results, setResults] = useState<boolean[]>([]);
+  const [selectedOptionIndices, setSelectedOptionIndices] = useState<(number | null)[]>([]);
   const [comboStreak, setComboStreak] = useState(0);
   const [totalScore, setTotalScore] = useState(0);
   const [rewardUsed, setRewardUsed] = useState(false);
@@ -399,7 +401,7 @@ export default function MemoryQuizCard({
 
   const prepared = useMemo(() => {
     if (!currentEntry || !localized) {
-      return { options: [] as string[], correctIndex: 0 };
+      return { options: [] as string[], correctIndex: 0, originalIndices: [] as number[] };
     }
     return prepareQuizOptions(localized.quiz, `${currentEntry.id}-${lang}`);
   }, [localized, currentEntry, lang]);
@@ -561,7 +563,7 @@ export default function MemoryQuizCard({
   };
 
   const finishQuiz = useCallback(
-    (finalResults: boolean[]) => {
+    (finalResults: boolean[], finalSelectedIndices: (number | null)[]) => {
       const correctSoFar = finalResults.filter(Boolean).length;
       const speedBonus = correctSoFar > 0 && timeLeft > 0 ? timeLeft * 5 : 0;
       const finalScore = totalScore + speedBonus;
@@ -610,6 +612,7 @@ export default function MemoryQuizCard({
         usedIds,
         usedSnapshots,
         awardedStepXpRef.current,
+        finalSelectedIndices,
         submittedChoices
       );
     },
@@ -622,6 +625,9 @@ export default function MemoryQuizCard({
     onButtonPop();
 
     const updatedResults = [...results, isCorrect];
+    const canonicalSelected =
+      selectedOption !== null ? (prepared.originalIndices[selectedOption] ?? null) : null;
+    const updatedSelectedIndices = [...selectedOptionIndices, canonicalSelected];
 
     if (timedOut || isLastQuestion) {
       const padded =
@@ -631,11 +637,19 @@ export default function MemoryQuizCard({
               ...Array(effectiveQuestions.length - updatedResults.length).fill(false),
             ]
           : updatedResults;
-      finishQuiz(padded);
+      const paddedSelected =
+        updatedSelectedIndices.length < effectiveQuestions.length
+          ? [
+              ...updatedSelectedIndices,
+              ...Array(effectiveQuestions.length - updatedSelectedIndices.length).fill(null),
+            ]
+          : updatedSelectedIndices;
+      finishQuiz(padded, paddedSelected);
       return;
     }
 
     setResults(updatedResults);
+    setSelectedOptionIndices(updatedSelectedIndices);
     setSelectedOption(null);
     setLastGainedXp(0);
     setCurrentIndex((prev) => prev + 1);
@@ -644,6 +658,9 @@ export default function MemoryQuizCard({
     onButtonPop,
     results,
     isCorrect,
+    selectedOption,
+    prepared.originalIndices,
+    selectedOptionIndices,
     timedOut,
     isLastQuestion,
     effectiveQuestions.length,

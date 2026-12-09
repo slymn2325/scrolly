@@ -23,6 +23,7 @@ export interface LeaderboardFetchResult {
   entries: LeaderboardEntry[];
   isLiveSupabase: boolean;
   isLiveBackend: boolean;
+  degraded?: boolean;
 }
 
 export interface WeeklyLeagueTierMeta {
@@ -282,6 +283,7 @@ export async function fetchLeaderboardEntries(
         ),
         isLiveSupabase: false,
         isLiveBackend: false,
+        degraded: true,
       };
     }
 
@@ -346,6 +348,7 @@ export async function fetchLeaderboardEntries(
       ),
       isLiveSupabase: false,
       isLiveBackend: false,
+      degraded: true,
     };
   }
 }
@@ -385,6 +388,12 @@ export async function createQuizSession(params: {
   }
 }
 
+export interface QuizSubmissionResult {
+  ok: boolean;
+  persisted: boolean;
+  status?: number;
+}
+
 export async function submitQuizScoreToLeaderboard(params: {
   playerId?: string;
   nickname?: string;
@@ -400,15 +409,27 @@ export async function submitQuizScoreToLeaderboard(params: {
   quizSessionToken?: string | null;
   submissions?: LeaderboardSubmittedChoice[];
   clientDate?: string;
-}): Promise<void> {
-  if (typeof window === 'undefined') return;
+}): Promise<QuizSubmissionResult> {
+  if (typeof window === 'undefined') return { ok: false, persisted: false };
+  const isEn = typeof document !== 'undefined' && document.documentElement?.lang === 'en';
+  const warnNotSaved = () => {
+    window.dispatchEvent(
+      new CustomEvent('scrolly-toast', {
+        detail: {
+          text: isEn
+            ? 'Score saved on this device, but could not sync to the leaderboard. Please try again shortly.'
+            : 'Skorun bu cihaza kaydedildi ancak liderlik tablosuna gönderilemedi. Lütfen birazdan tekrar dene.',
+        },
+      })
+    );
+  };
   try {
     const deviceId = getOrCreateDeviceId();
     const safeUsername = resolveViewerNickname(
       params.username || params.nickname || '',
       deviceId
     );
-    await fetch('/api/leaderboard', {
+    const res = await fetch('/api/leaderboard', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
@@ -421,8 +442,21 @@ export async function submitQuizScoreToLeaderboard(params: {
         ...(params.clientDate ? { clientDate: params.clientDate } : {}),
       }),
     });
+    if (!res.ok) {
+      if (res.status >= 500) {
+        warnNotSaved();
+      }
+      return { ok: false, persisted: false, status: res.status };
+    }
+    const json = (await res.json().catch(() => null)) as { ok?: boolean; persisted?: boolean } | null;
+    if (!json?.ok) {
+      warnNotSaved();
+      return { ok: false, persisted: false, status: res.status };
+    }
+    return { ok: true, persisted: Boolean(json.persisted), status: res.status };
   } catch {
-    // Non-blocking telemetry failure; local memory persists anyway
+    warnNotSaved();
+    return { ok: false, persisted: false };
   }
 }
 

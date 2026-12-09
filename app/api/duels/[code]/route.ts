@@ -2,17 +2,21 @@ import { NextResponse } from 'next/server';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import { getScrollaRoomServer, mutateScrollaRoomServer } from '@/lib/duelServer';
 import {
+  computeDuelRoomEtag,
   getArenaRoundRemainingSec,
   isDummyActorId,
   isShortRoomCode,
   normalizeRoomCode,
   normalizeRoomMode,
+  resolveCorrectIndexFromAnswerKey,
   sanitizeArenaMaxPlayers,
   sanitizeElapsedSec,
   sanitizePlayerEmoji,
   sanitizePlayerName,
   sanitizeReactionGifUrl,
   sanitizeRoundSeconds,
+  sanitizeSelectedOptionIndex,
+  sanitizeSelectedOptionIndices,
   toPublicScrollaRoom,
 } from '@/lib/duelStore';
 import {
@@ -70,11 +74,28 @@ function isActorKeyKicked(
 
 export async function GET(request: Request, context: RouteContext) {
   const ip = extractClientIp(request);
-  const rl = checkRateLimit(`duel_get:${ip}`, 180, 60_000);
-  if (!rl.allowed) {
+  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
+  const sessionActorKey = sessionUser ? `u:${sessionUser.id}` : null;
+  const rawCookieActor = readSignedDuelActorFromRequest(request);
+  const cookieActorKey = rawCookieActor ? `a:${rawCookieActor}` : null;
+  const actorRateKey = sessionActorKey || cookieActorKey;
+
+  if (actorRateKey) {
+    const rlActor = checkRateLimit(`duel_get_actor:${actorRateKey}`, 180, 60_000);
+    if (!rlActor.allowed) {
+      return NextResponse.json(
+        { ok: false, error: 'rate_limited' },
+        { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlActor.retryAfterSec) } }
+      );
+    }
+  }
+
+  // High shared-NAT IP ceiling so 40+ classroom players behind one Wi-Fi NAT never hit 429
+  const rlIp = checkRateLimit(`duel_get_ip:${ip}`, 3_000, 60_000);
+  if (!rlIp.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
-      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rl.retryAfterSec) } }
+      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlIp.retryAfterSec) } }
     );
   }
 
@@ -89,10 +110,7 @@ export async function GET(request: Request, context: RouteContext) {
 
   const url = new URL(request.url);
   const playerId = (url.searchParams.get('playerId') || '').trim();
-  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
-  const sessionActorKey = sessionUser ? `u:${sessionUser.id}` : null;
-  const rawCookieActor = readSignedDuelActorFromRequest(request);
-  const cookieActorKey = rawCookieActor ? `a:${rawCookieActor}` : null;
+  const mintedActor = !sessionActorKey && !cookieActorKey ? mintDuelActorId() : null;
 
   try {
     const found = await getScrollaRoomServer(code);
@@ -107,8 +125,25 @@ export async function GET(request: Request, context: RouteContext) {
       (playerId && found.room.kickedIds.includes(playerId)) ||
         isActorKeyKicked(found.room.kickedActorKeys, sessionActorKey, cookieActorKey)
     );
+    const etag = computeDuelRoomEtag(found.room, kicked);
+    const ifNoneMatch = (request.headers.get('if-none-match') || '').trim();
+    if (ifNoneMatch && ifNoneMatch === etag) {
+      const notModified = new NextResponse(null, {
+        status: 304,
+        headers: {
+          ...NO_STORE_HEADERS,
+          ETag: etag,
+          Vary: 'Cookie',
+        },
+      });
+      if (mintedActor) {
+        setSignedDuelActorCookie(notModified, mintedActor, request);
+      }
+      return notModified;
+    }
+
     const serverNowMs = Date.parse(found.serverNow) || Date.now();
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         ok: true,
         kicked,
@@ -116,8 +151,18 @@ export async function GET(request: Request, context: RouteContext) {
         roundRemainingSec: getArenaRoundRemainingSec(found.room, serverNowMs),
         serverNow: found.serverNow,
       },
-      { headers: NO_STORE_HEADERS }
+      {
+        headers: {
+          ...NO_STORE_HEADERS,
+          ETag: etag,
+          Vary: 'Cookie',
+        },
+      }
     );
+    if (mintedActor) {
+      setSignedDuelActorCookie(response, mintedActor, request);
+    }
+    return response;
   } catch (err) {
     console.error('[API /api/duels/[code] GET] Error:', err);
     return NextResponse.json(
@@ -131,15 +176,6 @@ export async function POST(request: Request, context: RouteContext) {
   const originErr = enforceSameOrigin(request);
   if (originErr) return originErr;
 
-  const ip = extractClientIp(request);
-  const rl = checkRateLimit(`duel_action:${ip}`, 120, 60_000);
-  if (!rl.allowed) {
-    return NextResponse.json(
-      { ok: false, error: 'rate_limited' },
-      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rl.retryAfterSec) } }
-    );
-  }
-
   const { code: rawCode } = await context.params;
   if (!isShortRoomCode(rawCode)) {
     return NextResponse.json(
@@ -149,11 +185,50 @@ export async function POST(request: Request, context: RouteContext) {
   }
   const code = normalizeRoomCode(rawCode);
 
-  const rlRoom = checkRateLimit(`duel_room_action:${ip}:${code}`, 60, 60_000);
-  if (!rlRoom.allowed) {
+  const ip = extractClientIp(request);
+  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
+  const sessionActorKey = sessionUser ? `u:${sessionUser.id}` : null;
+  const rawCookieActor = readSignedDuelActorFromRequest(request);
+  const cookieActorKey = rawCookieActor ? `a:${rawCookieActor}` : null;
+  const actorRateKey = sessionActorKey || cookieActorKey;
+
+  if (actorRateKey) {
+    const rlActor = checkRateLimit(`duel_action_actor:${actorRateKey}`, 120, 60_000);
+    if (!rlActor.allowed) {
+      return NextResponse.json(
+        { ok: false, error: 'rate_limited' },
+        { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlActor.retryAfterSec) } }
+      );
+    }
+    const rlRoomActor = checkRateLimit(
+      `duel_room_action_actor:${actorRateKey}:${code}`,
+      60,
+      60_000
+    );
+    if (!rlRoomActor.allowed) {
+      return NextResponse.json(
+        { ok: false, error: 'rate_limited' },
+        {
+          status: 429,
+          headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlRoomActor.retryAfterSec) },
+        }
+      );
+    }
+  }
+
+  // High shared-NAT IP ceilings so 40-player classroom Arena matches behind one NAT succeed
+  const rlIp = checkRateLimit(`duel_action_ip:${ip}`, 3_000, 60_000);
+  if (!rlIp.allowed) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },
-      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlRoom.retryAfterSec) } }
+      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlIp.retryAfterSec) } }
+    );
+  }
+  const rlRoomIp = checkRateLimit(`duel_room_action_ip:${ip}:${code}`, 2_000, 60_000);
+  if (!rlRoomIp.allowed) {
+    return NextResponse.json(
+      { ok: false, error: 'rate_limited' },
+      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(rlRoomIp.retryAfterSec) } }
     );
   }
 
@@ -177,10 +252,6 @@ export async function POST(request: Request, context: RouteContext) {
       );
     }
 
-    const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
-    const sessionActorKey = sessionUser ? `u:${sessionUser.id}` : null;
-    const rawCookieActor = readSignedDuelActorFromRequest(request);
-    const cookieActorKey = rawCookieActor ? `a:${rawCookieActor}` : null;
     const mintedActor =
       action === 'join' && !sessionActorKey && !cookieActorKey ? mintDuelActorId() : null;
     const effectiveActorKey =
@@ -358,27 +429,62 @@ export async function POST(request: Request, context: RouteContext) {
         }
 
         const activeCardId = room.cardIds[roundIndex - 1];
-        if (!activeCardId || !verificationCatalog) {
+        if (!activeCardId) {
           return { next: room, errorStatus: 409, errorCode: 'invalid_round' };
         }
 
-        const evaluated = evaluateCardAnswer(
-          verificationCatalog,
-          activeCardId,
-          {
-            cardId: activeCardId,
-            optionIndex: body.optionIndex as number | null | undefined,
-            selectedIndex: body.selectedIndex as number | null | undefined,
-            selectedOption: typeof body.selectedOption === 'string' ? body.selectedOption : undefined,
-            lang: normalizeVerificationLang(body.lang),
-          },
-          { shuffled: false, defaultLang: normalizeVerificationLang(body.lang) }
-        );
-        if (!evaluated.valid) {
-          return { next: room, errorStatus: 400, errorCode: 'missing_answer' };
-        }
+        // Server-side grading ONLY: ignore any client-submitted `correct` boolean
+        const answerLang = normalizeVerificationLang(body.lang);
+        const selectedOptionIndex = sanitizeSelectedOptionIndex(body.selectedOptionIndex);
+        let isCorrect: boolean;
 
-        const isCorrect = evaluated.isCorrect;
+        if (selectedOptionIndex !== null) {
+          const expectedCorrectIndex = resolveCorrectIndexFromAnswerKey(
+            room.answerKey,
+            activeCardId,
+            answerLang
+          );
+          if (expectedCorrectIndex !== null) {
+            isCorrect = selectedOptionIndex === expectedCorrectIndex;
+          } else if (verificationCatalog) {
+            const evaluated = evaluateCardAnswer(
+              verificationCatalog,
+              activeCardId,
+              {
+                cardId: activeCardId,
+                optionIndex: selectedOptionIndex,
+                lang: answerLang,
+              },
+              { shuffled: false, defaultLang: answerLang }
+            );
+            if (!evaluated.valid) {
+              return { next: room, errorStatus: 400, errorCode: 'missing_answer' };
+            }
+            isCorrect = evaluated.isCorrect;
+          } else {
+            return { next: room, errorStatus: 409, errorCode: 'invalid_round' };
+          }
+        } else if (verificationCatalog) {
+          const evaluated = evaluateCardAnswer(
+            verificationCatalog,
+            activeCardId,
+            {
+              cardId: activeCardId,
+              optionIndex: body.optionIndex as number | null | undefined,
+              selectedIndex: body.selectedIndex as number | null | undefined,
+              selectedOption:
+                typeof body.selectedOption === 'string' ? body.selectedOption : undefined,
+              lang: answerLang,
+            },
+            { shuffled: false, defaultLang: answerLang }
+          );
+          if (!evaluated.valid) {
+            return { next: room, errorStatus: 400, errorCode: 'missing_answer' };
+          }
+          isCorrect = evaluated.isCorrect;
+        } else {
+          return { next: room, errorStatus: 409, errorCode: 'invalid_round' };
+        }
         const remaining = getArenaRoundRemainingSec(room, nowMs);
         const speedBonus = isCorrect ? Math.max(0, remaining) * 4 : 0;
         const roundPoints = isCorrect ? 100 + speedBonus : 0;
@@ -440,8 +546,17 @@ export async function POST(request: Request, context: RouteContext) {
           return { next: room, errorStatus: 409, errorCode: 'already_completed' };
         }
 
-        const boundedQuestionCount = Math.min(15, Math.max(1, room.questionCount));
+        const boundedQuestionCount = Math.min(
+          15,
+          Math.max(1, room.cardIds.length || room.questionCount)
+        );
         const expectedCardIds = room.cardIds.slice(0, boundedQuestionCount);
+        // Server-side grading ONLY: ignore client-submitted `answers` booleans and `score`
+        const selectedOptionIndices = sanitizeSelectedOptionIndices(
+          body.selectedOptionIndices,
+          boundedQuestionCount
+        );
+        const answerLang = normalizeVerificationLang(body.lang);
         const cleanElapsed = sanitizeElapsedSec(body.elapsedSec);
         let verifiedAnswers: boolean[] | null = null;
 
@@ -450,11 +565,36 @@ export async function POST(request: Request, context: RouteContext) {
             verificationCatalog,
             expectedCardIds,
             body.submissions,
-            { shuffled: true, defaultLang: normalizeVerificationLang(body.lang) }
+            { shuffled: true, defaultLang: answerLang }
           );
           if (graded.ok) {
             verifiedAnswers = graded.answers;
           }
+        } else if (selectedOptionIndices && selectedOptionIndices.length > 0) {
+          const gradedAnswers: boolean[] = [];
+          for (let i = 0; i < boundedQuestionCount; i += 1) {
+            const chosen = selectedOptionIndices[i] ?? null;
+            const cardId = expectedCardIds[i];
+            const expected = resolveCorrectIndexFromAnswerKey(
+              room.answerKey,
+              cardId,
+              answerLang
+            );
+            if (expected !== null) {
+              gradedAnswers.push(chosen !== null && chosen === expected);
+            } else if (cardId && verificationCatalog && chosen !== null) {
+              const evaluated = evaluateCardAnswer(
+                verificationCatalog,
+                cardId,
+                { cardId, optionIndex: chosen, lang: answerLang },
+                { shuffled: false, defaultLang: answerLang }
+              );
+              gradedAnswers.push(evaluated.valid && evaluated.isCorrect);
+            } else {
+              gradedAnswers.push(false);
+            }
+          }
+          verifiedAnswers = gradedAnswers;
         } else if (Array.isArray(self.answers) && self.answers.length > 0) {
           verifiedAnswers = self.answers.slice(0, boundedQuestionCount).map(Boolean);
         }

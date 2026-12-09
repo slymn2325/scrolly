@@ -68,7 +68,13 @@
         "unit": "°C",
         "correctValue": 140
       }
-    }
+    },
+    "seriesSlug": "food_science-series-1",
+    "relatedSlugs": [
+      "how-chili-peppers-trick-your-heat-receptors",
+      "order-three-discoveries-that-unlocked-flavor-chemistry",
+      "just-how-deep-the-average-ocean-actually-runs"
+    ]
   },
   {
     "id": "food_science-02",
@@ -139,7 +145,13 @@
         "unit": "",
         "correctValue": 2021
       }
-    }
+    },
+    "seriesSlug": "food_science-series-1",
+    "relatedSlugs": [
+      "finding-the-fifth-taste-inside-kelp-broth",
+      "the-chemistry-behind-golden-crusts-and-roasted-coffee",
+      "point-nemo-earths-loneliest-patch-of-ocean"
+    ]
   },
   {
     "id": "food_science-03",
@@ -210,6 +222,633 @@
         "unit": "",
         "correctValue": 1909
       }
-    }
+    },
+    "seriesSlug": "food_science-series-1",
+    "relatedSlugs": [
+      "microbial-teamwork-behind-sourdough-breads-tang-and-longevity",
+      "how-chili-peppers-trick-your-heat-receptors",
+      "only-three-sovereign-nations-are-true-enclaves"
+    ]
+  },
+  {
+    "id": "food_science-04",
+    "category": "food_science",
+    "accentColor": "#f97316",
+    "iconName": "Utensils",
+    "emoji": "🍞",
+    "readingTimeSec": 25,
+    "visualQuery": "sourdough bread fermentation bubbles artisan bakery",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "ASM / Science of Sourdough Fermentation",
+    "sourceUrl": "https://asm.org/articles/2020/june/the-sourdough-microbiome",
+    "tr": {
+      "title": "Ekşi Mayalı Ekmeği Sindirimi Daha Kolay Kılan Mikrobiyal Ortaklık",
+      "slug": "eksi-mayali-ekmegi-sindirimi-daha-kolay-kilan-mikrobiyal-ortaklik",
+      "factText": "Ekşi maya kültürü, yabani mayalar ile laktik asit bakterilerinin simbiyozu sayesinde hamuru kabartırken fitik asidi parçalar.",
+      "deepDiveDetail": "Uzun fermantasyon sırasında oluşan organik asitler hem ekmeğin bayatlamasını geciktirir hem de tahıldaki demir ve çinko gibi minerallerin biyoyararlanımını artırır.",
+      "sourceHint": "American Society for Microbiology",
+      "sourceName": "ASM / Science of Sourdough Fermentation",
+      "sourceUrl": "https://asm.org/articles/2020/june/the-sourdough-microbiome",
+      "tag": "Fermantasyon",
+      "quiz": {
+        "question": "Ekşi mayada laktik asit bakterilerinin varlığı ekmeğe hangi biyokimyasal avantajı sağlar?",
+        "options": [
+          "Fitik asidi parçalayarak mineral emilimini ve raf ömrünü artırması",
+          "Hamuru hiç ısıtmadan pişirmesi",
+          "Un içindeki tüm suyu buharlaştırması"
+        ],
+        "correctIndex": 0,
+        "explanation": "Laktik asit bakterileri pH’ı düşürerek fitaz enzimini etkinleştirir ve küflenmeyi yavaşlatır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Olgun bir ekşi maya hamurunun tipik asidik pH değeri ondalık olarak kaça yaklaşır (x10)?",
+        "min": 20,
+        "max": 70,
+        "step": 1,
+        "unit": "pH x10",
+        "correctValue": 40
+      }
+    },
+    "en": {
+      "title": "The Microbial Teamwork Behind Sourdough Bread’s Tang and Longevity",
+      "slug": "microbial-teamwork-behind-sourdough-breads-tang-and-longevity",
+      "factText": "Sourdough relies on a symbiosis of wild yeasts and lactic acid bacteria that leaven dough while breaking down phytic acid.",
+      "deepDiveDetail": "Slow fermentation lowers dough pH, improving mineral bioavailability and naturally slowing mold growth without synthetic preservatives.",
+      "sourceHint": "American Society for Microbiology",
+      "sourceName": "ASM / Science of Sourdough Fermentation",
+      "sourceUrl": "https://asm.org/articles/2020/june/the-sourdough-microbiome",
+      "tag": "Fermentation",
+      "quiz": {
+        "question": "What biochemical benefit do lactic acid bacteria add to sourdough bread?",
+        "options": [
+          "Lowering pH to break down phytic acid and naturally slow spoilage",
+          "Baking the loaf without oven heat",
+          "Removing all starch from flour"
+        ],
+        "correctIndex": 0,
+        "explanation": "Acidification activates phytase enzymes and inhibits spoilage microbes."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "What is the typical pH of mature sourdough dough multiplied by 10 (e.g. 4.0 = 40)?",
+        "min": 20,
+        "max": 70,
+        "step": 1,
+        "unit": "pH x10",
+        "correctValue": 40
+      }
+    },
+    "seriesSlug": "food_science-series-1",
+    "relatedSlugs": [
+      "crystal-structure-that-gives-good-chocolate-its-glossy-snap",
+      "finding-the-fifth-taste-inside-kelp-broth",
+      "horseshoe-belt-where-most-of-earths-earthquakes-strike"
+    ]
+  },
+  {
+    "id": "food_science-05",
+    "category": "food_science",
+    "accentColor": "#f97316",
+    "iconName": "Utensils",
+    "emoji": "🍫",
+    "readingTimeSec": 25,
+    "visualQuery": "melted dark chocolate tempering glossy cocoa",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "ACS / Chemistry of Chocolate Tempering",
+    "sourceUrl": "https://www.acs.org/education/chemmatters/past-issues/archive-2014-2015/chocolate.html",
+    "tr": {
+      "title": "Çikolatanın Kırılırken \"Çıt\" Sesi Çıkarmasının Kristal Sırrı",
+      "slug": "cikolatanin-kirilirken-cit-sesi-cikarmasinin-kristal-sirri",
+      "factText": "Kakao yağı altı farklı kristal formda katılaşabilir; yalnızca Form V kristali çikolataya parlak yüzey, net kırılma sesi ve ağızda erime dengesi verir.",
+      "deepDiveDetail": "Temperleme adı verilen hassas ısıtma-soğutma döngüsü, kakao yağını kararsız kristallerden arındırıp tam vücut sıcaklığının hemen altında eriyen Form V yapısına yönlendirir.",
+      "sourceHint": "American Chemical Society",
+      "sourceName": "ACS / Chemistry of Chocolate Tempering",
+      "sourceUrl": "https://www.acs.org/education/chemmatters/past-issues/archive-2014-2015/chocolate.html",
+      "tag": "Gıda Kimyası",
+      "quiz": {
+        "question": "Çikolata ustaları neden kakao yağını hassas sıcaklık eğrileriyle temperler?",
+        "options": [
+          "Parlak görünüm ve ağızda erime sağlayan Form V kristal yapısını oluşturmak için",
+          "Çikolatadaki kakaoyu tamamen şekere dönüştürmek için",
+          "Eritme sıcaklığını 100°C’ye çıkarmak için"
+        ],
+        "correctIndex": 0,
+        "explanation": "Form V kristalleri oda sıcaklığında sert ve parlak kalır, ağız sıcaklığında ise pürüzsüzce erir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Kakao yağının parlak ve çıtır Form V kristali yaklaşık kaç °C’de erir?",
+        "min": 20,
+        "max": 50,
+        "step": 1,
+        "unit": "°C",
+        "correctValue": 34
+      }
+    },
+    "en": {
+      "title": "The Crystal Structure That Gives Good Chocolate Its Glossy Snap",
+      "slug": "crystal-structure-that-gives-good-chocolate-its-glossy-snap",
+      "factText": "Cocoa butter can solidify into six different crystal forms, but only Form V produces a glossy sheen, crisp snap, and smooth melt.",
+      "deepDiveDetail": "Tempering carefully heats and cools melted chocolate to coax cocoa butter into Form V crystals—solid at room temperature yet melting right below human body temperature.",
+      "sourceHint": "American Chemical Society",
+      "sourceName": "ACS / Chemistry of Chocolate Tempering",
+      "sourceUrl": "https://www.acs.org/education/chemmatters/past-issues/archive-2014-2015/chocolate.html",
+      "tag": "Food Chemistry",
+      "quiz": {
+        "question": "Why do chocolatiers carefully temper melted chocolate?",
+        "options": [
+          "To favor Form V cocoa butter crystals for gloss, snap, and ideal melting",
+          "To raise its melting point above boiling water",
+          "To remove cocoa solids from the bar"
+        ],
+        "correctIndex": 0,
+        "explanation": "Only Form V crystals melt just below body temperature while staying firm in your hand."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "At roughly what temperature in °C do desirable Form V cocoa butter crystals melt?",
+        "min": 20,
+        "max": 50,
+        "step": 1,
+        "unit": "°C",
+        "correctValue": 34
+      }
+    },
+    "seriesSlug": "food_science-series-1",
+    "relatedSlugs": [
+      "chemical-defense-mechanism-that-makes-chopping-onions-bring-tears",
+      "microbial-teamwork-behind-sourdough-breads-tang-and-longevity",
+      "why-most-of-earths-land-sits-in-just-one-hemisphere"
+    ]
+  },
+  {
+    "id": "food_science-06",
+    "category": "food_science",
+    "accentColor": "#f97316",
+    "iconName": "Utensils",
+    "emoji": "🧅",
+    "readingTimeSec": 24,
+    "visualQuery": "chopping fresh onion kitchen knife tears chemistry",
+    "verificationStatus": "verified",
+    "cardType": "fact",
+    "sourceName": "Library of Congress / Why Onions Make Us Cry",
+    "sourceUrl": "https://www.loc.gov/everyday-mysteries/food-and-nutrition/item/why-does-chopping-an-onion-make-you-cry/",
+    "tr": {
+      "title": "Soğan Doğrarken Gözlerimizi Yaşartan Savunma Kimyası",
+      "slug": "sogan-dograrken-gozlerimizi-yasartan-savunma-kimyasi",
+      "factText": "Bıçak soğan hücrelerini parçaladığında ayrı bölmelerde duran enzimler birleşerek havaya uçucu kükürtlü bir gaz salar.",
+      "deepDiveDetail": "Syn-propanetiyal-S-oksit adlı bu molekül göz yüzeyindeki nemle temas ettiğinde hafif asidik bir tepkime başlatır ve gözyaşı bezleri gözü yıkamak için refleksle çalışır. Soğanı soğutmak enzim tepkimesini yavaşlatır.",
+      "sourceHint": "Library of Congress",
+      "sourceName": "Library of Congress / Why Onions Make Us Cry",
+      "sourceUrl": "https://www.loc.gov/everyday-mysteries/food-and-nutrition/item/why-does-chopping-an-onion-make-you-cry/",
+      "tag": "Mutfak Kimyası",
+      "quiz": {
+        "question": "Soğanı doğramadan önce buzdolabında soğutmak göz yaşarmasını neden azaltır?",
+        "options": [
+          "Düşük sıcaklık enzim tepkimesini ve gazın buharlaşma hızını yavaşlattığı için",
+          "Soğuğun soğandaki tüm suyu dondurup kükürdü yok ettiği için",
+          "Bıçağın soğukta daha fazla hücre ezdiği için"
+        ],
+        "correctIndex": 0,
+        "explanation": "Soğutma, lachrymatory factor sentaz enziminin çalışma hızını ve uçucu gaz salımını düşürür."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Japon araştırmacılar soğanlardaki göz yaşartıcı özel enzimi (LFS) hangi yılda Nature dergisinde tanımladı?",
+        "min": 1960,
+        "max": 2020,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 2002
+      }
+    },
+    "en": {
+      "title": "The Chemical Defense Mechanism That Makes Chopping Onions Bring Tears",
+      "slug": "chemical-defense-mechanism-that-makes-chopping-onions-bring-tears",
+      "factText": "Slicing an onion ruptures cells so isolated enzymes mix and release a volatile sulfur gas that triggers tear reflexes.",
+      "deepDiveDetail": "When syn-propanethial-S-oxide reaches the moisture on your cornea, nerve endings prompt tears to flush it away. Chilling the onion slows both enzyme activity and volatility.",
+      "sourceHint": "Library of Congress",
+      "sourceName": "Library of Congress / Why Onions Make Us Cry",
+      "sourceUrl": "https://www.loc.gov/everyday-mysteries/food-and-nutrition/item/why-does-chopping-an-onion-make-you-cry/",
+      "tag": "Kitchen Chemistry",
+      "quiz": {
+        "question": "Why does chilling an onion before chopping reduce eye irritation?",
+        "options": [
+          "Lower temperatures slow the enzyme reaction and reduce gas evaporation",
+          "Cold destroys all sulfur atoms permanently",
+          "Chilled onions have thicker skins that block light"
+        ],
+        "correctIndex": 0,
+        "explanation": "Cooling slows lachrymatory-factor synthase and keeps more volatile gas from rising."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Japanese scientists identify the onion tear-making enzyme (LFS) in Nature?",
+        "min": 1960,
+        "max": 2020,
+        "step": 1,
+        "unit": "",
+        "correctValue": 2002
+      }
+    },
+    "seriesSlug": "food_science-series-2",
+    "relatedSlugs": [
+      "does-searing-steak-really-seal-in-the-juices",
+      "crystal-structure-that-gives-good-chocolate-its-glossy-snap",
+      "why-mount-everest-is-not-point-farthest-from-earths-center"
+    ]
+  },
+  {
+    "id": "food_science-07",
+    "category": "food_science",
+    "accentColor": "#f97316",
+    "iconName": "Utensils",
+    "emoji": "🥩",
+    "readingTimeSec": 23,
+    "visualQuery": "searing steak cast iron skillet kitchen science",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Serious Eats / Food Lab Searing Myth",
+    "sourceUrl": "https://www.seriouseats.com/old-wives-tales-about-cooking-steak",
+    "mythFact": {
+      "claim": "Searing meat at high heat creates a waterproof crust that \"seals in the juices.\"",
+      "claim_en": "Searing meat at high heat creates a waterproof crust that \"seals in the juices.\"",
+      "claim_tr": "Eti yüksek ateşte mühürlemek su geçirmez bir kabuk oluşturarak \"suyunu içine hapseder\".",
+      "verdict": "myth",
+      "explanation": "Controlled cooking experiments prove seared meat actually loses slightly more moisture than unseared meat; searing is prized for creating hundreds of savory Maillard flavor compounds, not sealing liquid.",
+      "explanation_en": "Controlled cooking experiments prove seared meat actually loses slightly more moisture than unseared meat; searing is prized for creating hundreds of savory Maillard flavor compounds, not sealing liquid.",
+      "explanation_tr": "Kontrollü mutfak deneyleri mühürlenen etin aslında biraz daha fazla su kaybettiğini gösterir; mühürleme suyu hapsetmek için değil, Maillard tepkimesiyle derin lezzet oluşturmak için yapılır."
+    },
+    "tr": {
+      "title": "Eti Yüksek Ateşte Mühürlemek Gerçekten Suyunu İçine Hapseder mi?",
+      "slug": "eti-yuksek-ateste-muhurlemek-gercekten-suyunu-icine-hapseder-mi",
+      "factText": "Yüksek ısıda mühürleme etin suyunu hapsetmez; asıl amacı Maillard tepkimesiyle zengin kavruk aromalar oluşturmaktır.",
+      "deepDiveDetail": "Mühürlenen kabuk mikroskobik olarak gözeneklidir ve pişme süresince buhar çıkışı sürer; etin sulu kalmasını belirleyen temel etken iç sıcaklığı aşırı yükseltmemektir.",
+      "sourceHint": "Food Science — Searing Myth",
+      "sourceName": "Serious Eats / Food Lab Searing Myth",
+      "sourceUrl": "https://www.seriouseats.com/old-wives-tales-about-cooking-steak",
+      "tag": "Mutfak Miti",
+      "quiz": {
+        "question": "Eti yüksek ısıda mühürlemenin bilimsel olarak kanıtlanmış gerçek faydası nedir?",
+        "options": [
+          "Maillard tepkimesiyle yüzlerce yeni aroma molekülü oluşturması",
+          "Et yüzeyini tamamen su geçirmez kılması",
+          "Etin içini ısıtmadan pişirmesi"
+        ],
+        "correctIndex": 0,
+        "explanation": "Mühürleme nem bariyeri kurmaz; lezzet ve doku derinliği yaratır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Maillard kızarma tepkimesi mutfakta en hızlı biçimde yaklaşık kaç °C üzerinde ilerler?",
+        "min": 70,
+        "max": 240,
+        "step": 5,
+        "unit": "°C",
+        "correctValue": 140
+      }
+    },
+    "en": {
+      "title": "Does Searing Steak Really \"Seal In the Juices\"?",
+      "slug": "does-searing-steak-really-seal-in-the-juices",
+      "factText": "Searing does not lock moisture inside meat—its true purpose is building rich Maillard browning flavors on the surface.",
+      "deepDiveDetail": "A seared crust remains porous to steam, and juicy meat depends primarily on not overcooking its internal temperature.",
+      "sourceHint": "Food Science — Searing Myth",
+      "sourceName": "Serious Eats / Food Lab Searing Myth",
+      "sourceUrl": "https://www.seriouseats.com/old-wives-tales-about-cooking-steak",
+      "tag": "Kitchen Myth",
+      "quiz": {
+        "question": "What is the real scientific purpose of searing meat at high heat?",
+        "options": [
+          "Creating complex savory Maillard flavor compounds on the crust",
+          "Forming an airtight waterproof shell",
+          "Eliminating all fat from the steak"
+        ],
+        "correctIndex": 0,
+        "explanation": "Searing boosts flavor and texture rather than trapping liquid."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Above roughly what temperature in °C does the Maillard browning reaction accelerate rapidly?",
+        "min": 70,
+        "max": 240,
+        "step": 5,
+        "unit": "°C",
+        "correctValue": 140
+      }
+    },
+    "seriesSlug": "food_science-series-2",
+    "relatedSlugs": [
+      "is-classic-schoolbook-tongue-taste-map-actually-true",
+      "chemical-defense-mechanism-that-makes-chopping-onions-bring-tears",
+      "is-antarctica-really-largest-desert-on-earth"
+    ]
+  },
+  {
+    "id": "food_science-08",
+    "category": "food_science",
+    "accentColor": "#f97316",
+    "iconName": "Utensils",
+    "emoji": "👅",
+    "readingTimeSec": 23,
+    "visualQuery": "human tongue taste buds flavor science",
+    "verificationStatus": "verified",
+    "cardType": "myth_fact",
+    "sourceName": "Smithsonian / Debunking the Tongue Map",
+    "sourceUrl": "https://www.smithsonianmag.com/science-nature/neat-and-tidy-map-tastes-tongue-you-learned-school-all-wrong-180963407/",
+    "mythFact": {
+      "claim": "Different regions of the human tongue can only detect one taste each—sweet strictly at the tip and bitter strictly at the back.",
+      "claim_en": "Different regions of the human tongue can only detect one taste each—sweet strictly at the tip and bitter strictly at the back.",
+      "claim_tr": "Dilin farklı bölgeleri yalnızca tek bir tadı algılar: tatlı sadece dil ucunda, acı sadece dil kökünde hissedilir.",
+      "verdict": "myth",
+      "explanation": "All five basic tastes (sweet, salty, sour, bitter, umami) are detected across the entire tongue wherever taste buds exist; the classic \"tongue map\" stemmed from a mistranslation of a 1901 German thesis.",
+      "explanation_en": "All five basic tastes (sweet, salty, sour, bitter, umami) are detected across the entire tongue wherever taste buds exist; the classic \"tongue map\" stemmed from a mistranslation of a 1901 German thesis.",
+      "explanation_tr": "Beş temel tadın tamamı (tatlı, tuzlu, ekşi, acı, umami) tat tomurcuğu bulunan her bölgede algılanır; ünlü \"dil haritası\" 1901 tarihli bir Alman tezinin yanlış yorumlanmasından doğdu."
+    },
+    "tr": {
+      "title": "Okulda Öğrendiğimiz \"Dil Tat Haritası\" Gerçek mi?",
+      "slug": "okulda-ogrendigimiz-dil-tat-haritasi-gercek-mi",
+      "factText": "Tatlı, tuzlu, ekşi, acı ve umami reseptörleri dilin belirli şeritlerine değil, tat tomurcuklarının bulunduğu tüm yüzeylere dağılmıştır.",
+      "deepDiveDetail": "1901’de David Hänig’in hafif eşik farklarını gösteren verileri, 1940’larda yanlış çizilince ders kitaplarına hatalı bir \"bölgesel dil haritası\" yerleşti.",
+      "sourceHint": "Smithsonian Magazine",
+      "sourceName": "Smithsonian / Debunking the Tongue Map",
+      "sourceUrl": "https://www.smithsonianmag.com/science-nature/neat-and-tidy-map-tastes-tongue-you-learned-school-all-wrong-180963407/",
+      "tag": "Tat Miti",
+      "quiz": {
+        "question": "Meşhur \"dil haritası\" yanılgısı bilim tarihinde nasıl ortaya çıktı?",
+        "options": [
+          "1901’deki küçük hassasiyet farkı verilerinin sonradan yanlış çizilip yorumlanmasıyla",
+          "İnsan dilinin son yüzyılda evrimleşmesiyle",
+          "Sadece dört temel tat bulunmasıyla"
+        ],
+        "correctIndex": 0,
+        "explanation": "Hänig’in ölçtüğü minik eşik farkları, diğer bölgelerin o tadı hiç alamadığı şeklinde yanlış aktarıldı."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "İnsan dilinin algıladığı bilimsel olarak kabul edilmiş temel tat sayısı kaçtır?",
+        "min": 2,
+        "max": 12,
+        "step": 1,
+        "unit": "tat",
+        "correctValue": 5
+      }
+    },
+    "en": {
+      "title": "Is the Classic Schoolbook \"Tongue Taste Map\" Actually True?",
+      "slug": "is-classic-schoolbook-tongue-taste-map-actually-true",
+      "factText": "All five basic tastes are detected across the entire tongue—the rigid regional tongue map is a textbook myth.",
+      "deepDiveDetail": "David Hänig’s 1901 thesis noted tiny sensitivity differences across the tongue, which were later misread as exclusive zones.",
+      "sourceHint": "Smithsonian Magazine",
+      "sourceName": "Smithsonian / Debunking the Tongue Map",
+      "sourceUrl": "https://www.smithsonianmag.com/science-nature/neat-and-tidy-map-tastes-tongue-you-learned-school-all-wrong-180963407/",
+      "tag": "Taste Myth",
+      "quiz": {
+        "question": "Where did the famous regional tongue taste map originate?",
+        "options": [
+          "A misinterpretation of subtle sensitivity differences in a 1901 German paper",
+          "A discovery that taste buds only grow at the tongue tip",
+          "An experiment with chili peppers"
+        ],
+        "correctIndex": 0,
+        "explanation": "Every taste-bud-bearing region responds to sweet, salty, sour, bitter, and umami."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "How many scientifically established basic tastes do human taste buds detect?",
+        "min": 2,
+        "max": 12,
+        "step": 1,
+        "unit": "tastes",
+        "correctValue": 5
+      }
+    },
+    "seriesSlug": "food_science-series-2",
+    "relatedSlugs": [
+      "order-three-breakthroughs-that-made-food-safe-year-round",
+      "does-searing-steak-really-seal-in-the-juices",
+      "is-greenland-really-as-big-as-africa"
+    ]
+  },
+  {
+    "id": "food_science-09",
+    "category": "food_science",
+    "accentColor": "#f97316",
+    "iconName": "Utensils",
+    "emoji": "⏳",
+    "readingTimeSec": 25,
+    "visualQuery": "food preservation canning pasteurization refrigeration",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Britannica / History of Food Preservation",
+    "sourceUrl": "https://www.britannica.com/topic/food-preservation",
+    "timelineEvents": [
+      {
+        "year": "1809",
+        "sortYear": 1809,
+        "title": "Nicolas Appert demonstrates airtight heat canning",
+        "title_en": "Nicolas Appert demonstrates airtight heat canning",
+        "title_tr": "Nicolas Appert hava geçirmez ısıtmalı konserve yöntemini kanıtladı",
+        "detail": "Won Napoleon’s prize for preserving army rations without spoilage.",
+        "detail_en": "Won Napoleon’s prize for preserving army rations without spoilage.",
+        "detail_tr": "Gıdaları bozulmadan saklama yarışmasında Napolyon ödülünü kazandı."
+      },
+      {
+        "year": "1864",
+        "sortYear": 1864,
+        "title": "Louis Pasteur develops pasteurization to stop microbial spoilage",
+        "title_en": "Louis Pasteur develops pasteurization to stop microbial spoilage",
+        "title_tr": "Louis Pasteur mikrobiyal bozulmayı önleyen pastörizasyonu geliştirdi",
+        "detail": "Controlled heating eliminated pathogens while keeping flavor intact.",
+        "detail_en": "Controlled heating eliminated pathogens while keeping flavor intact.",
+        "detail_tr": "Kontrollü ısıtma zararlı mikropları etkisizleştirirken tadı korudu."
+      },
+      {
+        "year": "1924",
+        "sortYear": 1924,
+        "title": "Clarence Birdseye pioneers rapid flash-freezing of foods",
+        "title_en": "Clarence Birdseye pioneers rapid flash-freezing of foods",
+        "title_tr": "Clarence Birdseye hızlı şok dondurma tekniğine öncülük etti",
+        "detail": "Tiny ice crystals preserved cell walls, texture, and freshness.",
+        "detail_en": "Tiny ice crystals preserved cell walls, texture, and freshness.",
+        "detail_tr": "Minik buz kristalleri hücre duvarlarını koruyarak tazeliği sakladı."
+      }
+    ],
+    "tr": {
+      "title": "Gıdayı Güvenle Saklamayı Öğreten Üç Buluşu Sırala",
+      "slug": "gidayi-guvenle-saklamayi-ogreten-uc-bulusu-sirala",
+      "factText": "Konservelemeden pastörizasyona ve şok dondurmaya kadar gıda bilimi, mevsimsel kıtlığı küresel gıda güvenliğine dönüştürdü.",
+      "deepDiveDetail": "Yavaş dondurma büyük buz kristalleriyle hücreleri yırtarken, Birdseye’ın hızlı şok dondurması küçük kristaller oluşturarak sebze ve balığın dokusunu korudu.",
+      "sourceHint": "Britannica — Food Preservation",
+      "sourceName": "Britannica / History of Food Preservation",
+      "sourceUrl": "https://www.britannica.com/topic/food-preservation",
+      "tag": "Gıda Zaman Çizelgesi",
+      "quiz": {
+        "question": "Hızlı şok dondurma neden yavaş dondurmaya göre gıda dokusunu çok daha iyi korur?",
+        "options": [
+          "Hücre duvarlarını yırtmayan çok küçük buz kristalleri oluşturduğu için",
+          "Gıdanın içindeki tüm suyu dışarı attığı için",
+          "Yalnızca tuz ekleyerek çalıştığı için"
+        ],
+        "correctIndex": 0,
+        "explanation": "Küçük buz kristalleri çözünme sırasında su kaybını ve yumuşamayı en aza indirir."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Louis Pasteur’ün ilk pastörizasyon testlerini tamamladığı yıl hangisidir?",
+        "min": 1820,
+        "max": 1910,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1864
+      }
+    },
+    "en": {
+      "title": "Order Three Breakthroughs That Made Food Safe Year-Round",
+      "slug": "order-three-breakthroughs-that-made-food-safe-year-round",
+      "factText": "From Appert’s canning jars to pasteurization and Birdseye’s flash-freezing, food science reshaped global nutrition.",
+      "deepDiveDetail": "Rapid freezing creates microscopic ice crystals that leave plant and fish cell walls intact, preserving crispness after thawing.",
+      "sourceHint": "Britannica — Food Preservation",
+      "sourceName": "Britannica / History of Food Preservation",
+      "sourceUrl": "https://www.britannica.com/topic/food-preservation",
+      "tag": "Food Science Timeline",
+      "quiz": {
+        "question": "Why does flash-freezing preserve food texture far better than slow freezing?",
+        "options": [
+          "It forms tiny ice crystals that do not rupture cell walls",
+          "It removes all water before cooling",
+          "It coats food in wax"
+        ],
+        "correctIndex": 0,
+        "explanation": "Smaller ice crystals prevent mushy texture when frozen food thaws."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did Louis Pasteur complete his foundational pasteurization experiments?",
+        "min": 1820,
+        "max": 1910,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1864
+      }
+    },
+    "seriesSlug": "food_science-series-2",
+    "relatedSlugs": [
+      "order-three-discoveries-that-unlocked-flavor-chemistry",
+      "is-classic-schoolbook-tongue-taste-map-actually-true",
+      "order-three-milestones-in-measuring-and-mapping-earth"
+    ]
+  },
+  {
+    "id": "food_science-10",
+    "category": "food_science",
+    "accentColor": "#f97316",
+    "iconName": "Utensils",
+    "emoji": "☕",
+    "readingTimeSec": 24,
+    "visualQuery": "coffee beans roasting espresso chemistry laboratory",
+    "verificationStatus": "verified",
+    "cardType": "timeline",
+    "sourceName": "Britannica / History of Coffee & Flavor Chemistry",
+    "sourceUrl": "https://www.britannica.com/topic/coffee",
+    "timelineEvents": [
+      {
+        "year": "1819",
+        "sortYear": 1819,
+        "title": "Friedlieb Runge isolates pure caffeine from coffee beans",
+        "title_en": "Friedlieb Runge isolates pure caffeine from coffee beans",
+        "title_tr": "Friedlieb Runge kahve çekirdeğinden saf kafeini ayrıştırdı",
+        "detail": "Prompted by poet Johann Wolfgang von Goethe’s curiosity.",
+        "detail_en": "Prompted by poet Johann Wolfgang von Goethe’s curiosity.",
+        "detail_tr": "Şair Goethe’nin önerisiyle kahvedeki uyarıcı bileşiği keşfetti."
+      },
+      {
+        "year": "1908",
+        "sortYear": 1908,
+        "title": "Kikunae Ikeda identifies glutamate as the umami taste",
+        "title_en": "Kikunae Ikeda identifies glutamate as the umami taste",
+        "title_tr": "Kikunae Ikeda glutamatın umami tadını tanımladı",
+        "detail": "Expanded taste science beyond four classic categories.",
+        "detail_en": "Expanded taste science beyond four classic categories.",
+        "detail_tr": "Tat bilimini klasik dörtlü kategorinin ötesine taşıdı."
+      },
+      {
+        "year": "1912",
+        "sortYear": 1912,
+        "title": "Louis-Camille Maillard describes amino acid-sugar browning",
+        "title_en": "Louis-Camille Maillard describes amino acid-sugar browning",
+        "title_tr": "Louis-Camille Maillard amino asit-şeker kızarma tepkimesini yayımladı",
+        "detail": "Explained roasted aromas in coffee, bread crusts, and cocoa.",
+        "detail_en": "Explained roasted aromas in coffee, bread crusts, and cocoa.",
+        "detail_tr": "Kahve, ekmek kabuğu ve kakaodaki kavruk aromaların kimyasını açıkladı."
+      }
+    ],
+    "tr": {
+      "title": "Lezzet Kimyasını Çözen Üç Keşfi Kronolojik Sırala",
+      "slug": "lezzet-kimyasini-cozen-uc-kesfi-kronolojik-sirala",
+      "factText": "Kafeinin ayrıştırılmasından umami tadının keşfine ve Maillard tepkimesine uzanan buluşlar modern mutfak bilimini doğurdu.",
+      "deepDiveDetail": "Kahve kavrulurken Maillard tepkimesi ve karamelizasyon yüzlerce uçucu aroma bileşiği üreterek yeşil çekirdeğin otsu kokusunu zengin kahve buketine dönüştürür.",
+      "sourceHint": "Britannica — Coffee & Flavor",
+      "sourceName": "Britannica / History of Coffee & Flavor Chemistry",
+      "sourceUrl": "https://www.britannica.com/topic/coffee",
+      "tag": "Lezzet Zaman Çizelgesi",
+      "quiz": {
+        "question": "Yeşil kahve çekirdekleri kavrulduğunda yüzlerce yeni aroma molekülü hangi kimyasal süreçle oluşur?",
+        "options": [
+          "Amino asitler ve indirgen şekerler arasındaki Maillard tepkimesiyle",
+          "Çekirdeğin suyla seyreltilmesiyle",
+          "Kafeinin soğukta kristalleşmesiyle"
+        ],
+        "correctIndex": 0,
+        "explanation": "Maillard tepkimesi kavrulmuş kahve, ekmek ve kakaonun karmaşık aromalarının ana kaynağıdır."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "Alman kimyager Friedlieb Runge kahveden saf kafeini hangi yılda ayrıştırdı?",
+        "min": 1770,
+        "max": 1880,
+        "step": 1,
+        "unit": "yılı",
+        "correctValue": 1819
+      }
+    },
+    "en": {
+      "title": "Order Three Discoveries That Unlocked Flavor Chemistry",
+      "slug": "order-three-discoveries-that-unlocked-flavor-chemistry",
+      "factText": "From isolating caffeine to discovering umami and describing Maillard browning, chemists decoded why roasted foods taste so rich.",
+      "deepDiveDetail": "Roasting green coffee triggers Maillard reactions that generate hundreds of aromatic volatiles from simple amino acids and sugars.",
+      "sourceHint": "Britannica — Coffee & Flavor",
+      "sourceName": "Britannica / History of Coffee & Flavor Chemistry",
+      "sourceUrl": "https://www.britannica.com/topic/coffee",
+      "tag": "Flavor Timeline",
+      "quiz": {
+        "question": "Which chemical process creates hundreds of roasted aroma compounds in coffee beans?",
+        "options": [
+          "Maillard reactions between amino acids and reducing sugars",
+          "Freezing water inside the bean",
+          "Simple dilution with cold milk"
+        ],
+        "correctIndex": 0,
+        "explanation": "Maillard chemistry transforms bland raw beans into complex roasted flavors."
+      },
+      "guessChallenge": {
+        "type": "slider",
+        "prompt": "In which year did chemist Friedlieb Runge first isolate pure caffeine?",
+        "min": 1770,
+        "max": 1880,
+        "step": 1,
+        "unit": "",
+        "correctValue": 1819
+      }
+    },
+    "seriesSlug": "food_science-series-2",
+    "relatedSlugs": [
+      "the-chemistry-behind-golden-crusts-and-roasted-coffee",
+      "order-three-breakthroughs-that-made-food-safe-year-round",
+      "order-three-milestones-of-deep-ocean-exploration"
+    ]
   }
 ]
