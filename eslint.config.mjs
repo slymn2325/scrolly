@@ -307,7 +307,7 @@ export default tseslint.config(
   {
     files: ['components/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
     ignores: LEGACY_BILINGUAL_FILES.map((filePath) =>
-      filePath.replace(/([[\]])/g, '\\$1')
+      filePath.replace(/([\\[\]])/g, '\\$1')
     ),
     plugins: { cik: cikTokenPlugin },
     rules: {
