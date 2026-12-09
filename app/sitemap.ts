@@ -68,6 +68,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     },
     {
+      url: `${CANONICAL_ORIGIN}/publishers`,
+      lastModified: STATIC_COPY_UPDATED,
+      changeFrequency: 'monthly',
+      priority: 0.6,
+      alternates: {
+        languages: {
+          tr: `${CANONICAL_ORIGIN}/publishers?lang=tr`,
+          en: `${CANONICAL_ORIGIN}/publishers?lang=en`,
+          'x-default': `${CANONICAL_ORIGIN}/publishers`,
+        },
+      },
+    },
+    {
       url: `${CANONICAL_ORIGIN}/about`,
       lastModified: STATIC_COPY_UPDATED,
       changeFrequency: 'monthly',

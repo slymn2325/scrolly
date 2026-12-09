@@ -1589,7 +1589,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
             <span>{effectiveUiLang === 'tr' ? "3'lü" : '3x'}</span>
           </Link>
           <Link
-            href="/studio"
+            href={effectiveUiLang === 'en' ? '/studio?lang=en' : '/studio'}
             data-testid="hud-create-studio-link"
             aria-label={chrome.creatorStudio}
             title={chrome.creatorStudio}

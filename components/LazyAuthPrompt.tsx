@@ -67,6 +67,9 @@ export type AuthTriggerSource =
   | 'leaderboard'
   | 'duel'
   | 'profile'
+  | 'studio_publish'
+  | 'studio_ai'
+  | 'studio_gif'
   | 'manual';
 
 interface LazyAuthPromptProps {
@@ -96,6 +99,9 @@ interface LazyAuthPromptProps {
 }
 
 function getContextualReason(trigger: string | undefined, t: UiStrings): string {
+  if (trigger === 'studio_publish') return t.authReasonStudioPublish;
+  if (trigger === 'studio_ai') return t.authReasonStudioAi;
+  if (trigger === 'studio_gif') return t.authReasonStudioGif;
   if (trigger === 'quiz') return t.authReasonQuiz;
   if (trigger === 'save') return t.authReasonSave;
   if (trigger === 'leaderboard' || trigger === 'duel') return t.authReasonRank;
