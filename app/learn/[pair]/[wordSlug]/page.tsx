@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, Home, Languages } from 'lucide-react';
 import LearnWordCardInteractive from '@/components/LearnWordCardInteractive';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import { CANONICAL_ORIGIN } from '@/lib/factMultilingual';
 import { getLanguageMeta } from '@/lib/languages';
 import { getAllLearnPageEntries, resolveLearnPageEntry } from '@/lib/learnPages';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
+import { resolveTurkishWordBySlug } from '@/lib/turkishSeoServer';
 import { buildFactMetaDescription, fitDocumentTitle } from '@/utils/factSeo';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 
@@ -48,10 +50,12 @@ function buildLearnDescription(
 
 export async function generateStaticParams() {
   const entries = await getAllLearnPageEntries();
-  return entries.map((entry) => ({
-    pair: entry.pair,
-    wordSlug: entry.wordSlug,
-  }));
+  return entries
+    .filter((entry) => entry.pair !== 'tr-en')
+    .map((entry) => ({
+      pair: entry.pair,
+      wordSlug: entry.wordSlug,
+    }));
 }
 
 export async function generateMetadata({ params }: LearnPageProps): Promise<Metadata> {
@@ -123,6 +127,13 @@ export async function generateMetadata({ params }: LearnPageProps): Promise<Meta
 
 export default async function LearnWordPage({ params }: LearnPageProps) {
   const { pair, wordSlug } = await params;
+  if (pair.trim().toLowerCase() === 'tr-en') {
+    const resolvedWord = await resolveTurkishWordBySlug(wordSlug);
+    if (!resolvedWord) {
+      notFound();
+    }
+    permanentRedirect(`/kelime/${encodeURIComponent(resolvedWord.entry.slug)}`);
+  }
   const { entry, related } = await resolveLearnPageEntry(pair, wordSlug);
   if (!entry) {
     notFound();
@@ -230,7 +241,7 @@ export default async function LearnWordPage({ params }: LearnPageProps) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[42.5rem] px-4 pt-6">
+        <MainLandmark className="mx-auto max-w-[42.5rem] px-4 pt-6">
           <nav
             aria-label="Breadcrumb"
             className="mb-4 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text"
@@ -361,7 +372,7 @@ export default async function LearnWordPage({ params }: LearnPageProps) {
               </div>
             </section>
           ) : null}
-        </main>
+        </MainLandmark>
 
         <SiteTrustFooter lang={footerLang} />
       </div>

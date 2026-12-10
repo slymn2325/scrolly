@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
-import { challengePublicUrl, getChallengeByCode, isValidChallengeCode } from '@/lib/challenges';
+import {
+  challengePublicUrl,
+  getChallengeAttempts,
+  getChallengeByCode,
+  isValidChallengeCode,
+} from '@/lib/challenges';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -34,8 +39,9 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
         { status: 404, headers: NO_STORE_HEADERS }
       );
     }
+    const attempts = await getChallengeAttempts(challenge.code, 50);
     return NextResponse.json(
-      { ok: true, url: challengePublicUrl(challenge.code), challenge },
+      { ok: true, url: challengePublicUrl(challenge.code), challenge, attempts },
       { headers: NO_STORE_HEADERS }
     );
   } catch (err) {

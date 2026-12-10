@@ -5,6 +5,7 @@ import { getSampleArticleBody } from '@/data/sampleArticleBodies';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { getAllFactsServer, getFactBySlugServer } from '@/lib/db';
 import {
+  buildCategoryPathForLang,
   buildDirectAnswerSummary,
   buildFactCanonicalUrlForLang,
   buildFactPathForLang,
@@ -26,6 +27,7 @@ import {
   isRetiredDuplicateFact,
 } from '@/utils/factsData';
 import { buildFactDetailArticle } from '@/utils/topicMotif';
+import { getTurkishFactSlug } from '@/utils/turkishSeo';
 
 async function resolveFactFromServer(slug: string): Promise<{
   fact: FactCard | null;
@@ -70,6 +72,7 @@ export async function buildFactMetadata(
   }
 
   const primarySlug = getFactPrimarySlug(fact);
+  const kartSlug = getTurkishFactSlug(fact);
   const { content, effectiveLang } = resolveFactLocalizedContent(fact, lang, primarySlug);
   const seoLang: Language = effectiveLang === 'tr' ? 'tr' : 'en';
   const catMeta = getCategoryMeta(fact.category);
@@ -78,8 +81,8 @@ export async function buildFactMetadata(
     content.sourceName || fact.sourceName || content.sourceHint || 'Scrolly Research Archive';
 
   const canonicalUrl = hasRealTranslation
-    ? buildFactCanonicalUrlForLang(primarySlug, lang)
-    : buildFactCanonicalUrlForLang(primarySlug, 'en');
+    ? buildFactCanonicalUrlForLang(primarySlug, lang, kartSlug)
+    : buildFactCanonicalUrlForLang(primarySlug, 'en', kartSlug);
   const ogImageUrl = `https://scrolly.live/api/og/fact/${encodeURIComponent(primarySlug)}${lang === 'tr' ? '' : `?lang=${lang}`}`;
   const title = content.title;
   const documentTitle = buildFactDocumentTitle(title, {
@@ -91,7 +94,7 @@ export async function buildFactMetadata(
     sourceName: resolvedSourceName,
     lang: seoLang,
   });
-  const languages = buildThinGuardedFactHreflang(fact, primarySlug);
+  const languages = buildThinGuardedFactHreflang(fact, primarySlug, kartSlug);
 
   return {
     title: documentTitle,
@@ -159,13 +162,9 @@ export default async function FactDetailPageContent({ slug, lang }: FactDetailPa
 
   const relatedFacts = getRelatedFactsFromPool(fact, allFacts, 8, true);
 
-  const canonicalUrl = buildFactCanonicalUrlForLang(primarySlug, effectiveLang);
-  const categoryPath =
-    effectiveLang === 'tr'
-      ? `/category/${categoryRouteSlug}`
-      : effectiveLang === 'en'
-        ? `/en/category/${categoryRouteSlug}`
-        : `/${effectiveLang}/category/${categoryRouteSlug}`;
+  const kartSlug = getTurkishFactSlug(fact);
+  const canonicalUrl = buildFactCanonicalUrlForLang(primarySlug, effectiveLang, kartSlug);
+  const categoryPath = buildCategoryPathForLang(categoryRouteSlug, effectiveLang);
   const categoryUrl = `https://scrolly.live${categoryPath}`;
   const ogImageUrl = `https://scrolly.live/api/og/fact/${encodeURIComponent(primarySlug)}${lang === 'tr' ? '' : `?lang=${lang}`}`;
   const publishedIso = fact.createdAt || '2026-01-01T00:00:00.000Z';

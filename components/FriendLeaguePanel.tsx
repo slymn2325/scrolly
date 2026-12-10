@@ -18,8 +18,8 @@ import { Button, EmptyState, Skeleton } from '@/components/cikartma';
 import type { Language } from '@/i18n/translations';
 import type {
   FriendLeagueMemberEntry,
-  FriendLeagueRecord,
   FriendLeagueSummary,
+  PublicFriendLeague,
 } from '@/lib/friendLeagues';
 import { getOrCreateDeviceId } from '@/lib/telemetry';
 import { copyTextToClipboard } from '@/utils/clipboard';
@@ -82,7 +82,7 @@ export default function FriendLeaguePanel({
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [myLeagues, setMyLeagues] = useState<FriendLeagueSummary[]>([]);
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
-  const [activeLeague, setActiveLeague] = useState<FriendLeagueRecord | null>(null);
+  const [activeLeague, setActiveLeague] = useState<PublicFriendLeague | null>(null);
   const [entries, setEntries] = useState<FriendLeagueMemberEntry[]>([]);
   const [inviteUrl, setInviteUrl] = useState<string>('');
   const [initialLoading, setInitialLoading] = useState(true);
@@ -96,6 +96,7 @@ export default function FriendLeaguePanel({
   } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [listUnavailable, setListUnavailable] = useState(false);
 
   const loadJoinedLeagues = useCallback(async () => {
     try {
@@ -104,15 +105,39 @@ export default function FriendLeaguePanel({
         cache: 'no-store',
         credentials: 'same-origin',
       });
-      if (!res.ok) return [] as FriendLeagueSummary[];
+      if (!res.ok) {
+        setListUnavailable(true);
+        setErrorMessage(
+          isEn
+            ? 'Friend leagues are temporarily unavailable. Please try again shortly.'
+            : 'Arkadaş ligleri geçici olarak yüklenemedi. Lütfen birazdan tekrar dene.'
+        );
+        return [] as FriendLeagueSummary[];
+      }
       const data = (await res.json()) as { ok?: boolean; leagues?: FriendLeagueSummary[] };
+      if (!data?.ok) {
+        setListUnavailable(true);
+        setErrorMessage(
+          isEn
+            ? 'Friend leagues are temporarily unavailable. Please try again shortly.'
+            : 'Arkadaş ligleri geçici olarak yüklenemedi. Lütfen birazdan tekrar dene.'
+        );
+        return [] as FriendLeagueSummary[];
+      }
       const list = Array.isArray(data.leagues) ? data.leagues : [];
+      setListUnavailable(false);
       setMyLeagues(list);
       return list;
     } catch {
+      setListUnavailable(true);
+      setErrorMessage(
+        isEn
+          ? 'Could not reach friend leagues right now. Please try again.'
+          : 'Arkadaş liglerine şu an ulaşılamıyor. Lütfen tekrar dene.'
+      );
       return [] as FriendLeagueSummary[];
     }
-  }, []);
+  }, [isEn]);
 
   const loadBoard = useCallback(
     async (code: string) => {
@@ -127,7 +152,7 @@ export default function FriendLeaguePanel({
         );
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
-          league?: FriendLeagueRecord;
+          league?: PublicFriendLeague;
           inviteUrl?: string;
           entries?: FriendLeagueMemberEntry[];
         } | null;
@@ -203,7 +228,7 @@ export default function FriendLeaguePanel({
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
           error?: string;
-          league?: FriendLeagueRecord;
+          league?: PublicFriendLeague;
           leagues?: FriendLeagueSummary[];
           inviteUrl?: string;
           entries?: FriendLeagueMemberEntry[];
@@ -214,6 +239,12 @@ export default function FriendLeaguePanel({
               isEn
                 ? 'You can join up to 10 active friend leagues at once. Leave one first.'
                 : 'Aynı anda en fazla 10 aktif arkadaş ligine üye olabilirsin. Önce bir ligden ayrıl.'
+            );
+          } else if (res.status >= 500) {
+            setErrorMessage(
+              isEn
+                ? 'Service temporarily unavailable — could not save your league join. Please try again.'
+                : 'Sunucu geçici olarak yanıt veremiyor — lige katılım kaydedilemedi. Lütfen tekrar dene.'
             );
           } else {
             setErrorMessage(
@@ -293,7 +324,7 @@ export default function FriendLeaguePanel({
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
         error?: string;
-        league?: FriendLeagueRecord;
+        league?: PublicFriendLeague;
         leagues?: FriendLeagueSummary[];
         inviteUrl?: string;
       } | null;
@@ -303,6 +334,12 @@ export default function FriendLeaguePanel({
             isEn
               ? 'You can have up to 10 active friend leagues at once. Leave or delete one first.'
               : 'Aynı anda en fazla 10 aktif arkadaş ligine üye olabilirsin. Önce bir ligden ayrıl veya sil.'
+          );
+        } else if (res.status >= 500) {
+          setErrorMessage(
+            isEn
+              ? 'Service temporarily unavailable — league was not saved. Please try again.'
+              : 'Sunucu geçici olarak yanıt veremiyor — lig kaydedilemedi. Lütfen tekrar dene.'
           );
         } else {
           setErrorMessage(
@@ -591,9 +628,23 @@ export default function FriendLeaguePanel({
         <div
           role="alert"
           data-testid="friend-league-error"
-          className="cik-footnote rounded-cik-md bg-cik-rose px-3.5 py-2.5 text-cik-rose-text"
+          className="cik-footnote flex flex-wrap items-center justify-between gap-2 rounded-cik-md bg-cik-rose px-3.5 py-2.5 text-cik-rose-text"
         >
-          {errorMessage}
+          <span>{errorMessage}</span>
+          {listUnavailable && (
+            <button
+              type="button"
+              data-testid="friend-league-retry-btn"
+              onClick={() => {
+                setErrorMessage(null);
+                void loadJoinedLeagues();
+              }}
+              className="cik-caption-1 inline-flex min-h-8 items-center gap-1 rounded-pill border border-cik-line bg-cik-surface px-3 text-cik-text"
+            >
+              <RefreshCw size={13} strokeWidth={2} aria-hidden="true" />
+              <span>{isEn ? 'Retry' : 'Tekrar dene'}</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -615,14 +666,7 @@ export default function FriendLeaguePanel({
               isLoadedBoard && entries.length > 0 ? entries.length : item.memberCount;
             const displayRank = myLoadedRow?.rank ?? item.myRank ?? 1;
             const displayXp = myLoadedRow?.weeklyXp ?? item.myWeeklyXp ?? userWeeklyXp ?? 0;
-            const isCreator = Boolean(
-              item.isCreator ||
-              (isLoadedBoard &&
-                (activeLeague?.isCreator ||
-                  (typeof window !== 'undefined' &&
-                    activeLeague?.creatorDeviceId &&
-                    activeLeague.creatorDeviceId === getOrCreateDeviceId())))
-            );
+            const isCreator = Boolean(item.isCreator || (isLoadedBoard && activeLeague?.isCreator));
 
             return (
               <div

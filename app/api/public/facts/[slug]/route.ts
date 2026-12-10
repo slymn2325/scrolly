@@ -16,6 +16,7 @@ import {
   isRetiredDuplicateFact,
 } from '@/utils/factsData';
 import { looksLikeIpaPhonetic } from '@/utils/phoneticDisplay';
+import { getTurkishFactSlug } from '@/utils/turkishSeo';
 
 export const dynamic = 'force-dynamic';
 
@@ -74,10 +75,11 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
   }
 
   const primarySlug = getFactPrimarySlug(fact);
+  const kartSlug = getTurkishFactSlug(fact);
   const categoryMeta = getCategoryMeta(fact.category);
   const categorySlug = categoryIdToRouteSlug(fact.category);
   const availableLanguages = getEnabledTranslatedLangsForFact(fact);
-  const hreflang = buildThinGuardedFactHreflang(fact, primarySlug) ?? {};
+  const hreflang = buildThinGuardedFactHreflang(fact, primarySlug, kartSlug) ?? {};
 
   const sourceName =
     fact.en.sourceName ||
@@ -147,7 +149,7 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
         summary: fact[code].factText,
         deepDiveDetail: fact[code].deepDiveDetail,
         ...(fact[code].tag ? { tag: fact[code].tag } : {}),
-        url: buildFactCanonicalUrlForLang(primarySlug, code),
+        url: buildFactCanonicalUrlForLang(primarySlug, code, kartSlug),
       };
     } else {
       const trData = fact.translations?.[code];
@@ -157,13 +159,13 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
           summary: trData.factText,
           deepDiveDetail: trData.deepDiveDetail || fact.en.deepDiveDetail,
           ...(trData.tag ? { tag: trData.tag } : {}),
-          url: buildFactCanonicalUrlForLang(primarySlug, code),
+          url: buildFactCanonicalUrlForLang(primarySlug, code, kartSlug),
         };
       }
     }
   }
 
-  const canonicalFactUrl = buildFactCanonicalUrlForLang(primarySlug, 'tr');
+  const canonicalFactUrl = buildFactCanonicalUrlForLang(primarySlug, 'tr', kartSlug);
   const verifiedIso = fact.createdAt || '2026-01-01T00:00:00.000Z';
   const citationYear = verifiedIso.slice(0, 4) || '2026';
   const formattedCitation = `Scrolly (${citationYear}). "${fact.en.title}". Primary source: ${sourceName}${sourceUrl ? ` (${sourceUrl})` : ''}. ${canonicalFactUrl}`;

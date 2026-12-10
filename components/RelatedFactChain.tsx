@@ -11,7 +11,7 @@ import {
   type EnabledLanguageCode,
 } from '@/lib/languages';
 import type { FactCard } from '@/types/fact';
-import { buildFactHref, getFactPrimarySlug, getRelatedFactsFromPool } from '@/utils/factsData';
+import { getFactPrimarySlug, getFactUrl, getRelatedFactsFromPool } from '@/utils/factsData';
 import { buildSeenLookup, isFactSeen } from '@/utils/seenFacts';
 
 interface RelatedFactChainProps {
@@ -185,10 +185,22 @@ export default function RelatedFactChain({
 
   const { seenCount, isSeriesComplete } = useMemo(() => {
     const { tokenSet } = buildSeenLookup(seenIds);
-    // Current viewed card counts as seen in the active series
-    tokenSet.add(fact.id);
-    tokenSet.add(getFactPrimarySlug(fact));
-    const count = seriesCards.filter((card) => isFactSeen(card, tokenSet)).length;
+    const activeId = fact.id;
+    const activeSlug = getFactPrimarySlug(fact);
+    // Current viewed card counts as seen in the active series without mutating the shared tokenSet
+    const isActiveFactCard = (card: FactCard): boolean =>
+      card.id === activeId ||
+      card.slug === activeId ||
+      card.en?.slug === activeId ||
+      card.tr?.slug === activeId ||
+      (Boolean(activeSlug) &&
+        (card.id === activeSlug ||
+          card.slug === activeSlug ||
+          card.en?.slug === activeSlug ||
+          card.tr?.slug === activeSlug));
+    const count = seriesCards.filter(
+      (card) => isActiveFactCard(card) || isFactSeen(card, tokenSet)
+    ).length;
     return {
       seenCount: count,
       isSeriesComplete: seriesCards.length >= 5 && count >= seriesCards.length,
@@ -274,7 +286,6 @@ export default function RelatedFactChain({
               {relatedCards.map((rel) => {
                 const relCat = getCategoryMeta(rel.category);
                 const relTitle = rel.translations?.[langCode]?.title || rel[uiLang].title;
-                const relSlug = getFactPrimarySlug(rel);
 
                 if (onSelectFact) {
                   return (
@@ -304,7 +315,7 @@ export default function RelatedFactChain({
                 return (
                   <Link
                     key={rel.id}
-                    href={buildFactHref(relSlug, uiLang)}
+                    href={getFactUrl(rel, uiLang)}
                     className="flex items-center justify-between gap-2 rounded-cik-sm border border-cik-line bg-cik-bg-elevated px-2.5 py-2 text-left transition hover:border-cik-cta"
                   >
                     <span className="min-w-0 flex-1">

@@ -9,6 +9,7 @@
  *   node scripts/sync-i18n.mjs --lang=es --from-gemini
  *   node scripts/sync-i18n.mjs
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +21,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const LOCALES_DIR = path.join(ROOT_DIR, 'i18n', 'locales');
+const SOURCE_HASHES_PATH = path.join(LOCALES_DIR, '.source-hashes.json');
 
 const ENABLED_LANGS = [
   { code: 'tr', nativeName: 'Türkçe', englishName: 'Turkish' },
@@ -230,6 +232,28 @@ async function writeLocaleFile(code, orderedObj) {
   await fs.writeFile(filePath, `${JSON.stringify(orderedObj, null, 2)}\n`, 'utf8');
 }
 
+function hashSourceValue(value) {
+  return crypto.createHash('sha256').update(String(value), 'utf8').digest('hex').slice(0, 16);
+}
+
+async function readSourceHashes() {
+  try {
+    const raw = await fs.readFile(SOURCE_HASHES_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return { exists: true, hashes: parsed };
+    }
+    return { exists: false, hashes: {} };
+  } catch {
+    return { exists: false, hashes: {} };
+  }
+}
+
+async function writeSourceHashes(hashes) {
+  await fs.mkdir(LOCALES_DIR, { recursive: true });
+  await fs.writeFile(SOURCE_HASHES_PATH, `${JSON.stringify(hashes, null, 2)}\n`, 'utf8');
+}
+
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
   const fromGemini = process.argv.includes('--from-gemini');
@@ -241,6 +265,18 @@ async function main() {
     throw new Error('Base locale i18n/locales/en.json is missing or empty.');
   }
 
+  const currentEnHashes = {};
+  for (const key of enKeys) {
+    if (typeof enDict[key] !== 'string' || enDict[key].trim().length === 0) {
+      throw new Error(`Base locale i18n/locales/en.json has an empty value for key "${key}".`);
+    }
+    currentEnHashes[key] = hashSourceValue(enDict[key].trim());
+  }
+
+  const { exists: manifestExists, hashes: savedHashes } = await readSourceHashes();
+  const staleKeys = enKeys.filter((key) => savedHashes[key] !== currentEnHashes[key]);
+  const extraManifestKeys = Object.keys(savedHashes).filter((key) => !(key in enDict));
+
   const targets = onlyLang ? ENABLED_LANGS.filter((item) => item.code === onlyLang) : ENABLED_LANGS;
 
   if (targets.length === 0) {
@@ -249,6 +285,38 @@ async function main() {
 
   const loadedByLang = new Map();
   let hasErrors = false;
+
+  if (!manifestExists) {
+    console.warn(
+      '[sync-i18n] Missing source hash manifest i18n/locales/.source-hashes.json (run `npm run i18n:sync`).'
+    );
+    if (dryRun) {
+      hasErrors = true;
+    }
+  } else {
+    if (staleKeys.length > 0) {
+      const sample = staleKeys.slice(0, 8).join(', ');
+      console.warn(
+        `[sync-i18n] Detected ${staleKeys.length} stale/changed English source key(s): ${sample}${
+          staleKeys.length > 8 ? ', ...' : ''
+        }`
+      );
+      if (dryRun) {
+        hasErrors = true;
+      }
+    }
+    if (extraManifestKeys.length > 0) {
+      const sample = extraManifestKeys.slice(0, 8).join(', ');
+      console.warn(
+        `[sync-i18n] Detected ${extraManifestKeys.length} extra key(s) in .source-hashes.json: ${sample}${
+          extraManifestKeys.length > 8 ? ', ...' : ''
+        }`
+      );
+      if (dryRun) {
+        hasErrors = true;
+      }
+    }
+  }
 
   for (const langMeta of targets) {
     const current = await readLocaleFile(langMeta.code);
@@ -259,12 +327,29 @@ async function main() {
       }
     }
 
+    const extraKeys = Object.keys(current).filter((key) => !(key in enDict));
+    const staleEntries = {};
+    if (langMeta.code !== 'en' && manifestExists) {
+      for (const key of staleKeys) {
+        if (!(key in missingEntries)) {
+          staleEntries[key] = enDict[key];
+        }
+      }
+    }
+
     const missingCount = Object.keys(missingEntries).length;
-    if (missingCount > 0 && fromGemini && !dryRun && langMeta.code !== 'en') {
+    const staleCount = Object.keys(staleEntries).length;
+    const toTranslate = { ...missingEntries, ...staleEntries };
+    const translateCount = Object.keys(toTranslate).length;
+
+    if (translateCount > 0 && fromGemini && !dryRun && langMeta.code !== 'en') {
       console.log(
-        `[sync-i18n] Translating ${missingCount} missing keys for ${langMeta.code} via Gemini...`
+        `[sync-i18n] Translating ${translateCount} key(s) (${missingCount} missing, ${staleCount} stale) for ${langMeta.code} via Gemini...`
       );
-      const translated = await translateMissingWithGemini({ langMeta, missingEntries });
+      const translated = await translateMissingWithGemini({
+        langMeta,
+        missingEntries: toTranslate,
+      });
       Object.assign(current, translated);
     }
 
@@ -283,16 +368,34 @@ async function main() {
 
     if (remainingMissing > 0) {
       console.warn(
-        `[sync-i18n] ${langMeta.code}: ${remainingMissing}/${enKeys.length} missing keys (filled from en fallback)`
+        `[sync-i18n] ${langMeta.code}: ${remainingMissing}/${enKeys.length} missing or empty key(s)`
       );
       if (dryRun) {
         hasErrors = true;
       }
-    } else {
+    }
+    if (extraKeys.length > 0) {
+      const sample = extraKeys.slice(0, 8).join(', ');
+      console.warn(
+        `[sync-i18n] ${langMeta.code}: ${extraKeys.length} extra key(s) not in en.json: ${sample}${
+          extraKeys.length > 8 ? ', ...' : ''
+        }`
+      );
+      if (dryRun) {
+        hasErrors = true;
+      }
+    }
+    if (remainingMissing === 0 && extraKeys.length === 0) {
       console.log(`[sync-i18n] ${langMeta.code}: ${enKeys.length}/${enKeys.length} keys ready`);
     }
 
-    if (!dryRun && missingCount > 0) {
+    const shouldWriteLocale =
+      !dryRun &&
+      (missingCount > 0 ||
+        extraKeys.length > 0 ||
+        (fromGemini && staleCount > 0 && langMeta.code !== 'en'));
+
+    if (shouldWriteLocale) {
       await writeLocaleFile(langMeta.code, ordered);
     }
     loadedByLang.set(langMeta.code, ordered);
@@ -300,10 +403,19 @@ async function main() {
 
   if (dryRun) {
     if (hasErrors) {
-      throw new Error('Dry-run validation failed: missing translation keys detected.');
+      throw new Error(
+        'Dry-run validation failed: missing, extra, or stale translation keys detected.'
+      );
     }
     console.log(`[sync-i18n] Dry-run OK (${targets.length} locales validated, 0 DB/API writes).`);
     return;
+  }
+
+  if (!onlyLang && (!manifestExists || staleKeys.length > 0 || extraManifestKeys.length > 0)) {
+    await writeSourceHashes(currentEnHashes);
+    console.log(
+      `[sync-i18n] Updated i18n/locales/.source-hashes.json (${enKeys.length} source hashes).`
+    );
   }
 
   const databaseUrl = String(process.env.DATABASE_URL || '').trim();

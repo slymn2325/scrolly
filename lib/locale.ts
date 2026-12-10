@@ -392,3 +392,17 @@ export function writeLanguageCookie(lang: SupportedLocale | AppLocale): void {
 export function getDirectionForLocale(lang: string | null | undefined): 'ltr' | 'rtl' {
   return getLanguageMeta(lang)?.dir ?? 'ltr';
 }
+
+export interface LangDirProps {
+  lang?: string;
+  dir?: 'ltr' | 'rtl';
+}
+
+export function getLangDirProps(code: string | null | undefined, fallback?: string): LangDirProps {
+  const meta = getLanguageMeta(code) ?? (fallback ? getLanguageMeta(fallback) : undefined);
+  if (!meta) return {};
+  return {
+    lang: meta.code,
+    dir: meta.dir,
+  };
+}

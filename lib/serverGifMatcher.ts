@@ -12,15 +12,37 @@ import {
   sanitizeVisualQuery,
   searchTopicGif,
 } from '@/lib/gifService';
-import { resolveCardMedia } from '@/lib/resolveCardMedia.mjs';
+import {
+  ABSTRACT_VISUAL_STOPWORDS,
+  GENERIC_SINGLE_QUERY_WORDS,
+  sleep,
+  VOCAB_META_STOPWORDS,
+} from '@/lib/media/filters';
+import { resolveCardMedia } from '@/lib/media/providers';
+import {
+  canConsumeGifQuota,
+  consumeGifQuota,
+  consumeHourlyGifQuotaServer,
+  getHourlyGifQuotaStatus,
+  getHourlyGifQuotaStatusServer,
+  GIF_HOURLY_QUOTA_LIMIT,
+  GIF_QUOTA_WINDOW_MS,
+  markGifHourlyQuotaExhaustedServer,
+  type HourlyGifQuotaStatus,
+} from '@/lib/media/quota';
 import type { CategoryId, FactCard } from '@/types/fact';
 
-/**
- * Shared safety ceiling strictly under 100 req/hr GIF API tier limits
- * (tracked persistently in Postgres `scheduler_state` with 10-req/hr safety headroom).
- */
-export const GIF_HOURLY_QUOTA_LIMIT = 90;
-export const GIF_QUOTA_WINDOW_MS = 60 * 60 * 1000;
+export {
+  canConsumeGifQuota,
+  consumeGifQuota,
+  consumeHourlyGifQuotaServer,
+  getHourlyGifQuotaStatus,
+  getHourlyGifQuotaStatusServer,
+  GIF_HOURLY_QUOTA_LIMIT,
+  GIF_QUOTA_WINDOW_MS,
+  markGifHourlyQuotaExhaustedServer,
+  type HourlyGifQuotaStatus,
+};
 
 /** Cap outbound GIF searches per backfill run so a bad key/filter cannot burn 90/90. */
 export const GIF_BACKFILL_MAX_ATTEMPTS_PER_RUN = 10;
@@ -31,147 +53,6 @@ export const GIF_CIRCUIT_BREAKER_THRESHOLD = 3;
 
 const BACKFILL_THROTTLE_MS = 60 * 1000;
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-const ABSTRACT_VISUAL_STOPWORDS = new Set([
-  'the',
-  'a',
-  'an',
-  'and',
-  'or',
-  'of',
-  'in',
-  'on',
-  'at',
-  'to',
-  'for',
-  'from',
-  'by',
-  'with',
-  'is',
-  'are',
-  'was',
-  'were',
-  'be',
-  'been',
-  'being',
-  'can',
-  'could',
-  'would',
-  'should',
-  'may',
-  'might',
-  'will',
-  'than',
-  'that',
-  'this',
-  'these',
-  'those',
-  'your',
-  'our',
-  'their',
-  'its',
-  'only',
-  'more',
-  'most',
-  'nearly',
-  'almost',
-  'over',
-  'under',
-  'about',
-  'around',
-  'just',
-  'into',
-  'like',
-  'not',
-  'every',
-  'each',
-  'many',
-  'much',
-  'very',
-  'even',
-  'also',
-  'between',
-  'through',
-  'during',
-  'before',
-  'after',
-  'how',
-  'why',
-  'what',
-  'when',
-  'where',
-  'which',
-  'who',
-  'fact',
-  'facts',
-  'average',
-  'percent',
-  'percentage',
-  'ratio',
-  'probability',
-  'odds',
-  'chance',
-  'number',
-  'numbers',
-  'data',
-  'study',
-  'research',
-  'survey',
-  'statistic',
-  'statistics',
-  'record',
-  'records',
-  'world',
-  'global',
-  'daily',
-  'yearly',
-  'annual',
-  'million',
-  'billion',
-  'trillion',
-  'thousand',
-  'hundred',
-  'times',
-  'faster',
-  'slower',
-  'bigger',
-  'smaller',
-  'larger',
-  'longer',
-  'higher',
-  'lower',
-  'second',
-  'minute',
-  'hour',
-  'year',
-  'years',
-  'days',
-  'tr',
-  'en',
-]);
-
-const GENERIC_SINGLE_QUERY_WORDS = new Set([
-  'space',
-  'nature',
-  'science',
-  'history',
-  'body',
-  'human',
-  'record',
-  'records',
-  'stat',
-  'stats',
-  'statistics',
-  'fact',
-  'facts',
-  'discovery',
-  'world',
-  'data',
-]);
-
 const CATEGORY_VISUAL_FALLBACKS: Record<string, string> = {
   space: 'cosmos nebula planet',
   nature: 'wildlife ocean forest',
@@ -181,15 +62,6 @@ const CATEGORY_VISUAL_FALLBACKS: Record<string, string> = {
   records: 'extreme lightning storm',
   statistics: 'earth city globe',
 };
-
-export interface HourlyGifQuotaStatus {
-  limit: number;
-  windowMs: number;
-  used: number;
-  remaining: number;
-  exhausted: boolean;
-  resetsAt: string | null;
-}
 
 export interface GifMatchInput {
   slug?: string;
@@ -248,203 +120,8 @@ export interface BackfillGifResult {
 }
 
 declare global {
-  var __scrollyGifQuotaTimestamps: number[] | undefined;
   var __scrollyGifBackfillLastRunAt: number | undefined;
   var __scrollyGifBackfillInFlight: Promise<BackfillGifResult> | undefined;
-}
-
-function getQuotaTimestamps(): number[] {
-  if (!globalThis.__scrollyGifQuotaTimestamps) {
-    globalThis.__scrollyGifQuotaTimestamps = [];
-  }
-  return globalThis.__scrollyGifQuotaTimestamps;
-}
-
-function pruneQuotaWindow(now = Date.now()): number[] {
-  const cutoff = now - GIF_QUOTA_WINDOW_MS;
-  const raw = getQuotaTimestamps();
-  let writeIdx = 0;
-  for (let i = 0; i < raw.length; i += 1) {
-    const ts = raw[i];
-    if (ts > cutoff && ts <= now + 60_000) {
-      raw[writeIdx] = ts;
-      writeIdx += 1;
-    }
-  }
-  raw.length = writeIdx;
-  return raw;
-}
-
-/**
- * Synchronous in-memory sliding-window status (used when `DATABASE_URL` is absent
- * and in unit tests). Authoritative production tracking lives in Postgres `scheduler_state`.
- */
-export function getHourlyGifQuotaStatus(now = Date.now()): HourlyGifQuotaStatus {
-  const windowHits = pruneQuotaWindow(now);
-  const used = Math.min(GIF_HOURLY_QUOTA_LIMIT, windowHits.length);
-  const remaining = Math.max(0, GIF_HOURLY_QUOTA_LIMIT - used);
-  const oldest = windowHits.length > 0 ? windowHits[0] : null;
-  return {
-    limit: GIF_HOURLY_QUOTA_LIMIT,
-    windowMs: GIF_QUOTA_WINDOW_MS,
-    used,
-    remaining,
-    exhausted: remaining <= 0,
-    resetsAt: oldest !== null ? new Date(oldest + GIF_QUOTA_WINDOW_MS).toISOString() : null,
-  };
-}
-
-export function canConsumeGifQuota(count = 1, now = Date.now()): boolean {
-  const safeCount = Math.max(1, Math.floor(count));
-  const windowHits = pruneQuotaWindow(now);
-  return windowHits.length + safeCount <= GIF_HOURLY_QUOTA_LIMIT;
-}
-
-export function consumeGifQuota(count = 1, now = Date.now()): boolean {
-  const safeCount = Math.max(1, Math.floor(count));
-  const windowHits = pruneQuotaWindow(now);
-  if (windowHits.length + safeCount > GIF_HOURLY_QUOTA_LIMIT) {
-    return false;
-  }
-  for (let i = 0; i < safeCount; i += 1) {
-    windowHits.push(now);
-  }
-  return true;
-}
-
-/**
- * Reads the authoritative hourly GIF quota from Postgres `scheduler_state` (automatically
- * resetting stale windows older than 1 hour), or falls back to in-memory tracking offline.
- */
-export async function getHourlyGifQuotaStatusServer(): Promise<HourlyGifQuotaStatus> {
-  if (!hasDatabaseUrl()) {
-    return getHourlyGifQuotaStatus();
-  }
-  try {
-    await ensureSchema();
-    const pool = getPool();
-    const res = await pool.query<{
-      gif_hour_window_start: Date | string | null;
-      gif_requests_in_window: number;
-      window_expired: boolean;
-    }>(
-      `SELECT
-         gif_hour_window_start,
-         gif_requests_in_window,
-         (gif_hour_window_start IS NULL OR gif_hour_window_start <= NOW() - INTERVAL '1 hour') AS window_expired
-       FROM scheduler_state
-       WHERE id = 1`
-    );
-    const row = res.rows[0];
-    if (!row || row.window_expired) {
-      return {
-        limit: GIF_HOURLY_QUOTA_LIMIT,
-        windowMs: GIF_QUOTA_WINDOW_MS,
-        used: 0,
-        remaining: GIF_HOURLY_QUOTA_LIMIT,
-        exhausted: false,
-        resetsAt: null,
-      };
-    }
-
-    const used = Math.min(
-      GIF_HOURLY_QUOTA_LIMIT,
-      Math.max(0, Math.floor(Number(row.gif_requests_in_window ?? 0)))
-    );
-    const remaining = Math.max(0, GIF_HOURLY_QUOTA_LIMIT - used);
-    const windowMs = row.gif_hour_window_start
-      ? new Date(row.gif_hour_window_start).getTime()
-      : Date.now();
-    return {
-      limit: GIF_HOURLY_QUOTA_LIMIT,
-      windowMs: GIF_QUOTA_WINDOW_MS,
-      used,
-      remaining,
-      exhausted: remaining <= 0,
-      resetsAt: Number.isFinite(windowMs)
-        ? new Date(windowMs + GIF_QUOTA_WINDOW_MS).toISOString()
-        : null,
-    };
-  } catch (err) {
-    console.warn('[serverGifMatcher] Postgres quota read fell back to memory:', err);
-    return getHourlyGifQuotaStatus();
-  }
-}
-
-/**
- * Atomically resets an expired 1-hour window (if needed) and increments
- * `scheduler_state.gif_requests_in_window` BEFORE any outbound GIF API HTTP call.
- * Returns `false` cleanly once the 90/hr cap is reached.
- */
-export async function consumeHourlyGifQuotaServer(): Promise<boolean> {
-  if (!hasDatabaseUrl()) {
-    return consumeGifQuota(1);
-  }
-  try {
-    await ensureSchema();
-    const pool = getPool();
-    const res = await pool.query<{
-      gif_hour_window_start: Date | string;
-      gif_requests_in_window: number;
-    }>(
-      `UPDATE scheduler_state
-       SET
-         gif_hour_window_start = CASE
-           WHEN gif_hour_window_start IS NULL
-             OR gif_hour_window_start <= NOW() - INTERVAL '1 hour'
-           THEN NOW()
-           ELSE gif_hour_window_start
-         END,
-         gif_requests_in_window = CASE
-           WHEN gif_hour_window_start IS NULL
-             OR gif_hour_window_start <= NOW() - INTERVAL '1 hour'
-           THEN 1
-           ELSE gif_requests_in_window + 1
-         END,
-         updated_at = NOW()
-       WHERE id = 1
-         AND (
-           gif_hour_window_start IS NULL
-           OR gif_hour_window_start <= NOW() - INTERVAL '1 hour'
-           OR gif_requests_in_window < $1
-         )
-       RETURNING gif_hour_window_start, gif_requests_in_window`,
-      [GIF_HOURLY_QUOTA_LIMIT]
-    );
-    return (res.rowCount ?? 0) > 0;
-  } catch (err) {
-    console.warn('[serverGifMatcher] Postgres quota increment failed, falling back cleanly:', err);
-    return consumeGifQuota(1);
-  }
-}
-
-/**
- * Locks remaining quota for the active 1-hour window whenever an upstream GIF provider
- * returns HTTP 429 so neither queue workers nor `/api/gif` keep retrying until reset.
- */
-export async function markGifHourlyQuotaExhaustedServer(): Promise<void> {
-  const now = Date.now();
-  const mem = pruneQuotaWindow(now);
-  while (mem.length < GIF_HOURLY_QUOTA_LIMIT) {
-    mem.push(now);
-  }
-
-  if (!hasDatabaseUrl()) return;
-  try {
-    await ensureSchema();
-    const pool = getPool();
-    await pool.query(
-      `UPDATE scheduler_state
-       SET
-         gif_hour_window_start = COALESCE(gif_hour_window_start, NOW()),
-         gif_requests_in_window = $1,
-         updated_at = NOW()
-       WHERE id = 1`,
-      [GIF_HOURLY_QUOTA_LIMIT]
-    );
-  } catch (err) {
-    console.warn('[serverGifMatcher] Failed marking 429 quota lock in Postgres:', err);
-  }
 }
 
 function extractVisualTokens(text?: string | null): string[] {
@@ -577,31 +254,6 @@ const VOCAB_VISUAL_QUERY_OVERRIDES: Record<string, string> = {
   empathy: 'warm hug comfort',
   immerse: 'deep ocean diving',
 };
-
-const VOCAB_META_STOPWORDS = new Set([
-  'someone',
-  'something',
-  'person',
-  'people',
-  'thing',
-  'things',
-  'making',
-  'showing',
-  'having',
-  'doing',
-  'being',
-  'able',
-  'manner',
-  'quality',
-  'state',
-  'action',
-  'process',
-  'express',
-  'describes',
-  'related',
-  'meaning',
-  'word',
-]);
 
 /**
  * Synthesizes a concise 2–4 word concrete English visual search query for vocabulary GIF lookup

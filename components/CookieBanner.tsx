@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { type Language, translations } from '@/i18n/translations';
@@ -15,8 +15,10 @@ interface CookieBannerProps {
 }
 
 /**
- * One-line strip sitting on the dock. Accept grants consent through the
- * existing callback. Settings only reveals the already-wired decline action.
+ * Non-shifting floating consent notice anchored below the top header bar on mobile/tablet
+ * and docked to the bottom-right viewport corner on desktop (`lg` and wider) outside the
+ * centered Explore feed card. Provides equal 1-click Accept and Decline actions alongside
+ * the Privacy link.
  */
 export default function CookieBanner({
   lang,
@@ -27,15 +29,11 @@ export default function CookieBanner({
 }: CookieBannerProps) {
   const t = translations[lang];
   const reduced = useReducedMotion() === true;
-  const [showChoices, setShowChoices] = useState(false);
-  const [bottomPx, setBottomPx] = useState(80);
   const acceptLabel = lang === 'tr' ? 'Kabul et' : 'Accept';
-  const settingsLabel = lang === 'tr' ? 'Ayarlar' : 'Settings';
   const declineLabel = lang === 'tr' ? 'Reddet' : 'Decline';
 
   useEffect(() => {
     if (!visible) {
-      setShowChoices(false);
       delete document.documentElement.dataset.cikCookie;
       return;
     }
@@ -45,86 +43,51 @@ export default function CookieBanner({
     };
   }, [visible]);
 
-  useLayoutEffect(() => {
-    if (!visible) return;
-    let frame = 0;
-    const place = () => {
-      frame = 0;
-      const view = window.innerHeight;
-      const dock = document.querySelector('[data-testid="ios-floating-dock"]');
-      const dockRect = dock?.getBoundingClientRect();
-      const hasVisibleDock = Boolean(dockRect && dockRect.height > 0 && dockRect.top > 0);
-      const next = hasVisibleDock ? Math.max(16, Math.round(view - (dockRect!.top - 8))) : 20;
-      setBottomPx((prev) => (prev === next ? prev : next));
-    };
-    const schedule = () => {
-      if (frame) return;
-      frame = window.requestAnimationFrame(place);
-    };
-    place();
-    const feed = document.querySelector('[data-testid="tiktok-feed-container"]');
-    feed?.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    return () => {
-      feed?.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, [visible]);
-
   return (
     <AnimatePresence>
       {visible && (
-        <div
-          className="pointer-events-none fixed inset-x-0 z-dock px-4"
-          style={{ bottom: `${bottomPx}px` }}
-        >
+        <div className="pointer-events-none fixed inset-x-3 top-[calc(max(env(safe-area-inset-top),12px)+48px)] z-dock lg:inset-x-auto lg:top-auto lg:bottom-6 lg:right-6">
           <motion.aside
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
             transition={motionTiming.reducedFade}
             aria-label={lang === 'tr' ? 'Çerez bildirimi' : 'Cookie notice'}
             data-testid="cookie-banner"
-            className="material-thick pointer-events-auto mx-auto flex min-h-11 w-full max-w-lg flex-wrap items-center gap-2 rounded-pill px-3 py-1.5 shadow-e1 sm:flex-nowrap"
+            className="material-thick pointer-events-auto mx-auto flex w-full max-w-lg flex-col gap-2 rounded-cik-lg border border-cik-line px-3.5 py-2.5 shadow-e1 sm:flex-row sm:items-center sm:gap-2.5 sm:rounded-pill sm:px-3 sm:py-1.5 lg:mx-0 lg:w-[304px] lg:max-w-[calc(100vw-3rem)] lg:flex-col lg:items-stretch lg:gap-2.5 lg:rounded-cik-lg lg:p-3.5 lg:shadow-e3"
           >
-            <p className="cik-caption-1 min-w-0 flex-1 truncate pl-1 text-cik-text">
+            <p className="cik-caption-1 min-w-0 flex-1 text-cik-text sm:truncate sm:pl-1 lg:flex-none lg:overflow-visible lg:whitespace-normal lg:text-pretty lg:pl-0 lg:leading-snug">
               {t.cookieText}
             </p>
-            <Link
-              href={lang === 'en' ? '/privacy?lang=en' : '/privacy'}
-              data-testid="cookie-privacy-link"
-              className="cik-caption-1 shrink-0 px-1.5 text-cik-text-2 underline"
-            >
-              {lang === 'tr' ? 'Gizlilik' : 'Privacy'}
-            </Link>
-            <button
-              type="button"
-              onClick={onAccept}
-              data-testid="cookie-accept-btn"
-              className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill bg-cik-cta px-3 text-cik-on-cta"
-            >
-              {acceptLabel}
-            </button>
-            {showChoices && onDecline ? (
-              <button
-                type="button"
-                onClick={onDecline}
-                data-testid="cookie-decline-btn"
-                className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill px-3 text-cik-cta"
+            <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end lg:w-full lg:justify-between">
+              <Link
+                href={lang === 'en' ? '/privacy?lang=en' : '/privacy'}
+                data-testid="cookie-privacy-link"
+                className="cik-caption-1 shrink-0 px-1 text-cik-text-2 underline hover:text-cik-text"
               >
-                {declineLabel}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowChoices(true)}
-                data-testid="cookie-settings-btn"
-                className="cik-caption-1 inline-flex h-11 shrink-0 items-center rounded-pill px-3 text-cik-cta"
-              >
-                {settingsLabel}
-              </button>
-            )}
+                {lang === 'tr' ? 'Gizlilik' : 'Privacy'}
+              </Link>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {onDecline && (
+                  <button
+                    type="button"
+                    onClick={onDecline}
+                    data-testid="cookie-decline-btn"
+                    className="cik-caption-1 inline-flex h-8 shrink-0 items-center justify-center rounded-pill border border-cik-line bg-cik-surface px-3 font-semibold text-cik-text transition-colors hover:bg-cik-surface-2 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus sm:h-9"
+                  >
+                    {declineLabel}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onAccept}
+                  data-testid="cookie-accept-btn"
+                  className="cik-caption-1 inline-flex h-8 shrink-0 items-center justify-center rounded-pill bg-cik-cta px-3 font-semibold text-cik-on-cta transition-opacity hover:opacity-95 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cik-focus sm:h-9"
+                >
+                  {acceptLabel}
+                </button>
+              </div>
+            </div>
           </motion.aside>
         </div>
       )}

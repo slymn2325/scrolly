@@ -2,7 +2,9 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import AccessibleLoopVideo from '@/components/AccessibleLoopVideo';
 import { motionVideoUrl, staticPosterUrl } from '@/utils/cardMediaUrl';
+import { usePrefersReducedMotion } from '@/utils/usePrefersReducedMotion';
 
 /** Card stage widths: phone, tablet, lg 520, xl 560. Not 100vw. */
 const CARD_IMAGE_SIZES =
@@ -17,9 +19,8 @@ function networkConnection(): NetworkConnection | null {
   return connection ?? null;
 }
 
-function shouldSkipMotion(): boolean {
+function isSaveDataEnabled(): boolean {
   if (typeof window === 'undefined') return true;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
   return networkConnection()?.saveData === true;
 }
 
@@ -30,7 +31,6 @@ export default function CardMediaStage({
   isActive,
   title,
   failed = false,
-  empty = false,
   priority = false,
   testId = 'card-topic-gif',
   onFailed,
@@ -49,16 +49,16 @@ export default function CardMediaStage({
   onFailed?: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
   const [posterFailed, setPosterFailed] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [allowMotion, setAllowMotion] = useState(false);
+  const [saveData, setSaveData] = useState(false);
   const poster = failed ? null : staticPosterUrl(url, posterUrl);
   const videoUrl = failed || videoFailed ? null : motionVideoUrl(url, mediaType);
   const showPoster = Boolean(poster) && !posterFailed;
   const preloadPoster = priority && !poster?.includes('magnifying-glass');
-  const showVideo = Boolean(videoUrl) && allowMotion && isActive && !shouldSkipMotion();
-  const showFallback = !showPoster && !showVideo && (failed || empty || posterFailed);
+  const showVideo = Boolean(videoUrl) && isActive && !saveData && (allowMotion || reducedMotion);
 
   useEffect(() => {
     setPosterFailed(false);
@@ -70,6 +70,7 @@ export default function CardMediaStage({
     let timerId = 0;
     let cancelled = false;
     setAllowMotion(false);
+    setSaveData(isSaveDataEnabled());
 
     const clearTimer = () => {
       if (timerId) {
@@ -83,16 +84,16 @@ export default function CardMediaStage({
     };
     const arm = () => {
       clearTimer();
-      if (shouldSkipMotion()) {
+      if (isSaveDataEnabled()) {
         stop();
         return;
       }
       timerId = window.setTimeout(() => {
-        if (!cancelled && !shouldSkipMotion()) setAllowMotion(true);
+        if (!cancelled && !isSaveDataEnabled()) setAllowMotion(true);
       }, VISIBLE_BEFORE_VIDEO_MS);
     };
 
-    if (!isActive || !videoUrl || !root || shouldSkipMotion()) {
+    if (!isActive || !videoUrl || !root || isSaveDataEnabled()) {
       return () => {
         cancelled = true;
         clearTimer();
@@ -109,47 +110,24 @@ export default function CardMediaStage({
     );
     observer.observe(root);
 
-    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onPreference = () => {
-      if (shouldSkipMotion()) stop();
+    const onConnectionChange = () => {
+      const nextSaveData = isSaveDataEnabled();
+      setSaveData(nextSaveData);
+      if (nextSaveData) stop();
     };
-    motionQuery.addEventListener('change', onPreference);
     const connection = networkConnection();
-    connection?.addEventListener('change', onPreference);
+    connection?.addEventListener('change', onConnectionChange);
 
     return () => {
       cancelled = true;
       clearTimer();
       observer.disconnect();
-      motionQuery.removeEventListener('change', onPreference);
-      connection?.removeEventListener('change', onPreference);
+      connection?.removeEventListener('change', onConnectionChange);
     };
   }, [isActive, videoUrl]);
 
-  useEffect(() => {
-    const node = videoRef.current;
-    if (!node || !showVideo) return;
-    const playIfReady = (visible: boolean) => {
-      if (visible && isActive) {
-        void node.play().catch(() => undefined);
-      } else {
-        node.pause();
-      }
-    };
-    playIfReady(true);
-    const observer = new IntersectionObserver(
-      ([entry]) => playIfReady(Boolean(entry?.isIntersecting)),
-      { threshold: 0.55 }
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [isActive, showVideo, videoUrl]);
-
   return (
-    <div
-      ref={rootRef}
-      className="pointer-events-none absolute inset-0 bg-gradient-to-br from-cik-pink/55 via-cik-surface-2 to-cik-bg"
-    >
+    <div ref={rootRef} className="pointer-events-none absolute inset-0">
       {showPoster && poster ? (
         <Image
           src={poster}
@@ -167,33 +145,20 @@ export default function CardMediaStage({
           className="pointer-events-none absolute inset-0 z-[2] h-full w-full rounded-none object-cover lg:rounded-t-[28px]"
         />
       ) : null}
-      {showVideo ? (
-        <video
-          ref={videoRef}
-          src={videoUrl || undefined}
+      {showVideo && videoUrl ? (
+        <AccessibleLoopVideo
+          src={videoUrl}
           poster={poster || undefined}
-          autoPlay={isActive}
-          loop
-          muted
-          playsInline
+          active={isActive && (allowMotion || reducedMotion)}
           preload="none"
-          data-testid="card-topic-video"
+          testId="card-topic-video"
+          buttonClassName="absolute right-3 top-3 z-20"
           onError={() => {
             setVideoFailed(true);
             if (posterFailed || !poster) onFailed?.();
           }}
           className="pointer-events-none absolute inset-0 z-[3] h-full w-full rounded-none object-cover lg:rounded-t-[28px]"
         />
-      ) : null}
-      {showFallback ? (
-        <div
-          data-testid="card-media-fallback"
-          className="absolute inset-0 z-[2] flex items-end bg-gradient-to-br from-cik-pink/90 via-cik-surface-2/85 to-cik-bg/95 p-5"
-        >
-          <p className="font-display text-2xl font-semibold leading-tight text-cik-text line-clamp-3">
-            {title}
-          </p>
-        </div>
       ) : null}
     </div>
   );

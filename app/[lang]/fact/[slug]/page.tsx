@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import FactDetailPageContent, { buildFactMetadata } from '@/components/FactDetailPageContent';
 import { isEnabledLanguage } from '@/lib/languages';
+import { resolveFactByKartSlug } from '@/lib/turkishSeoServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,11 @@ export default async function MultilingualFactPage({ params }: MultilingualFactP
     notFound();
   }
   if (cleanLang === 'tr') {
-    permanentRedirect(`/fact/${encodeURIComponent(slug)}`);
+    const resolved = await resolveFactByKartSlug(slug);
+    if (!resolved) {
+      notFound();
+    }
+    permanentRedirect(`/kart/${encodeURIComponent(resolved.entry.kartSlug)}`);
   }
   if (cleanLang === 'en') {
     permanentRedirect(`/en/fact/${encodeURIComponent(slug)}`);

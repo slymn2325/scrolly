@@ -24,30 +24,32 @@ export default function ConsentStrip({ lang, accepted, onChoice }: ConsentStripP
       data-testid="onboarding-consent"
       role="region"
       aria-label={copy.onboardingConsentSettings}
-      className={`material-thick flex flex-col gap-2 px-4 py-2 ${open ? 'rounded-cik-lg' : 'rounded-pill'}`}
+      className="material-thick flex flex-col gap-2 rounded-cik-lg px-4 py-2.5"
     >
-      <div className="flex items-center gap-2">
-        <p className="cik-caption-1 min-w-0 flex-1 truncate text-cik-text-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <p className="cik-caption-1 min-w-0 flex-1 break-words text-pretty leading-snug text-cik-text-2">
           {copy.onboardingConsent}
         </p>
-        <button
-          type="button"
-          data-testid="onboarding-consent-accept"
-          onClick={() => onChoice('granted')}
-          className="cik-footnote inline-flex h-11 shrink-0 items-center justify-center rounded-pill bg-cik-cta px-4 text-cik-on-cta active:scale-[0.96]"
-        >
-          {copy.onboardingConsentAccept}
-        </button>
-        <button
-          type="button"
-          data-testid="onboarding-consent-settings"
-          aria-expanded={open}
-          aria-controls={detailsId}
-          onClick={() => setOpen((current) => !current)}
-          className="cik-footnote inline-flex h-11 shrink-0 items-center justify-center rounded-pill px-4 text-cik-text active:scale-[0.96]"
-        >
-          {copy.onboardingConsentSettings}
-        </button>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="onboarding-consent-accept"
+            onClick={() => onChoice('granted')}
+            className="cik-footnote inline-flex h-11 shrink-0 items-center justify-center rounded-pill bg-cik-cta px-4 text-cik-on-cta active:scale-[0.96]"
+          >
+            {copy.onboardingConsentAccept}
+          </button>
+          <button
+            type="button"
+            data-testid="onboarding-consent-settings"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onClick={() => setOpen((current) => !current)}
+            className="cik-footnote inline-flex h-11 shrink-0 items-center justify-center rounded-pill px-4 text-cik-text active:scale-[0.96]"
+          >
+            {copy.onboardingConsentSettings}
+          </button>
+        </div>
       </div>
       {open ? (
         <div id={detailsId} className="flex flex-col gap-2 px-2 pb-2">

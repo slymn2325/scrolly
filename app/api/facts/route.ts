@@ -9,11 +9,15 @@ import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import type { CategoryId } from '@/types/fact';
 import { interleaveFactsByCategory } from '@/utils/factsData';
 
-// Always read fresh Postgres rows so generated cards appear without a redeploy.
+// Dynamic route handler backed by the 60s in-process feed snapshot cache and CDN Cache-Control.
 export const dynamic = 'force-dynamic';
 
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, max-age=0',
+};
+
+const CACHEABLE_FACTS_HEADERS = {
+  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
 };
 
 const VALID_CATEGORIES = new Set<CategoryId>([
@@ -74,10 +78,26 @@ export async function GET(request: Request) {
         ? Math.min(500, Math.floor(parsedLimit))
         : 500;
 
-    const [{ source, entries }, { vocabulary }] = await Promise.all([
-      fetchFactsWithSourceServer(),
-      fetchVocabularyWithSourceServer(),
-    ]);
+    const includeVocabulary = searchParams.get('includeVocabulary') === '1';
+
+    let source: 'postgres' | 'local';
+    let entries: Awaited<ReturnType<typeof fetchFactsWithSourceServer>>['entries'];
+    let vocabulary:
+      Awaited<ReturnType<typeof fetchVocabularyWithSourceServer>>['vocabulary'] | undefined;
+
+    if (includeVocabulary) {
+      const [factsRes, vocabRes] = await Promise.all([
+        fetchFactsWithSourceServer(),
+        fetchVocabularyWithSourceServer(),
+      ]);
+      source = factsRes.source;
+      entries = factsRes.entries;
+      vocabulary = vocabRes.vocabulary;
+    } else {
+      const factsRes = await fetchFactsWithSourceServer();
+      source = factsRes.source;
+      entries = factsRes.entries;
+    }
     if (hasDatabaseUrl()) {
       // Non-blocking throttled check for overdue 12h card runs & pending 90/hr GIF queue
       triggerSchedulerTickNonBlocking();
@@ -97,13 +117,13 @@ export async function GET(request: Request) {
       {
         source,
         facts: sliced,
-        vocabulary,
+        ...(vocabulary !== undefined ? { vocabulary } : {}),
         total,
         offset,
         limit,
         hasMore,
       },
-      { status: 200, headers: NO_STORE_HEADERS }
+      { status: 200, headers: CACHEABLE_FACTS_HEADERS }
     );
   } catch (err) {
     console.error('[GET /api/facts] Error:', err);

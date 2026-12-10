@@ -71,12 +71,41 @@ export interface ScrollaPlayer {
 
 export type ScrollaRoomStatus = 'lobby' | 'countdown' | 'started';
 
+export type DuelAnswerKeyEntry = number | { tr: number; en: number };
+export type DuelAnswerKeyMap = Record<string, DuelAnswerKeyEntry>;
+
+export interface DuelMatchHistoryParticipant {
+  id: string;
+  name: string;
+  emoji: string;
+  score: number;
+  elapsedSec: number | null;
+  answers: boolean[] | null;
+  finishedAt: string | null;
+}
+
+export interface DuelMatchHistoryRecord {
+  roomCode: string;
+  mode: '1v1' | 'arena';
+  category: CategoryFilter;
+  questionCount: number;
+  hostId: string;
+  winnerId: string | null;
+  winnerName: string | null;
+  participants: DuelMatchHistoryParticipant[];
+  startedAt: string | null;
+  finishedAt: string;
+  createdAt: string;
+}
+
 export interface ScrollaRoom {
   code: string;
   mode: ScrollaRoomMode;
   category: CategoryFilter;
   questionCount: number;
   cardIds: string[];
+  answerKey?: DuelAnswerKeyMap;
+  isPublic?: boolean;
   hostId: string;
   players: ScrollaPlayer[];
   kickedIds: string[];
@@ -161,6 +190,47 @@ export function sanitizeAnswersArray(raw: unknown): boolean[] | null {
   return raw.slice(0, 20).map((entry) => Boolean(entry));
 }
 
+export function sanitizeSelectedOptionIndex(raw: unknown): number | null {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw === 'boolean') return null;
+  const num = Number(raw);
+  if (!Number.isInteger(num) || num < 0 || num > 5) return null;
+  return num;
+}
+
+export function sanitizeSelectedOptionIndices(raw: unknown, maxLen = 20): (number | null)[] | null {
+  if (!Array.isArray(raw)) return null;
+  const boundedMax = Math.max(1, Math.min(20, Math.floor(maxLen)));
+  return raw.slice(0, boundedMax).map((entry) => sanitizeSelectedOptionIndex(entry));
+}
+
+export function resolveCorrectIndexFromAnswerKey(
+  answerKey: DuelAnswerKeyMap | undefined,
+  cardId: string | undefined,
+  lang: 'tr' | 'en' = 'tr'
+): number | null {
+  if (!answerKey || !cardId) return null;
+  const entry = answerKey[cardId];
+  if (typeof entry === 'number') {
+    return Number.isInteger(entry) && entry >= 0 && entry <= 5 ? entry : null;
+  }
+  if (entry && typeof entry === 'object') {
+    const candidate = lang === 'en' ? entry.en : entry.tr;
+    return Number.isInteger(candidate) && candidate >= 0 && candidate <= 5 ? candidate : null;
+  }
+  return null;
+}
+
+export function computeDuelRoomEtag(room: ScrollaRoom, kicked: boolean): string {
+  const playerSig = room.players
+    .map(
+      (p) =>
+        `${p.id}:${p.ready ? 1 : 0}:${p.score ?? ''}:${p.lastAnsweredRound ?? ''}:${p.finishedAt ?? ''}:${p.reactionGif?.sentAt ?? ''}`
+    )
+    .join(',');
+  return `W/"${room.code}-${room.updatedAt}-${room.status}-${room.currentRound ?? 0}-${room.players.length}-${kicked ? 1 : 0}-${playerSig.length}"`;
+}
+
 export function sanitizeReactionGifUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
@@ -179,10 +249,11 @@ export function sanitizeReactionGifUrl(raw: unknown): string | null {
 }
 
 export function toPublicScrollaRoom(room: ScrollaRoom): ScrollaRoom {
-  const { kickedActorKeys: _ignoredKeys, players, ...rest } = room;
+  const { kickedActorKeys: _ignoredKeys, answerKey: _ignoredAnswerKey, players, ...rest } = room;
   const normalizedMode = normalizeRoomMode(room.mode);
   return {
     ...rest,
+    isPublic: Boolean(room.isPublic),
     mode: normalizedMode,
     maxPlayers: sanitizeArenaMaxPlayers(normalizedMode, room.maxPlayers),
     roundSeconds: sanitizeRoundSeconds(room.roundSeconds),

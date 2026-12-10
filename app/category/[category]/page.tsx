@@ -1,35 +1,20 @@
-import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
-import CategoryArchiveView, { buildCategoryMetadata } from '@/components/CategoryArchiveView';
-import { parseCategoryPage, withCategoryPageMetadata } from '@/lib/categoryPages';
-import { CATEGORY_ROUTE_SLUGS } from '@/utils/factsData';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { categoryRouteSlugToId } from '@/utils/factsData';
+import { categoryIdToTurkishSlug, findTurkishCategoryHub } from '@/utils/turkishSeo';
 
-export const revalidate = 3600;
+export const dynamic = 'force-dynamic';
 
 interface CategoryPageProps {
   params: Promise<{ category: string }>;
-  searchParams: Promise<{ page?: string | string[] }>;
 }
 
-export async function generateStaticParams() {
-  return CATEGORY_ROUTE_SLUGS.map((category) => ({ category }));
-}
-
-export async function generateMetadata({
-  params,
-  searchParams,
-}: CategoryPageProps): Promise<Metadata> {
+export default async function CategoryPage({ params }: CategoryPageProps) {
   const { category } = await params;
-  const page = parseCategoryPage((await searchParams).page);
-  if (page === null) {
-    return { title: 'Kategori Bulunamadı | Scrolly' };
+  const categoryId = categoryRouteSlugToId(category);
+  const matchedHub = findTurkishCategoryHub(category);
+  if (!categoryId && !matchedHub) {
+    notFound();
   }
-  return withCategoryPageMetadata(await buildCategoryMetadata(category, 'tr', page));
-}
-
-export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
-  const { category } = await params;
-  const page = parseCategoryPage((await searchParams).page);
-  if (page === null) notFound();
-  return <CategoryArchiveView categorySlug={category} lang="tr" page={page} />;
+  const turkishSlug = matchedHub ? matchedHub.hub.slug : categoryIdToTurkishSlug(categoryId!);
+  permanentRedirect(`/kategori/${encodeURIComponent(turkishSlug)}`);
 }

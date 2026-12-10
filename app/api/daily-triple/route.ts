@@ -12,14 +12,14 @@ import {
   isValidDailyTripleFact,
   selectDailyTripleFactsFromPool,
 } from '@/lib/dailyTriple';
-import { isValidDeviceId } from '@/lib/dbActions';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
+  applyAuthorizedDeviceCookie,
   enforceSameOrigin,
   readJsonBodyWithLimit,
-  readSignedDeviceIdFromRequest,
-  setSignedDeviceCookie,
+  resolveAuthorizedDeviceId,
 } from '@/lib/requestSecurity';
+import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 import type { FactCard } from '@/types/fact';
 import { getFactPrimarySlug } from '@/utils/factsData';
 import { dailyPuzzleNumber, parseIsoDate } from '@/utils/viralShare';
@@ -215,10 +215,9 @@ export async function GET(request: Request) {
   const requestedDate = parseIsoDate(url.searchParams.get('date')) ?? utcToday;
   const date = requestedDate > utcToday ? utcToday : requestedDate;
   const puzzleNumber = Math.max(1, dailyPuzzleNumber(date));
-  const rawQueryDevice = url.searchParams.get('deviceId');
-  const boundDevice = readSignedDeviceIdFromRequest(request);
-  const deviceId =
-    boundDevice ?? (isValidDeviceId(rawQueryDevice) ? rawQueryDevice.trim().slice(0, 128) : null);
+  const auth = await resolveAuthorizedDeviceId(request, url.searchParams.get('deviceId'));
+  if (!auth.ok) return auth.response;
+  const deviceId = auth.deviceId;
 
   try {
     const facts = await selectUtcDailyTripleFacts(date);
@@ -323,21 +322,13 @@ export async function GET(request: Request) {
       { headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.warn('[GET /api/daily-triple] Degraded cleanly:', err);
-    const facts = await selectUtcDailyTripleFacts(date).catch(() => []);
-    return NextResponse.json(
-      {
-        ok: true,
-        date,
-        puzzleNumber,
-        facts,
-        totalParticipants: 0,
-        avgIntuition: null,
-        streak: 0,
-        attempt: null,
-      },
-      { headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/daily-triple',
+      method: 'GET',
+      errorCode: 'daily_triple_unavailable',
+      error: err,
+      extraBody: { date, puzzleNumber },
+    });
   }
 }
 
@@ -369,9 +360,10 @@ export async function POST(request: Request) {
   const date = requestedDate > utcToday ? utcToday : requestedDate;
   const puzzleNumber = Math.max(1, dailyPuzzleNumber(date));
 
-  const boundDevice = readSignedDeviceIdFromRequest(request);
   const rawDeviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
-  const deviceId = boundDevice ?? (isValidDeviceId(rawDeviceId) ? rawDeviceId.slice(0, 128) : '');
+  const auth = await resolveAuthorizedDeviceId(request, rawDeviceId);
+  if (!auth.ok) return auth.response;
+  const deviceId = auth.deviceId ?? '';
 
   if (!deviceId) {
     return NextResponse.json(
@@ -470,9 +462,7 @@ export async function POST(request: Request) {
         },
         { status: 200, headers: NO_STORE_HEADERS }
       );
-      if (!boundDevice && isValidDeviceId(deviceId)) {
-        setSignedDeviceCookie(response, deviceId, request);
-      }
+      applyAuthorizedDeviceCookie(response, auth, request);
       return response;
     }
 
@@ -571,15 +561,14 @@ export async function POST(request: Request) {
       },
       { status: 200, headers: NO_STORE_HEADERS }
     );
-    if (!boundDevice && isValidDeviceId(deviceId)) {
-      setSignedDeviceCookie(response, deviceId, request);
-    }
+    applyAuthorizedDeviceCookie(response, auth, request);
     return response;
   } catch (err) {
-    console.error('[POST /api/daily-triple] Failed:', err);
-    return NextResponse.json(
-      { ok: false, error: 'daily_triple_save_failed' },
-      { status: 500, headers: NO_STORE_HEADERS }
-    );
+    return apiServiceUnavailableResponse({
+      route: '/api/daily-triple',
+      method: 'POST',
+      errorCode: 'daily_triple_save_failed',
+      error: err,
+    });
   }
 }

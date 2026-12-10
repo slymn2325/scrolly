@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import {
   dailyPlayHref,
   dailyPuzzleNumber,
@@ -37,7 +38,7 @@ export default function DailySprintLanding({ rawDate, lang }: DailySprintLanding
   const cta = isEn ? 'Play too' : 'Sen de oyna';
 
   return (
-    <main className="flex h-full min-h-0 flex-col overflow-y-auto bg-cik-bg text-cik-text">
+    <MainLandmark className="flex h-full min-h-0 flex-col overflow-y-auto bg-cik-bg text-cik-text">
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 py-16">
         <p className="text-xs font-black uppercase tracking-[0.16em] text-cik-cta">
           {isEn ? 'Daily sprint' : 'Günlük sprint'}
@@ -56,6 +57,6 @@ export default function DailySprintLanding({ rawDate, lang }: DailySprintLanding
         </Link>
         <p className="mt-6 text-xs font-bold text-cik-text-3">scrolly.live</p>
       </div>
-    </main>
+    </MainLandmark>
   );
 }

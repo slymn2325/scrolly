@@ -107,10 +107,24 @@ export function saveLocalSrsQueue(items: SrsCardState[]): void {
   }
 }
 
+export function isSrsItemDueOrMissed(
+  item: Pick<SrsCardState, 'nextReviewAt' | 'repetitions'>,
+  now = new Date()
+): boolean {
+  return isSrsItemDue(item, now) || item.repetitions === 0;
+}
+
+function compareDuePriority(a: SrsCardState, b: SrsCardState, now: Date): number {
+  const aDue = isSrsItemDue(a, now) ? 0 : 1;
+  const bDue = isSrsItemDue(b, now) ? 0 : 1;
+  if (aDue !== bDue) return aDue - bDue;
+  return Date.parse(a.nextReviewAt) - Date.parse(b.nextReviewAt);
+}
+
 export function getDueLocalSrsItems(itemType?: SrsItemType, now = new Date()): SrsCardState[] {
   return loadLocalSrsQueue()
-    .filter((item) => (!itemType || item.itemType === itemType) && isSrsItemDue(item, now))
-    .sort((a, b) => Date.parse(a.nextReviewAt) - Date.parse(b.nextReviewAt));
+    .filter((item) => (!itemType || item.itemType === itemType) && isSrsItemDueOrMissed(item, now))
+    .sort((a, b) => compareDuePriority(a, b, now));
 }
 
 export function recordLocalSrsReview(
@@ -187,8 +201,10 @@ export async function syncDueSrsItemsFromApi(itemType?: SrsItemType): Promise<Sr
       const merged = mergeSrsQueueItems(json.items);
       const now = new Date();
       return merged
-        .filter((item) => (!itemType || item.itemType === itemType) && isSrsItemDue(item, now))
-        .sort((a, b) => Date.parse(a.nextReviewAt) - Date.parse(b.nextReviewAt));
+        .filter(
+          (item) => (!itemType || item.itemType === itemType) && isSrsItemDueOrMissed(item, now)
+        )
+        .sort((a, b) => compareDuePriority(a, b, now));
     }
   } catch {
     // Offline fallback cleanly returns local due items
@@ -199,12 +215,31 @@ export async function syncDueSrsItemsFromApi(itemType?: SrsItemType): Promise<Sr
 export async function recordSrsReviewAndSync(
   itemType: SrsItemType | string,
   itemId: string,
-  qualityOrGrade: number | SrsReviewGrade
+  qualityOrGrade: number | SrsReviewGrade,
+  options?: {
+    uiLang?: string;
+    onSyncError?: () => void;
+  }
 ): Promise<SrsCardState> {
   const localResult = recordLocalSrsReview(itemType, itemId, qualityOrGrade);
   if (typeof window === 'undefined' || !itemId.trim()) {
     return localResult;
   }
+
+  const dispatchSyncErrorToast = () => {
+    const isEn = options?.uiLang
+      ? options.uiLang.toLowerCase().startsWith('en')
+      : typeof document !== 'undefined' && document.documentElement?.lang === 'en';
+    window.dispatchEvent(
+      new CustomEvent('scrolly-toast', {
+        detail: {
+          text: isEn
+            ? 'Review saved locally, but cloud sync failed. Will retry later.'
+            : 'Tekrar bu cihaza kaydedildi ancak sunucu eşitlemesi başarısız oldu.',
+        },
+      })
+    );
+  };
 
   try {
     const deviceId = getOrCreateDeviceId();
@@ -235,9 +270,18 @@ export async function recordSrsReviewAndSync(
         mergeSrsQueueItems([json.item]);
         return json.item;
       }
+    } else {
+      options?.onSyncError?.();
+      if (res.status >= 500 || options?.onSyncError) {
+        dispatchSyncErrorToast();
+      }
     }
   } catch {
     // Offline fallback stays persisted in localStorage
+    if (options?.onSyncError) {
+      options.onSyncError();
+      dispatchSyncErrorToast();
+    }
   }
 
   return localResult;

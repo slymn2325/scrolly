@@ -49,6 +49,7 @@ export interface UiChromeCopy {
   readMoreGuess: string;
   readMore: string;
   collapse: string;
+  swipeUpNext: string;
   likeLabel: string;
   saveLabel: string;
   detailLabel: string;
@@ -63,6 +64,8 @@ export interface UiChromeCopy {
   translatingLabel: string;
   hiddenAnswerLabel: string;
   keyboardLabel: string;
+  vocabListenNormalContext: string;
+  vocabListenSlowContext: string;
 }
 
 const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
@@ -100,6 +103,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Devamını gör / Tahmin et ▴',
     readMore: 'Devamını gör ▴',
     collapse: 'Daralt ▾',
+    swipeUpNext: 'Sonraki kart için yukarı kaydır',
     likeLabel: 'Beğen',
     saveLabel: 'Kaydet',
     detailLabel: 'Detay',
@@ -115,6 +119,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Çevriliyor...',
     hiddenAnswerLabel: 'Gizli cevap',
     keyboardLabel: 'Klavye',
+    vocabListenNormalContext: 'Normal hızda dinle',
+    vocabListenSlowContext: 'Yavaş dinle',
   },
   en: {
     brandSub: 'Science & Lang',
@@ -150,6 +156,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Read more / Guess ▴',
     readMore: 'Read more ▴',
     collapse: 'Collapse ▾',
+    swipeUpNext: 'Swipe up for next card',
     likeLabel: 'Like',
     saveLabel: 'Save',
     detailLabel: 'Detail',
@@ -165,6 +172,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Translating...',
     hiddenAnswerLabel: 'Hidden answer',
     keyboardLabel: 'Keyboard',
+    vocabListenNormalContext: 'Listen at normal speed',
+    vocabListenSlowContext: 'Listen slowly',
   },
   es: {
     brandSub: 'Ciencia e Idioma',
@@ -200,6 +209,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Ver más / Estimar ▴',
     readMore: 'Ver más ▴',
     collapse: 'Contraer ▾',
+    swipeUpNext: 'Desliza hacia arriba para la siguiente',
     likeLabel: 'Me gusta',
     saveLabel: 'Guardar',
     detailLabel: 'Detalle',
@@ -215,6 +225,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Traduciendo...',
     hiddenAnswerLabel: 'Respuesta oculta',
     keyboardLabel: 'Teclado',
+    vocabListenNormalContext: 'Escuchar a velocidad normal',
+    vocabListenSlowContext: 'Escuchar despacio',
   },
   de: {
     brandSub: 'Wissen & Sprache',
@@ -250,6 +262,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Mehr lesen / Schätzen ▴',
     readMore: 'Mehr lesen ▴',
     collapse: 'Einklappen ▾',
+    swipeUpNext: 'Für nächste Karte hochwischen',
     likeLabel: 'Gefällt mir',
     saveLabel: 'Speichern',
     detailLabel: 'Details',
@@ -265,6 +278,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Übersetze...',
     hiddenAnswerLabel: 'Versteckte Antwort',
     keyboardLabel: 'Tastatur',
+    vocabListenNormalContext: 'In normaler Geschwindigkeit anhören',
+    vocabListenSlowContext: 'Langsam anhören',
   },
   fr: {
     brandSub: 'Science & Langue',
@@ -300,6 +315,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Lire plus / Estimer ▴',
     readMore: 'Lire plus ▴',
     collapse: 'Réduire ▾',
+    swipeUpNext: 'Glissez vers le haut pour la suite',
     likeLabel: 'Aimer',
     saveLabel: 'Enregistrer',
     detailLabel: 'Détail',
@@ -315,6 +331,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Traduction...',
     hiddenAnswerLabel: 'Réponse cachée',
     keyboardLabel: 'Clavier',
+    vocabListenNormalContext: 'Écouter à vitesse normale',
+    vocabListenSlowContext: 'Écouter lentement',
   },
   it: {
     brandSub: 'Scienza e Lingue',
@@ -350,6 +368,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Leggi di più / Stima ▴',
     readMore: 'Leggi di più ▴',
     collapse: 'Riduci ▾',
+    swipeUpNext: 'Scorri verso l’alto per la prossima',
     likeLabel: 'Mi piace',
     saveLabel: 'Salva',
     detailLabel: 'Dettaglio',
@@ -365,6 +384,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Traduzione...',
     hiddenAnswerLabel: 'Risposta nascosta',
     keyboardLabel: 'Tastiera',
+    vocabListenNormalContext: 'Ascolta a velocità normale',
+    vocabListenSlowContext: 'Ascolta lentamente',
   },
   pt: {
     brandSub: 'Ciência e Idioma',
@@ -400,6 +421,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Ver mais / Estimar ▴',
     readMore: 'Ver mais ▴',
     collapse: 'Recolher ▾',
+    swipeUpNext: 'Deslize para cima para o próximo card',
     likeLabel: 'Curtir',
     saveLabel: 'Salvar',
     detailLabel: 'Detalhe',
@@ -415,6 +437,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Traduzindo...',
     hiddenAnswerLabel: 'Resposta oculta',
     keyboardLabel: 'Teclado',
+    vocabListenNormalContext: 'Ouvir em velocidade normal',
+    vocabListenSlowContext: 'Ouvir devagar',
   },
   ja: {
     brandSub: '科学と言語',
@@ -450,6 +474,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: '続きを読む / 予想する ▴',
     readMore: '続きを読む ▴',
     collapse: '閉じる ▾',
+    swipeUpNext: '上にスワイプして次のカードへ',
     likeLabel: 'いいね',
     saveLabel: '保存',
     detailLabel: '詳細',
@@ -464,6 +489,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: '翻訳中...',
     hiddenAnswerLabel: '隠された答え',
     keyboardLabel: 'キーボード',
+    vocabListenNormalContext: '通常速度で再生',
+    vocabListenSlowContext: 'ゆっくり再生',
   },
   ko: {
     brandSub: '과학과 언어',
@@ -499,6 +526,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: '더 보기 / 추측하기 ▴',
     readMore: '더 보기 ▴',
     collapse: '접기 ▾',
+    swipeUpNext: '위로 스와이프해 다음 카드 보기',
     likeLabel: '좋아요',
     saveLabel: '저장',
     detailLabel: '상세',
@@ -513,6 +541,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: '번역 중...',
     hiddenAnswerLabel: '숨겨진 정답',
     keyboardLabel: '키보드',
+    vocabListenNormalContext: '보통 속도로 듣기',
+    vocabListenSlowContext: '천천히 듣기',
   },
   ar: {
     brandSub: 'العلوم واللغات',
@@ -548,6 +578,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'عرض المزيد / خمن ▴',
     readMore: 'عرض المزيد ▴',
     collapse: 'طي ▾',
+    swipeUpNext: 'اسحب للأعلى للبطاقة التالية',
     likeLabel: 'إعجاب',
     saveLabel: 'حفظ',
     detailLabel: 'التفاصيل',
@@ -562,6 +593,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'جارٍ الترجمة...',
     hiddenAnswerLabel: 'إجابة مخفية',
     keyboardLabel: 'لوحة المفاتيح',
+    vocabListenNormalContext: 'الاستماع بالسرعة العادية',
+    vocabListenSlowContext: 'الاستماع ببطء',
   },
   ru: {
     brandSub: 'Наука и языки',
@@ -597,6 +630,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: 'Подробнее / Угадать ▴',
     readMore: 'Подробнее ▴',
     collapse: 'Свернуть ▾',
+    swipeUpNext: 'Смахните вверх для следующей карточки',
     likeLabel: 'Нравится',
     saveLabel: 'Сохранить',
     detailLabel: 'Детали',
@@ -612,6 +646,8 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: 'Перевод...',
     hiddenAnswerLabel: 'Скрытый ответ',
     keyboardLabel: 'Клавиатура',
+    vocabListenNormalContext: 'Слушать с обычной скоростью',
+    vocabListenSlowContext: 'Слушать медленно',
   },
   zh: {
     brandSub: '科学与语言',
@@ -647,6 +683,7 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     readMoreGuess: '展开 / 猜一猜 ▴',
     readMore: '展开详情 ▴',
     collapse: '收起 ▾',
+    swipeUpNext: '向上滑动查看下一张',
     likeLabel: '喜欢',
     saveLabel: '收藏',
     detailLabel: '详情',
@@ -661,10 +698,30 @@ const UI_CHROME_COPY: Record<EnabledLanguageCode, UiChromeCopy> = {
     translatingLabel: '翻译中...',
     hiddenAnswerLabel: '隐藏答案',
     keyboardLabel: '键盘',
+    vocabListenNormalContext: '正常语速朗读',
+    vocabListenSlowContext: '慢速朗读',
   },
 };
 
 export function getUiChromeCopy(lang?: string | null): UiChromeCopy {
   const normalized = normalizeEnabledLanguage(lang) ?? 'en';
   return UI_CHROME_COPY[normalized] ?? UI_CHROME_COPY.en;
+}
+
+export type VocabPlaybackSpeed = '1x' | '0.7x';
+
+export function formatNotificationsAriaLabel(lang?: string | null, unreadCount = 0): string {
+  const chrome = getUiChromeCopy(lang);
+  return unreadCount > 0 ? `${chrome.notifications}, ${unreadCount}` : chrome.notifications;
+}
+
+export function formatVocabPlaybackSrContext(
+  lang: string | null | undefined,
+  speed: VocabPlaybackSpeed,
+  word: string
+): string {
+  const chrome = getUiChromeCopy(lang);
+  const action = speed === '0.7x' ? chrome.vocabListenSlowContext : chrome.vocabListenNormalContext;
+  const trimmedWord = word.trim();
+  return trimmedWord ? `${action}: ${trimmedWord}` : action;
 }

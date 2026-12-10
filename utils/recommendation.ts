@@ -1,14 +1,20 @@
 import type { CategoryFilter, CategoryId } from '@/i18n/translations';
+import type { SrsItemType } from '@/lib/srs';
 import { cryptoRandomFloat } from '@/utils/cryptoRandom';
 import type { FactCardData, FactQuizItem } from '@/utils/factsData';
 
 export interface QuizQuestionItem {
   fact: FactCardData;
+  srsItem?: {
+    itemType: SrsItemType;
+    itemId: string;
+  };
 }
 
 export interface PreparedQuizOptions {
   options: string[];
   correctIndex: number;
+  originalIndices: number[];
 }
 
 function hashSeed(seed: string): number {
@@ -54,6 +60,7 @@ export function prepareQuizOptions(quiz: FactQuizItem, seed: string): PreparedQu
     .map((text, idx) => ({
       text: (text ?? '').trim(),
       isCorrect: idx === quiz.correctIndex,
+      originalIndex: idx,
     }))
     .filter((entry) => {
       if (!entry.text) return false;
@@ -72,6 +79,7 @@ export function prepareQuizOptions(quiz: FactQuizItem, seed: string): PreparedQu
   return {
     options: copy.map((o) => o.text),
     correctIndex: resolvedCorrectIndex,
+    originalIndices: copy.map((o) => o.originalIndex),
   };
 }
 

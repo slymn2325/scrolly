@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Cookie, Database, Home, ShieldCheck } from 'lucide-react';
 import HtmlLangSync from '@/components/HtmlLangSync';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import ProfileReturnControl from '@/components/ProfileReturnControl';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import { type Language } from '@/i18n/translations';
@@ -20,7 +21,7 @@ const POLICY_COPY = {
     sections: [
       {
         heading: '1. Misafir Depolama ve İsteğe Bağlı E-posta OTP',
-        body: 'Varsayılan olarak Scrolly ad-soyad veya şifre toplamaz. Okuduğunuz kartlar, seri, XP, dil (TR/EN) ve favoriler cihazınızdaki localStorage (merak_user_state_v1, scrolly_device_id, scrolly_offline_events) ve işlevsel özet çerezinde (merak_user_summary) kalır. İsterseniz “E-posta Bağla” ile tek kullanımlık 6 haneli OTP kodu alarak ilerlemenizi hesabınıza taşıyabilirsiniz — kalıcı şifre tutulmaz. Diploma ekranındaki “Hafızayı Sıfırla” yerel veriyi temizler.',
+        body: 'Varsayılan olarak Scrolly ad-soyad veya şifre toplamaz. Okuduğunuz kartlar, seri, XP, dil (TR/EN) ve favoriler cihazınızdaki localStorage (merak_user_state_v1, scrolly_device_id, scrolly_offline_events, scrolly_first_touch_attr_v1) ve işlevsel birinci taraf çerezlerinde (merak_user_summary, 30 gün saklanan ve yalnızca UTM kampanya etiketleri, açılış yolu ile sorgu dizisiz yönlendiren alan adını tutan kişisel veri içermeyen scrolly_attr) kalır. İsterseniz “E-posta Bağla” ile tek kullanımlık 6 haneli OTP kodu alarak ilerlemenizi hesabınıza taşıyabilirsiniz — kalıcı şifre tutulmaz. Diploma ekranındaki “Hafızayı Sıfırla” yerel veriyi temizler.',
       },
       {
         heading: '2. Çevrimdışı PWA Önbelleği',
@@ -58,7 +59,7 @@ const POLICY_COPY = {
     sections: [
       {
         heading: '1. Guest Storage & Optional Email OTP',
-        body: 'By default Scrolly does not collect names or passwords. Card history, streak, XP, language (TR/EN), and favorites stay on-device via localStorage (merak_user_state_v1, scrolly_device_id, scrolly_offline_events) and a functional summary cookie (merak_user_summary). You may optionally use “Link Email” to receive a one-time 6-digit OTP and merge progress into an account — no permanent password is stored. “Reset Memory” in the Explorer Diploma clears local data.',
+        body: 'By default Scrolly does not collect names or passwords. Card history, streak, XP, language (TR/EN), and favorites stay on-device via localStorage (merak_user_state_v1, scrolly_device_id, scrolly_offline_events, scrolly_first_touch_attr_v1) and functional first-party cookies (merak_user_summary and scrolly_attr, a 30-day non-PII first-touch attribution cookie storing only UTM campaign parameters, landing path, and query-stripped referrer hostname). You may optionally use “Link Email” to receive a one-time 6-digit OTP and merge progress into an account — no permanent password is stored. “Reset Memory” in the Explorer Diploma clears local data.',
       },
       {
         heading: '2. Offline PWA Caching',
@@ -167,7 +168,7 @@ export default function PrivacyPolicyView({
           </div>
         </header>
 
-        <main className="mx-auto max-w-[42.5rem] px-4 pb-8 pt-6">
+        <MainLandmark className="mx-auto max-w-[42.5rem] px-4 pb-8 pt-6">
           <nav
             aria-label="Breadcrumb"
             className="cik-footnote mb-4 flex items-center gap-2 text-cik-text-2"
@@ -256,7 +257,7 @@ export default function PrivacyPolicyView({
               </div>
             </div>
           </article>
-        </main>
+        </MainLandmark>
 
         <SiteTrustFooter lang={lang} />
       </div>

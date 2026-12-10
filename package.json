@@ -2,20 +2,31 @@
   "name": "scrolly-live",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "NODE_OPTIONS='--max-old-space-size=384' next start -p $PORT",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky",
+    "i18n:check": "node scripts/sync-i18n.mjs --dry-run",
+    "i18n:sync": "node scripts/sync-i18n.mjs",
     "seo:audit": "node scripts/seoAudit.mjs",
+    "test": "node --experimental-strip-types --import ./tests/helpers/register-loader.mjs --test \"tests/**/*.test.ts\"",
     "test:contrast": "node --experimental-strip-types --test tests/contrast.test.ts",
+    "test:eslint": "node --experimental-strip-types --test tests/eslint-guardrails.test.ts",
+    "test:media": "node --experimental-strip-types --test tests/media-waterfall.test.ts",
+    "test:sentry-api": "node --experimental-strip-types --test tests/sentry-and-api-503.test.ts",
     "generate-facts": "node scripts/generate-facts.mjs",
+    "translate:facts": "node scripts/translate-facts.mjs",
     "seed:vocab": "node scripts/seed-polyglot-vocab.mjs"
   },
   "dependencies": {
+    "@sentry/nextjs": "^11.25.0",
     "canvas-confetti": "^1.9.3",
     "framer-motion": "^11.11.17",
     "lucide-react": "^0.460.0",
@@ -26,6 +37,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "^16.5.1",
     "@types/canvas-confetti": "^1.6.4",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.23.1",
@@ -34,6 +46,7 @@
     "autoprefixer": "^10.4.20",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
     "postcss": "^8.5.33",

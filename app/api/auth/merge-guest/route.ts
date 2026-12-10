@@ -1,5 +1,17 @@
 import { NextResponse } from 'next/server';
-import { getSessionUserFromRequest, mergeGuestDataIntoUser } from '@/lib/auth';
+import {
+  buildSignedSessionCookieValue,
+  getPendingMergeSessionFromRequest,
+  getSessionUserFromRequest,
+  hasPendingMergeCookieInRequest,
+  mergeGuestDataIntoUser,
+  PENDING_MERGE_COOKIE_NAME,
+  promotePendingMergeSession,
+  readPendingMergeCookieFromRequest,
+  SESSION_COOKIE_NAME,
+  SESSION_MAX_AGE_SECONDS,
+  shouldUseSecureCookie,
+} from '@/lib/auth';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
   enforceSameOrigin,
@@ -34,14 +46,29 @@ export async function POST(request: Request) {
   }
 
   const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
-  if (!sessionUser) {
+  const pendingMerge = sessionUser
+    ? null
+    : await getPendingMergeSessionFromRequest(request).catch(() => null);
+  const rawPendingToken = pendingMerge ? readPendingMergeCookieFromRequest(request) : null;
+
+  if (!sessionUser && !pendingMerge) {
     const payload: MergeGuestResponse = {
       ok: false,
       authenticated: false,
       user: null,
       error: 'unauthenticated',
     };
-    return NextResponse.json(payload, { status: 401, headers: NO_STORE_HEADERS });
+    const response = NextResponse.json(payload, { status: 401, headers: NO_STORE_HEADERS });
+    if (hasPendingMergeCookieInRequest(request)) {
+      response.cookies.set(PENDING_MERGE_COOKIE_NAME, '', {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: shouldUseSecureCookie(request),
+        path: '/',
+        maxAge: 0,
+      });
+    }
+    return response;
   }
 
   const parsed = await readJsonBodyWithLimit<Partial<MergeGuestPayload>>(request, 128 * 1024, {
@@ -50,7 +77,7 @@ export async function POST(request: Request) {
   if (!parsed.ok) {
     const payload: MergeGuestResponse = {
       ok: false,
-      authenticated: true,
+      authenticated: Boolean(sessionUser),
       user: sessionUser,
       error: parsed.error,
     };
@@ -58,7 +85,9 @@ export async function POST(request: Request) {
   }
   const body = parsed.data;
 
-  const guestId = typeof body.guestId === 'string' ? body.guestId : undefined;
+  const targetUserId = sessionUser ? sessionUser.id : pendingMerge!.user.id;
+  const guestId =
+    typeof body.guestId === 'string' && body.guestId.trim() ? body.guestId : pendingMerge?.guestId;
   const boundDeviceId = readSignedDeviceIdFromRequest(request);
   const mode = body.mode === 'keep_existing' ? 'keep_existing' : 'merge';
   const localSnapshot =
@@ -70,7 +99,7 @@ export async function POST(request: Request) {
 
   try {
     const mergedUser = await mergeGuestDataIntoUser({
-      userId: sessionUser.id,
+      userId: targetUserId,
       guestId,
       boundDeviceId,
       localSnapshot,
@@ -92,12 +121,36 @@ export async function POST(request: Request) {
       authenticated: true,
       user: mergedUser,
     };
-    return NextResponse.json(payload, { status: 200, headers: NO_STORE_HEADERS });
+    const response = NextResponse.json(payload, { status: 200, headers: NO_STORE_HEADERS });
+
+    if (pendingMerge && rawPendingToken) {
+      const promotedSessionToken = await promotePendingMergeSession(rawPendingToken, mergedUser.id);
+      response.cookies.set(
+        SESSION_COOKIE_NAME,
+        buildSignedSessionCookieValue(promotedSessionToken),
+        {
+          httpOnly: true,
+          sameSite: 'lax',
+          secure: shouldUseSecureCookie(request),
+          path: '/',
+          maxAge: SESSION_MAX_AGE_SECONDS,
+        }
+      );
+      response.cookies.set(PENDING_MERGE_COOKIE_NAME, '', {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: shouldUseSecureCookie(request),
+        path: '/',
+        maxAge: 0,
+      });
+    }
+
+    return response;
   } catch (err) {
     console.error('[POST /api/auth/merge-guest] Failed:', err);
     const payload: MergeGuestResponse = {
       ok: false,
-      authenticated: true,
+      authenticated: Boolean(sessionUser),
       user: sessionUser,
       error: 'merge_failed',
     };

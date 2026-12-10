@@ -9,7 +9,14 @@ import {
   type GeneratedLanguagePayload,
   type UnifiedCardType,
 } from '@/lib/aiCardGenerator';
-import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
+import {
+  ensureSchema,
+  getPool,
+  hasDatabaseUrl,
+  invalidateFactsSnapshotCache,
+  invalidateVocabularySnapshotCache,
+} from '@/lib/db';
+import { resolveFactGraphLinks } from '@/lib/factGraphLinker';
 import { checkPostgresRowLimitGuard } from '@/lib/herokuCardScheduler';
 import { getDefaultTargetLang, normalizeEnabledLanguage } from '@/lib/languages';
 import {
@@ -19,6 +26,7 @@ import {
 } from '@/lib/mediaMatcher';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import { readJsonBodyWithLimit } from '@/lib/requestSecurity';
+import { checkAiGenerationAllowed, consumeAiGenerationCredit } from '@/lib/stories';
 import type { CategoryId } from '@/types/fact';
 
 export const dynamic = 'force-dynamic';
@@ -126,13 +134,6 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!getAiGenerationToken()) {
-    return NextResponse.json(
-      { ok: false, error: 'ai_provider_unconfigured' },
-      { status: 503, headers: NO_STORE_HEADERS }
-    );
-  }
-
   const parsed = await readJsonBodyWithLimit<Record<string, unknown>>(request, 64 * 1024);
   if (!parsed.ok) {
     return NextResponse.json(
@@ -142,6 +143,14 @@ export async function POST(request: Request) {
   }
 
   const body = parsed.data;
+  const saveToDb = body.saveToDb === true || body.save === true;
+  if (saveToDb && auth.mode !== 'secret') {
+    return NextResponse.json(
+      { ok: false, error: 'forbidden' },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const rawCardType = String(body.cardType || 'fact')
     .trim()
     .toLowerCase() as UnifiedCardType;
@@ -149,6 +158,34 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { ok: false, error: 'invalid_card_type' },
       { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (auth.mode === 'session') {
+    const quotaCheck = await checkAiGenerationAllowed(auth.user.id);
+    if (!quotaCheck.ok) {
+      const isCircuitBreaker = quotaCheck.error === 'daily_circuit_breaker';
+      return NextResponse.json(
+        {
+          ok: false,
+          error: quotaCheck.error,
+          quota: quotaCheck.quota,
+          messageTr: isCircuitBreaker
+            ? 'Günlük AI kapasitesi doldu, manuel editörle devam edebilirsin.'
+            : 'Starter plan aylık 2 AI üretim hakkın doldu. Manuel kart ekleyerek ücretsiz devam edebilirsin.',
+          messageEn: isCircuitBreaker
+            ? 'Daily AI capacity is full — you can continue creating cards manually.'
+            : 'Monthly Starter limit (2 AI generations) reached. Continue creating cards manually for free.',
+        },
+        { status: 429, headers: NO_STORE_HEADERS }
+      );
+    }
+  }
+
+  if (!getAiGenerationToken()) {
+    return NextResponse.json(
+      { ok: false, error: 'ai_provider_unconfigured' },
+      { status: 503, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -167,7 +204,6 @@ export async function POST(request: Request) {
   const rawCount = Number(body.count ?? 1);
   const count = Number.isFinite(rawCount) ? Math.max(1, Math.min(5, Math.floor(rawCount))) : 1;
   const shouldMatchMedia = body.matchMedia !== false;
-  const saveToDb = body.saveToDb === true || body.save === true;
   const targetLanguages = Array.isArray(body.targetLanguages)
     ? body.targetLanguages.filter((l): l is string => typeof l === 'string')
     : undefined;
@@ -246,7 +282,7 @@ export async function POST(request: Request) {
     let dbRowGuardPaused = false;
     let saveSkippedReason: string | undefined;
 
-    if (saveToDb) {
+    if (saveToDb && auth.mode === 'secret') {
       if (!hasDatabaseUrl()) {
         saveSkippedReason = 'no_database';
       } else {
@@ -273,6 +309,12 @@ export async function POST(request: Request) {
 
             const primary = fact.media?.primary ?? null;
             const alternatives = fact.media ? toMediaAlternativeArray(fact.media.alternatives) : [];
+            const graphLinks = await resolveFactGraphLinks(pool, {
+              slug: fact.slug,
+              category: fact.category,
+              titleEn: fact.title_en,
+              summaryEn: fact.summary_en,
+            });
 
             const insRes = await pool.query<{ id: number }>(
               `INSERT INTO facts (
@@ -284,7 +326,8 @@ export async function POST(request: Request) {
                 quiz_tr, quiz_en, source_name, source_url, likes_count,
                 translations, card_type, verification_status,
                 media_alternatives, visual_intent_queries,
-                myth_fact_payload, timeline_payload
+                myth_fact_payload, timeline_payload,
+                related_slugs, series_slug
               ) VALUES (
                 $1, $2, $3, $4, $5, $6,
                 $7, $8, $9, $10,
@@ -294,7 +337,8 @@ export async function POST(request: Request) {
                 $24::jsonb, $25::jsonb, $26, $27, 0,
                 $28::jsonb, $29, $30,
                 $31::jsonb, $32::jsonb,
-                $33::jsonb, $34::jsonb
+                $33::jsonb, $34::jsonb,
+                $35::text[], $36
               )
               ON CONFLICT (slug) DO NOTHING
               RETURNING id`,
@@ -333,10 +377,13 @@ export async function POST(request: Request) {
                 JSON.stringify(fact.visual_intent_queries),
                 fact.myth_fact_payload ? JSON.stringify(fact.myth_fact_payload) : null,
                 fact.timeline_payload ? JSON.stringify(fact.timeline_payload) : null,
+                graphLinks.relatedSlugs,
+                graphLinks.seriesSlug,
               ]
             );
             if ((insRes.rowCount ?? 0) > 0) {
               savedCount += 1;
+              invalidateFactsSnapshotCache();
               dedup.existingTitles.push(fact.title_en, fact.title_tr);
               dedup.existingSummaries.push(fact.summary_en, fact.summary_tr);
             }
@@ -400,11 +447,17 @@ export async function POST(request: Request) {
                 JSON.stringify(vocab.visualIntentQueries),
               ]
             );
-            if ((insRes.rowCount ?? 0) > 0) savedCount += 1;
+            if ((insRes.rowCount ?? 0) > 0) {
+              savedCount += 1;
+              invalidateVocabularySnapshotCache();
+            }
           }
         }
       }
     }
+
+    const updatedQuota =
+      auth.mode === 'session' ? await consumeAiGenerationCredit(auth.user.id) : undefined;
 
     return NextResponse.json(
       {
@@ -420,6 +473,7 @@ export async function POST(request: Request) {
         ...(saveSkippedReason ? { saveSkippedReason } : {}),
         rejectedCount: generated.rejectedCount,
         ...(generated.sourceExtracted ? { sourceExtracted: generated.sourceExtracted } : {}),
+        ...(updatedQuota ? { quota: updatedQuota } : {}),
       },
       { headers: NO_STORE_HEADERS }
     );

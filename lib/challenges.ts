@@ -7,9 +7,14 @@ import {
   getPool,
   hasDatabaseUrl,
 } from '@/lib/db';
-import { normalizeDuelCategory } from '@/lib/duelStore';
+import {
+  normalizeDuelCategory,
+  sanitizeElapsedSec,
+  sanitizeSelectedOptionIndices,
+} from '@/lib/duelStore';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import type {
+  ChallengeAttemptRecord,
   ChallengeLocalizedQuizSnapshot,
   ChallengeQuestionSnapshot,
   ChallengeRecord,
@@ -19,9 +24,14 @@ import type { VocabularyCard } from '@/types/vocabulary';
 import { vocabCardToFactCard } from '@/utils/duelLobby';
 import { getFactPrimarySlug } from '@/utils/factsData';
 import type { QuizQuestionItem } from '@/utils/recommendation';
-import { PUBLIC_SITE_ORIGIN } from '@/utils/viralShare';
+import { appendUtmParams, PUBLIC_SITE_ORIGIN, type UtmTagOptions } from '@/utils/viralShare';
 
-export type { ChallengeLocalizedQuizSnapshot, ChallengeQuestionSnapshot, ChallengeRecord };
+export type {
+  ChallengeAttemptRecord,
+  ChallengeLocalizedQuizSnapshot,
+  ChallengeQuestionSnapshot,
+  ChallengeRecord,
+};
 
 const CHALLENGE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CHALLENGE_CODE_REGEX = /^[A-Z0-9]{6,8}$/;
@@ -47,6 +57,8 @@ const VALID_FACT_CATEGORIES: ReadonlySet<CategoryId> = new Set<CategoryId>([
 
 declare global {
   var __scrollyMemoryChallenges: Map<string, ChallengeRecord> | undefined;
+  var __scrollyMemoryChallengeAttempts: Map<string, ChallengeAttemptRecord[]> | undefined;
+  var __scrollyMemoryChallengeAttemptSeq: number | undefined;
 }
 
 function getMemoryChallengesMap(): Map<string, ChallengeRecord> {
@@ -54,6 +66,19 @@ function getMemoryChallengesMap(): Map<string, ChallengeRecord> {
     globalThis.__scrollyMemoryChallenges = new Map<string, ChallengeRecord>();
   }
   return globalThis.__scrollyMemoryChallenges;
+}
+
+function getMemoryChallengeAttemptsMap(): Map<string, ChallengeAttemptRecord[]> {
+  if (!globalThis.__scrollyMemoryChallengeAttempts) {
+    globalThis.__scrollyMemoryChallengeAttempts = new Map<string, ChallengeAttemptRecord[]>();
+  }
+  return globalThis.__scrollyMemoryChallengeAttempts;
+}
+
+function nextMemoryAttemptId(): number {
+  globalThis.__scrollyMemoryChallengeAttemptSeq =
+    (globalThis.__scrollyMemoryChallengeAttemptSeq ?? 0) + 1;
+  return globalThis.__scrollyMemoryChallengeAttemptSeq;
 }
 
 export function normalizeChallengeCode(raw: unknown): string {
@@ -73,11 +98,15 @@ export function generateChallengeCode(length = 7): string {
   return code;
 }
 
-export function challengePublicUrl(code: string, origin?: string): string {
+export function challengePublicUrl(
+  code: string,
+  origin?: string,
+  utm: UtmTagOptions = { source: 'challenge_share', medium: 'viral', campaign: 'challenge_quiz' }
+): string {
   const safeCode = normalizeChallengeCode(code);
   const base =
     origin && /^https?:\/\//.test(origin) ? origin.replace(/\/$/, '') : PUBLIC_SITE_ORIGIN;
-  return `${base}/challenge/${safeCode}`;
+  return appendUtmParams(`${base}/challenge/${safeCode}`, utm);
 }
 
 export function challengeOgTitle(challenge: {
@@ -509,4 +538,198 @@ export async function resolveChallengeQuestions(challenge: ChallengeRecord): Pro
     questions: resolved.slice(0, targetCount),
     vocabularyPool: vocabulary,
   };
+}
+
+function sortChallengeAttempts(attempts: ChallengeAttemptRecord[]): ChallengeAttemptRecord[] {
+  return [...attempts].sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    if (a.elapsedSec !== b.elapsedSec) return a.elapsedSec - b.elapsedSec;
+    return Date.parse(a.createdAt || '') - Date.parse(b.createdAt || '');
+  });
+}
+
+export async function getChallengeAttempts(
+  rawCode: string,
+  limit = 50
+): Promise<ChallengeAttemptRecord[]> {
+  const code = normalizeChallengeCode(rawCode);
+  if (!isValidChallengeCode(code)) return [];
+  const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+
+  if (!hasDatabaseUrl()) {
+    const existing = getMemoryChallengeAttemptsMap().get(code) ?? [];
+    return sortChallengeAttempts(existing).slice(0, safeLimit);
+  }
+
+  await ensureSchema();
+  const pool = getPool();
+  const res = await pool.query<{
+    id: string | number;
+    challenge_code: string;
+    challenger_nickname: string;
+    score: number;
+    correct_count: number;
+    total_questions: number;
+    elapsed_sec: number;
+    answers: unknown;
+    created_at: Date | string;
+  }>(
+    `SELECT id, challenge_code, challenger_nickname, score, correct_count,
+            total_questions, elapsed_sec, answers, created_at
+     FROM challenge_attempts
+     WHERE challenge_code = $1
+     ORDER BY score DESC, elapsed_sec ASC, created_at ASC
+     LIMIT $2`,
+    [code, safeLimit]
+  );
+
+  return res.rows.map((row) => ({
+    id: Number(row.id) || 0,
+    challengeCode: row.challenge_code,
+    challengerNickname: row.challenger_nickname,
+    score: Math.max(0, Number(row.score) || 0),
+    correctCount: Math.max(0, Number(row.correct_count) || 0),
+    totalQuestions: Math.max(1, Number(row.total_questions) || 5),
+    elapsedSec: Math.max(0, Number(row.elapsed_sec) || 0),
+    answers: Array.isArray(row.answers) ? row.answers.map((v) => Boolean(v)) : [],
+    createdAt:
+      row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at || ''),
+  }));
+}
+
+export async function recordChallengeAttempt(input: {
+  code: string;
+  challengerNickname?: string;
+  actorKey?: string | null;
+  selectedOptionIndices: unknown;
+  elapsedSec?: unknown;
+  lang?: Language;
+}): Promise<
+  | { ok: true; attempt: ChallengeAttemptRecord; attempts: ChallengeAttemptRecord[] }
+  | { ok: false; status: 400 | 404; error: 'invalid_code' | 'not_found' | 'invalid_answers' }
+> {
+  const code = normalizeChallengeCode(input.code);
+  if (!isValidChallengeCode(code)) {
+    return { ok: false, status: 400, error: 'invalid_code' };
+  }
+
+  const challenge = await getChallengeByCode(code);
+  if (!challenge) {
+    return { ok: false, status: 404, error: 'not_found' };
+  }
+
+  const gradeLang: Language =
+    input.lang === 'en' || input.lang === 'tr' ? input.lang : challenge.lang;
+  const expectedCorrectIndices: number[] = [];
+
+  if (challenge.questionsSnapshot && challenge.questionsSnapshot.length > 0) {
+    for (const snap of challenge.questionsSnapshot) {
+      const loc = snap[gradeLang] ?? snap.tr ?? snap.en;
+      expectedCorrectIndices.push(loc.quiz.correctIndex);
+    }
+  } else {
+    const { questions } = await resolveChallengeQuestions(challenge);
+    for (const q of questions) {
+      const loc = q.fact[gradeLang] ?? q.fact.tr ?? q.fact.en;
+      expectedCorrectIndices.push(loc.quiz.correctIndex);
+    }
+  }
+
+  const totalQuestions = Math.max(1, expectedCorrectIndices.length || challenge.totalQuestions);
+  const selectedIndices = sanitizeSelectedOptionIndices(
+    input.selectedOptionIndices,
+    totalQuestions
+  );
+  if (!selectedIndices) {
+    return { ok: false, status: 400, error: 'invalid_answers' };
+  }
+
+  const gradedAnswers: boolean[] = [];
+  let correctCount = 0;
+  let streak = 0;
+  let comboScore = 0;
+
+  for (let i = 0; i < totalQuestions; i += 1) {
+    const chosen = selectedIndices[i] ?? null;
+    const expected = expectedCorrectIndices[i];
+    const isCorrect = chosen !== null && expected !== undefined && chosen === expected;
+    gradedAnswers.push(isCorrect);
+    if (isCorrect) {
+      correctCount += 1;
+      streak += 1;
+      comboScore += 100 + 25 * streak;
+    } else {
+      streak = 0;
+    }
+  }
+
+  const cleanElapsed = sanitizeElapsedSec(input.elapsedSec) ?? 30;
+  const speedBonus = correctCount > 0 ? Math.max(0, 60 - cleanElapsed) * 5 : 0;
+  const score = correctCount === 0 ? 0 : Math.min(10_000, comboScore + speedBonus);
+  const challengerNickname =
+    sanitizeDisplayText(input.challengerNickname || '', 28) ||
+    (gradeLang === 'en' ? 'Challenger' : 'Meydan Okuyan');
+  const createdAt = new Date().toISOString();
+
+  if (!hasDatabaseUrl()) {
+    const attempt: ChallengeAttemptRecord = {
+      id: nextMemoryAttemptId(),
+      challengeCode: code,
+      challengerNickname,
+      score,
+      correctCount,
+      totalQuestions,
+      elapsedSec: cleanElapsed,
+      answers: gradedAnswers,
+      createdAt,
+    };
+    const map = getMemoryChallengeAttemptsMap();
+    const list = map.get(code) ?? [];
+    list.push(attempt);
+    const sorted = sortChallengeAttempts(list).slice(0, 100);
+    map.set(code, sorted);
+    return { ok: true, attempt, attempts: sorted };
+  }
+
+  await ensureSchema();
+  const pool = getPool();
+  const res = await pool.query<{
+    id: string | number;
+    created_at: Date | string;
+  }>(
+    `INSERT INTO challenge_attempts (
+       challenge_code, challenger_nickname, actor_key,
+       score, correct_count, total_questions, elapsed_sec,
+       selected_option_indices, answers
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb)
+     RETURNING id, created_at`,
+    [
+      code,
+      challengerNickname,
+      input.actorKey ?? null,
+      score,
+      correctCount,
+      totalQuestions,
+      cleanElapsed,
+      JSON.stringify(selectedIndices),
+      JSON.stringify(gradedAnswers),
+    ]
+  );
+  const row = res.rows[0];
+  const attempt: ChallengeAttemptRecord = {
+    id: Number(row?.id) || 0,
+    challengeCode: code,
+    challengerNickname,
+    score,
+    correctCount,
+    totalQuestions,
+    elapsedSec: cleanElapsed,
+    answers: gradedAnswers,
+    createdAt:
+      row?.created_at instanceof Date
+        ? row.created_at.toISOString()
+        : String(row?.created_at || createdAt),
+  };
+  const attempts = await getChallengeAttempts(code, 50);
+  return { ok: true, attempt, attempts };
 }

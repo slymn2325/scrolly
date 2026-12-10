@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
+import { resolveRequestAttribution } from '@/lib/attribution';
 import {
   canonicalizeEmail,
+  PENDING_MERGE_COOKIE_NAME,
+  PENDING_MERGE_TTL_SECONDS,
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SECONDS,
+  buildSignedPendingMergeCookieValue,
   buildSignedSessionCookieValue,
   shouldUseSecureCookie,
   verifyOtpAndCreateSession,
@@ -101,6 +105,7 @@ export async function POST(request: Request) {
   const code = typeof body.code === 'string' ? body.code : '';
   const guestId = typeof body.guestId === 'string' ? body.guestId : undefined;
   const boundDeviceId = readSignedDeviceIdFromRequest(request);
+  const requestAttribution = resolveRequestAttribution(request);
   const localSnapshot =
     body.localSnapshot &&
     typeof body.localSnapshot === 'object' &&
@@ -116,9 +121,68 @@ export async function POST(request: Request) {
       boundDeviceId,
       localSnapshot,
       lang,
+      requestAttribution,
     });
 
-    if (!outcome.ok || !outcome.user || !outcome.sessionToken) {
+    if (!outcome.ok) {
+      const failPayload: VerifyOtpResponse = {
+        ok: false,
+        authenticated: false,
+        user: null,
+        error: outcome.error || 'Verification failed.',
+      };
+      return NextResponse.json(failPayload, {
+        status: outcome.status,
+        headers: NO_STORE_HEADERS,
+      });
+    }
+
+    const cleanGuest = isValidDeviceId(guestId) ? guestId.trim().slice(0, 128) : null;
+
+    if (
+      outcome.needsMergeChoice &&
+      outcome.pendingMergeToken &&
+      outcome.existingAccountSummary &&
+      outcome.guestSummary
+    ) {
+      const pendingPayload: VerifyOtpResponse = {
+        ok: true,
+        authenticated: false,
+        user: null,
+        needsMergeChoice: true,
+        existingAccountSummary: outcome.existingAccountSummary,
+        guestSummary: outcome.guestSummary,
+      };
+      const response = NextResponse.json(pendingPayload, {
+        status: 200,
+        headers: NO_STORE_HEADERS,
+      });
+      response.cookies.set(
+        PENDING_MERGE_COOKIE_NAME,
+        buildSignedPendingMergeCookieValue(outcome.pendingMergeToken),
+        {
+          httpOnly: true,
+          sameSite: 'lax',
+          secure: shouldUseSecureCookie(request),
+          path: '/',
+          maxAge: PENDING_MERGE_TTL_SECONDS,
+        }
+      );
+      // Ensure no stale active session cookie triggers keep_existing hydration before merge resolves.
+      response.cookies.set(SESSION_COOKIE_NAME, '', {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: shouldUseSecureCookie(request),
+        path: '/',
+        maxAge: 0,
+      });
+      if (!boundDeviceId && cleanGuest) {
+        setSignedDeviceCookie(response, cleanGuest, request);
+      }
+      return response;
+    }
+
+    if (!outcome.user || !outcome.sessionToken) {
       const failPayload: VerifyOtpResponse = {
         ok: false,
         authenticated: false,
@@ -137,13 +201,6 @@ export async function POST(request: Request) {
       user: outcome.user,
       ...(outcome.replaceLocal ? { replaceLocal: true } : {}),
       ...(outcome.resetDeviceId ? { resetDeviceId: true } : {}),
-      ...(outcome.needsMergeChoice
-        ? {
-            needsMergeChoice: true,
-            existingAccountSummary: outcome.existingAccountSummary,
-            guestSummary: outcome.guestSummary,
-          }
-        : {}),
     };
 
     const response = NextResponse.json(okPayload, {
@@ -157,8 +214,14 @@ export async function POST(request: Request) {
       path: '/',
       maxAge: SESSION_MAX_AGE_SECONDS,
     });
+    response.cookies.set(PENDING_MERGE_COOKIE_NAME, '', {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: shouldUseSecureCookie(request),
+      path: '/',
+      maxAge: 0,
+    });
 
-    const cleanGuest = isValidDeviceId(guestId) ? guestId.trim().slice(0, 128) : null;
     if (outcome.resetDeviceId) {
       response.cookies.set(DEVICE_COOKIE_NAME, '', {
         httpOnly: true,

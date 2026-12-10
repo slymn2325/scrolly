@@ -20,12 +20,14 @@ export default function SiteTrustFooter({ lang = 'tr', className = '' }: SiteTru
         { href: `/privacy${langSuffix}`, label: 'Privacy' },
         { href: `/terms${langSuffix}`, label: 'Terms' },
         { href: `/contact${langSuffix}`, label: 'Contact' },
+        { href: `/publishers${langSuffix}`, label: 'Publishers' },
       ]
     : [
         { href: '/hakkimizda', label: 'Hakkımızda' },
         { href: '/gizlilik-politikasi', label: 'Gizlilik Politikası' },
         { href: '/kullanim-kosullari', label: 'Kullanım Koşulları' },
         { href: '/iletisim', label: 'İletişim' },
+        { href: '/publishers', label: 'Yayıncılar' },
       ];
 
   const mainHubLinks = isEn

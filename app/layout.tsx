@@ -2,7 +2,10 @@ import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import DocScrollFrame from '@/components/DocScrollFrame';
 import RootHtmlShell from '@/components/RootHtmlShell';
+import { getAllFactsServer } from '@/lib/db';
+import { getIndexableFactLanguages } from '@/lib/factMultilingual';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
+import { getDirectionForLocale, normalizeAppLocale, type AppLocale } from '@/lib/locale';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -58,90 +61,92 @@ export const viewport: Viewport = {
   ],
 };
 
-const ROOT_SCHEMA_JSON_LD = {
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@type': 'WebSite',
-      '@id': 'https://scrolly.live/#website',
-      name: 'Scrolly',
-      alternateName: 'scrolly.live',
-      url: 'https://scrolly.live',
-      description:
-        'Scrolly (https://scrolly.live) is a free 12-language reels-style micro-learning platform featuring verified science fact cards, Quick Guess challenges, Language Lab 2.0, quizzes, and Scrolla 1v1 duels.',
-      inLanguage: ['tr', 'en', 'es', 'de', 'fr', 'it', 'pt', 'ja', 'ko', 'ar', 'ru', 'zh'],
-      potentialAction: {
-        '@type': 'SearchAction',
-        target: {
-          '@type': 'EntryPoint',
-          urlTemplate: 'https://scrolly.live/?q={search_term_string}',
+function buildRootSchemaJsonLd(inLanguage: AppLocale[]) {
+  const activeLanguages: AppLocale[] = inLanguage.length > 0 ? inLanguage : ['tr', 'en'];
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        '@id': 'https://scrolly.live/#website',
+        name: 'Scrolly',
+        alternateName: 'scrolly.live',
+        url: 'https://scrolly.live',
+        description: `Scrolly (https://scrolly.live) is a free multilingual (${activeLanguages.length} active fact languages) reels-style micro-learning platform featuring verified science fact cards, Quick Guess challenges, Language Lab 2.0, quizzes, and Scrolla 1v1 duels.`,
+        inLanguage: activeLanguages,
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: {
+            '@type': 'EntryPoint',
+            urlTemplate: 'https://scrolly.live/?q={search_term_string}',
+          },
+          'query-input': 'required name=search_term_string',
         },
-        'query-input': 'required name=search_term_string',
+        publisher: {
+          '@id': 'https://scrolly.live/#organization',
+        },
       },
-      publisher: {
+      {
+        '@type': 'Organization',
         '@id': 'https://scrolly.live/#organization',
-      },
-    },
-    {
-      '@type': 'Organization',
-      '@id': 'https://scrolly.live/#organization',
-      name: 'Scrolly',
-      url: 'https://scrolly.live',
-      email: 'contact@scrolly.live',
-      publishingPrinciples: 'https://scrolly.live/about',
-      sameAs: ['https://scrolly.live/about', 'https://scrolly.live/llms.txt'],
-      logo: {
-        '@type': 'ImageObject',
-        url: 'https://scrolly.live/icon-512.png?v=20261119',
-        width: 512,
-        height: 512,
-      },
-      contactPoint: {
-        '@type': 'ContactPoint',
+        name: 'Scrolly',
+        url: 'https://scrolly.live',
         email: 'contact@scrolly.live',
-        contactType: 'customer support',
-        availableLanguage: ['English', 'Turkish'],
+        publishingPrinciples: 'https://scrolly.live/about',
+        sameAs: ['https://scrolly.live/about', 'https://scrolly.live/llms.txt'],
+        logo: {
+          '@type': 'ImageObject',
+          url: 'https://scrolly.live/icon-512.png?v=20261119',
+          width: 512,
+          height: 512,
+        },
+        contactPoint: {
+          '@type': 'ContactPoint',
+          email: 'contact@scrolly.live',
+          contactType: 'customer support',
+          availableLanguage: ['English', 'Turkish'],
+        },
       },
-    },
-    {
-      '@type': 'WebApplication',
-      '@id': 'https://scrolly.live/#webapp',
-      name: 'Scrolly',
-      url: 'https://scrolly.live',
-      applicationCategory: 'EducationalApplication',
-      operatingSystem: 'Any',
-      browserRequirements: 'Requires JavaScript, HTML5',
-      inLanguage: ['tr', 'en', 'es', 'de', 'fr', 'it', 'pt', 'ja', 'ko', 'ar', 'ru', 'zh'],
-      isAccessibleForFree: true,
-      offers: {
-        '@type': 'Offer',
-        price: '0',
-        priceCurrency: 'USD',
+      {
+        '@type': 'WebApplication',
+        '@id': 'https://scrolly.live/#webapp',
+        name: 'Scrolly',
+        url: 'https://scrolly.live',
+        applicationCategory: 'EducationalApplication',
+        operatingSystem: 'Any',
+        browserRequirements: 'Requires JavaScript, HTML5',
+        inLanguage: activeLanguages,
+        isAccessibleForFree: true,
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+        },
+        description:
+          'Multilingual reels-style micro-learning platform with verified scientific facts, Quick Guess estimation challenges, B1–C2 Word Lab, Daily/Memory Quizzes, and Scrolla 1v1 knowledge duels.',
+        featureList: [
+          'Verified Multilingual Fact Cards',
+          'Quick Guess Interactive Sliders & Daily Shared Guess',
+          'Word Lab B1–C2 English Vocabulary Cards',
+          'Daily Sprint, Weekly Marathon & Memory Quizzes',
+          'Async Quiz Challenges (/challenge/[code])',
+          'Scrolla 1v1 Live Multiplayer Knowledge Arena',
+          'Private Friend & Class Mini Leagues',
+          'Offline-Ready Progressive Web App (PWA)',
+        ],
+        publisher: {
+          '@id': 'https://scrolly.live/#organization',
+        },
       },
-      description:
-        'Bilingual reels-style micro-learning platform with verified scientific facts, Quick Guess estimation challenges, B1–C2 Word Lab, Daily/Memory Quizzes, and Scrolla 1v1 knowledge duels.',
-      featureList: [
-        'Verified Bilingual Fact Cards (TR & EN)',
-        'Quick Guess Interactive Sliders & Daily Shared Guess',
-        'Word Lab B1–C2 English Vocabulary Cards',
-        'Daily Sprint, Weekly Marathon & Memory Quizzes',
-        'Async Quiz Challenges (/challenge/[code])',
-        'Scrolla 1v1 Live Multiplayer Knowledge Arena',
-        'Private Friend & Class Mini Leagues',
-        'Offline-Ready Progressive Web App (PWA)',
-      ],
-      publisher: {
-        '@id': 'https://scrolly.live/#organization',
-      },
-    },
-  ],
-};
+    ],
+  };
+}
 
-async function documentLang(): Promise<'en' | 'tr'> {
+async function documentLang(): Promise<AppLocale> {
   const headerList = await headers();
   const requested =
     headerList.get('x-scrolly-lang') || headerList.get('x-middleware-request-x-scrolly-lang');
-  return requested === 'en' ? 'en' : 'tr';
+  return normalizeAppLocale(requested) ?? 'tr';
 }
 
 export default async function RootLayout({
@@ -149,9 +154,12 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const lang = await documentLang();
+  const [lang, allFacts] = await Promise.all([documentLang(), getAllFactsServer()]);
+  const dir = getDirectionForLocale(lang);
+  const activeFactLangs = getIndexableFactLanguages(allFacts);
+  const rootSchemaJsonLd = buildRootSchemaJsonLd(activeFactLangs);
   return (
-    <RootHtmlShell lang={lang} jsonLd={ROOT_SCHEMA_JSON_LD}>
+    <RootHtmlShell lang={lang} dir={dir} jsonLd={rootSchemaJsonLd}>
       <DocScrollFrame>{children}</DocScrollFrame>
     </RootHtmlShell>
   );

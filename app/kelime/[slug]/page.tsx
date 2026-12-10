@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, Home } from 'lucide-react';
 import AdSlot from '@/components/AdSlot';
+import MainLandmark from '@/components/cikartma/MainLandmark';
 import KelimeQuizInteractive from '@/components/KelimeQuizInteractive';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
@@ -196,7 +197,7 @@ export default async function KelimeDetailPage({ params }: KelimePageProps) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[46rem] space-y-6 px-4 pt-6">
+        <MainLandmark className="mx-auto max-w-[46rem] space-y-6 px-4 pt-6">
           <nav
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-cik-text-2"
@@ -334,7 +335,7 @@ export default async function KelimeDetailPage({ params }: KelimePageProps) {
               </section>
             ) : null}
           </article>
-        </main>
+        </MainLandmark>
 
         <SiteTrustFooter lang="tr" />
       </div>

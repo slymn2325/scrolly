@@ -37,6 +37,7 @@ interface GuessBellCurveProps {
   correctValue: number;
   lang?: string;
   preloadedDistribution?: GuessDistributionPayload | null;
+  skipFetch?: boolean;
   className?: string;
 }
 
@@ -269,6 +270,7 @@ export default function GuessBellCurve({
   correctValue,
   lang = 'tr',
   preloadedDistribution = null,
+  skipFetch = false,
   className = '',
 }: GuessBellCurveProps) {
   const gradId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -287,6 +289,9 @@ export default function GuessBellCurve({
   useEffect(() => {
     if (preloadedDistribution) {
       setFetchedDist(preloadedDistribution);
+      return;
+    }
+    if (skipFetch) {
       return;
     }
     const controller = new AbortController();
@@ -316,7 +321,7 @@ export default function GuessBellCurve({
       });
 
     return () => controller.abort();
-  }, [slug, min, max, correctValue, userGuess, preloadedDistribution]);
+  }, [slug, min, max, correctValue, userGuess, preloadedDistribution, skipFetch]);
 
   const distribution = preloadedDistribution ?? fetchedDist ?? fallbackDist;
   const safeMin = distribution.min;

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls } from 'framer-motion';
 import {
@@ -47,22 +47,35 @@ export default function OnboardingFlow({
   const [step, setStep] = useState<StepIndex>(0);
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [consentDone, setConsentDone] = useState(cookieAccepted);
-  const { panelRef, layerRef } = useModalSurface(mounted && open, onDismiss);
+  const consentDoneRef = useRef(cookieAccepted);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
   useEffect(() => {
+    consentDoneRef.current = cookieAccepted;
     setConsentDone(cookieAccepted);
   }, [cookieAccepted]);
+
+  const handleDismiss = useCallback(() => {
+    if (!consentDoneRef.current) {
+      consentDoneRef.current = true;
+      applyGoogleConsentChoice('denied');
+      setConsentDone(true);
+      onConsent?.('denied');
+    }
+    onDismiss();
+  }, [onConsent, onDismiss]);
+
+  const { panelRef, layerRef } = useModalSurface(mounted && open, handleDismiss);
 
   const finish = useCallback(
     (applyCategory: boolean) => {
       if (applyCategory) onSelectCategory?.(category);
-      onDismiss();
+      handleDismiss();
     },
-    [category, onDismiss, onSelectCategory]
+    [category, handleDismiss, onSelectCategory]
   );
 
   const advance = () => {
@@ -74,6 +87,7 @@ export default function OnboardingFlow({
   };
 
   const chooseConsent = (choice: ConsentChoice) => {
+    consentDoneRef.current = true;
     applyGoogleConsentChoice(choice);
     setConsentDone(true);
     onConsent?.(choice);
@@ -98,7 +112,7 @@ export default function OnboardingFlow({
           <motion.div
             className="cik-scrim absolute inset-0"
             aria-hidden="true"
-            onClick={onDismiss}
+            onClick={handleDismiss}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: sheetTransition(reduced, 'close') }}
@@ -123,7 +137,7 @@ export default function OnboardingFlow({
               const height = panelRef.current?.getBoundingClientRect().height ?? 1;
               const pulled = info.offset.y > height * sheetDismiss.distanceRatio;
               const flung = info.velocity.y > sheetDismiss.velocityPxPerSec;
-              if (pulled || flung) onDismiss();
+              if (pulled || flung) handleDismiss();
             }}
             initial={reduced ? { opacity: 0 } : { y: '100%' }}
             animate={reduced ? { opacity: 1 } : { y: 0 }}
@@ -158,7 +172,7 @@ export default function OnboardingFlow({
               <Button
                 tone="ghost"
                 data-testid="mini-onboarding-dismiss-btn"
-                onClick={onDismiss}
+                onClick={handleDismiss}
                 className="px-4"
               >
                 {copy.onboardingSkip}

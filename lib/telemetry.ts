@@ -1,5 +1,15 @@
 'use client';
 
+import {
+  ATTRIBUTION_COOKIE_MAX_AGE,
+  ATTRIBUTION_COOKIE_NAME,
+  ATTRIBUTION_STORAGE_KEY,
+  extractAttributionFromUrlAndHeaders,
+  readAttributionCookieFromHeader,
+  sanitizeAttribution,
+  serializeAttributionCookie,
+  type FirstTouchAttribution,
+} from '@/lib/attribution';
 import type { FactCard } from '@/types/fact';
 import type { SavedVocabularyEntry, VocabularyCard } from '@/types/vocabulary';
 import { cryptoRandomUuid } from '@/utils/cryptoRandom';
@@ -18,7 +28,9 @@ export type TelemetryEventType =
   | 'card_dwell'
   | 'share'
   | 'duel'
-  | 'profile_sync';
+  | 'profile_sync'
+  | 'challenge_complete'
+  | 'session_landing';
 
 export interface ProfileSyncPayload {
   xp?: number;
@@ -52,6 +64,24 @@ declare global {
 
 let syncListenersRegistered = false;
 let isFlushingQueue = false;
+let lastProfileSyncWarnAt = 0;
+
+function notifyProfileSyncUnavailable(): void {
+  if (typeof window === 'undefined') return;
+  const now = Date.now();
+  if (now - lastProfileSyncWarnAt < 60_000) return;
+  lastProfileSyncWarnAt = now;
+  const isEn = typeof document !== 'undefined' && document.documentElement?.lang === 'en';
+  window.dispatchEvent(
+    new CustomEvent('scrolly-toast', {
+      detail: {
+        text: isEn
+          ? 'Progress saved on this device, but server sync is temporarily unavailable.'
+          : 'İlerleme bu cihaza kaydedildi ancak sunucu eşitlemesi geçici olarak başarısız oldu.',
+      },
+    })
+  );
+}
 
 function generateUuid(): string {
   return cryptoRandomUuid();
@@ -70,6 +100,51 @@ function getStoredViewerNickname(): string | undefined {
     // Ignore storage parse failures
   }
   return undefined;
+}
+
+export function getOrCaptureClientAttribution(): FirstTouchAttribution | null {
+  if (typeof window === 'undefined') return null;
+
+  let stored: FirstTouchAttribution | null = null;
+  try {
+    const rawStored = window.localStorage.getItem(ATTRIBUTION_STORAGE_KEY);
+    if (rawStored) {
+      stored = sanitizeAttribution(JSON.parse(rawStored));
+    }
+  } catch {
+    // Ignore storage read failures
+  }
+
+  const fromCookie =
+    typeof document !== 'undefined' ? readAttributionCookieFromHeader(document.cookie) : null;
+
+  const resolved =
+    fromCookie ??
+    stored ??
+    extractAttributionFromUrlAndHeaders(
+      window.location.href,
+      typeof document !== 'undefined' ? document.referrer : null
+    );
+
+  if (!resolved) return null;
+
+  if (!stored) {
+    try {
+      window.localStorage.setItem(ATTRIBUTION_STORAGE_KEY, JSON.stringify(resolved));
+    } catch {
+      // Ignore storage quota failures
+    }
+  }
+
+  if (!fromCookie && typeof document !== 'undefined') {
+    const serialized = serializeAttributionCookie(resolved);
+    if (serialized) {
+      const securePart = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `${ATTRIBUTION_COOKIE_NAME}=${serialized}; Path=/; Max-Age=${ATTRIBUTION_COOKIE_MAX_AGE}; SameSite=Lax${securePart}`;
+    }
+  }
+
+  return resolved;
 }
 
 export function getOrCreateDeviceId(): string {
@@ -149,6 +224,7 @@ export async function flushOfflineEvents(): Promise<void> {
   try {
     const deviceId = getOrCreateDeviceId();
     const fallbackUsername = getStoredViewerNickname();
+    const attribution = getOrCaptureClientAttribution();
     const res = await fetch('/api/events', {
       method: 'POST',
       credentials: 'same-origin',
@@ -156,6 +232,7 @@ export async function flushOfflineEvents(): Promise<void> {
       body: JSON.stringify({
         device_id: deviceId,
         ...(fallbackUsername ? { username: fallbackUsername } : {}),
+        ...(attribution ? { attribution } : {}),
         events: queue,
       }),
       keepalive: true,
@@ -176,6 +253,8 @@ export async function flushOfflineEvents(): Promise<void> {
 
 export function initTelemetrySync(): void {
   if (typeof window === 'undefined') return;
+
+  getOrCaptureClientAttribution();
 
   if (!syncListenersRegistered) {
     syncListenersRegistered = true;
@@ -237,11 +316,15 @@ export async function trackEvent(
   }
 
   try {
+    const attribution = getOrCaptureClientAttribution();
     const res = await fetch('/api/events', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(record),
+      body: JSON.stringify({
+        ...record,
+        ...(attribution ? { attribution } : {}),
+      }),
       keepalive: true,
     });
 
@@ -287,6 +370,7 @@ export async function fetchPaginatedFactsFromApi(options?: {
   offset?: number;
   limit?: number;
   category?: string;
+  includeVocabulary?: boolean;
 }): Promise<PaginatedFactsResult | null> {
   if (typeof window === 'undefined') return null;
   const offset = Math.max(0, options?.offset ?? 0);
@@ -300,11 +384,13 @@ export async function fetchPaginatedFactsFromApi(options?: {
   if (category && category !== 'all' && category !== 'vocabulary') {
     params.set('category', category);
   }
+  if (options?.includeVocabulary === true) {
+    params.set('includeVocabulary', '1');
+  }
 
   try {
     const res = await fetch(`/api/facts?${params.toString()}`, {
       method: 'GET',
-      cache: 'no-store',
     });
     if (res.ok) {
       const data = (await res.json()) as Partial<PaginatedFactsResult> & { vocabulary?: unknown };
@@ -427,8 +513,10 @@ export async function syncProfileToApi(payload: {
   if (typeof window === 'undefined') return null;
   try {
     const deviceId = getOrCreateDeviceId();
+    const attribution = getOrCaptureClientAttribution();
     const body = JSON.stringify({
       deviceId,
+      ...(attribution ? { attribution } : {}),
       ...payload,
     });
     const res = await fetch('/api/profile', {
@@ -439,12 +527,17 @@ export async function syncProfileToApi(payload: {
       body,
       keepalive: body.length < 48_000,
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status >= 500) {
+        notifyProfileSyncUnavailable();
+      }
+      return null;
+    }
     const json = (await res.json()) as {
       ok?: boolean;
       profile?: RemoteProfileSnapshot | null;
     };
-    return json.profile ?? null;
+    return json.ok ? (json.profile ?? null) : null;
   } catch {
     return null;
   }

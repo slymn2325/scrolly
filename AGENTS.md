@@ -14,17 +14,11 @@ Run these commands locally before pushing to match the `verify` job in `.github/
 
 - **Check formatting (CI)**: `npm run format:check`
 - **Auto-format files**: `npm run format`
-- **Validate fact scripts & JSON shards**:
-  ```bash
-  node --check scripts/generateFacts.mjs
-  node --check scripts/scientificFactReservoir.mjs
-  node --check scripts/seedVocabularyFacts.mjs
-  node scripts/generateFacts.mjs --dry-run
-  node --input-type=module -e "import fs from 'node:fs'; for (const f of ['space.json','nature.json','human_body.json','history.json','science.json','records.json','statistics.json','facts.json']) { const d = JSON.parse(fs.readFileSync('public/data/facts/' + f, 'utf8')); if (!Array.isArray(d) || d.length === 0) throw new Error(f); } for (const g of ['data/factsGenerated.json','data/vocabularyGenerated.json']) { const d = JSON.parse(fs.readFileSync(g, 'utf8')); if (!Array.isArray(d)) throw new Error(g); }"
-  ```
+- **Validate scripts & fact JSON shards**: `node scripts/validate-ci.mjs`
 - **TypeScript type check**: `npx tsc --noEmit`
-- **Lint**: `npm run lint`
-- **Contrast and theme checks**: `npm run test:contrast`
+- **Lint**: `npm run lint` (runs `eslint . --max-warnings=0`, so any ESLint warning — including `@typescript-eslint/no-unused-vars` — fails the check with a non-zero exit code)
+- **Validate i18n dictionaries**: `npm run i18n:check`
+- **Run test suite**: `npm test` (and targeted suites: `npm run test:contrast`, `npm run test:eslint`, `npm run test:media`, `npm run test:sentry-api`)
 - **Production build**: `npm run build`
 
 ### Pre-commit Hooks

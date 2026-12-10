@@ -222,6 +222,29 @@ function parseChronologicalYear(rawYear: string): number {
   return isBce ? -Math.abs(num) : num;
 }
 
+export function resolveLocalizedTimelineEvent(
+  ev: TimelineEventItem,
+  uiLang: Language
+): { title: string; detail?: string } {
+  const preferredTitle = uiLang === 'tr' ? ev.title_tr : ev.title_en;
+  const fallbackTitle = uiLang === 'tr' ? ev.title_en : ev.title_tr;
+  const title =
+    (typeof preferredTitle === 'string' && preferredTitle.trim()) ||
+    (typeof ev.title === 'string' && ev.title.trim()) ||
+    (typeof fallbackTitle === 'string' && fallbackTitle.trim()) ||
+    '';
+
+  const preferredDetail = uiLang === 'tr' ? ev.detail_tr : ev.detail_en;
+  const fallbackDetail = uiLang === 'tr' ? ev.detail_en : ev.detail_tr;
+  const detail =
+    (typeof preferredDetail === 'string' && preferredDetail.trim()) ||
+    (typeof ev.detail === 'string' && ev.detail.trim()) ||
+    (typeof fallbackDetail === 'string' && fallbackDetail.trim()) ||
+    undefined;
+
+  return { title, ...(detail ? { detail } : {}) };
+}
+
 function buildInitialShuffledEvents(
   fact: FactCard,
   uiLang: Language
@@ -244,11 +267,20 @@ function buildInitialShuffledEvents(
             : []),
         ].slice(0, 3);
 
-  const indexed: IndexedTimelineEvent[] = sourceEvents.map((ev, idx) => ({
-    ...ev,
-    _key: `${fact.id}-ev-${idx}`,
-    sortYear: parseChronologicalYear(ev.year),
-  }));
+  const indexed: IndexedTimelineEvent[] = sourceEvents.map((ev, idx) => {
+    const localized = resolveLocalizedTimelineEvent(ev, uiLang);
+    const sortYear =
+      typeof ev.sortYear === 'number' && Number.isFinite(ev.sortYear)
+        ? ev.sortYear
+        : parseChronologicalYear(ev.year);
+    return {
+      ...ev,
+      title: localized.title || ev.title,
+      detail: localized.detail,
+      _key: `${fact.id}-ev-${idx}`,
+      sortYear,
+    };
+  });
 
   const sorted = [...indexed].sort((a, b) => a.sortYear - b.sortYear);
   const initial = [...sorted];
@@ -272,7 +304,7 @@ function buildInitialShuffledEvents(
   return { sorted, initial };
 }
 
-export default function TimelineSlide({
+const TimelineSlide = React.memo(function TimelineSlide({
   fact,
   lang = 'tr',
   isActive = true,
@@ -570,4 +602,6 @@ export default function TimelineSlide({
       </div>
     </div>
   );
-}
+});
+
+export default TimelineSlide;

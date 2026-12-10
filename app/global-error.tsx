@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { captureClientException } from '@/lib/sentryClient';
 import { STATE_ILLUSTRATION_PATHS } from '@/utils/icons8Assets';
 import './globals.css';
 
@@ -11,6 +12,20 @@ interface GlobalErrorProps {
 }
 
 export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
+  useEffect(() => {
+    console.error('[Scrolly GlobalError Boundary]:', error);
+    const digest =
+      typeof error === 'object' &&
+      error !== null &&
+      'digest' in error &&
+      typeof (error as { digest?: unknown }).digest === 'string'
+        ? (error as { digest: string }).digest
+        : undefined;
+    captureClientException(error, {
+      boundary: 'global_error',
+      digest,
+    });
+  }, [error]);
   const handleRecover = () => {
     if (typeof retry === 'function') {
       retry();
