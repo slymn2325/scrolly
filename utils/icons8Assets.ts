@@ -17,7 +17,7 @@
  * - components/TopicRadarChart.tsx
  * - utils/diplomaCanvasGenerator.ts
  * - utils/storyCanvasGenerator.ts
- * - utils/supabaseLeaderboard.ts
+ * - utils/leaderboardClient.ts
  * - utils/userMemory.ts
  */
 export {

@@ -1,8 +1,10 @@
 import { defineConfig } from 'eslint/config';
 import js from '@eslint/js';
+import nextPlugin from '@next/eslint-plugin-next';
+import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
-const cikTokenPlugin = {
+export const cikTokenPlugin = {
   rules: {
     'no-raw-palette': {
       meta: {
@@ -19,7 +21,7 @@ const cikTokenPlugin = {
       },
       create(context) {
         const banned =
-          /(?:^|[\s"'`])(?:bg-white\b|text-slate-|dark:text-)|#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3,4})\b/;
+          /(?:^|[\s"'`])(?:bg-white\b|text-slate-|dark:text-)|#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3,4})(?![0-9A-Za-z_-])/;
         const check = (raw, node) => {
           if (typeof raw !== 'string' || raw.length === 0) return;
           if (banned.test(raw)) context.report({ node, messageId: 'banned' });
@@ -201,6 +203,7 @@ const LEGACY_BILINGUAL_FILES = [
   'components/TrustPageShell.tsx',
   'components/VocabularySlide.tsx',
   'components/WelcomeExploreModal.tsx',
+  'components/cikartma/SkipToContentLink.tsx',
   'components/onboarding/ConsentStrip.tsx',
   'components/profile/ProfileHeader.tsx',
   'components/profile/ProfileTabs.tsx',
@@ -213,35 +216,20 @@ const LEGACY_BILINGUAL_FILES = [
  * Legacy screens still carry the pre-Çıkartma palette. W1–W9 own those files.
  * The ban applies to every other file under components/, including components/cikartma.
  */
-const LEGACY_PALETTE_FILES = [
-  'components/LazyAuthPrompt.tsx',
+export const LEGACY_PALETTE_FILES = [
   'components/LeaderboardModal.tsx',
   'components/MemoryQuizCard.tsx',
-  'components/ContactInteractiveSection.tsx',
-  'components/CookieBanner.tsx',
-  'components/DailySprintLanding.tsx',
-  'components/DesktopFeedSideRail.tsx',
   'components/DiplomaProfileModal.tsx',
-  'components/DuelInviteLanding.tsx',
   'components/DuelModal.tsx',
-  'components/FullBleedReelsCanvas.tsx',
-  'components/GiphyReactionPicker.tsx',
-  'components/GuessWidget.tsx',
   'components/HomeClient.tsx',
   'components/BrandLogo.tsx',
   'components/CategoryMotionArt.tsx',
   'components/QuizHubModal.tsx',
   'components/ShareResultModal.tsx',
-  'components/StickyAdBanner.tsx',
-  'components/StoryShareModal.tsx',
-  'components/TikTokFactSlide.tsx',
   'components/TikTokFeed.tsx',
   'components/TopicRadarChart.tsx',
-  'components/NotificationsBell.tsx',
   'components/PoweredByGiphyBadge.tsx',
-  'components/ProfileHeaderTools.tsx',
   'components/PwaInstallGuideModal.tsx',
-  'components/QuizCtaSlide.tsx',
 ];
 
 export default defineConfig(
@@ -250,6 +238,30 @@ export default defineConfig(
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  nextPlugin.configs.recommended,
+  {
+    rules: {
+      // Intentional <img> usage across SVGs, animated GIFs, blob/data previews, and external media.
+      '@next/next/no-img-element': 'off',
+    },
+  },
+  {
+    files: ['components/RootHtmlShell.tsx'],
+    rules: {
+      // RootHtmlShell renders the App Router root <html>/<head> shell for app/layout.tsx;
+      // @next/next/no-head-element only auto-exempts paths containing "app/".
+      '@next/next/no-head-element': 'off',
+    },
+  },
+  {
+    plugins: {
+      'react-hooks': reactHooks,
+    },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
+    },
+  },
   {
     files: ['**/*.mjs', '**/*.js'],
     languageOptions: {
@@ -319,17 +331,6 @@ export default defineConfig(
     },
   },
   {
-    rules: {
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-unused-vars': [
-        'warn',
-        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
-      ],
-      'no-empty': ['error', { allowEmptyCatch: false }],
-    },
-  },
-  {
-    files: ['app/api/**/*.{ts,tsx}', 'lib/**/*.{ts,tsx}'],
     rules: {
       '@typescript-eslint/no-unused-vars': [
         'error',

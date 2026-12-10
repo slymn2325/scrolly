@@ -312,6 +312,15 @@ const TikTokFeed = React.memo(
   const onBeforeSlideNavigateRef = useRef(onBeforeSlideNavigate);
   onBeforeSlideNavigateRef.current = onBeforeSlideNavigate;
   const [activeIndex, setActiveIndex] = useState<number>(safeInitialIndex);
+  const [hasSwipedPastFirst, setHasSwipedPastFirst] = useState<boolean>(
+    () => safeInitialIndex > 0
+  );
+  useEffect(() => {
+    if (activeIndex > 0) {
+      setHasSwipedPastFirst(true);
+    }
+  }, [activeIndex]);
+  const isReturningUser = (seenIds?.length ?? 0) > 1;
   const [internalVocabLevelFilter, setInternalVocabLevelFilter] = useState<VocabLevelFilter>('all');
   const [internalActiveSuperGroup, setInternalActiveSuperGroup] = useState<CategorySuperGroupId>('all');
   const vocabLevelFilter = controlledVocabLevelFilter ?? internalVocabLevelFilter;
@@ -560,7 +569,6 @@ const TikTokFeed = React.memo(
     activeCategory,
     activeSuperGroup,
     filteredVocabPool,
-    vocabPool,
     dueSrsItems,
     effectiveUiLang,
   ]);
@@ -1580,7 +1588,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
             <span>{effectiveUiLang === 'tr' ? "3'lü" : '3x'}</span>
           </Link>
           <Link
-            href="/studio"
+            href={effectiveUiLang === 'en' ? '/studio?lang=en' : '/studio'}
             data-testid="hud-create-studio-link"
             aria-label={chrome.creatorStudio}
             title={chrome.creatorStudio}
@@ -1857,6 +1865,7 @@ const isBlockingOverlayDomOpen = (): boolean =>
                     darkMode={darkMode}
                     isFavorite={favoriteIdSet.has(slide.fact.id)}
                     isFirstCard={slide.factIndex === 0}
+                    hasSwipedPastFirst={hasSwipedPastFirst || isReturningUser}
                     isActive={effectiveSlideActive}
                     isGuessLocked={Boolean(lockedFactIds?.[slide.fact.id])}
                     cookieBannerVisible={cookieBannerVisible}

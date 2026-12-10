@@ -18,12 +18,12 @@ test('GET /api/facts returns seeded disk facts, vocabulary, and pagination metad
   try {
     const res = await GET(makeFactsRequest('?limit=10&offset=0', '198.51.100.41'));
     assert.equal(res.status, 200);
-    assert.equal(res.headers.get('cache-control'), 'no-store, max-age=0');
+    assert.equal(res.headers.get('cache-control'), 'public, s-maxage=60, stale-while-revalidate=300');
 
     const body = (await res.json()) as {
       source: string;
       facts: Array<{ id: string; category: string; tr: unknown; en: unknown }>;
-      vocabulary: unknown[];
+      vocabulary?: unknown[];
       total: number;
       offset: number;
       limit: number;
@@ -31,7 +31,7 @@ test('GET /api/facts returns seeded disk facts, vocabulary, and pagination metad
     };
 
     assert.ok(Array.isArray(body.facts) && body.facts.length === 10);
-    assert.ok(Array.isArray(body.vocabulary));
+    assert.equal(body.vocabulary, undefined);
     assert.ok(body.total >= 10);
     assert.equal(body.offset, 0);
     assert.equal(body.limit, 10);
@@ -42,6 +42,12 @@ test('GET /api/facts returns seeded disk facts, vocabulary, and pagination metad
       assert.ok(fact.tr && typeof fact.tr === 'object');
       assert.ok(fact.en && typeof fact.en === 'object');
     }
+
+    const vocabRes = await GET(makeFactsRequest('?limit=10&offset=0&includeVocabulary=1', '198.51.100.41'));
+    assert.equal(vocabRes.status, 200);
+    assert.equal(vocabRes.headers.get('cache-control'), 'public, s-maxage=60, stale-while-revalidate=300');
+    const vocabBody = (await vocabRes.json()) as { vocabulary?: unknown[] };
+    assert.ok(Array.isArray(vocabBody.vocabulary));
   } finally {
     if (prevDbUrl !== undefined) process.env.DATABASE_URL = prevDbUrl;
   }
@@ -94,6 +100,7 @@ test('GET /api/facts enforces per-IP rate limiting with 429 and Retry-After', as
 
     const res = await GET(makeFactsRequest('?limit=5', ip));
     assert.equal(res.status, 429);
+    assert.equal(res.headers.get('cache-control'), 'no-store, max-age=0');
     assert.ok(Number(res.headers.get('retry-after')) >= 1);
     assert.deepEqual(await res.json(), { ok: false, error: 'rate_limited' });
   } finally {

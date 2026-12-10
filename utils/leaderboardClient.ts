@@ -22,7 +22,6 @@ export interface LeaderboardEntry {
 
 export interface LeaderboardFetchResult {
   entries: LeaderboardEntry[];
-  isLiveSupabase: boolean;
   isLiveBackend: boolean;
   aborted?: boolean;
   degraded?: boolean;
@@ -67,10 +66,6 @@ export const WEEKLY_LEAGUE_TIERS: WeeklyLeagueTierMeta[] = [
     label: { tr: 'Elmas Üstat', en: 'Diamond Grandmaster' },
   },
 ];
-
-export function isSupabaseConfigured(): boolean {
-  return true;
-}
 
 function avatarForScore(xp: number, streak: number): string {
   if (xp >= 2800) return '💎';
@@ -249,7 +244,6 @@ export async function fetchLeaderboardEntries(
   if (signal?.aborted) {
     return {
       entries: [],
-      isLiveSupabase: false,
       isLiveBackend: false,
       aborted: true,
     };
@@ -277,7 +271,6 @@ export async function fetchLeaderboardEntries(
       entries: assignRanksAndZones(
         deduplicateLeaderboardRows([myFallbackRow], myDeviceId)
       ),
-      isLiveSupabase: false,
       isLiveBackend: false,
     };
   }
@@ -293,7 +286,6 @@ export async function fetchLeaderboardEntries(
         entries: assignRanksAndZones(
           deduplicateLeaderboardRows([myFallbackRow], myDeviceId)
         ),
-        isLiveSupabase: false,
         isLiveBackend: false,
         degraded: true,
       };
@@ -321,7 +313,6 @@ export async function fetchLeaderboardEntries(
         entries: assignRanksAndZones(
           deduplicateLeaderboardRows([myFallbackRow], myDeviceId)
         ),
-        isLiveSupabase: isPostgresLive,
         isLiveBackend: isPostgresLive,
       };
     }
@@ -350,14 +341,12 @@ export async function fetchLeaderboardEntries(
       entries: assignRanksAndZones(
         deduplicateLeaderboardRows(mapped, myDeviceId)
       ),
-      isLiveSupabase: isPostgresLive,
       isLiveBackend: isPostgresLive,
     };
   } catch (err) {
     if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {
       return {
         entries: [],
-        isLiveSupabase: false,
         isLiveBackend: false,
         aborted: true,
       };
@@ -366,7 +355,6 @@ export async function fetchLeaderboardEntries(
       entries: assignRanksAndZones(
         deduplicateLeaderboardRows([myFallbackRow], myDeviceId)
       ),
-      isLiveSupabase: false,
       isLiveBackend: false,
       degraded: true,
     };
@@ -444,7 +432,7 @@ export async function submitQuizScoreToLeaderboard(params: {
   }
 }
 
-export function subscribeLeaderboardRealtime(
+export function pollLeaderboardUpdates(
   onUpdate: (signal: AbortSignal) => Promise<boolean | void> | boolean | void
 ): () => void {
   if (typeof window === 'undefined') {

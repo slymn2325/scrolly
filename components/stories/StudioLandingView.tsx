@@ -214,7 +214,8 @@ export default function StudioLandingView({
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Link
-              href="/"
+              href={language === 'tr' ? '/' : '/en'}
+              data-testid="landing-back-to-feed"
               className="scrolly-glass-pill scrolly-tactile inline-flex min-h-10 items-center gap-1.5 rounded-pill bg-cik-surface px-3.5 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />

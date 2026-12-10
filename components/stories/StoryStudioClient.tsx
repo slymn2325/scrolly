@@ -8,6 +8,7 @@ import {
   AlignLeft,
   ArrowDown,
   ArrowLeft,
+  ArrowRight,
   ArrowUp,
   BarChart3,
   Check,
@@ -19,6 +20,7 @@ import {
   Globe,
   HelpCircle,
   ImagePlus,
+  LayoutTemplate,
   Loader2,
   Lock,
   LogOut,
@@ -44,6 +46,11 @@ import {
 } from '@/i18n/lazyLoader';
 import { logoutSession } from '@/lib/authClient';
 import { writeLanguageCookie, type AppLocale } from '@/lib/locale';
+import {
+  clearStudioGuestDraft,
+  loadStudioGuestDraft,
+  saveStudioGuestDraft,
+} from '@/lib/studioGuestDraft';
 import type { StudioWaitlistTriggerSource } from '@/lib/studioWaitlist';
 import { loadUserMemory, saveUserMemory } from '@/utils/userMemory';
 import {
@@ -277,13 +284,16 @@ function makeEmptyCard(lang: StoryLanguage, idx: number): StoryCardItem {
   };
 }
 
+export type StudioAuthTrigger = 'studio_publish' | 'studio_ai' | 'studio_gif';
+
 interface StoryStudioClientProps {
-  user: AuthUserDto;
+  user: AuthUserDto | null;
   initialLanguage?: StoryLanguage;
   uiLang?: AppLocale | string;
   uiStrings?: UiStrings;
   initialCountry?: string | null;
   onLanguageChange?: (nextLang: StoryLanguage) => void;
+  onRequireAuth?: (trigger: StudioAuthTrigger) => void;
   onSignedOut?: () => void;
 }
 
@@ -294,8 +304,10 @@ export default function StoryStudioClient({
   uiStrings: propUiStrings,
   initialCountry = null,
   onLanguageChange,
+  onRequireAuth,
   onSignedOut,
 }: StoryStudioClientProps) {
+  const isGuest = !user;
   const [language, setLanguage] = useState<StoryLanguage>(initialLanguage);
   const effectiveUiLang = uiLang ?? language;
   const [loadedStrings, setLoadedStrings] = useState<UiStrings | null>(null);
@@ -342,12 +354,17 @@ export default function StoryStudioClient({
   const [isPublic, setIsPublic] = useState<boolean>(true);
   const [allowEmbed, setAllowEmbed] = useState<boolean>(true);
   const [allowedDomainsInput, setAllowedDomainsInput] = useState<string>('');
-  const [cards, setCards] = useState<StoryCardItem[]>(
-    LANDING_DEMO_CARDS[initialLanguage].slice(0, 2)
+  const [cards, setCards] = useState<StoryCardItem[]>(() =>
+    LANDING_DEMO_CARDS[initialLanguage].map((card) => ({
+      ...card,
+      options: [...card.options],
+    }))
   );
   const [selectedCardId, setSelectedCardId] = useState<string>(
     () => LANDING_DEMO_CARDS[initialLanguage][0]?.id ?? ''
   );
+  const guestDraftDirtyRef = useRef<boolean>(false);
+  const draftHydratedRef = useRef<boolean>(false);
 
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
   const [mobilePane, setMobilePane] = useState<MobilePane>('cards');
@@ -355,7 +372,7 @@ export default function StoryStudioClient({
 
   const [quota, setQuota] = useState<StoryQuotaSummary>(INITIAL_QUOTA);
   const [myStories, setMyStories] = useState<StoryRecord[]>([]);
-  const [loadingDashboard, setLoadingDashboard] = useState<boolean>(true);
+  const [loadingDashboard, setLoadingDashboard] = useState<boolean>(Boolean(user));
 
   const [gifQuery, setGifQuery] = useState<string>('space planet');
   const [gifResults, setGifResults] = useState<StudioGifChoice[]>([]);
@@ -412,34 +429,90 @@ export default function StoryStudioClient({
     }
   }, []);
 
-  const searchStudioGifChoices = useCallback(async (queryText: string) => {
-    setGifLoading(true);
-    try {
-      const params = new URLSearchParams({
-        mode: 'studio',
-        query: queryText.trim(),
-        limit: '8',
-      });
-      const res = await fetch(`/api/gif?${params.toString()}`, {
-        method: 'GET',
-        credentials: 'same-origin',
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as { ok?: boolean; gifs?: StudioGifChoice[] };
-      if (data.ok && Array.isArray(data.gifs)) {
-        setGifResults(data.gifs);
-      }
-    } catch {
-      // Ignore network hiccup
-    } finally {
-      setGifLoading(false);
-    }
-  }, []);
+  useEffect(() => {
+    setLanguage((prev) => (prev === initialLanguage ? prev : initialLanguage));
+  }, [initialLanguage]);
 
   useEffect(() => {
+    if (draftHydratedRef.current) return;
+    draftHydratedRef.current = true;
+    const saved = loadStudioGuestDraft();
+    if (!saved) return;
+    guestDraftDirtyRef.current = true;
+    setTitle(saved.title || DEFAULT_TITLE_BY_LANG[initialLanguage]);
+    setSourceUrl(saved.sourceUrl || '');
+    setTheme({ ...DEFAULT_STORY_THEME, ...saved.theme });
+    setCards(saved.cards);
+    setSelectedCardId(saved.selectedCardId || saved.cards[0]?.id || '');
+  }, [initialLanguage]);
+
+  useEffect(() => {
+    if (!draftHydratedRef.current || !isGuest || !guestDraftDirtyRef.current) return;
+    saveStudioGuestDraft({
+      title,
+      sourceUrl,
+      language,
+      theme,
+      cards,
+      selectedCardId,
+    });
+  }, [cards, isGuest, language, selectedCardId, sourceUrl, theme, title]);
+
+  const persistDraftAndRequireAuth = useCallback(
+    (trigger: StudioAuthTrigger) => {
+      guestDraftDirtyRef.current = true;
+      saveStudioGuestDraft({
+        title,
+        sourceUrl,
+        language,
+        theme,
+        cards,
+        selectedCardId,
+      });
+      onRequireAuth?.(trigger);
+    },
+    [cards, language, onRequireAuth, selectedCardId, sourceUrl, theme, title]
+  );
+
+  const searchStudioGifChoices = useCallback(
+    async (queryText: string) => {
+      if (isGuest) {
+        persistDraftAndRequireAuth('studio_gif');
+        return;
+      }
+      setGifLoading(true);
+      try {
+        const params = new URLSearchParams({
+          mode: 'studio',
+          query: queryText.trim(),
+          limit: '8',
+        });
+        const res = await fetch(`/api/gif?${params.toString()}`, {
+          method: 'GET',
+          credentials: 'same-origin',
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { ok?: boolean; gifs?: StudioGifChoice[] };
+        if (data.ok && Array.isArray(data.gifs)) {
+          setGifResults(data.gifs);
+        }
+      } catch {
+        // Ignore network hiccup
+      } finally {
+        setGifLoading(false);
+      }
+    },
+    [isGuest, persistDraftAndRequireAuth]
+  );
+
+  useEffect(() => {
+    if (!user) {
+      setLoadingDashboard(false);
+      return;
+    }
     void loadDashboard();
     void searchStudioGifChoices('cosmos science');
-  }, [loadDashboard, searchStudioGifChoices]);
+  }, [user, loadDashboard, searchStudioGifChoices]);
 
   const handleLanguageSwitch = (nextLang: StoryLanguage) => {
     setLanguage(nextLang);
@@ -452,8 +525,11 @@ export default function StoryStudioClient({
       saveUserMemory({ ...mem, lang: nextLang });
     }
     onLanguageChange?.(nextLang);
-    if (!editingStoryId && cards.length === 2 && cards[0]?.id === 'demo-1') {
-      const nextCards = LANDING_DEMO_CARDS[nextLang].slice(0, 2);
+    if (!editingStoryId && !guestDraftDirtyRef.current && cards[0]?.id === 'demo-1') {
+      const nextCards = LANDING_DEMO_CARDS[nextLang].map((card) => ({
+        ...card,
+        options: [...card.options],
+      }));
       setCards(nextCards);
       setTitle(DEFAULT_TITLE_BY_LANG[nextLang]);
       setSelectedCardId((curr) =>
@@ -472,11 +548,14 @@ export default function StoryStudioClient({
   };
 
   const handleGenerate = async () => {
+    if (isGuest) {
+      persistDraftAndRequireAuth('studio_ai');
+      return;
+    }
     if (!isPro && quota.aiMonthlyRemaining <= 0) {
       openProModal('ai_limit');
       return;
     }
-
     const cleanInput = (inputType === 'url' ? urlInputContent : textInputContent).trim();
     if (!cleanInput) {
       setErrorMsg(t.studioEdErrEmptyInput);
@@ -556,6 +635,10 @@ export default function StoryStudioClient({
   };
 
   const handlePublish = async () => {
+    if (isGuest) {
+      persistDraftAndRequireAuth('studio_publish');
+      return;
+    }
     if (!title.trim() || cards.length === 0) {
       setErrorMsg(t.studioEdErrPublishRequirements);
       return;
@@ -625,6 +708,8 @@ export default function StoryStudioClient({
       }
 
       setEditingStoryId(data.id);
+      clearStudioGuestDraft();
+      guestDraftDirtyRef.current = false;
       setPublishedResult({
         id: data.id,
         embedUrl: data.embedUrl,
@@ -734,6 +819,10 @@ export default function StoryStudioClient({
   };
 
   const handleSelectAlternativeMedia = async () => {
+    if (isGuest) {
+      persistDraftAndRequireAuth('studio_gif');
+      return;
+    }
     if (!activeCard || matchingAlternatives) return;
     const targetCardId = activeCard.id;
     setMatchingAlternatives(true);
@@ -839,10 +928,12 @@ export default function StoryStudioClient({
   };
 
   const updateCardById = (cardId: string, patch: Partial<StoryCardItem>) => {
+    guestDraftDirtyRef.current = true;
     setCards((prev) => prev.map((c) => (c.id === cardId ? { ...c, ...patch } : c)));
   };
 
   const updateOptionById = (cardId: string, optIndex: number, value: string) => {
+    guestDraftDirtyRef.current = true;
     setCards((prev) =>
       prev.map((card) => {
         if (card.id !== cardId) return card;
@@ -854,6 +945,7 @@ export default function StoryStudioClient({
   };
 
   const addOptionToCardById = (cardId: string) => {
+    guestDraftDirtyRef.current = true;
     setCards((prev) =>
       prev.map((card) => {
         if (card.id !== cardId || card.options.length >= 4) return card;
@@ -869,6 +961,7 @@ export default function StoryStudioClient({
   };
 
   const removeOptionFromCardById = (cardId: string, optIndex: number) => {
+    guestDraftDirtyRef.current = true;
     setCards((prev) =>
       prev.map((card) => {
         if (card.id !== cardId || card.options.length <= 2) return card;
@@ -883,6 +976,7 @@ export default function StoryStudioClient({
     const nextIndex = index + direction;
     const movingCard = cards[index];
     if (!movingCard || nextIndex < 0 || nextIndex >= cards.length) return;
+    guestDraftDirtyRef.current = true;
     setCards((prev) => {
       const copy = [...prev];
       [copy[index], copy[nextIndex]] = [copy[nextIndex], copy[index]];
@@ -895,6 +989,7 @@ export default function StoryStudioClient({
     if (cards.length >= 12) return;
     const source = cards[index];
     if (!source) return;
+    guestDraftDirtyRef.current = true;
     const uniqueSuffix =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID().slice(0, 8)
@@ -910,6 +1005,7 @@ export default function StoryStudioClient({
 
   const deleteCard = (index: number) => {
     if (cards.length <= 1) return;
+    guestDraftDirtyRef.current = true;
     const removedCard = cards[index];
     const nextCards = cards.filter((_, i) => i !== index);
     setCards(nextCards);
@@ -921,6 +1017,7 @@ export default function StoryStudioClient({
 
   const addBlankCard = () => {
     if (cards.length >= 12) return;
+    guestDraftDirtyRef.current = true;
     const newCard = makeEmptyCard(language, cards.length);
     setCards((prev) => [...prev, newCard]);
     setSelectedCardId(newCard.id);
@@ -942,6 +1039,361 @@ export default function StoryStudioClient({
     onSignedOut?.();
   };
 
+  const backToFeedHref = language === 'tr' ? '/' : '/en';
+
+  if (!user) {
+    return (
+      <div
+        data-testid="studio-guest-sandbox"
+        className="min-h-[100dvh] w-full min-w-0 overflow-x-hidden bg-cik-bg text-cik-text"
+      >
+        {/* Guest Studio Top Bar */}
+        <header className="material-thin sticky top-0 z-hud border-b border-cik-line">
+          <div className="mx-auto flex w-full min-w-0 max-w-[1220px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div className="flex items-center gap-3.5">
+              <Link
+                href={backToFeedHref}
+                data-testid="studio-back-to-feed"
+                className="scrolly-glass-pill scrolly-tactile inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-cik-surface px-3.5 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
+              >
+                <ArrowLeft className="h-4 w-4 text-cik-text-2" aria-hidden="true" />
+                <span>{t.studioGuestBackToFeed}</span>
+              </Link>
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cik-cta/20 bg-cik-cta/10 text-cik-cta">
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h1 className="cik-headline truncate leading-tight text-cik-text">
+                    {t.studioEdTitle}
+                  </h1>
+                  <p className="cik-caption-2 truncate text-cik-text-2">
+                    {t.studioGuestDraftSubtitle}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <div
+                role="group"
+                aria-label={t.studioGuestLangSwitcherAria}
+                className="scrolly-glass-pill inline-flex rounded-pill bg-cik-surface p-0.5"
+              >
+                {(['tr', 'en'] as const).map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    data-testid={`studio-lang-${code}`}
+                    onClick={() => handleLanguageSwitch(code)}
+                    className={`rounded-pill px-2.5 py-1 text-xs font-extrabold uppercase transition ${
+                      language === code
+                        ? 'bg-cik-cta text-cik-on-cta'
+                        : 'text-cik-text-2 hover:text-cik-text'
+                    }`}
+                  >
+                    {code}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                data-testid="studio-publish-btn"
+                onClick={() => persistDraftAndRequireAuth('studio_publish')}
+                className="scrolly-tactile inline-flex min-h-10 items-center gap-1.5 rounded-pill bg-cik-cta px-4 text-xs font-extrabold text-cik-on-cta shadow-sticker"
+              >
+                <span>{t.studioGuestSignInToPublish}</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Focused 2-Column Consumer Story Editor + Live Preview */}
+        <MainLandmark className="mx-auto grid w-full max-w-[1160px] grid-cols-1 items-start gap-7 px-4 py-6 sm:px-6 lg:grid-cols-12">
+          {/* Left: Inline Card Editor Panel */}
+          <section
+            data-testid="studio-guest-editor"
+            className="rounded-3xl border border-cik-line bg-cik-surface p-5 shadow-sm sm:p-6 lg:col-span-7"
+          >
+            {/* Card Strip Navigation */}
+            <div
+              role="tablist"
+              aria-label={t.studioGuestStoryCardsAria}
+              className="mb-5 flex items-center gap-2 overflow-x-auto border-b border-cik-line pb-4"
+            >
+              {cards.map((card, idx) => {
+                const selected = card.id === activeCard?.id;
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    data-testid={`studio-guest-card-tab-${idx}`}
+                    onClick={() => setSelectedCardId(card.id)}
+                    className={`whitespace-nowrap rounded-pill border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                      selected
+                        ? 'border-cik-cta bg-cik-cta/10 text-cik-cta shadow-sm'
+                        : 'border-cik-line bg-cik-surface-2 text-cik-text-2 hover:bg-cik-bg-elevated hover:text-cik-text'
+                    }`}
+                  >
+                    {formatUiString(t.studioGuestCardTabLabel, { num: idx + 1 })}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                data-testid="studio-add-card-btn"
+                disabled={cards.length >= 12}
+                onClick={addBlankCard}
+                className="whitespace-nowrap rounded-pill border border-dashed border-cik-line bg-cik-bg-elevated px-3.5 py-1.5 text-xs font-bold text-cik-text-2 transition hover:border-cik-cta hover:text-cik-cta disabled:opacity-40"
+              >
+                {t.studioGuestAddCardBtn}
+              </button>
+
+              {cards.length > 1 && activeCard ? (
+                <button
+                  type="button"
+                  aria-label={t.studioGuestDeleteSelectedCardAria}
+                  onClick={() => deleteCard(activePreviewIndex)}
+                  className="ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill border border-cik-line bg-cik-rose text-cik-rose-text transition hover:opacity-90"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+
+            {activeCard ? (
+              <div className="space-y-5">
+                {/* Headline */}
+                <div>
+                  <label
+                    htmlFor="guest-card-headline"
+                    className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-cik-text-2"
+                  >
+                    {t.studioGuestHeadlineLabel}
+                  </label>
+                  <input
+                    id="guest-card-headline"
+                    type="text"
+                    data-testid="studio-card-headline-input"
+                    value={activeCard.headline}
+                    maxLength={140}
+                    onChange={(e) => updateCardById(activeCard.id, { headline: e.target.value })}
+                    placeholder={t.studioGuestHeadlinePlaceholder}
+                    className="w-full rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-sm font-bold text-cik-text transition focus:border-cik-cta focus:bg-cik-bg-elevated focus:outline-none focus:ring-2 focus:ring-cik-cta/20"
+                  />
+                </div>
+
+                {/* Story Note */}
+                <div>
+                  <label
+                    htmlFor="guest-card-note"
+                    className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-cik-text-2"
+                  >
+                    {t.studioGuestStoryNoteLabel}
+                  </label>
+                  <textarea
+                    id="guest-card-note"
+                    rows={3}
+                    data-testid="studio-card-body-input"
+                    value={activeCard.body}
+                    maxLength={520}
+                    onChange={(e) => updateCardById(activeCard.id, { body: e.target.value })}
+                    placeholder={t.studioGuestStoryNotePlaceholder}
+                    className="w-full resize-none rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-sm font-medium leading-relaxed text-cik-text-2 transition focus:border-cik-cta focus:bg-cik-bg-elevated focus:text-cik-text focus:outline-none focus:ring-2 focus:ring-cik-cta/20"
+                  />
+                </div>
+
+                {/* Quick Guess Question & Editable Answer Option Chips */}
+                <div>
+                  <label
+                    htmlFor="guest-card-question"
+                    className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-cik-text-2"
+                  >
+                    {t.studioGuestQuickGuessLabel}
+                  </label>
+                  <input
+                    id="guest-card-question"
+                    type="text"
+                    data-testid="studio-card-question-input"
+                    value={activeCard.question}
+                    maxLength={220}
+                    onChange={(e) => updateCardById(activeCard.id, { question: e.target.value })}
+                    placeholder={t.studioGuestQuickGuessPlaceholder}
+                    className="mb-2.5 w-full rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2.5 text-sm font-semibold text-cik-text transition focus:border-cik-cta focus:bg-cik-bg-elevated focus:outline-none focus:ring-2 focus:ring-cik-cta/20"
+                  />
+
+                  <div
+                    role="group"
+                    aria-label={t.studioGuestAnswerOptionsAria}
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    {activeCard.options.map((opt, optIdx) => {
+                      const isCorrect = activeCard.correctIndex === optIdx;
+                      return (
+                        <div
+                          key={`${activeCard.id}-guest-opt-${optIdx}`}
+                          className={`inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-1 text-xs font-semibold transition ${
+                            isCorrect
+                              ? 'border-cik-mint-text/30 bg-cik-mint text-cik-mint-text shadow-sm'
+                              : 'border-cik-line bg-cik-surface-2 text-cik-text-2'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            data-testid={`studio-option-correct-${optIdx}`}
+                            aria-pressed={isCorrect}
+                            aria-label={formatUiString(t.studioGuestMarkOptionCorrectAria, {
+                              num: optIdx + 1,
+                            })}
+                            onClick={() =>
+                              updateCardById(activeCard.id, { correctIndex: optIdx })
+                            }
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition ${
+                              isCorrect
+                                ? 'bg-cik-mint-text/15 text-cik-mint-text'
+                                : 'border border-cik-line bg-cik-bg-elevated text-cik-text-3 hover:border-cik-cta hover:text-cik-cta'
+                            }`}
+                          >
+                            {isCorrect ? (
+                              <Check className="h-3 w-3" aria-hidden="true" />
+                            ) : (
+                              <span className="h-1.5 w-1.5 rounded-full bg-current opacity-40" />
+                            )}
+                          </button>
+                          <input
+                            type="text"
+                            data-testid={`studio-option-input-${optIdx}`}
+                            aria-label={formatUiString(t.studioEdOptionDefault, {
+                              num: optIdx + 1,
+                            })}
+                            value={opt}
+                            maxLength={120}
+                            size={Math.max(10, Math.min(24, opt.length + 2))}
+                            onChange={(e) =>
+                              updateOptionById(activeCard.id, optIdx, e.target.value)
+                            }
+                            className="min-w-[80px] max-w-[190px] bg-transparent text-xs font-semibold text-current focus:outline-none"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Bottom Bar: Card Style Gradient Swatches & Sign-In Gated AI / GIF Actions */}
+                <div className="mt-6 flex flex-col justify-between gap-4 border-t border-cik-line pt-5 sm:flex-row sm:items-center">
+                  <div>
+                    <div className="mb-2 text-[11px] font-extrabold uppercase tracking-wider text-cik-text-2">
+                      {t.studioGuestCardStyleLabel}
+                    </div>
+                    <div
+                      role="radiogroup"
+                      aria-label={t.studioGuestGradientStyleAria}
+                      className="flex items-center gap-2.5"
+                    >
+                      {STORY_GRADIENT_PRESETS.map((preset) => {
+                        const activeGrad = activeCard.gradientId === preset.id;
+                        const presetLabel = ({ tr: preset.labelTr, en: preset.labelEn })[language];
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={activeGrad}
+                            aria-label={presetLabel}
+                            title={presetLabel}
+                            data-testid={`studio-gradient-${preset.id}`}
+                            onClick={() =>
+                              updateCardById(activeCard.id, {
+                                gradientId: preset.id,
+                                mediaUrl: '',
+                              })
+                            }
+                            style={{ background: preset.css }}
+                            className={`h-7 w-7 rounded-full transition-transform ${
+                              activeGrad
+                                ? 'scale-105 ring-2 ring-cik-cta ring-offset-2 ring-offset-cik-surface'
+                                : 'opacity-90 hover:scale-110 hover:opacity-100'
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 sm:items-end">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="studio-gif-search-btn"
+                        onClick={() => persistDraftAndRequireAuth('studio_gif')}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface-2 px-3 py-2 text-xs font-bold text-cik-text-2 transition hover:border-cik-cta/40 hover:text-cik-text"
+                      >
+                        <ImagePlus className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
+                        <span>{t.studioGuestGifSearchSignIn}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="studio-generate-btn"
+                        onClick={() => persistDraftAndRequireAuth('studio_ai')}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-cik-line bg-cik-surface-2 px-3.5 py-2 text-xs font-extrabold text-cik-text transition hover:border-cik-cta/40 hover:bg-cik-bg-elevated"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
+                        <span>{t.studioGuestAiGenerateSignIn}</span>
+                      </button>
+                    </div>
+                    <p className="text-[11px] font-medium text-cik-text-3">
+                      {t.studioGuestHelperCaption}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </section>
+
+          {/* Right: Live Preview Phone Card */}
+          <aside className="flex justify-center lg:col-span-5 lg:justify-end">
+            <div className="w-full max-w-[380px] rounded-[28px] border border-cik-line bg-cik-surface p-3.5 shadow-sm">
+              <div className="mb-3 flex items-center justify-between px-1">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-cik-text">
+                  <LayoutTemplate className="h-3.5 w-3.5 text-cik-cta" aria-hidden="true" />
+                  <span>{t.studioGuestLivePreviewLabel}</span>
+                </div>
+                <span className="rounded-pill bg-cik-cta/10 px-2.5 py-0.5 text-[11px] font-extrabold text-cik-cta">
+                  {formatUiString(t.studioGuestPreviewSummary, { count: cards.length })}
+                </span>
+              </div>
+
+              <div data-testid="studio-live-preview" className="h-[540px] w-full">
+                <ScrollyStoryPlayer
+                  storyId="preview"
+                  title={title}
+                  sourceUrl={sourceUrl || null}
+                  language={language}
+                  theme={theme}
+                  cards={cards}
+                  activeCardIndex={activePreviewIndex}
+                  onActiveCardChange={(idx) => {
+                    const nextCard = cards[idx];
+                    if (nextCard && nextCard.id !== selectedCardId) {
+                      setSelectedCardId(nextCard.id);
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          </aside>
+        </MainLandmark>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-[100dvh] w-full min-w-0 overflow-x-hidden bg-cik-bg text-cik-text">
       {/* Studio Top Bar */}
@@ -949,7 +1401,8 @@ export default function StoryStudioClient({
         <div className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-wrap items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
           <div className="flex items-center gap-3">
             <Link
-              href="/"
+              href={backToFeedHref}
+              data-testid="studio-back-to-feed"
               className="scrolly-glass-pill scrolly-tactile inline-flex min-h-10 items-center gap-1.5 rounded-pill bg-cik-surface px-3.5 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />

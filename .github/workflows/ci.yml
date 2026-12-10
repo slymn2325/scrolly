@@ -40,6 +40,9 @@ jobs:
       - name: Run test suite
         run: npm test
 
+      - name: ESLint guardrail checks
+        run: npm run test:eslint
+
       - name: Media waterfall tests
         run: npm run test:media
 

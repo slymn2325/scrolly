@@ -15,6 +15,7 @@ const DOCUMENT_SCROLL_ROUTES = new Set([
   '/iletisim',
   '/create',
   '/studio',
+  '/publishers',
   '/daily',
 ]);
 
