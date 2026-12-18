@@ -294,7 +294,7 @@ export async function GET(
                 }}
               >
                 <span style={{ fontSize: '30px', fontWeight: 600, lineHeight: 1.4, color: '#F8FAFC' }}>
-                  &ldquo;{truncateText(example, 130)}&rdquo;
+                  {`“${truncateText(example, 130)}”`}
                 </span>
                 {nuance ? (
                   <span style={{ fontSize: '25px', fontWeight: 600, color: '#94A3B8' }}>
@@ -337,8 +337,7 @@ export async function GET(
                     Scrolly Word Lab
                   </span>
                   <span style={{ fontSize: '22px', fontWeight: 700, color: '#94A3B8' }}>
-                    {nativeDisplayName} →{' '}
-                    {targetDisplayName}
+                    {`${nativeDisplayName} → ${targetDisplayName}`}
                   </span>
                 </div>
               </div>
@@ -464,7 +463,7 @@ export async function GET(
 
             {example ? (
               <div style={{ display: 'flex', fontSize: '24px', fontWeight: 600, color: '#CBD5E1' }}>
-                &ldquo;{truncateText(example, 110)}&rdquo;
+                {`“${truncateText(example, 110)}”`}
               </div>
             ) : null}
           </div>

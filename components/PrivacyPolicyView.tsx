@@ -14,7 +14,7 @@ const POLICY_COPY = {
     backLabel: 'Scrolly Akışına Dön',
     badge: 'Gizlilik ve Çerez Politikası',
     title: 'Gizlilik Politikası',
-    updated: 'Son güncelleme: Kasım 2026 • scrolly.live',
+    updated: 'Son güncelleme: Aralık 2026 • scrolly.live',
     intro:
       'Scrolly (https://scrolly.live) iki dilli bilimsel mikro keşif deneyimi sunar. Misafir olarak anonim tarayıcı depolamasıyla ilerleyebilir; isteğe bağlı olarak şifresiz e-posta OTP ile ilerlemenizi cihazlar arasında senkronize edebilirsiniz. Bu sayfa yerel depolamayı, isteğe bağlı hesap bağlamayı, çerezleri, analitiği ve AdSense kullanımını açıklar.',
     sections: [
@@ -52,7 +52,7 @@ const POLICY_COPY = {
     backLabel: 'Back to Scrolly Feed',
     badge: 'Privacy & Cookie Policy',
     title: 'Privacy Policy',
-    updated: 'Last updated: November 2026 • scrolly.live',
+    updated: 'Last updated: December 2026 • scrolly.live',
     intro:
       'Scrolly (https://scrolly.live) delivers bilingual micro-discovery. You can explore as a guest with anonymous local storage, or optionally link a passwordless email OTP account to sync progress across devices. This policy explains local storage, optional account linking, cookies, analytics, and AdSense.',
     sections: [

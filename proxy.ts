@@ -173,7 +173,18 @@ export function isTurkishDefaultCanonicalPath(pathname: string): boolean {
   );
 }
 
+const CRAWLER_BYPASS_PATHS = new Set([
+  '/ads.txt',
+  '/robots.txt',
+  '/llms.txt',
+  '/llms-full.txt',
+]);
+
 export async function proxy(request: NextRequest) {
+  if (CRAWLER_BYPASS_PATHS.has(request.nextUrl.pathname)) {
+    return NextResponse.next();
+  }
+
   if (request.nextUrl.pathname.startsWith('/api/')) {
     const isIframeCompletionPost =
       request.method === 'POST' &&
@@ -284,7 +295,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|api(?:/|$)|.*\\.(?:png|jpg|jpeg|gif|webp|avif|svg|ico|css|js|mjs|map|txt|xml|json|woff|woff2|ttf|eot|otf|webmanifest|mp4|webm|mp3|wav|pdf)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|ads\\.txt$|robots\\.txt$|api(?:/|$)|.*\\.(?:png|jpg|jpeg|gif|webp|avif|svg|ico|css|js|mjs|map|txt|xml|json|woff|woff2|ttf|eot|otf|webmanifest|mp4|webm|mp3|wav|pdf)$).*)',
     '/api/:path*',
   ],
 };

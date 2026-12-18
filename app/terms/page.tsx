@@ -191,8 +191,8 @@ export default async function TermsPage({ searchParams }: PageProps) {
       }
       updatedLabel={
         isEn
-          ? 'Effective: November 2026 • scrolly.live • contact@scrolly.live'
-          : 'Yürürlük: Kasım 2026 • scrolly.live • contact@scrolly.live'
+          ? 'Effective: December 2026 • scrolly.live • contact@scrolly.live'
+          : 'Yürürlük: Aralık 2026 • scrolly.live • contact@scrolly.live'
       }
       breadcrumbLabel={isEn ? 'Terms of Use' : 'Kullanım Koşulları'}
       jsonLd={jsonLd}

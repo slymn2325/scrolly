@@ -5,6 +5,15 @@ import BrandLogo from '@/components/BrandLogo';
 const UNSUPPORTED_OG_SCRIPT_RE =
   /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 
+// Valid 1x1 indigo (#4F46E5) PNG as an ultimate zero-dependency last-resort fallback.
+const EMERGENCY_FALLBACK_PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+function decodeBase64Png(base64: string): ArrayBuffer {
+  const bytes = Uint8Array.from(Buffer.from(base64, 'base64'));
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+}
+
 /** Detects scripts (currently Arabic blocks) that crash Satori's bundled OpenType parser. */
 export function hasUnsupportedOgScript(text: string | null | undefined): boolean {
   if (!text) return false;
@@ -156,30 +165,37 @@ export async function renderSafeOgImage(
     });
   } catch (fallbackErr) {
     console.error('[lib/safeOgImage] Fallback OG render failed:', fallbackErr);
-    const minimal = new ImageResponse(
-      (
-        <div
-          style={{
-            width: '100%',
-            height: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: '#4F46E5',
-            color: '#FFFFFF',
-            fontSize: '48px',
-            fontWeight: 800,
-          }}
-        >
-          Scrolly — scrolly.live
-        </div>
-      ),
-      { width: options.width, height: options.height }
-    );
-    const buffer = await minimal.arrayBuffer();
-    return new Response(buffer, {
-      status: 200,
-      headers: responseHeaders,
-    });
+    try {
+      const minimal = new ImageResponse(
+        (
+          <div
+            style={{
+              width: '100%',
+              height: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: '#4F46E5',
+              color: '#FFFFFF',
+              fontSize: '48px',
+              fontWeight: 800,
+            }}
+          >
+            Scrolly — scrolly.live
+          </div>
+        ),
+        { width: options.width, height: options.height }
+      );
+      const buffer = await minimal.arrayBuffer();
+      return new Response(buffer, {
+        status: 200,
+        headers: responseHeaders,
+      });
+    } catch {
+      return new Response(decodeBase64Png(EMERGENCY_FALLBACK_PNG_BASE64), {
+        status: 200,
+        headers: responseHeaders,
+      });
+    }
   }
 }

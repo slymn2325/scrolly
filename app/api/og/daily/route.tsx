@@ -239,7 +239,7 @@ export async function GET(request: Request) {
                         gap: '8px',
                       }}
                     >
-                      <span style={{ fontSize: '42px', fontWeight: 800 }}>#{idx + 1}</span>
+                      <span style={{ fontSize: '42px', fontWeight: 800 }}>{`#${idx + 1}`}</span>
                       <span style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '0.06em' }}>
                         {palette.label}
                       </span>
@@ -384,7 +384,7 @@ export async function GET(request: Request) {
                         fontWeight: 800,
                       }}
                     >
-                      #{idx + 1}
+                      {`#${idx + 1}`}
                     </div>
                   );
                 })}

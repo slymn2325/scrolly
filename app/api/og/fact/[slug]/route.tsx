@@ -338,7 +338,7 @@ export async function GET(
                   }}
                 >
                   <span>
-                    {fallbackCopy.sourceLabel}: {truncateText(sourceName, 28)}
+                    {`${fallbackCopy.sourceLabel}: ${truncateText(sourceName, 28)}`}
                   </span>
                 </div>
               </div>
@@ -482,7 +482,7 @@ export async function GET(
               }}
             >
               <span>
-                {fallbackCopy.sourceLabel}: {truncateText(sourceName, 36)}
+                {`${fallbackCopy.sourceLabel}: ${truncateText(sourceName, 36)}`}
               </span>
             </div>
           </div>
