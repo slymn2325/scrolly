@@ -312,6 +312,9 @@ export function getPool(): Pool {
       console.error('[lib/db] Unexpected pg pool error:', err);
     });
     globalThis.__scrollyPgPool = pool;
+    console.info(
+      `[db] Pool initialized (max=${isBuildPhase ? 2 : 6}, statement_timeout=${timeouts.statement_timeout}ms, query_timeout=${timeouts.query_timeout}ms, lock_timeout=${timeouts.lock_timeout}ms)`
+    );
   }
 
   return globalThis.__scrollyPgPool;
@@ -634,6 +637,7 @@ export async function ensureSchema(): Promise<void> {
           'Database schema is not initialized. Run "npm run db:migrate" before starting the app.'
         );
       }
+      console.info('[db] Schema readiness verified (read-only check, 0 boot DDL executed)');
     })().catch((err) => {
       globalThis.__scrollySchemaReadyPromise = undefined;
       throw err;

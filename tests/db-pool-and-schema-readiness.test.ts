@@ -165,6 +165,83 @@ test('ensureSchema runs zero DDL and zero advisory locks on normal boot and cach
   }
 });
 
+test('cold startup logs report active pool timeouts and zero boot DDL without leaking DATABASE_URL or credentials', async () => {
+  const prevDbUrl = process.env.DATABASE_URL;
+  const prevAuto = process.env.AUTO_MIGRATE_ON_BOOT;
+  const prevStmt = process.env.PG_STATEMENT_TIMEOUT_MS;
+  const prevQuery = process.env.PG_QUERY_TIMEOUT_MS;
+  const prevLock = process.env.PG_LOCK_TIMEOUT_MS;
+  const prevConsoleInfo = console.info;
+
+  const infoLogs: string[] = [];
+  console.info = (...args: unknown[]) => {
+    infoLogs.push(args.map((arg) => String(arg)).join(' '));
+  };
+
+  await closePool();
+  const secretUser = 'scrolly_secret_user';
+  const secretPass = 's3cr3t_p4ssw0rd_99';
+  const secretHost = 'db-internal.scrolly.test';
+  const secretUrl = `postgresql://${secretUser}:${secretPass}@${secretHost}:5432/scrolly_prod?sslmode=disable`;
+
+  process.env.DATABASE_URL = secretUrl;
+  delete process.env.AUTO_MIGRATE_ON_BOOT;
+  process.env.PG_STATEMENT_TIMEOUT_MS = '15000';
+  process.env.PG_QUERY_TIMEOUT_MS = '20000';
+  process.env.PG_LOCK_TIMEOUT_MS = '5000';
+
+  try {
+    const pool = getPool();
+    // Intercept pool.query for the read-only schema readiness check so no live DB is needed
+    (pool as unknown as { query: (sql: string) => Promise<{ rows: unknown[]; rowCount: number }> }).query =
+      async (sql: string) => {
+        assert.match(sql, /to_regclass/);
+        return { rows: [{ facts_ready: true, scheduler_ready: true }], rowCount: 1 };
+      };
+
+    await ensureSchema();
+
+    // Repeat calls must reuse singleton pool and cached readiness promise without duplicating cold-start logs
+    getPool();
+    await ensureSchema();
+
+    const poolLogs = infoLogs.filter((line) => line.includes('[db] Pool initialized'));
+    const schemaLogs = infoLogs.filter((line) => line.includes('[db] Schema readiness verified'));
+
+    assert.equal(poolLogs.length, 1, 'should emit exactly one cold-start pool init log');
+    assert.equal(
+      poolLogs[0],
+      '[db] Pool initialized (max=6, statement_timeout=15000ms, query_timeout=20000ms, lock_timeout=5000ms)'
+    );
+
+    assert.equal(schemaLogs.length, 1, 'should emit exactly one schema readiness log');
+    assert.equal(
+      schemaLogs[0],
+      '[db] Schema readiness verified (read-only check, 0 boot DDL executed)'
+    );
+
+    const combined = infoLogs.join('\n');
+    assert.ok(!combined.includes(secretUrl), 'logs must never include DATABASE_URL');
+    assert.ok(!combined.includes(secretUser), 'logs must never include DB username');
+    assert.ok(!combined.includes(secretPass), 'logs must never include DB password');
+    assert.ok(!combined.includes(secretHost), 'logs must never include DB hostname');
+    assert.ok(!combined.includes('postgresql://'), 'logs must never include connection URI');
+  } finally {
+    console.info = prevConsoleInfo;
+    await closePool();
+    if (prevDbUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = prevDbUrl;
+    if (prevAuto === undefined) delete process.env.AUTO_MIGRATE_ON_BOOT;
+    else process.env.AUTO_MIGRATE_ON_BOOT = prevAuto;
+    if (prevStmt === undefined) delete process.env.PG_STATEMENT_TIMEOUT_MS;
+    else process.env.PG_STATEMENT_TIMEOUT_MS = prevStmt;
+    if (prevQuery === undefined) delete process.env.PG_QUERY_TIMEOUT_MS;
+    else process.env.PG_QUERY_TIMEOUT_MS = prevQuery;
+    if (prevLock === undefined) delete process.env.PG_LOCK_TIMEOUT_MS;
+    else process.env.PG_LOCK_TIMEOUT_MS = prevLock;
+  }
+});
+
 test('runDatabaseMigrations executes tracked SQL migrations idempotently under a bounded advisory lock', async () => {
   const appliedVersions = new Set<string>();
   const fake = createFakePool((sql, params) => {
