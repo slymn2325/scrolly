@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { resolveRequestAttribution } from '@/lib/attribution';
-import { getSessionUserFromRequest, syncAuthenticatedUserFromProfile } from '@/lib/auth';
+import { syncAuthenticatedUserFromProfile } from '@/lib/auth';
 import {
   getProfileByDeviceId,
   isValidDeviceId,
@@ -10,10 +10,10 @@ import {
 } from '@/lib/dbActions';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
+  applyAuthorizedDeviceCookie,
   enforceSameOrigin,
   readJsonBodyWithLimit,
-  readSignedDeviceIdFromRequest,
-  setSignedDeviceCookie,
+  resolveAuthorizedDeviceId,
 } from '@/lib/requestSecurity';
 import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 import type { AuthUserDto, LocalMemorySnapshot } from '@/types/auth';
@@ -23,23 +23,6 @@ export const dynamic = 'force-dynamic';
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, max-age=0',
 };
-
-function isProfileOwnerOrAllowed(params: {
-  requestedDeviceId: string;
-  existingUserId: string | null | undefined;
-  boundDeviceId: string | null;
-  sessionUser: AuthUserDto | null;
-  allowNewReset: boolean;
-}): boolean {
-  const { requestedDeviceId, existingUserId, boundDeviceId, sessionUser, allowNewReset } = params;
-  if (existingUserId) {
-    return Boolean(sessionUser && sessionUser.id === existingUserId);
-  }
-  if (boundDeviceId && boundDeviceId !== requestedDeviceId) {
-    return Boolean(allowNewReset || (sessionUser && sessionUser.linkedDeviceIds.includes(requestedDeviceId)));
-  }
-  return true;
-}
 
 function sanitizeProfileResponse(
   profile: PersistedProfileDto | null,
@@ -72,38 +55,33 @@ export async function GET(request: Request) {
     );
   }
 
-  const boundDeviceId = readSignedDeviceIdFromRequest(request);
-  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
-
   try {
-    const result = await getProfileByDeviceId(deviceId);
-    if (
-      !isProfileOwnerOrAllowed({
-        requestedDeviceId: deviceId,
-        existingUserId: result.profile?.userId ?? null,
-        boundDeviceId,
-        sessionUser,
-        allowNewReset: false,
-      })
-    ) {
+    const auth = await resolveAuthorizedDeviceId(request, deviceId);
+    if (!auth.ok) return auth.response;
+
+    const authorizedDeviceId = auth.deviceId;
+    if (!authorizedDeviceId) {
       return NextResponse.json(
-        { ok: false, error: 'forbidden' },
-        { status: 403, headers: NO_STORE_HEADERS }
+        { ok: true, persisted: false, profile: null },
+        { headers: NO_STORE_HEADERS }
       );
     }
+
+    const result =
+      auth.existingProfile !== undefined && auth.profilePersisted !== undefined
+        ? { persisted: auth.profilePersisted, profile: auth.existingProfile }
+        : await getProfileByDeviceId(authorizedDeviceId);
 
     const response = NextResponse.json(
       {
         ok: true,
         persisted: result.persisted,
-        profile: sanitizeProfileResponse(result.profile, sessionUser),
+        profile: sanitizeProfileResponse(result.profile, auth.sessionUser),
       },
       { headers: NO_STORE_HEADERS }
     );
 
-    if (!boundDeviceId && (!result.profile?.userId || result.profile.userId === sessionUser?.id)) {
-      setSignedDeviceCookie(response, deviceId, request);
-    }
+    applyAuthorizedDeviceCookie(response, auth, request);
 
     return response;
   } catch (err) {
@@ -149,33 +127,43 @@ export async function POST(request: Request) {
     }
 
     const isReset = Boolean(body.reset);
-    const boundDeviceId = readSignedDeviceIdFromRequest(request);
-    let existingLoaded = true;
-    const [sessionUser, existing] = await Promise.all([
-      getSessionUserFromRequest(request).catch(() => null),
-      getProfileByDeviceId(rawDeviceId).catch(() => {
-        existingLoaded = false;
-        return {
-          persisted: false,
-          profile: null,
-        };
-      }),
-    ]);
+    let auth = await resolveAuthorizedDeviceId(request, rawDeviceId);
+    if (!auth.ok) return auth.response;
 
-    if (
-      !isProfileOwnerOrAllowed({
-        requestedDeviceId: rawDeviceId,
-        existingUserId: existing.profile?.userId ?? null,
-        boundDeviceId,
-        sessionUser,
-        allowNewReset: isReset && !existing.profile,
-      })
-    ) {
+    if (auth.boundDevice && auth.boundDevice !== rawDeviceId) {
+      if (isReset) {
+        const resetAuth = await resolveAuthorizedDeviceId(request, rawDeviceId, {
+          ignoreBoundDevice: true,
+        });
+        if (!resetAuth.ok || resetAuth.existingProfile) {
+          return NextResponse.json(
+            { ok: false, error: 'forbidden' },
+            { status: 403, headers: NO_STORE_HEADERS }
+          );
+        }
+        auth = resetAuth;
+      } else if (auth.sessionUser && auth.sessionUser.linkedDeviceIds.includes(rawDeviceId)) {
+        const linkedAuth = await resolveAuthorizedDeviceId(request, rawDeviceId, {
+          ignoreBoundDevice: true,
+        });
+        if (!linkedAuth.ok) return linkedAuth.response;
+        auth = linkedAuth;
+      } else {
+        return NextResponse.json(
+          { ok: false, error: 'forbidden' },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
+      }
+    }
+
+    const effectiveDeviceId = auth.deviceId;
+    if (!effectiveDeviceId) {
       return NextResponse.json(
-        { ok: false, error: 'forbidden' },
-        { status: 403, headers: NO_STORE_HEADERS }
+        { ok: false, error: 'invalid_device_id' },
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
+    const sessionUser = auth.sessionUser;
 
     const vocabNotebook = Array.isArray(body.vocabNotebook)
       ? sanitizeVocabNotebook(body.vocabNotebook, 250)
@@ -198,7 +186,7 @@ export async function POST(request: Request) {
     const requestAttribution = resolveRequestAttribution(request, body.attribution);
 
     const result = await upsertProfileState({
-      deviceId: rawDeviceId,
+      deviceId: effectiveDeviceId,
       userId: isReset ? null : sessionUser?.id,
       username: typeof body.username === 'string' ? body.username : undefined,
       handle: typeof body.handle === 'string' ? body.handle : undefined,
@@ -225,7 +213,7 @@ export async function POST(request: Request) {
       weeklyDigestOptIn: rawWeeklyDigestOptIn,
       attribution: requestAttribution,
       reset: isReset,
-      existingProfile: existingLoaded ? existing.profile : undefined,
+      existingProfile: auth.existingProfile,
     });
 
     if (sessionUser && !isReset) {
@@ -249,7 +237,7 @@ export async function POST(request: Request) {
       };
       await syncAuthenticatedUserFromProfile({
         userId: sessionUser.id,
-        deviceId: rawDeviceId,
+        deviceId: effectiveDeviceId,
         snapshot,
         existingUser: sessionUser,
         skipCurrentDeviceProfileUpdate: Boolean(
@@ -269,9 +257,7 @@ export async function POST(request: Request) {
       { headers: NO_STORE_HEADERS }
     );
 
-    if (!boundDeviceId || (isReset && !existing.profile)) {
-      setSignedDeviceCookie(response, rawDeviceId, request);
-    }
+    applyAuthorizedDeviceCookie(response, auth, request);
 
     return response;
   } catch (err) {

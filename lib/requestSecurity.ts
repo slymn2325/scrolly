@@ -2,7 +2,12 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { NextResponse } from 'next/server';
 import { getSessionUserFromRequest, shouldUseSecureCookie } from '@/lib/auth';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
-import { getMemoryProfileMap, getProfileByDeviceId, isValidDeviceId } from '@/lib/dbActions';
+import {
+  getMemoryProfileMap,
+  getProfileByDeviceId,
+  isValidDeviceId,
+  type PersistedProfileDto,
+} from '@/lib/dbActions';
 import { verifySameOriginRequest } from '@/lib/originPolicy';
 import type { AuthUserDto } from '@/types/auth';
 
@@ -141,6 +146,8 @@ export type AuthorizedDeviceResolution =
       boundDevice: string | null;
       sessionUser: AuthUserDto | null;
       shouldSetCookie: boolean;
+      existingProfile?: PersistedProfileDto | null;
+      profilePersisted?: boolean;
     }
   | {
       ok: false;
@@ -221,17 +228,22 @@ async function hasPersistedDeviceState(
 
 export async function resolveAuthorizedDeviceId(
   request: Request,
-  rawDeviceId?: string | null
+  rawDeviceId?: string | null,
+  options?: { ignoreBoundDevice?: boolean }
 ): Promise<AuthorizedDeviceResolution> {
-  const boundDevice = readSignedDeviceIdFromRequest(request);
-  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
+  const boundDevice = options?.ignoreBoundDevice ? null : readSignedDeviceIdFromRequest(request);
   const candidateDeviceId = isValidDeviceId(rawDeviceId)
     ? rawDeviceId.trim().slice(0, 128)
     : null;
 
   if (boundDevice) {
+    let sessionUser: AuthUserDto | null;
+    let boundProfile: { persisted: boolean; profile: PersistedProfileDto | null };
     try {
-      const boundProfile = await getProfileByDeviceId(boundDevice);
+      [sessionUser, boundProfile] = await Promise.all([
+        getSessionUserFromRequest(request).catch(() => null),
+        getProfileByDeviceId(boundDevice),
+      ]);
       if (
         boundProfile.profile?.userId &&
         boundProfile.profile.userId !== sessionUser?.id
@@ -248,23 +260,33 @@ export async function resolveAuthorizedDeviceId(
       boundDevice,
       sessionUser,
       shouldSetCookie: false,
+      existingProfile: boundProfile.profile,
+      profilePersisted: boundProfile.persisted,
     };
   }
 
   if (!candidateDeviceId) {
+    const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
     return {
       ok: true,
       deviceId: null,
       boundDevice: null,
       sessionUser,
       shouldSetCookie: false,
+      existingProfile: null,
+      profilePersisted: false,
     };
   }
 
+  let sessionUser: AuthUserDto | null;
+  let profileLookup: { persisted: boolean; profile: PersistedProfileDto | null };
   let existingProfileUserId: string | null;
   let hasProfile: boolean;
   try {
-    const profileLookup = await getProfileByDeviceId(candidateDeviceId);
+    [sessionUser, profileLookup] = await Promise.all([
+      getSessionUserFromRequest(request).catch(() => null),
+      getProfileByDeviceId(candidateDeviceId),
+    ]);
     hasProfile = Boolean(profileLookup.profile);
     existingProfileUserId = profileLookup.profile?.userId ?? null;
   } catch {
@@ -279,6 +301,8 @@ export async function resolveAuthorizedDeviceId(
         boundDevice: null,
         sessionUser,
         shouldSetCookie: true,
+        existingProfile: profileLookup.profile,
+        profilePersisted: profileLookup.persisted,
       };
     }
     return { ok: false, response: forbiddenDeviceResponse() };
@@ -291,6 +315,8 @@ export async function resolveAuthorizedDeviceId(
       boundDevice: null,
       sessionUser,
       shouldSetCookie: true,
+      existingProfile: profileLookup.profile,
+      profilePersisted: profileLookup.persisted,
     };
   }
 
@@ -311,6 +337,8 @@ export async function resolveAuthorizedDeviceId(
     boundDevice: null,
     sessionUser,
     shouldSetCookie: true,
+    existingProfile: profileLookup.profile,
+    profilePersisted: profileLookup.persisted,
   };
 }
 

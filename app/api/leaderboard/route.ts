@@ -6,17 +6,17 @@ import {
 } from '@/lib/auth';
 import {
   getLeaderboardRows,
-  getProfileByDeviceId,
   isValidDeviceId,
   recordQuizSubmission,
 } from '@/lib/dbActions';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
+  applyAuthorizedDeviceCookie,
   computeOpaquePublicLeaderboardId,
   enforceSameOrigin,
   readJsonBodyWithLimit,
   readSignedDeviceIdFromRequest,
-  setSignedDeviceCookie,
+  resolveAuthorizedDeviceId,
 } from '@/lib/requestSecurity';
 import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 
@@ -110,7 +110,7 @@ export async function POST(request: Request) {
   const body = parsed.data;
 
   try {
-    const deviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
+    const rawDeviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
     const username = typeof body.username === 'string' ? body.username.trim() : 'Kâşif';
     const handle = typeof body.handle === 'string' ? body.handle.trim() : undefined;
     const clientDate = typeof body.clientDate === 'string' ? body.clientDate.trim() : undefined;
@@ -120,6 +120,10 @@ export async function POST(request: Request) {
         ? rawMode
         : 'daily';
 
+    const auth = await resolveAuthorizedDeviceId(request, rawDeviceId);
+    if (!auth.ok) return auth.response;
+
+    const deviceId = auth.deviceId ?? '';
     if (!isValidDeviceId(deviceId)) {
       return NextResponse.json(
         { ok: false, error: 'invalid_device_id' },
@@ -127,28 +131,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const boundDeviceId = readSignedDeviceIdFromRequest(request);
-    const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
-    const existing = await getProfileByDeviceId(deviceId).catch(() => ({
-      persisted: false,
-      profile: null,
-    }));
-
-    if (
-      (existing.profile?.userId && sessionUser?.id !== existing.profile.userId) ||
-      (boundDeviceId &&
-        boundDeviceId !== deviceId &&
-        !(
-          sessionUser &&
-          (existing.profile?.userId === sessionUser.id ||
-            sessionUser.linkedDeviceIds.includes(deviceId))
-        ))
-    ) {
-      return NextResponse.json(
-        { ok: false, error: 'forbidden' },
-        { status: 403, headers: NO_STORE_HEADERS }
-      );
-    }
+    const sessionUser = auth.sessionUser;
 
     const score = Number(body.score || 0);
     const correctCount = Number(body.correctCount || 0);
@@ -215,9 +198,7 @@ export async function POST(request: Request) {
       { headers: NO_STORE_HEADERS }
     );
 
-    if (!boundDeviceId && (!existing.profile?.userId || existing.profile.userId === sessionUser?.id)) {
-      setSignedDeviceCookie(response, deviceId, request);
-    }
+    applyAuthorizedDeviceCookie(response, auth, request);
 
     return response;
   } catch (err) {

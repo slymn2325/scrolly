@@ -305,16 +305,21 @@ let ipCounter = 1;
 function makeEventsRequest(
   deviceId: string,
   events: Array<Record<string, unknown>>,
-  extraBody: Record<string, unknown> = {}
+  extraBody: Record<string, unknown> = {},
+  cookie?: string
 ) {
   const ip = `10.1.${Math.floor(ipCounter / 250)}.${(ipCounter++ % 250) + 1}`;
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    origin: 'http://localhost:3000',
+    'x-forwarded-for': ip,
+  };
+  if (cookie) {
+    headers.cookie = cookie;
+  }
   return new Request('http://localhost:3000/api/events', {
     method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      origin: 'http://localhost:3000',
-      'x-forwarded-for': ip,
-    },
+    headers,
     body: JSON.stringify({
       device_id: deviceId,
       events,
@@ -443,6 +448,8 @@ test('XP deduplication across like, save, view+card_dwell, quiz_answer, quick_gu
   assert.equal(res1.status, 200);
   assert.equal(body1.processed, 10);
   assert.equal(body1.xpAwarded, 72);
+  const deviceCookie = res1.cookies.get('scrolly_device')?.value;
+  assert.ok(deviceCookie, 'First batch for a new guest device should mint scrolly_device cookie');
 
   // Second batch replaying all of the same events + quick_guess clamping/fallback on a new slug:
   // - replayed like(A), save(B), view(C), card_dwell(C), quiz_answer(D), quick_guess(E), share(F) -> 0 XP
@@ -461,7 +468,9 @@ test('XP deduplication across like, save, view+card_dwell, quiz_answer, quick_gu
     { fact_slug: slugC, event_type: 'quick_guess', meta: { xp_awarded: -5 } },
   ];
 
-  const res2 = await POST(makeEventsRequest(deviceId, batch2));
+  const res2 = await POST(
+    makeEventsRequest(deviceId, batch2, {}, `scrolly_device=${encodeURIComponent(deviceCookie)}`)
+  );
   const body2 = await res2.json();
   assert.equal(res2.status, 200);
   assert.equal(body2.xpAwarded, 40, 'Only the two new guess/quick_guess events should award 20 + 20 XP');
