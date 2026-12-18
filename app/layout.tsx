@@ -2,8 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import DocScrollFrame from '@/components/DocScrollFrame';
 import RootHtmlShell from '@/components/RootHtmlShell';
-import { getAllFactsServer } from '@/lib/db';
-import { getIndexableFactLanguages } from '@/lib/factMultilingual';
+import { getActiveFactLanguagesServer } from '@/lib/db';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
 import {
   getDirectionForLocale,
@@ -160,9 +159,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [lang, allFacts] = await Promise.all([documentLang(), getAllFactsServer()]);
+  const [lang, activeFactLangs] = await Promise.all([
+    documentLang(),
+    getActiveFactLanguagesServer(),
+  ]);
   const dir = getDirectionForLocale(lang);
-  const activeFactLangs = getIndexableFactLanguages(allFacts);
   const rootSchemaJsonLd = buildRootSchemaJsonLd(activeFactLangs);
   return (
     <RootHtmlShell lang={lang} dir={dir} jsonLd={rootSchemaJsonLd}>

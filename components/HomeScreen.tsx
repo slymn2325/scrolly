@@ -4,7 +4,11 @@ import Link from 'next/link';
 import HomeClient from '@/components/HomeClient';
 import { loadUiStrings } from '@/i18n/lazyLoader';
 import { getCategoryMeta } from '@/i18n/translations';
-import { fetchVocabularyWithSourceServer, getAllFactsServer, loadSeedFactsFromDisk } from '@/lib/db';
+import {
+  fetchPaginatedFactsWithSourceServer,
+  fetchPaginatedVocabularyWithSourceServer,
+  loadSeedFactsFromDisk,
+} from '@/lib/db';
 import {
   getDailyTriplePuzzleNumber,
   getUtcTodayIso,
@@ -16,17 +20,18 @@ import {
   buildFactPathForLang,
   resolveFactLocalizedContent,
 } from '@/lib/factMultilingual';
+import { projectFactForFeed } from '@/lib/factProjection';
 import { buildHomeCanonicalUrl, HOME_COPY } from '@/lib/homeMetadata';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { LANG_COOKIE_NAME, UI_LANG_COOKIE_NAME } from '@/lib/locale';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
+import type { FactCard } from '@/types/fact';
 import {
   buildCategoryHref,
   buildFactHref,
   CATEGORY_ROUTE_SLUGS,
   categoryRouteSlugToId,
   getFactPrimarySlug,
-  interleaveFactsByCategory,
 } from '@/utils/factsData';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 import {
@@ -35,6 +40,10 @@ import {
   getTurkishWordHref,
 } from '@/utils/turkishSeo';
 import type { DockTabId } from '@/utils/fluentAssets';
+
+const INITIAL_SSR_FACTS_LIMIT = 18;
+const INITIAL_SSR_VOCAB_LIMIT = 24;
+const INITIAL_SEO_VOCAB_LIMIT = 12;
 
 const TRUST_LINKS = [
   { hrefTr: '/?tab=quiz&mode=daily', hrefEn: '/en?tab=quiz&mode=daily', tr: "Günün 3'lü Tahmini", en: 'Daily Triple Guess' },
@@ -60,11 +69,22 @@ export default async function HomeScreen({
   lang: EnabledLanguageCode;
   initialTab?: DockTabId;
 }) {
-  const [cookieStore, hdrs, allFacts, { vocabulary: rawVocabulary }] = await Promise.all([
+  const isTr = lang === 'tr';
+  const legacyInitialLang: 'tr' | 'en' = isTr ? 'tr' : 'en';
+  const isVocabStartTab = initialTab === 'language';
+  const vocabFetchLimit = isVocabStartTab
+    ? INITIAL_SSR_VOCAB_LIMIT
+    : isTr
+      ? INITIAL_SEO_VOCAB_LIMIT
+      : 0;
+
+  const [cookieStore, hdrs, factsPage, vocabPage] = await Promise.all([
     cookies(),
     headers(),
-    getAllFactsServer(),
-    fetchVocabularyWithSourceServer(),
+    fetchPaginatedFactsWithSourceServer({ offset: 0, limit: INITIAL_SSR_FACTS_LIMIT }),
+    vocabFetchLimit > 0
+      ? fetchPaginatedVocabularyWithSourceServer({ offset: 0, limit: vocabFetchLimit })
+      : Promise.resolve(null),
   ]);
   const initialUiLang: EnabledLanguageCode =
     lang !== 'tr'
@@ -77,15 +97,24 @@ export default async function HomeScreen({
     initialUiLang !== 'tr' && initialUiLang !== 'en'
       ? await loadUiStrings(initialUiLang).catch(() => undefined)
       : undefined;
-  const initialFacts = interleaveFactsByCategory(allFacts).slice(0, 36);
-  const initialVocabulary = rawVocabulary.map((card) => ({
+
+  const fullInitialFacts = factsPage.facts;
+  const initialFacts = fullInitialFacts.map(
+    (fact) => projectFactForFeed(fact, legacyInitialLang) as unknown as FactCard
+  );
+  const formattedVocab = (vocabPage?.vocabulary ?? []).map((card) => ({
     ...card,
     phonetic: formatPhoneticForDisplay(card.phonetic),
   }));
+  const initialVocabulary = isVocabStartTab
+    ? formattedVocab.slice(0, INITIAL_SSR_VOCAB_LIMIT)
+    : undefined;
+  const seoVocabulary = isTr ? formattedVocab.slice(0, INITIAL_SEO_VOCAB_LIMIT) : [];
+
   const utcToday = getUtcTodayIso();
   const seedPool = loadSeedFactsFromDisk().filter(isValidDailyTripleFact);
   const dailyTripleFacts = selectDailyTripleFactsFromPool(
-    seedPool.length >= 3 ? seedPool : allFacts,
+    seedPool.length >= 3 ? seedPool : fullInitialFacts,
     utcToday
   );
   const initialDailyTriple = {
@@ -93,8 +122,6 @@ export default async function HomeScreen({
     puzzleNumber: getDailyTriplePuzzleNumber(utcToday),
     facts: dailyTripleFacts,
   };
-  const isTr = lang === 'tr';
-  const legacyInitialLang: 'tr' | 'en' = isTr ? 'tr' : 'en';
   const homeCopy = HOME_COPY[lang] ?? HOME_COPY.en;
   const canonicalUrl = buildHomeCanonicalUrl(lang);
   const homeWebPageJsonLd = {
@@ -124,6 +151,8 @@ export default async function HomeScreen({
       </section>
       <HomeClient
         initialFacts={initialFacts}
+        initialFactsTotal={factsPage.total}
+        initialFactsHasMore={factsPage.hasMore}
         initialVocabulary={initialVocabulary}
         initialDailyTriple={initialDailyTriple}
         initialLang={legacyInitialLang}
@@ -179,7 +208,7 @@ export default async function HomeScreen({
         </ul>
         <h3>{isTr ? 'Öne Çıkan Doğrulanmış Kartlar / Featured Verified Facts' : 'Featured verified facts'}</h3>
         <ul>
-          {allFacts.slice(0, 18).map((fact) => {
+          {fullInitialFacts.slice(0, 18).map((fact) => {
             const slug = getFactPrimarySlug(fact);
             const resolved = resolveFactLocalizedContent(fact, lang, slug);
             return (
@@ -199,11 +228,11 @@ export default async function HomeScreen({
             );
           })}
         </ul>
-        {isTr && initialVocabulary.length > 0 ? (
+        {isTr && seoVocabulary.length > 0 ? (
           <>
             <h3>Word Lab Kelimeleri</h3>
             <ul>
-              {initialVocabulary.slice(0, 12).map((vocab) => (
+              {seoVocabulary.map((vocab) => (
                 <li key={vocab.id}>
                   <Link href={getTurkishWordHref(vocab)}>
                     {vocab.word} — {vocab.meaningTr}

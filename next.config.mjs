@@ -470,5 +470,7 @@ export default withSentryConfig(nextConfig, {
   },
   bundleSizeOptimizations: {
     excludeDebugStatements: true,
+    excludeReplayIframe: true,
+    excludeReplayShadowDOM: true,
   },
 });

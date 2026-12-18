@@ -153,3 +153,52 @@ test('GET /api/facts route and telemetry client follow opt-in vocabulary and cac
   const paginatedBody = telemetry.slice(paginatedStart, paginatedEnd);
   assert.doesNotMatch(paginatedBody, /cache:\s*['"]no-store['"]/);
 });
+
+test('lib/db.ts removes LIMIT 1000 vocab cap, migration 008 adds composite indexes, and serves cached active languages', async () => {
+  const dbSource = fs.readFileSync(path.join(root, 'lib/db.ts'), 'utf8');
+  const vocabUncachedStart = dbSource.indexOf('async function loadVocabularyWithSourceUncached');
+  const vocabUncachedEnd = dbSource.indexOf('export async function fetchVocabularyWithSourceServer');
+  assert.ok(vocabUncachedStart >= 0 && vocabUncachedEnd > vocabUncachedStart);
+  const vocabUncachedBody = dbSource.slice(vocabUncachedStart, vocabUncachedEnd);
+  assert.doesNotMatch(vocabUncachedBody, /LIMIT\s+1000/i);
+
+  const migration008 = fs.readFileSync(
+    path.join(root, 'migrations/008_facts_vocab_pagination_indexes.sql'),
+    'utf8'
+  );
+  assert.match(
+    migration008,
+    /CREATE INDEX IF NOT EXISTS idx_facts_created_id[\s\S]*?ON (?:public\.)?facts \(created_at DESC, id DESC\)/
+  );
+  assert.match(
+    migration008,
+    /CREATE INDEX IF NOT EXISTS idx_vocabulary_cards_created_word[\s\S]*?ON (?:public\.)?vocabulary_cards \(created_at DESC, word ASC\)/
+  );
+
+  const ensureSchemaStart = dbSource.indexOf('export async function ensureSchema()');
+  const ensureSchemaEnd = dbSource.indexOf('export const initDb = ensureSchema;');
+  assert.ok(ensureSchemaStart >= 0 && ensureSchemaEnd > ensureSchemaStart);
+  const ensureSchemaBody = dbSource.slice(ensureSchemaStart, ensureSchemaEnd);
+  assert.doesNotMatch(
+    ensureSchemaBody,
+    /\b(CREATE\s+(?:TABLE|INDEX)|ALTER\s+TABLE|DROP\s+(?:TABLE|INDEX)|pg_advisory_lock)\b/i
+  );
+  assert.match(dbSource, /export async function fetchPaginatedFactsWithSourceServer/);
+  assert.match(dbSource, /export async function fetchPaginatedVocabularyWithSourceServer/);
+  assert.match(dbSource, /export (?:const|async function) getActiveFactLanguagesServer/);
+
+  const layoutSource = fs.readFileSync(path.join(root, 'app/layout.tsx'), 'utf8');
+  assert.match(layoutSource, /getActiveFactLanguagesServer/);
+  assert.doesNotMatch(layoutSource, /getAllFactsServer/);
+
+  const homeScreenSource = fs.readFileSync(path.join(root, 'components/HomeScreen.tsx'), 'utf8');
+  assert.match(homeScreenSource, /const INITIAL_SSR_FACTS_LIMIT = 18;/);
+  assert.match(homeScreenSource, /const INITIAL_SSR_VOCAB_LIMIT = 24;/);
+  assert.match(homeScreenSource, /projectFactForFeed/);
+  assert.match(homeScreenSource, /fetchPaginatedFactsWithSourceServer/);
+
+  const homeClientSource = fs.readFileSync(path.join(root, 'components/HomeClient.tsx'), 'utf8');
+  assert.match(homeClientSource, /feedNextOffsetRef\.current = initialFacts\.length;/);
+  assert.match(homeClientSource, /if \(initialFacts\.length === 0 && !cancelled\)/);
+  assert.match(homeClientSource, /view:\s*'feed'/);
+});

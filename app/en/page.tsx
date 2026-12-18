@@ -4,9 +4,8 @@ import { getImageProps } from 'next/image';
 import HomeScreen from '@/components/HomeScreen';
 import { buildFeedRouteMetadata } from '@/lib/homeMetadata';
 import { resolveInitialHomeTab } from '@/lib/homeTab';
-import { getAllFactsServer } from '@/lib/db';
+import { fetchPaginatedFactsWithSourceServer } from '@/lib/db';
 import { staticPosterUrl } from '@/utils/cardMediaUrl';
-import { interleaveFactsByCategory } from '@/utils/factsData';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,7 +52,7 @@ export default async function EnglishHomePage({
   );
   const { tab: initialTab } = resolveInitialHomeTab(query);
   if (initialTab === 'explore') {
-    const facts = interleaveFactsByCategory(await getAllFactsServer());
+    const { facts } = await fetchPaginatedFactsWithSourceServer({ offset: 0, limit: 18 });
     const first = facts[0];
     preloadFirstPoster(
       first ? staticPosterUrl(first.gifUrl, first.posterUrl) : null,

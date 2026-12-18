@@ -5,7 +5,9 @@ import { Pool } from 'pg';
 import type { Language } from '@/i18n/translations';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { FeedSnapshotCache } from '@/lib/feedSnapshotCache';
+import { getIndexableFactLanguages } from '@/lib/factMultilingual';
 import { formatValueWithUnit } from '@/lib/formatUnit';
+import { ENABLED_LANG_CODES, type EnabledLanguageCode } from '@/lib/languages';
 import { computeSm2NextState, normalizeSrsItemType } from '@/lib/srs';
 import type {
   CategoryId,
@@ -19,7 +21,12 @@ import type {
   TimelineEventItem,
 } from '@/types/fact';
 import type { VocabPartOfSpeech, VocabularyCard } from '@/types/vocabulary';
-import { enrichFactWithGuessChallenge, getFactPrimarySlug, isRetiredDuplicateFact } from '@/utils/factsData';
+import {
+  enrichFactWithGuessChallenge,
+  getFactPrimarySlug,
+  interleaveFactsByCategory,
+  isRetiredDuplicateFact,
+} from '@/utils/factsData';
 import { getAllFacts, LEGACY_SLUG_TO_FACT_ID } from '@/utils/factsServerData';
 
 export interface DbFactRow {
@@ -224,6 +231,7 @@ declare global {
   var __scrollySeedFactsCache: SeedFactsCache | undefined;
   var __scrollyFactsSnapshotCache: FeedSnapshotCache<ServerFactsFetchResult> | undefined;
   var __scrollyVocabularySnapshotCache: FeedSnapshotCache<ServerVocabularyFetchResult> | undefined;
+  var __scrollyActiveFactLangsCache: FeedSnapshotCache<EnabledLanguageCode[]> | undefined;
 }
 
 export const DEFAULT_PG_STATEMENT_TIMEOUT_MS = 15_000;
@@ -1472,8 +1480,19 @@ function getVocabularySnapshotCache(): FeedSnapshotCache<ServerVocabularyFetchRe
   return globalThis.__scrollyVocabularySnapshotCache;
 }
 
+function getActiveFactLangsCache(): FeedSnapshotCache<EnabledLanguageCode[]> {
+  if (!globalThis.__scrollyActiveFactLangsCache) {
+    globalThis.__scrollyActiveFactLangsCache = new FeedSnapshotCache<EnabledLanguageCode[]>({
+      ttlMs: FEED_SNAPSHOT_TTL_MS,
+      shouldCache: (langs) => langs.length > 0,
+    });
+  }
+  return globalThis.__scrollyActiveFactLangsCache;
+}
+
 export function invalidateFactsSnapshotCache(): void {
   globalThis.__scrollyFactsSnapshotCache?.invalidate();
+  globalThis.__scrollyActiveFactLangsCache?.invalidate();
 }
 
 export function invalidateVocabularySnapshotCache(): void {
@@ -1558,6 +1577,234 @@ export const getAllFactsWithTimestampsServer = cache(
     return result.entries;
   }
 );
+
+async function loadActiveFactLanguagesUncached(): Promise<EnabledLanguageCode[]> {
+  const seedLangs = getIndexableFactLanguages(getSeedFactsCache().facts);
+  if (!hasDatabaseUrl()) {
+    return seedLangs;
+  }
+
+  try {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      await ensureSchema();
+    }
+    const pool = getPool();
+    const activeSet = new Set<EnabledLanguageCode>(seedLangs);
+    const [baseRes, transRes] = await Promise.all([
+      pool.query<{ has_tr: boolean; has_en: boolean }>(
+        `SELECT
+           EXISTS (
+             SELECT 1 FROM facts
+             WHERE title_tr IS NOT NULL AND TRIM(title_tr) <> ''
+               AND summary_tr IS NOT NULL AND TRIM(summary_tr) <> ''
+           ) AS has_tr,
+           EXISTS (
+             SELECT 1 FROM facts
+             WHERE title_en IS NOT NULL AND TRIM(title_en) <> ''
+               AND summary_en IS NOT NULL AND TRIM(summary_en) <> ''
+           ) AS has_en`
+      ),
+      pool.query<{ lang: string }>(
+        `SELECT DISTINCT t.key AS lang
+         FROM facts, jsonb_each(facts.translations) AS t(key, val)
+         WHERE facts.translations IS NOT NULL
+           AND jsonb_typeof(facts.translations) = 'object'
+           AND jsonb_typeof(t.val) = 'object'
+           AND NULLIF(TRIM(COALESCE(t.val->>'title', '')), '') IS NOT NULL
+           AND NULLIF(TRIM(COALESCE(t.val->>'factText', '')), '') IS NOT NULL`
+      ),
+    ]);
+
+    if (baseRes.rows[0]?.has_tr) activeSet.add('tr');
+    if (baseRes.rows[0]?.has_en) activeSet.add('en');
+    const enabledLookup = new Set<string>(ENABLED_LANG_CODES);
+    for (const row of transRes.rows) {
+      const code = row.lang?.trim().toLowerCase();
+      if (code && enabledLookup.has(code)) {
+        activeSet.add(code as EnabledLanguageCode);
+      }
+    }
+
+    const ordered = ENABLED_LANG_CODES.filter((code) => activeSet.has(code));
+    return ordered.length > 0 ? ordered : ['tr', 'en'];
+  } catch (err) {
+    console.warn('[lib/db] getActiveFactLanguagesServer fallback to seed languages:', err);
+    return seedLangs.length > 0 ? seedLangs : ['tr', 'en'];
+  }
+}
+
+export const getActiveFactLanguagesServer = cache(
+  async (): Promise<EnabledLanguageCode[]> => {
+    return getActiveFactLangsCache().getOrLoad(loadActiveFactLanguagesUncached);
+  }
+);
+
+export interface PaginatedFactsQueryOptions {
+  offset?: number;
+  limit?: number;
+  category?: CategoryId | null;
+  ids?: string[];
+}
+
+export interface PaginatedFactsServerResult {
+  source: 'postgres' | 'local';
+  facts: FactCard[];
+  total: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+}
+
+export async function fetchPaginatedFactsWithSourceServer(
+  options: PaginatedFactsQueryOptions = {}
+): Promise<PaginatedFactsServerResult> {
+  const seedFacts = getSeedFactsCache().facts.filter((fact) => !isRetiredDuplicateFact(fact));
+  const category = options.category ?? null;
+  const requestedIds = Array.isArray(options.ids)
+    ? Array.from(
+        new Set(
+          options.ids
+            .map((id) => id.trim())
+            .filter((id) => id.length > 0)
+        )
+      ).slice(0, 50)
+    : [];
+  const offset =
+    typeof options.offset === 'number' && Number.isFinite(options.offset) && options.offset >= 0
+      ? Math.floor(options.offset)
+      : 0;
+  const limit =
+    typeof options.limit === 'number' && Number.isFinite(options.limit) && options.limit > 0
+      ? Math.min(500, Math.floor(options.limit))
+      : 30;
+
+  const buildLocalPage = (source: 'postgres' | 'local'): PaginatedFactsServerResult => {
+    if (requestedIds.length > 0) {
+      const idSet = new Set(requestedIds);
+      const matched = seedFacts.filter(
+        (fact) =>
+          idSet.has(fact.id) ||
+          idSet.has(getFactPrimarySlug(fact)) ||
+          (fact.en?.slug ? idSet.has(fact.en.slug) : false) ||
+          (fact.tr?.slug ? idSet.has(fact.tr.slug) : false)
+      );
+      return {
+        source,
+        facts: matched,
+        total: matched.length,
+        offset: 0,
+        limit: matched.length || limit,
+        hasMore: false,
+      };
+    }
+
+    const ordered =
+      category !== null
+        ? seedFacts.filter((fact) => fact.category === category)
+        : interleaveFactsByCategory(seedFacts);
+    const sliced = ordered.slice(offset, offset + limit);
+    return {
+      source,
+      facts: sliced,
+      total: ordered.length,
+      offset,
+      limit,
+      hasMore: offset + sliced.length < ordered.length,
+    };
+  };
+
+  if (!hasDatabaseUrl()) {
+    return buildLocalPage('local');
+  }
+
+  try {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      await ensureSchema();
+    }
+    const pool = getPool();
+
+    if (requestedIds.length > 0) {
+      const numericIds = requestedIds
+        .filter((val) => /^\d+$/.test(val))
+        .map((val) => Number(val));
+      const res = await pool.query<DbFactRow>(
+        `SELECT * FROM facts
+         WHERE slug = ANY($1::text[])
+            OR ($2::int[] IS NOT NULL AND id = ANY($2::int[]))`,
+        [requestedIds, numericIds.length > 0 ? numericIds : null]
+      );
+      const seenIds = new Set<string>();
+      const hydrated: FactCard[] = [];
+      for (const row of res.rows) {
+        const card = mapDbRowToFactCard(row, seedFacts);
+        if (isRetiredDuplicateFact(card) || seenIds.has(card.id)) continue;
+        seenIds.add(card.id);
+        hydrated.push(card);
+      }
+      // Also match any requested IDs present only in local seed shards
+      const idSet = new Set(requestedIds);
+      for (const fact of seedFacts) {
+        if (seenIds.has(fact.id)) continue;
+        if (
+          idSet.has(fact.id) ||
+          idSet.has(getFactPrimarySlug(fact)) ||
+          (fact.en?.slug ? idSet.has(fact.en.slug) : false) ||
+          (fact.tr?.slug ? idSet.has(fact.tr.slug) : false)
+        ) {
+          seenIds.add(fact.id);
+          hydrated.push(fact);
+        }
+      }
+      return {
+        source: 'postgres',
+        facts: hydrated,
+        total: hydrated.length,
+        offset: 0,
+        limit: hydrated.length || limit,
+        hasMore: false,
+      };
+    }
+
+    const whereSql = category !== null ? 'WHERE category = $1' : '';
+    const countParams = category !== null ? [category] : [];
+    const pageParams = category !== null ? [category, limit, offset] : [limit, offset];
+    const limitParamIdx = category !== null ? 2 : 1;
+    const offsetParamIdx = category !== null ? 3 : 2;
+
+    const [countRes, rowsRes] = await Promise.all([
+      pool.query<{ total: string }>(`SELECT COUNT(*)::text AS total FROM facts ${whereSql}`, countParams),
+      pool.query<DbFactRow>(
+        `SELECT * FROM facts
+         ${whereSql}
+         ORDER BY created_at DESC, id DESC
+         LIMIT $${limitParamIdx} OFFSET $${offsetParamIdx}`,
+        pageParams
+      ),
+    ]);
+
+    const dbTotal = Number(countRes.rows[0]?.total ?? 0);
+    if (dbTotal === 0) {
+      return buildLocalPage('postgres');
+    }
+
+    const mapped = rowsRes.rows
+      .map((row) => mapDbRowToFactCard(row, seedFacts))
+      .filter((card) => !isRetiredDuplicateFact(card));
+    const orderedPage = category !== null ? mapped : interleaveFactsByCategory(mapped);
+
+    return {
+      source: 'postgres',
+      facts: orderedPage,
+      total: dbTotal,
+      offset,
+      limit,
+      hasMore: offset + rowsRes.rows.length < dbTotal,
+    };
+  } catch (err) {
+    console.error('[lib/db] fetchPaginatedFactsWithSourceServer fallback to static facts:', err);
+    return buildLocalPage('local');
+  }
+}
 
 // =========================================================================
 // Live Vocabulary Cards (Postgres `vocabulary_cards` + static fallback)
@@ -1876,8 +2123,7 @@ async function loadVocabularyWithSourceUncached(): Promise<ServerVocabularyFetch
               media_provider, media_mp4_url, media_poster_url, media_aspect_ratio,
               media_alternatives, visual_intent_queries, created_at
        FROM vocabulary_cards
-       ORDER BY created_at DESC, word ASC
-       LIMIT 1000`
+       ORDER BY created_at DESC, word ASC`
     );
     const dbCards = res.rows
       .map(mapDbVocabularyRow)
@@ -1891,6 +2137,136 @@ async function loadVocabularyWithSourceUncached(): Promise<ServerVocabularyFetch
 
 export async function fetchVocabularyWithSourceServer(): Promise<ServerVocabularyFetchResult> {
   return getVocabularySnapshotCache().getOrLoad(loadVocabularyWithSourceUncached);
+}
+
+export interface PaginatedVocabularyQueryOptions {
+  offset?: number;
+  limit?: number;
+  nativeLang?: string;
+  targetLang?: string;
+  cefrLevel?: string;
+}
+
+export interface PaginatedVocabularyServerResult {
+  source: 'postgres' | 'local';
+  vocabulary: VocabularyCard[];
+  total: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+}
+
+export async function fetchPaginatedVocabularyWithSourceServer(
+  options: PaginatedVocabularyQueryOptions = {}
+): Promise<PaginatedVocabularyServerResult> {
+  const nativeLang = options.nativeLang?.trim().toLowerCase() || undefined;
+  const targetLang = options.targetLang?.trim().toLowerCase() || undefined;
+  const cefrLevel = options.cefrLevel?.trim().toUpperCase() || undefined;
+  const offset =
+    typeof options.offset === 'number' && Number.isFinite(options.offset) && options.offset >= 0
+      ? Math.floor(options.offset)
+      : 0;
+  const limit =
+    typeof options.limit === 'number' && Number.isFinite(options.limit) && options.limit > 0
+      ? Math.min(200, Math.floor(options.limit))
+      : 24;
+
+  const filterStatic = (): VocabularyCard[] =>
+    getVocabularyFacts().filter((card) => {
+      const cardTarget = (card.targetLang || 'en').toLowerCase();
+      const cardNative = (card.nativeLang || 'tr').toLowerCase();
+      if (targetLang && cardTarget !== targetLang) return false;
+      if (nativeLang && cardNative !== nativeLang) return false;
+      if (cefrLevel && cefrLevel !== 'ALL') {
+        const tokens = (card.cefrLevel || 'B2').toUpperCase().split(/[^A-Z0-9]+/);
+        if (!tokens.includes(cefrLevel)) return false;
+      }
+      return true;
+    });
+
+  const buildLocalPage = (source: 'postgres' | 'local'): PaginatedVocabularyServerResult => {
+    const filtered = filterStatic();
+    const sliced = filtered.slice(offset, offset + limit);
+    return {
+      source,
+      vocabulary: sliced,
+      total: filtered.length,
+      offset,
+      limit,
+      hasMore: offset + sliced.length < filtered.length,
+    };
+  };
+
+  if (!hasDatabaseUrl()) {
+    return buildLocalPage('local');
+  }
+
+  try {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      await ensureSchema();
+    }
+    const pool = getPool();
+    const clauses: string[] = [];
+    const filterParams: unknown[] = [];
+    if (targetLang) {
+      filterParams.push(targetLang);
+      clauses.push(`LOWER(COALESCE(target_lang, 'en')) = $${filterParams.length}`);
+    }
+    if (nativeLang) {
+      filterParams.push(nativeLang);
+      clauses.push(`LOWER(COALESCE(native_lang, 'tr')) = $${filterParams.length}`);
+    }
+    if (cefrLevel && cefrLevel !== 'ALL') {
+      filterParams.push(`%${cefrLevel}%`);
+      clauses.push(`UPPER(COALESCE(cefr_level, 'B2')) LIKE $${filterParams.length}`);
+    }
+    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const pageParams = [...filterParams, limit, offset];
+    const limitIdx = filterParams.length + 1;
+    const offsetIdx = filterParams.length + 2;
+
+    const [countRes, rowsRes] = await Promise.all([
+      pool.query<{ total: string }>(
+        `SELECT COUNT(*)::text AS total FROM vocabulary_cards ${whereSql}`,
+        filterParams
+      ),
+      pool.query<DbVocabularyRow>(
+        `SELECT id, word, phonetic, part_of_speech, cefr_level, synonyms,
+                meaning_tr, definition_en, example_en, example_tr,
+                quiz_options, correct_index, gif_url, gif_query,
+                media_type, media_source, media_credit, poster_url,
+                target_lang, native_lang, romanization, exam_tags, nuance_native,
+                media_provider, media_mp4_url, media_poster_url, media_aspect_ratio,
+                media_alternatives, visual_intent_queries, created_at
+         FROM vocabulary_cards
+         ${whereSql}
+         ORDER BY created_at DESC, word ASC
+         LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+        pageParams
+      ),
+    ]);
+
+    const dbTotal = Number(countRes.rows[0]?.total ?? 0);
+    if (dbTotal === 0) {
+      return buildLocalPage('postgres');
+    }
+
+    const dbCards = rowsRes.rows
+      .map(mapDbVocabularyRow)
+      .filter((card): card is VocabularyCard => card !== null);
+
+    return {
+      source: 'postgres',
+      vocabulary: dbCards,
+      total: dbTotal,
+      offset,
+      limit,
+      hasMore: offset + rowsRes.rows.length < dbTotal,
+    };
+  } catch (err) {
+    console.warn('[lib/db] fetchPaginatedVocabularyWithSourceServer fallback to local:', err);
+    return buildLocalPage('local');
+  }
 }
 
 // =========================================================================
@@ -2277,36 +2653,50 @@ export interface VocabularyFilterOptions {
   targetLang?: string;
   cefrLevel?: string;
   limit?: number;
+  offset?: number;
 }
 
 export async function getVocabularyCardsFilteredServer(
   options: VocabularyFilterOptions = {}
-): Promise<ServerVocabularyFetchResult> {
+): Promise<ServerVocabularyFetchResult & { total?: number; hasMore?: boolean }> {
   const nativeLang = options.nativeLang?.trim().toLowerCase() || undefined;
   const targetLang = options.targetLang?.trim().toLowerCase() || undefined;
   const cefrLevel = options.cefrLevel?.trim().toUpperCase() || undefined;
+  const offset =
+    typeof options.offset === 'number' && Number.isFinite(options.offset) && options.offset >= 0
+      ? Math.floor(options.offset)
+      : 0;
   const limit =
     typeof options.limit === 'number' && options.limit > 0
       ? Math.min(1000, Math.floor(options.limit))
       : 500;
 
-  const filterLocal = (cards: VocabularyCard[]): VocabularyCard[] =>
-    cards
-      .filter((card) => {
-        const cardTarget = (card.targetLang || 'en').toLowerCase();
-        const cardNative = (card.nativeLang || 'tr').toLowerCase();
-        if (targetLang && cardTarget !== targetLang) return false;
-        if (nativeLang && cardNative !== nativeLang) return false;
-        if (cefrLevel && cefrLevel !== 'ALL') {
-          const tokens = (card.cefrLevel || 'B2').toUpperCase().split(/[^A-Z0-9]+/);
-          if (!tokens.includes(cefrLevel)) return false;
-        }
-        return true;
-      })
-      .slice(0, limit);
+  const filterLocal = (cards: VocabularyCard[]): { items: VocabularyCard[]; total: number } => {
+    const matched = cards.filter((card) => {
+      const cardTarget = (card.targetLang || 'en').toLowerCase();
+      const cardNative = (card.nativeLang || 'tr').toLowerCase();
+      if (targetLang && cardTarget !== targetLang) return false;
+      if (nativeLang && cardNative !== nativeLang) return false;
+      if (cefrLevel && cefrLevel !== 'ALL') {
+        const tokens = (card.cefrLevel || 'B2').toUpperCase().split(/[^A-Z0-9]+/);
+        if (!tokens.includes(cefrLevel)) return false;
+      }
+      return true;
+    });
+    return {
+      items: matched.slice(offset, offset + limit),
+      total: matched.length,
+    };
+  };
 
   if (!hasDatabaseUrl()) {
-    return { source: 'local', vocabulary: filterLocal(getVocabularyFacts()) };
+    const local = filterLocal(getVocabularyFacts());
+    return {
+      source: 'local',
+      vocabulary: local.items,
+      total: local.total,
+      hasMore: offset + local.items.length < local.total,
+    };
   }
 
   try {
@@ -2315,46 +2705,73 @@ export async function getVocabularyCardsFilteredServer(
     }
     const pool = getPool();
     const clauses: string[] = [];
-    const params: unknown[] = [];
+    const filterParams: unknown[] = [];
     if (targetLang) {
-      params.push(targetLang);
-      clauses.push(`LOWER(COALESCE(target_lang, 'en')) = $${params.length}`);
+      filterParams.push(targetLang);
+      clauses.push(`LOWER(COALESCE(target_lang, 'en')) = $${filterParams.length}`);
     }
     if (nativeLang) {
-      params.push(nativeLang);
-      clauses.push(`LOWER(COALESCE(native_lang, 'tr')) = $${params.length}`);
+      filterParams.push(nativeLang);
+      clauses.push(`LOWER(COALESCE(native_lang, 'tr')) = $${filterParams.length}`);
     }
     if (cefrLevel && cefrLevel !== 'ALL') {
-      params.push(`%${cefrLevel}%`);
-      clauses.push(`UPPER(COALESCE(cefr_level, 'B2')) LIKE $${params.length}`);
+      filterParams.push(`%${cefrLevel}%`);
+      clauses.push(`UPPER(COALESCE(cefr_level, 'B2')) LIKE $${filterParams.length}`);
     }
-    params.push(limit);
     const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-    const res = await pool.query<DbVocabularyRow>(
-      `SELECT id, word, phonetic, part_of_speech, cefr_level, synonyms,
-              meaning_tr, definition_en, example_en, example_tr,
-              quiz_options, correct_index, gif_url, gif_query,
-              media_type, media_source, media_credit, poster_url,
-              target_lang, native_lang, romanization, exam_tags, nuance_native,
-              media_provider, media_mp4_url, media_poster_url, media_aspect_ratio,
-              media_alternatives, visual_intent_queries, created_at
-       FROM vocabulary_cards
-       ${whereSql}
-       ORDER BY created_at DESC, word ASC
-       LIMIT $${params.length}`,
-      params
-    );
+    const pageParams = [...filterParams, limit, offset];
+    const limitIdx = filterParams.length + 1;
+    const offsetIdx = filterParams.length + 2;
 
+    const [countRes, res] = await Promise.all([
+      pool.query<{ total: string }>(
+        `SELECT COUNT(*)::text AS total FROM vocabulary_cards ${whereSql}`,
+        filterParams
+      ),
+      pool.query<DbVocabularyRow>(
+        `SELECT id, word, phonetic, part_of_speech, cefr_level, synonyms,
+                meaning_tr, definition_en, example_en, example_tr,
+                quiz_options, correct_index, gif_url, gif_query,
+                media_type, media_source, media_credit, poster_url,
+                target_lang, native_lang, romanization, exam_tags, nuance_native,
+                media_provider, media_mp4_url, media_poster_url, media_aspect_ratio,
+                media_alternatives, visual_intent_queries, created_at
+         FROM vocabulary_cards
+         ${whereSql}
+         ORDER BY created_at DESC, word ASC
+         LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+        pageParams
+      ),
+    ]);
+
+    const dbTotal = Number(countRes.rows[0]?.total ?? 0);
     const dbCards = res.rows
       .map(mapDbVocabularyRow)
       .filter((card): card is VocabularyCard => card !== null);
-    if (dbCards.length > 0) {
-      return { source: 'postgres', vocabulary: dbCards };
+    if (dbTotal > 0) {
+      return {
+        source: 'postgres',
+        vocabulary: dbCards,
+        total: dbTotal,
+        hasMore: offset + res.rows.length < dbTotal,
+      };
     }
-    return { source: 'postgres', vocabulary: filterLocal(getVocabularyFacts()) };
+    const local = filterLocal(getVocabularyFacts());
+    return {
+      source: 'postgres',
+      vocabulary: local.items,
+      total: local.total,
+      hasMore: offset + local.items.length < local.total,
+    };
   } catch (err) {
     console.warn('[lib/db] getVocabularyCardsFilteredServer fallback to local:', err);
-    return { source: 'local', vocabulary: filterLocal(getVocabularyFacts()) };
+    const local = filterLocal(getVocabularyFacts());
+    return {
+      source: 'local',
+      vocabulary: local.items,
+      total: local.total,
+      hasMore: offset + local.items.length < local.total,
+    };
   }
 }
 
