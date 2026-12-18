@@ -182,6 +182,7 @@ test('scrubSentryLog redacts emails, tokens, and OTP fields in logs', () => {
 test('Sentry runtime configs enforce 384MB server guardrails, logs, session replay, and instrumentation hooks', () => {
   const serverCfg = fs.readFileSync(path.join(root, 'sentry.server.config.ts'), 'utf8');
   assert.ok(!serverCfg.includes('nodeProfilingIntegration'));
+  assert.ok(serverCfg.includes('release:'));
   assert.ok(serverCfg.includes('scrubSentryEvent'));
   assert.ok(serverCfg.includes('scrubSentryLog'));
   assert.ok(serverCfg.includes('serveTunnelIntegration'));
@@ -192,6 +193,7 @@ test('Sentry runtime configs enforce 384MB server guardrails, logs, session repl
   assert.ok(!clientCfg.includes('import * as Sentry'));
   assert.ok(!clientCfg.includes('feedbackIntegration'));
   assert.ok(!/import\s*\{[^}]*\breplayIntegration\b[^}]*\}\s*from/.test(clientCfg));
+  assert.ok(clientCfg.includes('release:'));
   assert.ok(clientCfg.includes("import('@/lib/sentryLazyReplay')"));
   assert.ok(clientCfg.includes('requestIdleCallback'));
   assert.ok(clientCfg.includes('replaysSessionSampleRate'));
@@ -214,9 +216,22 @@ test('Sentry runtime configs enforce 384MB server guardrails, logs, session repl
   assert.ok(sentryClient.includes('captureException'));
 
   const edgeCfg = fs.readFileSync(path.join(root, 'sentry.edge.config.ts'), 'utf8');
+  assert.ok(edgeCfg.includes('release:'));
   assert.ok(edgeCfg.includes('scrubSentryEvent'));
   assert.ok(edgeCfg.includes('scrubSentryLog'));
   assert.ok(edgeCfg.includes('consoleLoggingIntegration'));
+
+  const nextCfg = fs.readFileSync(path.join(root, 'next.config.mjs'), 'utf8');
+  assert.ok(nextCfg.includes("process.env.SENTRY_PROJECT || 'scrolly-live'"));
+  assert.ok(nextCfg.includes('excludeReplayIframe: true'));
+  assert.ok(nextCfg.includes('excludeReplayShadowDOM: true'));
+  assert.ok(!nextCfg.includes('excludeReplayCompressionWorker: true'));
+  assert.ok(nextCfg.includes('Content-Security-Policy'));
+
+  const adsTxt = fs.readFileSync(path.join(root, 'public/ads.txt'), 'utf8');
+  assert.ok(adsTxt.trim().length > 0);
+  const robotsTs = fs.readFileSync(path.join(root, 'app/robots.ts'), 'utf8');
+  assert.ok(robotsTs.includes('sitemap'));
 
   const instrumentation = fs.readFileSync(path.join(root, 'instrumentation.ts'), 'utf8');
   assert.ok(instrumentation.includes('export const onRequestError = Sentry.captureRequestError'));
