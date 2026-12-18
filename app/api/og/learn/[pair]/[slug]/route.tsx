@@ -1,4 +1,3 @@
-import { ImageResponse } from 'next/og';
 import BrandLogo from '@/components/BrandLogo';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { getVocabularyCardsFilteredServer } from '@/lib/db';
@@ -7,6 +6,7 @@ import {
   normalizeEnabledLanguage,
   type EnabledLanguageCode,
 } from '@/lib/languages';
+import { renderSafeOgImage } from '@/lib/ogImageResponse';
 import type { VocabularyCard } from '@/types/vocabulary';
 
 export const dynamic = 'force-dynamic';
@@ -104,7 +104,7 @@ export async function GET(
   const isWordRtl = targetMeta?.dir === 'rtl';
 
   if (isStory) {
-    return new ImageResponse(
+    return renderSafeOgImage(
       (
         <div
           style={{
@@ -269,7 +269,7 @@ export async function GET(
                 }}
               >
                 <span style={{ fontSize: '30px', fontWeight: 600, lineHeight: 1.4, color: '#F8FAFC' }}>
-                  &ldquo;{truncateText(example, 130)}&rdquo;
+                  {`“${truncateText(example, 130)}”`}
                 </span>
                 {nuance ? (
                   <span style={{ fontSize: '25px', fontWeight: 600, color: '#94A3B8' }}>
@@ -312,8 +312,7 @@ export async function GET(
                     Scrolly Word Lab
                   </span>
                   <span style={{ fontSize: '22px', fontWeight: 700, color: '#94A3B8' }}>
-                    {nativeMeta?.nativeName || nativeLang.toUpperCase()} →{' '}
-                    {targetMeta?.nativeName || targetLang.toUpperCase()}
+                    {`${nativeMeta?.nativeName || nativeLang.toUpperCase()} → ${targetMeta?.nativeName || targetLang.toUpperCase()}`}
                   </span>
                 </div>
               </div>
@@ -328,12 +327,15 @@ export async function GET(
         width: 1080,
         height: 1920,
         headers: CACHE_HEADERS,
+        fallbackKicker: labLabel,
+        fallbackTitle: word,
+        fallbackSubtitle: meaning || ctaLabel,
       }
     );
   }
 
   // Default 1200x630 Card
-  return new ImageResponse(
+  return renderSafeOgImage(
     (
       <div
         style={{
@@ -438,7 +440,7 @@ export async function GET(
 
             {example ? (
               <div style={{ display: 'flex', fontSize: '24px', fontWeight: 600, color: '#CBD5E1' }}>
-                &ldquo;{truncateText(example, 110)}&rdquo;
+                {`“${truncateText(example, 110)}”`}
               </div>
             ) : null}
           </div>
@@ -479,6 +481,9 @@ export async function GET(
       width: 1200,
       height: 630,
       headers: CACHE_HEADERS,
+      fallbackKicker: labLabel,
+      fallbackTitle: word,
+      fallbackSubtitle: meaning || ctaLabel,
     }
   );
 }

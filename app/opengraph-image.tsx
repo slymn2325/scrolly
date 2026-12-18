@@ -1,13 +1,13 @@
-import { ImageResponse } from 'next/og';
 import BrandLogo from '@/components/BrandLogo';
+import { renderSafeOgImage } from '@/lib/ogImageResponse';
 
 export const runtime = 'nodejs';
 export const alt = 'Scrolly — Reels Tarzı İki Dilli Mikro Keşif Platformu';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
-export default function OpenGraphImage() {
-  return new ImageResponse(
+export default async function OpenGraphImage() {
+  return renderSafeOgImage(
     (
       <div
         style={{
@@ -92,6 +92,11 @@ export default function OpenGraphImage() {
         </div>
       </div>
     ),
-    { ...size }
+    {
+      ...size,
+      fallbackKicker: 'SCROLLY · TR / EN',
+      fallbackTitle: 'Tek Saniyede Bilimsel Mikro Keşifler',
+      fallbackSubtitle: 'Uzay, Doğa, Bilim, Tarih, İnsan Vücudu ve TR/EN Dil Öğrenme · scrolly.live',
+    }
   );
 }

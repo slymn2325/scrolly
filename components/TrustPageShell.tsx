@@ -11,19 +11,26 @@ import { safeJsonLdStringify } from '@/lib/originPolicy';
 type TrustRoutePath =
   | '/about'
   | '/terms'
+  | '/cookies'
   | '/contact'
   | '/hakkimizda'
   | '/gizlilik-politikasi'
   | '/kullanim-kosullari'
+  | '/cerez-politikasi'
   | '/iletisim';
 
-const ENGLISH_EQUIVALENT_PATH: Record<TrustRoutePath, '/about' | '/privacy' | '/terms' | '/contact'> = {
+const ENGLISH_EQUIVALENT_PATH: Record<
+  TrustRoutePath,
+  '/about' | '/privacy' | '/terms' | '/cookies' | '/contact'
+> = {
   '/about': '/about',
   '/terms': '/terms',
+  '/cookies': '/cookies',
   '/contact': '/contact',
   '/hakkimizda': '/about',
   '/gizlilik-politikasi': '/privacy',
   '/kullanim-kosullari': '/terms',
+  '/cerez-politikasi': '/cookies',
   '/iletisim': '/contact',
 };
 
@@ -31,6 +38,7 @@ const TURKISH_CANONICAL_PATHS = new Set<TrustRoutePath>([
   '/hakkimizda',
   '/gizlilik-politikasi',
   '/kullanim-kosullari',
+  '/cerez-politikasi',
   '/iletisim',
 ]);
 

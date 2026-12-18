@@ -1,6 +1,6 @@
-import { ImageResponse } from 'next/og';
 import BrandLogo from '@/components/BrandLogo';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import { renderSafeOgImage } from '@/lib/ogImageResponse';
 import { dailyPuzzleNumber, istanbulTodayIso, parseIsoDate } from '@/utils/viralShare';
 
 export const dynamic = 'force-dynamic';
@@ -93,7 +93,7 @@ export async function GET(request: Request) {
     : 'Play today’s 3 guesses → scrolly.live/daily';
 
   if (isStory) {
-    return new ImageResponse(
+    return renderSafeOgImage(
       (
         <div
           style={{
@@ -233,7 +233,7 @@ export async function GET(request: Request) {
                         gap: '8px',
                       }}
                     >
-                      <span style={{ fontSize: '42px', fontWeight: 800 }}>#{idx + 1}</span>
+                      <span style={{ fontSize: '42px', fontWeight: 800 }}>{`#${idx + 1}`}</span>
                       <span style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '0.06em' }}>
                         {palette.label}
                       </span>
@@ -290,12 +290,15 @@ export async function GET(request: Request) {
         width: 1080,
         height: 1920,
         headers: CACHE_HEADERS,
+        fallbackKicker: kicker,
+        fallbackTitle: title,
+        fallbackSubtitle: subtitle,
       }
     );
   }
 
   // Default 1200x630 Card
-  return new ImageResponse(
+  return renderSafeOgImage(
     (
       <div
         style={{
@@ -377,7 +380,7 @@ export async function GET(request: Request) {
                         fontWeight: 800,
                       }}
                     >
-                      #{idx + 1}
+                      {`#${idx + 1}`}
                     </div>
                   );
                 })}
@@ -443,6 +446,9 @@ export async function GET(request: Request) {
       width: 1200,
       height: 630,
       headers: CACHE_HEADERS,
+      fallbackKicker: kicker,
+      fallbackTitle: title,
+      fallbackSubtitle: subtitle,
     }
   );
 }

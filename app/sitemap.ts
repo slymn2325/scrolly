@@ -87,9 +87,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.4,
       alternates: {
         languages: {
-          tr: `${CANONICAL_ORIGIN}/about?lang=tr`,
+          tr: `${CANONICAL_ORIGIN}/hakkimizda`,
           en: `${CANONICAL_ORIGIN}/about?lang=en`,
-          'x-default': `${CANONICAL_ORIGIN}/about`,
+          'x-default': `${CANONICAL_ORIGIN}/hakkimizda`,
         },
       },
     },
@@ -100,9 +100,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.4,
       alternates: {
         languages: {
-          tr: `${CANONICAL_ORIGIN}/privacy?lang=tr`,
+          tr: `${CANONICAL_ORIGIN}/gizlilik-politikasi`,
           en: `${CANONICAL_ORIGIN}/privacy?lang=en`,
-          'x-default': `${CANONICAL_ORIGIN}/privacy`,
+          'x-default': `${CANONICAL_ORIGIN}/gizlilik-politikasi`,
         },
       },
     },
@@ -113,9 +113,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.4,
       alternates: {
         languages: {
-          tr: `${CANONICAL_ORIGIN}/terms?lang=tr`,
+          tr: `${CANONICAL_ORIGIN}/kullanim-kosullari`,
           en: `${CANONICAL_ORIGIN}/terms?lang=en`,
-          'x-default': `${CANONICAL_ORIGIN}/terms`,
+          'x-default': `${CANONICAL_ORIGIN}/kullanim-kosullari`,
+        },
+      },
+    },
+    {
+      url: `${CANONICAL_ORIGIN}/cookies`,
+      lastModified: STATIC_COPY_UPDATED,
+      changeFrequency: 'monthly',
+      priority: 0.4,
+      alternates: {
+        languages: {
+          tr: `${CANONICAL_ORIGIN}/cerez-politikasi`,
+          en: `${CANONICAL_ORIGIN}/cookies?lang=en`,
+          'x-default': `${CANONICAL_ORIGIN}/cerez-politikasi`,
         },
       },
     },
@@ -126,9 +139,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.4,
       alternates: {
         languages: {
-          tr: `${CANONICAL_ORIGIN}/contact?lang=tr`,
+          tr: `${CANONICAL_ORIGIN}/iletisim`,
           en: `${CANONICAL_ORIGIN}/contact?lang=en`,
-          'x-default': `${CANONICAL_ORIGIN}/contact`,
+          'x-default': `${CANONICAL_ORIGIN}/iletisim`,
         },
       },
     },
@@ -137,24 +150,65 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: STATIC_COPY_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.5,
+      alternates: {
+        languages: {
+          tr: `${CANONICAL_ORIGIN}/hakkimizda`,
+          en: `${CANONICAL_ORIGIN}/about?lang=en`,
+          'x-default': `${CANONICAL_ORIGIN}/hakkimizda`,
+        },
+      },
     },
     {
       url: `${CANONICAL_ORIGIN}/gizlilik-politikasi`,
       lastModified: STATIC_COPY_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.5,
+      alternates: {
+        languages: {
+          tr: `${CANONICAL_ORIGIN}/gizlilik-politikasi`,
+          en: `${CANONICAL_ORIGIN}/privacy?lang=en`,
+          'x-default': `${CANONICAL_ORIGIN}/gizlilik-politikasi`,
+        },
+      },
     },
     {
       url: `${CANONICAL_ORIGIN}/kullanim-kosullari`,
       lastModified: STATIC_COPY_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.5,
+      alternates: {
+        languages: {
+          tr: `${CANONICAL_ORIGIN}/kullanim-kosullari`,
+          en: `${CANONICAL_ORIGIN}/terms?lang=en`,
+          'x-default': `${CANONICAL_ORIGIN}/kullanim-kosullari`,
+        },
+      },
+    },
+    {
+      url: `${CANONICAL_ORIGIN}/cerez-politikasi`,
+      lastModified: STATIC_COPY_UPDATED,
+      changeFrequency: 'monthly',
+      priority: 0.5,
+      alternates: {
+        languages: {
+          tr: `${CANONICAL_ORIGIN}/cerez-politikasi`,
+          en: `${CANONICAL_ORIGIN}/cookies?lang=en`,
+          'x-default': `${CANONICAL_ORIGIN}/cerez-politikasi`,
+        },
+      },
     },
     {
       url: `${CANONICAL_ORIGIN}/iletisim`,
       lastModified: STATIC_COPY_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.5,
+      alternates: {
+        languages: {
+          tr: `${CANONICAL_ORIGIN}/iletisim`,
+          en: `${CANONICAL_ORIGIN}/contact?lang=en`,
+          'x-default': `${CANONICAL_ORIGIN}/iletisim`,
+        },
+      },
     },
   ];
 

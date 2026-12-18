@@ -31,7 +31,8 @@ function buildLegalHref(
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const query = await searchParams;
   const lang = resolveLang(query?.lang);
-  const canonicalUrl = 'https://scrolly.live/terms';
+  const canonicalUrl =
+    lang === 'en' ? 'https://scrolly.live/terms?lang=en' : 'https://scrolly.live/terms';
   const title = fitDocumentTitle(
     lang === 'en'
       ? 'Terms of Use & Educational Disclaimer Policy | Scrolly'
@@ -49,9 +50,9 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     alternates: {
       canonical: canonicalUrl,
       languages: {
-        tr: `${canonicalUrl}?lang=tr`,
-        en: `${canonicalUrl}?lang=en`,
-        'x-default': canonicalUrl,
+        tr: 'https://scrolly.live/kullanim-kosullari',
+        en: 'https://scrolly.live/terms?lang=en',
+        'x-default': 'https://scrolly.live/kullanim-kosullari',
       },
     },
     openGraph: {
@@ -183,8 +184,8 @@ export default async function TermsPage({ searchParams }: PageProps) {
       }
       updatedLabel={
         isEn
-          ? 'Effective: November 2026 • scrolly.live • contact@scrolly.live'
-          : 'Yürürlük: Kasım 2026 • scrolly.live • contact@scrolly.live'
+          ? 'Effective: December 2026 • scrolly.live • contact@scrolly.live'
+          : 'Yürürlük: Aralık 2026 • scrolly.live • contact@scrolly.live'
       }
       breadcrumbLabel={isEn ? 'Terms of Use' : 'Kullanım Koşulları'}
       jsonLd={jsonLd}

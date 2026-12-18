@@ -2,6 +2,9 @@ import type { MetadataRoute } from 'next';
 
 const AI_AND_SEARCH_BOTS = [
   'Googlebot',
+  'AdsBot-Google',
+  'AdsBot-Google-Mobile',
+  'Mediapartners-Google',
   'Bingbot',
   'OAI-SearchBot',
   'ChatGPT-User',
@@ -13,13 +16,20 @@ const AI_AND_SEARCH_BOTS = [
 
 const PUBLIC_ALLOW_PATHS = [
   '/',
+  '/ads.txt',
   '/kart/',
   '/kategori/',
   '/kelime/',
   '/hakkimizda',
   '/gizlilik-politikasi',
   '/kullanim-kosullari',
+  '/cerez-politikasi',
   '/iletisim',
+  '/about',
+  '/privacy',
+  '/terms',
+  '/cookies',
+  '/contact',
   '/fact/',
   '/category/',
   '/collections/',

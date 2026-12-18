@@ -33,7 +33,8 @@ function buildLegalHref(
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const query = await searchParams;
   const lang = resolveLang(query?.lang);
-  const canonicalUrl = 'https://scrolly.live/contact';
+  const canonicalUrl =
+    lang === 'en' ? 'https://scrolly.live/contact?lang=en' : 'https://scrolly.live/contact';
   const title = fitDocumentTitle(
     lang === 'en'
       ? 'Contact Scrolly & Report Source Corrections | scrolly.live'
@@ -51,9 +52,9 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     alternates: {
       canonical: canonicalUrl,
       languages: {
-        tr: `${canonicalUrl}?lang=tr`,
-        en: `${canonicalUrl}?lang=en`,
-        'x-default': canonicalUrl,
+        tr: 'https://scrolly.live/iletisim',
+        en: 'https://scrolly.live/contact?lang=en',
+        'x-default': 'https://scrolly.live/iletisim',
       },
     },
     openGraph: {

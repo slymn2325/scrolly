@@ -1,7 +1,7 @@
-import { ImageResponse } from 'next/og';
 import BrandLogo from '@/components/BrandLogo';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { getFactBySlugServer } from '@/lib/db';
+import { renderSafeOgImage } from '@/lib/ogImageResponse';
 import type { FactCard } from '@/types/fact';
 import { resolveEditorialAccent } from '@/utils/storyCanvasGenerator';
 
@@ -31,7 +31,7 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
     summaryTextRaw.length > 130 ? `${summaryTextRaw.slice(0, 127)}...` : summaryTextRaw;
   const sourceName = content?.sourceName || fact?.sourceName || content?.sourceHint || 'scrolly.live';
 
-  return new ImageResponse(
+  return renderSafeOgImage(
     (
       <div
         style={{
@@ -133,18 +133,23 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
               }}
             >
               <span>
-                {copy.source}: {sourceName}
+                {`${copy.source}: ${sourceName}`}
               </span>
             </div>
           </div>
         </div>
       </div>
     ),
-    { ...factOgSize }
+    {
+      ...factOgSize,
+      fallbackKicker: catMeta.label[lang],
+      fallbackTitle: titleText,
+      fallbackSubtitle: summaryText,
+    }
   );
 }
 
 export async function loadFactOpenGraphImage(slug: string, lang: Language) {
-  const fact = await getFactBySlugServer(slug);
+  const fact = await getFactBySlugServer(slug).catch(() => null);
   return renderFactOpenGraphImage(fact ?? null, lang);
 }

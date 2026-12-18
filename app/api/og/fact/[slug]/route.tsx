@@ -1,8 +1,8 @@
-import { ImageResponse } from 'next/og';
 import BrandLogo from '@/components/BrandLogo';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { getFactBySlugServer } from '@/lib/db';
 import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import { renderSafeOgImage } from '@/lib/ogImageResponse';
 import type { FactCard } from '@/types/fact';
 import { resolveEditorialAccent } from '@/utils/storyCanvasGenerator';
 
@@ -114,7 +114,7 @@ export async function GET(
     const storyBody = truncateText(factText, 240);
     const storyPrompt = guessPrompt ? truncateText(guessPrompt, 120) : '';
 
-    return new ImageResponse(
+    return renderSafeOgImage(
       (
         <div
           style={{
@@ -310,7 +310,7 @@ export async function GET(
                   }}
                 >
                   <span>
-                    {fallbackCopy.sourceLabel}: {truncateText(sourceName, 28)}
+                    {`${fallbackCopy.sourceLabel}: ${truncateText(sourceName, 28)}`}
                   </span>
                 </div>
               </div>
@@ -322,6 +322,9 @@ export async function GET(
         width: 1080,
         height: 1920,
         headers: CACHE_HEADERS,
+        fallbackKicker: fallbackCopy.badge,
+        fallbackTitle: storyTitle,
+        fallbackSubtitle: storyBody,
       }
     );
   }
@@ -330,7 +333,7 @@ export async function GET(
   const cardTitle = truncateText(title, 96);
   const cardSummary = truncateText(factText, 138);
 
-  return new ImageResponse(
+  return renderSafeOgImage(
     (
       <div
         style={{
@@ -453,7 +456,7 @@ export async function GET(
               }}
             >
               <span>
-                {fallbackCopy.sourceLabel}: {truncateText(sourceName, 36)}
+                {`${fallbackCopy.sourceLabel}: ${truncateText(sourceName, 36)}`}
               </span>
             </div>
           </div>
@@ -464,6 +467,9 @@ export async function GET(
       width: 1200,
       height: 630,
       headers: CACHE_HEADERS,
+      fallbackKicker: fallbackCopy.badge,
+      fallbackTitle: cardTitle,
+      fallbackSubtitle: cardSummary,
     }
   );
 }

@@ -1,4 +1,3 @@
-import { ImageResponse } from 'next/og';
 import BrandLogo from '@/components/BrandLogo';
 import { getCategoryMeta } from '@/i18n/translations';
 import { getScrollaRoomServer } from '@/lib/duelServer';
@@ -9,6 +8,7 @@ import {
   normalizeRoomMode,
 } from '@/lib/duelStore';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import { renderSafeOgImage } from '@/lib/ogImageResponse';
 
 export const dynamic = 'force-dynamic';
 
@@ -142,7 +142,7 @@ export async function GET(request: Request) {
   const medalBgs = ['#FEF3C7', '#F1F5F9', '#FDE68A'];
 
   if (isStory) {
-    return new ImageResponse(
+    return renderSafeOgImage(
       (
         <div
           style={{
@@ -192,7 +192,7 @@ export async function GET(request: Request) {
                   fontWeight: 800,
                 }}
               >
-                {catMeta.emoji} {categoryLabel}
+                {`${catMeta.emoji} ${categoryLabel}`}
               </span>
               {code ? (
                 <span
@@ -206,7 +206,7 @@ export async function GET(request: Request) {
                     letterSpacing: '0.12em',
                   }}
                 >
-                  #{code}
+                  {`#${code}`}
                 </span>
               ) : null}
             </div>
@@ -292,7 +292,7 @@ export async function GET(request: Request) {
                           color: isArena ? '#FBBF24' : '#4F46E5',
                         }}
                       >
-                        {entry.score} XP
+                        {`${entry.score} XP`}
                       </span>
                     </div>
                   ))}
@@ -375,12 +375,15 @@ export async function GET(request: Request) {
         width: 1080,
         height: 1920,
         headers: CACHE_HEADERS,
+        fallbackKicker: kicker,
+        fallbackTitle: title,
+        fallbackSubtitle: subtitle,
       }
     );
   }
 
   // Default 1200x630 Card
-  return new ImageResponse(
+  return renderSafeOgImage(
     (
       <div
         style={{
@@ -438,7 +441,7 @@ export async function GET(request: Request) {
                   fontWeight: 800,
                 }}
               >
-                {catMeta.emoji} {categoryLabel}
+                {`${catMeta.emoji} ${categoryLabel}`}
               </span>
               {code ? (
                 <span
@@ -452,7 +455,7 @@ export async function GET(request: Request) {
                     letterSpacing: '0.1em',
                   }}
                 >
-                  #{code}
+                  {`#${code}`}
                 </span>
               ) : null}
             </div>
@@ -498,7 +501,7 @@ export async function GET(request: Request) {
                   >
                     <span>{medalLabels[idx]}</span>
                     <span>{entry.name}</span>
-                    <span style={{ color: isArena ? '#FBBF24' : '#4F46E5' }}>{entry.score} XP</span>
+                    <span style={{ color: isArena ? '#FBBF24' : '#4F46E5' }}>{`${entry.score} XP`}</span>
                   </div>
                 ))}
               </div>
@@ -545,6 +548,9 @@ export async function GET(request: Request) {
       width: 1200,
       height: 630,
       headers: CACHE_HEADERS,
+      fallbackKicker: kicker,
+      fallbackTitle: title,
+      fallbackSubtitle: subtitle,
     }
   );
 }

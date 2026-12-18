@@ -27,7 +27,8 @@ function buildContactHref(lang: Language, returnToProfile: boolean): string {
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const query = await searchParams;
   const lang = resolveLang(query?.lang);
-  const canonicalUrl = 'https://scrolly.live/about';
+  const canonicalUrl =
+    lang === 'en' ? 'https://scrolly.live/about?lang=en' : 'https://scrolly.live/about';
   const title = fitDocumentTitle(
     lang === 'en'
       ? 'About Scrolly & Editorial Verification Process | Scrolly'
@@ -45,9 +46,9 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     alternates: {
       canonical: canonicalUrl,
       languages: {
-        tr: `${canonicalUrl}?lang=tr`,
-        en: `${canonicalUrl}?lang=en`,
-        'x-default': canonicalUrl,
+        tr: 'https://scrolly.live/hakkimizda',
+        en: 'https://scrolly.live/about?lang=en',
+        'x-default': 'https://scrolly.live/hakkimizda',
       },
     },
     openGraph: {

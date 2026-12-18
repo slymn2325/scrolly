@@ -14,7 +14,7 @@ export type SupportedLocale = 'tr' | 'en';
 export type AppLocale = EnabledLanguageCode;
 
 const SEARCH_OR_AI_BOT_PATTERN =
-  /\b(Googlebot|Google-InspectionTool|GoogleOther|AdsBot-Google|Applebot|Bingbot|msnbot|OAI-SearchBot|ChatGPT-User|GPTBot|PerplexityBot|Perplexity-User|ClaudeBot|Claude-Web|anthropic-ai|DuckDuckBot|YandexBot|Baiduspider|Slurp|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|Slackbot|Discordbot|TelegramBot)\b/i;
+  /\b(Googlebot|Google-InspectionTool|GoogleOther|AdsBot-Google-Mobile|AdsBot-Google|Mediapartners-Google|Applebot|Bingbot|msnbot|OAI-SearchBot|ChatGPT-User|GPTBot|PerplexityBot|Perplexity-User|ClaudeBot|Claude-Web|anthropic-ai|DuckDuckBot|YandexBot|Baiduspider|Slurp|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|Slackbot|Discordbot|TelegramBot)\b/i;
 
 export function isSearchOrAiBot(userAgent: string | null | undefined): boolean {
   if (!userAgent) return false;

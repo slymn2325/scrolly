@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: 'Scrolly Challenge', robots: { index: false, follow: true } };
   }
 
-  const challenge = await getChallengeByCode(code);
+  const challenge = await getChallengeByCode(code).catch(() => null);
   if (!challenge) {
     return { title: 'Scrolly Challenge', robots: { index: false, follow: true } };
   }

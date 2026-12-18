@@ -16,7 +16,8 @@ function resolveLang(langParam?: string): Language {
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const query = await searchParams;
   const lang = resolveLang(query?.lang);
-  const canonicalUrl = 'https://scrolly.live/privacy';
+  const canonicalUrl =
+    lang === 'en' ? 'https://scrolly.live/privacy?lang=en' : 'https://scrolly.live/privacy';
   const title = fitDocumentTitle(
     lang === 'en'
       ? 'Privacy Policy, Cookies & Data Protection | Scrolly'
@@ -34,9 +35,9 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     alternates: {
       canonical: canonicalUrl,
       languages: {
-        tr: `${canonicalUrl}?lang=tr`,
-        en: `${canonicalUrl}?lang=en`,
-        'x-default': canonicalUrl,
+        tr: 'https://scrolly.live/gizlilik-politikasi',
+        en: 'https://scrolly.live/privacy?lang=en',
+        'x-default': 'https://scrolly.live/gizlilik-politikasi',
       },
     },
     openGraph: {
