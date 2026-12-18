@@ -189,15 +189,29 @@ test('Sentry runtime configs enforce 384MB server guardrails, logs, session repl
   assert.ok(serverCfg.includes('nodeRuntimeMetricsIntegration'));
 
   const clientCfg = fs.readFileSync(path.join(root, 'instrumentation-client.ts'), 'utf8');
-  assert.ok(clientCfg.includes('replayIntegration'));
+  assert.ok(!clientCfg.includes('import * as Sentry'));
+  assert.ok(!clientCfg.includes('feedbackIntegration'));
+  assert.ok(!/import\s*\{[^}]*\breplayIntegration\b[^}]*\}\s*from/.test(clientCfg));
+  assert.ok(clientCfg.includes("import('@/lib/sentryLazyReplay')"));
+  assert.ok(clientCfg.includes('requestIdleCallback'));
   assert.ok(clientCfg.includes('replaysSessionSampleRate'));
   assert.ok(clientCfg.includes('replaysOnErrorSampleRate'));
   assert.ok(clientCfg.includes('consoleLoggingIntegration'));
-  assert.ok(clientCfg.includes('feedbackIntegration'));
   assert.ok(clientCfg.includes('scrubSentryEvent'));
   assert.ok(clientCfg.includes('scrubSentryLog'));
   assert.ok(clientCfg.includes('tunnel: true'));
   assert.ok(clientCfg.includes('onRouterTransitionStart'));
+
+  const lazyReplay = fs.readFileSync(path.join(root, 'lib/sentryLazyReplay.ts'), 'utf8');
+  assert.ok(lazyReplay.includes("import('@sentry/replay')"));
+  assert.ok(lazyReplay.includes('addIntegration'));
+  assert.ok(lazyReplay.includes('maskAllText: true'));
+  assert.ok(lazyReplay.includes('blockAllMedia: true'));
+
+  const sentryClient = fs.readFileSync(path.join(root, 'lib/sentryClient.ts'), 'utf8');
+  assert.ok(!sentryClient.includes('import * as Sentry'));
+  assert.ok(sentryClient.includes('withScope'));
+  assert.ok(sentryClient.includes('captureException'));
 
   const edgeCfg = fs.readFileSync(path.join(root, 'sentry.edge.config.ts'), 'utf8');
   assert.ok(edgeCfg.includes('scrubSentryEvent'));

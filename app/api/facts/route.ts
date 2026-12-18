@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server';
-import { fetchFactsWithSourceServer, fetchVocabularyWithSourceServer, hasDatabaseUrl } from '@/lib/db';
+import {
+  fetchPaginatedFactsWithSourceServer,
+  fetchPaginatedVocabularyWithSourceServer,
+  hasDatabaseUrl,
+} from '@/lib/db';
+import { projectFactForFeed } from '@/lib/factProjection';
 import { triggerSchedulerTickNonBlocking } from '@/lib/herokuCardScheduler';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import type { CategoryId } from '@/types/fact';
-import { interleaveFactsByCategory } from '@/utils/factsData';
 
-// Dynamic route handler backed by the 60s in-process feed snapshot cache and CDN Cache-Control.
+// Dynamic route handler backed by paginated SQL loaders and CDN Cache-Control.
 export const dynamic = 'force-dynamic';
 
 const NO_STORE_HEADERS = {
@@ -15,6 +19,11 @@ const NO_STORE_HEADERS = {
 const CACHEABLE_FACTS_HEADERS = {
   'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
 };
+
+const DEFAULT_FACTS_LIMIT = 30;
+const MAX_FACTS_LIMIT = 500;
+const DEFAULT_VOCAB_LIMIT = 24;
+const MAX_VOCAB_LIMIT = 100;
 
 const VALID_CATEGORIES = new Set<CategoryId>([
   'space',
@@ -52,6 +61,25 @@ function normalizeCategoryParam(raw: string | null): CategoryId | null {
   return null;
 }
 
+function normalizeLangParam(raw: string | null): 'tr' | 'en' | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.trim().toLowerCase();
+  if (cleaned === 'tr' || cleaned === 'en') return cleaned;
+  return undefined;
+}
+
+function parseIdsParam(raw: string | null): string[] {
+  if (!raw) return [];
+  return Array.from(
+    new Set(
+      raw
+        .split(',')
+        .map((id) => id.trim())
+        .filter((id) => id.length > 0)
+    )
+  ).slice(0, 50);
+}
+
 export async function GET(request: Request) {
   const ip = extractClientIp(request);
   const rl = checkRateLimit(`facts_get:${ip}`, 120, 60_000);
@@ -71,52 +99,68 @@ export async function GET(request: Request) {
     const parsedLimit = rawLimitParam !== null ? Number(rawLimitParam) : NaN;
     const limit =
       Number.isFinite(parsedLimit) && parsedLimit > 0
-        ? Math.min(500, Math.floor(parsedLimit))
-        : 500;
+        ? Math.min(MAX_FACTS_LIMIT, Math.floor(parsedLimit))
+        : DEFAULT_FACTS_LIMIT;
+
+    const viewParam = searchParams.get('view')?.trim().toLowerCase();
+    const isFeedView = viewParam === 'feed';
+    const langParam = normalizeLangParam(searchParams.get('lang'));
+    const requestedIds = parseIdsParam(searchParams.get('ids'));
 
     const includeVocabulary = searchParams.get('includeVocabulary') === '1';
+    const rawVocabOffset = Number(searchParams.get('vocabOffset') ?? '0');
+    const rawVocabLimitParam = searchParams.get('vocabLimit');
+    const vocabOffset =
+      Number.isFinite(rawVocabOffset) && rawVocabOffset >= 0 ? Math.floor(rawVocabOffset) : 0;
+    const parsedVocabLimit = rawVocabLimitParam !== null ? Number(rawVocabLimitParam) : NaN;
+    const vocabLimit =
+      Number.isFinite(parsedVocabLimit) && parsedVocabLimit > 0
+        ? Math.min(MAX_VOCAB_LIMIT, Math.floor(parsedVocabLimit))
+        : DEFAULT_VOCAB_LIMIT;
 
-    let source: 'postgres' | 'local';
-    let entries: Awaited<ReturnType<typeof fetchFactsWithSourceServer>>['entries'];
-    let vocabulary: Awaited<ReturnType<typeof fetchVocabularyWithSourceServer>>['vocabulary'] | undefined;
+    const factsPromise = fetchPaginatedFactsWithSourceServer({
+      offset,
+      limit,
+      category: categoryParam,
+      ...(requestedIds.length > 0 ? { ids: requestedIds } : {}),
+    });
 
-    if (includeVocabulary) {
-      const [factsRes, vocabRes] = await Promise.all([
-        fetchFactsWithSourceServer(),
-        fetchVocabularyWithSourceServer(),
-      ]);
-      source = factsRes.source;
-      entries = factsRes.entries;
-      vocabulary = vocabRes.vocabulary;
-    } else {
-      const factsRes = await fetchFactsWithSourceServer();
-      source = factsRes.source;
-      entries = factsRes.entries;
-    }
+    const [factsRes, vocabRes] = includeVocabulary
+      ? await Promise.all([
+          factsPromise,
+          fetchPaginatedVocabularyWithSourceServer({
+            offset: vocabOffset,
+            limit: vocabLimit,
+          }),
+        ])
+      : [await factsPromise, undefined];
+
     if (hasDatabaseUrl()) {
       // Non-blocking throttled check for overdue 12h card runs & pending 90/hr GIF queue
       triggerSchedulerTickNonBlocking();
     }
-    const allFacts = entries.map((entry) => entry.fact);
 
-    const ordered =
-      categoryParam !== null
-        ? allFacts.filter((fact) => fact.category === categoryParam)
-        : interleaveFactsByCategory(allFacts);
-
-    const total = ordered.length;
-    const sliced = ordered.slice(offset, offset + limit);
-    const hasMore = offset + sliced.length < total;
+    const factsPayload = isFeedView
+      ? factsRes.facts.map((fact) => projectFactForFeed(fact, langParam))
+      : factsRes.facts;
 
     return NextResponse.json(
       {
-        source,
-        facts: sliced,
-        ...(vocabulary !== undefined ? { vocabulary } : {}),
-        total,
-        offset,
-        limit,
-        hasMore,
+        source: factsRes.source,
+        facts: factsPayload,
+        ...(vocabRes !== undefined
+          ? {
+              vocabulary: vocabRes.vocabulary,
+              vocabOffset: vocabRes.offset,
+              vocabLimit: vocabRes.limit,
+              vocabTotal: vocabRes.total,
+              vocabHasMore: vocabRes.hasMore,
+            }
+          : {}),
+        total: factsRes.total,
+        offset: factsRes.offset,
+        limit: factsRes.limit,
+        hasMore: factsRes.hasMore,
       },
       { status: 200, headers: CACHEABLE_FACTS_HEADERS }
     );

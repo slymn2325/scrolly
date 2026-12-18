@@ -1,4 +1,8 @@
-import * as Sentry from '@sentry/nextjs';
+import {
+  captureRouterTransitionStart,
+  consoleLoggingIntegration,
+  init,
+} from '@sentry/nextjs';
 import {
   resolveSentrySampleRate,
   scrubSentryBreadcrumb,
@@ -8,8 +12,16 @@ import {
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN?.trim() || undefined;
 const defaultTracesSampleRate = process.env.NODE_ENV === 'development' ? 1.0 : 0.1;
+const replaysSessionSampleRate = resolveSentrySampleRate(
+  process.env.NEXT_PUBLIC_SENTRY_REPLAYS_SESSION_SAMPLE_RATE,
+  0.1
+);
+const replaysOnErrorSampleRate = resolveSentrySampleRate(
+  process.env.NEXT_PUBLIC_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE,
+  1.0
+);
 
-Sentry.init({
+init({
   dsn,
   enabled: Boolean(dsn),
   environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT || process.env.NODE_ENV,
@@ -19,24 +31,10 @@ Sentry.init({
     defaultTracesSampleRate
   ),
   integrations: [
-    Sentry.replayIntegration({
-      maskAllText: true,
-      blockAllMedia: true,
-    }),
-    Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] }),
-    Sentry.feedbackIntegration({
-      colorScheme: 'system',
-      autoInject: false,
-    }),
+    consoleLoggingIntegration({ levels: ['warn', 'error'] }),
   ],
-  replaysSessionSampleRate: resolveSentrySampleRate(
-    process.env.NEXT_PUBLIC_SENTRY_REPLAYS_SESSION_SAMPLE_RATE,
-    0.1
-  ),
-  replaysOnErrorSampleRate: resolveSentrySampleRate(
-    process.env.NEXT_PUBLIC_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE,
-    1.0
-  ),
+  replaysSessionSampleRate,
+  replaysOnErrorSampleRate,
   // Same-origin managed tunnel works cleanly under strict CSP connect-src 'self'.
   tunnel: true,
   beforeSend(event) {
@@ -53,4 +51,34 @@ Sentry.init({
   },
 });
 
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+let replayLoadScheduled = false;
+
+function scheduleLazyReplayIntegration(): void {
+  if (
+    replayLoadScheduled ||
+    typeof window === 'undefined' ||
+    !dsn ||
+    (replaysSessionSampleRate <= 0 && replaysOnErrorSampleRate <= 0)
+  ) {
+    return;
+  }
+  replayLoadScheduled = true;
+
+  const loadReplay = () => {
+    void import('@/lib/sentryLazyReplay')
+      .then(({ registerLazyReplayIntegration }) => registerLazyReplayIntegration())
+      .catch(() => {
+        // Non-critical: never disrupt interactivity if deferred replay fails to load
+      });
+  };
+
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(loadReplay, { timeout: 4000 });
+  } else {
+    window.setTimeout(loadReplay, 2000);
+  }
+}
+
+scheduleLazyReplayIntegration();
+
+export const onRouterTransitionStart = captureRouterTransitionStart;

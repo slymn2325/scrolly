@@ -32,12 +32,22 @@ export function resolveClientFactContent(
   uiLang: EnabledLanguageCode | Language | string,
   translatedContent?: TranslatedFactFields | null
 ): LocalizedContent {
+  const fallbackBase: LocalizedContent =
+    fact.en ??
+    fact.tr ?? {
+      slug: fact.slug || fact.id,
+      title: '',
+      factText: '',
+      deepDiveDetail: '',
+      sourceHint: fact.sourceName || '',
+      quiz: { question: '', options: ['', '', ''], correctIndex: 0 },
+    };
   const code = normalizeEnabledLanguage(uiLang) ?? (uiLang === 'en' ? 'en' : 'tr');
   if (code === 'tr' || code === 'en') {
-    return fact[code];
+    return fact[code] ?? fallbackBase;
   }
 
-  const base = fact.en;
+  const base = fallbackBase;
   const inlineCandidate = fact.translations?.[code] as TranslatedFactFields | undefined;
   const override = isValidFactTranslation(translatedContent)
     ? translatedContent
