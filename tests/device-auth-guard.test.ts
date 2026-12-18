@@ -590,3 +590,341 @@ test('signed-in user with linked devices succeeds across session, profile, event
   assert.equal(leaveOwnedBody.ok, true);
   assert.equal(leaveOwnedBody.left, true);
 });
+
+test('tampered scrolly_device cookie targeting an existing guest device is rejected without minting a new cookie', async () => {
+  const victimId = `guest-tamper-${Date.now()}`;
+  const tamperedCookie = `${requestSecurity.DEVICE_COOKIE_NAME}=${encodeURIComponent(`${victimId}.invalid-signature`)}`;
+
+  // Seed persisted guest profile and friend league membership
+  const seedRes = await profileRoute.POST(
+    makeJsonPost('/api/profile', {
+      deviceId: victimId,
+      username: 'TamperTarget',
+    })
+  );
+  assert.equal(seedRes.status, 200);
+  const validCookie = extractDeviceCookiePair(seedRes);
+
+  const createLeagueRes = await friendLeaguesRoute.POST(
+    makeJsonPost(
+      '/api/friend-leagues',
+      { deviceId: victimId, name: 'Tamper Guard League', username: 'TamperTarget' },
+      { cookie: validCookie }
+    )
+  );
+  assert.equal(createLeagueRes.status, 201);
+  const leagueCode = ((await createLeagueRes.json()) as { league: { code: string } }).league.code;
+
+  // 1. GET /api/auth/session returns guestId: null and no Set-Cookie
+  const sessionRes = await authSessionRoute.GET(
+    new Request(`${ORIGIN}/api/auth/session?guestId=${encodeURIComponent(victimId)}`, {
+      headers: makeHeaders({ cookie: tamperedCookie }),
+    })
+  );
+  assert.equal(sessionRes.status, 200);
+  assertNoStore(sessionRes);
+  assertNoDeviceCookieSet(sessionRes);
+  const sessionBody = (await sessionRes.json()) as {
+    ok: boolean;
+    authenticated: boolean;
+    guestId: string | null;
+  };
+  assert.equal(sessionBody.ok, true);
+  assert.equal(sessionBody.authenticated, false);
+  assert.equal(sessionBody.guestId, null);
+
+  // 2. GET /api/profile returns 403 and no Set-Cookie
+  const getProfRes = await profileRoute.GET(
+    new Request(`${ORIGIN}/api/profile?deviceId=${encodeURIComponent(victimId)}`, {
+      headers: makeHeaders({ cookie: tamperedCookie }),
+    })
+  );
+  assert.equal(getProfRes.status, 403);
+  assertNoStore(getProfRes);
+  assertNoDeviceCookieSet(getProfRes);
+
+  // 3. POST /api/profile returns 403 and no Set-Cookie
+  const postProfRes = await profileRoute.POST(
+    makeJsonPost(
+      '/api/profile',
+      { deviceId: victimId, username: 'Tampered' },
+      { cookie: tamperedCookie }
+    )
+  );
+  assert.equal(postProfRes.status, 403);
+  assertNoStore(postProfRes);
+  assertNoDeviceCookieSet(postProfRes);
+
+  // 4. POST /api/events returns 403 and no Set-Cookie
+  const eventsRes = await eventsRoute.POST(
+    makeJsonPost(
+      '/api/events',
+      { device_id: victimId, event_type: 'profile_sync' },
+      { cookie: tamperedCookie }
+    )
+  );
+  assert.equal(eventsRes.status, 403);
+  assertNoStore(eventsRes);
+  assertNoDeviceCookieSet(eventsRes);
+
+  // 5. POST /api/leaderboard returns 403 and no Set-Cookie
+  const lbRes = await leaderboardRoute.POST(
+    makeJsonPost(
+      '/api/leaderboard',
+      {
+        deviceId: victimId,
+        username: 'Tampered',
+        mode: 'daily',
+        score: 25,
+        correctCount: 2,
+        totalQuestions: 2,
+      },
+      { cookie: tamperedCookie }
+    )
+  );
+  assert.equal(lbRes.status, 403);
+  assertNoStore(lbRes);
+  assertNoDeviceCookieSet(lbRes);
+
+  // 6. POST /api/friend-leagues/leave returns 403 and no Set-Cookie
+  const leaveRes = await friendLeagueLeaveRoute.POST(
+    makeJsonPost(
+      '/api/friend-leagues/leave',
+      { code: leagueCode, deviceId: victimId },
+      { cookie: tamperedCookie }
+    )
+  );
+  assert.equal(leaveRes.status, 403);
+  assertNoStore(leaveRes);
+  assertNoDeviceCookieSet(leaveRes);
+});
+
+test('active-session /studio hydration via GET /api/auth/session preserves authentication across active, fresh, and unowned guestId states', async () => {
+  const email = `studio-active-${Date.now()}@example.com`;
+  const linkedDevice = `studio-linked-${Date.now()}`;
+  const freshDevice = `studio-fresh-${Date.now()}`;
+  const unrelatedGuestDevice = `studio-other-guest-${Date.now()}`;
+
+  // Seed user's linked device and an unrelated guest device
+  const linkedSeed = await profileRoute.POST(
+    makeJsonPost('/api/profile', { deviceId: linkedDevice, username: 'StudioCreator' })
+  );
+  assert.equal(linkedSeed.status, 200);
+  const linkedDeviceCookie = extractDeviceCookiePair(linkedSeed);
+
+  const otherSeed = await profileRoute.POST(
+    makeJsonPost('/api/profile', { deviceId: unrelatedGuestDevice, username: 'OtherGuest' })
+  );
+  assert.equal(otherSeed.status, 200);
+  const otherGuestCookie = extractDeviceCookiePair(otherSeed);
+
+  const { userId, sessionCookie } = await createSignedInUserSession({
+    email,
+    linkedDeviceId: linkedDevice,
+  });
+
+  // 1. Existing signed-in user with both active session and active device cookie (standard /studio visit)
+  const activeBothRes = await authSessionRoute.GET(
+    new Request(`${ORIGIN}/api/auth/session?guestId=${encodeURIComponent(linkedDevice)}`, {
+      headers: makeHeaders({ cookie: `${sessionCookie}; ${linkedDeviceCookie}` }),
+    })
+  );
+  assert.equal(activeBothRes.status, 200);
+  assertNoStore(activeBothRes);
+  const activeBothBody = (await activeBothRes.json()) as {
+    ok: boolean;
+    authenticated: boolean;
+    guestId: string | null;
+    user: { id: string } | null;
+  };
+  assert.equal(activeBothBody.ok, true);
+  assert.equal(activeBothBody.authenticated, true);
+  assert.equal(activeBothBody.guestId, linkedDevice);
+  assert.equal(activeBothBody.user?.id, userId);
+
+  // 2. Existing signed-in user opening /studio on a fresh browser with a new unpersisted guestId
+  const freshBrowserRes = await authSessionRoute.GET(
+    new Request(`${ORIGIN}/api/auth/session?guestId=${encodeURIComponent(freshDevice)}`, {
+      headers: makeHeaders({ cookie: sessionCookie }),
+    })
+  );
+  assert.equal(freshBrowserRes.status, 200);
+  assertNoStore(freshBrowserRes);
+  const freshBrowserBody = (await freshBrowserRes.json()) as {
+    ok: boolean;
+    authenticated: boolean;
+    guestId: string | null;
+    user: { id: string } | null;
+  };
+  assert.equal(freshBrowserBody.ok, true);
+  assert.equal(freshBrowserBody.authenticated, true);
+  assert.equal(freshBrowserBody.guestId, freshDevice);
+  assert.equal(freshBrowserBody.user?.id, userId);
+  extractDeviceCookiePair(freshBrowserRes);
+
+  // 3. Existing signed-in user whose localStorage has an unowned existing guestId (no matching device cookie):
+  //    /studio must stay authenticated (user preserved), guestId must be null, and NO scrolly_device cookie minted
+  const unownedGuestRes = await authSessionRoute.GET(
+    new Request(
+      `${ORIGIN}/api/auth/session?guestId=${encodeURIComponent(unrelatedGuestDevice)}`,
+      {
+        headers: makeHeaders({ cookie: sessionCookie }),
+      }
+    )
+  );
+  assert.equal(unownedGuestRes.status, 200);
+  assertNoStore(unownedGuestRes);
+  assertNoDeviceCookieSet(unownedGuestRes);
+  const unownedGuestBody = (await unownedGuestRes.json()) as {
+    ok: boolean;
+    authenticated: boolean;
+    guestId: string | null;
+    user: { id: string } | null;
+  };
+  assert.equal(unownedGuestBody.ok, true);
+  assert.equal(unownedGuestBody.authenticated, true);
+  assert.equal(unownedGuestBody.guestId, null);
+  assert.equal(unownedGuestBody.user?.id, userId);
+
+  // 4. Returning guest with active scrolly_device cookie visiting /studio
+  const activeGuestRes = await authSessionRoute.GET(
+    new Request(
+      `${ORIGIN}/api/auth/session?guestId=${encodeURIComponent(unrelatedGuestDevice)}`,
+      {
+        headers: makeHeaders({ cookie: otherGuestCookie }),
+      }
+    )
+  );
+  assert.equal(activeGuestRes.status, 200);
+  assertNoStore(activeGuestRes);
+  const activeGuestBody = (await activeGuestRes.json()) as {
+    ok: boolean;
+    authenticated: boolean;
+    guestId: string | null;
+    user: unknown;
+  };
+  assert.equal(activeGuestBody.ok, true);
+  assert.equal(activeGuestBody.authenticated, false);
+  assert.equal(activeGuestBody.guestId, unrelatedGuestDevice);
+  assert.equal(activeGuestBody.user, null);
+});
+
+test('active-device guests and active-session signed-in users complete full friend league flows without breakage', async () => {
+  const activeGuestId = `fl-active-guest-${Date.now()}`;
+  const signedInDeviceId = `fl-active-user-dev-${Date.now()}`;
+  const email = `fl-active-user-${Date.now()}@example.com`;
+
+  // Pre-seed both users so they represent existing active devices/sessions
+  const guestProfileRes = await profileRoute.POST(
+    makeJsonPost('/api/profile', { deviceId: activeGuestId, username: 'ActiveGuest' })
+  );
+  assert.equal(guestProfileRes.status, 200);
+  const guestCookie = extractDeviceCookiePair(guestProfileRes);
+
+  const userProfileRes = await profileRoute.POST(
+    makeJsonPost('/api/profile', { deviceId: signedInDeviceId, username: 'ActiveMember' })
+  );
+  assert.equal(userProfileRes.status, 200);
+  const userDeviceCookie = extractDeviceCookiePair(userProfileRes);
+  const { sessionCookie } = await createSignedInUserSession({
+    email,
+    linkedDeviceId: signedInDeviceId,
+  });
+  const activeUserCookies = `${sessionCookie}; ${userDeviceCookie}`;
+
+  // 1. Active guest creates a league
+  const createRes = await friendLeaguesRoute.POST(
+    makeJsonPost(
+      '/api/friend-leagues',
+      { deviceId: activeGuestId, name: 'Active Flow League', username: 'ActiveGuest' },
+      { cookie: guestCookie }
+    )
+  );
+  assert.equal(createRes.status, 201);
+  const code = ((await createRes.json()) as { league: { code: string } }).league.code;
+
+  // 2. Active guest lists joined leagues and views board with isCreator: true
+  const guestListRes = await friendLeaguesRoute.GET(
+    new Request(`${ORIGIN}/api/friend-leagues?deviceId=${encodeURIComponent(activeGuestId)}`, {
+      headers: makeHeaders({ cookie: guestCookie }),
+    })
+  );
+  assert.equal(guestListRes.status, 200);
+  const guestListBody = (await guestListRes.json()) as {
+    ok: boolean;
+    leagues: Array<{ code: string }>;
+  };
+  assert.equal(guestListBody.ok, true);
+  assert.ok(guestListBody.leagues.some((l) => l.code === code));
+
+  const guestBoardRes = await friendLeagueCodeRoute.GET(
+    new Request(
+      `${ORIGIN}/api/friend-leagues/${code}?deviceId=${encodeURIComponent(activeGuestId)}`,
+      { headers: makeHeaders({ cookie: guestCookie }) }
+    ),
+    { params: Promise.resolve({ code }) }
+  );
+  assert.equal(guestBoardRes.status, 200);
+  const guestBoardBody = (await guestBoardRes.json()) as {
+    ok: boolean;
+    league: { isCreator?: boolean };
+    entries: Array<{ isUser?: boolean }>;
+  };
+  assert.equal(guestBoardBody.ok, true);
+  assert.equal(guestBoardBody.league.isCreator, true);
+  assert.ok(guestBoardBody.entries.some((e) => e.isUser));
+
+  // 3. Active signed-in user joins the league, lists leagues, views board, and leaves cleanly
+  const joinRes = await friendLeagueCodeRoute.POST(
+    makeJsonPost(
+      `/api/friend-leagues/${code}`,
+      { deviceId: signedInDeviceId, username: 'ActiveMember' },
+      { cookie: activeUserCookies }
+    ),
+    { params: Promise.resolve({ code }) }
+  );
+  assert.equal(joinRes.status, 200);
+
+  const userListRes = await friendLeaguesRoute.GET(
+    new Request(
+      `${ORIGIN}/api/friend-leagues?deviceId=${encodeURIComponent(signedInDeviceId)}`,
+      { headers: makeHeaders({ cookie: activeUserCookies }) }
+    )
+  );
+  assert.equal(userListRes.status, 200);
+  const userListBody = (await userListRes.json()) as {
+    ok: boolean;
+    leagues: Array<{ code: string }>;
+  };
+  assert.equal(userListBody.ok, true);
+  assert.ok(userListBody.leagues.some((l) => l.code === code));
+
+  const userLeaveRes = await friendLeagueLeaveRoute.POST(
+    makeJsonPost(
+      '/api/friend-leagues/leave',
+      { code, deviceId: signedInDeviceId },
+      { cookie: activeUserCookies }
+    )
+  );
+  assert.equal(userLeaveRes.status, 200);
+  const userLeaveBody = (await userLeaveRes.json()) as { ok: boolean; left: boolean };
+  assert.equal(userLeaveBody.ok, true);
+  assert.equal(userLeaveBody.left, true);
+
+  // 4. Active guest creator deletes their league cleanly
+  const deleteRes = await friendLeagueCodeRoute.DELETE(
+    new Request(
+      `${ORIGIN}/api/friend-leagues/${code}?deviceId=${encodeURIComponent(activeGuestId)}`,
+      {
+        method: 'DELETE',
+        headers: makeHeaders({ cookie: guestCookie }),
+      }
+    ),
+    { params: Promise.resolve({ code }) }
+  );
+  assert.equal(deleteRes.status, 200);
+  const deleteBody = (await deleteRes.json()) as { ok: boolean; deleted: boolean };
+  assert.equal(deleteBody.ok, true);
+  assert.equal(deleteBody.deleted, true);
+});
+
