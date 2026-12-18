@@ -69,7 +69,16 @@ export async function GET(
     );
   }
 
-  const fact = await getFactBySlugServer(cleanSlug);
+  let fact;
+  try {
+    fact = await getFactBySlugServer(cleanSlug);
+  } catch (err) {
+    console.warn('[GET /api/public/facts] Lookup failed:', err);
+    return NextResponse.json(
+      { ok: false, error: 'fact_not_found' },
+      { status: 404, headers: PUBLIC_API_HEADERS }
+    );
+  }
   if (!fact || isRetiredDuplicateFact(fact)) {
     return NextResponse.json(
       { ok: false, error: 'fact_not_found' },

@@ -64,6 +64,7 @@ export async function buildCategoryMetadata(
   if (!categoryId) {
     return {
       title: lang === 'tr' ? 'Kategori Bulunamadı | Scrolly' : 'Category Not Found | Scrolly',
+      robots: { index: false, follow: false },
     };
   }
 
@@ -189,7 +190,7 @@ export default async function CategoryArchiveView({
             '@type': 'ListItem',
             position: 1,
             name: lang === 'tr' ? 'Ana Sayfa' : 'Home',
-            item: 'https://scrolly.live',
+            item: lang === 'en' ? 'https://scrolly.live/en' : 'https://scrolly.live',
           },
           {
             '@type': 'ListItem',
@@ -219,7 +220,7 @@ export default async function CategoryArchiveView({
         <header className="material-thin sticky top-0 z-hud border-b border-cik-line">
           <div className="mx-auto flex max-w-[42.5rem] items-center justify-between gap-3 px-4 py-3">
             <Link
-              href="/"
+              href={lang === 'en' ? '/en' : '/'}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-3.5 py-1.5 text-xs font-bold text-cik-text shadow-e1 hover:bg-cik-butter sm:text-sm"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -274,6 +275,8 @@ export default async function CategoryArchiveView({
                     src={CATEGORY_SUB_ICON_MAP[idItem]}
                     alt=""
                     aria-hidden="true"
+                    width={16}
+                    height={16}
                     className="h-4 w-4 shrink-0 object-contain"
                   />
                   <span>{metaItem.label[lang]}</span>
@@ -290,7 +293,7 @@ export default async function CategoryArchiveView({
             className="mb-4 flex items-center gap-1.5 text-xs font-semibold text-cik-text"
           >
             <Link
-              href="/"
+              href={lang === 'en' ? '/en' : '/'}
               className="inline-flex items-center gap-1 hover:text-cik-cta hover:underline"
             >
               <Home className="h-3.5 w-3.5" />
@@ -317,6 +320,8 @@ export default async function CategoryArchiveView({
                     src={CATEGORY_SUB_ICON_MAP[categoryId]}
                     alt=""
                     aria-hidden="true"
+                    width={36}
+                    height={36}
                     className="h-8 w-8 shrink-0 object-contain sm:h-9 sm:w-9"
                   />
                   <h1 className="cik-title-1 text-cik-text">{catMeta.label[lang]}</h1>
@@ -328,7 +333,7 @@ export default async function CategoryArchiveView({
 
                 <div className="mt-4">
                   <Link
-                    href="/"
+                    href={lang === 'en' ? '/en' : '/'}
                     className="inline-flex min-h-[44px] items-center gap-2 rounded-pill bg-cik-bg px-5 py-3 font-display text-sm font-bold text-cik-text shadow-md hover:opacity-90"
                   >
                     <Compass className="h-4 w-4" />
@@ -341,6 +346,8 @@ export default async function CategoryArchiveView({
                 <img
                   src={CATEGORY_ILLUSTRATION_MAP[categoryId]}
                   alt={catMeta.label[lang]}
+                  width={112}
+                  height={112}
                   className="h-24 w-24 object-contain sm:h-28 sm:w-28"
                 />
               </div>
@@ -388,6 +395,8 @@ export default async function CategoryArchiveView({
                             src={CATEGORY_SUB_ICON_MAP[categoryId]}
                             alt=""
                             aria-hidden="true"
+                            width={14}
+                            height={14}
                             className="h-3.5 w-3.5 object-contain"
                           />
                           <span>{factContent.tag || catMeta.label[lang]}</span>

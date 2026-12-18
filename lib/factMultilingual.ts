@@ -245,16 +245,18 @@ export function buildThinGuardedCategoryHreflang(
   categorySlug: string,
   page = 1
 ): Record<string, string> | undefined {
-  const available = ENABLED_LANG_CODES.filter((code) =>
-    hasCategoryTranslatedContent(categoryFacts, code)
-  );
+  const available = ENABLED_LANG_CODES.filter((code) => {
+    // /kategori/[slug] is single-page and only reciprocates page 1 of /en/category/[slug].
+    if (page > 1 && code === 'tr') return false;
+    return hasCategoryTranslatedContent(categoryFacts, code);
+  });
   if (available.length < 2) return undefined;
 
   const map: Record<string, string> = {};
   for (const code of available) {
     map[code] = buildCategoryCanonicalUrlForLang(categorySlug, code, page);
   }
-  const xDefault = map.tr ?? map.en;
+  const xDefault = map.tr ?? map.en ?? Object.values(map)[0];
   if (xDefault) {
     map['x-default'] = xDefault;
   }

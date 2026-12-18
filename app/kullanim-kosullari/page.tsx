@@ -115,6 +115,12 @@ export default function KullanimKosullariPage() {
           Gizlilik Politikası
         </Link>
         <Link
+          href="/cerez-politikasi"
+          className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
+        >
+          Çerez Politikası
+        </Link>
+        <Link
           href="/hakkimizda"
           className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
         >

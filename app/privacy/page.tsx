@@ -13,10 +13,13 @@ function resolveLang(langParam?: string): Language {
   return langParam === 'en' ? 'en' : 'tr';
 }
 
+const TR_PRIVACY_URL = 'https://scrolly.live/gizlilik-politikasi';
+const EN_PRIVACY_URL = 'https://scrolly.live/privacy?lang=en';
+
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const query = await searchParams;
   const lang = resolveLang(query?.lang);
-  const canonicalUrl = 'https://scrolly.live/privacy';
+  const canonicalUrl = lang === 'en' ? EN_PRIVACY_URL : TR_PRIVACY_URL;
   const title = fitDocumentTitle(
     lang === 'en'
       ? 'Privacy Policy, Cookies & Data Protection | Scrolly'
@@ -34,9 +37,9 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     alternates: {
       canonical: canonicalUrl,
       languages: {
-        tr: `${canonicalUrl}?lang=tr`,
-        en: `${canonicalUrl}?lang=en`,
-        'x-default': canonicalUrl,
+        tr: TR_PRIVACY_URL,
+        en: EN_PRIVACY_URL,
+        'x-default': TR_PRIVACY_URL,
       },
     },
     openGraph: {
@@ -61,15 +64,16 @@ export default async function PrivacyPage({ searchParams }: PageProps) {
   const query = await searchParams;
   const lang = resolveLang(query?.lang);
   const isEn = lang === 'en';
+  const canonicalUrl = isEn ? EN_PRIVACY_URL : TR_PRIVACY_URL;
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'WebPage',
-        '@id': 'https://scrolly.live/privacy#page',
+        '@id': `${canonicalUrl}#page`,
         name: isEn ? 'Privacy Policy — Scrolly' : 'Gizlilik Politikası — Scrolly',
-        url: 'https://scrolly.live/privacy',
-        inLanguage: ['tr', 'en'],
+        url: canonicalUrl,
+        inLanguage: lang,
       },
       {
         '@type': 'BreadcrumbList',
@@ -78,13 +82,13 @@ export default async function PrivacyPage({ searchParams }: PageProps) {
             '@type': 'ListItem',
             position: 1,
             name: isEn ? 'Home' : 'Ana Sayfa',
-            item: 'https://scrolly.live',
+            item: isEn ? 'https://scrolly.live/en' : 'https://scrolly.live',
           },
           {
             '@type': 'ListItem',
             position: 2,
             name: isEn ? 'Privacy Policy' : 'Gizlilik Politikası',
-            item: 'https://scrolly.live/privacy',
+            item: canonicalUrl,
           },
         ],
       },

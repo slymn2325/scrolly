@@ -4,9 +4,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { type Language } from '@/i18n/translations';
+import {
+  ADS_ENABLED,
+  ADSENSE_CLIENT_ID,
+  hasAdConsent,
+  isAdEligiblePathname,
+  subscribeAdConsent,
+} from '@/lib/adsense';
 import { motionTiming } from '@/lib/motion';
 
-const ADSENSE_CLIENT_ID = 'ca-pub-1368005726792126';
 const ADSENSE_STICKY_SLOT_ID = process.env.NEXT_PUBLIC_ADSENSE_STICKY_SLOT_ID;
 
 declare global {
@@ -30,12 +36,17 @@ export default function StickyAdBanner({
   const pushedRef = useRef(false);
   const reduced = useReducedMotion() === true;
   const [isOnline, setIsOnline] = useState(true);
+  const [consentGranted, setConsentGranted] = useState(false);
+  const [isEligiblePath, setIsEligiblePath] = useState(false);
   const [adStatus, setAdStatus] = useState<'idle' | 'filled' | 'unfilled' | 'failed'>('idle');
   const [lift, setLift] = useState(16);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const shouldAttemptLiveAd =
+    ADS_ENABLED &&
     visible &&
+    consentGranted &&
+    isEligiblePath &&
     Boolean(ADSENSE_STICKY_SLOT_ID) &&
     isOnline &&
     adStatus !== 'unfilled' &&
@@ -55,15 +66,19 @@ export default function StickyAdBanner({
   }, [isAdFilled, sheetOpen]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (!ADS_ENABLED || typeof window === 'undefined') return;
     setIsOnline(navigator.onLine);
+    setConsentGranted(hasAdConsent());
+    setIsEligiblePath(isAdEligiblePathname(window.location.pathname));
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    const unsubscribeConsent = subscribeAdConsent(setConsentGranted);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      unsubscribeConsent();
     };
   }, []);
 

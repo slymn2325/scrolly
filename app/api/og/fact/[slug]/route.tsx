@@ -1,8 +1,8 @@
-import { ImageResponse } from 'next/og';
 import BrandLogo from '@/components/BrandLogo';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { getFactBySlugServer } from '@/lib/db';
 import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import { hasUnsupportedOgScript, renderSafeOgImage } from '@/lib/safeOgImage';
 import type { FactCard } from '@/types/fact';
 import { resolveEditorialAccent } from '@/utils/storyCanvasGenerator';
 
@@ -97,24 +97,52 @@ export async function GET(
   const url = new URL(request.url);
   const isStory = url.searchParams.get('format') === 'story';
   const lang: EnabledLanguageCode = normalizeEnabledLanguage(url.searchParams.get('lang')) ?? 'tr';
-  const isRtl = getLanguageMeta(lang)?.dir === 'rtl';
 
   const fact = await getFactBySlugServer(decodedSlug).catch(() => undefined);
+  const rawLocalized = resolveLocalizedFactContent(fact ?? null, lang);
+  const useAsciiFallback =
+    lang === 'ar' ||
+    hasUnsupportedOgScript(
+      `${rawLocalized.title} ${rawLocalized.factText} ${rawLocalized.guessPrompt} ${rawLocalized.sourceName}`
+    );
+  const effectiveLang: EnabledLanguageCode = useAsciiFallback ? 'en' : lang;
+  const isRtl = !useAsciiFallback && getLanguageMeta(effectiveLang)?.dir === 'rtl';
   const catMeta = getCategoryMeta(fact?.category || 'science');
-  const categoryLabel = catMeta.label[lang] ?? catMeta.label.en;
+  const categoryLabel = useAsciiFallback
+    ? `${catMeta.label.en} (AR)`
+    : catMeta.label[effectiveLang] ?? catMeta.label.en;
   const accentColor = resolveEditorialAccent(fact?.accentColor || catMeta.accentColor);
 
-  const { title, factText, guessPrompt, sourceName, fallbackCopy } = resolveLocalizedFactContent(
-    fact ?? null,
-    lang
-  );
+  const resolvedLocalized = useAsciiFallback
+    ? resolveLocalizedFactContent(fact ?? null, 'en')
+    : rawLocalized;
+  const title = hasUnsupportedOgScript(resolvedLocalized.title)
+    ? COPY_BY_LANG.en!.fallbackTitle
+    : resolvedLocalized.title;
+  const factText = hasUnsupportedOgScript(resolvedLocalized.factText)
+    ? COPY_BY_LANG.en!.fallbackSummary
+    : resolvedLocalized.factText;
+  const guessPrompt = hasUnsupportedOgScript(resolvedLocalized.guessPrompt)
+    ? ''
+    : resolvedLocalized.guessPrompt;
+  const sourceName = hasUnsupportedOgScript(resolvedLocalized.sourceName)
+    ? 'scrolly.live'
+    : resolvedLocalized.sourceName;
+  const fallbackCopy = resolvedLocalized.fallbackCopy;
+  const ogFallback = {
+    title: hasUnsupportedOgScript(title) ? 'Scrolly Micro-Learning Card' : title,
+    subtitle: hasUnsupportedOgScript(factText)
+      ? 'A source-checked micro-discovery card at scrolly.live.'
+      : factText,
+    badge: useAsciiFallback ? 'AR · VERIFIED DISCOVERY' : 'VERIFIED DISCOVERY',
+  };
 
   if (isStory) {
     const storyTitle = truncateText(title, 110);
     const storyBody = truncateText(factText, 240);
     const storyPrompt = guessPrompt ? truncateText(guessPrompt, 120) : '';
 
-    return new ImageResponse(
+    return renderSafeOgImage(
       (
         <div
           style={{
@@ -322,7 +350,8 @@ export async function GET(
         width: 1080,
         height: 1920,
         headers: CACHE_HEADERS,
-      }
+      },
+      ogFallback
     );
   }
 
@@ -330,7 +359,7 @@ export async function GET(
   const cardTitle = truncateText(title, 96);
   const cardSummary = truncateText(factText, 138);
 
-  return new ImageResponse(
+  return renderSafeOgImage(
     (
       <div
         style={{
@@ -464,6 +493,7 @@ export async function GET(
       width: 1200,
       height: 630,
       headers: CACHE_HEADERS,
-    }
+    },
+    ogFallback
   );
 }

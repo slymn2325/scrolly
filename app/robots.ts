@@ -2,6 +2,10 @@ import type { MetadataRoute } from 'next';
 
 const AI_AND_SEARCH_BOTS = [
   'Googlebot',
+  'AdsBot-Google',
+  'AdsBot-Google-Mobile',
+  'Mediapartners-Google',
+  'Google-Display-Ads-Bot',
   'Bingbot',
   'OAI-SearchBot',
   'ChatGPT-User',
@@ -13,13 +17,23 @@ const AI_AND_SEARCH_BOTS = [
 
 const PUBLIC_ALLOW_PATHS = [
   '/',
+  '/ads.txt',
+  '/en/',
   '/kart/',
   '/kategori/',
   '/kelime/',
   '/hakkimizda',
   '/gizlilik-politikasi',
+  '/cerez-politikasi',
   '/kullanim-kosullari',
   '/iletisim',
+  '/about',
+  '/privacy',
+  '/cookies',
+  '/terms',
+  '/contact',
+  '/publishers',
+  '/daily',
   '/fact/',
   '/category/',
   '/collections/',
@@ -28,6 +42,9 @@ const PUBLIC_ALLOW_PATHS = [
   '/llms-full.txt',
   '/api/public/',
   '/api/og/',
+  '/api/facts',
+  '/api/vocab',
+  '/api/i18n/',
   '/api/indexnow-key',
 ];
 

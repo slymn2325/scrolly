@@ -3493,7 +3493,7 @@ export default function HomeClient({
             : 'relative z-10 flex min-h-[100dvh] min-w-0 flex-1 flex-col bg-cik-bg'
         }
       >
-        <DeferredAdSense />
+        {showExploreFeed && !authPromptOpen ? <DeferredAdSense /> : null}
         <OfflineManager lang={lang} />
 
         {/* Mode A — Explore Reels Feed with External Top Header */}

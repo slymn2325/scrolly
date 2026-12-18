@@ -20,6 +20,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import SiteTrustFooter from '@/components/SiteTrustFooter';
 import ScrollyStoryPlayer from '@/components/stories/ScrollyStoryPlayer';
 import {
   formatUiString,
@@ -600,6 +601,8 @@ export default function StudioLandingView({
           </div>
         </section>
       </MainLandmark>
+
+      <SiteTrustFooter lang={language} />
 
       {/* Pro Waitlist Modal */}
       {waitlistOpen ? (

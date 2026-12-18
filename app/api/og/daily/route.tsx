@@ -1,6 +1,6 @@
-import { ImageResponse } from 'next/og';
 import BrandLogo from '@/components/BrandLogo';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
+import { renderSafeOgImage } from '@/lib/safeOgImage';
 import { dailyPuzzleNumber, istanbulTodayIso, parseIsoDate } from '@/utils/viralShare';
 
 export const dynamic = 'force-dynamic';
@@ -92,8 +92,14 @@ export async function GET(request: Request) {
     ? 'Bugünün 3 sorusunu çöz → scrolly.live/daily'
     : 'Play today’s 3 guesses → scrolly.live/daily';
 
+  const ogFallback = {
+    title,
+    subtitle,
+    badge: kicker,
+  };
+
   if (isStory) {
-    return new ImageResponse(
+    return renderSafeOgImage(
       (
         <div
           style={{
@@ -290,12 +296,13 @@ export async function GET(request: Request) {
         width: 1080,
         height: 1920,
         headers: CACHE_HEADERS,
-      }
+      },
+      ogFallback
     );
   }
 
   // Default 1200x630 Card
-  return new ImageResponse(
+  return renderSafeOgImage(
     (
       <div
         style={{
@@ -443,6 +450,7 @@ export async function GET(request: Request) {
       width: 1200,
       height: 630,
       headers: CACHE_HEADERS,
-    }
+    },
+    ogFallback
   );
 }

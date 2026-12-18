@@ -56,11 +56,19 @@ export default function ConsentStrip({ lang, accepted, onChoice }: ConsentStripP
           <p className="cik-caption-1 text-pretty text-cik-text-2">
             {copy.cookieText}{' '}
             <Link
-              href={lang === 'en' ? '/privacy?lang=en' : '/privacy'}
+              href={lang === 'en' ? '/privacy?lang=en' : '/gizlilik-politikasi'}
               data-testid="onboarding-consent-privacy-link"
               className="cik-caption-1 text-cik-cta underline"
             >
               {lang === 'tr' ? 'Gizlilik Politikası' : 'Privacy Policy'}
+            </Link>{' '}
+            ·{' '}
+            <Link
+              href={lang === 'en' ? '/cookies?lang=en' : '/cerez-politikasi'}
+              data-testid="onboarding-consent-cookie-link"
+              className="cik-caption-1 text-cik-cta underline"
+            >
+              {lang === 'tr' ? 'Çerez Politikası' : 'Cookie Policy'}
             </Link>
           </p>
           <button

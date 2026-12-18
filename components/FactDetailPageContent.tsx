@@ -241,7 +241,7 @@ export default async function FactDetailPageContent({
       ? 'https://scrolly.live'
       : effectiveLang === 'en'
         ? 'https://scrolly.live/en'
-        : `https://scrolly.live/?lang=${effectiveLang}`;
+        : `https://scrolly.live/${effectiveLang}`;
   const uiStrings = getUiStringsSyncServer(lang);
 
   const jsonLd = {
@@ -278,7 +278,7 @@ export default async function FactDetailPageContent({
           url: 'https://scrolly.live',
           logo: {
             '@type': 'ImageObject',
-            url: 'https://scrolly.live/icon.svg?v=20261117b',
+            url: 'https://scrolly.live/icon-512.png?v=20261119',
           },
         },
         citation: resolvedSourceUrl ? [resolvedSourceUrl] : [resolvedSourceName],

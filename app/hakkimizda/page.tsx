@@ -235,6 +235,12 @@ export default function HakkimizdaPage() {
           <span>Gizlilik Politikası</span>
         </Link>
         <Link
+          href="/cerez-politikasi"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-bold text-cik-text"
+        >
+          <span>Çerez Politikası</span>
+        </Link>
+        <Link
           href="/kullanim-kosullari"
           className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-bold text-cik-text"
         >

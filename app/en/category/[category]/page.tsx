@@ -19,7 +19,7 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
   const { category } = await params;
   const page = parseCategoryPage((await searchParams).page);
   if (page === null) {
-    return { title: 'Category Not Found | Scrolly' };
+    return { title: 'Category Not Found | Scrolly', robots: { index: false, follow: false } };
   }
   return withCategoryPageMetadata(await buildCategoryMetadata(category, 'en', page));
 }

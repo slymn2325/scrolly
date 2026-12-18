@@ -20,8 +20,10 @@ import {
   Users,
 } from 'lucide-react';
 import AdSlot from '@/components/AdSlot';
+import DeferredAdSense from '@/components/DeferredAdSense';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
 import GuessBellCurve from '@/components/GuessBellCurve';
+import SiteTrustFooter from '@/components/SiteTrustFooter';
 import SpoilerRevealText from '@/components/SpoilerRevealText';
 import { getCategoryMeta, type CategoryId, type Language } from '@/i18n/translations';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
@@ -1365,6 +1367,8 @@ export default function DailyTripleGame({
 
           {bodyContent}
         </div>
+        <SiteTrustFooter lang={baseLang} />
+        <DeferredAdSense />
       </MainLandmark>
     </div>
   );

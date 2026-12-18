@@ -8,7 +8,6 @@ import MainLandmark from '@/components/cikartma/MainLandmark';
 import ProfileReturnControl from '@/components/ProfileReturnControl';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import { type Language } from '@/i18n/translations';
-import { loadUserMemory } from '@/utils/userMemory';
 
 const POLICY_COPY = {
   tr: {
@@ -104,17 +103,27 @@ export default function PrivacyPolicyView({
       setLang(queryLang);
       return;
     }
-    const state = loadUserMemory();
-    setLang(state.lang);
-  }, []);
+    setLang(initialLang);
+  }, [initialLang]);
 
   const copy = POLICY_COPY[lang];
   const isEn = lang === 'en';
-  const contactParams = new URLSearchParams();
-  if (lang === 'en') contactParams.set('lang', 'en');
-  if (returnToProfile) contactParams.set('from', 'profile');
-  const contactQuery = contactParams.toString();
-  const contactHref = contactQuery ? `/contact?${contactQuery}` : '/contact';
+  const contactHref = isEn
+    ? returnToProfile
+      ? '/contact?lang=en&from=profile'
+      : '/contact?lang=en'
+    : returnToProfile
+      ? '/iletisim?from=profile'
+      : '/iletisim';
+  const cookiesHref = isEn
+    ? returnToProfile
+      ? '/cookies?lang=en&from=profile'
+      : '/cookies?lang=en'
+    : returnToProfile
+      ? '/cerez-politikasi?from=profile'
+      : '/cerez-politikasi';
+  const trSwitchHref = returnToProfile ? '/gizlilik-politikasi?from=profile' : '/gizlilik-politikasi';
+  const enSwitchHref = returnToProfile ? '/privacy?lang=en&from=profile' : '/privacy?lang=en';
 
   return (
     <>
@@ -143,28 +152,26 @@ export default function PrivacyPolicyView({
               aria-label={isEn ? 'Language' : 'Dil'}
               className="inline-flex items-center gap-1 rounded-pill border border-cik-line bg-cik-surface p-1"
             >
-              <button
-                type="button"
-                onClick={() => setLang('tr')}
+              <Link
+                href={trSwitchHref}
+                aria-current={lang === 'tr' ? 'page' : undefined}
                 data-testid="privacy-lang-tr"
-                aria-pressed={lang === 'tr'}
                 className={`cik-footnote inline-flex h-11 min-w-11 items-center justify-center rounded-pill px-3 ${
                   lang === 'tr' ? 'bg-cik-berry text-cik-on-berry' : 'text-cik-text-2'
                 }`}
               >
                 TR
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('en')}
+              </Link>
+              <Link
+                href={enSwitchHref}
+                aria-current={lang === 'en' ? 'page' : undefined}
                 data-testid="privacy-lang-en"
-                aria-pressed={lang === 'en'}
                 className={`cik-footnote inline-flex h-11 min-w-11 items-center justify-center rounded-pill px-3 ${
                   lang === 'en' ? 'bg-cik-berry text-cik-on-berry' : 'text-cik-text-2'
                 }`}
               >
                 EN
-              </button>
+              </Link>
             </div>
           </div>
         </header>
@@ -173,6 +180,7 @@ export default function PrivacyPolicyView({
           <nav aria-label="Breadcrumb" className="cik-footnote mb-4 flex items-center gap-2 text-cik-text-2">
             <ProfileReturnControl
               returnToProfile={returnToProfile}
+              href={isEn ? '/en' : '/'}
               className="inline-flex items-center gap-1 text-cik-text"
             >
               <Home className="h-4 w-4" aria-hidden="true" />
@@ -243,12 +251,18 @@ export default function PrivacyPolicyView({
                     {copy.aboutAdsLabel}
                   </a>
                 </div>
-                <Link
-                  href={contactHref}
-                  className="cik-footnote inline-flex h-11 items-center rounded-pill bg-cik-cta px-4 text-cik-on-cta"
-                >
-                  {copy.contactLinkLabel}
-                </Link>
+                  <Link
+                    href={cookiesHref}
+                    className="cik-footnote text-cik-cta underline decoration-cik-line underline-offset-4"
+                  >
+                    {isEn ? 'Cookie Policy' : 'Çerez Politikası'}
+                  </Link>
+                  <Link
+                    href={contactHref}
+                    className="cik-footnote inline-flex h-11 items-center rounded-pill bg-cik-cta px-4 text-cik-on-cta"
+                  >
+                    {copy.contactLinkLabel}
+                  </Link>
               </div>
             </div>
           </article>

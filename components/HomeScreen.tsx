@@ -40,6 +40,7 @@ const TRUST_LINKS = [
   { hrefTr: '/?tab=quiz&mode=daily', hrefEn: '/en?tab=quiz&mode=daily', tr: "Günün 3'lü Tahmini", en: 'Daily Triple Guess' },
   { hrefTr: '/hakkimizda', hrefEn: '/about?lang=en', tr: 'Hakkımızda', en: 'About Us' },
   { hrefTr: '/gizlilik-politikasi', hrefEn: '/privacy?lang=en', tr: 'Gizlilik Politikası', en: 'Privacy Policy' },
+  { hrefTr: '/cerez-politikasi', hrefEn: '/cookies?lang=en', tr: 'Çerez Politikası', en: 'Cookie Policy' },
   { hrefTr: '/kullanim-kosullari', hrefEn: '/terms?lang=en', tr: 'Kullanım Koşulları', en: 'Terms of Use' },
   { hrefTr: '/iletisim', hrefEn: '/contact?lang=en', tr: 'İletişim', en: 'Contact' },
   { hrefTr: '/publishers', hrefEn: '/publishers?lang=en', tr: 'Yayıncılar', en: 'Publishers' },
