@@ -174,6 +174,15 @@ test('lib/db.ts removes LIMIT 1000 vocab cap, migration 008 adds composite index
     migration008,
     /CREATE INDEX IF NOT EXISTS idx_vocabulary_cards_created_word[\s\S]*?ON (?:public\.)?vocabulary_cards \(created_at DESC, word ASC\)/
   );
+
+  const ensureSchemaStart = dbSource.indexOf('export async function ensureSchema()');
+  const ensureSchemaEnd = dbSource.indexOf('export const initDb = ensureSchema;');
+  assert.ok(ensureSchemaStart >= 0 && ensureSchemaEnd > ensureSchemaStart);
+  const ensureSchemaBody = dbSource.slice(ensureSchemaStart, ensureSchemaEnd);
+  assert.doesNotMatch(
+    ensureSchemaBody,
+    /\b(CREATE\s+(?:TABLE|INDEX)|ALTER\s+TABLE|DROP\s+(?:TABLE|INDEX)|pg_advisory_lock)\b/i
+  );
   assert.match(dbSource, /export async function fetchPaginatedFactsWithSourceServer/);
   assert.match(dbSource, /export async function fetchPaginatedVocabularyWithSourceServer/);
   assert.match(dbSource, /export (?:const|async function) getActiveFactLanguagesServer/);
