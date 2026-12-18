@@ -147,7 +147,7 @@ export async function callConfiguredLlm(
 
   const totalBudgetMs = Math.max(1, options?.totalBudgetMs ?? LLM_TOTAL_BUDGET_MS);
   const perModelTimeoutMs = Math.max(1, options?.perModelTimeoutMs ?? LLM_PER_MODEL_TIMEOUT_MS);
-  const deadline = Date.now() + totalBudgetMs;
+  const deadline = performance.now() + totalBudgetMs;
 
   const langLabel = params.language === 'tr' ? 'Turkish' : 'English';
   const systemPrompt = [
@@ -185,7 +185,7 @@ export async function callConfiguredLlm(
 
   if (customEndpoint) {
     try {
-      const remainingMs = deadline - Date.now();
+      const remainingMs = Math.floor(deadline - performance.now());
       if (remainingMs <= 0) {
         console.warn(
           `[lib/storyGenerator] Custom LLM timeout budget exhausted before request (model=${preferredModel})`
@@ -257,7 +257,7 @@ export async function callConfiguredLlm(
   const candidateModels = getGeminiModelCandidates();
 
   for (const modelName of candidateModels) {
-    const remainingMs = deadline - Date.now();
+    const remainingMs = Math.floor(deadline - performance.now());
     if (remainingMs <= 0) {
       console.warn(
         `[lib/storyGenerator] Gemini timeout budget exhausted before trying model=${modelName}`
@@ -267,6 +267,8 @@ export async function callConfiguredLlm(
 
     const attemptTimeoutMs =
       candidateModels.length > 1 ? Math.min(perModelTimeoutMs, remainingMs) : remainingMs;
+    const isFinalBudgetedAttempt = attemptTimeoutMs >= remainingMs;
+    const attemptSignal = AbortSignal.timeout(attemptTimeoutMs);
 
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
@@ -277,7 +279,7 @@ export async function callConfiguredLlm(
           'Content-Type': 'application/json',
           'x-goog-api-key': token,
         },
-        signal: AbortSignal.timeout(attemptTimeoutMs),
+        signal: attemptSignal,
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
@@ -333,6 +335,9 @@ export async function callConfiguredLlm(
       console.warn(
         `[lib/storyGenerator] Gemini request error (model=${modelName}, reason=${formatSafeErrorReason(err, token)})`
       );
+      if (isFinalBudgetedAttempt && attemptSignal.aborted) {
+        break;
+      }
     }
   }
 

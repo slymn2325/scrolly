@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
 import {
   getFactGifUrlDb,
@@ -692,15 +693,17 @@ export async function matchAndPersistVocabularyGifServer(
   };
 }
 
-async function acquirePostgresGifMatchingLock(): Promise<boolean> {
-  if (!hasDatabaseUrl()) return true;
+export async function acquirePostgresGifMatchingLock(): Promise<string | null> {
+  if (!hasDatabaseUrl()) return 'memory-only';
   try {
     await ensureSchema();
     const pool = getPool();
+    const ownerToken = `gif-${process.pid}-${crypto.randomUUID()}`;
     const res = await pool.query<{ id: number }>(
       `UPDATE scheduler_state
        SET is_matching_gifs = TRUE,
            gif_lock_started_at = NOW(),
+           gif_lock_owner = $1,
            updated_at = NOW()
        WHERE id = 1
          AND (
@@ -708,28 +711,35 @@ async function acquirePostgresGifMatchingLock(): Promise<boolean> {
            OR gif_lock_started_at IS NULL
            OR gif_lock_started_at <= NOW() - INTERVAL '10 minutes'
          )
-       RETURNING id`
+       RETURNING id`,
+      [ownerToken]
     );
-    return (res.rowCount ?? 0) > 0;
+    return (res.rowCount ?? 0) > 0 ? ownerToken : null;
   } catch (err) {
     console.warn('[serverGifMatcher] Failed to acquire Postgres GIF matching lock:', err);
-    return false;
+    return null;
   }
 }
 
-async function releasePostgresGifMatchingLock(): Promise<void> {
-  if (!hasDatabaseUrl()) return;
+export async function releasePostgresGifMatchingLock(ownerToken: string): Promise<boolean> {
+  if (!hasDatabaseUrl() || !ownerToken) return false;
   try {
     const pool = getPool();
-    await pool.query(
+    const res = await pool.query<{ id: number }>(
       `UPDATE scheduler_state
        SET is_matching_gifs = FALSE,
            gif_lock_started_at = NULL,
+           gif_lock_owner = NULL,
            updated_at = NOW()
-       WHERE id = 1`
+       WHERE id = 1
+         AND gif_lock_owner = $1
+       RETURNING id`,
+      [ownerToken]
     );
+    return (res.rowCount ?? 0) > 0;
   } catch (err) {
     console.warn('[serverGifMatcher] Failed releasing Postgres GIF matching lock:', err);
+    return false;
   }
 }
 
@@ -857,10 +867,11 @@ export async function backfillMissingFactGifsServer(
       };
     }
 
-    const acquiredLock = options?.allowMemoryOnly && !hasDatabaseUrl()
-      ? true
-      : await acquirePostgresGifMatchingLock();
-    if (!acquiredLock) {
+    const lockOwner =
+      options?.allowMemoryOnly && !hasDatabaseUrl()
+        ? 'memory-only'
+        : await acquirePostgresGifMatchingLock();
+    if (!lockOwner) {
       return {
         attempted: 0,
         matched: 0,
@@ -1017,7 +1028,7 @@ export async function backfillMissingFactGifsServer(
       };
     } finally {
       if (!(options?.allowMemoryOnly && !hasDatabaseUrl())) {
-        await releasePostgresGifMatchingLock();
+        await releasePostgresGifMatchingLock(lockOwner);
       }
     }
   })().finally(() => {

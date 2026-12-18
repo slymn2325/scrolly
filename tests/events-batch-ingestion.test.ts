@@ -632,12 +632,17 @@ test('syncAuthenticatedUserFromEvents skips getUserById and UPDATE profiles when
   assert.ok(mockPool.queries[2].sql.startsWith('UPDATE profiles'));
 });
 
-test('lib/db.ts defines composite index idx_fact_events_device_slug_type while preserving idx_fact_events_xp_once and pool max 6', () => {
+test('migrations and dbMigrations define composite index idx_fact_events_device_slug_type while preserving idx_fact_events_xp_once and pool max 6', () => {
   const dbSource = fs.readFileSync(path.join(root, 'lib/db.ts'), 'utf8');
-  assert.match(
-    dbSource,
-    /CREATE INDEX IF NOT EXISTS idx_fact_events_device_slug_type\s+ON fact_events \(device_id, fact_slug, event_type\)/
+  const migration007 = fs.readFileSync(
+    path.join(root, 'migrations/007_reconcile_schema_and_scheduler_locks.sql'),
+    'utf8'
   );
-  assert.match(dbSource, /CREATE UNIQUE INDEX IF NOT EXISTS idx_fact_events_xp_once/);
+  const dbMigrationsSource = fs.readFileSync(path.join(root, 'lib/dbMigrations.ts'), 'utf8');
+  assert.match(
+    migration007,
+    /CREATE INDEX IF NOT EXISTS idx_fact_events_device_slug_type\s+ON (?:public\.)?fact_events \(device_id, fact_slug, event_type\)/
+  );
+  assert.match(dbMigrationsSource, /CREATE UNIQUE INDEX IF NOT EXISTS idx_fact_events_xp_once/);
   assert.match(dbSource, /max:\s*isBuildPhase\s*\?\s*2\s*:\s*6/);
 });
