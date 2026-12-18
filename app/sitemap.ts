@@ -59,111 +59,97 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     alternates: { languages: homeLanguages },
   }));
 
+  const bilingualPair = (
+    trUrl: string,
+    enUrl: string,
+    changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency'],
+    priority: number,
+    lastModified: Date = STATIC_COPY_UPDATED
+  ): MetadataRoute.Sitemap => {
+    const languages = {
+      tr: trUrl,
+      en: enUrl,
+      'x-default': trUrl,
+    };
+    return [
+      {
+        url: trUrl,
+        lastModified,
+        changeFrequency,
+        priority,
+        alternates: { languages },
+      },
+      {
+        url: enUrl,
+        lastModified,
+        changeFrequency,
+        priority,
+        alternates: { languages },
+      },
+    ];
+  };
+
   const staticRoutes: MetadataRoute.Sitemap = [
     ...localeHubRoutes,
-    {
-      url: `${CANONICAL_ORIGIN}/studio`,
-      lastModified: STATIC_COPY_UPDATED,
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    },
-    {
-      url: `${CANONICAL_ORIGIN}/publishers`,
-      lastModified: STATIC_COPY_UPDATED,
-      changeFrequency: 'monthly',
-      priority: 0.6,
-      alternates: {
-        languages: {
-          tr: `${CANONICAL_ORIGIN}/publishers?lang=tr`,
-          en: `${CANONICAL_ORIGIN}/publishers?lang=en`,
-          'x-default': `${CANONICAL_ORIGIN}/publishers`,
-        },
-      },
-    },
-    {
-      url: `${CANONICAL_ORIGIN}/about`,
-      lastModified: STATIC_COPY_UPDATED,
-      changeFrequency: 'monthly',
-      priority: 0.4,
-      alternates: {
-        languages: {
-          tr: `${CANONICAL_ORIGIN}/about?lang=tr`,
-          en: `${CANONICAL_ORIGIN}/about?lang=en`,
-          'x-default': `${CANONICAL_ORIGIN}/about`,
-        },
-      },
-    },
-    {
-      url: `${CANONICAL_ORIGIN}/privacy`,
-      lastModified: STATIC_COPY_UPDATED,
-      changeFrequency: 'monthly',
-      priority: 0.4,
-      alternates: {
-        languages: {
-          tr: `${CANONICAL_ORIGIN}/privacy?lang=tr`,
-          en: `${CANONICAL_ORIGIN}/privacy?lang=en`,
-          'x-default': `${CANONICAL_ORIGIN}/privacy`,
-        },
-      },
-    },
-    {
-      url: `${CANONICAL_ORIGIN}/terms`,
-      lastModified: STATIC_COPY_UPDATED,
-      changeFrequency: 'monthly',
-      priority: 0.4,
-      alternates: {
-        languages: {
-          tr: `${CANONICAL_ORIGIN}/terms?lang=tr`,
-          en: `${CANONICAL_ORIGIN}/terms?lang=en`,
-          'x-default': `${CANONICAL_ORIGIN}/terms`,
-        },
-      },
-    },
-    {
-      url: `${CANONICAL_ORIGIN}/contact`,
-      lastModified: STATIC_COPY_UPDATED,
-      changeFrequency: 'monthly',
-      priority: 0.4,
-      alternates: {
-        languages: {
-          tr: `${CANONICAL_ORIGIN}/contact?lang=tr`,
-          en: `${CANONICAL_ORIGIN}/contact?lang=en`,
-          'x-default': `${CANONICAL_ORIGIN}/contact`,
-        },
-      },
-    },
-    {
-      url: `${CANONICAL_ORIGIN}/hakkimizda`,
-      lastModified: STATIC_COPY_UPDATED,
-      changeFrequency: 'monthly',
-      priority: 0.5,
-    },
-    {
-      url: `${CANONICAL_ORIGIN}/gizlilik-politikasi`,
-      lastModified: STATIC_COPY_UPDATED,
-      changeFrequency: 'monthly',
-      priority: 0.5,
-    },
-    {
-      url: `${CANONICAL_ORIGIN}/kullanim-kosullari`,
-      lastModified: STATIC_COPY_UPDATED,
-      changeFrequency: 'monthly',
-      priority: 0.5,
-    },
-    {
-      url: `${CANONICAL_ORIGIN}/iletisim`,
-      lastModified: STATIC_COPY_UPDATED,
-      changeFrequency: 'monthly',
-      priority: 0.5,
-    },
+    ...bilingualPair(
+      `${CANONICAL_ORIGIN}/studio`,
+      `${CANONICAL_ORIGIN}/studio?lang=en`,
+      'weekly',
+      0.7
+    ),
+    ...bilingualPair(
+      `${CANONICAL_ORIGIN}/publishers`,
+      `${CANONICAL_ORIGIN}/publishers?lang=en`,
+      'monthly',
+      0.6
+    ),
+    ...bilingualPair(
+      `${CANONICAL_ORIGIN}/daily`,
+      `${CANONICAL_ORIGIN}/daily?lang=en`,
+      'daily',
+      0.8
+    ),
+    ...bilingualPair(
+      `${CANONICAL_ORIGIN}/hakkimizda`,
+      `${CANONICAL_ORIGIN}/about?lang=en`,
+      'monthly',
+      0.5
+    ),
+    ...bilingualPair(
+      `${CANONICAL_ORIGIN}/gizlilik-politikasi`,
+      `${CANONICAL_ORIGIN}/privacy?lang=en`,
+      'monthly',
+      0.5
+    ),
+    ...bilingualPair(
+      `${CANONICAL_ORIGIN}/cerez-politikasi`,
+      `${CANONICAL_ORIGIN}/cookies?lang=en`,
+      'monthly',
+      0.5
+    ),
+    ...bilingualPair(
+      `${CANONICAL_ORIGIN}/kullanim-kosullari`,
+      `${CANONICAL_ORIGIN}/terms?lang=en`,
+      'monthly',
+      0.5
+    ),
+    ...bilingualPair(
+      `${CANONICAL_ORIGIN}/iletisim`,
+      `${CANONICAL_ORIGIN}/contact?lang=en`,
+      'monthly',
+      0.5
+    ),
   ];
 
-  const collectionRoutes: MetadataRoute.Sitemap = THEMATIC_COLLECTIONS.map((collection) => ({
-    url: `${CANONICAL_ORIGIN}/collections/${collection.slug}`,
-    lastModified: new Date(collection.updatedAt),
-    changeFrequency: 'weekly',
-    priority: 0.8,
-  }));
+  const collectionRoutes: MetadataRoute.Sitemap = THEMATIC_COLLECTIONS.flatMap((collection) =>
+    bilingualPair(
+      `${CANONICAL_ORIGIN}/collections/${collection.slug}`,
+      `${CANONICAL_ORIGIN}/collections/${collection.slug}?lang=en`,
+      'weekly',
+      0.8,
+      new Date(collection.updatedAt)
+    )
+  );
 
   const learnRoutes: MetadataRoute.Sitemap = learnEntries
     .filter((entry) => entry.pair !== 'tr-en')

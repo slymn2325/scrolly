@@ -17,17 +17,21 @@ function resolveLang(langParam?: string): Language {
 }
 
 function buildContactHref(lang: Language, returnToProfile: boolean): string {
+  const basePath = lang === 'en' ? '/contact' : '/iletisim';
   const params = new URLSearchParams();
   if (lang === 'en') params.set('lang', 'en');
   if (returnToProfile) params.set('from', 'profile');
   const queryString = params.toString();
-  return queryString ? `/contact?${queryString}` : '/contact';
+  return queryString ? `${basePath}?${queryString}` : basePath;
 }
+
+const TR_ABOUT_URL = 'https://scrolly.live/hakkimizda';
+const EN_ABOUT_URL = 'https://scrolly.live/about?lang=en';
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const query = await searchParams;
   const lang = resolveLang(query?.lang);
-  const canonicalUrl = 'https://scrolly.live/about';
+  const canonicalUrl = lang === 'en' ? EN_ABOUT_URL : TR_ABOUT_URL;
   const title = fitDocumentTitle(
     lang === 'en'
       ? 'About Scrolly & Editorial Verification Process | Scrolly'
@@ -45,9 +49,9 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     alternates: {
       canonical: canonicalUrl,
       languages: {
-        tr: `${canonicalUrl}?lang=tr`,
-        en: `${canonicalUrl}?lang=en`,
-        'x-default': canonicalUrl,
+        tr: TR_ABOUT_URL,
+        en: EN_ABOUT_URL,
+        'x-default': TR_ABOUT_URL,
       },
     },
     openGraph: {
@@ -58,6 +62,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
           : 'Scrolly editöryal standartları, bilimsel kaynak doğrulama süreci ve mikro öğrenme yaklaşımı.',
       url: canonicalUrl,
       siteName: 'Scrolly',
+      locale: lang === 'en' ? 'en_US' : 'tr_TR',
       type: 'website',
       images: [image],
     },
@@ -132,15 +137,16 @@ export default async function AboutPage({ searchParams }: PageProps) {
         },
       ];
 
+  const canonicalUrl = isEn ? EN_ABOUT_URL : TR_ABOUT_URL;
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'AboutPage',
-        '@id': 'https://scrolly.live/about#page',
+        '@id': `${canonicalUrl}#page`,
         name: isEn ? 'About Scrolly' : 'Scrolly Hakkında',
-        url: 'https://scrolly.live/about',
-        inLanguage: ['tr', 'en'],
+        url: canonicalUrl,
+        inLanguage: lang,
         isPartOf: {
           '@type': 'WebSite',
           name: 'Scrolly',
@@ -172,13 +178,13 @@ export default async function AboutPage({ searchParams }: PageProps) {
             '@type': 'ListItem',
             position: 2,
             name: isEn ? 'About Us' : 'Hakkımızda',
-            item: 'https://scrolly.live/about',
+            item: canonicalUrl,
           },
         ],
       },
       {
         '@type': 'FAQPage',
-        '@id': 'https://scrolly.live/about#faq',
+        '@id': `${canonicalUrl}#faq`,
         mainEntity: faqItems.map((item) => ({
           '@type': 'Question',
           name: item.question,
@@ -265,8 +271,8 @@ export default async function AboutPage({ searchParams }: PageProps) {
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
           {isEn
-            ? 'You can browse our full vertical discovery stream on the home page, jump directly into topic hubs such as Space or Human Body, open standalone detail pages (/fact/[slug]) with verified references, or install Scrolly as an offline-ready Progressive Web App.'
-            : 'Ana sayfada dikey kaydırma akışıyla yeni kartlar keşfedebilir, Uzay veya İnsan Vücudu gibi konu merkezlerinden arşivlere erişebilir, her kartın kaynaklı detay sayfasını (/fact/[slug]) inceleyebilir ya da Scrolly’yi çevrimdışı PWA uygulaması olarak kullanabilirsiniz.'}
+            ? 'You can browse our full vertical discovery stream on the home page, jump directly into topic hubs such as Space or Human Body, open standalone detail pages (/en/fact/[slug]) with verified references, or install Scrolly as an offline-ready Progressive Web App.'
+            : 'Ana sayfada dikey kaydırma akışıyla yeni kartlar keşfedebilir, Uzay veya İnsan Vücudu gibi konu merkezlerinden arşivlere erişebilir, her kartın kaynaklı detay sayfasını (/kart/[slug]) inceleyebilir ya da Scrolly’yi çevrimdışı PWA uygulaması olarak kullanabilirsiniz.'}
         </p>
       </section>
 
@@ -295,6 +301,12 @@ export default async function AboutPage({ searchParams }: PageProps) {
           >
             contact@scrolly.live
           </a>
+          <Link
+            href={isEn ? '/cookies?lang=en' : '/cerez-politikasi'}
+            className="inline-flex items-center gap-1.5 rounded-full border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
+          >
+            {isEn ? 'Cookie Policy' : 'Çerez Politikası'}
+          </Link>
         </div>
       </section>
       <section className="space-y-3 border-t border-cik-line pt-5">

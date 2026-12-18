@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
@@ -54,6 +55,10 @@ const MAX_RUN_DURATION_MS = 75_000; // < 90s Heroku Scheduler target within 384M
 const SCHEDULER_INTERVAL_MS = 15 * 60 * 1000;
 const SCHEDULER_STARTUP_DELAY_MS = 8000;
 const SCHEDULER_TICK_THROTTLE_MS = 60 * 1000;
+export const CARD_FAILURE_BACKOFF_BASE_MINUTES = 15;
+export const CARD_FAILURE_BACKOFF_MAX_MINUTES = 120;
+export const SCHEDULER_DEDUP_FACTS_LIMIT_DEFAULT = 250;
+export const SCHEDULER_DEDUP_VOCAB_LIMIT_DEFAULT = 400;
 
 const SKETCH_ID_PATTERN = /^(space|nature|human|history|science|weird|statistics)-(0[1-9]|10)$/;
 const VALID_SKETCH_SET = new Set(VALID_SKETCH_TYPES);
@@ -207,7 +212,10 @@ interface EngagementRow {
 
 declare global {
   var __scrollyHerokuSchedulerStarted: boolean | undefined;
+  var __scrollySchedulerStartupTimer: ReturnType<typeof setTimeout> | undefined;
+  var __scrollySchedulerPeriodicTimer: ReturnType<typeof setInterval> | undefined;
   var __scrollySchedulerTickLastAt: number | undefined;
+  var __scrollyCardGenerationBackoffUntil: number | undefined;
   var __scrollyCardGenerationInFlight: Promise<CardGenerationJobResult> | undefined;
   var __scrollySchedulerTickInFlight:
     | Promise<{ cardsTriggered: boolean; gifsTriggered: boolean }>
@@ -969,14 +977,18 @@ export async function selectLeastPopulatedLanguagePairs(count: number): Promise<
   }));
 }
 
-async function acquirePostgresCardGenerationLock(force: boolean): Promise<boolean> {
-  if (!hasDatabaseUrl()) return false;
+export async function acquirePostgresCardGenerationLock(
+  force: boolean
+): Promise<string | null> {
+  if (!hasDatabaseUrl()) return null;
   await ensureSchema();
   const pool = getPool();
+  const ownerToken = `card-${process.pid}-${crypto.randomUUID()}`;
   const res = await pool.query<{ id: number }>(
     `UPDATE scheduler_state
      SET is_generating_cards = TRUE,
          card_lock_started_at = NOW(),
+         card_lock_owner = $2,
          updated_at = NOW()
      WHERE id = 1
        AND (
@@ -986,37 +998,85 @@ async function acquirePostgresCardGenerationLock(force: boolean): Promise<boolea
        )
        AND (
          $1::boolean = TRUE
-         OR last_card_generation_at IS NULL
-         OR last_card_generation_at <= NOW() - INTERVAL '50 minutes'
+         OR (
+           (last_card_generation_at IS NULL OR last_card_generation_at <= NOW() - INTERVAL '50 minutes')
+           AND (card_generation_retry_after IS NULL OR card_generation_retry_after <= NOW())
+         )
        )
      RETURNING id`,
-    [force]
+    [force, ownerToken]
   );
-  return (res.rowCount ?? 0) > 0;
+  return (res.rowCount ?? 0) > 0 ? ownerToken : null;
 }
 
-async function releasePostgresCardGenerationLock(markCompletedRun: boolean): Promise<void> {
-  if (!hasDatabaseUrl()) return;
+export async function releasePostgresCardGenerationLock(
+  ownerToken: string,
+  markCompletedRun: boolean
+): Promise<boolean> {
+  if (!hasDatabaseUrl() || !ownerToken) return false;
   try {
     const pool = getPool();
-    await pool.query(
+    const res = await pool.query<{ card_generation_retry_after: Date | string | null }>(
       `UPDATE scheduler_state
        SET is_generating_cards = FALSE,
            card_lock_started_at = NULL,
+           card_lock_owner = NULL,
            last_card_generation_at = CASE
              WHEN $1::boolean = TRUE THEN NOW()
              ELSE last_card_generation_at
            END,
+           card_generation_consecutive_failures = CASE
+             WHEN $1::boolean = TRUE THEN 0
+             ELSE LEAST(COALESCE(card_generation_consecutive_failures, 0) + 1, 8)
+           END,
+           card_generation_retry_after = CASE
+             WHEN $1::boolean = TRUE THEN NULL
+             ELSE NOW() + (
+               LEAST(
+                 ${CARD_FAILURE_BACKOFF_BASE_MINUTES} * POWER(2, LEAST(COALESCE(card_generation_consecutive_failures, 0), 3)),
+                 ${CARD_FAILURE_BACKOFF_MAX_MINUTES}
+               ) * INTERVAL '1 minute'
+             )
+           END,
            updated_at = NOW()
-       WHERE id = 1`,
-      [markCompletedRun]
+       WHERE id = 1
+         AND card_lock_owner = $2
+       RETURNING card_generation_retry_after`,
+      [markCompletedRun, ownerToken]
     );
+
+    if ((res.rowCount ?? 0) === 0) {
+      return false;
+    }
+
+    if (markCompletedRun) {
+      globalThis.__scrollyCardGenerationBackoffUntil = undefined;
+    } else {
+      const retryAfterRaw = res.rows[0]?.card_generation_retry_after;
+      const retryAfterMs = retryAfterRaw ? Date.parse(String(retryAfterRaw)) : NaN;
+      globalThis.__scrollyCardGenerationBackoffUntil = Number.isFinite(retryAfterMs)
+        ? retryAfterMs
+        : Date.now() + CARD_FAILURE_BACKOFF_BASE_MINUTES * 60 * 1000;
+    }
+    return true;
   } catch (err) {
     console.warn('[herokuCardScheduler] Failed releasing Postgres card generation lock:', err);
+    if (!markCompletedRun) {
+      globalThis.__scrollyCardGenerationBackoffUntil =
+        Date.now() + CARD_FAILURE_BACKOFF_BASE_MINUTES * 60 * 1000;
+    }
+    return false;
   }
 }
 
-async function loadDedupBaselinesFromDbAndSeed() {
+export interface DedupBaselineOptions {
+  targetCategories?: CategoryId[];
+  targetPairs?: Array<{ nativeLang: string; targetLang: string }>;
+  maxFacts?: number;
+  maxVocab?: number;
+}
+
+export async function loadDedupBaselinesFromDbAndSeed(options?: DedupBaselineOptions) {
   const pool = getPool();
   const seedFacts = loadSeedFactsFromDisk();
   const existingSlugs = new Set<string>();
@@ -1024,7 +1084,35 @@ async function loadDedupBaselinesFromDbAndSeed() {
   const existingSummaries: string[] = [];
   const existingVocabByPair = new Map<string, string[]>();
 
+  const targetCategorySet =
+    options?.targetCategories !== undefined ? new Set(options.targetCategories) : null;
+  const targetPairKeys =
+    options?.targetPairs !== undefined
+      ? Array.from(
+          new Set(
+            options.targetPairs.map(
+              (p) => `${p.nativeLang.toLowerCase()}->${p.targetLang.toLowerCase()}`
+            )
+          )
+        )
+      : null;
+  const targetPairSet = targetPairKeys ? new Set(targetPairKeys) : null;
+
+  const maxFacts = clampInt(
+    options?.maxFacts ?? process.env.SCHEDULER_DEDUP_FACTS_LIMIT,
+    SCHEDULER_DEDUP_FACTS_LIMIT_DEFAULT,
+    10,
+    1000
+  );
+  const maxVocab = clampInt(
+    options?.maxVocab ?? process.env.SCHEDULER_DEDUP_VOCAB_LIMIT,
+    SCHEDULER_DEDUP_VOCAB_LIMIT_DEFAULT,
+    10,
+    2000
+  );
+
   for (const f of seedFacts) {
+    if (targetCategorySet && !targetCategorySet.has(f.category)) continue;
     for (const s of [f.slug, f.tr?.slug, f.en?.slug]) {
       if (s) existingSlugs.add(String(s));
     }
@@ -1037,6 +1125,7 @@ async function loadDedupBaselinesFromDbAndSeed() {
   for (const v of getVocabularyFacts()) {
     if (!v.word) continue;
     const pairKey = `${(v.nativeLang || 'tr').toLowerCase()}->${(v.targetLang || 'en').toLowerCase()}`;
+    if (targetPairSet && !targetPairSet.has(pairKey)) continue;
     const list = existingVocabByPair.get(pairKey) ?? [];
     list.push(v.word.trim().toLowerCase());
     existingVocabByPair.set(pairKey, list);
@@ -1052,6 +1141,7 @@ async function loadDedupBaselinesFromDbAndSeed() {
       for (const item of parsed) {
         if (!item?.word) continue;
         const pairKey = `${String(item.nativeLang || 'tr').toLowerCase()}->${String(item.targetLang || 'en').toLowerCase()}`;
+        if (targetPairSet && !targetPairSet.has(pairKey)) continue;
         const list = existingVocabByPair.get(pairKey) ?? [];
         list.push(String(item.word).trim().toLowerCase());
         existingVocabByPair.set(pairKey, list);
@@ -1061,18 +1151,80 @@ async function loadDedupBaselinesFromDbAndSeed() {
     // optional file
   }
 
+  const scopedCategories = targetCategorySet ? Array.from(targetCategorySet) : null;
+  const factsQueryPromise =
+    scopedCategories !== null && scopedCategories.length === 0
+      ? Promise.resolve({
+          rows: [] as Array<{
+            slug: string;
+            title_en: string | null;
+            title_tr: string | null;
+            summary_en: string | null;
+            summary_tr: string | null;
+          }>,
+        })
+      : scopedCategories !== null
+        ? pool.query<{
+            slug: string;
+            title_en: string | null;
+            title_tr: string | null;
+            summary_en: string | null;
+            summary_tr: string | null;
+          }>(
+            `SELECT slug, title_en, title_tr, summary_en, summary_tr
+             FROM facts
+             WHERE category = ANY($1::text[])
+             ORDER BY created_at DESC NULLS LAST, id DESC
+             LIMIT $2`,
+            [scopedCategories, maxFacts]
+          )
+        : pool.query<{
+            slug: string;
+            title_en: string | null;
+            title_tr: string | null;
+            summary_en: string | null;
+            summary_tr: string | null;
+          }>(
+            `SELECT slug, title_en, title_tr, summary_en, summary_tr
+             FROM facts
+             ORDER BY created_at DESC NULLS LAST, id DESC
+             LIMIT $1`,
+            [maxFacts]
+          );
+
+  const vocabQueryPromise =
+    targetPairKeys !== null && targetPairKeys.length === 0
+      ? Promise.resolve({
+          rows: [] as Array<{
+            word: string;
+            target_lang: string | null;
+            native_lang: string | null;
+          }>,
+        })
+      : targetPairKeys !== null
+        ? pool.query<{ word: string; target_lang: string | null; native_lang: string | null }>(
+            `SELECT word,
+                    LOWER(COALESCE(target_lang, 'en')) AS target_lang,
+                    LOWER(COALESCE(native_lang, 'tr')) AS native_lang
+             FROM vocabulary_cards
+             WHERE (LOWER(COALESCE(native_lang, 'tr')) || '->' || LOWER(COALESCE(target_lang, 'en'))) = ANY($1::text[])
+             ORDER BY created_at DESC NULLS LAST
+             LIMIT $2`,
+            [targetPairKeys, maxVocab]
+          )
+        : pool.query<{ word: string; target_lang: string | null; native_lang: string | null }>(
+            `SELECT word,
+                    LOWER(COALESCE(target_lang, 'en')) AS target_lang,
+                    LOWER(COALESCE(native_lang, 'tr')) AS native_lang
+             FROM vocabulary_cards
+             ORDER BY created_at DESC NULLS LAST
+             LIMIT $1`,
+            [maxVocab]
+          );
+
   const [dbFacts, dbVocab, topEngaged] = await Promise.all([
-    pool.query<{
-      slug: string;
-      title_en: string | null;
-      title_tr: string | null;
-      summary_en: string | null;
-      summary_tr: string | null;
-    }>('SELECT slug, title_en, title_tr, summary_en, summary_tr FROM facts'),
-    pool.query<{ word: string; target_lang: string | null; native_lang: string | null }>(
-      `SELECT word, LOWER(COALESCE(target_lang, 'en')) AS target_lang, LOWER(COALESCE(native_lang, 'tr')) AS native_lang
-       FROM vocabulary_cards`
-    ),
+    factsQueryPromise,
+    vocabQueryPromise,
     pool
       .query<EngagementRow>(
         `SELECT category, title_en, likes_count, avg_dwell_sec, detail_opens
@@ -1154,8 +1306,8 @@ export async function runCardGenerationJob(options?: {
       };
     }
 
-    const acquired = await acquirePostgresCardGenerationLock(Boolean(options?.force));
-    if (!acquired) {
+    const lockOwner = await acquirePostgresCardGenerationLock(Boolean(options?.force));
+    if (!lockOwner) {
       return {
         started: false,
         insertedFacts: 0,
@@ -1179,12 +1331,16 @@ export async function runCardGenerationJob(options?: {
         vocabLimit: options?.vocabLimit,
       });
 
-      const [baseline, targetCategories, targetCardTypes, targetPairs] = await Promise.all([
-        loadDedupBaselinesFromDbAndSeed(),
+      const [targetCategories, targetCardTypes, targetPairs] = await Promise.all([
         selectLeastPopulatedCategories(limits.factsLimit),
         selectUnderrepresentedCardTypes(limits.factsLimit),
         selectLeastPopulatedLanguagePairs(limits.vocabLimit),
       ]);
+
+      const baseline = await loadDedupBaselinesFromDbAndSeed({
+        targetCategories,
+        targetPairs,
+      });
 
       const engagementStrings = baseline.topEngaged.map(
         (r, idx) =>
@@ -1433,7 +1589,7 @@ export async function runCardGenerationJob(options?: {
         error: err instanceof Error ? err.message : String(err),
       };
     } finally {
-      await releasePostgresCardGenerationLock(insertedFacts + insertedVocab > 0);
+      await releasePostgresCardGenerationLock(lockOwner, insertedFacts + insertedVocab > 0);
     }
   })().finally(() => {
     globalThis.__scrollyCardGenerationInFlight = undefined;
@@ -1652,7 +1808,10 @@ export async function runSchedulerTick(): Promise<{
           gif_lock_active: boolean;
         }>(
           `SELECT
-             (last_card_generation_at IS NULL OR last_card_generation_at <= NOW() - INTERVAL '50 minutes') AS cards_due,
+             (
+               (last_card_generation_at IS NULL OR last_card_generation_at <= NOW() - INTERVAL '50 minutes')
+               AND (card_generation_retry_after IS NULL OR card_generation_retry_after <= NOW())
+             ) AS cards_due,
              (is_generating_cards = TRUE AND (card_lock_started_at IS NULL OR card_lock_started_at > NOW() - INTERVAL '15 minutes')) AS card_lock_active,
              (is_matching_gifs = TRUE AND (gif_lock_started_at IS NULL OR gif_lock_started_at > NOW() - INTERVAL '10 minutes')) AS gif_lock_active
            FROM scheduler_state
@@ -1670,7 +1829,17 @@ export async function runSchedulerTick(): Promise<{
       ]);
 
       const state = schedRes.rows[0];
-      if (!rowGuard.paused && state?.cards_due && !state.card_lock_active && getAiGenerationToken()) {
+      const inMemoryBackoffActive = Boolean(
+        globalThis.__scrollyCardGenerationBackoffUntil &&
+          Date.now() < globalThis.__scrollyCardGenerationBackoffUntil
+      );
+      if (
+        !rowGuard.paused &&
+        !inMemoryBackoffActive &&
+        state?.cards_due &&
+        !state.card_lock_active &&
+        getAiGenerationToken()
+      ) {
         cardsTriggered = triggerCardGenerationJob({ force: false });
       }
 
@@ -1705,9 +1874,19 @@ export async function runSchedulerTick(): Promise<{
  */
 export function triggerSchedulerTickNonBlocking(): boolean {
   if (!hasDatabaseUrl()) return false;
-  if (!getAiGenerationToken() && !hasConfiguredGifProviderKeys()) return false;
+  const hasAi = Boolean(getAiGenerationToken());
+  const hasGif = hasConfiguredGifProviderKeys();
+  if (!hasAi && !hasGif) return false;
 
   const now = Date.now();
+  const inMemoryBackoffActive = Boolean(
+    globalThis.__scrollyCardGenerationBackoffUntil &&
+      now < globalThis.__scrollyCardGenerationBackoffUntil
+  );
+  if (inMemoryBackoffActive && !hasGif) {
+    return false;
+  }
+
   const lastAt = globalThis.__scrollySchedulerTickLastAt ?? 0;
   if (now - lastAt < SCHEDULER_TICK_THROTTLE_MS) {
     return false;
@@ -1753,6 +1932,7 @@ export function startHerokuCardScheduler(): void {
     });
   }, SCHEDULER_STARTUP_DELAY_MS);
   startupTimer.unref?.();
+  globalThis.__scrollySchedulerStartupTimer = startupTimer;
 
   const periodicTimer = setInterval(() => {
     void runSchedulerTick().catch((err) => {
@@ -1764,4 +1944,20 @@ export function startHerokuCardScheduler(): void {
     });
   }, SCHEDULER_INTERVAL_MS);
   periodicTimer.unref?.();
+  globalThis.__scrollySchedulerPeriodicTimer = periodicTimer;
+}
+
+/**
+ * Stops startup and periodic scheduler timers during graceful shutdown (`SIGTERM`/`SIGINT`).
+ */
+export function stopHerokuCardScheduler(): void {
+  if (globalThis.__scrollySchedulerStartupTimer) {
+    clearTimeout(globalThis.__scrollySchedulerStartupTimer);
+    globalThis.__scrollySchedulerStartupTimer = undefined;
+  }
+  if (globalThis.__scrollySchedulerPeriodicTimer) {
+    clearInterval(globalThis.__scrollySchedulerPeriodicTimer);
+    globalThis.__scrollySchedulerPeriodicTimer = undefined;
+  }
+  globalThis.__scrollyHerokuSchedulerStarted = false;
 }

@@ -50,12 +50,17 @@ export async function generateMetadata({
   const { slug } = await params;
   const collection = getCollectionBySlug(slug);
   if (!collection) {
-    return { title: 'Collection Not Found | Scrolly' };
+    return {
+      title: 'Collection Not Found | Scrolly',
+      robots: { index: false, follow: false },
+    };
   }
 
   const query = await searchParams;
   const lang = resolveCollectionLang(query?.lang);
-  const canonicalUrl = `https://scrolly.live/collections/${collection.slug}`;
+  const trUrl = `https://scrolly.live/collections/${collection.slug}`;
+  const enUrl = `${trUrl}?lang=en`;
+  const canonicalUrl = lang === 'en' ? enUrl : trUrl;
   const title = fitDocumentTitle(collection.documentTitle[lang]);
   const description = collection.description[lang];
   const allFacts = await getAllFactsServer();
@@ -71,9 +76,9 @@ export async function generateMetadata({
     alternates: {
       canonical: canonicalUrl,
       languages: {
-        tr: `${canonicalUrl}?lang=tr`,
-        en: `${canonicalUrl}?lang=en`,
-        'x-default': canonicalUrl,
+        tr: trUrl,
+        en: enUrl,
+        'x-default': trUrl,
       },
     },
     openGraph: {
@@ -119,7 +124,8 @@ export default async function CollectionPage({
     notFound();
   }
 
-  const canonicalUrl = `https://scrolly.live/collections/${collection.slug}`;
+  const trUrl = `https://scrolly.live/collections/${collection.slug}`;
+  const canonicalUrl = lang === 'en' ? `${trUrl}?lang=en` : trUrl;
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -196,7 +202,7 @@ export default async function CollectionPage({
 
             <div className="inline-flex items-center rounded-pill border border-cik-line bg-cik-surface p-0.5 shadow-e1">
               <Link
-                href={`/collections/${collection.slug}?lang=tr`}
+                href={`/collections/${collection.slug}`}
                 className={`inline-flex min-h-11 min-w-[44px] items-center justify-center rounded-pill px-3 py-1 text-xs font-extrabold uppercase ${
                   lang === 'tr' ? 'bg-cik-cta text-cik-on-cta' : 'text-cik-text'
                 }`}
@@ -317,6 +323,8 @@ export default async function CollectionPage({
                             src={CATEGORY_SUB_ICON_MAP[fact.category]}
                             alt=""
                             aria-hidden="true"
+                            width={14}
+                            height={14}
                             className="h-3.5 w-3.5 object-contain"
                           />
                           <span>{catMeta.label[lang]}</span>

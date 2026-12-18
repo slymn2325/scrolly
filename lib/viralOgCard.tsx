@@ -1,11 +1,11 @@
-import { ImageResponse } from 'next/og';
 import BrandLogo from '@/components/BrandLogo';
+import { renderSafeOgImage } from '@/lib/safeOgImage';
 import { dailyPuzzleNumber, parseIsoDate } from '@/utils/viralShare';
 
 export const VIRAL_OG_SIZE = { width: 1200, height: 630 };
 
 function card(kicker: string, title: string, subtitle: string) {
-  return new ImageResponse(
+  return renderSafeOgImage(
     (
       <div
         style={{
@@ -52,7 +52,12 @@ function card(kicker: string, title: string, subtitle: string) {
         </div>
       </div>
     ),
-    { ...VIRAL_OG_SIZE }
+    { ...VIRAL_OG_SIZE },
+    {
+      title,
+      subtitle,
+      badge: kicker,
+    }
   );
 }
 

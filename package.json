@@ -9,6 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "NODE_OPTIONS='--max-old-space-size=384' next start -p $PORT",
+    "db:migrate": "node scripts/db-migrate.mjs",
     "lint": "eslint . --max-warnings=0",
     "i18n:check": "node scripts/sync-i18n.mjs --dry-run",
     "i18n:sync": "node scripts/sync-i18n.mjs",

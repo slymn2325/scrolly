@@ -407,6 +407,12 @@ export default function DesktopLeftNav({
               {activeUiLang === 'en' ? 'Privacy' : 'Gizlilik'}
             </Link>
             <Link
+              href={activeUiLang === 'en' ? '/cookies?lang=en' : '/cerez-politikasi'}
+              className="hover:text-cik-cta hover:underline"
+            >
+              {activeUiLang === 'en' ? 'Cookies' : 'Çerezler'}
+            </Link>
+            <Link
               href={activeUiLang === 'en' ? '/terms?lang=en' : '/kullanim-kosullari'}
               className="hover:text-cik-cta hover:underline"
             >

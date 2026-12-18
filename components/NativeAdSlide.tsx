@@ -5,9 +5,15 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowDown, BookOpen, Compass, Info, Megaphone, Sparkles } from 'lucide-react';
 import { type Language, translations } from '@/i18n/translations';
+import {
+  ADS_ENABLED,
+  ADSENSE_CLIENT_ID,
+  hasAdConsent,
+  isAdEligiblePathname,
+  subscribeAdConsent,
+} from '@/lib/adsense';
 import { getTotalCardsViewed } from '@/utils/userMemory';
 
-const ADSENSE_CLIENT_ID = 'ca-pub-1368005726792126';
 const ADSENSE_SLOT_ID = process.env.NEXT_PUBLIC_ADSENSE_SLOT_ID;
 const MIN_WARMUP_CARDS_FOR_ADS = 10;
 
@@ -69,6 +75,8 @@ export default function NativeAdSlide({
   const pushedSlotKeyRef = useRef<string | null>(null);
 
   const [isOnline, setIsOnline] = useState(true);
+  const [consentGranted, setConsentGranted] = useState(false);
+  const [isEligiblePath, setIsEligiblePath] = useState(false);
   const [adStatus, setAdStatus] = useState<'idle' | 'filled' | 'unfilled' | 'failed'>('idle');
   const [storedCardsViewed, setStoredCardsViewed] = useState<number>(0);
 
@@ -76,20 +84,31 @@ export default function NativeAdSlide({
     setStoredCardsViewed(getTotalCardsViewed());
     if (typeof window === 'undefined') return;
     setIsOnline(navigator.onLine);
+    setConsentGranted(hasAdConsent());
+    setIsEligiblePath(isAdEligiblePathname(window.location.pathname));
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    const unsubscribeConsent = subscribeAdConsent(setConsentGranted);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      unsubscribeConsent();
     };
   }, [adIndex, totalCardsViewed]);
 
   const effectiveCardsViewed = Math.max(totalCardsViewed ?? 0, storedCardsViewed);
   const isUserWarmedUp = effectiveCardsViewed >= MIN_WARMUP_CARDS_FOR_ADS;
   const shouldAttemptLiveAd =
-    Boolean(ADSENSE_SLOT_ID) && isOnline && isUserWarmedUp && adStatus !== 'unfilled' && adStatus !== 'failed';
+    ADS_ENABLED &&
+    consentGranted &&
+    isEligiblePath &&
+    Boolean(ADSENSE_SLOT_ID) &&
+    isOnline &&
+    isUserWarmedUp &&
+    adStatus !== 'unfilled' &&
+    adStatus !== 'failed';
   const isAdFilled = shouldAttemptLiveAd && adStatus === 'filled';
 
   useEffect(() => {
@@ -218,14 +237,14 @@ export default function NativeAdSlide({
 
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Link
-                  href="/about"
+                  href={lang === 'en' ? '/about?lang=en' : '/hakkimizda'}
                   className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-cik-line bg-cik-surface px-3.5 py-1.5 text-xs font-extrabold text-cik-cta hover:bg-cik-pink"
                 >
                   <Info className="h-3.5 w-3.5" />
                   <span>{lang === 'tr' ? 'Yayın İlkeleri' : 'Editorial Standards'}</span>
                 </Link>
                 <Link
-                  href={lang === 'en' ? '/en/category/science' : '/category/science'}
+                  href={lang === 'en' ? '/en/category/science' : '/kategori/bilim'}
                   className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-cik-line bg-cik-butter px-3.5 py-1.5 text-xs font-extrabold text-cik-butter-text hover:brightness-95"
                 >
                   <BookOpen className="h-3.5 w-3.5" />

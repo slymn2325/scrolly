@@ -5,17 +5,31 @@ import { buildSitemapXmlResponse, type XmlSitemapUrlEntry } from '@/lib/sitemapX
 export const revalidate = 3600;
 
 export async function GET() {
-  const urls: XmlSitemapUrlEntry[] = THEMATIC_COLLECTIONS.map((collection) => ({
-    url: `${CANONICAL_ORIGIN}/collections/${collection.slug}`,
-    lastModified: new Date(collection.updatedAt),
-    changeFrequency: 'weekly',
-    priority: 0.8,
-    alternates: {
-      tr: `${CANONICAL_ORIGIN}/collections/${collection.slug}?lang=tr`,
-      en: `${CANONICAL_ORIGIN}/collections/${collection.slug}?lang=en`,
-      'x-default': `${CANONICAL_ORIGIN}/collections/${collection.slug}`,
-    },
-  }));
+  const urls: XmlSitemapUrlEntry[] = THEMATIC_COLLECTIONS.flatMap((collection) => {
+    const trUrl = `${CANONICAL_ORIGIN}/collections/${collection.slug}`;
+    const enUrl = `${trUrl}?lang=en`;
+    const alternates = {
+      tr: trUrl,
+      en: enUrl,
+      'x-default': trUrl,
+    };
+    return [
+      {
+        url: trUrl,
+        lastModified: new Date(collection.updatedAt),
+        changeFrequency: 'weekly' as const,
+        priority: 0.8,
+        alternates,
+      },
+      {
+        url: enUrl,
+        lastModified: new Date(collection.updatedAt),
+        changeFrequency: 'weekly' as const,
+        priority: 0.8,
+        alternates,
+      },
+    ];
+  });
 
   return buildSitemapXmlResponse(urls);
 }

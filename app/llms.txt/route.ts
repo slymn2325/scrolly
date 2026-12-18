@@ -125,7 +125,8 @@ export async function GET() {
     '',
     `- [About Scrolly & Editorial Methodology](${CANONICAL_ORIGIN}/about): Primary source verification workflow, editorial standards, and FAQ.`,
     `- [Contact & Source Corrections](${CANONICAL_ORIGIN}/contact): Official editorial desk (contact@scrolly.live) for source corrections and feedback.`,
-    `- [Privacy & Cookie Policy](${CANONICAL_ORIGIN}/privacy): Local-first storage, optional passwordless email OTP sync, offline PWA caching, and analytics disclosures.`,
+    `- [Privacy Policy](${CANONICAL_ORIGIN}/privacy): Local-first storage, optional passwordless email OTP sync, offline PWA caching, and analytics disclosures.`,
+    `- [Cookie Policy](${CANONICAL_ORIGIN}/cookies?lang=en) ([TR](${CANONICAL_ORIGIN}/cerez-politikasi)): Detailed storage keys, Google Consent Mode v2 controls, AdSense/DoubleClick disclosures, and opt-out instructions.`,
     `- [Terms of Use & Educational Disclaimer](${CANONICAL_ORIGIN}/terms): Service terms and educational disclaimer.`,
   ];
 

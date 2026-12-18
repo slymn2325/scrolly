@@ -62,13 +62,22 @@ export default function CookieBanner({
               {t.cookieText}
             </p>
             <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end lg:w-full lg:justify-between">
-              <Link
-                href={lang === 'en' ? '/privacy?lang=en' : '/privacy'}
-                data-testid="cookie-privacy-link"
-                className="cik-caption-1 shrink-0 px-1 text-cik-text-2 underline hover:text-cik-text"
-              >
-                {lang === 'tr' ? 'Gizlilik' : 'Privacy'}
-              </Link>
+              <div className="flex shrink-0 items-center gap-2.5">
+                <Link
+                  href={lang === 'en' ? '/privacy?lang=en' : '/gizlilik-politikasi'}
+                  data-testid="cookie-privacy-link"
+                  className="cik-caption-1 shrink-0 px-1 text-cik-text-2 underline hover:text-cik-text"
+                >
+                  {lang === 'tr' ? 'Gizlilik' : 'Privacy'}
+                </Link>
+                <Link
+                  href={lang === 'en' ? '/cookies?lang=en' : '/cerez-politikasi'}
+                  data-testid="cookie-policy-link"
+                  className="cik-caption-1 shrink-0 px-1 text-cik-text-2 underline hover:text-cik-text"
+                >
+                  {lang === 'tr' ? 'Çerezler' : 'Cookies'}
+                </Link>
+              </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 {onDecline && (
                   <button

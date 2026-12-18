@@ -8,9 +8,11 @@ const DOCUMENT_SCROLL_ROUTES = new Set([
   '/contact',
   '/about',
   '/privacy',
+  '/cookies',
   '/terms',
   '/hakkimizda',
   '/gizlilik-politikasi',
+  '/cerez-politikasi',
   '/kullanim-kosullari',
   '/iletisim',
   '/create',
@@ -27,7 +29,11 @@ export default function DocScrollFrame({ children }: { children: React.ReactNode
     pathname.startsWith('/studio/') ||
     pathname.startsWith('/kart/') ||
     pathname.startsWith('/kategori/') ||
-    pathname.startsWith('/kelime/');
+    pathname.startsWith('/kelime/') ||
+    pathname.startsWith('/collections/') ||
+    pathname.startsWith('/learn/') ||
+    pathname.startsWith('/en/fact/') ||
+    pathname.startsWith('/en/category/');
 
   useEffect(() => {
     const root = document.documentElement;

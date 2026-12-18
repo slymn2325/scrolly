@@ -15,6 +15,7 @@ import {
   Swords,
 } from 'lucide-react';
 import AdSlot from '@/components/AdSlot';
+import DeferredAdSense from '@/components/DeferredAdSense';
 import KartGuessInteractive from '@/components/KartGuessInteractive';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import { getSampleArticleBody } from '@/data/sampleArticleBodies';
@@ -536,6 +537,7 @@ export default async function KartDetailPage({ params }: KartPageProps) {
         </MainLandmark>
 
         <SiteTrustFooter lang="tr" />
+        <DeferredAdSense />
       </div>
     </>
   );

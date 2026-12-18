@@ -29,7 +29,7 @@ export async function generateMetadata({
   }
   const page = parseCategoryPage((await searchParams).page);
   if (page === null) {
-    return { title: 'Category Not Found | Scrolly' };
+    return { title: 'Category Not Found | Scrolly', robots: { index: false, follow: false } };
   }
   return buildMultilingualCategoryMetadata(category, cleanLang, page);
 }

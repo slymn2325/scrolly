@@ -154,7 +154,7 @@ test('GET /api/facts route and telemetry client follow opt-in vocabulary and cac
   assert.doesNotMatch(paginatedBody, /cache:\s*['"]no-store['"]/);
 });
 
-test('lib/db.ts removes LIMIT 1000 vocab cap, adds composite indexes, and serves cached active languages', async () => {
+test('lib/db.ts removes LIMIT 1000 vocab cap, migration 008 adds composite indexes, and serves cached active languages', async () => {
   const dbSource = fs.readFileSync(path.join(root, 'lib/db.ts'), 'utf8');
   const vocabUncachedStart = dbSource.indexOf('async function loadVocabularyWithSourceUncached');
   const vocabUncachedEnd = dbSource.indexOf('export async function fetchVocabularyWithSourceServer');
@@ -162,10 +162,17 @@ test('lib/db.ts removes LIMIT 1000 vocab cap, adds composite indexes, and serves
   const vocabUncachedBody = dbSource.slice(vocabUncachedStart, vocabUncachedEnd);
   assert.doesNotMatch(vocabUncachedBody, /LIMIT\s+1000/i);
 
-  assert.match(dbSource, /CREATE INDEX IF NOT EXISTS idx_facts_created_id[\s\S]*?ON facts \(created_at DESC, id DESC\)/);
+  const migration008 = fs.readFileSync(
+    path.join(root, 'migrations/008_facts_vocab_pagination_indexes.sql'),
+    'utf8'
+  );
   assert.match(
-    dbSource,
-    /CREATE INDEX IF NOT EXISTS idx_vocabulary_cards_created_word[\s\S]*?ON vocabulary_cards \(created_at DESC, word ASC\)/
+    migration008,
+    /CREATE INDEX IF NOT EXISTS idx_facts_created_id[\s\S]*?ON (?:public\.)?facts \(created_at DESC, id DESC\)/
+  );
+  assert.match(
+    migration008,
+    /CREATE INDEX IF NOT EXISTS idx_vocabulary_cards_created_word[\s\S]*?ON (?:public\.)?vocabulary_cards \(created_at DESC, word ASC\)/
   );
   assert.match(dbSource, /export async function fetchPaginatedFactsWithSourceServer/);
   assert.match(dbSource, /export async function fetchPaginatedVocabularyWithSourceServer/);

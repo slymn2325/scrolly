@@ -82,6 +82,10 @@ self.addEventListener('fetch', (event) => {
     '/ads.txt',
     '/robots.txt',
     '/sitemap.xml',
+    '/sitemap-facts.xml',
+    '/sitemap-learn.xml',
+    '/sitemap-categories.xml',
+    '/sitemap-collections.xml',
     '/llms.txt',
     '/llms-full.txt',
   ]);

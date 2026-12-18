@@ -26,6 +26,9 @@ export async function register() {
   });
   const { startHerokuCardScheduler } = await import('@/lib/herokuCardScheduler');
   startHerokuCardScheduler();
+
+  const { registerGracefulShutdownHandlers } = await import('@/lib/serverShutdown');
+  registerGracefulShutdownHandlers();
 }
 
 export const onRequestError = Sentry.captureRequestError;
