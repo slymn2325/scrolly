@@ -6,7 +6,7 @@ import {
   normalizeEnabledLanguage,
   type EnabledLanguageCode,
 } from '@/lib/languages';
-import { renderSafeOgImage } from '@/lib/ogImageResponse';
+import { hasUnsupportedOgScript, renderSafeOgImage } from '@/lib/safeOgImage';
 import type { VocabularyCard } from '@/types/vocabulary';
 
 export const dynamic = 'force-dynamic';
@@ -85,23 +85,48 @@ export async function GET(
   const card = await resolveVocabularyCard(decodedSlug, nativeLang, targetLang);
   const targetMeta = getLanguageMeta(card?.targetLang || targetLang);
   const nativeMeta = getLanguageMeta(card?.nativeLang || nativeLang);
-  const word = card?.word || decodedSlug || 'resilient';
-  const phonetic = card?.romanization || card?.phonetic || '';
+  const rawWord = card?.word || decodedSlug || 'resilient';
+  const rawPhonetic = card?.romanization || card?.phonetic || '';
+  const word = hasUnsupportedOgScript(rawWord)
+    ? card?.romanization || decodedSlug || 'Word Lab'
+    : rawWord;
+  const phonetic = hasUnsupportedOgScript(rawPhonetic) ? '' : rawPhonetic;
   const cefr = (card?.cefrLevel || 'B2').toUpperCase();
-  const examTag = card?.examTags?.[0] || card?.partOfSpeech || '';
-  const meaning =
+  const rawExamTag = card?.examTags?.[0] || card?.partOfSpeech || '';
+  const examTag = hasUnsupportedOgScript(rawExamTag) ? '' : rawExamTag;
+  const rawMeaning =
     uiLang === 'en' && card?.definitionEn
       ? card.definitionEn
       : card?.meaningTr || card?.definitionEn || '';
-  const example = card?.exampleEn || '';
-  const nuance = card?.nuanceNative || (uiLang === 'tr' ? card?.exampleTr : '') || '';
+  const meaning = hasUnsupportedOgScript(rawMeaning)
+    ? card?.definitionEn && !hasUnsupportedOgScript(card.definitionEn)
+      ? card.definitionEn
+      : 'Scrolly Language Lab vocabulary card'
+    : rawMeaning;
+  const rawExample = card?.exampleEn || '';
+  const example = hasUnsupportedOgScript(rawExample) ? '' : rawExample;
+  const rawNuance = card?.nuanceNative || (uiLang === 'tr' ? card?.exampleTr : '') || '';
+  const nuance = hasUnsupportedOgScript(rawNuance) ? '' : rawNuance;
   const pairBadge = `${(card?.nativeLang || nativeLang).toUpperCase()} → ${(card?.targetLang || targetLang).toUpperCase()}`;
   const labLabel = uiLang === 'tr' ? 'SCROLLY DİL LABORATUVARI' : 'SCROLLY LANGUAGE LAB';
   const ctaLabel =
     uiLang === 'tr'
       ? `Telaffuzu dinle & test et · scrolly.live`
       : `Hear pronunciation & practice · scrolly.live`;
-  const isWordRtl = targetMeta?.dir === 'rtl';
+  const targetDisplayName = hasUnsupportedOgScript(targetMeta?.nativeName)
+    ? targetMeta?.englishName || targetLang.toUpperCase()
+    : targetMeta?.nativeName || targetLang.toUpperCase();
+  const nativeDisplayName = hasUnsupportedOgScript(nativeMeta?.nativeName)
+    ? nativeMeta?.englishName || nativeLang.toUpperCase()
+    : nativeMeta?.nativeName || nativeLang.toUpperCase();
+  const isWordRtl = !hasUnsupportedOgScript(word) && targetMeta?.dir === 'rtl';
+  const ogFallback = {
+    title: hasUnsupportedOgScript(word) ? 'Scrolly Language Lab' : `${word} (${cefr})`,
+    subtitle: hasUnsupportedOgScript(meaning)
+      ? `${pairBadge} vocabulary card with audio & practice.`
+      : meaning,
+    badge: `${pairBadge} · LANGUAGE LAB`,
+  };
 
   if (isStory) {
     return renderSafeOgImage(
@@ -144,7 +169,7 @@ export async function GET(
             >
               <span>{pairBadge}</span>
               <span>·</span>
-              <span>{targetMeta?.nativeName || targetLang.toUpperCase()}</span>
+              <span>{targetDisplayName}</span>
             </div>
             <div
               style={{
@@ -312,7 +337,7 @@ export async function GET(
                     Scrolly Word Lab
                   </span>
                   <span style={{ fontSize: '22px', fontWeight: 700, color: '#94A3B8' }}>
-                    {`${nativeMeta?.nativeName || nativeLang.toUpperCase()} → ${targetMeta?.nativeName || targetLang.toUpperCase()}`}
+                    {`${nativeDisplayName} → ${targetDisplayName}`}
                   </span>
                 </div>
               </div>
@@ -327,10 +352,8 @@ export async function GET(
         width: 1080,
         height: 1920,
         headers: CACHE_HEADERS,
-        fallbackKicker: labLabel,
-        fallbackTitle: word,
-        fallbackSubtitle: meaning || ctaLabel,
-      }
+      },
+      ogFallback
     );
   }
 
@@ -481,9 +504,7 @@ export async function GET(
       width: 1200,
       height: 630,
       headers: CACHE_HEADERS,
-      fallbackKicker: labLabel,
-      fallbackTitle: word,
-      fallbackSubtitle: meaning || ctaLabel,
-    }
+    },
+    ogFallback
   );
 }

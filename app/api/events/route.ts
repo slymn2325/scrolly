@@ -1,22 +1,21 @@
 import { NextResponse } from 'next/server';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { resolveRequestAttribution, toDbAttributionFields } from '@/lib/attribution';
-import { getSessionUserFromRequest, syncAuthenticatedUserFromEvents } from '@/lib/auth';
+import { syncAuthenticatedUserFromEvents } from '@/lib/auth';
 import { getChallengeByCode } from '@/lib/challenges';
 import { ensureSchema, getPool, hasDatabaseUrl, loadSeedFactsFromDisk } from '@/lib/db';
 import {
   getMemoryGrowthEvents,
   getMemoryProfileMap,
-  getProfileByDeviceId,
   isValidDeviceId,
 } from '@/lib/dbActions';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
 import { checkRateLimit, consumeXpBudget, extractClientIp } from '@/lib/rateLimit';
 import {
+  applyAuthorizedDeviceCookie,
   enforceSameOrigin,
   readJsonBodyWithLimit,
-  readSignedDeviceIdFromRequest,
-  setSignedDeviceCookie,
+  resolveAuthorizedDeviceId,
 } from '@/lib/requestSecurity';
 
 export const dynamic = 'force-dynamic';
@@ -202,42 +201,19 @@ export async function POST(request: Request) {
     rawList
       .map((item) => (typeof item.device_id === 'string' ? item.device_id.trim().slice(0, 128) : ''))
       .find((id) => isValidDeviceId(id)) || '';
-  const targetDeviceId = bodyDeviceId || firstItemDeviceId;
+  const requestedDeviceId = bodyDeviceId || firstItemDeviceId;
 
+  const auth = await resolveAuthorizedDeviceId(request, requestedDeviceId);
+  if (!auth.ok) return auth.response;
+
+  const targetDeviceId = auth.deviceId ?? '';
   if (!isValidDeviceId(targetDeviceId)) {
     return NextResponse.json(
       { ok: false, error: 'invalid_device_id' },
       { status: 400, headers: NO_STORE_HEADERS }
     );
   }
-
-  const boundDeviceId = readSignedDeviceIdFromRequest(request);
-  const [sessionUser, existing] = await Promise.all([
-    getSessionUserFromRequest(request).catch(() => null),
-    getProfileByDeviceId(targetDeviceId).catch(() => ({
-      persisted: false,
-      profile: null,
-    })),
-  ]);
-
-  if (
-    (existing.profile?.userId && sessionUser?.id !== existing.profile.userId) ||
-    (boundDeviceId &&
-      boundDeviceId !== targetDeviceId &&
-      !(
-        sessionUser &&
-        (existing.profile?.userId === sessionUser.id ||
-          sessionUser.linkedDeviceIds.includes(targetDeviceId))
-      ))
-  ) {
-    return NextResponse.json(
-      { ok: false, error: 'forbidden' },
-      { status: 403, headers: NO_STORE_HEADERS }
-    );
-  }
-
-  const shouldBindCookie =
-    !boundDeviceId && (!existing.profile?.userId || existing.profile.userId === sessionUser?.id);
+  const sessionUser = auth.sessionUser;
 
   const validEvents = rawList
     .filter((item) => {
@@ -268,7 +244,7 @@ export async function POST(request: Request) {
       ? sanitizeDisplayText(body.username, 28) || undefined
       : undefined;
 
-  const resolvedUserId = sessionUser?.id ?? existing.profile?.userId ?? null;
+  const resolvedUserId = sessionUser?.id ?? auth.existingProfile?.userId ?? null;
   const requestAttribution = resolveRequestAttribution(request, body.attribution);
   const attrFields = toDbAttributionFields(requestAttribution);
   const preFilteredDropped = Math.max(0, rawList.length - validEvents.length);
@@ -286,7 +262,7 @@ export async function POST(request: Request) {
     const seenInBatch = new Set<string>();
     const memGrowthEvents = getMemoryGrowthEvents();
     const profileMap = getMemoryProfileMap();
-    const prevMemProfile = profileMap.get(targetDeviceId) ?? existing.profile ?? null;
+    const prevMemProfile = profileMap.get(targetDeviceId) ?? auth.existingProfile ?? null;
     const effectiveSource = prevMemProfile?.acquisitionSource ?? attrFields.acquisitionSource;
     const effectiveMedium = prevMemProfile?.acquisitionMedium ?? attrFields.acquisitionMedium;
     const effectiveCampaign = prevMemProfile?.acquisitionCampaign ?? attrFields.acquisitionCampaign;
@@ -475,9 +451,7 @@ export async function POST(request: Request) {
       },
       { headers: NO_STORE_HEADERS }
     );
-    if (shouldBindCookie) {
-      setSignedDeviceCookie(response, targetDeviceId, request);
-    }
+    applyAuthorizedDeviceCookie(response, auth, request);
     return response;
   }
 
@@ -538,9 +512,9 @@ export async function POST(request: Request) {
     let processed = 0;
     let dropped = preFilteredDropped;
     let computedXpDelta = 0;
-    const effectiveSource = existing.profile?.acquisitionSource ?? attrFields.acquisitionSource;
-    const effectiveMedium = existing.profile?.acquisitionMedium ?? attrFields.acquisitionMedium;
-    const effectiveCampaign = existing.profile?.acquisitionCampaign ?? attrFields.acquisitionCampaign;
+    const effectiveSource = auth.existingProfile?.acquisitionSource ?? attrFields.acquisitionSource;
+    const effectiveMedium = auth.existingProfile?.acquisitionMedium ?? attrFields.acquisitionMedium;
+    const effectiveCampaign = auth.existingProfile?.acquisitionCampaign ?? attrFields.acquisitionCampaign;
 
     // Collect distinct known non-profile_sync slugs, growth events, dropped counts, and latestUsername from all valid events.
     const batchSlugSet = new Set<string>();
@@ -921,19 +895,19 @@ export async function POST(request: Request) {
 
     if (hasStateMutations) {
       const nextSeenIds = Array.from(
-        new Set([...(existing.profile?.seenIds ?? []), ...viewedSlugs])
+        new Set([...(auth.existingProfile?.seenIds ?? []), ...viewedSlugs])
       ).slice(-2500);
       const removedLikeSet = new Set(removedLikes);
       const nextLikedIds = Array.from(
         new Set([
-          ...(existing.profile?.likedIds ?? []).filter((id) => !removedLikeSet.has(id)),
+          ...(auth.existingProfile?.likedIds ?? []).filter((id) => !removedLikeSet.has(id)),
           ...addedLikes,
         ])
       ).slice(-500);
       const removedSaveSet = new Set(removedSaves);
       const nextFavoriteIds = Array.from(
         new Set([
-          ...(existing.profile?.favoriteIds ?? []).filter((id) => !removedSaveSet.has(id)),
+          ...(auth.existingProfile?.favoriteIds ?? []).filter((id) => !removedSaveSet.has(id)),
           ...addedSaves,
         ])
       ).slice(-500);
@@ -1050,9 +1024,7 @@ export async function POST(request: Request) {
       },
       { headers: NO_STORE_HEADERS }
     );
-    if (shouldBindCookie) {
-      setSignedDeviceCookie(response, targetDeviceId, request);
-    }
+    applyAuthorizedDeviceCookie(response, auth, request);
     return response;
   } catch (err) {
     console.error('[POST /api/events] Error recording events:', err);

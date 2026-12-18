@@ -1,13 +1,21 @@
 'use client';
 
 import { useEffect } from 'react';
+import {
+  ADS_ENABLED,
+  ADSENSE_CLIENT_ID,
+  hasAdConsent,
+  isAdEligiblePathname,
+  subscribeAdConsent,
+} from '@/lib/adsense';
 
-const ADSENSE_SRC =
-  'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1368005726792126';
-const CONSENT_KEY = 'scrolly_consent_v2';
+const ADSENSE_SRC = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(
+  ADSENSE_CLIENT_ID
+)}`;
 
 function injectAdSense(): void {
-  if (document.getElementById('google-adsense-script')) return;
+  if (!ADS_ENABLED || document.getElementById('google-adsense-script')) return;
+  if (!hasAdConsent() || !isAdEligiblePathname(window.location.pathname)) return;
   const script = document.createElement('script');
   script.id = 'google-adsense-script';
   script.async = true;
@@ -16,23 +24,16 @@ function injectAdSense(): void {
   document.body.appendChild(script);
 }
 
-function hasAdConsent(): boolean {
-  try {
-    return window.localStorage.getItem(CONSENT_KEY) === 'granted';
-  } catch {
-    return false;
-  }
-}
-
-/** Loads AdSense after consent, during idle time, only where this component is mounted. */
+/** Loads AdSense only when enabled, consented, on eligible content routes, during idle time. */
 export default function DeferredAdSense() {
   useEffect(() => {
+    if (!ADS_ENABLED || typeof window === 'undefined') return;
     let idleId = 0;
     let timerId = 0;
     let scheduled = false;
 
     const schedule = () => {
-      if (scheduled || !hasAdConsent()) return;
+      if (scheduled || !hasAdConsent() || !isAdEligiblePathname(window.location.pathname)) return;
       scheduled = true;
       if (typeof window.requestIdleCallback === 'function') {
         idleId = window.requestIdleCallback(() => injectAdSense(), { timeout: 2500 });
@@ -43,14 +44,16 @@ export default function DeferredAdSense() {
 
     if (document.readyState === 'complete') schedule();
     else window.addEventListener('load', schedule, { once: true });
-    window.addEventListener('storage', schedule);
-    document.addEventListener('click', schedule);
+    const unsubscribeConsent = subscribeAdConsent(() => {
+      schedule();
+    });
 
     return () => {
       window.removeEventListener('load', schedule);
-      window.removeEventListener('storage', schedule);
-      document.removeEventListener('click', schedule);
-      if (idleId && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
+      unsubscribeConsent();
+      if (idleId && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
       if (timerId) window.clearTimeout(timerId);
     };
   }, []);

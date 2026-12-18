@@ -12,7 +12,7 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { date } = await params;
   const iso = parseIsoDate(date);
-  if (!iso) return { title: 'Scrolly Daily' };
+  if (!iso) return { title: 'Scrolly Daily', robots: { index: false, follow: false } };
   const number = dailyPuzzleNumber(iso);
   const title = `Scrolly Daily #${number}`;
   const description = '5 sourced questions. No spoilers — play and share your grid.';
@@ -20,6 +20,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title,
     description,
+    robots: { index: false, follow: true },
     alternates: {
       canonical: url,
       languages: {

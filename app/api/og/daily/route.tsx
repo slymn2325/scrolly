@@ -1,6 +1,6 @@
 import BrandLogo from '@/components/BrandLogo';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
-import { renderSafeOgImage } from '@/lib/ogImageResponse';
+import { renderSafeOgImage } from '@/lib/safeOgImage';
 import { dailyPuzzleNumber, istanbulTodayIso, parseIsoDate } from '@/utils/viralShare';
 
 export const dynamic = 'force-dynamic';
@@ -91,6 +91,12 @@ export async function GET(request: Request) {
   const ctaText = isTr
     ? 'Bugünün 3 sorusunu çöz → scrolly.live/daily'
     : 'Play today’s 3 guesses → scrolly.live/daily';
+
+  const ogFallback = {
+    title,
+    subtitle,
+    badge: kicker,
+  };
 
   if (isStory) {
     return renderSafeOgImage(
@@ -290,10 +296,8 @@ export async function GET(request: Request) {
         width: 1080,
         height: 1920,
         headers: CACHE_HEADERS,
-        fallbackKicker: kicker,
-        fallbackTitle: title,
-        fallbackSubtitle: subtitle,
-      }
+      },
+      ogFallback
     );
   }
 
@@ -446,9 +450,7 @@ export async function GET(request: Request) {
       width: 1200,
       height: 630,
       headers: CACHE_HEADERS,
-      fallbackKicker: kicker,
-      fallbackTitle: title,
-      fallbackSubtitle: subtitle,
-    }
+    },
+    ogFallback
   );
 }

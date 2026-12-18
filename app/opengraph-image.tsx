@@ -1,5 +1,5 @@
 import BrandLogo from '@/components/BrandLogo';
-import { renderSafeOgImage } from '@/lib/ogImageResponse';
+import { renderSafeOgImage } from '@/lib/safeOgImage';
 
 export const runtime = 'nodejs';
 export const alt = 'Scrolly — Reels Tarzı İki Dilli Mikro Keşif Platformu';
@@ -92,11 +92,11 @@ export default async function OpenGraphImage() {
         </div>
       </div>
     ),
+    { ...size },
     {
-      ...size,
-      fallbackKicker: 'SCROLLY · TR / EN',
-      fallbackTitle: 'Tek Saniyede Bilimsel Mikro Keşifler',
-      fallbackSubtitle: 'Uzay, Doğa, Bilim, Tarih, İnsan Vücudu ve TR/EN Dil Öğrenme · scrolly.live',
+      badge: 'SCROLLY · TR / EN',
+      title: 'Tek Saniyede Bilimsel Mikro Keşifler',
+      subtitle: 'Uzay, Doğa, Bilim, Tarih, İnsan Vücudu ve TR/EN Dil Öğrenme · scrolly.live',
     }
   );
 }

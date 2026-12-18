@@ -152,16 +152,19 @@ function setFirstTouchAttributionCookie(
 export function isTurkishDefaultCanonicalPath(pathname: string): boolean {
   return (
     pathname === '/studio' ||
+    pathname === '/publishers' ||
+    pathname === '/daily' ||
     pathname === '/contact' ||
     pathname === '/about' ||
     pathname === '/privacy' ||
-    pathname === '/terms' ||
     pathname === '/cookies' ||
+    pathname === '/terms' ||
     pathname === '/hakkimizda' ||
     pathname === '/gizlilik-politikasi' ||
-    pathname === '/kullanim-kosullari' ||
     pathname === '/cerez-politikasi' ||
+    pathname === '/kullanim-kosullari' ||
     pathname === '/iletisim' ||
+    pathname.startsWith('/collections/') ||
     pathname.startsWith('/fact/') ||
     pathname.startsWith('/category/') ||
     pathname.startsWith('/kart/') ||

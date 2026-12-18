@@ -16,23 +16,29 @@ function resolveLang(langParam?: string): Language {
 }
 
 function buildLegalHref(
-  pathname: '/privacy' | '/contact',
+  target: 'privacy' | 'cookies' | 'contact',
   lang: Language,
-  returnToProfile: boolean,
-  includeLang = true,
+  returnToProfile: boolean
 ): string {
+  const pathMap = {
+    privacy: lang === 'en' ? '/privacy' : '/gizlilik-politikasi',
+    cookies: lang === 'en' ? '/cookies' : '/cerez-politikasi',
+    contact: lang === 'en' ? '/contact' : '/iletisim',
+  } as const;
   const params = new URLSearchParams();
-  if (includeLang && lang === 'en') params.set('lang', 'en');
+  if (lang === 'en') params.set('lang', 'en');
   if (returnToProfile) params.set('from', 'profile');
   const queryString = params.toString();
-  return queryString ? `${pathname}?${queryString}` : pathname;
+  return queryString ? `${pathMap[target]}?${queryString}` : pathMap[target];
 }
+
+const TR_TERMS_URL = 'https://scrolly.live/kullanim-kosullari';
+const EN_TERMS_URL = 'https://scrolly.live/terms?lang=en';
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const query = await searchParams;
   const lang = resolveLang(query?.lang);
-  const canonicalUrl =
-    lang === 'en' ? 'https://scrolly.live/terms?lang=en' : 'https://scrolly.live/terms';
+  const canonicalUrl = lang === 'en' ? EN_TERMS_URL : TR_TERMS_URL;
   const title = fitDocumentTitle(
     lang === 'en'
       ? 'Terms of Use & Educational Disclaimer Policy | Scrolly'
@@ -50,9 +56,9 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     alternates: {
       canonical: canonicalUrl,
       languages: {
-        tr: 'https://scrolly.live/kullanim-kosullari',
-        en: 'https://scrolly.live/terms?lang=en',
-        'x-default': 'https://scrolly.live/kullanim-kosullari',
+        tr: TR_TERMS_URL,
+        en: EN_TERMS_URL,
+        'x-default': TR_TERMS_URL,
       },
     },
     openGraph: {
@@ -77,6 +83,7 @@ export default async function TermsPage({ searchParams }: PageProps) {
   const query = await searchParams;
   const lang = resolveLang(query?.lang);
   const isEn = lang === 'en';
+  const canonicalUrl = isEn ? EN_TERMS_URL : TR_TERMS_URL;
   const returnToProfile = query.from === 'profile';
 
   const jsonLd = {
@@ -84,10 +91,10 @@ export default async function TermsPage({ searchParams }: PageProps) {
     '@graph': [
       {
         '@type': 'WebPage',
-        '@id': 'https://scrolly.live/terms#page',
+        '@id': `${canonicalUrl}#page`,
         name: isEn ? 'Terms of Use — Scrolly' : 'Kullanım Koşulları — Scrolly',
-        url: 'https://scrolly.live/terms',
-        inLanguage: ['tr', 'en'],
+        url: canonicalUrl,
+        inLanguage: lang,
       },
       {
         '@type': 'BreadcrumbList',
@@ -96,13 +103,13 @@ export default async function TermsPage({ searchParams }: PageProps) {
             '@type': 'ListItem',
             position: 1,
             name: isEn ? 'Home' : 'Ana Sayfa',
-            item: 'https://scrolly.live',
+            item: isEn ? 'https://scrolly.live/en' : 'https://scrolly.live',
           },
           {
             '@type': 'ListItem',
             position: 2,
             name: isEn ? 'Terms of Use' : 'Kullanım Koşulları',
-            item: 'https://scrolly.live/terms',
+            item: canonicalUrl,
           },
         ],
       },
@@ -205,13 +212,19 @@ export default async function TermsPage({ searchParams }: PageProps) {
 
       <div className="flex flex-wrap items-center gap-3 border-t border-cik-line pt-5">
         <Link
-          href={buildLegalHref('/privacy', lang, returnToProfile, false)}
+          href={buildLegalHref('privacy', lang, returnToProfile)}
           className="text-xs font-extrabold text-cik-cta underline underline-offset-4 hover:opacity-80"
         >
           {isEn ? 'Read Privacy Policy →' : 'Gizlilik Politikasını İncele →'}
         </Link>
         <Link
-          href={buildLegalHref('/contact', lang, returnToProfile)}
+          href={buildLegalHref('cookies', lang, returnToProfile)}
+          className="text-xs font-extrabold text-cik-cta underline underline-offset-4 hover:opacity-80"
+        >
+          {isEn ? 'Cookie Policy →' : 'Çerez Politikası →'}
+        </Link>
+        <Link
+          href={buildLegalHref('contact', lang, returnToProfile)}
           className="text-xs font-extrabold text-cik-cta underline underline-offset-4 hover:opacity-80"
         >
           {isEn ? 'Contact Scrolly →' : 'İletişime Geç →'}

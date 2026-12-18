@@ -265,17 +265,21 @@ async function loadCachedVocabularyForPair(params: {
   targetLang: EnabledLanguageCode;
   cefr: string;
   limit: number;
+  offset?: number;
 }): Promise<{
   source: string;
   mergedCards: VocabularyCard[];
+  total: number;
+  hasMore: boolean;
   pairCardCount: number;
 }> {
-  const { nativeLang, targetLang, cefr, limit } = params;
+  const { nativeLang, targetLang, cefr, limit, offset = 0 } = params;
   const dbResult = await getVocabularyCardsFilteredServer({
     nativeLang,
     targetLang,
     cefrLevel: cefr === 'ALL' ? undefined : cefr,
     limit,
+    offset,
   });
 
   const filteredDbCards = dbResult.vocabulary.filter(
@@ -285,12 +289,29 @@ async function loadCachedVocabularyForPair(params: {
       matchesCefr(c.cefrLevel, cefr)
   );
 
+  // When Postgres returned paginated rows directly, preserve exact SQL pagination metadata
+  if (
+    dbResult.source === 'postgres' &&
+    typeof dbResult.total === 'number' &&
+    dbResult.total > 0 &&
+    (filteredDbCards.length > 0 || offset > 0)
+  ) {
+    return {
+      source: dbResult.source,
+      mergedCards: filteredDbCards,
+      total: dbResult.total,
+      hasMore: Boolean(dbResult.hasMore),
+      pairCardCount: dbResult.total,
+    };
+  }
+
   let mergedCards: VocabularyCard[] = [...filteredDbCards];
   if (mergedCards.length === 0 && targetLang !== 'en') {
     const targetFallback = await getVocabularyCardsFilteredServer({
       targetLang,
       cefrLevel: cefr === 'ALL' ? undefined : cefr,
       limit,
+      offset,
     });
     const genuineTargetCards = targetFallback.vocabulary.filter(
       (c) =>
@@ -298,11 +319,39 @@ async function loadCachedVocabularyForPair(params: {
         (c.nativeLang || 'tr').toLowerCase() !== targetLang &&
         matchesCefr(c.cefrLevel, cefr)
     );
+    if (
+      targetFallback.source === 'postgres' &&
+      typeof targetFallback.total === 'number' &&
+      targetFallback.total > 0
+    ) {
+      return {
+        source: targetFallback.source,
+        mergedCards: genuineTargetCards,
+        total: targetFallback.total,
+        hasMore: Boolean(targetFallback.hasMore),
+        pairCardCount: targetFallback.total,
+      };
+    }
     mergedCards = [...genuineTargetCards];
   }
+
   if (targetLang === 'en') {
     const staticFiltered = getVocabularyFacts().filter((c) => matchesCefr(c.cefrLevel, cefr));
     if (nativeLang === 'tr' || mergedCards.length === 0) {
+      if (offset > 0 && dbResult.source === 'local') {
+        const slicedStatic = staticFiltered.slice(offset, offset + limit).map((seed) => ({
+          ...seed,
+          targetLang: 'en' as const,
+          nativeLang: seed.nativeLang || 'tr',
+        }));
+        return {
+          source: dbResult.source,
+          mergedCards: slicedStatic,
+          total: staticFiltered.length,
+          hasMore: offset + slicedStatic.length < staticFiltered.length,
+          pairCardCount: staticFiltered.length,
+        };
+      }
       const seenWords = new Set(mergedCards.map((c) => c.word.trim().toLowerCase()));
       for (const seed of staticFiltered) {
         const key = seed.word.trim().toLowerCase();
@@ -317,14 +366,18 @@ async function loadCachedVocabularyForPair(params: {
     }
   }
 
+  const total = mergedCards.length;
+  const pageCards = mergedCards.slice(offset, offset + limit);
   const pairCardCount =
     targetLang === 'en' && nativeLang === 'tr'
-      ? mergedCards.length
+      ? total
       : filteredDbCards.length;
 
   return {
     source: dbResult.source,
-    mergedCards,
+    mergedCards: pageCards,
+    total,
+    hasMore: offset + pageCards.length < total,
     pairCardCount,
   };
 }
@@ -345,6 +398,7 @@ export async function GET(request: Request) {
     const rawTarget = searchParams.get('targetLang');
     const rawCefr = searchParams.get('cefr');
     const rawLimit = searchParams.get('limit');
+    const rawOffset = searchParams.get('offset');
 
     let nativeLang: EnabledLanguageCode;
     if (rawNative !== null && rawNative.trim().length > 0) {
@@ -387,12 +441,16 @@ export async function GET(request: Request) {
       Number.isFinite(parsedLimit) && parsedLimit > 0
         ? Math.min(200, Math.floor(parsedLimit))
         : 60;
+    const parsedOffset = rawOffset !== null ? Number(rawOffset) : 0;
+    const offset =
+      Number.isFinite(parsedOffset) && parsedOffset >= 0 ? Math.floor(parsedOffset) : 0;
 
-    const { source, mergedCards } = await loadCachedVocabularyForPair({
+    const { source, mergedCards, total, hasMore } = await loadCachedVocabularyForPair({
       nativeLang,
       targetLang,
       cefr,
       limit,
+      offset,
     });
 
     const finalCards = mergedCards.slice(0, limit);
@@ -403,7 +461,10 @@ export async function GET(request: Request) {
         nativeLang,
         targetLang,
         cefr,
-        total: mergedCards.length,
+        total,
+        offset,
+        limit,
+        hasMore,
         generating: false,
         cards: finalCards,
       },

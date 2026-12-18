@@ -7,6 +7,10 @@ import {
 } from '@/lib/aiCardGenerator';
 import { getSessionUserFromRequest } from '@/lib/auth';
 import {
+  BoundedLruCache,
+  resolveTranslationCacheConfig,
+} from '@/lib/boundedLruCache';
+import {
   getFactBySlugServer,
   getFactTranslationsServer,
   upsertFactTranslationsServer,
@@ -43,13 +47,19 @@ interface TranslateGeminiResult {
 }
 
 declare global {
-  var __scrollyFactTranslationMemoryCache: Map<string, TranslatedFactPayload> | undefined;
+  var __scrollyFactTranslationMemoryCache:
+    | BoundedLruCache<string, TranslatedFactPayload>
+    | undefined;
   var __scrollyFactTranslateInFlight: Map<string, Promise<TranslateGeminiResult | null>> | undefined;
 }
 
-function getMemoryTranslationCache(): Map<string, TranslatedFactPayload> {
+function getMemoryTranslationCache(): BoundedLruCache<string, TranslatedFactPayload> {
   if (!globalThis.__scrollyFactTranslationMemoryCache) {
-    globalThis.__scrollyFactTranslationMemoryCache = new Map<string, TranslatedFactPayload>();
+    const config = resolveTranslationCacheConfig();
+    globalThis.__scrollyFactTranslationMemoryCache = new BoundedLruCache<
+      string,
+      TranslatedFactPayload
+    >(config);
   }
   return globalThis.__scrollyFactTranslationMemoryCache;
 }

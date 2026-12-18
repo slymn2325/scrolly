@@ -1,32 +1,33 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Cookie, Database, Settings, ShieldCheck } from 'lucide-react';
+import { Cookie, Database, Settings2, ShieldCheck } from 'lucide-react';
 import TrustPageShell from '@/components/TrustPageShell';
 import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
 import { fitDocumentTitle } from '@/utils/factSeo';
 
 export const revalidate = 3600;
 
-const CANONICAL_URL = 'https://scrolly.live/cerez-politikasi';
-const PAGE_TITLE = fitDocumentTitle('Çerez Politikası — Zorunlu, Analitik ve Reklam Çerezleri | Scrolly');
+const TR_CANONICAL_URL = 'https://scrolly.live/cerez-politikasi';
+const EN_ALTERNATE_URL = 'https://scrolly.live/cookies?lang=en';
+const PAGE_TITLE = fitDocumentTitle('Çerez Politikası ve Reklam Tercihleri | Scrolly');
 const PAGE_DESCRIPTION =
-  'Scrolly (scrolly.live) çerez politikası: zorunlu işlevsel çerezler, localStorage, Google Tag Manager analitiği ve Google AdSense çerez tercihleri.';
+  'Scrolly çerez politikası: zorunlu depolama, Google Consent Mode v2, Google AdSense (DoubleClick) ve analitik çerezlerini nasıl yönetebileceğinizi öğrenin.';
 
 export const metadata: Metadata = {
   title: PAGE_TITLE,
   description: PAGE_DESCRIPTION,
   alternates: {
-    canonical: CANONICAL_URL,
+    canonical: TR_CANONICAL_URL,
     languages: {
-      tr: CANONICAL_URL,
-      en: 'https://scrolly.live/cookies?lang=en',
-      'x-default': CANONICAL_URL,
+      tr: TR_CANONICAL_URL,
+      en: EN_ALTERNATE_URL,
+      'x-default': TR_CANONICAL_URL,
     },
   },
   openGraph: {
     title: PAGE_TITLE,
     description: PAGE_DESCRIPTION,
-    url: CANONICAL_URL,
+    url: TR_CANONICAL_URL,
     siteName: 'Scrolly',
     locale: 'tr_TR',
     type: 'website',
@@ -40,42 +41,26 @@ export const metadata: Metadata = {
   },
 };
 
-const COOKIE_TABLE = [
+const STORAGE_ITEMS = [
   {
     name: 'scrolly_ui_lang / scrolly_lang',
-    category: 'Zorunlu İşlevsel',
-    duration: '1 yıl',
-    purpose: 'Seçtiğiniz arayüz dilini (TR/EN ve diğer aktif diller) hatırlamak.',
+    purpose: 'Zorunlu (İşlevsel) — Seçtiğiniz arayüz dilini (TR/EN ve desteklenen diller) hatırlar.',
   },
   {
-    name: 'merak_user_summary',
-    category: 'İşlevsel Özet',
-    duration: '1 yıl',
-    purpose: 'Misafir ilerleme özetinin ve arayüz tercihlerinin korunması.',
+    name: 'scrolly_session',
+    purpose: 'Zorunlu (Güvenlik) — Yalnızca e-posta OTP ile giriş yaptığınızda cihaz oturumunuzu korur.',
   },
   {
-    name: 'scrolly_attr',
-    category: 'Birinci Taraf İlişkilendirme',
-    duration: '30 gün',
-    purpose: 'Kişisel veri içermeyen UTM kampanya etiketleri, açılış yolu ve yönlendiren alan adı.',
+    name: 'merak_user_state_v1 / scrolly_device_id',
+    purpose: 'Yerel Depolama (localStorage) — Okunan kartlar, XP, günlük seri, tema ve kayıtlı kelimeler cihazınızda tutulur.',
   },
   {
-    name: 'scrolly_session (isteğe bağlı)',
-    category: 'Güvenlik / Oturum',
-    duration: 'Oturum süresi',
-    purpose: 'Yalnızca e-posta OTP ile giriş yaptığınızda cihazlar arası güvenli eşitleme sağlar.',
+    name: 'scrolly_consent_v2',
+    purpose: 'Onay Tercihi — Çerez ve reklam onayı seçiminizi (granted / denied) saklar.',
   },
   {
-    name: 'Google AdSense / DoubleClick (DART)',
-    category: 'Üçüncü Taraf Reklam',
-    duration: 'Google politikalarına tabi',
-    purpose: 'Yayıncı kimliği ca-pub-1368005726792126 ile ücretsiz içeriği destekleyen reklam sunumu.',
-  },
-  {
-    name: 'Google Tag Manager / Analytics (GTM-TQ6VVKM7)',
-    category: 'Toplulaştırılmış Analitik',
-    duration: 'Sağlayıcı politikalarına tabi',
-    purpose: 'Sayfa hızı, hata oranı ve anonim etkileşim ölçümleri.',
+    name: 'merak_user_summary / scrolly_attr',
+    purpose: 'Birinci Taraf İşlevsel Çerez — Anonim özet ve kişisel veri içermeyen ilk ziyaret UTM kaynak bilgisi (30 gün).',
   },
 ] as const;
 
@@ -85,9 +70,9 @@ export default function CerezPolitikasiPage() {
     '@graph': [
       {
         '@type': 'WebPage',
-        '@id': `${CANONICAL_URL}#page`,
+        '@id': `${TR_CANONICAL_URL}#page`,
         name: 'Çerez Politikası — Scrolly',
-        url: CANONICAL_URL,
+        url: TR_CANONICAL_URL,
         inLanguage: 'tr',
         description: PAGE_DESCRIPTION,
       },
@@ -95,7 +80,7 @@ export default function CerezPolitikasiPage() {
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: 'https://scrolly.live' },
-          { '@type': 'ListItem', position: 2, name: 'Çerez Politikası', item: CANONICAL_URL },
+          { '@type': 'ListItem', position: 2, name: 'Çerez Politikası', item: TR_CANONICAL_URL },
         ],
       },
     ],
@@ -106,101 +91,106 @@ export default function CerezPolitikasiPage() {
       routePath="/cerez-politikasi"
       lang="tr"
       badge="KVKK / GDPR Uyumlu Çerez Bildirimi"
-      title="Çerez Politikası"
-      updatedLabel="Son güncelleme: Aralık 2026 • scrolly.live • contact@scrolly.live"
+      title="Çerez Politikası ve Tercih Yönetimi"
+      updatedLabel="Son güncelleme: Aralık 2026 • Veri Sorumlusu: contact@scrolly.live"
       breadcrumbLabel="Çerez Politikası"
       jsonLd={jsonLd}
     >
       <p className="text-sm leading-relaxed text-cik-text sm:text-base">
-        <strong>Scrolly (https://scrolly.live)</strong> olarak tarayıcınızda hangi çerezlerin ve
-        yerel depolama anahtarlarının kullanıldığını, bunların hangi amaçla saklandığını ve
-        tercihlerinizi nasıl yönetebileceğinizi şeffaf biçimde açıklıyoruz.
+        Bu Çerez Politikası, <strong>Scrolly (https://scrolly.live)</strong> platformunun hangi
+        birinci taraf çerezleri, tarayıcı depolama anahtarlarını (<code>localStorage</code>) ve
+        üçüncü taraf reklam/analitik teknolojilerini neden kullandığını ve tercihlerinizi nasıl
+        yönetebileceğinizi açıklar.
       </p>
-
-      <section className="space-y-2">
-        <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <Cookie className="h-5 w-5 text-cik-cta" aria-hidden="true" />
-          <span>1. Çerez Nedir ve Neden Kullanılır?</span>
-        </h2>
-        <p className="text-sm leading-relaxed text-cik-text-2">
-          Çerezler, bir web sitesini ziyaret ettiğinizde tarayıcınız tarafından cihazınızda saklanan
-          küçük metin dosyalarıdır. Scrolly’de çerezler; dil ve tema tercihlerinizi korumak,
-          isteğe bağlı şifresiz e-posta OTP oturumunuzu güvenli tutmak, site performansını ölçmek ve
-          ücretsiz bilimsel içerik erişimini sürdürmek amacıyla Google AdSense reklamlarını sunmak
-          için kullanılır.
-        </p>
-      </section>
 
       <section className="space-y-3">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
           <Database className="h-5 w-5 text-cik-cta" aria-hidden="true" />
-          <span>2. Kullandığımız Çerez ve Depolama Kategorileri</span>
+          <span>1. Scrolly Tarafından Kullanılan Çerezler ve Depolama Anahtarları</span>
         </h2>
         <div className="space-y-2.5">
-          {COOKIE_TABLE.map((item) => (
+          {STORAGE_ITEMS.map((item) => (
             <div
               key={item.name}
-              className="rounded-2xl border border-cik-line bg-cik-surface-2 p-4"
+              className="rounded-2xl border border-cik-line bg-cik-surface-2 p-3.5"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-display text-sm font-bold text-cik-text">{item.name}</span>
-                <span className="cik-caption-2 rounded-pill border border-cik-line bg-cik-surface px-2.5 py-0.5 text-cik-text-2">
-                  {item.category} · {item.duration}
-                </span>
-              </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-cik-text-2 sm:text-sm">
+              <p className="font-mono text-xs font-bold text-cik-text">{item.name}</p>
+              <p className="mt-1 text-xs leading-relaxed text-cik-text-2 sm:text-sm">
                 {item.purpose}
               </p>
             </div>
           ))}
         </div>
-        <p className="text-sm leading-relaxed text-cik-text-2">
-          Çerezlere ek olarak okunan kartlar, günlük seri, XP puanı, favoriler ve çevrimdışı PWA
-          önbelleği tarayıcınızdaki <code>localStorage</code> (<code>merak_user_state_v1</code>,{' '}
-          <code>scrolly_device_id</code>, <code>scrolly_offline_events</code>) içinde tutulur.
-        </p>
       </section>
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
           <ShieldCheck className="h-5 w-5 text-cik-cta" aria-hidden="true" />
-          <span>3. Google AdSense ve Üçüncü Taraf Reklam Çerezleri</span>
+          <span>2. Google Consent Mode v2</span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
-          Scrolly, Google AdSense (Yayıncı Kimliği: <code>ca-pub-1368005726792126</code>) ile
-          çalışır. Google ve iş ortakları, bu siteye veya internetteki diğer sitelere yaptığınız
-          önceki ziyaretlere dayalı reklamlar sunmak için DoubleClick / DART çerezlerini
-          kullanabilir. Çevrimdışı PWA modunda reklam ağlarına istek gönderilmez.
+          Scrolly, ziyaretiniz başladığında <code>ad_storage</code>, <code>analytics_storage</code>,{' '}
+          <code>ad_user_data</code> ve <code>ad_personalization</code> izinlerini varsayılan olarak{' '}
+          <strong>denied (reddedildi)</strong> durumunda başlatır. Yalnızca çerez bildiriminde veya
+          Profil &gt; Ayarlar ekranında açık onay verdiğinizde bu sinyaller{' '}
+          <code>granted</code> olarak güncellenir.
         </p>
       </section>
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
-          <Settings className="h-5 w-5 text-cik-cta" aria-hidden="true" />
-          <span>4. Çerez Tercihlerini Yönetme ve Devre Dışı Bırakma</span>
+          <Cookie className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+          <span>3. Google AdSense ve Üçüncü Taraf Reklam Çerezleri</span>
         </h2>
         <p className="text-sm leading-relaxed text-cik-text-2">
-          Tarayıcı ayarlarınızdan çerezleri dilediğiniz zaman silebilir veya engelleyebilirsiniz.
-          Kişiselleştirilmiş reklamları kapatmak için{' '}
+          Ücretsiz bilimsel mikro öğrenme erişimini sürdürebilmek amacıyla Google AdSense (Yayıncı
+          Kimliği: <code>ca-pub-1368005726792126</code>) kullanılır. Onay vermeniz hâlinde Google ve
+          yetkili iş ortakları, scrolly.live veya diğer sitelere yaptığınız önceki ziyaretlere dayalı
+          kişiselleştirilmiş reklamlar sunmak için DoubleClick / DART çerezleri kullanabilir.
+          Onay vermediğinizde reklam betikleri ve kişiselleştirilmiş reklam çerezleri yüklenmez.
+        </p>
+        <div className="flex flex-wrap gap-3 pt-1 text-xs font-bold">
           <a
             href="https://adssettings.google.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-bold text-cik-cta underline"
+            className="text-cik-cta underline underline-offset-2"
           >
-            Google Reklam Ayarları
-          </a>{' '}
-          veya{' '}
+            Google Reklam Ayarları ↗
+          </a>
           <a
             href="https://optout.aboutads.info/"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-bold text-cik-cta underline"
+            className="text-cik-cta underline underline-offset-2"
           >
-            aboutads.info
-          </a>{' '}
-          sayfalarını kullanabilirsiniz. Yerel misafir verilerini temizlemek için Profil
-          ekranındaki “Hafızayı Sıfırla” düğmesini kullanabilir veya{' '}
+            aboutads.info Tercihleri ↗
+          </a>
+          <a
+            href="https://policies.google.com/technologies/ads"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-cik-cta underline underline-offset-2"
+          >
+            Google Reklam Teknolojileri Politikası ↗
+          </a>
+        </div>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="flex items-center gap-2 font-display text-base font-bold text-cik-text sm:text-lg">
+          <Settings2 className="h-5 w-5 text-cik-cta" aria-hidden="true" />
+          <span>4. Analitik Araçları ve Çerezleri Yönetme</span>
+        </h2>
+        <p className="text-sm leading-relaxed text-cik-text-2">
+          Toplulaştırılmış kullanım ve hata analizi için Google Tag Manager (
+          <code>GTM-TQ6VVKM7</code>) ve yalnızca açık çerez onayınızdan sonra yüklenen Microsoft
+          Clarity (<code>zh55547w0a</code>) kullanılır. Tercihinizi istediğiniz zaman uygulama
+          içindeki <strong>Profil &gt; Ayarlar &gt; Çerez Tercihleri</strong> bölümünden veya
+          tarayıcınızın gizlilik ayarlarından değiştirebilir ve çerezleri silebilirsiniz.
+        </p>
+        <p className="text-sm leading-relaxed text-cik-text-2">
+          Sorularınız için{' '}
           <a href="mailto:contact@scrolly.live" className="font-bold text-cik-cta underline">
             contact@scrolly.live
           </a>{' '}
@@ -211,19 +201,25 @@ export default function CerezPolitikasiPage() {
       <div className="flex flex-wrap items-center gap-3 border-t border-cik-line pt-4">
         <Link
           href="/gizlilik-politikasi"
-          className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-cta"
+          className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-cta hover:bg-cik-pink"
         >
           Gizlilik Politikası
         </Link>
         <Link
           href="/kullanim-kosullari"
-          className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text"
+          className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
         >
           Kullanım Koşulları
         </Link>
         <Link
+          href="/hakkimizda"
+          className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
+        >
+          Hakkımızda
+        </Link>
+        <Link
           href="/iletisim"
-          className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text"
+          className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
         >
           İletişim
         </Link>

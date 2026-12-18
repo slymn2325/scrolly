@@ -151,6 +151,12 @@ export default function IletisimPage() {
           >
             Kullanım Koşulları
           </Link>
+          <Link
+            href="/cerez-politikasi"
+            className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text hover:border-cik-cta"
+          >
+            Çerez Politikası
+          </Link>
         </div>
       </section>
     </TrustPageShell>

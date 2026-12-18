@@ -347,7 +347,7 @@ const TikTokFactSlide = React.memo(function TikTokFactSlide({
   const hasSentDwellEventRef = useRef<boolean>(false);
 
   const catMeta = getCategoryMeta(fact.category);
-  const factSlug = fact.slug || fact.en.slug || fact.tr.slug || fact.id;
+  const factSlug = fact.slug || fact.en?.slug || fact.tr?.slug || fact.id;
   const isSpoilerRevealed = isGuessLocked || localGuessLocked || isFlipped;
   const spoilerTarget = useMemo<SpoilerTarget | null>(() => {
     const ch = localized.guessChallenge;
@@ -385,11 +385,11 @@ const TikTokFactSlide = React.memo(function TikTokFactSlide({
       fact.visualQuery?.trim() ||
       resolveFallbackVisualQuery({
         category: fact.category,
-        title: fact.en.title || localized.title,
-        factText: fact.en.factText || localized.factText,
+        title: fact.en?.title || localized.title,
+        factText: fact.en?.factText || localized.factText,
         tag: localized.tag,
       }),
-    [fact.visualQuery, fact.category, fact.en.title, fact.en.factText, localized.title, localized.factText, localized.tag]
+    [fact.visualQuery, fact.category, fact.en?.title, fact.en?.factText, localized.title, localized.factText, localized.tag]
   );
 
   // Lazy-fetch & cache topic-relevant GIF once when slide becomes active

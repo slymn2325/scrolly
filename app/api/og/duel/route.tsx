@@ -8,7 +8,7 @@ import {
   normalizeRoomMode,
 } from '@/lib/duelStore';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
-import { renderSafeOgImage } from '@/lib/ogImageResponse';
+import { renderSafeOgImage } from '@/lib/safeOgImage';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,9 +81,19 @@ export async function GET(request: Request) {
   const catMeta = getCategoryMeta(liveRoom?.category || url.searchParams.get('category') || 'all');
   const categoryLabel = catMeta.label[lang] ?? catMeta.label.en;
   const maxPlayers = liveRoom?.maxPlayers ?? (isArena ? 40 : 2);
-  const playerCount = liveRoom?.players.length ?? Number(url.searchParams.get('players') || (isArena ? 12 : 2));
+  const parsedPlayers = Number(url.searchParams.get('players'));
+  const playerCount =
+    liveRoom?.players.length ??
+    (Number.isFinite(parsedPlayers) && parsedPlayers > 0
+      ? Math.floor(parsedPlayers)
+      : isArena
+        ? 12
+        : 2);
   const roundSeconds = liveRoom?.roundSeconds ?? 20;
-  const questionCount = liveRoom?.questionCount ?? (Number(url.searchParams.get('questions')) || 5);
+  const parsedQuestions = Number(url.searchParams.get('questions'));
+  const questionCount =
+    liveRoom?.questionCount ??
+    (Number.isFinite(parsedQuestions) && parsedQuestions > 0 ? Math.floor(parsedQuestions) : 5);
 
   const hostPlayer = liveRoom?.players.find((p) => p.id === liveRoom.hostId) ?? liveRoom?.players[0];
   const hostName = (url.searchParams.get('host') || hostPlayer?.name || '').trim();
@@ -140,6 +150,12 @@ export async function GET(request: Request) {
   const medalLabels = ['1ST', '2ND', '3RD'];
   const medalColors = ['#D97706', '#64748B', '#B45309'];
   const medalBgs = ['#FEF3C7', '#F1F5F9', '#FDE68A'];
+
+  const ogFallback = {
+    title,
+    subtitle,
+    badge: kicker,
+  };
 
   if (isStory) {
     return renderSafeOgImage(
@@ -375,10 +391,8 @@ export async function GET(request: Request) {
         width: 1080,
         height: 1920,
         headers: CACHE_HEADERS,
-        fallbackKicker: kicker,
-        fallbackTitle: title,
-        fallbackSubtitle: subtitle,
-      }
+      },
+      ogFallback
     );
   }
 
@@ -548,9 +562,7 @@ export async function GET(request: Request) {
       width: 1200,
       height: 630,
       headers: CACHE_HEADERS,
-      fallbackKicker: kicker,
-      fallbackTitle: title,
-      fallbackSubtitle: subtitle,
-    }
+    },
+    ogFallback
   );
 }

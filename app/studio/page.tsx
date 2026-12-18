@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
 import StudioGateClient from '@/components/stories/StudioGateClient';
 import { getSyncUiStrings } from '@/i18n/lazyLoader';
+import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
 import {
   LANG_COOKIE_NAME,
   UI_LANG_COOKIE_NAME,
@@ -49,15 +50,39 @@ async function resolveStudioRequestLocale(
   }
 
   const language: StoryLanguage =
-    normalizeLocale(rawLang) ?? cookieLang ?? headerLang ?? detectedLang ?? 'tr';
+    normalizeLocale(rawLang) ?? headerLang ?? cookieLang ?? detectedLang ?? 'tr';
 
   return { language, country };
 }
 
+async function resolveStudioCanonicalLang(
+  searchParams: Promise<{ lang?: string | string[] }>
+): Promise<StoryLanguage> {
+  try {
+    const params = await searchParams;
+    const rawLang = Array.isArray(params?.lang) ? params.lang[0] : params?.lang;
+    return normalizeLocale(rawLang) ?? 'tr';
+  } catch {
+    return 'tr';
+  }
+}
+
+const OG_LOCALES: Record<StoryLanguage, string> = {
+  tr: 'tr_TR',
+  en: 'en_US',
+};
+
+const STUDIO_CANONICAL_URLS: Record<StoryLanguage, string> = {
+  tr: 'https://scrolly.live/studio',
+  en: 'https://scrolly.live/studio?lang=en',
+};
+
 export async function generateMetadata({ searchParams }: StudioPageProps): Promise<Metadata> {
-  const { language } = await resolveStudioRequestLocale(searchParams);
+  const language = await resolveStudioCanonicalLang(searchParams);
   const t = getSyncUiStrings(language);
-  const canonicalUrl = 'https://scrolly.live/studio';
+  const trUrl = STUDIO_CANONICAL_URLS.tr;
+  const enUrl = STUDIO_CANONICAL_URLS.en;
+  const canonicalUrl = STUDIO_CANONICAL_URLS[language];
 
   return {
     title: t.studioMetaTitle,
@@ -65,10 +90,30 @@ export async function generateMetadata({ searchParams }: StudioPageProps): Promi
     alternates: {
       canonical: canonicalUrl,
       languages: {
-        tr: `${canonicalUrl}?lang=tr`,
-        en: `${canonicalUrl}?lang=en`,
-        'x-default': canonicalUrl,
+        tr: trUrl,
+        en: enUrl,
+        'x-default': trUrl,
       },
+    },
+    openGraph: {
+      title: t.studioMetaTitle,
+      description: t.studioMetaDescription,
+      url: canonicalUrl,
+      siteName: 'Scrolly',
+      locale: OG_LOCALES[language],
+      type: 'website',
+      images: [
+        {
+          ...BRAND_OG_IMAGE,
+          alt: t.studioMetaTitle,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: t.studioMetaTitle,
+      description: t.studioMetaDescription,
+      images: [BRAND_OG_IMAGE.url],
     },
   };
 }

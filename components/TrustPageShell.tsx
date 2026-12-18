@@ -10,37 +10,47 @@ import { safeJsonLdStringify } from '@/lib/originPolicy';
 
 type TrustRoutePath =
   | '/about'
-  | '/terms'
+  | '/privacy'
   | '/cookies'
+  | '/terms'
   | '/contact'
   | '/hakkimizda'
   | '/gizlilik-politikasi'
-  | '/kullanim-kosullari'
   | '/cerez-politikasi'
+  | '/kullanim-kosullari'
   | '/iletisim';
 
 const ENGLISH_EQUIVALENT_PATH: Record<
   TrustRoutePath,
-  '/about' | '/privacy' | '/terms' | '/cookies' | '/contact'
+  '/about' | '/privacy' | '/cookies' | '/terms' | '/contact'
 > = {
   '/about': '/about',
-  '/terms': '/terms',
+  '/privacy': '/privacy',
   '/cookies': '/cookies',
+  '/terms': '/terms',
   '/contact': '/contact',
   '/hakkimizda': '/about',
   '/gizlilik-politikasi': '/privacy',
-  '/kullanim-kosullari': '/terms',
   '/cerez-politikasi': '/cookies',
+  '/kullanim-kosullari': '/terms',
   '/iletisim': '/contact',
 };
 
-const TURKISH_CANONICAL_PATHS = new Set<TrustRoutePath>([
-  '/hakkimizda',
-  '/gizlilik-politikasi',
-  '/kullanim-kosullari',
-  '/cerez-politikasi',
-  '/iletisim',
-]);
+const TURKISH_EQUIVALENT_PATH: Record<
+  TrustRoutePath,
+  '/hakkimizda' | '/gizlilik-politikasi' | '/cerez-politikasi' | '/kullanim-kosullari' | '/iletisim'
+> = {
+  '/about': '/hakkimizda',
+  '/privacy': '/gizlilik-politikasi',
+  '/cookies': '/cerez-politikasi',
+  '/terms': '/kullanim-kosullari',
+  '/contact': '/iletisim',
+  '/hakkimizda': '/hakkimizda',
+  '/gizlilik-politikasi': '/gizlilik-politikasi',
+  '/cerez-politikasi': '/cerez-politikasi',
+  '/kullanim-kosullari': '/kullanim-kosullari',
+  '/iletisim': '/iletisim',
+};
 
 interface TrustPageShellProps {
   routePath: TrustRoutePath;
@@ -67,17 +77,14 @@ export default function TrustPageShell({
 }: TrustPageShellProps) {
   const isEn = lang === 'en';
   const langHref = (code: 'tr' | 'en') => {
-    if (TURKISH_CANONICAL_PATHS.has(routePath)) {
-      const target = code === 'tr' ? routePath : ENGLISH_EQUIVALENT_PATH[routePath];
-      const params = new URLSearchParams();
-      if (code === 'en') params.set('lang', 'en');
-      if (returnToProfile) params.set('from', 'profile');
-      const qs = params.toString();
-      return qs ? `${target}?${qs}` : target;
+    if (code === 'tr') {
+      const target = TURKISH_EQUIVALENT_PATH[routePath];
+      return returnToProfile ? `${target}?from=profile` : target;
     }
-    const params = new URLSearchParams({ lang: code });
+    const target = ENGLISH_EQUIVALENT_PATH[routePath];
+    const params = new URLSearchParams({ lang: 'en' });
     if (returnToProfile) params.set('from', 'profile');
-    return `${routePath}?${params.toString()}`;
+    return `${target}?${params.toString()}`;
   };
 
   return (
@@ -94,6 +101,7 @@ export default function TrustPageShell({
           <div className="mx-auto flex max-w-[42.5rem] items-center justify-between gap-3 px-4 py-3">
             <ProfileReturnControl
               returnToProfile={returnToProfile}
+              href={isEn ? '/en' : '/'}
               className="cik-footnote inline-flex h-11 items-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-4 text-cik-text"
             >
               <ChevronLeft className="h-5 w-5" aria-hidden="true" />
@@ -141,6 +149,7 @@ export default function TrustPageShell({
           <nav aria-label="Breadcrumb" className="cik-footnote mb-4 flex items-center gap-2 text-cik-text-2">
             <ProfileReturnControl
               returnToProfile={returnToProfile}
+              href={isEn ? '/en' : '/'}
               className="inline-flex items-center gap-1 text-cik-text"
             >
               <Home className="h-4 w-4" aria-hidden="true" />

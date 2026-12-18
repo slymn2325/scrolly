@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, Home } from 'lucide-react';
 import AdSlot from '@/components/AdSlot';
+import DeferredAdSense from '@/components/DeferredAdSense';
 import MainLandmark from '@/components/cikartma/MainLandmark';
 import KelimeQuizInteractive from '@/components/KelimeQuizInteractive';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
@@ -335,6 +336,7 @@ export default async function KelimeDetailPage({ params }: KelimePageProps) {
         </MainLandmark>
 
         <SiteTrustFooter lang="tr" />
+        <DeferredAdSense />
       </div>
     </>
   );

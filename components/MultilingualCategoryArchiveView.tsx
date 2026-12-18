@@ -190,7 +190,7 @@ export default async function MultilingualCategoryArchiveView({
             '@type': 'ListItem',
             position: 1,
             name: 'Scrolly',
-            item: 'https://scrolly.live',
+            item: `https://scrolly.live/${lang}`,
           },
           {
             '@type': 'ListItem',
@@ -216,7 +216,7 @@ export default async function MultilingualCategoryArchiveView({
         <header className="material-thin sticky top-0 z-hud border-b border-cik-line">
           <div className="mx-auto flex max-w-[42.5rem] items-center justify-between gap-3 px-4 py-3">
             <Link
-              href={`/?lang=${lang}`}
+              href={`/${lang}`}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-3.5 py-1.5 text-xs font-bold text-cik-text shadow-e1 hover:bg-cik-butter sm:text-sm"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -264,6 +264,8 @@ export default async function MultilingualCategoryArchiveView({
                     src={CATEGORY_SUB_ICON_MAP[idItem]}
                     alt=""
                     aria-hidden="true"
+                    width={16}
+                    height={16}
                     className="h-4 w-4 shrink-0 object-contain"
                   />
                   <span>{metaItem.label[lang] ?? metaItem.label.en}</span>
@@ -279,7 +281,7 @@ export default async function MultilingualCategoryArchiveView({
             className="mb-4 flex items-center gap-1.5 text-xs font-semibold text-cik-text"
           >
             <Link
-              href={`/?lang=${lang}`}
+              href={`/${lang}`}
               className="inline-flex items-center gap-1 hover:text-cik-cta hover:underline"
             >
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
@@ -302,6 +304,8 @@ export default async function MultilingualCategoryArchiveView({
                     src={CATEGORY_SUB_ICON_MAP[categoryId]}
                     alt=""
                     aria-hidden="true"
+                    width={36}
+                    height={36}
                     className="h-8 w-8 shrink-0 object-contain sm:h-9 sm:w-9"
                   />
                   <h1 className="cik-title-1 text-cik-text">{label}</h1>
@@ -317,7 +321,7 @@ export default async function MultilingualCategoryArchiveView({
 
                 <div className="mt-4">
                   <Link
-                    href={`/?lang=${lang}`}
+                    href={`/${lang}`}
                     className="inline-flex min-h-[44px] items-center gap-2 rounded-pill bg-cik-cta px-5 py-3 font-display text-sm font-bold text-cik-on-cta shadow-md hover:opacity-90"
                   >
                     <Compass className="h-4 w-4" aria-hidden="true" />
@@ -330,6 +334,8 @@ export default async function MultilingualCategoryArchiveView({
                 <img
                   src={CATEGORY_ILLUSTRATION_MAP[categoryId]}
                   alt={label}
+                  width={112}
+                  height={112}
                   className="h-24 w-24 object-contain sm:h-28 sm:w-28"
                 />
               </div>

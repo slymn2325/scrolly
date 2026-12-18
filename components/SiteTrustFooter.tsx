@@ -24,17 +24,17 @@ export default function SiteTrustFooter({
   const trustLinks = isEn
     ? [
         { href: `/about${langSuffix}`, label: 'About' },
-        { href: `/privacy${langSuffix}`, label: 'Privacy Policy' },
-        { href: `/terms${langSuffix}`, label: 'Terms of Use' },
+        { href: `/privacy${langSuffix}`, label: 'Privacy' },
         { href: `/cookies${langSuffix}`, label: 'Cookie Policy' },
+        { href: `/terms${langSuffix}`, label: 'Terms' },
         { href: `/contact${langSuffix}`, label: 'Contact' },
         { href: `/publishers${langSuffix}`, label: 'Publishers' },
       ]
     : [
         { href: '/hakkimizda', label: 'Hakkımızda' },
         { href: '/gizlilik-politikasi', label: 'Gizlilik Politikası' },
-        { href: '/kullanim-kosullari', label: 'Kullanım Koşulları' },
         { href: '/cerez-politikasi', label: 'Çerez Politikası' },
+        { href: '/kullanim-kosullari', label: 'Kullanım Koşulları' },
         { href: '/iletisim', label: 'İletişim' },
         { href: '/publishers', label: 'Yayıncılar' },
       ];

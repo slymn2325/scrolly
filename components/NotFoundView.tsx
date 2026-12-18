@@ -37,14 +37,14 @@ export default function NotFoundView({ lang = 'tr' }: NotFoundViewProps) {
 
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
           <Link
-            href="/"
+            href={isEn ? '/en' : '/'}
             className="cik-headline inline-flex h-11 items-center justify-center gap-2 rounded-pill bg-cik-cta px-4 text-cik-on-cta"
           >
             <Home className="h-5 w-5" aria-hidden="true" />
             <span>{isEn ? 'Back to feed' : 'Akışa dön'}</span>
           </Link>
           <Link
-            href={isEn ? '/en/category/space' : '/category/space'}
+            href={isEn ? '/en/category/space' : '/kategori/uzay'}
             className="cik-headline inline-flex h-11 items-center justify-center gap-2 rounded-pill border border-cik-line bg-cik-surface px-4 text-cik-text"
           >
             <Compass className="h-5 w-5" aria-hidden="true" />

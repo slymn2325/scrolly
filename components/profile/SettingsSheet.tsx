@@ -131,10 +131,11 @@ export default function SettingsSheet({
   const copy = profileCopy(lang);
   const [confirmReset, setConfirmReset] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const privacyHref = lang === 'en' ? '/privacy?lang=en&from=profile' : '/privacy?from=profile';
-  const contactHref = lang === 'en' ? '/contact?lang=en&from=profile' : '/contact?from=profile';
-  const aboutHref = lang === 'en' ? '/about?lang=en&from=profile' : '/about?from=profile';
-  const termsHref = lang === 'en' ? '/terms?lang=en&from=profile' : '/terms?from=profile';
+  const privacyHref = lang === 'en' ? '/privacy?lang=en&from=profile' : '/gizlilik-politikasi?from=profile';
+  const cookiesHref = lang === 'en' ? '/cookies?lang=en&from=profile' : '/cerez-politikasi?from=profile';
+  const contactHref = lang === 'en' ? '/contact?lang=en&from=profile' : '/iletisim?from=profile';
+  const aboutHref = lang === 'en' ? '/about?lang=en&from=profile' : '/hakkimizda?from=profile';
+  const termsHref = lang === 'en' ? '/terms?lang=en&from=profile' : '/kullanim-kosullari?from=profile';
 
   useEffect(() => {
     setMounted(true);
@@ -293,6 +294,14 @@ export default function SettingsSheet({
                 className="flex min-h-11 items-center px-4 py-2.5 text-sm font-semibold text-cik-text hover:bg-cik-surface-2"
               >
                 {copy.privacy}
+              </Link>
+              <Link
+                data-testid="diploma-cookies-link"
+                href={cookiesHref}
+                onClick={onNavigate}
+                className="flex min-h-11 items-center border-t border-cik-line px-4 py-2.5 text-sm font-semibold text-cik-text hover:bg-cik-surface-2"
+              >
+                {copy.cookiesPolicy}
               </Link>
               <div className="flex min-h-11 items-center justify-between gap-3 border-t border-cik-line px-4 py-2.5">
                 <Link

@@ -160,6 +160,27 @@ export default function GizlilikPolitikasiPage() {
           sayfamızdan bize yazabilirsiniz.
         </p>
       </section>
+
+      <div className="flex flex-wrap items-center gap-3 border-t border-cik-line pt-4">
+        <Link
+          href="/cerez-politikasi"
+          className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-cta hover:bg-cik-pink"
+        >
+          Çerez Politikası
+        </Link>
+        <Link
+          href="/kullanim-kosullari"
+          className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
+        >
+          Kullanım Koşulları
+        </Link>
+        <Link
+          href="/hakkimizda"
+          className="inline-flex min-h-11 items-center rounded-pill border border-cik-line bg-cik-surface px-4 py-2 text-xs font-extrabold text-cik-text hover:bg-cik-surface-2"
+        >
+          Hakkımızda
+        </Link>
+      </div>
     </TrustPageShell>
   );
 }

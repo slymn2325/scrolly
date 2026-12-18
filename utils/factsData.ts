@@ -221,7 +221,7 @@ export function categoryIdToRouteSlug(category: CategoryId | string): CategoryRo
 }
 
 export function getFactPrimarySlug(fact: FactCard): string {
-  return fact.slug || fact.en.slug || fact.tr.slug || fact.id;
+  return fact.slug || fact.en?.slug || fact.tr?.slug || fact.id;
 }
 
 export function isRetiredDuplicateSlug(slug: string): boolean {
@@ -236,9 +236,9 @@ export function factHasLocale(fact: FactCard, lang: 'tr' | 'en'): boolean {
   const content = fact[lang];
   return Boolean(
     content &&
-      content.title.trim() &&
-      content.factText.trim() &&
-      content.slug.trim() &&
+      content.title?.trim() &&
+      content.factText?.trim() &&
+      content.slug?.trim() &&
       content.quiz?.question &&
       content.quiz.options?.length === 3
   );

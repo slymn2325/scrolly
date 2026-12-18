@@ -347,6 +347,10 @@ export interface PaginatedFactsResult {
   facts: FactCard[];
   /** Live Postgres `vocabulary_cards` merged with static cards (present when the API returns it). */
   vocabulary?: VocabularyCard[];
+  vocabOffset?: number;
+  vocabLimit?: number;
+  vocabTotal?: number;
+  vocabHasMore?: boolean;
   source?: 'postgres' | 'local';
   total: number;
   offset: number;
@@ -373,10 +377,15 @@ export async function fetchPaginatedFactsFromApi(options?: {
   limit?: number;
   category?: string;
   includeVocabulary?: boolean;
+  vocabOffset?: number;
+  vocabLimit?: number;
+  view?: 'feed';
+  lang?: 'tr' | 'en';
+  ids?: string[];
 }): Promise<PaginatedFactsResult | null> {
   if (typeof window === 'undefined') return null;
   const offset = Math.max(0, options?.offset ?? 0);
-  const limit = Math.max(1, Math.min(500, options?.limit ?? 25));
+  const limit = Math.max(1, Math.min(500, options?.limit ?? 30));
   const category = options?.category;
 
   const params = new URLSearchParams({
@@ -386,8 +395,23 @@ export async function fetchPaginatedFactsFromApi(options?: {
   if (category && category !== 'all' && category !== 'vocabulary') {
     params.set('category', category);
   }
+  if (options?.view === 'feed') {
+    params.set('view', 'feed');
+  }
+  if (options?.lang === 'tr' || options?.lang === 'en') {
+    params.set('lang', options.lang);
+  }
+  if (Array.isArray(options?.ids) && options.ids.length > 0) {
+    params.set('ids', options.ids.slice(0, 50).join(','));
+  }
   if (options?.includeVocabulary === true) {
     params.set('includeVocabulary', '1');
+    if (typeof options.vocabOffset === 'number' && options.vocabOffset >= 0) {
+      params.set('vocabOffset', String(Math.floor(options.vocabOffset)));
+    }
+    if (typeof options.vocabLimit === 'number' && options.vocabLimit > 0) {
+      params.set('vocabLimit', String(Math.min(100, Math.floor(options.vocabLimit))));
+    }
   }
 
   try {
@@ -395,12 +419,22 @@ export async function fetchPaginatedFactsFromApi(options?: {
       method: 'GET',
     });
     if (res.ok) {
-      const data = (await res.json()) as Partial<PaginatedFactsResult> & { vocabulary?: unknown };
+      const data = (await res.json()) as Partial<PaginatedFactsResult> & {
+        vocabulary?: unknown;
+        vocabOffset?: number;
+        vocabLimit?: number;
+        vocabTotal?: number;
+        vocabHasMore?: boolean;
+      };
       if (Array.isArray(data.facts)) {
         const vocabulary = sanitizeApiVocabulary(data.vocabulary);
         return {
           facts: data.facts,
           ...(vocabulary ? { vocabulary } : {}),
+          ...(typeof data.vocabOffset === 'number' ? { vocabOffset: data.vocabOffset } : {}),
+          ...(typeof data.vocabLimit === 'number' ? { vocabLimit: data.vocabLimit } : {}),
+          ...(typeof data.vocabTotal === 'number' ? { vocabTotal: data.vocabTotal } : {}),
+          ...(typeof data.vocabHasMore === 'boolean' ? { vocabHasMore: data.vocabHasMore } : {}),
           ...(data.source === 'postgres' || data.source === 'local' ? { source: data.source } : {}),
           total: typeof data.total === 'number' ? data.total : data.facts.length,
           offset: typeof data.offset === 'number' ? data.offset : offset,
@@ -414,6 +448,27 @@ export async function fetchPaginatedFactsFromApi(options?: {
   }
 
   return null;
+}
+
+export async function hydrateFactsByIdsFromApi(ids: string[]): Promise<FactCard[]> {
+  if (typeof window === 'undefined' || ids.length === 0) return [];
+  const cleaned = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean))).slice(0, 50);
+  if (cleaned.length === 0) return [];
+  const params = new URLSearchParams({ ids: cleaned.join(',') });
+  try {
+    const res = await fetch(`/api/facts?${params.toString()}`, {
+      method: 'GET',
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { facts?: FactCard[] };
+      if (Array.isArray(data.facts)) {
+        return data.facts;
+      }
+    }
+  } catch {
+    // Non-fatal: caller retains existing card data
+  }
+  return [];
 }
 
 export async function fetchFactsFromApiWithCache(): Promise<FactCard[] | null> {

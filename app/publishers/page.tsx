@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
 import PublishersPageClient from '@/components/stories/PublishersPageClient';
 import { getSyncUiStrings } from '@/i18n/lazyLoader';
+import { BRAND_OG_IMAGE } from '@/lib/homeMetadata';
 import {
   LANG_COOKIE_NAME,
   UI_LANG_COOKIE_NAME,
@@ -49,15 +50,39 @@ async function resolvePublishersRequestLocale(
   }
 
   const language: StoryLanguage =
-    normalizeLocale(rawLang) ?? cookieLang ?? headerLang ?? detectedLang ?? 'tr';
+    normalizeLocale(rawLang) ?? headerLang ?? cookieLang ?? detectedLang ?? 'tr';
 
   return { language, country };
 }
 
+async function resolvePublishersCanonicalLang(
+  searchParams: Promise<{ lang?: string | string[] }>
+): Promise<StoryLanguage> {
+  try {
+    const params = await searchParams;
+    const rawLang = Array.isArray(params?.lang) ? params.lang[0] : params?.lang;
+    return normalizeLocale(rawLang) ?? 'tr';
+  } catch {
+    return 'tr';
+  }
+}
+
+const OG_LOCALES: Record<StoryLanguage, string> = {
+  tr: 'tr_TR',
+  en: 'en_US',
+};
+
+const PUBLISHERS_CANONICAL_URLS: Record<StoryLanguage, string> = {
+  tr: 'https://scrolly.live/publishers',
+  en: 'https://scrolly.live/publishers?lang=en',
+};
+
 export async function generateMetadata({ searchParams }: PublishersPageProps): Promise<Metadata> {
-  const { language } = await resolvePublishersRequestLocale(searchParams);
+  const language = await resolvePublishersCanonicalLang(searchParams);
   const t = getSyncUiStrings(language);
-  const canonicalUrl = 'https://scrolly.live/publishers';
+  const trUrl = PUBLISHERS_CANONICAL_URLS.tr;
+  const enUrl = PUBLISHERS_CANONICAL_URLS.en;
+  const canonicalUrl = PUBLISHERS_CANONICAL_URLS[language];
 
   return {
     title: t.publishersMetaTitle,
@@ -65,10 +90,30 @@ export async function generateMetadata({ searchParams }: PublishersPageProps): P
     alternates: {
       canonical: canonicalUrl,
       languages: {
-        tr: `${canonicalUrl}?lang=tr`,
-        en: `${canonicalUrl}?lang=en`,
-        'x-default': canonicalUrl,
+        tr: trUrl,
+        en: enUrl,
+        'x-default': trUrl,
       },
+    },
+    openGraph: {
+      title: t.publishersMetaTitle,
+      description: t.publishersMetaDescription,
+      url: canonicalUrl,
+      siteName: 'Scrolly',
+      locale: OG_LOCALES[language],
+      type: 'website',
+      images: [
+        {
+          ...BRAND_OG_IMAGE,
+          alt: t.publishersMetaTitle,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: t.publishersMetaTitle,
+      description: t.publishersMetaDescription,
+      images: [BRAND_OG_IMAGE.url],
     },
   };
 }

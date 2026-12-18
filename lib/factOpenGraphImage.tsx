@@ -1,7 +1,7 @@
 import BrandLogo from '@/components/BrandLogo';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import { getFactBySlugServer } from '@/lib/db';
-import { renderSafeOgImage } from '@/lib/ogImageResponse';
+import { hasUnsupportedOgScript, renderSafeOgImage } from '@/lib/safeOgImage';
 import type { FactCard } from '@/types/fact';
 import { resolveEditorialAccent } from '@/utils/storyCanvasGenerator';
 
@@ -25,11 +25,14 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
   const content = fact?.[lang];
   const accentColor = resolveEditorialAccent(fact?.accentColor);
   const catMeta = getCategoryMeta(fact?.category || 'science');
-  const titleText = content?.title || copy.title;
-  const summaryTextRaw = content?.factText || copy.summary;
+  const titleText = hasUnsupportedOgScript(content?.title) ? copy.title : content?.title || copy.title;
+  const summaryTextRaw = hasUnsupportedOgScript(content?.factText)
+    ? copy.summary
+    : content?.factText || copy.summary;
   const summaryText =
     summaryTextRaw.length > 130 ? `${summaryTextRaw.slice(0, 127)}...` : summaryTextRaw;
-  const sourceName = content?.sourceName || fact?.sourceName || content?.sourceHint || 'scrolly.live';
+  const rawSourceName = content?.sourceName || fact?.sourceName || content?.sourceHint || 'scrolly.live';
+  const sourceName = hasUnsupportedOgScript(rawSourceName) ? 'scrolly.live' : rawSourceName;
 
   return renderSafeOgImage(
     (
@@ -140,11 +143,11 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
         </div>
       </div>
     ),
+    { ...factOgSize },
     {
-      ...factOgSize,
-      fallbackKicker: catMeta.label[lang],
-      fallbackTitle: titleText,
-      fallbackSubtitle: summaryText,
+      title: titleText,
+      subtitle: summaryText,
+      badge: catMeta.label[lang],
     }
   );
 }

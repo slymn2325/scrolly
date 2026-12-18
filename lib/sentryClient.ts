@@ -1,6 +1,6 @@
 'use client';
 
-import * as Sentry from '@sentry/nextjs';
+import { captureException, withScope } from '@sentry/nextjs';
 import { anonymizeDeviceId } from '@/lib/sentryScrub';
 
 const DEVICE_ID_STORAGE_KEY = 'scrolly_device_id';
@@ -47,7 +47,7 @@ export function captureClientException(
     const anonDeviceId = anonymizeDeviceId(readStoredDeviceIdSafe());
     const normalizedError = error instanceof Error ? error : new Error(String(error || 'Unknown client error'));
 
-    Sentry.withScope((scope) => {
+    withScope((scope) => {
       scope.setTag('route', route);
       scope.setTag('language', language);
       scope.setTag('device_id', anonDeviceId);
@@ -56,7 +56,7 @@ export function captureClientException(
       if (options.digest) {
         scope.setExtra('errorDigest', options.digest);
       }
-      Sentry.captureException(normalizedError);
+      captureException(normalizedError);
     });
   } catch {
     // Never let telemetry reporting crash an error boundary

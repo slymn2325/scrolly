@@ -66,7 +66,6 @@ export async function load(url, context, nextLoad) {
 
 register(`data:text/javascript,${encodeURIComponent(loaderSource)}`);
 
-const { GET: getAdsTxt } = await import(pathToFileURL(path.join(root, 'app/ads.txt/route.ts')).href);
 const { default: robots } = await import(pathToFileURL(path.join(root, 'app/robots.ts')).href);
 const { isSearchOrAiBot } = await import(pathToFileURL(path.join(root, 'lib/locale.ts')).href);
 const { proxy, config: proxyConfig, isTurkishDefaultCanonicalPath } = await import(
@@ -81,16 +80,17 @@ const GOOGLE_CRAWLER_UAS = [
   'Mediapartners-Google',
 ];
 
-test('/ads.txt route returns HTTP 200, text/plain; charset=utf-8, caching headers, and publisher ID', async () => {
-  const res = getAdsTxt();
-  assert.equal(res.status, 200);
-  assert.equal(res.headers.get('content-type'), 'text/plain; charset=utf-8');
-  assert.match(res.headers.get('cache-control') ?? '', /public/);
-  assert.match(res.headers.get('cache-control') ?? '', /max-age=/);
+test('public/ads.txt exists with exact publisher ID and no conflicting app/ads.txt route handler', () => {
+  const adsTxtPath = path.join(root, 'public/ads.txt');
+  assert.equal(fs.existsSync(adsTxtPath), true, 'public/ads.txt must exist');
+  assert.equal(
+    fs.existsSync(path.join(root, 'app/ads.txt/route.ts')),
+    false,
+    'app/ads.txt/route.ts should not conflict with public/ads.txt'
+  );
 
-  const body = await res.text();
+  const body = fs.readFileSync(adsTxtPath, 'utf8');
   assert.match(body, /^google\.com,\s*pub-1368005726792126,\s*DIRECT,\s*f08c47fec0942fa0$/m);
-  assert.equal(fs.existsSync(path.join(root, 'public/ads.txt')), false, 'public/ads.txt should not conflict with app/ads.txt/route.ts');
 });
 
 test('proxy matcher excludes /ads.txt and proxy() passes /ads.txt through with zero redirect or block', async () => {
@@ -219,7 +219,7 @@ test('OG routes materialize PNG buffers via renderSafeOgImage instead of raw laz
     assert.doesNotMatch(src, /new ImageResponse\(/, `${relPath} must not return unbuffered new ImageResponse directly`);
   }
 
-  const helperSrc = fs.readFileSync(path.join(root, 'lib/ogImageResponse.tsx'), 'utf8');
+  const helperSrc = fs.readFileSync(path.join(root, 'lib/safeOgImage.tsx'), 'utf8');
   assert.match(helperSrc, /arrayBuffer\(\)/, 'renderSafeOgImage must materialize PNG buffer before returning');
   assert.match(helperSrc, /status:\s*200/, 'renderSafeOgImage must return HTTP 200 even on fallback');
 
