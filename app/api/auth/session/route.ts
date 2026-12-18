@@ -6,9 +6,11 @@ import {
   PENDING_MERGE_COOKIE_NAME,
   shouldUseSecureCookie,
 } from '@/lib/auth';
-import { getProfileByDeviceId, isValidDeviceId } from '@/lib/dbActions';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
-import { readSignedDeviceIdFromRequest, setSignedDeviceCookie } from '@/lib/requestSecurity';
+import {
+  applyAuthorizedDeviceCookie,
+  resolveAuthorizedDeviceId,
+} from '@/lib/requestSecurity';
 import type { AuthSessionResponse } from '@/types/auth';
 
 export const dynamic = 'force-dynamic';
@@ -29,11 +31,13 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const rawGuestId = url.searchParams.get('guestId');
-  const guestId = isValidDeviceId(rawGuestId) ? rawGuestId.trim().slice(0, 128) : null;
-  const boundDeviceId = readSignedDeviceIdFromRequest(request);
 
   try {
-    const user = await getSessionUserFromRequest(request);
+    const auth = await resolveAuthorizedDeviceId(request, rawGuestId);
+    const user = auth.ok
+      ? auth.sessionUser
+      : await getSessionUserFromRequest(request).catch(() => null);
+    const guestId = auth.ok ? auth.deviceId : null;
     const pendingMerge = user ? null : await getPendingMergeSessionFromRequest(request);
 
     const payload: AuthSessionResponse = user
@@ -72,14 +76,8 @@ export async function GET(request: Request) {
       });
     }
 
-    if (guestId && !boundDeviceId) {
-      const existing = await getProfileByDeviceId(guestId).catch(() => ({
-        persisted: false,
-        profile: null,
-      }));
-      if (!existing.profile?.userId || existing.profile.userId === user?.id) {
-        setSignedDeviceCookie(response, guestId, request);
-      }
+    if (auth.ok) {
+      applyAuthorizedDeviceCookie(response, auth, request);
     }
 
     return response;
@@ -88,7 +86,7 @@ export async function GET(request: Request) {
     const payload: AuthSessionResponse = {
       ok: true,
       authenticated: false,
-      guestId,
+      guestId: null,
       user: null,
     };
     return NextResponse.json(payload, { status: 200, headers: NO_STORE_HEADERS });

@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { getSessionUserFromRequest } from '@/lib/auth';
 import { getProfileByDeviceId, isValidDeviceId } from '@/lib/dbActions';
 import {
   isValidLeagueCode,
@@ -8,10 +7,10 @@ import {
 } from '@/lib/friendLeagues';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
+  applyAuthorizedDeviceCookie,
   enforceSameOrigin,
   readJsonBodyWithLimit,
-  readSignedDeviceIdFromRequest,
-  setSignedDeviceCookie,
+  resolveAuthorizedDeviceId,
 } from '@/lib/requestSecurity';
 
 export const dynamic = 'force-dynamic';
@@ -50,12 +49,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const boundDevice = readSignedDeviceIdFromRequest(request);
   const rawRequested = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
-  const cleanRequested = isValidDeviceId(rawRequested) ? rawRequested.slice(0, 128) : '';
-  const sessionUser = await getSessionUserFromRequest(request).catch(() => null);
+  const auth = await resolveAuthorizedDeviceId(request, rawRequested);
+  if (!auth.ok) return auth.response;
 
-  const deviceId = boundDevice || cleanRequested;
+  const cleanRequested = isValidDeviceId(rawRequested) ? rawRequested.slice(0, 128) : '';
+  const deviceId = auth.deviceId ?? '';
   if (!deviceId) {
     return NextResponse.json(
       { ok: false, error: 'invalid_device_id' },
@@ -63,25 +62,16 @@ export async function POST(request: Request) {
     );
   }
 
-  try {
-    const profileCheck = await getProfileByDeviceId(deviceId).catch(() => ({
-      persisted: false,
-      profile: null,
-    }));
-    if (profileCheck.profile?.userId && profileCheck.profile.userId !== sessionUser?.id) {
-      return NextResponse.json(
-        { ok: false, error: 'forbidden' },
-        { status: 403, headers: NO_STORE_HEADERS }
-      );
-    }
+  const sessionUser = auth.sessionUser;
 
+  try {
     let includeRequested = false;
-    if (cleanRequested && cleanRequested !== deviceId) {
+    if (sessionUser && cleanRequested && cleanRequested !== deviceId) {
       const reqProf = await getProfileByDeviceId(cleanRequested).catch(() => ({
         persisted: false,
         profile: null,
       }));
-      if (!reqProf.profile?.userId || reqProf.profile.userId === sessionUser?.id) {
+      if (reqProf.profile?.userId === sessionUser.id) {
         includeRequested = true;
       }
     }
@@ -123,9 +113,7 @@ export async function POST(request: Request) {
       },
       { headers: NO_STORE_HEADERS }
     );
-    if (!boundDevice && isValidDeviceId(deviceId)) {
-      setSignedDeviceCookie(response, deviceId, request);
-    }
+    applyAuthorizedDeviceCookie(response, auth, request);
     return response;
   } catch (err) {
     console.error('[POST /api/friend-leagues/leave] Failed:', err);
