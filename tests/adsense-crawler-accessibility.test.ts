@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { register } from 'node:module';
+import { createRequire, register } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import React from 'react';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const requireFromHere = createRequire(import.meta.url);
+const tsModuleUrl = pathToFileURL(requireFromHere.resolve('typescript')).href;
 
 const loaderSource = `
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import tsModule from ${JSON.stringify(tsModuleUrl)};
+const ts = tsModule.default ?? tsModule;
 
 const root = ${JSON.stringify(root)};
 
@@ -37,6 +42,12 @@ export async function resolve(specifier, context, nextResolve) {
       return { url: pathToFileURL(nextServerPath).href, shortCircuit: true };
     }
   }
+  if (specifier === 'next/og') {
+    const nextOgPath = path.resolve(root, 'node_modules/next/og.js');
+    if (fs.existsSync(nextOgPath)) {
+      return { url: pathToFileURL(nextOgPath).href, shortCircuit: true };
+    }
+  }
   if (specifier.startsWith('@/')) {
     const target = path.resolve(root, specifier.slice(2));
     const resolved = tryResolveTsFile(target);
@@ -60,6 +71,23 @@ export async function load(url, context, nextLoad) {
       source: 'export default ' + fs.readFileSync(filePath, 'utf8') + ';',
     };
   }
+  if (url.endsWith('.tsx') && url.startsWith('file:')) {
+    const source = fs.readFileSync(fileURLToPath(url), 'utf8');
+    const transpiled = ts.transpileModule(source, {
+      fileName: fileURLToPath(url),
+      compilerOptions: {
+        module: ts.ModuleKind.ESNext,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+        esModuleInterop: true,
+      },
+    });
+    return {
+      format: 'module',
+      shortCircuit: true,
+      source: transpiled.outputText,
+    };
+  }
   return nextLoad(url, context);
 }
 `;
@@ -67,6 +95,12 @@ export async function load(url, context, nextLoad) {
 register(`data:text/javascript,${encodeURIComponent(loaderSource)}`);
 
 const { default: robots } = await import(pathToFileURL(path.join(root, 'app/robots.ts')).href);
+const { default: OpenGraphImage } = await import(
+  pathToFileURL(path.join(root, 'app/opengraph-image.tsx')).href
+);
+const { renderSafeOgImage } = await import(
+  pathToFileURL(path.join(root, 'lib/safeOgImage.tsx')).href
+);
 const { isSearchOrAiBot } = await import(pathToFileURL(path.join(root, 'lib/locale.ts')).href);
 const { proxy, config: proxyConfig, isTurkishDefaultCanonicalPath } = await import(
   pathToFileURL(path.join(root, 'proxy.ts')).href
@@ -93,22 +127,26 @@ test('public/ads.txt exists with exact publisher ID and no conflicting app/ads.t
   assert.match(body, /^google\.com,\s*pub-1368005726792126,\s*DIRECT,\s*f08c47fec0942fa0$/m);
 });
 
-test('proxy matcher excludes /ads.txt and proxy() passes /ads.txt through with zero redirect or block', async () => {
+test('proxy matcher excludes /ads.txt and /robots.txt, and proxy() bypasses all crawler text endpoints', async () => {
   const primaryMatcher = proxyConfig.matcher[0];
   assert.match(primaryMatcher, /ads\\\.txt/);
+  assert.match(primaryMatcher, /robots\\\.txt/);
   assert.match(primaryMatcher, /txt/);
 
-  for (const ua of GOOGLE_CRAWLER_UAS) {
-    const req = new NextRequest('https://scrolly.live/ads.txt', {
-      headers: {
-        'user-agent': ua,
-        'accept-language': 'en-US,en;q=0.9',
-        'cf-ipcountry': 'US',
-      },
-    });
-    const res = await proxy(req);
-    assert.equal(res.status, 200, `/ads.txt must not redirect or block for ${ua}`);
-    assert.equal(res.headers.get('location'), null);
+  for (const bypassPath of ['/ads.txt', '/robots.txt', '/llms.txt', '/llms-full.txt']) {
+    for (const ua of GOOGLE_CRAWLER_UAS) {
+      const req = new NextRequest(`https://scrolly.live${bypassPath}`, {
+        headers: {
+          'user-agent': ua,
+          'accept-language': 'en-US,en;q=0.9',
+          'cf-ipcountry': 'US',
+        },
+      });
+      const res = await proxy(req);
+      assert.equal(res.status, 200, `${bypassPath} must not redirect or block for ${ua}`);
+      assert.equal(res.headers.get('location'), null);
+      assert.equal(res.headers.get('set-cookie'), null);
+    }
   }
 });
 
@@ -222,6 +260,11 @@ test('OG routes materialize PNG buffers via renderSafeOgImage instead of raw laz
   const helperSrc = fs.readFileSync(path.join(root, 'lib/safeOgImage.tsx'), 'utf8');
   assert.match(helperSrc, /arrayBuffer\(\)/, 'renderSafeOgImage must materialize PNG buffer before returning');
   assert.match(helperSrc, /status:\s*200/, 'renderSafeOgImage must return HTTP 200 even on fallback');
+  assert.match(
+    helperSrc,
+    /EMERGENCY_FALLBACK_PNG_BASE64/,
+    'renderSafeOgImage must include a last-resort 1x1 PNG fallback'
+  );
 
   const challengePageSrc = fs.readFileSync(path.join(root, 'app/challenge/[code]/page.tsx'), 'utf8');
   assert.match(
@@ -229,6 +272,28 @@ test('OG routes materialize PNG buffers via renderSafeOgImage instead of raw laz
     /getChallengeByCode\(code\)\.catch\(\(\) => null\)/,
     'challenge generateMetadata must catch DB errors cleanly'
   );
+});
+
+test('app/opengraph-image.tsx renders HTTP 200 valid PNG via renderSafeOgImage', async () => {
+  const res = await OpenGraphImage();
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/png');
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  assert.deepEqual([...bytes.slice(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
+  assert.ok(bytes.byteLength > 1000, 'root opengraph-image PNG should contain rendered card bytes');
+});
+
+test('renderSafeOgImage falls back to 1x1 emergency PNG with HTTP 200 when all Satori renders fail', async () => {
+  const res = await renderSafeOgImage(
+    React.createElement('div', { style: { display: 'flex' } }, 'Invalid dimensions'),
+    { width: 0, height: 0 },
+    { title: 'Fallback', subtitle: 'Should hit emergency 1x1 PNG' }
+  );
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/png');
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  assert.deepEqual([...bytes.slice(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
+  assert.equal(bytes.byteLength, 70, 'emergency fallback should be the 70-byte 1x1 PNG');
 });
 
 test('all TR/EN legal pages exist with real content, consistent dates, reciprocal hreflang, and footer links', () => {
