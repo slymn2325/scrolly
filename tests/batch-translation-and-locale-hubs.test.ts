@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import { register } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
@@ -296,6 +297,53 @@ test('buildHomeMetadata and buildFeedRouteMetadata support all 12 enabled langua
   const arCatMeta = buildFeedRouteMetadata('ar', { category: 'space' }, ['tr', 'en', 'ar']);
   assert.equal(arCatMeta.alternates?.canonical, 'https://scrolly.live/ar/category/space');
   assert.deepEqual(arCatMeta.robots, { index: false, follow: true });
+});
+
+test('app/page.tsx and app/en/page.tsx emit reciprocal hreflang alternates matching /[lang] and sitemap.xml', async () => {
+  const { buildFeedRouteMetadata, buildHomeHreflangMap } = await import(
+    pathToFileURL(path.join(root, 'lib/homeMetadata.ts')).href
+  );
+
+  const trPageSource = fs.readFileSync(path.join(root, 'app/page.tsx'), 'utf8');
+  const enPageSource = fs.readFileSync(path.join(root, 'app/en/page.tsx'), 'utf8');
+
+  for (const [label, source, expectedLang] of [
+    ['app/page.tsx', trPageSource, 'tr'],
+    ['app/en/page.tsx', enPageSource, 'en'],
+  ] as const) {
+    assert.match(
+      source,
+      /getActiveFactLanguagesServer/,
+      `${label} must load active languages via getActiveFactLanguagesServer`
+    );
+    assert.match(
+      source,
+      new RegExp(`buildFeedRouteMetadata\\('${expectedLang}',\\s*query,\\s*activeLangs\\)`),
+      `${label} must pass activeLangs into buildFeedRouteMetadata`
+    );
+  }
+
+  const activeLangs = ['tr', 'en', 'es', 'de', 'pt', 'ja', 'ko', 'ar', 'ru', 'zh'] as const;
+  const expectedMap = buildHomeHreflangMap([...activeLangs]);
+
+  const trMeta = buildFeedRouteMetadata('tr', {}, [...activeLangs]);
+  const enMeta = buildFeedRouteMetadata('en', {}, [...activeLangs]);
+  const esMeta = buildFeedRouteMetadata('es', {}, [...activeLangs]);
+
+  assert.deepEqual(trMeta.alternates?.languages, expectedMap);
+  assert.deepEqual(enMeta.alternates?.languages, expectedMap);
+  assert.deepEqual(esMeta.alternates?.languages, expectedMap);
+  assert.equal((trMeta.alternates?.languages as Record<string, string>)['x-default'], 'https://scrolly.live');
+
+  // Resilient fallback when activeLangs is empty or undefined
+  const emptyFallback = buildFeedRouteMetadata('tr', {}, []);
+  const undefinedFallback = buildFeedRouteMetadata('en', {}, undefined);
+  for (const meta of [emptyFallback, undefinedFallback]) {
+    const langs = meta.alternates?.languages as Record<string, string>;
+    assert.equal(langs.tr, 'https://scrolly.live');
+    assert.equal(langs.en, 'https://scrolly.live/en');
+    assert.equal(langs['x-default'], 'https://scrolly.live');
+  }
 });
 
 test('scripts/translate-facts.mjs passes syntax check and --dry-run matching static corpus count', async () => {

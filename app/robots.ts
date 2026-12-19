@@ -73,12 +73,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: PRIVATE_DISALLOW_PATHS,
       },
     ],
-    sitemap: [
-      'https://scrolly.live/sitemap.xml',
-      'https://scrolly.live/sitemap-facts.xml',
-      'https://scrolly.live/sitemap-learn.xml',
-      'https://scrolly.live/sitemap-categories.xml',
-      'https://scrolly.live/sitemap-collections.xml',
-    ],
+    sitemap: ['https://scrolly.live/sitemap.xml'],
   };
 }

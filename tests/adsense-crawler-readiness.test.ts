@@ -146,6 +146,37 @@ test('robots.ts explicitly allows Google Search and AdSense crawlers on /, /ads.
   }
 });
 
+test('robots.ts advertises only canonical /sitemap.xml while sub-sitemap routes remain intact', () => {
+  const output = robots();
+  const sitemaps = Array.isArray(output.sitemap)
+    ? output.sitemap
+    : output.sitemap
+      ? [output.sitemap]
+      : [];
+  assert.deepEqual(sitemaps, ['https://scrolly.live/sitemap.xml']);
+
+  const subSitemapFiles = [
+    'app/sitemap-facts.xml/route.ts',
+    'app/sitemap-learn.xml/route.ts',
+    'app/sitemap-categories.xml/route.ts',
+    'app/sitemap-collections.xml/route.ts',
+  ];
+  for (const relPath of subSitemapFiles) {
+    assert.equal(
+      fs.existsSync(path.join(root, relPath)),
+      true,
+      `sub-sitemap endpoint ${relPath} must remain reachable`
+    );
+  }
+
+  const seoAuditSource = fs.readFileSync(path.join(root, 'scripts/seoAudit.mjs'), 'utf8');
+  assert.match(seoAuditSource, /const expectedSitemaps = \['\/sitemap\.xml'\];/);
+  assert.match(seoAuditSource, /path:\s*'\/sitemap-facts\.xml'/);
+  assert.match(seoAuditSource, /path:\s*'\/sitemap-learn\.xml'/);
+  assert.match(seoAuditSource, /path:\s*'\/sitemap-categories\.xml'/);
+  assert.match(seoAuditSource, /path:\s*'\/sitemap-collections\.xml'/);
+});
+
 test('isAdEligiblePathname blocks utility, embed, duel, challenge, daily-date, legal, and API routes', () => {
   const disallowed = [
     '/embed/123',
