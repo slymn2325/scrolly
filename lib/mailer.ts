@@ -1,4 +1,5 @@
 import type { Language } from '@/i18n/translations';
+import { formatScrubbedErrorForLog, scrubSensitiveString } from '@/lib/piiScrub';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const DEFAULT_EMAIL_FROM = 'Scrolly <no-reply@scrolly.live>';
@@ -121,16 +122,23 @@ async function postToResend(payload: {
       parsed = null;
     }
 
-    // Mirror Resend SDK `{ data, error }` shape in Heroku logs for OTP debugging.
+    // Log only scrubbed error diagnostics (never raw provider payloads or recipient emails).
     if (!res.ok) {
-      const error: ResendPayload =
-        parsed ??
-        { message: rawBody.slice(0, 400) || `HTTP ${res.status}`, statusCode: res.status };
+      const providerErrorName =
+        typeof parsed?.name === 'string'
+          ? scrubSensitiveString(parsed.name).slice(0, 80)
+          : null;
+      const scrubbedMessage = scrubSensitiveString(
+        typeof parsed?.message === 'string' && parsed.message.trim().length > 0
+          ? parsed.message
+          : `HTTP ${res.status}`
+      ).slice(0, 200);
       logResendContext({
         data: null,
-        error,
         httpStatus: res.status,
         errorCode: 'resend_delivery_failed',
+        providerErrorName,
+        errorMessage: scrubbedMessage,
         toDomain: payload.to[0]?.split('@')[1] || null,
       });
       return {
@@ -152,8 +160,7 @@ async function postToResend(payload: {
   } catch (err) {
     logResendContext({
       data: null,
-      error: err instanceof Error ? { message: err.message, name: err.name } : { message: String(err) },
-      errorCode: 'resend_network_failed',
+      ...formatScrubbedErrorForLog(err, { errorCode: 'resend_network_failed' }),
     });
     return {
       ok: false,

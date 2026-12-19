@@ -3,6 +3,7 @@ import { canonicalizeEmail } from '@/lib/auth';
 import { ensureSchema, getPool, hasDatabaseUrl } from '@/lib/db';
 import { getContactRecipientEmail, sendContactEmail } from '@/lib/mailer';
 import { sanitizeDisplayText, stripControlCharsKeepNewlines } from '@/lib/originPolicy';
+import { formatScrubbedErrorForLog } from '@/lib/piiScrub';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import { enforceSameOrigin, readJsonBodyWithLimit } from '@/lib/requestSecurity';
 
@@ -188,7 +189,10 @@ export async function POST(request: Request) {
       );
       persisted = true;
     } catch (err) {
-      console.error('[POST /api/contact] Failed to persist contact message in Postgres:', err);
+      console.error(
+        '[POST /api/contact] Failed to persist contact message in Postgres:',
+        formatScrubbedErrorForLog(err, { errorCode: 'contact_db_persist_failed' })
+      );
     }
   }
 
@@ -223,7 +227,10 @@ export async function POST(request: Request) {
       { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.error('[POST /api/contact] Unexpected contact delivery error:', err);
+    console.error(
+      '[POST /api/contact] Unexpected contact delivery error:',
+      formatScrubbedErrorForLog(err, { errorCode: 'contact_delivery_failed' })
+    );
     return NextResponse.json(
       {
         ok: false,

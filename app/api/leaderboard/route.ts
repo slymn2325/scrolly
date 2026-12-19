@@ -17,6 +17,7 @@ import {
   readJsonBodyWithLimit,
   readSignedDeviceIdFromRequest,
   resolveAuthorizedDeviceId,
+  resolveGetCandidateDeviceId,
 } from '@/lib/requestSecurity';
 import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 
@@ -43,9 +44,9 @@ export async function GET(request: Request) {
   const clientDate = url.searchParams.get('clientDate') || undefined;
   const rawLimit = Number(url.searchParams.get('limit') || '50');
   const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.floor(rawLimit)) : 50;
-  const rawQueryDeviceId = url.searchParams.get('deviceId') || '';
-  const queryDeviceId = isValidDeviceId(rawQueryDeviceId)
-    ? rawQueryDeviceId.trim().slice(0, 128)
+  const rawCandidateDeviceId = resolveGetCandidateDeviceId(request, 'deviceId') || '';
+  const queryDeviceId = isValidDeviceId(rawCandidateDeviceId)
+    ? rawCandidateDeviceId.trim().slice(0, 128)
     : '';
   const boundDeviceId = readSignedDeviceIdFromRequest(request);
   const sessionUser = await getSessionUserFromRequest(request).catch(() => null);

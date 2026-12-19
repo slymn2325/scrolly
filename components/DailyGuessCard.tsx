@@ -18,6 +18,7 @@ import {
 import GuessWidget, { type GuessAnswerDetails } from '@/components/GuessWidget';
 import SpoilerRevealText from '@/components/SpoilerRevealText';
 import { getCategoryMeta, type CategoryId, type Language } from '@/i18n/translations';
+import { DEVICE_ID_HEADER_NAME } from '@/lib/piiScrub';
 import {
   buildDailyGuessShareText,
   computeDailyGuessPercentile,
@@ -124,8 +125,14 @@ export default function DailyGuessCard({
       try {
         const deviceId = getOrCreateDeviceId();
         const res = await fetch(
-          `/api/daily-guess?date=${encodeURIComponent(dateIso)}&deviceId=${encodeURIComponent(deviceId)}`,
-          { cache: 'no-store', credentials: 'same-origin' }
+          `/api/daily-guess?date=${encodeURIComponent(dateIso)}`,
+          {
+            cache: 'no-store',
+            credentials: 'same-origin',
+            headers: {
+              [DEVICE_ID_HEADER_NAME]: deviceId,
+            },
+          }
         );
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as {

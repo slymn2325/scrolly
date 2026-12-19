@@ -14,7 +14,9 @@ import {
   applyAuthorizedDeviceCookie,
   enforceSameOrigin,
   readJsonBodyWithLimit,
+  readSameOriginDeviceIdHeader,
   resolveAuthorizedDeviceId,
+  resolveGetCandidateDeviceId,
 } from '@/lib/requestSecurity';
 
 export const dynamic = 'force-dynamic';
@@ -44,8 +46,10 @@ export async function GET(
     );
   }
 
-  const url = new URL(request.url);
-  const auth = await resolveAuthorizedDeviceId(request, url.searchParams.get('deviceId'));
+  const auth = await resolveAuthorizedDeviceId(
+    request,
+    resolveGetCandidateDeviceId(request, 'deviceId')
+  );
   if (!auth.ok) return auth.response;
   const viewerDeviceId = auth.deviceId;
   const sessionUser = auth.sessionUser;
@@ -64,7 +68,7 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         ok: true,
         league: board.league,
@@ -73,6 +77,8 @@ export async function GET(
       },
       { headers: NO_STORE_HEADERS }
     );
+    applyAuthorizedDeviceCookie(response, auth, request);
+    return response;
   } catch (err) {
     console.error('[GET /api/friend-leagues/[code]] Failed:', err);
     return NextResponse.json(
@@ -318,10 +324,11 @@ export async function DELETE(
   }
 
   const url = new URL(request.url);
+  const rawHeaderDevice = readSameOriginDeviceIdHeader(request) || '';
   const rawBodyDevice =
     typeof parsed.data.deviceId === 'string' ? parsed.data.deviceId.trim() : '';
   const rawQueryDevice = (url.searchParams.get('deviceId') || '').trim();
-  const requestedDevice = rawQueryDevice || rawBodyDevice;
+  const requestedDevice = rawHeaderDevice || rawBodyDevice || rawQueryDevice;
 
   return handleDeleteLeagueRequest({
     request,

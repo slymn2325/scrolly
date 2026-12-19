@@ -9,6 +9,7 @@ import {
 } from '@/lib/auth';
 import { isDisposableEmailDomain } from '@/lib/disposableDomains';
 import { resolveApiLocale } from '@/lib/locale';
+import { formatScrubbedErrorForLog } from '@/lib/piiScrub';
 import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import { enforceSameOrigin, readJsonBodyWithLimit } from '@/lib/requestSecurity';
 import type { RequestOtpPayload, RequestOtpResponse } from '@/types/auth';
@@ -160,7 +161,10 @@ export async function POST(request: Request) {
       headers,
     });
   } catch (err) {
-    console.error('[POST /api/auth/request-otp] Failed:', err);
+    console.error(
+      '[POST /api/auth/request-otp] Failed:',
+      formatScrubbedErrorForLog(err, { errorCode: 'otp_request_failed' })
+    );
     const errPayload: RequestOtpResponse = {
       ok: false,
       cooldownSec: OTP_COOLDOWN_SECONDS,

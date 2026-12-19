@@ -10,6 +10,7 @@ import {
   enforceSameOrigin,
   readJsonBodyWithLimit,
   resolveAuthorizedDeviceId,
+  resolveGetCandidateDeviceId,
 } from '@/lib/requestSecurity';
 import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 import {
@@ -53,7 +54,10 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const auth = await resolveAuthorizedDeviceId(request, url.searchParams.get('deviceId'));
+  const auth = await resolveAuthorizedDeviceId(
+    request,
+    resolveGetCandidateDeviceId(request, 'deviceId')
+  );
   if (!auth.ok) return auth.response;
   const deviceId = auth.deviceId;
 
@@ -86,10 +90,12 @@ export async function GET(request: Request) {
             .sort((a, b) => Date.parse(a.nextReviewAt) - Date.parse(b.nextReviewAt))
             .slice(0, limit)
         : [];
-      return NextResponse.json(
+      const response = NextResponse.json(
         { ok: true, source: 'memory', items },
         { status: 200, headers: NO_STORE_HEADERS }
       );
+      applyAuthorizedDeviceCookie(response, auth, request);
+      return response;
     }
 
     const items = await getDueSrsItemsServer(deviceId, {
@@ -108,10 +114,12 @@ export async function GET(request: Request) {
       createdAt: row.createdAt,
     }));
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       { ok: true, source: 'postgres', items: normalized },
       { status: 200, headers: NO_STORE_HEADERS }
     );
+    applyAuthorizedDeviceCookie(response, auth, request);
+    return response;
   } catch (err) {
     return apiServiceUnavailableResponse({
       route: '/api/srs',
