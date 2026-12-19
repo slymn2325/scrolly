@@ -23,6 +23,7 @@ import AdSlot from '@/components/AdSlot';
 import DeferredAdSense from '@/components/DeferredAdSense';
 import DesktopLeftNav from '@/components/DesktopLeftNav';
 import GuessBellCurve from '@/components/GuessBellCurve';
+import { DEVICE_ID_HEADER_NAME } from '@/lib/piiScrub';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import SpoilerRevealText from '@/components/SpoilerRevealText';
 import { getCategoryMeta, type CategoryId, type Language } from '@/i18n/translations';
@@ -570,8 +571,14 @@ export default function DailyTripleGame({
     let cancelled = false;
     const deviceId = getOrCreateDeviceId();
     fetch(
-      `/api/daily-triple?date=${encodeURIComponent(initialDate)}&deviceId=${encodeURIComponent(deviceId)}`,
-      { cache: 'no-store', credentials: 'same-origin' }
+      `/api/daily-triple?date=${encodeURIComponent(initialDate)}`,
+      {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        headers: {
+          [DEVICE_ID_HEADER_NAME]: deviceId,
+        },
+      }
     )
       .then(async (res) => {
         if (!res.ok || cancelled) return;

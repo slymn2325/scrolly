@@ -8,9 +8,11 @@ import {
   isValidDeviceId,
   type PersistedProfileDto,
 } from '@/lib/dbActions';
-import { verifySameOriginRequest } from '@/lib/originPolicy';
+import { isAllowedOriginUrl, verifySameOriginRequest } from '@/lib/originPolicy';
+import { DEVICE_ID_HEADER_NAME } from '@/lib/piiScrub';
 import type { AuthUserDto } from '@/types/auth';
 
+export { DEVICE_ID_HEADER_NAME };
 export const DEVICE_COOKIE_NAME = 'scrolly_device';
 export const DUEL_ACTOR_COOKIE_NAME = 'scrolly_actor';
 export const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 365 days
@@ -121,6 +123,54 @@ export function readSignedDeviceIdFromRequest(request: Request): string | null {
   const clean = verified.trim();
   if (clean.length < 4 || clean.length > 128) return null;
   return clean;
+}
+
+export function readSameOriginDeviceIdHeader(request: Request): string | null {
+  const raw = request.headers.get(DEVICE_ID_HEADER_NAME);
+  if (!raw) return null;
+  const clean = raw.trim().slice(0, 128);
+  if (!isValidDeviceId(clean)) return null;
+
+  const secFetchSite = (request.headers.get('sec-fetch-site') || '').trim().toLowerCase();
+  if (secFetchSite === 'cross-site') {
+    return null;
+  }
+
+  const origin = request.headers.get('origin');
+  if (origin !== null && origin.trim().length > 0) {
+    if (!isAllowedOriginUrl(origin, request)) {
+      return null;
+    }
+  } else {
+    const referer = request.headers.get('referer');
+    if (referer !== null && referer.trim().length > 0) {
+      try {
+        const parsedReferer = new URL(referer);
+        if (!isAllowedOriginUrl(parsedReferer.origin, request)) {
+          return null;
+        }
+      } catch {
+        return null;
+      }
+    }
+  }
+
+  return clean;
+}
+
+export function resolveGetCandidateDeviceId(
+  request: Request,
+  queryParamName: 'deviceId' | 'guestId' = 'deviceId'
+): string | null {
+  const fromHeader = readSameOriginDeviceIdHeader(request);
+  if (fromHeader) return fromHeader;
+  try {
+    const url = new URL(request.url);
+    const fromQuery = (url.searchParams.get(queryParamName) || '').trim();
+    return fromQuery || null;
+  } catch {
+    return null;
+  }
 }
 
 export function setSignedDeviceCookie(

@@ -10,6 +10,7 @@ import {
   isValidDeviceId,
 } from '@/lib/dbActions';
 import { sanitizeDisplayText } from '@/lib/originPolicy';
+import { sanitizeAndBoundEventMeta } from '@/lib/piiScrub';
 import { checkRateLimit, consumeXpBudget, extractClientIp } from '@/lib/rateLimit';
 import {
   applyAuthorizedDeviceCookie,
@@ -140,15 +141,8 @@ interface IncomingEventsPayload {
   events?: IncomingEventItem[];
 }
 
-function sanitizeEventMeta(raw: unknown): string {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return '{}';
-  }
-  const serialized = JSON.stringify(raw);
-  if (Buffer.byteLength(serialized, 'utf8') <= MAX_META_BYTES) {
-    return serialized;
-  }
-  return JSON.stringify({ truncated: true });
+export function sanitizeEventMeta(raw: unknown): string {
+  return sanitizeAndBoundEventMeta(raw, MAX_META_BYTES).metaJson;
 }
 
 export async function POST(request: Request) {
@@ -222,21 +216,21 @@ export async function POST(request: Request) {
       }
       return true;
     })
-    .map((item) => ({
-      device_id: targetDeviceId,
-      fact_slug: String(item.fact_slug || '').trim().slice(0, 200),
-      category: String(item.category || 'general').trim().slice(0, 64),
-      event_type: String(item.event_type || '').trim(),
-      rawMeta:
-        item.meta && typeof item.meta === 'object' && !Array.isArray(item.meta)
-          ? (item.meta as Record<string, unknown>)
-          : undefined,
-      metaJson: sanitizeEventMeta(item.meta),
-      username:
-        typeof item.username === 'string'
-          ? sanitizeDisplayText(item.username, 28) || undefined
-          : undefined,
-    }))
+    .map((item) => {
+      const sanitizedMeta = sanitizeAndBoundEventMeta(item.meta, MAX_META_BYTES);
+      return {
+        device_id: targetDeviceId,
+        fact_slug: String(item.fact_slug || '').trim().slice(0, 200),
+        category: String(item.category || 'general').trim().slice(0, 64),
+        event_type: String(item.event_type || '').trim(),
+        sanitizedMeta: sanitizedMeta.meta,
+        metaJson: sanitizedMeta.metaJson,
+        username:
+          typeof item.username === 'string'
+            ? sanitizeDisplayText(item.username, 28) || undefined
+            : undefined,
+      };
+    })
     .filter((ev) => ALLOWED_EVENT_TYPES.has(ev.event_type));
 
   let latestUsername =
@@ -290,7 +284,7 @@ export async function POST(request: Request) {
           eventSlug: growthClass.slug,
           category: ev.category,
           eventType: ev.event_type,
-          meta: ev.rawMeta ?? {},
+          meta: ev.sanitizedMeta,
           acquisitionSource: effectiveSource,
           acquisitionMedium: effectiveMedium,
           acquisitionCampaign: effectiveCampaign,
@@ -340,7 +334,7 @@ export async function POST(request: Request) {
         }
       } else if (ev.event_type === 'quiz_answer') {
         const shouldAward =
-          ev.rawMeta?.correct === true && ev.rawMeta?.award_xp === true;
+          ev.sanitizedMeta.correct === true && ev.sanitizedMeta.award_xp === true;
         if (shouldAward && !seenInBatch.has(`quiz_answer:${ev.fact_slug}`)) {
           seenInBatch.add(`quiz_answer:${ev.fact_slug}`);
           memXpDelta += EVENT_XP_WEIGHTS.quiz_answer ?? 0;
@@ -348,7 +342,7 @@ export async function POST(request: Request) {
       } else if (ev.event_type === 'quick_guess' || ev.event_type === 'guess') {
         if (!seenInBatch.has(`guess:${ev.fact_slug}`)) {
           seenInBatch.add(`guess:${ev.fact_slug}`);
-          const rawAward = Number(ev.rawMeta?.xp_awarded);
+          const rawAward = Number(ev.sanitizedMeta.xp_awarded);
           const guessXp =
             Number.isFinite(rawAward) && rawAward >= 0
               ? Math.min(20, Math.floor(rawAward))
@@ -679,7 +673,7 @@ export async function POST(request: Request) {
                 potentialXp = EVENT_XP_WEIGHTS.view;
               }
             } else if (ev.event_type === 'quick_guess' || ev.event_type === 'guess') {
-              const rawAward = Number(ev.rawMeta?.xp_awarded);
+              const rawAward = Number(ev.sanitizedMeta.xp_awarded);
               potentialXp =
                 Number.isFinite(rawAward) && rawAward >= 0
                   ? Math.min(20, Math.floor(rawAward))
@@ -733,7 +727,7 @@ export async function POST(request: Request) {
             removedSaves.push(ev.fact_slug);
           } else if (ev.event_type === 'quiz_answer') {
             const shouldAward =
-              ev.rawMeta?.correct === true && ev.rawMeta?.award_xp === true;
+              ev.sanitizedMeta.correct === true && ev.sanitizedMeta.award_xp === true;
             if (shouldAward && !seenQualifyingQuizSlugs.has(ev.fact_slug)) {
               seenQualifyingQuizSlugs.add(ev.fact_slug);
               computedXpDelta += EVENT_XP_WEIGHTS.quiz_answer;

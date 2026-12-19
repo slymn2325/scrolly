@@ -1,5 +1,6 @@
 import { startGuardedPolling } from '@/utils/guardedPolling';
 import { LEAGUE_SHIELD_MAP, type LeagueTierId } from '@/utils/icons8Assets';
+import { DEVICE_ID_HEADER_NAME } from '@/lib/piiScrub';
 import { getOrCreateDeviceId } from '@/lib/telemetry';
 import {
   deriveExplorerTagFromId,
@@ -277,8 +278,15 @@ export async function fetchLeaderboardEntries(
 
   try {
     const res = await fetch(
-      `/api/leaderboard?tab=${encodeURIComponent(tab)}&deviceId=${encodeURIComponent(myDeviceId)}`,
-      { cache: 'no-store', credentials: 'same-origin', signal }
+      `/api/leaderboard?tab=${encodeURIComponent(tab)}`,
+      {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        headers: {
+          [DEVICE_ID_HEADER_NAME]: myDeviceId,
+        },
+        signal,
+      }
     );
 
     if (!res.ok) {

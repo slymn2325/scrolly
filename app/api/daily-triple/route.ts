@@ -18,6 +18,7 @@ import {
   enforceSameOrigin,
   readJsonBodyWithLimit,
   resolveAuthorizedDeviceId,
+  resolveGetCandidateDeviceId,
 } from '@/lib/requestSecurity';
 import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 import type { FactCard } from '@/types/fact';
@@ -210,7 +211,10 @@ export async function GET(request: Request) {
   const requestedDate = parseIsoDate(url.searchParams.get('date')) ?? utcToday;
   const date = requestedDate > utcToday ? utcToday : requestedDate;
   const puzzleNumber = Math.max(1, dailyPuzzleNumber(date));
-  const auth = await resolveAuthorizedDeviceId(request, url.searchParams.get('deviceId'));
+  const auth = await resolveAuthorizedDeviceId(
+    request,
+    resolveGetCandidateDeviceId(request, 'deviceId')
+  );
   if (!auth.ok) return auth.response;
   const deviceId = auth.deviceId;
 
@@ -239,7 +243,7 @@ export async function GET(request: Request) {
         streak = computeStreakFromDates(playedDates, date);
       }
 
-      return NextResponse.json(
+      const response = NextResponse.json(
         {
           ok: true,
           date,
@@ -252,6 +256,8 @@ export async function GET(request: Request) {
         },
         { headers: NO_STORE_HEADERS }
       );
+      applyAuthorizedDeviceCookie(response, auth, request);
+      return response;
     }
 
     await ensureSchema();
@@ -305,7 +311,7 @@ export async function GET(request: Request) {
       }
     }
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         ok: true,
         date,
@@ -318,6 +324,8 @@ export async function GET(request: Request) {
       },
       { headers: NO_STORE_HEADERS }
     );
+    applyAuthorizedDeviceCookie(response, auth, request);
+    return response;
   } catch (err) {
     return apiServiceUnavailableResponse({
       route: '/api/daily-triple',

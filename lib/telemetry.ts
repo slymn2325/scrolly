@@ -10,6 +10,11 @@ import {
   serializeAttributionCookie,
   type FirstTouchAttribution,
 } from '@/lib/attribution';
+import {
+  DEVICE_ID_HEADER_NAME,
+  sanitizeTelemetryMeta,
+  scrubSensitiveString,
+} from '@/lib/piiScrub';
 import type { FactCard } from '@/types/fact';
 import type { SavedVocabularyEntry, VocabularyCard } from '@/types/vocabulary';
 import { cryptoRandomUuid } from '@/utils/cryptoRandom';
@@ -279,19 +284,23 @@ export async function trackEvent(
 ): Promise<void> {
   if (typeof window === 'undefined') return;
 
+  const sanitizedMeta = sanitizeTelemetryMeta(meta);
+  const safeFactSlug = scrubSensitiveString(factSlug);
+  const safeCategory = scrubSensitiveString(category);
+
   try {
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push({
       event: `scrolly_${eventType}`,
-      fact_slug: factSlug,
-      category,
-      ...meta,
+      fact_slug: safeFactSlug,
+      category: safeCategory,
+      ...sanitizedMeta,
     });
     if (typeof window.gtag === 'function') {
       window.gtag('event', eventType, {
-        fact_slug: factSlug,
-        event_category: category,
-        ...meta,
+        fact_slug: safeFactSlug,
+        event_category: safeCategory,
+        ...sanitizedMeta,
       });
     }
   } catch {
@@ -302,10 +311,10 @@ export async function trackEvent(
   const effectiveUsername = profileSync?.username || getStoredViewerNickname();
   const record: TelemetryEventRecord = {
     device_id: deviceId,
-    fact_slug: factSlug,
-    category,
+    fact_slug: safeFactSlug,
+    category: safeCategory,
     event_type: eventType,
-    meta,
+    meta: sanitizedMeta,
     ...(typeof profileSync?.xp === 'number' ? { xp: profileSync.xp } : {}),
     ...(typeof profileSync?.streak === 'number' ? { streak: profileSync.streak } : {}),
     ...(effectiveUsername ? { username: effectiveUsername } : {}),
@@ -533,9 +542,12 @@ export async function fetchProfileFromApi(): Promise<RemoteProfileSnapshot | nul
   if (typeof window === 'undefined') return null;
   try {
     const deviceId = getOrCreateDeviceId();
-    const res = await fetch(`/api/profile?deviceId=${encodeURIComponent(deviceId)}`, {
+    const res = await fetch('/api/profile', {
       cache: 'no-store',
       credentials: 'same-origin',
+      headers: {
+        [DEVICE_ID_HEADER_NAME]: deviceId,
+      },
     });
     if (!res.ok) return null;
     const json = (await res.json()) as {

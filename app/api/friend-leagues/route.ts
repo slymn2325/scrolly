@@ -11,6 +11,7 @@ import {
   enforceSameOrigin,
   readJsonBodyWithLimit,
   resolveAuthorizedDeviceId,
+  resolveGetCandidateDeviceId,
 } from '@/lib/requestSecurity';
 import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 
@@ -30,8 +31,10 @@ export async function GET(request: Request) {
     );
   }
 
-  const url = new URL(request.url);
-  const auth = await resolveAuthorizedDeviceId(request, url.searchParams.get('deviceId'));
+  const auth = await resolveAuthorizedDeviceId(
+    request,
+    resolveGetCandidateDeviceId(request, 'deviceId')
+  );
   if (!auth.ok) return auth.response;
   const deviceId = auth.deviceId;
   const sessionUser = auth.sessionUser;
@@ -42,7 +45,9 @@ export async function GET(request: Request) {
       userId: sessionUser?.id ?? null,
       linkedDeviceIds: sessionUser?.linkedDeviceIds ?? [],
     });
-    return NextResponse.json({ ok: true, leagues }, { headers: NO_STORE_HEADERS });
+    const response = NextResponse.json({ ok: true, leagues }, { headers: NO_STORE_HEADERS });
+    applyAuthorizedDeviceCookie(response, auth, request);
+    return response;
   } catch (err) {
     return apiServiceUnavailableResponse({
       route: '/api/friend-leagues',

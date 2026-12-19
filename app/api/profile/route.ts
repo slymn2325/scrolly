@@ -14,6 +14,7 @@ import {
   enforceSameOrigin,
   readJsonBodyWithLimit,
   resolveAuthorizedDeviceId,
+  resolveGetCandidateDeviceId,
 } from '@/lib/requestSecurity';
 import { apiServiceUnavailableResponse } from '@/lib/sentryServer';
 import type { AuthUserDto, LocalMemorySnapshot } from '@/types/auth';
@@ -46,17 +47,10 @@ export async function GET(request: Request) {
     );
   }
 
-  const url = new URL(request.url);
-  const deviceId = (url.searchParams.get('deviceId') || '').trim();
-  if (!isValidDeviceId(deviceId)) {
-    return NextResponse.json(
-      { ok: true, persisted: false, profile: null },
-      { headers: NO_STORE_HEADERS }
-    );
-  }
+  const candidateDeviceId = resolveGetCandidateDeviceId(request, 'deviceId');
 
   try {
-    const auth = await resolveAuthorizedDeviceId(request, deviceId);
+    const auth = await resolveAuthorizedDeviceId(request, candidateDeviceId);
     if (!auth.ok) return auth.response;
 
     const authorizedDeviceId = auth.deviceId;

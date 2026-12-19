@@ -13,6 +13,7 @@ import type {
   VerifyOtpPayload,
   VerifyOtpResponse,
 } from '@/types/auth';
+import { DEVICE_ID_HEADER_NAME } from '@/lib/piiScrub';
 import { getOrCreateDeviceId, resetTelemetryClientState } from '@/lib/telemetry';
 import { clearScrollaPlayerId, getOrCreateScrollaPlayerId } from '@/utils/duelLobby';
 import { clearLikedFacts, loadLikedFactIds, mergeLikedFactIds } from '@/utils/likedFacts';
@@ -225,10 +226,13 @@ export async function fetchSession(): Promise<AuthSessionResponse> {
   }
   try {
     const deviceId = getOrCreateDeviceId();
-    const res = await fetch(`/api/auth/session?guestId=${encodeURIComponent(deviceId)}`, {
+    const res = await fetch('/api/auth/session', {
       method: 'GET',
       cache: 'no-store',
       credentials: 'same-origin',
+      headers: {
+        [DEVICE_ID_HEADER_NAME]: deviceId,
+      },
     });
     const data = (await res.json()) as Partial<AuthSessionResponse>;
     const user = data?.user ?? null;

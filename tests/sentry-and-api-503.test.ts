@@ -128,6 +128,109 @@ test('scrubSentryEvent strips cookies, auth headers, PII user fields, OTP payloa
   assert.equal(cleaned.breadcrumbs[0].data.status_code, 503);
 });
 
+test('scrubSentryEvent and scrubSentryBreadcrumb redact proxy IPs, referer, deviceId/guestId keys, and URL query params', () => {
+  const rawDeviceId = 'dev-raw-identifier-987654';
+  const rawGuestId = 'guest-raw-identifier-123456';
+  const expectedAnonDevice = anonymizeDeviceId(rawDeviceId);
+  const expectedAnonGuest = anonymizeDeviceId(rawGuestId);
+
+  const dirtyEvent = {
+    request: {
+      url: `https://scrolly.live/api/profile?deviceId=${rawDeviceId}&guestId=${rawGuestId}&email=alice@example.com&tab=weekly`,
+      headers: {
+        'cf-connecting-ip': '198.51.100.10',
+        'true-client-ip': '198.51.100.11',
+        forwarded: 'for=198.51.100.12;proto=https',
+        'x-vercel-forwarded-for': '198.51.100.13',
+        'fly-client-ip': '198.51.100.14',
+        referer: 'https://scrolly.live/secret-page?email=alice@example.com',
+        referrer: 'https://scrolly.live/another-page',
+        'x-scrolly-device-id': rawDeviceId,
+        'user-agent': 'Mozilla/5.0',
+      },
+      query_string: `deviceId=${rawDeviceId}&guestId=${rawGuestId}&tab=weekly`,
+      data: {
+        deviceId: rawDeviceId,
+        device_id: rawDeviceId,
+        guestId: rawGuestId,
+        guest_id: rawGuestId,
+        tab: 'weekly',
+      },
+    },
+    extra: {
+      deviceId: rawDeviceId,
+      guest_id: rawGuestId,
+      referer: 'https://example.com/private',
+    },
+    breadcrumbs: [
+      {
+        category: 'fetch',
+        data: {
+          url: `https://scrolly.live/api/auth/session?guestId=${rawGuestId}&deviceId=${rawDeviceId}&tab=daily`,
+          'x-scrolly-device-id': rawDeviceId,
+          status_code: 200,
+        },
+      },
+    ],
+  };
+
+  const cleaned = scrubSentryEvent(dirtyEvent as never) as {
+    request: {
+      url: string;
+      headers: Record<string, string>;
+      query_string: string;
+      data: Record<string, unknown>;
+    };
+    extra: Record<string, unknown>;
+    breadcrumbs: Array<{ data: Record<string, unknown> }>;
+  };
+
+  const serialized = JSON.stringify(cleaned);
+  assert.ok(!serialized.includes(rawDeviceId));
+  assert.ok(!serialized.includes(rawGuestId));
+  assert.ok(!serialized.includes('198.51.100.'));
+  assert.ok(!serialized.includes('alice@example.com'));
+  assert.ok(!serialized.includes('secret-page'));
+  assert.ok(!serialized.includes('another-page'));
+
+  assert.equal(cleaned.request.headers['cf-connecting-ip'], '[REDACTED]');
+  assert.equal(cleaned.request.headers['true-client-ip'], '[REDACTED]');
+  assert.equal(cleaned.request.headers.forwarded, '[REDACTED]');
+  assert.equal(cleaned.request.headers['x-vercel-forwarded-for'], '[REDACTED]');
+  assert.equal(cleaned.request.headers['fly-client-ip'], '[REDACTED]');
+  assert.equal(cleaned.request.headers.referer, '[REDACTED]');
+  assert.equal(cleaned.request.headers.referrer, '[REDACTED]');
+  assert.equal(cleaned.request.headers['x-scrolly-device-id'], '[REDACTED]');
+  assert.equal(cleaned.request.headers['user-agent'], 'Mozilla/5.0');
+
+  assert.ok(cleaned.request.url.includes(`deviceId=${expectedAnonDevice}`));
+  assert.ok(cleaned.request.url.includes(`guestId=${expectedAnonGuest}`));
+  assert.ok(cleaned.request.url.includes('tab=weekly'));
+  assert.equal(cleaned.request.data.deviceId, '[REDACTED]');
+  assert.equal(cleaned.request.data.device_id, '[REDACTED]');
+  assert.equal(cleaned.request.data.guestId, '[REDACTED]');
+  assert.equal(cleaned.request.data.guest_id, '[REDACTED]');
+  assert.equal(cleaned.request.data.tab, 'weekly');
+
+  const crumbUrl = String(cleaned.breadcrumbs[0].data.url);
+  assert.ok(crumbUrl.includes(`guestId=${expectedAnonGuest}`));
+  assert.ok(crumbUrl.includes(`deviceId=${expectedAnonDevice}`));
+  assert.ok(crumbUrl.includes('tab=daily'));
+  assert.equal(cleaned.breadcrumbs[0].data['x-scrolly-device-id'], '[REDACTED]');
+
+  const relativeCrumb = scrubSentryBreadcrumb({
+    category: 'xhr',
+    data: {
+      url: `/api/profile?deviceId=${rawDeviceId}&mode=guest`,
+    },
+  });
+  assert.ok(relativeCrumb);
+  const relUrl = String(relativeCrumb.data?.url);
+  assert.ok(!relUrl.includes(rawDeviceId));
+  assert.ok(relUrl.includes(`deviceId=${expectedAnonDevice}`));
+  assert.ok(relUrl.includes('mode=guest'));
+});
+
 test('scrubSentryBreadcrumb redacts sensitive fields', () => {
   const crumb = scrubSentryBreadcrumb({
     message: 'Fetched profile for test@example.com',
@@ -182,6 +285,7 @@ test('scrubSentryLog redacts emails, tokens, and OTP fields in logs', () => {
 test('Sentry runtime configs enforce 384MB server guardrails, logs, session replay, and instrumentation hooks', () => {
   const serverCfg = fs.readFileSync(path.join(root, 'sentry.server.config.ts'), 'utf8');
   assert.ok(!serverCfg.includes('nodeProfilingIntegration'));
+  assert.ok(serverCfg.includes('sendDefaultPii: false'));
   assert.ok(serverCfg.includes('release:'));
   assert.ok(serverCfg.includes('scrubSentryEvent'));
   assert.ok(serverCfg.includes('scrubSentryLog'));
@@ -193,6 +297,7 @@ test('Sentry runtime configs enforce 384MB server guardrails, logs, session repl
   assert.ok(!clientCfg.includes('import * as Sentry'));
   assert.ok(!clientCfg.includes('feedbackIntegration'));
   assert.ok(!/import\s*\{[^}]*\breplayIntegration\b[^}]*\}\s*from/.test(clientCfg));
+  assert.ok(clientCfg.includes('sendDefaultPii: false'));
   assert.ok(clientCfg.includes('release:'));
   assert.ok(clientCfg.includes("import('@/lib/sentryLazyReplay')"));
   assert.ok(clientCfg.includes('requestIdleCallback'));
@@ -216,6 +321,7 @@ test('Sentry runtime configs enforce 384MB server guardrails, logs, session repl
   assert.ok(sentryClient.includes('captureException'));
 
   const edgeCfg = fs.readFileSync(path.join(root, 'sentry.edge.config.ts'), 'utf8');
+  assert.ok(edgeCfg.includes('sendDefaultPii: false'));
   assert.ok(edgeCfg.includes('release:'));
   assert.ok(edgeCfg.includes('scrubSentryEvent'));
   assert.ok(edgeCfg.includes('scrubSentryLog'));

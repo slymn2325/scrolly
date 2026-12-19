@@ -21,6 +21,7 @@ import type {
   FriendLeagueSummary,
   PublicFriendLeague,
 } from '@/lib/friendLeagues';
+import { DEVICE_ID_HEADER_NAME } from '@/lib/piiScrub';
 import { getOrCreateDeviceId } from '@/lib/telemetry';
 import { copyTextToClipboard } from '@/utils/clipboard';
 import { UI_ICON_PATHS } from '@/utils/icons8Assets';
@@ -101,10 +102,13 @@ export default function FriendLeaguePanel({
   const loadJoinedLeagues = useCallback(async () => {
     try {
       const deviceId = getOrCreateDeviceId();
-      const res = await fetch(
-        `/api/friend-leagues?deviceId=${encodeURIComponent(deviceId)}`,
-        { cache: 'no-store', credentials: 'same-origin' }
-      );
+      const res = await fetch('/api/friend-leagues', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        headers: {
+          [DEVICE_ID_HEADER_NAME]: deviceId,
+        },
+      });
       if (!res.ok) {
         setListUnavailable(true);
         setErrorMessage(
@@ -147,8 +151,14 @@ export default function FriendLeaguePanel({
       try {
         const deviceId = getOrCreateDeviceId();
         const res = await fetch(
-          `/api/friend-leagues/${encodeURIComponent(code)}?deviceId=${encodeURIComponent(deviceId)}`,
-          { cache: 'no-store', credentials: 'same-origin' }
+          `/api/friend-leagues/${encodeURIComponent(code)}`,
+          {
+            cache: 'no-store',
+            credentials: 'same-origin',
+            headers: {
+              [DEVICE_ID_HEADER_NAME]: deviceId,
+            },
+          }
         );
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
@@ -479,10 +489,13 @@ export default function FriendLeaguePanel({
     try {
       const deviceId = getOrCreateDeviceId();
       let res = await fetch(
-        `/api/friend-leagues/${encodeURIComponent(targetCode)}?deviceId=${encodeURIComponent(deviceId)}`,
+        `/api/friend-leagues/${encodeURIComponent(targetCode)}`,
         {
           method: 'DELETE',
           credentials: 'same-origin',
+          headers: {
+            [DEVICE_ID_HEADER_NAME]: deviceId,
+          },
         }
       );
       if (res.status === 405 || res.status === 400) {

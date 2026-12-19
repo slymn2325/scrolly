@@ -10,6 +10,7 @@ import { checkRateLimit, extractClientIp } from '@/lib/rateLimit';
 import {
   applyAuthorizedDeviceCookie,
   resolveAuthorizedDeviceId,
+  resolveGetCandidateDeviceId,
 } from '@/lib/requestSecurity';
 import type { AuthSessionResponse } from '@/types/auth';
 
@@ -29,8 +30,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const url = new URL(request.url);
-  const rawGuestId = url.searchParams.get('guestId');
+  const rawGuestId = resolveGetCandidateDeviceId(request, 'guestId');
 
   try {
     const auth = await resolveAuthorizedDeviceId(request, rawGuestId);

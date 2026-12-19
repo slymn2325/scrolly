@@ -21,9 +21,17 @@ const replaysOnErrorSampleRate = resolveSentrySampleRate(
   1.0
 );
 
-init({
+const sentryClientOptions: Parameters<typeof init>[0] & { sendDefaultPii: false } = {
   dsn,
   enabled: Boolean(dsn),
+  sendDefaultPii: false,
+  dataCollection: {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: false,
+    httpBodies: [],
+    urlQueryParams: false,
+  },
   environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT || process.env.NODE_ENV,
   release: process.env.NEXT_PUBLIC_SENTRY_RELEASE || undefined,
   tracesSampleRate: resolveSentrySampleRate(
@@ -49,7 +57,9 @@ init({
   beforeSendLog(log) {
     return scrubSentryLog(log);
   },
-});
+};
+
+init(sentryClientOptions);
 
 let replayLoadScheduled = false;
 

@@ -1,3 +1,4 @@
+import { DEVICE_ID_HEADER_NAME } from '@/lib/piiScrub';
 import {
   computeSm2NextState,
   isSrsItemDue,
@@ -192,11 +193,15 @@ export async function syncDueSrsItemsFromApi(
 
   try {
     const deviceId = getOrCreateDeviceId();
-    const params = new URLSearchParams({ deviceId });
+    const params = new URLSearchParams();
     if (itemType) params.set('itemType', itemType);
-    const res = await fetch(`/api/srs?${params.toString()}`, {
+    const query = params.toString();
+    const res = await fetch(query ? `/api/srs?${query}` : '/api/srs', {
       cache: 'no-store',
       credentials: 'same-origin',
+      headers: {
+        [DEVICE_ID_HEADER_NAME]: deviceId,
+      },
     });
     if (!res.ok) return localDue;
     const json = (await res.json()) as { ok?: boolean; items?: SrsCardState[] };
