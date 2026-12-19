@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import CategoryMotionArt from '@/components/CategoryMotionArt';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import {
   getLanguageMeta,
   normalizeEnabledLanguage,
@@ -244,10 +245,19 @@ export function resolveLocalizedTimelineEvent(
   return { title, ...(detail ? { detail } : {}) };
 }
 
-function buildInitialShuffledEvents(
+export function buildInitialShuffledEvents(
   fact: FactCard,
-  uiLang: Language
+  lang: EnabledLanguageCode | Language = 'tr'
 ): { sorted: IndexedTimelineEvent[]; initial: IndexedTimelineEvent[] } {
+  const langCode = normalizeEnabledLanguage(lang) ?? 'tr';
+  const uiLang: Language = langCode === 'tr' ? 'tr' : 'en';
+  const localized = resolveClientFactContent(fact, langCode);
+  const titleText = typeof localized.title === 'string' ? localized.title : '';
+  const factTextSnippet =
+    typeof localized.factText === 'string' ? localized.factText.slice(0, 64) : '';
+  const deepDiveSnippet =
+    typeof localized.deepDiveDetail === 'string' ? localized.deepDiveDetail.slice(0, 64) : '';
+
   const rawList = Array.isArray(fact.timelineEvents) ? fact.timelineEvents.slice(0, 3) : [];
   const sourceEvents: TimelineEventItem[] =
     rawList.length >= 3
@@ -256,9 +266,9 @@ function buildInitialShuffledEvents(
           ...rawList,
           ...(rawList.length === 0
             ? [
-                { year: '1903', title: fact[uiLang].title },
-                { year: '1969', title: fact[uiLang].factText.slice(0, 64) },
-                { year: '2024', title: fact[uiLang].deepDiveDetail.slice(0, 64) || fact[uiLang].title },
+                { year: '1903', title: titleText },
+                { year: '1969', title: factTextSnippet },
+                { year: '2024', title: deepDiveSnippet || titleText },
               ]
             : []),
         ].slice(0, 3);
@@ -313,15 +323,19 @@ const TimelineSlide = React.memo(function TimelineSlide({
   onWrongSound,
 }: TimelineSlideProps) {
   const langCode = normalizeEnabledLanguage(lang) ?? 'tr';
-  const uiLang: Language = langCode === 'en' ? 'en' : 'tr';
+  const uiLang: Language = langCode === 'tr' ? 'tr' : 'en';
   const copy = TIMELINE_COPY[langCode] ?? TIMELINE_COPY.en;
   const dir = getLanguageMeta(langCode)?.dir ?? 'ltr';
   const catMeta = getCategoryMeta(fact.category);
   const reduced = useReducedMotion() === true;
+  const localizedFact = useMemo(
+    () => resolveClientFactContent(fact, langCode),
+    [fact, langCode]
+  );
 
   const { sorted, initial } = useMemo(
-    () => buildInitialShuffledEvents(fact, uiLang),
-    [fact, uiLang]
+    () => buildInitialShuffledEvents(fact, langCode),
+    [fact, langCode]
   );
 
   const [ordered, setOrdered] = useState<IndexedTimelineEvent[]>(initial);
@@ -427,7 +441,7 @@ const TimelineSlide = React.memo(function TimelineSlide({
           emoji={fact.emoji ?? catMeta.emoji}
           lang={langCode}
           isActive={isActive}
-          topicText={fact[uiLang].title}
+          topicText={localizedFact.title}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-cik-bg/75 via-cik-bg/65 to-cik-bg/95" />
       </div>
@@ -450,7 +464,7 @@ const TimelineSlide = React.memo(function TimelineSlide({
             </span>
           </div>
 
-          <h2 className="cik-title-3 mt-3 text-cik-text">{fact[uiLang].title}</h2>
+          <h2 className="cik-title-3 mt-3 text-cik-text">{localizedFact.title}</h2>
           <p className="cik-caption-1 mt-1 text-cik-text-2">{copy.instruction}</p>
 
           <div className="mt-3 flex items-center justify-between text-cik-text-3">

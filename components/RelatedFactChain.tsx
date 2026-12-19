@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Award, ChevronDown, ChevronUp, Layers } from 'lucide-react';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import {
   getLanguageMeta,
   normalizeEnabledLanguage,
@@ -107,7 +108,7 @@ export default function RelatedFactChain({
   className = '',
 }: RelatedFactChainProps) {
   const langCode = normalizeEnabledLanguage(lang) ?? 'tr';
-  const uiLang: Language = langCode === 'en' ? 'en' : 'tr';
+  const uiLang: Language = langCode === 'tr' ? 'tr' : 'en';
   const copy = CHAIN_COPY[langCode] ?? CHAIN_COPY.en;
   const dir = getLanguageMeta(langCode)?.dir ?? 'ltr';
   const reduced = useReducedMotion() === true;
@@ -292,8 +293,7 @@ export default function RelatedFactChain({
             <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
               {relatedCards.map((rel) => {
                 const relCat = getCategoryMeta(rel.category);
-                const relTitle =
-                  rel.translations?.[langCode]?.title || rel[uiLang].title;
+                const relTitle = resolveClientFactContent(rel, langCode).title;
 
                 if (onSelectFact) {
                   return (
