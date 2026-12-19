@@ -21,6 +21,7 @@ import {
 import CardMediaStage from '@/components/CardMediaStage';
 import CategoryMotionArt from '@/components/CategoryMotionArt';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import {
   getLanguageMeta,
   normalizeEnabledLanguage,
@@ -235,8 +236,7 @@ export function resolveMythPayload(fact: FactCard, code: EnabledLanguageCode): {
   verdict: 'myth' | 'fact' | 'nuanced';
   explanation: string;
 } {
-  const baseLang: Language = code === 'tr' ? 'tr' : 'en';
-  const localized = fact[baseLang];
+  const localized = resolveClientFactContent(fact, code);
   const translated = fact.translations?.[code];
   const raw = (fact.mythFact ?? {}) as Partial<MythFactPayload>;
 
@@ -255,7 +255,8 @@ export function resolveMythPayload(fact: FactCard, code: EnabledLanguageCode): {
     (typeof raw.claim === 'string' && raw.claim.trim()) ||
     (typeof fallbackClaim === 'string' && fallbackClaim.trim()) ||
     translated?.title ||
-    localized.title;
+    localized.title ||
+    '';
 
   const localizedExplanation = code === 'tr' ? raw.explanation_tr : raw.explanation_en;
   const fallbackExplanation = code === 'tr' ? raw.explanation_en : raw.explanation_tr;
@@ -265,7 +266,8 @@ export function resolveMythPayload(fact: FactCard, code: EnabledLanguageCode): {
     (typeof fallbackExplanation === 'string' && fallbackExplanation.trim()) ||
     translated?.deepDiveDetail ||
     localized.deepDiveDetail ||
-    localized.factText;
+    localized.factText ||
+    '';
 
   return { claim, verdict, explanation };
 }
@@ -286,11 +288,15 @@ const MythFactSlide = React.memo(function MythFactSlide({
   onWrongSound,
 }: MythFactSlideProps) {
   const langCode = normalizeEnabledLanguage(lang) ?? 'tr';
-  const uiLang: Language = langCode === 'en' ? 'en' : 'tr';
+  const uiLang: Language = langCode === 'tr' ? 'tr' : 'en';
   const copy = MYTH_COPY[langCode] ?? MYTH_COPY.en;
   const dir = getLanguageMeta(langCode)?.dir ?? 'ltr';
   const catMeta = getCategoryMeta(fact.category);
   const reduced = useReducedMotion() === true;
+  const localizedFact = useMemo(
+    () => resolveClientFactContent(fact, langCode),
+    [fact, langCode]
+  );
 
   const payload = useMemo(() => resolveMythPayload(fact, langCode), [fact, langCode]);
   const [choice, setChoice] = useState<'myth' | 'fact' | null>(null);
@@ -353,9 +359,9 @@ const MythFactSlide = React.memo(function MythFactSlide({
 
   const isCorrect =
     choice !== null && (payload.verdict === 'nuanced' || choice === payload.verdict);
-  const sourceUrl = safeExternalHref(fact[uiLang].sourceUrl || fact.sourceUrl);
+  const sourceUrl = safeExternalHref(localizedFact.sourceUrl || fact.sourceUrl);
   const sourceName =
-    fact[uiLang].sourceName || fact.sourceName || fact[uiLang].sourceHint || '';
+    localizedFact.sourceName || fact.sourceName || localizedFact.sourceHint || '';
 
   return (
     <div
