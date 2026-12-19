@@ -208,7 +208,7 @@ export async function GET(request: Request) {
                   fontWeight: 800,
                 }}
               >
-                {catMeta.emoji} {categoryLabel}
+                {`${catMeta.emoji} ${categoryLabel}`}
               </span>
               {code ? (
                 <span
@@ -222,7 +222,7 @@ export async function GET(request: Request) {
                     letterSpacing: '0.12em',
                   }}
                 >
-                  #{code}
+                  {`#${code}`}
                 </span>
               ) : null}
             </div>
@@ -308,7 +308,7 @@ export async function GET(request: Request) {
                           color: isArena ? '#FBBF24' : '#4F46E5',
                         }}
                       >
-                        {entry.score} XP
+                        {`${entry.score} XP`}
                       </span>
                     </div>
                   ))}
@@ -455,7 +455,7 @@ export async function GET(request: Request) {
                   fontWeight: 800,
                 }}
               >
-                {catMeta.emoji} {categoryLabel}
+                {`${catMeta.emoji} ${categoryLabel}`}
               </span>
               {code ? (
                 <span
@@ -469,7 +469,7 @@ export async function GET(request: Request) {
                     letterSpacing: '0.1em',
                   }}
                 >
-                  #{code}
+                  {`#${code}`}
                 </span>
               ) : null}
             </div>
@@ -515,7 +515,7 @@ export async function GET(request: Request) {
                   >
                     <span>{medalLabels[idx]}</span>
                     <span>{entry.name}</span>
-                    <span style={{ color: isArena ? '#FBBF24' : '#4F46E5' }}>{entry.score} XP</span>
+                    <span style={{ color: isArena ? '#FBBF24' : '#4F46E5' }}>{`${entry.score} XP`}</span>
                   </div>
                 ))}
               </div>

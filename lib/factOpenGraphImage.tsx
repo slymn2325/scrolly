@@ -136,7 +136,7 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
               }}
             >
               <span>
-                {copy.source}: {sourceName}
+                {`${copy.source}: ${sourceName}`}
               </span>
             </div>
           </div>
@@ -153,6 +153,6 @@ export function renderFactOpenGraphImage(fact: FactCard | null, lang: Language) 
 }
 
 export async function loadFactOpenGraphImage(slug: string, lang: Language) {
-  const fact = await getFactBySlugServer(slug).catch(() => undefined);
+  const fact = await getFactBySlugServer(slug).catch(() => null);
   return renderFactOpenGraphImage(fact ?? null, lang);
 }
