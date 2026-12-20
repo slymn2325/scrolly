@@ -23,6 +23,7 @@ import RelatedFactChain from '@/components/RelatedFactChain';
 import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
 import MediaAttributionBadge from '@/components/MediaAttributionBadge';
+import type { FeedFactCard } from '@/lib/factProjection';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
@@ -89,7 +90,7 @@ function triggerMediaUrlPreload(
   }
 }
 
-export function preloadFactCardMedia(fact: FactCard): void {
+export function preloadFactCardMedia(fact: FeedFactCard | FactCard): void {
   if (typeof window === 'undefined' || !fact) return;
   if (fact.gifUrl) {
     CLIENT_GIF_CACHE.set(fact.id, fact.gifUrl);
@@ -150,15 +151,17 @@ function isImageCachedInBrowser(url: string | null): boolean {
   return probe.complete && probe.naturalWidth > 0;
 }
 
+type ClientFactCard = FeedFactCard | FactCard;
+
 interface TikTokFactSlideProps {
-  fact: FactCard;
+  fact: ClientFactCard;
   lang: Language;
   uiLang?: EnabledLanguageCode | string;
   nativeLang?: EnabledLanguageCode | string;
   uiStrings?: UiStrings;
   translatedContent?: Partial<LocalizedContent> | null;
   isTranslating?: boolean;
-  allFacts?: FactCard[];
+  allFacts?: ClientFactCard[];
   seenIds?: string[];
   vocabPool?: VocabularyCard[];
   isSrsReview?: boolean;
@@ -170,22 +173,22 @@ interface TikTokFactSlideProps {
   isActive?: boolean;
   isGuessLocked?: boolean;
   cookieBannerVisible?: boolean;
-  onCardExpand?: (fact: FactCard) => void;
-  onFlip: (fact: FactCard) => void;
-  onDoubleTapLike: (fact: FactCard) => void;
-  onDwellRead: (fact: FactCard) => void;
+  onCardExpand?: (fact: ClientFactCard) => void;
+  onFlip: (fact: ClientFactCard) => void;
+  onDoubleTapLike: (fact: ClientFactCard) => void;
+  onDwellRead: (fact: ClientFactCard) => void;
   onNextSlide: () => void;
-  onOpenDuel: (fact: FactCard) => void;
-  onOpenDetail?: (fact: FactCard, resolvedGifUrl?: string | null) => void;
-  onOpenStoryShare: (fact: FactCard) => void;
+  onOpenDuel: (fact: ClientFactCard) => void;
+  onOpenDetail?: (fact: ClientFactCard, resolvedGifUrl?: string | null) => void;
+  onOpenStoryShare: (fact: ClientFactCard) => void;
   onGuessReward: (xp: number, accurate: boolean, category?: CategoryId, accuracyPct?: number) => void;
   onGuessLocked?: (factId: string) => void;
-  onToggleFavorite: (fact: FactCard) => void;
+  onToggleFavorite: (fact: ClientFactCard) => void;
   onButtonPop: () => void;
   onEarnXp?: (xp: number, source?: string) => void;
   onSuccessSound?: () => void;
   onWrongSound?: () => void;
-  onSelectRelatedFact?: (fact: FactCard) => void;
+  onSelectRelatedFact?: (fact: ClientFactCard) => void;
   onSeriesCompleted?: (seriesKey: string, xpAwarded: number) => void;
 }
 

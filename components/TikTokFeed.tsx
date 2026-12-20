@@ -47,7 +47,10 @@ import {
 } from '@/lib/languages';
 import { getUiChromeCopy } from '@/lib/uiChromeCopy';
 import type { SrsCardState } from '@/lib/srs';
+import type { FeedFactCard } from '@/lib/factProjection';
 import type { FactCard, LocalizedContent } from '@/types/fact';
+
+type ClientFactCard = FeedFactCard | FactCard;
 import type { VocabularyCard } from '@/types/vocabulary';
 import { getVocabularyFacts } from '@/data/vocabularyFacts';
 import { markFactSeenInStorage } from '@/utils/seenFacts';
@@ -130,7 +133,7 @@ function normalizeWheelDelta(event: WheelEvent): number {
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export type FeedSlideItem =
-  | { type: 'fact'; key: string; fact: FactCard; factIndex: number }
+  | { type: 'fact'; key: string; fact: ClientFactCard; factIndex: number }
   | { type: 'vocabulary'; key: string; card: VocabularyCard; vocabIndex: number }
   | { type: 'quizCta'; key: string; ctaIndex: number }
   | { type: 'ad'; key: string; adIndex: number };
@@ -145,8 +148,8 @@ export interface TikTokFeedHandle {
 }
 
 interface TikTokFeedProps {
-  deckFacts: FactCard[];
-  allFacts?: FactCard[];
+  deckFacts: ClientFactCard[];
+  allFacts?: ClientFactCard[];
   seenIds?: string[];
   lang: Language;
   uiLang?: EnabledLanguageCode;
@@ -177,26 +180,26 @@ interface TikTokFeedProps {
   onChangeLanguagePair?: (next: LanguagePairSelection) => void;
   onToggleDarkMode: () => void;
   onToggleSound: () => void;
-  onCardExpand?: (fact: FactCard) => void;
-  onFlipCard: (fact: FactCard) => void;
+  onCardExpand?: (fact: ClientFactCard) => void;
+  onFlipCard: (fact: ClientFactCard) => void;
   onBeforeSlideNavigate?: () => void;
-  onOpenDetail?: (fact: FactCard, resolvedGifUrl?: string | null) => void;
-  onDoubleTapLike: (fact: FactCard) => void;
-  onDwellRead: (fact: FactCard) => void;
-  onMarkFactSeen?: (fact: FactCard) => void;
-  onOpenDuelFromCard: (fact: FactCard) => void;
-  onOpenStoryShare: (fact: FactCard) => void;
+  onOpenDetail?: (fact: ClientFactCard, resolvedGifUrl?: string | null) => void;
+  onDoubleTapLike: (fact: ClientFactCard) => void;
+  onDwellRead: (fact: ClientFactCard) => void;
+  onMarkFactSeen?: (fact: ClientFactCard) => void;
+  onOpenDuelFromCard: (fact: ClientFactCard) => void;
+  onOpenStoryShare: (fact: ClientFactCard) => void;
   onOpenShareVocab?: (card: VocabularyCard) => void;
   onGuessReward: (xp: number, accurate: boolean, category?: CategoryId, accuracyPct?: number) => void;
   onGuessLocked?: (factId: string) => void;
   lockedFactIds?: Record<string, boolean>;
-  onToggleFavorite: (fact: FactCard) => void;
+  onToggleFavorite: (fact: ClientFactCard) => void;
   onOpenQuizHub: () => void;
   onOpenDailyTriple?: () => void;
   onButtonPop: () => void;
   onSlideIndexChange?: (slideIndex: number) => void;
   onEarnXp?: (xp: number, source?: string) => void;
-  onActiveFactChange?: (fact: FactCard | null) => void;
+  onActiveFactChange?: (fact: ClientFactCard | null) => void;
   onActiveSlideChange?: (slide: FeedSlideItem | null) => void;
   onSuccessSound?: () => void;
   onWrongSound?: () => void;
@@ -204,7 +207,7 @@ interface TikTokFeedProps {
   clilVocabPool?: VocabularyCard[];
   vocabLoading?: boolean;
   onRetryVocab?: () => void;
-  onSelectRelatedFact?: (fact: FactCard) => void;
+  onSelectRelatedFact?: (fact: ClientFactCard) => void;
   onSeriesCompleted?: (seriesKey: string, xpAwarded: number) => void;
 }
 

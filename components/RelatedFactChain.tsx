@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Award, ChevronDown, ChevronUp, Layers } from 'lucide-react';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
+import type { FeedFactCard } from '@/lib/factProjection';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import {
   getLanguageMeta,
@@ -12,6 +13,8 @@ import {
   type EnabledLanguageCode,
 } from '@/lib/languages';
 import type { FactCard } from '@/types/fact';
+
+type ClientFactCard = FeedFactCard | FactCard;
 import {
   getFactPrimarySlug,
   getFactUrl,
@@ -20,11 +23,11 @@ import {
 import { buildSeenLookup, isFactSeen } from '@/utils/seenFacts';
 
 interface RelatedFactChainProps {
-  fact: FactCard;
-  allFacts: FactCard[];
+  fact: ClientFactCard;
+  allFacts: ClientFactCard[];
   lang?: Language | string;
   seenIds?: string[];
-  onSelectFact?: (fact: FactCard) => void;
+  onSelectFact?: (fact: ClientFactCard) => void;
   onSeriesCompleted?: (seriesKey: string, xpAwarded: number) => void;
   className?: string;
 }
@@ -119,7 +122,7 @@ export default function RelatedFactChain({
   // Resolve up to 3 related cards using explicit relatedSlugs first, then category peers
   const relatedCards = useMemo(() => {
     const currentSlug = getFactPrimarySlug(fact);
-    const byKey = new Map<string, FactCard>();
+    const byKey = new Map<string, ClientFactCard>();
     for (const item of allFacts) {
       byKey.set(item.id, item);
       byKey.set(getFactPrimarySlug(item), item);
@@ -127,7 +130,7 @@ export default function RelatedFactChain({
       if (item.tr?.slug) byKey.set(item.tr.slug, item);
     }
 
-    const chosen: FactCard[] = [];
+    const chosen: ClientFactCard[] = [];
     const usedIds = new Set<string>([fact.id, currentSlug]);
 
     if (Array.isArray(fact.relatedSlugs)) {
@@ -166,7 +169,7 @@ export default function RelatedFactChain({
     }
 
     const sameCategory = allFacts.filter((item) => item.category === fact.category);
-    const ordered: FactCard[] = [fact];
+    const ordered: ClientFactCard[] = [fact];
     const seen = new Set<string>([fact.id]);
     for (const item of sameCategory) {
       if (seen.has(item.id)) continue;
@@ -193,7 +196,7 @@ export default function RelatedFactChain({
     const activeId = fact.id;
     const activeSlug = getFactPrimarySlug(fact);
     // Current viewed card counts as seen in the active series without mutating the shared tokenSet
-    const isActiveFactCard = (card: FactCard): boolean =>
+    const isActiveFactCard = (card: ClientFactCard): boolean =>
       card.id === activeId ||
       card.slug === activeId ||
       card.en?.slug === activeId ||

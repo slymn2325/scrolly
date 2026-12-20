@@ -10,6 +10,7 @@ import {
   serializeAttributionCookie,
   type FirstTouchAttribution,
 } from '@/lib/attribution';
+import type { FeedFactCard } from '@/lib/factProjection';
 import {
   DEVICE_ID_HEADER_NAME,
   sanitizeTelemetryMeta,
@@ -352,8 +353,8 @@ export async function trackEvent(
   }
 }
 
-export interface PaginatedFactsResult {
-  facts: FactCard[];
+export interface PaginatedFactsResult<T extends FeedFactCard | FactCard = FactCard> {
+  facts: T[];
   /** Live Postgres `vocabulary_cards` merged with static cards (present when the API returns it). */
   vocabulary?: VocabularyCard[];
   vocabOffset?: number;
@@ -365,6 +366,18 @@ export interface PaginatedFactsResult {
   offset: number;
   limit: number;
   hasMore: boolean;
+}
+
+export interface FetchPaginatedFactsOptions {
+  offset?: number;
+  limit?: number;
+  category?: string;
+  includeVocabulary?: boolean;
+  vocabOffset?: number;
+  vocabLimit?: number;
+  view?: 'feed';
+  lang?: 'tr' | 'en';
+  ids?: string[];
 }
 
 function sanitizeApiVocabulary(raw: unknown): VocabularyCard[] | undefined {
@@ -381,17 +394,18 @@ function sanitizeApiVocabulary(raw: unknown): VocabularyCard[] | undefined {
   );
 }
 
-export async function fetchPaginatedFactsFromApi(options?: {
-  offset?: number;
-  limit?: number;
-  category?: string;
-  includeVocabulary?: boolean;
-  vocabOffset?: number;
-  vocabLimit?: number;
-  view?: 'feed';
-  lang?: 'tr' | 'en';
-  ids?: string[];
-}): Promise<PaginatedFactsResult | null> {
+export function fetchPaginatedFactsFromApi(
+  options: FetchPaginatedFactsOptions & { view: 'feed' }
+): Promise<PaginatedFactsResult<FeedFactCard> | null>;
+export function fetchPaginatedFactsFromApi(
+  options?: FetchPaginatedFactsOptions & { view?: undefined }
+): Promise<PaginatedFactsResult<FactCard> | null>;
+export function fetchPaginatedFactsFromApi(
+  options?: FetchPaginatedFactsOptions
+): Promise<PaginatedFactsResult<FeedFactCard | FactCard> | null>;
+export async function fetchPaginatedFactsFromApi(
+  options?: FetchPaginatedFactsOptions
+): Promise<PaginatedFactsResult<FeedFactCard | FactCard> | null> {
   if (typeof window === 'undefined') return null;
   const offset = Math.max(0, options?.offset ?? 0);
   const limit = Math.max(1, Math.min(500, options?.limit ?? 30));
@@ -428,7 +442,7 @@ export async function fetchPaginatedFactsFromApi(options?: {
       method: 'GET',
     });
     if (res.ok) {
-      const data = (await res.json()) as Partial<PaginatedFactsResult> & {
+      const data = (await res.json()) as Partial<PaginatedFactsResult<FeedFactCard | FactCard>> & {
         vocabulary?: unknown;
         vocabOffset?: number;
         vocabLimit?: number;

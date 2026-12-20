@@ -1,4 +1,4 @@
-import type { FactCard } from '@/types/fact';
+import type { FeedFactCard } from '@/lib/factProjection';
 import { buildFactHref, getFactPrimarySlug } from '@/utils/factsData';
 import { getTurkishFactHref } from '@/utils/turkishSeo';
 
@@ -80,7 +80,7 @@ export function istanbulTodayIso(now = new Date()): string {
 }
 
 export function canonicalFactShareUrl(
-  slugOrFact: string | Pick<FactCard, 'id' | 'slug' | 'tr' | 'en'>,
+  slugOrFact: string | Pick<FeedFactCard, 'id' | 'slug' | 'tr' | 'en'>,
   lang: 'tr' | 'en',
   utm: UtmTagOptions = { source: 'fact_share', medium: 'social', campaign: 'fact_card' }
 ): string {
@@ -88,7 +88,7 @@ export function canonicalFactShareUrl(
     typeof slugOrFact !== 'string'
       ? lang === 'tr'
         ? `${PUBLIC_SITE_ORIGIN}${getTurkishFactHref(slugOrFact)}`
-        : `${PUBLIC_SITE_ORIGIN}${buildFactHref(getFactPrimarySlug(slugOrFact as FactCard), 'en')}`
+        : `${PUBLIC_SITE_ORIGIN}${buildFactHref(getFactPrimarySlug(slugOrFact), 'en')}`
       : `${PUBLIC_SITE_ORIGIN}${buildFactHref(slugOrFact, lang)}`;
   return appendUtmParams(baseUrl, utm);
 }

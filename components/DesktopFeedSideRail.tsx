@@ -20,6 +20,7 @@ import IconButton from '@/components/cikartma/IconButton';
 import MediaAttributionBadge from '@/components/MediaAttributionBadge';
 import type { FeedSlideItem } from '@/components/TikTokFeed';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
+import type { FeedFactCard } from '@/lib/factProjection';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { formatValueWithUnit } from '@/lib/formatUnit';
 import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
@@ -46,7 +47,7 @@ interface DesktopFeedSideRailProps {
   lang: Language;
   uiLang?: EnabledLanguageCode;
   darkMode: boolean;
-  activeFact?: FactCard | null;
+  activeFact?: FeedFactCard | FactCard | null;
   activeSlide?: FeedSlideItem | null;
   translatedContent?: Partial<LocalizedContent> | null;
   isTranslating?: boolean;

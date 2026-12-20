@@ -1,5 +1,6 @@
 import { CATEGORIES, getCategoryMeta } from '@/i18n/categoryCatalog';
-import type { CategoryId, FactCard } from '@/types/fact';
+import type { FeedFactCard } from '@/lib/factProjection';
+import type { CategoryId } from '@/types/fact';
 import type { VocabularyCard } from '@/types/vocabulary';
 
 export const TURKISH_SITE_ORIGIN = 'https://scrolly.live';
@@ -31,7 +32,7 @@ export function slugifyTurkishAscii(input: string): string {
 }
 
 export function getTurkishFactSlug(
-  fact: Pick<FactCard, 'id' | 'slug' | 'tr' | 'en'>
+  fact: Pick<FeedFactCard, 'id' | 'slug' | 'tr' | 'en'>
 ): string {
   const fromTitle = slugifyTurkishAscii(fact.tr?.title || '');
   if (fromTitle.length >= 4) return fromTitle;
@@ -42,7 +43,7 @@ export function getTurkishFactSlug(
 }
 
 export function getTurkishFactHref(
-  fact: Pick<FactCard, 'id' | 'slug' | 'tr' | 'en'>
+  fact: Pick<FeedFactCard, 'id' | 'slug' | 'tr' | 'en'>
 ): string {
   return `/kart/${encodeURIComponent(getTurkishFactSlug(fact))}`;
 }

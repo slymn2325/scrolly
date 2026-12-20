@@ -21,6 +21,8 @@ import IconButton from '@/components/cikartma/IconButton';
 import { profileCopy } from '@/components/profile/copy';
 import { getSyncUiStrings } from '@/i18n/lazyLoader';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
+import type { FeedFactCard } from '@/lib/factProjection';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { formatVocabPlaybackSrContext } from '@/lib/uiChromeCopy';
 import type { SavedVocabularyEntry, VocabPartOfSpeech } from '@/types/vocabulary';
 import { getFactUrl, type FactCard } from '@/utils/factsData';
@@ -43,8 +45,8 @@ interface PendingRemove {
 interface SavedListProps {
   lang: Language;
   vocabFocus?: number;
-  savedFacts: FactCard[];
-  likedFacts: FactCard[];
+  savedFacts: (FeedFactCard | FactCard)[];
+  likedFacts: (FeedFactCard | FactCard)[];
   vocab: SavedVocabularyEntry[];
   offline: boolean;
   onButtonPop: () => void;
@@ -265,6 +267,7 @@ export default function SavedList({
           ) : (
             visibleSaved.map((fact) => {
               const meta = getCategoryMeta(fact.category);
+              const localized = resolveClientFactContent(fact, lang);
               return (
                 <SwipeRow
                   key={fact.id}
@@ -288,7 +291,7 @@ export default function SavedList({
                     <span className="flex min-w-0 flex-1 items-start gap-2">
                       <Bookmark size={16} strokeWidth={2} aria-hidden="true" className="mt-1 shrink-0" />
                       <img src={meta.iconPath} alt="" width={24} height={24} className="h-6 w-6 shrink-0 object-contain" />
-                      <span className="cik-footnote line-clamp-2 min-w-0 flex-1">{fact[lang].title}</span>
+                      <span className="cik-footnote line-clamp-2 min-w-0 flex-1">{localized.title}</span>
                     </span>
                     <span className="cik-caption-2 inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-pink px-2.5 py-1 text-cik-cta">
                       <span>{lang === 'en' ? 'Open' : 'Aç'}</span>
@@ -316,6 +319,7 @@ export default function SavedList({
           ) : (
             visibleLiked.map((fact) => {
               const meta = getCategoryMeta(fact.category);
+              const localized = resolveClientFactContent(fact, lang);
               return (
                 <SwipeRow
                   key={fact.id}
@@ -339,7 +343,7 @@ export default function SavedList({
                     <span className="flex min-w-0 flex-1 items-start gap-2">
                       <Heart size={16} strokeWidth={2} aria-hidden="true" className="mt-1 shrink-0" />
                       <img src={meta.iconPath} alt="" width={24} height={24} className="h-6 w-6 shrink-0 object-contain" />
-                      <span className="cik-footnote line-clamp-2 min-w-0 flex-1">{fact[lang].title}</span>
+                      <span className="cik-footnote line-clamp-2 min-w-0 flex-1">{localized.title}</span>
                     </span>
                     <span className="cik-caption-2 inline-flex shrink-0 items-center gap-1 rounded-pill bg-cik-pink px-2.5 py-1 text-cik-cta">
                       <span>{lang === 'en' ? 'Open' : 'Aç'}</span>

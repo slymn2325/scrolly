@@ -1,6 +1,9 @@
 import { VOCABULARY_FACTS } from '@/data/vocabularyFacts';
 import { getCategoryMeta, type CategoryFilter, type Language } from '@/i18n/translations';
 import type { CategoryId, FactCard } from '@/types/fact';
+import type { FeedFactCard } from '@/lib/factProjection';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
+import { matchesFactSlug } from '@/utils/factsData';
 import type { VocabularyCard } from '@/types/vocabulary';
 import { formatPhoneticForDisplay } from '@/utils/phoneticDisplay';
 import {
@@ -161,10 +164,10 @@ export function vocabCardToFactCard(
   };
 }
 
-export function filterFactsForDuel(
-  allFacts: FactCard[],
+export function filterFactsForDuel<T extends FeedFactCard | FactCard>(
+  allFacts: T[],
   category: CategoryFilter
-): FactCard[] {
+): (T | FactCard)[] {
   if (category === 'vocabulary') {
     return VOCABULARY_FACTS.map((v) => vocabCardToFactCard(v, VOCABULARY_FACTS));
   }
@@ -173,7 +176,7 @@ export function filterFactsForDuel(
 }
 
 export function pickDuelQuestionIds(
-  allFacts: FactCard[],
+  allFacts: (FeedFactCard | FactCard)[],
   category: CategoryFilter,
   questionCount: number,
   seedId: string
@@ -184,19 +187,20 @@ export function pickDuelQuestionIds(
   return picked.map((f) => f.id);
 }
 
-export function resolveFactsByIds(allFacts: FactCard[], ids: string[]): FactCard[] {
+export function resolveFactsByIds<T extends FeedFactCard | FactCard>(
+  allFacts: T[],
+  ids: string[]
+): (T | FactCard)[] {
   return ids
     .map((id) => {
-      const direct = allFacts.find(
-        (f) => f.id === id || f.slug === id || f.en.slug === id || f.tr.slug === id
-      );
+      const direct = allFacts.find((f) => matchesFactSlug(f, id));
       if (direct) return direct;
       const vocab = VOCABULARY_FACTS.find(
         (v) => v.id === id || v.word.toLowerCase() === id.toLowerCase()
       );
       return vocab ? vocabCardToFactCard(vocab, VOCABULARY_FACTS) : undefined;
     })
-    .filter((f): f is FactCard => Boolean(f));
+    .filter((f): f is T | FactCard => Boolean(f));
 }
 
 function inferCategoryFromCardId(cardId: string): CategoryId | null {
@@ -224,7 +228,7 @@ function truncatePackTitle(raw: string, maxLen = 32): string {
  * and never exposes raw slug/id strings to the user.
  */
 export function resolveDuelPackItems(
-  allFacts: FactCard[],
+  allFacts: (FeedFactCard | FactCard)[],
   cardIds: string[],
   lang: Language
 ): string[] {
@@ -236,11 +240,10 @@ export function resolveDuelPackItems(
       return vocab.word;
     }
 
-    const fact = allFacts.find(
-      (f) => f.id === id || f.slug === id || f.en.slug === id || f.tr.slug === id
-    );
+    const fact = allFacts.find((f) => matchesFactSlug(f, id));
     if (fact) {
-      const title = (fact[lang]?.teaserTitle || fact[lang]?.title || '').trim();
+      const localized = resolveClientFactContent(fact, lang);
+      const title = (localized.teaserTitle || localized.title || '').trim();
       if (title) return truncatePackTitle(title);
       return `${getCategoryMeta(fact.category).label[lang]} #${idx + 1}`;
     }

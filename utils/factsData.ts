@@ -1,5 +1,6 @@
 import type { Language } from '@/i18n/translations';
 import duplicateSlugToKeeper from '@/lib/duplicateSlugs.json';
+import type { FeedFactCard } from '@/lib/factProjection';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { CategoryId, FactCard, FactQuizContent, GuessChallenge, LocalizedContent } from '@/types/fact';
 
@@ -76,12 +77,12 @@ export const ROUND_ROBIN_CATEGORY_ORDER: CategoryId[] = [
  * so consecutive cards never repeat the same category back-to-back while multiple
  * categories have remaining items.
  */
-export function interleaveFactsByCategory(facts: FactCard[]): FactCard[] {
-  const buckets = new Map<CategoryId, FactCard[]>();
+export function interleaveFactsByCategory<T extends FeedFactCard | FactCard>(facts: T[]): T[] {
+  const buckets = new Map<CategoryId, T[]>();
   for (const cat of ROUND_ROBIN_CATEGORY_ORDER) {
     buckets.set(cat, []);
   }
-  const extra: FactCard[] = [];
+  const extra: T[] = [];
 
   for (const fact of facts) {
     const bucket = buckets.get(fact.category);
@@ -92,7 +93,7 @@ export function interleaveFactsByCategory(facts: FactCard[]): FactCard[] {
     }
   }
 
-  const result: FactCard[] = [];
+  const result: T[] = [];
   let maxLen = 0;
   for (const list of buckets.values()) {
     if (list.length > maxLen) maxLen = list.length;
@@ -220,19 +221,36 @@ export function categoryIdToRouteSlug(category: CategoryId | string): CategoryRo
   }
 }
 
-export function getFactPrimarySlug(fact: FactCard): string {
+export function getFactPrimarySlug(
+  fact: Pick<FeedFactCard, 'id' | 'slug' | 'tr' | 'en'>
+): string {
   return fact.slug || fact.en?.slug || fact.tr?.slug || fact.id;
+}
+
+export function matchesFactSlug(
+  fact: Pick<FeedFactCard, 'id' | 'slug' | 'tr' | 'en'>,
+  slugOrId: string | null | undefined
+): boolean {
+  if (!slugOrId) return false;
+  return (
+    fact.id === slugOrId ||
+    fact.slug === slugOrId ||
+    fact.tr?.slug === slugOrId ||
+    fact.en?.slug === slugOrId
+  );
 }
 
 export function isRetiredDuplicateSlug(slug: string): boolean {
   return RETIRED_DUPLICATE_SLUGS.has(slug);
 }
 
-export function isRetiredDuplicateFact(fact: FactCard): boolean {
+export function isRetiredDuplicateFact(
+  fact: Pick<FeedFactCard, 'id' | 'slug' | 'tr' | 'en'>
+): boolean {
   return isRetiredDuplicateSlug(getFactPrimarySlug(fact));
 }
 
-export function factHasLocale(fact: FactCard, lang: 'tr' | 'en'): boolean {
+export function factHasLocale(fact: FeedFactCard | FactCard, lang: 'tr' | 'en'): boolean {
   const content = fact[lang];
   return Boolean(
     content &&
@@ -281,7 +299,10 @@ export function buildCategoryHref(slug: string, lang?: string): string {
   return `/${safeLang}/category/${cleanSlug}`;
 }
 
-export function getFactUrl(fact: FactCard, lang?: Language | EnabledLanguageCode): string {
+export function getFactUrl(
+  fact: Pick<FeedFactCard, 'id' | 'slug' | 'tr' | 'en'>,
+  lang?: Language | EnabledLanguageCode
+): string {
   const safeLang: EnabledLanguageCode = normalizeEnabledLanguage(lang) ?? 'tr';
   if (safeLang === 'tr') {
     return getTurkishFactHref(fact);
@@ -289,14 +310,14 @@ export function getFactUrl(fact: FactCard, lang?: Language | EnabledLanguageCode
   return buildFactHref(getFactPrimarySlug(fact), safeLang);
 }
 
-export function getRelatedFactsFromPool(
-  fact: FactCard,
-  pool: FactCard[],
+export function getRelatedFactsFromPool<T extends FeedFactCard | FactCard>(
+  fact: FeedFactCard | FactCard,
+  pool: T[],
   limit = 4,
   sameCategoryOnly = false
-): FactCard[] {
+): T[] {
   const targetSlug = getFactPrimarySlug(fact);
-  const isNotCurrent = (item: FactCard) =>
+  const isNotCurrent = (item: T) =>
     item.id !== fact.id && getFactPrimarySlug(item) !== targetSlug;
 
   const sameCategory = pool.filter(

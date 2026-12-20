@@ -61,7 +61,14 @@ import {
   duelInviteUrl,
   shareOrDownloadOgStoryImage,
 } from '@/utils/viralShare';
-import type { FactCard } from '@/types/fact';
+import type { FactCard, FactQuizContent } from '@/types/fact';
+import {
+  isFactHydratedForLang,
+  mergeFactCardPreferRicher,
+  type FeedFactCard,
+} from '@/lib/factProjection';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
+import { hydrateFactsByIdsFromApi } from '@/lib/telemetry';
 import type { DuelKind, DuelPayload } from '@/utils/duelCodec';
 import {
   completeScrollaRoom,
@@ -109,8 +116,8 @@ interface DuelModalProps {
   userXp?: number;
   weeklyXp?: number;
   streakDays?: number;
-  seedFact: FactCard;
-  allFacts: FactCard[];
+  seedFact: FeedFactCard | FactCard;
+  allFacts: (FeedFactCard | FactCard)[];
   incomingDuel?: DuelPayload | null;
   initialRoomCode?: string | null;
   onClearRoomCode?: () => void;
@@ -121,6 +128,25 @@ interface DuelModalProps {
 }
 
 type DuelPhase = 'setup' | 'lobby';
+
+export function resolvePlayableDuelQuiz(
+  fact: FeedFactCard | FactCard | undefined,
+  lang: Language
+): FactQuizContent | null {
+  if (!fact) return null;
+  const localized = resolveClientFactContent(fact, lang);
+  const candidate = localized.quiz ?? fact.en?.quiz ?? fact.tr?.quiz;
+  if (
+    candidate &&
+    typeof candidate.question === 'string' &&
+    candidate.question.trim().length > 0 &&
+    Array.isArray(candidate.options) &&
+    candidate.options.length >= 2
+  ) {
+    return candidate;
+  }
+  return null;
+}
 
 function estimateTargetScore(questionCount: number): number {
   return Math.max(200, questionCount * 92);
@@ -333,6 +359,8 @@ export default function DuelModal({
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
   const [roundRemainingSec, setRoundRemainingSec] = useState<number>(20);
   const [selectedArenaOption, setSelectedArenaOption] = useState<Record<number, number>>({});
+  const [hydratedArenaFacts, setHydratedArenaFacts] = useState<Record<string, FactCard>>({});
+  const attemptedHydrateIdsRef = useRef<Set<string>>(new Set());
   const [sharingPodium, setSharingPodium] = useState(false);
   const [podiumShareMsg, setPodiumShareMsg] = useState<string | null>(null);
   const [showReactionDrawer, setShowReactionDrawer] = useState(false);
@@ -1077,10 +1105,44 @@ export default function DuelModal({
     () => (activeRoom ? resolveDuelPackItems(allFacts, activeRoom.cardIds, lang) : []),
     [activeRoom, allFacts, lang]
   );
-  const arenaQuestions = useMemo(
-    () => (activeRoom ? resolveFactsByIds(allFacts, activeRoom.cardIds) : []),
-    [activeRoom, allFacts]
-  );
+  const arenaQuestions = useMemo(() => {
+    if (!activeRoom) return [];
+    const base = resolveFactsByIds(allFacts, activeRoom.cardIds);
+    return base.map((item) => {
+      const hydrated = hydratedArenaFacts[item.id];
+      return hydrated ? mergeFactCardPreferRicher(item, hydrated) : item;
+    });
+  }, [activeRoom, allFacts, hydratedArenaFacts]);
+
+  useEffect(() => {
+    if (!open || !activeRoom || !activeIsArena || activeRoom.cardIds.length === 0) return;
+    const missingIds = arenaQuestions
+      .filter(
+        (fact) =>
+          (!isFactHydratedForLang(fact, lang) || !resolvePlayableDuelQuiz(fact, lang)) &&
+          !attemptedHydrateIdsRef.current.has(fact.id)
+      )
+      .map((fact) => fact.id)
+      .slice(0, 50);
+    if (missingIds.length === 0) return;
+    for (const id of missingIds) {
+      attemptedHydrateIdsRef.current.add(id);
+    }
+    let cancelled = false;
+    void hydrateFactsByIdsFromApi(missingIds).then((hydrated) => {
+      if (cancelled || hydrated.length === 0) return;
+      setHydratedArenaFacts((prev) => {
+        const next = { ...prev };
+        for (const item of hydrated) {
+          next[item.id] = item;
+        }
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, activeRoom, activeIsArena, arenaQuestions, lang]);
   const arenaStandings = useMemo(
     () => (activeRoom ? getArenaStandings(activeRoom) : []),
     [activeRoom]
@@ -1846,6 +1908,7 @@ export default function DuelModal({
                       const activeRound = Math.max(1, Number(activeRoom.currentRound) || 1);
                       const isFinished = activeRound > activeRoom.questionCount;
                       const currentFact = arenaQuestions[activeRound - 1];
+                      const currentQuiz = resolvePlayableDuelQuiz(currentFact, lang);
                       const chosenOpt = selectedArenaOption[activeRound];
                       const answeredThisRound = activeRoom.players.filter(
                         (p) => (p.lastAnsweredRound ?? 0) >= activeRound
@@ -1853,7 +1916,7 @@ export default function DuelModal({
 
                       return (
                         <>
-                          {!isFinished && currentFact ? (
+                          {!isFinished && currentFact && currentQuiz ? (
                             <div className="space-y-3 rounded-2xl border border-cik-line bg-cik-surface p-4 shadow-e1">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="rounded-xl bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
@@ -1888,13 +1951,13 @@ export default function DuelModal({
                               </div>
 
                               <p className="text-sm font-extrabold leading-snug text-cik-text">
-                                {currentFact[lang].quiz.question}
+                                {currentQuiz.question}
                               </p>
 
                               <div className="space-y-2">
-                                {currentFact[lang].quiz.options.map((opt, optIdx) => {
+                                {currentQuiz.options.map((opt, optIdx) => {
                                   const isPicked = chosenOpt === optIdx;
-                                  const isCorrectOpt = currentFact[lang].quiz.correctIndex === optIdx;
+                                  const isCorrectOpt = currentQuiz.correctIndex === optIdx;
                                   const revealed = chosenOpt !== undefined || roundRemainingSec <= 0;
                                   return (
                                     <button
@@ -1944,6 +2007,15 @@ export default function DuelModal({
                                   </button>
                                 ) : null}
                               </div>
+                            </div>
+                          ) : !isFinished && currentFact ? (
+                            <div
+                              data-testid="arena-round-hydrating"
+                              className="space-y-3 rounded-2xl border border-cik-line bg-cik-surface p-4 text-center shadow-e1"
+                            >
+                              <p className="text-xs font-bold text-cik-text-2">
+                                {({ tr: 'Soru hazırlanıyor…', en: 'Loading question…' } as Record<Language, string>)[lang]}
+                              </p>
                             </div>
                           ) : null}
 

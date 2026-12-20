@@ -29,7 +29,10 @@ import {
 } from '@/lib/languages';
 import { motionSpring, pressTransition } from '@/lib/motion';
 import { trackEvent } from '@/lib/telemetry';
+import type { FeedFactCard } from '@/lib/factProjection';
 import type { FactCard, MythFactPayload } from '@/types/fact';
+
+type ClientFactCard = FeedFactCard | FactCard;
 import { getFactPrimarySlug } from '@/utils/factsData';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
 import { safeExternalHref } from '@/utils/phoneticDisplay';
@@ -43,7 +46,7 @@ export interface MythFactAnswerResult {
 }
 
 interface MythFactSlideProps {
-  fact: FactCard;
+  fact: ClientFactCard;
   lang?: Language | string;
   isActive?: boolean;
   isFavorite?: boolean;
@@ -51,8 +54,8 @@ interface MythFactSlideProps {
   onAnswer?: (result: MythFactAnswerResult) => void;
   onEarnXp?: (xp: number, source?: string) => void;
   onNextSlide?: () => void;
-  onToggleFavorite?: (fact: FactCard) => void;
-  onOpenShare?: (fact: FactCard) => void;
+  onToggleFavorite?: (fact: ClientFactCard) => void;
+  onOpenShare?: (fact: ClientFactCard) => void;
   onButtonPop?: () => void;
   onSuccessSound?: () => void;
   onWrongSound?: () => void;
@@ -231,7 +234,7 @@ const MYTH_COPY: Record<EnabledLanguageCode, MythCopy> = {
   },
 };
 
-export function resolveMythPayload(fact: FactCard, code: EnabledLanguageCode): {
+export function resolveMythPayload(fact: ClientFactCard, code: EnabledLanguageCode): {
   claim: string;
   verdict: 'myth' | 'fact' | 'nuanced';
   explanation: string;

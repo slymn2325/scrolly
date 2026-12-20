@@ -5,13 +5,15 @@ import { motion, useReducedMotion } from 'framer-motion';
 import EmptyState from '@/components/cikartma/EmptyState';
 import { profileCopy } from '@/components/profile/copy';
 import { getCategoryMeta, type Language } from '@/i18n/translations';
+import type { FeedFactCard } from '@/lib/factProjection';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { motionSpring, motionTiming } from '@/lib/motion';
 import type { FactCard } from '@/utils/factsData';
 
 interface StickerAlbumProps {
   lang: Language;
   seenIds: string[];
-  allFacts: FactCard[];
+  allFacts: (FeedFactCard | FactCard)[];
   onBackToFeed: () => void;
 }
 
@@ -53,6 +55,7 @@ export default function StickerAlbum({ lang, seenIds, allFacts, onBackToFeed }: 
     <div data-testid="profile-album" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {facts.map((fact) => {
         const meta = getCategoryMeta(fact.category);
+        const localized = resolveClientFactContent(fact, lang);
         const fresh = freshIds.has(fact.id);
         return (
           <motion.article
@@ -63,7 +66,7 @@ export default function StickerAlbum({ lang, seenIds, allFacts, onBackToFeed }: 
             className="rounded-2xl border border-cik-line bg-cik-surface p-4 text-cik-text shadow-sm transition-colors hover:border-indigo-300 dark:hover:border-indigo-500/40"
           >
             <img src={meta.iconPath} alt="" width={36} height={36} className="h-9 w-9 object-contain" />
-            <p className="cik-footnote mt-2.5 line-clamp-2 font-semibold text-cik-text">{fact[lang].title}</p>
+            <p className="cik-footnote mt-2.5 line-clamp-2 font-semibold text-cik-text">{localized.title}</p>
           </motion.article>
         );
       })}

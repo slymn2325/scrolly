@@ -25,7 +25,6 @@ import { buildHomeCanonicalUrl, HOME_COPY } from '@/lib/homeMetadata';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { LANG_COOKIE_NAME, UI_LANG_COOKIE_NAME } from '@/lib/locale';
 import { safeJsonLdStringify } from '@/lib/originPolicy';
-import type { FactCard } from '@/types/fact';
 import {
   buildCategoryHref,
   buildFactHref,
@@ -99,8 +98,8 @@ export default async function HomeScreen({
       : undefined;
 
   const fullInitialFacts = factsPage.facts;
-  const initialFacts = fullInitialFacts.map(
-    (fact) => projectFactForFeed(fact, legacyInitialLang) as unknown as FactCard
+  const initialFacts = fullInitialFacts.map((fact) =>
+    projectFactForFeed(fact, legacyInitialLang)
   );
   const formattedVocab = (vocabPage?.vocabulary ?? []).map((card) => ({
     ...card,

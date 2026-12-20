@@ -25,7 +25,9 @@ import {
 } from '@/i18n/translations';
 import type { VocabPartOfSpeech, VocabularyCard } from '@/types/vocabulary';
 import type { ChallengeQuestionSnapshot } from '@/types/challenge';
-import type { FactCard, GuessChallenge } from '@/types/fact';
+import type { FactCard, FactQuizContent, GuessChallenge } from '@/types/fact';
+import type { FeedFactCard, FeedLocalizedContent } from '@/lib/factProjection';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { Button } from '@/components/cikartma';
 import SpoilerRevealText from '@/components/SpoilerRevealText';
 import { motionSpring } from '@/lib/motion';
@@ -140,10 +142,46 @@ function resolveVocabPosLabel(partOfSpeech: VocabPartOfSpeech, lang: Language): 
   return VOCAB_POS_LABELS[partOfSpeech]?.[lang] ?? partOfSpeech;
 }
 
-function factToEffectiveQuizEntry(
-  fact: FactCard,
+function hasValidQuizContent(quiz: FactQuizContent | undefined): quiz is FactQuizContent {
+  return Boolean(
+    quiz &&
+      typeof quiz.question === 'string' &&
+      quiz.question.trim().length > 0 &&
+      Array.isArray(quiz.options) &&
+      quiz.options.length >= 2
+  );
+}
+
+function toEffectiveLocalized(
+  content: FeedLocalizedContent,
+  fallbackQuiz: FactQuizContent
+): EffectiveQuizLocalized {
+  return {
+    title: content.title,
+    tag: content.tag,
+    factText: content.factText,
+    deepDiveDetail: content.deepDiveDetail,
+    sourceHint: content.sourceHint,
+    sourceName: content.sourceName,
+    guessChallenge: content.guessChallenge,
+    quiz: hasValidQuizContent(content.quiz) ? content.quiz : fallbackQuiz,
+  };
+}
+
+export function factToEffectiveQuizEntry(
+  fact: FeedFactCard | FactCard,
   forceVocabularyCategory = false
-): EffectiveQuizEntry {
+): EffectiveQuizEntry | null {
+  const trContent = resolveClientFactContent(fact, 'tr');
+  const enContent = resolveClientFactContent(fact, 'en');
+  const fallbackQuiz = hasValidQuizContent(trContent.quiz)
+    ? trContent.quiz
+    : hasValidQuizContent(enContent.quiz)
+      ? enContent.quiz
+      : null;
+  if (!fallbackQuiz) {
+    return null;
+  }
   const rawCategory = fact.category as string;
   const isVocabCat = forceVocabularyCategory || rawCategory === 'vocabulary';
   return {
@@ -152,26 +190,8 @@ function factToEffectiveQuizEntry(
     sourceCategory: isVocabCat ? 'vocabulary' : rawCategory,
     emoji: fact.emoji ?? getCategoryMeta(isVocabCat ? 'vocabulary' : rawCategory).emoji,
     sourceName: fact.sourceName,
-    tr: {
-      title: fact.tr.title,
-      tag: fact.tr.tag,
-      factText: fact.tr.factText,
-      deepDiveDetail: fact.tr.deepDiveDetail,
-      sourceHint: fact.tr.sourceHint,
-      sourceName: fact.tr.sourceName,
-      guessChallenge: fact.tr.guessChallenge,
-      quiz: fact.tr.quiz,
-    },
-    en: {
-      title: fact.en.title,
-      tag: fact.en.tag,
-      factText: fact.en.factText,
-      deepDiveDetail: fact.en.deepDiveDetail,
-      sourceHint: fact.en.sourceHint,
-      sourceName: fact.en.sourceName,
-      guessChallenge: fact.en.guessChallenge,
-      quiz: fact.en.quiz,
-    },
+    tr: toEffectiveLocalized(trContent, fallbackQuiz),
+    en: toEffectiveLocalized(enContent, fallbackQuiz),
   };
 }
 
@@ -363,8 +383,11 @@ export default function MemoryQuizCard({
           seenIds.add(match.id);
           entries.push(buildVocabQuizEntry(match, poolVocab, entries.length, seedKey));
         } else if (!seenIds.has(q.fact.id)) {
-          seenIds.add(q.fact.id);
-          entries.push(factToEffectiveQuizEntry(q.fact, true));
+          const entry = factToEffectiveQuizEntry(q.fact, true);
+          if (entry) {
+            seenIds.add(q.fact.id);
+            entries.push(entry);
+          }
         }
       }
 
@@ -384,13 +407,16 @@ export default function MemoryQuizCard({
       return entries.slice(0, targetCount);
     }
 
-    return questions.map((item, idx) => {
-      const matchedVocab = vocabMap.get(item.fact.id);
-      const baseEntry = matchedVocab
-        ? buildVocabQuizEntry(matchedVocab, poolVocab, idx, seedKey)
-        : factToEffectiveQuizEntry(item.fact);
-      return item.srsItem ? { ...baseEntry, srsItem: item.srsItem } : baseEntry;
-    });
+    return questions
+      .map((item, idx) => {
+        const matchedVocab = vocabMap.get(item.fact.id);
+        const baseEntry = matchedVocab
+          ? buildVocabQuizEntry(matchedVocab, poolVocab, idx, seedKey)
+          : factToEffectiveQuizEntry(item.fact);
+        if (!baseEntry) return null;
+        return item.srsItem ? { ...baseEntry, srsItem: item.srsItem } : baseEntry;
+      })
+      .filter((entry): entry is EffectiveQuizEntry => entry !== null);
   }, [questions, duelConfig, quizMode, vocabularyPool]);
 
   const t = translations[lang];

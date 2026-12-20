@@ -104,7 +104,15 @@ export function hasFactLocaleSummary(
   );
 }
 
-export function mergeFactCardPreferRicher(existing: FactCard, incoming: FactCard): FactCard {
+export function mergeFactCardPreferRicher(existing: FactCard, incoming: FactCard): FactCard;
+export function mergeFactCardPreferRicher(
+  existing: FeedFactCard | FactCard,
+  incoming: FeedFactCard | FactCard
+): FeedFactCard;
+export function mergeFactCardPreferRicher(
+  existing: FeedFactCard | FactCard,
+  incoming: FeedFactCard | FactCard
+): FeedFactCard {
   const bestTr =
     localizedRichnessScore(incoming.tr) >= localizedRichnessScore(existing.tr)
       ? incoming.tr ?? existing.tr

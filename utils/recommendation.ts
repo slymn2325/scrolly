@@ -1,10 +1,13 @@
 import type { CategoryFilter, CategoryId } from '@/i18n/translations';
+import type { FeedFactCard } from '@/lib/factProjection';
 import type { SrsItemType } from '@/lib/srs';
 import { cryptoRandomFloat } from '@/utils/cryptoRandom';
 import type { FactCardData, FactQuizItem } from '@/utils/factsData';
 
+export type RecommendationFactCard = FeedFactCard | FactCardData;
+
 export interface QuizQuestionItem {
-  fact: FactCardData;
+  fact: RecommendationFactCard;
   srsItem?: {
     itemType: SrsItemType;
     itemId: string;
@@ -43,7 +46,7 @@ export function fisherYatesShuffle<T>(items: T[], seed?: string): T[] {
   return copy;
 }
 
-function hasPlayableQuiz(fact: FactCardData): boolean {
+function hasPlayableQuiz(fact: RecommendationFactCard): boolean {
   const trOk = Boolean(fact.tr?.quiz?.question && fact.tr.quiz.options?.length >= 2);
   const enOk = Boolean(fact.en?.quiz?.question && fact.en.quiz.options?.length >= 2);
   return trOk || enOk;
@@ -86,13 +89,13 @@ export function prepareQuizOptions(quiz: FactQuizItem, seed: string): PreparedQu
  * - Avoids cards already in seenIds (falling back gracefully if pool exhausted)
  * - In 'all' mode, gives the user's top interacted categories +40% selection priority
  */
-export function selectNextFactCard(
-  allFacts: FactCardData[],
+export function selectNextFactCard<T extends RecommendationFactCard>(
+  allFacts: T[],
   activeCategory: CategoryFilter,
   seenIds: string[],
   categoryWeights: Record<CategoryId, number>,
   excludeId?: string
-): FactCardData {
+): T {
   const isAllPool = activeCategory === 'all' || activeCategory === 'vocabulary';
   const categoryPool = isAllPool
     ? allFacts
@@ -148,17 +151,17 @@ export function selectNextFactCard(
  */
 export function generateMemoryQuizFromRecent(
   recentFiveIds: string[],
-  allFacts: FactCardData[],
-  currentCard?: FactCardData,
+  allFacts: RecommendationFactCard[],
+  currentCard?: RecommendationFactCard,
   activeCategory?: CategoryFilter
 ): QuizQuestionItem[] {
   const recentFacts = recentFiveIds
     .map((id) => allFacts.find((f) => f.id === id))
-    .filter((f): f is FactCardData => Boolean(f) && hasPlayableQuiz(f!));
+    .filter((f): f is RecommendationFactCard => Boolean(f) && hasPlayableQuiz(f!));
 
-  const pool: FactCardData[] = [];
+  const pool: RecommendationFactCard[] = [];
   const addedIds = new Set<string>();
-  const pushUnique = (fact: FactCardData | undefined) => {
+  const pushUnique = (fact: RecommendationFactCard | undefined) => {
     if (!fact || addedIds.has(fact.id) || !hasPlayableQuiz(fact)) return;
     addedIds.add(fact.id);
     pool.push(fact);
@@ -192,7 +195,7 @@ export function generateMemoryQuizFromRecent(
  * playable cards, prioritizing unseen cards and avoiding consecutive duplicate tags.
  */
 export function buildTopicQuizQuestions(
-  allFacts: FactCardData[],
+  allFacts: RecommendationFactCard[],
   category: CategoryFilter = 'all',
   count = 5,
   seenIds: string[] = [],
@@ -217,7 +220,7 @@ export function buildTopicQuizQuestions(
   const orderedPool = [...unseen, ...seen];
   const fallbackPool = orderedPool.length >= count ? orderedPool : fisherYatesShuffle(playable, seed);
 
-  const chosen: FactCardData[] = [];
+  const chosen: RecommendationFactCard[] = [];
   const chosenIds = new Set<string>();
   const usedTags = new Set<string>();
 
