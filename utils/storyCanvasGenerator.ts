@@ -1,4 +1,6 @@
 import { getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import type { FeedFactCard } from '@/lib/factProjection';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { detectMediaProvider } from '@/lib/mediaProvider';
 import type { FactCard } from '@/types/fact';
 import { staticPosterUrl } from '@/utils/cardMediaUrl';
@@ -312,7 +314,7 @@ function drawStoryTextBlock(
 }
 
 export async function generateStoryCardImage(
-  fact: FactCard,
+  fact: FeedFactCard | FactCard,
   lang: Language
 ): Promise<GeneratedCanvasAsset> {
   const width = 1080;
@@ -328,7 +330,7 @@ export async function generateStoryCardImage(
 
   const t = translations[lang];
   const catMeta = getCategoryMeta(fact.category);
-  const localized = fact[lang];
+  const localized = resolveClientFactContent(fact, lang);
   const accentHex = resolveEditorialAccent(fact.accentColor || catMeta.accentColor);
   const rawGifUrl = fact.gifUrl?.trim() || '';
   const posterStill = staticPosterUrl(rawGifUrl, fact.posterUrl);

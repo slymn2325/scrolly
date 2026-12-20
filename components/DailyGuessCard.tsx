@@ -18,6 +18,8 @@ import {
 import GuessWidget, { type GuessAnswerDetails } from '@/components/GuessWidget';
 import SpoilerRevealText from '@/components/SpoilerRevealText';
 import { getCategoryMeta, type CategoryId, type Language } from '@/i18n/translations';
+import type { FeedFactCard } from '@/lib/factProjection';
+import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { DEVICE_ID_HEADER_NAME } from '@/lib/piiScrub';
 import {
   buildDailyGuessShareText,
@@ -30,7 +32,7 @@ import type { FactCard } from '@/types/fact';
 import { getFactPrimarySlug, getFactUrl } from '@/utils/factsData';
 
 interface DailyGuessCardProps {
-  fact: FactCard;
+  fact: FeedFactCard | FactCard;
   lang: Language;
   onGuessReward: (
     xpAwarded: number,
@@ -98,7 +100,7 @@ export default function DailyGuessCard({
   const isEn = lang === 'en';
   const dateIso = getDailyGuessDateIso();
   const puzzleNumber = getDailyGuessNumber(dateIso);
-  const localized = fact[lang];
+  const localized = resolveClientFactContent(fact, lang);
   const challenge = localized.guessChallenge;
   const catMeta = getCategoryMeta(fact.category);
 

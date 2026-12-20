@@ -1,3 +1,4 @@
+import type { FeedFactCard } from '@/lib/factProjection';
 import type { FactCard } from '@/types/fact';
 import { pickSeededFacts } from '@/utils/seededRandom';
 import { dailyPuzzleNumber } from '@/utils/viralShare';
@@ -5,10 +6,10 @@ import { dailyPuzzleNumber } from '@/utils/viralShare';
 export interface DailyTripleBundle {
   date: string;
   puzzleNumber: number;
-  facts: FactCard[];
+  facts: (FeedFactCard | FactCard)[];
 }
 
-export function isValidDailyTripleFact(fact: FactCard): boolean {
+export function isValidDailyTripleFact(fact: FeedFactCard | FactCard): boolean {
   const trVal = fact.tr?.guessChallenge?.correctValue;
   const enVal = fact.en?.guessChallenge?.correctValue;
   return (
@@ -29,7 +30,10 @@ export function getDailyTriplePuzzleNumber(utcDate: string): number {
   return Math.max(1, dailyPuzzleNumber(utcDate));
 }
 
-export function selectDailyTripleFactsFromPool(pool: FactCard[], utcDate: string): FactCard[] {
+export function selectDailyTripleFactsFromPool<T extends FeedFactCard | FactCard>(
+  pool: T[],
+  utcDate: string
+): T[] {
   const validPool = pool.filter(isValidDailyTripleFact);
   if (validPool.length <= 3) return validPool;
 
@@ -38,7 +42,7 @@ export function selectDailyTripleFactsFromPool(pool: FactCard[], utcDate: string
     Math.min(12, validPool.length),
     `daily-triple-${utcDate}`
   );
-  const picked: FactCard[] = [];
+  const picked: T[] = [];
   const usedCats = new Set<string>();
   for (const fact of candidates) {
     if (!usedCats.has(fact.category)) {

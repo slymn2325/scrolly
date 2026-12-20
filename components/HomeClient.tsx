@@ -102,6 +102,7 @@ import {
   hasFactLocaleSummary,
   isFactHydratedForLang,
   mergeFactCardPreferRicher,
+  type FeedFactCard,
 } from '@/lib/factProjection';
 import {
   fetchFactsFromApiWithCache,
@@ -115,9 +116,13 @@ import {
   trackEvent,
 } from '@/lib/telemetry';
 import {
-  type FactCard as FactCardType,
+  type FactCard as FullFactCard,
+  getFactPrimarySlug,
   interleaveFactsByCategory,
+  matchesFactSlug,
 } from '@/utils/factsData';
+
+type FactCardType = FeedFactCard | FullFactCard;
 import type { DuelPayload } from '@/utils/duelCodec';
 import { clearLikedFacts, isFactLiked, loadLikedFactIds } from '@/utils/likedFacts';
 import {
@@ -622,9 +627,7 @@ function normalizeCategoryParam(raw: string | null): CategoryFilter | null {
 
 function hasFactSlugMatch(pool: FactCardType[], targetSlug: string | null): boolean {
   if (!targetSlug) return false;
-  return pool.some(
-    (f) => f.slug === targetSlug || f.tr.slug === targetSlug || f.en.slug === targetSlug || f.id === targetSlug
-  );
+  return pool.some((f) => matchesFactSlug(f, targetSlug));
 }
 
 function promoteFactToFront(
@@ -635,9 +638,7 @@ function promoteFactToFront(
 ): FactCardType[] {
   if (!targetSlug || category === 'vocabulary') return deck;
   const match = pool.find(
-    (f) =>
-      (category === 'all' || f.category === category) &&
-      (f.slug === targetSlug || f.tr.slug === targetSlug || f.en.slug === targetSlug || f.id === targetSlug)
+    (f) => (category === 'all' || f.category === category) && matchesFactSlug(f, targetSlug)
   );
   if (!match) return deck;
   return [match, ...deck.filter((f) => f.id !== match.id)];
@@ -1692,7 +1693,7 @@ export default function HomeClient({
       Boolean(authUserRef.current);
     if (!hasActivity) return;
 
-    const activeSlug = seedFact?.slug || seedFact?.en.slug || seedFact?.tr.slug || seedFact?.id || 'profile';
+    const activeSlug = seedFact ? getFactPrimarySlug(seedFact) : 'profile';
     const syncTimer = setTimeout(() => {
       void trackEvent(
         activeSlug,
@@ -2125,7 +2126,7 @@ export default function HomeClient({
 
     const translateSingle = async (targetFact: FactCardType, cacheKey: string) => {
       try {
-        const slug = targetFact.slug || targetFact.en.slug || targetFact.tr.slug || targetFact.id;
+        const slug = getFactPrimarySlug(targetFact);
         const res = await fetch('/api/facts/translate', {
           method: 'POST',
           credentials: 'same-origin',
@@ -2349,9 +2350,48 @@ export default function HomeClient({
         return updated;
       });
       syncHomeLanguageUrl(nextUi);
+      const visibleCandidates = deckFactsRef.current.slice(0, 24);
+      const missingLocale = visibleCandidates.filter((f) => !hasFactLocaleSummary(f, baseLang));
+      if (missingLocale.length > 0) {
+        void hydrateFactsOnDemand(missingLocale, baseLang, false);
+      }
     },
-    [handleChangeLang, loadUiStringsForLang, soundEnabled, syncHomeLanguageUrl, targetLang]
+    [handleChangeLang, hydrateFactsOnDemand, loadUiStringsForLang, soundEnabled, syncHomeLanguageUrl, targetLang]
   );
+
+  // Hydrate initial deck cards when cookie, localStorage, or URL ?lang= overrides SSR initialLang
+  useEffect(() => {
+    if (!hasHydratedRef.current) return;
+    const activeLang: Language = memory.lang === 'en' ? 'en' : 'tr';
+    const candidates = (
+      deckFactsRef.current.length > 0 ? deckFactsRef.current : allFactsRef.current
+    ).slice(0, 24);
+    const missingLocale = candidates.filter((f) => !hasFactLocaleSummary(f, activeLang));
+    if (missingLocale.length > 0) {
+      void hydrateFactsOnDemand(missingLocale, activeLang, false);
+    }
+  }, [memory.lang, hydrateFactsOnDemand]);
+
+  // Hydrate visible seen, saved, and liked cards when opening DiplomaProfileModal
+  useEffect(() => {
+    if (activeTab !== 'diploma') return;
+    const activeLang: Language = memory.lang === 'en' ? 'en' : 'tr';
+    const visibleIds = Array.from(
+      new Set([...memory.seenIds, ...savedIds, ...loadLikedFactIds()])
+    );
+    if (visibleIds.length === 0) return;
+    const byId = new Map(allFactsRef.current.map((f) => [f.id, f]));
+    const missingFacts = visibleIds
+      .map((id) => byId.get(id))
+      .filter(
+        (fact): fact is FactCardType =>
+          Boolean(fact) && !hasFactLocaleSummary(fact, activeLang)
+      )
+      .slice(0, 50);
+    if (missingFacts.length > 0) {
+      void hydrateFactsOnDemand(missingFacts, activeLang, false);
+    }
+  }, [activeTab, memory.lang, memory.seenIds, savedIds, likedRevision, hydrateFactsOnDemand]);
 
   const handleChangeLanguagePair = useCallback(
     (next: LanguagePairSelection) => {
@@ -2937,11 +2977,13 @@ export default function HomeClient({
           }
         }
         duelFacts = duelFacts.slice(0, questionCount);
+        const activeDuelLang: Language = memoryRef.current.lang === 'en' ? 'en' : 'tr';
+        const hydratedDuelFacts = await hydrateFactsOnDemand(duelFacts, activeDuelLang, true);
 
         setActiveQuiz({
           key: `duel-${config.duelId || Date.now()}`,
           mode: 'duel',
-          questions: duelFacts.map((fact) => ({ fact })),
+          questions: hydratedDuelFacts.map((fact) => ({ fact })),
           duelConfig: config,
         });
       } finally {
@@ -3036,30 +3078,36 @@ export default function HomeClient({
     const fallbackSnapshots: ChallengeQuestionSnapshot[] =
       usedSnapshots && usedSnapshots.length > 0
         ? usedSnapshots
-        : (finishedSession?.questions ?? []).map((item) => ({
-            id: item.fact.id,
-            category: item.fact.category,
-            emoji: item.fact.emoji,
-            ...(item.fact.sourceName ? { sourceName: item.fact.sourceName } : {}),
-            tr: {
-              title: item.fact.tr?.title ?? item.fact.en?.title ?? '',
-              ...(item.fact.tr?.tag ? { tag: item.fact.tr.tag } : {}),
-              factText: item.fact.tr?.factText ?? item.fact.en?.factText ?? '',
-              ...(item.fact.tr?.deepDiveDetail ? { deepDiveDetail: item.fact.tr.deepDiveDetail } : {}),
-              ...(item.fact.tr?.sourceHint ? { sourceHint: item.fact.tr.sourceHint } : {}),
-              ...(item.fact.tr?.sourceName ? { sourceName: item.fact.tr.sourceName } : {}),
-              quiz: item.fact.tr?.quiz ?? item.fact.en?.quiz,
-            },
-            en: {
-              title: item.fact.en?.title ?? item.fact.tr?.title ?? '',
-              ...(item.fact.en?.tag ? { tag: item.fact.en.tag } : {}),
-              factText: item.fact.en?.factText ?? item.fact.tr?.factText ?? '',
-              ...(item.fact.en?.deepDiveDetail ? { deepDiveDetail: item.fact.en.deepDiveDetail } : {}),
-              ...(item.fact.en?.sourceHint ? { sourceHint: item.fact.en.sourceHint } : {}),
-              ...(item.fact.en?.sourceName ? { sourceName: item.fact.en.sourceName } : {}),
-              quiz: item.fact.en?.quiz ?? item.fact.tr?.quiz,
-            },
-          }));
+        : (finishedSession?.questions ?? [])
+            .map((item): ChallengeQuestionSnapshot | null => {
+              const fallbackQuiz = item.fact.tr?.quiz ?? item.fact.en?.quiz;
+              if (!fallbackQuiz) return null;
+              return {
+                id: item.fact.id,
+                category: item.fact.category,
+                emoji: item.fact.emoji,
+                ...(item.fact.sourceName ? { sourceName: item.fact.sourceName } : {}),
+                tr: {
+                  title: item.fact.tr?.title ?? item.fact.en?.title ?? '',
+                  ...(item.fact.tr?.tag ? { tag: item.fact.tr.tag } : {}),
+                  factText: item.fact.tr?.factText ?? item.fact.en?.factText ?? '',
+                  ...(item.fact.tr?.deepDiveDetail ? { deepDiveDetail: item.fact.tr.deepDiveDetail } : {}),
+                  ...(item.fact.tr?.sourceHint ? { sourceHint: item.fact.tr.sourceHint } : {}),
+                  ...(item.fact.tr?.sourceName ? { sourceName: item.fact.tr.sourceName } : {}),
+                  quiz: item.fact.tr?.quiz ?? fallbackQuiz,
+                },
+                en: {
+                  title: item.fact.en?.title ?? item.fact.tr?.title ?? '',
+                  ...(item.fact.en?.tag ? { tag: item.fact.en.tag } : {}),
+                  factText: item.fact.en?.factText ?? item.fact.tr?.factText ?? '',
+                  ...(item.fact.en?.deepDiveDetail ? { deepDiveDetail: item.fact.en.deepDiveDetail } : {}),
+                  ...(item.fact.en?.sourceHint ? { sourceHint: item.fact.en.sourceHint } : {}),
+                  ...(item.fact.en?.sourceName ? { sourceName: item.fact.en.sourceName } : {}),
+                  quiz: item.fact.en?.quiz ?? fallbackQuiz,
+                },
+              };
+            })
+            .filter((snap): snap is ChallengeQuestionSnapshot => snap !== null);
 
     nicknameInteractedInShareRef.current = false;
     setActiveQuiz(null);

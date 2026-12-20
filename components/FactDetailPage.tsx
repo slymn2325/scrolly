@@ -20,6 +20,7 @@ import FactIcon from '@/components/FactIcon';
 import MediaAttributionBadge from '@/components/MediaAttributionBadge';
 import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import { getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import type { FeedFactCard } from '@/lib/factProjection';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { getLanguageMeta, normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { trackEvent } from '@/lib/telemetry';
@@ -156,7 +157,7 @@ const DETAIL_SECTION_COPY: Record<EnabledLanguageCode, DetailSectionCopy> = {
 };
 
 interface FactDetailPageProps {
-  fact: FactCard;
+  fact: FeedFactCard | FactCard;
   isOpen?: boolean;
   lang: Language;
   uiLang?: EnabledLanguageCode | string;
@@ -167,7 +168,7 @@ interface FactDetailPageProps {
   resolvedGifUrl?: string | null;
   onClose: () => void;
   onNextCard: () => void;
-  onOpenDuel: (fact: FactCard) => void;
+  onOpenDuel: (fact: FeedFactCard | FactCard) => void;
   onButtonPop: () => void;
   onEarnXp?: (xp: number, source?: string) => void;
   onSuccessSound?: () => void;
@@ -257,7 +258,7 @@ const FactDetailPage = React.memo(function FactDetailPage({
       buildFactDetailArticle(
         {
           factText: localized.factText,
-          deepDiveDetail: localized.deepDiveDetail,
+          deepDiveDetail: localized.deepDiveDetail ?? '',
           tag: localized.tag,
           sourceHint: localized.sourceHint,
           quiz: localized.quiz,
@@ -272,7 +273,7 @@ const FactDetailPage = React.memo(function FactDetailPage({
       buildStructuredDetailHighlights(
         {
           factText: localized.factText,
-          deepDiveDetail: localized.deepDiveDetail,
+          deepDiveDetail: localized.deepDiveDetail ?? '',
           tag: localized.tag,
           sourceHint: localized.sourceHint,
           quiz: localized.quiz,
@@ -660,7 +661,7 @@ const FactDetailPage = React.memo(function FactDetailPage({
                 {localized.quiz.options.map((opt, idx) => {
                   const picked = miniQuizChoice === idx;
                   const answered = miniQuizChoice !== null;
-                  const isCorrectOpt = idx === localized.quiz.correctIndex;
+                  const isCorrectOpt = idx === localized.quiz?.correctIndex;
                   let optStyle = darkMode
                     ? 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-surface'
                     : 'border-cik-line bg-cik-surface text-cik-text hover:bg-cik-pink';

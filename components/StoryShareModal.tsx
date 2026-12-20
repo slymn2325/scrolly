@@ -10,6 +10,7 @@ import IconButton from '@/components/cikartma/IconButton';
 import Skeleton from '@/components/cikartma/Skeleton';
 import { getSyncUiStrings, type UiStrings } from '@/i18n/lazyLoader';
 import { type Language } from '@/i18n/translations';
+import type { FeedFactCard } from '@/lib/factProjection';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import { detectMediaProvider } from '@/lib/mediaProvider';
@@ -112,7 +113,7 @@ function StoryPreviewMedia({
 
 interface StoryShareModalProps {
   open: boolean;
-  fact: FactCard | null;
+  fact: FeedFactCard | FactCard | null;
   lang: Language;
   uiLang?: EnabledLanguageCode | string;
   uiStrings?: UiStrings;
@@ -159,7 +160,7 @@ export default function StoryShareModal({
     [fact, activeUiLang, translatedContent]
   );
 
-  const localizedFact = useMemo<FactCard | null>(() => {
+  const localizedFact = useMemo<FeedFactCard | FactCard | null>(() => {
     if (!fact || !localized) return fact;
     return {
       ...fact,
@@ -189,13 +190,14 @@ export default function StoryShareModal({
       setPreviewSrc(first);
       return;
     }
+    const querySource = resolveClientFactContent(fact, 'en');
     const query =
       fact.visualQuery?.trim() ||
       resolveFallbackVisualQuery({
         category: fact.category,
-        title: fact.en.title,
-        factText: fact.en.factText,
-        tag: fact.en.tag,
+        title: querySource.title,
+        factText: querySource.factText,
+        tag: querySource.tag,
       });
     void fetchCardMediaFromApi(query, getFactPrimarySlug(fact), false).then((media) => {
       if (cancelled) return;
@@ -335,9 +337,11 @@ export default function StoryShareModal({
     }
   };
 
-  const buildSharePayload = (targetFact: FactCard) => {
+  const buildSharePayload = (targetFact: FeedFactCard | FactCard) => {
     const resolvedLocalized =
-      localized && targetFact.id === fact?.id ? localized : targetFact[baseLang];
+      localized && targetFact.id === fact?.id
+        ? localized
+        : resolveClientFactContent(targetFact, activeUiLang, translatedContent);
     const origin =
       typeof window !== 'undefined' ? window.location.origin : 'https://scrolly.live';
     const isVocabFact = targetFact.sketchType === 'vocabulary';
@@ -511,13 +515,14 @@ export default function StoryShareModal({
     }
     if (!apiTriedRef.current && fact) {
       apiTriedRef.current = true;
+      const querySource = resolveClientFactContent(fact, 'en');
       const query =
         fact.visualQuery?.trim() ||
         resolveFallbackVisualQuery({
           category: fact.category,
-          title: fact.en.title,
-          factText: fact.en.factText,
-          tag: fact.en.tag,
+          title: querySource.title,
+          factText: querySource.factText,
+          tag: querySource.tag,
         });
       void fetchCardMediaFromApi(query, getFactPrimarySlug(fact), false).then((media) => {
         const next = stillFromMedia(media?.url, media?.posterUrl, media?.mediaType);
@@ -646,7 +651,7 @@ export default function StoryShareModal({
               {previewHasImage && (
                 <div className="absolute inset-x-0 bottom-0 bg-cik-text px-3 py-3">
                   <p className="cik-caption-2 line-clamp-4 text-cik-bg">
-                    {localized?.title ?? fact[baseLang].title}
+                    {localized?.title ?? resolveClientFactContent(fact, activeUiLang, translatedContent).title}
                   </p>
                   <p className="cik-caption-2 mt-1 text-cik-bg">scrolly.live</p>
                   {providerLabel ? <p className="cik-caption-2 mt-1 text-cik-bg">{providerLabel}</p> : null}

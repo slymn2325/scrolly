@@ -1,4 +1,5 @@
 import { CATEGORIES, type CategoryId, getCategoryMeta, type Language, translations } from '@/i18n/translations';
+import type { FeedFactCard } from '@/lib/factProjection';
 import type { FactCard } from '@/types/fact';
 import { loadImageElement, UI_ICON_PATHS } from '@/utils/icons8Assets';
 import { drawSoyulanS, type GeneratedCanvasAsset } from '@/utils/storyCanvasGenerator';
@@ -48,7 +49,7 @@ function drawRoundedRect(
 
 export async function generateDiplomaCertificateImage(
   memory: UserMemoryState,
-  allFacts: FactCard[],
+  allFacts: (FeedFactCard | FactCard)[],
   lang: Language
 ): Promise<GeneratedCanvasAsset> {
   const WIDTH = 1600;

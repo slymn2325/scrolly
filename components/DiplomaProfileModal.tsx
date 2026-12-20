@@ -34,6 +34,7 @@ import {
 } from '@/i18n/translations';
 import { applyAppearance, type AppearanceMode } from '@/lib/theme';
 import { logoutSession } from '@/lib/authClient';
+import type { FeedFactCard } from '@/lib/factProjection';
 import { motionSpring, motionTiming } from '@/lib/motion';
 import { applyGoogleConsentChoice } from '@/utils/consent';
 import { generateDiplomaCertificateImage } from '@/utils/diplomaCanvasGenerator';
@@ -56,7 +57,7 @@ interface DiplomaProfileModalProps {
   open: boolean;
   lang: Language;
   memory: UserMemoryState;
-  allFacts: FactCard[];
+  allFacts: (FeedFactCard | FactCard)[];
   presentation?: 'modal' | 'page';
   notebookFocus?: number;
   onUpdateNickname: (nick: string) => void;

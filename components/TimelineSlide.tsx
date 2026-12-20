@@ -21,7 +21,10 @@ import {
 } from '@/lib/languages';
 import { motionSpring, pressTransition } from '@/lib/motion';
 import { trackEvent } from '@/lib/telemetry';
+import type { FeedFactCard } from '@/lib/factProjection';
 import type { FactCard, TimelineEventItem } from '@/types/fact';
+
+type ClientFactCard = FeedFactCard | FactCard;
 import { getFactPrimarySlug } from '@/utils/factsData';
 import { vibrateSuccess, vibrateTap } from '@/utils/haptics';
 import { hashSeedString, mulberry32 } from '@/utils/seededRandom';
@@ -35,7 +38,7 @@ export interface TimelineCompleteResult {
 }
 
 interface TimelineSlideProps {
-  fact: FactCard;
+  fact: ClientFactCard;
   lang?: Language | string;
   isActive?: boolean;
   cookieBannerVisible?: boolean;
@@ -246,7 +249,7 @@ export function resolveLocalizedTimelineEvent(
 }
 
 export function buildInitialShuffledEvents(
-  fact: FactCard,
+  fact: ClientFactCard,
   lang: EnabledLanguageCode | Language = 'tr'
 ): { sorted: IndexedTimelineEvent[]; initial: IndexedTimelineEvent[] } {
   const langCode = normalizeEnabledLanguage(lang) ?? 'tr';

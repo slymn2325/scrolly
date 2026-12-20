@@ -25,6 +25,7 @@ import {
   getFactPrimarySlug,
   getRelatedFactsFromPool,
   isRetiredDuplicateFact,
+  matchesFactSlug,
 } from '@/utils/factsData';
 import { buildFactDetailArticle } from '@/utils/topicMotif';
 import { getTurkishFactSlug } from '@/utils/turkishSeo';
@@ -36,12 +37,7 @@ async function resolveFactFromServer(slug: string): Promise<{
   const allFacts = await getAllFactsServer();
   const matched =
     allFacts.find(
-      (item) =>
-        item.slug === slug ||
-        getFactPrimarySlug(item) === slug ||
-        item.en.slug === slug ||
-        item.tr.slug === slug ||
-        item.id === slug
+      (item) => matchesFactSlug(item, slug) || getFactPrimarySlug(item) === slug
     ) ?? (await getFactBySlugServer(slug));
 
   return {
@@ -172,7 +168,7 @@ export default async function FactDetailPageContent({
   const ogImageUrl = `https://scrolly.live/api/og/fact/${encodeURIComponent(primarySlug)}${lang === 'tr' ? '' : `?lang=${lang}`}`;
   const publishedIso = fact.createdAt || '2026-01-01T00:00:00.000Z';
   const sampleArticleBody = getSampleArticleBody(
-    [fact.id, fact.slug, content.slug, fact.tr.slug, fact.en.slug],
+    [fact.id, fact.slug, content.slug, fact.tr?.slug, fact.en?.slug],
     baseLang
   );
   const enrichedArticle = buildFactDetailArticle(

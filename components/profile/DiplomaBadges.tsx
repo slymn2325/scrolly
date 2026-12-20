@@ -6,6 +6,7 @@ import Button from '@/components/cikartma/Button';
 import LeagueBadge from '@/components/cikartma/LeagueBadge';
 import { profileCopy } from '@/components/profile/copy';
 import { CATEGORIES, getCategoryMeta, type CategoryId, type Language, translations } from '@/i18n/translations';
+import type { FeedFactCard } from '@/lib/factProjection';
 import { UI_ICON_PATHS } from '@/utils/icons8Assets';
 import { getLeagueInfo, type UserMemoryState } from '@/utils/userMemory';
 import type { FactCard } from '@/utils/factsData';
@@ -13,7 +14,7 @@ import type { FactCard } from '@/utils/factsData';
 interface DiplomaBadgesProps {
   lang: Language;
   memory: UserMemoryState;
-  allFacts: FactCard[];
+  allFacts: (FeedFactCard | FactCard)[];
   exporting: boolean;
   onCelebrate: () => void;
   onDownload: () => void;

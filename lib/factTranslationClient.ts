@@ -1,6 +1,7 @@
 import type { Language } from '@/i18n/translations';
+import type { FeedFactCard, FeedLocalizedContent } from '@/lib/factProjection';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
-import type { FactCard, LocalizedContent } from '@/types/fact';
+import type { FactCard, FactQuizContent, LocalizedContent } from '@/types/fact';
 
 export type TranslatedFactFields = Partial<LocalizedContent> & {
   detail?: string;
@@ -28,19 +29,17 @@ export function isValidFactTranslation(value: unknown): value is TranslatedFactF
  * languages without pulling server `node:fs` helpers into client bundles.
  */
 export function resolveClientFactContent(
-  fact: FactCard,
+  fact: FeedFactCard | FactCard,
   uiLang: EnabledLanguageCode | Language | string,
   translatedContent?: TranslatedFactFields | null
-): LocalizedContent {
-  const fallbackBase: LocalizedContent =
+): FeedLocalizedContent {
+  const fallbackBase: FeedLocalizedContent =
     fact.en ??
     fact.tr ?? {
       slug: fact.slug || fact.id,
       title: '',
       factText: '',
-      deepDiveDetail: '',
       sourceHint: fact.sourceName || '',
-      quiz: { question: '', options: ['', '', ''], correctIndex: 0 },
     };
   const code = normalizeEnabledLanguage(uiLang) ?? (uiLang === 'en' ? 'en' : 'tr');
   if (code === 'tr' || code === 'en') {
@@ -79,20 +78,27 @@ export function resolveClientFactContent(
         .map((opt) => (typeof opt === 'string' ? opt.trim() : ''))
         .filter(Boolean)
     : [];
-  const options: [string, string, string] =
-    rawOptions.length === 3
-      ? [rawOptions[0], rawOptions[1], rawOptions[2]]
-      : base.quiz.options;
-  const rawIdx = override.quiz?.correctIndex;
-  const correctIndex: 0 | 1 | 2 =
-    rawIdx === 0 || rawIdx === 1 || rawIdx === 2 ? rawIdx : base.quiz.correctIndex;
-
-  const quiz = {
-    question: override.quiz?.question?.trim() || base.quiz.question,
-    options,
-    correctIndex,
-    explanation: override.quiz?.explanation?.trim() || base.quiz.explanation,
-  };
+  const baseQuiz = base.quiz;
+  let quiz: FactQuizContent | undefined = baseQuiz;
+  if (rawOptions.length === 3 || baseQuiz) {
+    const options: [string, string, string] | undefined =
+      rawOptions.length === 3
+        ? [rawOptions[0], rawOptions[1], rawOptions[2]]
+        : baseQuiz?.options;
+    if (options) {
+      const rawIdx = override.quiz?.correctIndex;
+      const correctIndex: 0 | 1 | 2 =
+        rawIdx === 0 || rawIdx === 1 || rawIdx === 2
+          ? rawIdx
+          : (baseQuiz?.correctIndex ?? 0);
+      quiz = {
+        question: override.quiz?.question?.trim() || baseQuiz?.question || '',
+        options,
+        correctIndex,
+        explanation: override.quiz?.explanation?.trim() || baseQuiz?.explanation,
+      };
+    }
+  }
 
   let guessChallenge = base.guessChallenge;
   if (base.guessChallenge) {
@@ -125,12 +131,12 @@ export function resolveClientFactContent(
     title,
     teaserTitle,
     factText,
-    deepDiveDetail,
+    ...(deepDiveDetail !== undefined ? { deepDiveDetail } : {}),
     sourceHint,
     sourceName,
     sourceUrl,
     ...(tag ? { tag } : {}),
-    quiz,
+    ...(quiz ? { quiz } : {}),
     ...(guessChallenge ? { guessChallenge } : {}),
   };
 }

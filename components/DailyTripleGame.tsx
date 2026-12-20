@@ -27,6 +27,7 @@ import { DEVICE_ID_HEADER_NAME } from '@/lib/piiScrub';
 import SiteTrustFooter from '@/components/SiteTrustFooter';
 import SpoilerRevealText from '@/components/SpoilerRevealText';
 import { getCategoryMeta, type CategoryId, type Language } from '@/i18n/translations';
+import type { FeedFactCard, FeedLocalizedContent } from '@/lib/factProjection';
 import { resolveClientFactContent } from '@/lib/factTranslationClient';
 import { formatValueWithUnit } from '@/lib/formatUnit';
 import {
@@ -74,7 +75,7 @@ interface StoredDailyTripleState {
 interface DailyTripleGameProps {
   initialDate: string;
   puzzleNumber: number;
-  facts: FactCard[];
+  facts: (FeedFactCard | FactCard)[];
   initialLang?: string;
   uiLang?: EnabledLanguageCode | string;
   factTranslations?: Record<string, Partial<LocalizedContent>>;
@@ -449,10 +450,10 @@ function writeLocalState(next: StoredDailyTripleState): void {
 }
 
 function resolveFactContent(
-  fact: FactCard,
+  fact: FeedFactCard | FactCard,
   code: EnabledLanguageCode,
   factTranslations?: Record<string, Partial<LocalizedContent>>
-): LocalizedContent {
+): FeedLocalizedContent {
   const cached = factTranslations?.[`${fact.id}::${code}`] ?? null;
   return resolveClientFactContent(fact, code, cached);
 }

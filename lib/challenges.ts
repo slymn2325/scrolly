@@ -653,7 +653,7 @@ export async function recordChallengeAttempt(input: {
     const { questions } = await resolveChallengeQuestions(challenge);
     for (const q of questions) {
       const loc = q.fact[gradeLang] ?? q.fact.tr ?? q.fact.en;
-      expectedCorrectIndices.push(loc.quiz.correctIndex);
+      expectedCorrectIndices.push(loc?.quiz?.correctIndex ?? 0);
     }
   }
 

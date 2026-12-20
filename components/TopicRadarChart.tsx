@@ -9,6 +9,7 @@ import {
   type Language,
   translations,
 } from '@/i18n/translations';
+import type { FeedFactCard } from '@/lib/factProjection';
 import { normalizeEnabledLanguage, type EnabledLanguageCode } from '@/lib/languages';
 import type { FactCard } from '@/types/fact';
 import { UI_ICON_PATHS } from '@/utils/icons8Assets';
@@ -21,7 +22,7 @@ import {
 interface TopicRadarChartProps {
   lang: Language;
   memory: UserMemoryState;
-  allFacts: FactCard[];
+  allFacts: (FeedFactCard | FactCard)[];
   onExploreCategory: (category: CategoryId) => void;
   onButtonPop: () => void;
 }
