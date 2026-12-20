@@ -4,7 +4,7 @@ import { getImageProps } from 'next/image';
 import HomeScreen from '@/components/HomeScreen';
 import { buildFeedRouteMetadata } from '@/lib/homeMetadata';
 import { resolveInitialHomeTab } from '@/lib/homeTab';
-import { fetchPaginatedFactsWithSourceServer } from '@/lib/db';
+import { fetchPaginatedFactsWithSourceServer, getActiveFactLanguagesServer } from '@/lib/db';
 import { staticPosterUrl } from '@/utils/cardMediaUrl';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +14,11 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
-  return buildFeedRouteMetadata('tr', await searchParams);
+  const [query, activeLangs] = await Promise.all([
+    searchParams.catch(() => ({} as Record<string, string | string[] | undefined>)),
+    getActiveFactLanguagesServer().catch(() => undefined),
+  ]);
+  return buildFeedRouteMetadata('tr', query, activeLangs);
 }
 
 const CARD_IMAGE_SIZES =

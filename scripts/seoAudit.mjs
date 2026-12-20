@@ -414,16 +414,19 @@ async function runAudit() {
     }
   }
 
-  // Verify robots.txt references master sitemap + all 4 segmented sitemaps + AI crawlers + private disallows
+  // Verify robots.txt references only the canonical master sitemap + AI crawlers + private disallows
   const robotsRes = await getCachedPage('/robots.txt');
-  const expectedSitemaps = [
-    '/sitemap.xml',
+  const expectedSitemaps = ['/sitemap.xml'];
+  const disallowedDuplicateRobotsSitemaps = [
     '/sitemap-facts.xml',
     '/sitemap-learn.xml',
     '/sitemap-categories.xml',
     '/sitemap-collections.xml',
   ];
   const missingRobotsSitemaps = expectedSitemaps.filter((s) => !robotsRes.text.includes(s));
+  const duplicateRobotsSitemaps = disallowedDuplicateRobotsSitemaps.filter((s) =>
+    robotsRes.text.includes(s)
+  );
   const requiredRobotsBots = [
     'Googlebot',
     'Bingbot',
@@ -441,6 +444,7 @@ async function runAudit() {
     robotsRes.ok &&
     robotsRes.status === 200 &&
     missingRobotsSitemaps.length === 0 &&
+    duplicateRobotsSitemaps.length === 0 &&
     missingRobotsBots.length === 0 &&
     missingDisallows.length === 0
   ) {
@@ -448,14 +452,14 @@ async function runAudit() {
       'Sitemap',
       'robots.txt crawlers, disallows & sitemaps',
       'PASS',
-      'Lists all 7 search/AI bots, private disallows, /sitemap.xml and 4 segmented sitemaps'
+      'Lists all 7 search/AI bots, private disallows, and single canonical /sitemap.xml'
     );
   } else {
     record(
       'Sitemap',
       'robots.txt crawlers, disallows & sitemaps',
       'FAIL',
-      `missingSitemaps=[${missingRobotsSitemaps.join(', ')}], missingBots=[${missingRobotsBots.join(', ')}], missingDisallows=[${missingDisallows.join(', ')}]`
+      `missingSitemaps=[${missingRobotsSitemaps.join(', ')}], duplicateSitemaps=[${duplicateRobotsSitemaps.join(', ')}], missingBots=[${missingRobotsBots.join(', ')}], missingDisallows=[${missingDisallows.join(', ')}]`
     );
   }
 
